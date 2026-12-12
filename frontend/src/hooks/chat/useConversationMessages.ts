@@ -53,18 +53,18 @@ import {
 import { useRealtimeResnapshot } from "../../platform/realtime";
 import { requestPushPermissionWithSoftAsk } from "../../lib/pushPermission";
 import { ApiRequestError, parseApiError } from "../../lib/apiClient";
-import { isVideoUri } from "../../utils/media";
 import { shouldAutoScrollOnIncomingMessage } from "../../utils/chatScrollAnchor";
 import { makeStableId, createStableId } from "../../utils/createStableId";
 import { t } from "../../i18n";
 import { namespaceT } from "../../i18n/i18n";
 import { describeChatSenderName } from "../../utils/chatSenderName";
+import { localDayKey } from "../../utils/dateFormat";
 import type { SupportedCurrencyCode } from "../../constants/currencies";
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { CurrencyDisplayMode } from "../../utils/currency";
 
 import type { Message } from "./types";
-import { INITIAL_MESSAGES, parseMessageDate } from "./types";
+import { INITIAL_MESSAGES } from "./types";
 
 // The canonical Message (re-exported from domain/conversation.ts via
 // ./types) is the single message shape. This alias is used in
@@ -1168,7 +1168,7 @@ export function useConversationMessages({
             m.id === messageId ? { ...m, status: "failed" as const } : m,
           ),
         );
-        show("Failed to send agent draft. Tap to retry.", "error");
+        show(namespaceT('messaging')('outcomes.agentDraftSendFailed'), "error");
       }
     },
     [conversationId, haptic, show, appendToConversationStore, currentUser?.id],
@@ -1280,8 +1280,8 @@ export function useConversationMessages({
             const code = parseApiError(err).code;
             show(
               code === 'BLOCKED_BY_RECIPIENT'
-                ? "You can't send messages to this user."
-                : "You can no longer send messages in this conversation.",
+                ? namespaceT('messaging')('outcomes.blockedByRecipient')
+                : namespaceT('messaging')('outcomes.conversationClosed'),
               "error",
             );
             setMessages((prev) =>
@@ -1346,7 +1346,7 @@ export function useConversationMessages({
   );
 
   const sendMediaMessage = useCallback(
-    async (msgId: string, uri: string, mediaType: "image" | "video", caption?: string, existingCanonicalUrl?: string, stableClientMessageId?: string) => {
+    async (msgId: string, uri: string, mediaType: "image" | "video", caption?: string, existingCanonicalUrl?: string, stableClientMessageId?: string, replyToMessageId?: string) => {
       if (!conversationId) return;
       // P0-MSG-2: stable clientMessageId for idempotent media send/retry.
       // Reuse the id stamped on the optimistic message so a manual retry
@@ -1376,7 +1376,7 @@ export function useConversationMessages({
             ),
           );
           patchStoreMessage({ id: msgId, clientMessageId }, { uploadStatus: "failed" });
-          show("Upload failed. Tap media to retry.", "error");
+          show(namespaceT('messaging')('outcomes.mediaUploadFailed'), "error");
           return;
         }
       }
@@ -1389,7 +1389,7 @@ export function useConversationMessages({
         caption ?? "",
         { mediaUri: canonicalUrl, mediaType },
         clientMessageId,
-        { type: mediaType, mediaUri: canonicalUrl },
+        { type: mediaType, mediaUri: canonicalUrl, ...(replyToMessageId ? { replyToMessageId } : {}) },
         currentUser?.id,
       )
         .then((serverMsg) => {
@@ -1423,8 +1423,8 @@ export function useConversationMessages({
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
               err.status === 400
-                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
-                : "You can't send messages in this conversation.",
+                ? namespaceT('messaging')('safety.scamBlockToast')
+                : namespaceT('messaging')('outcomes.cannotSend'),
               "error",
             );
             setMessages((prev) =>
@@ -1457,6 +1457,7 @@ export function useConversationMessages({
             conversationId,
             clientMessageId,
             text: caption ?? "",
+            ...(replyToMessageId ? { replyToMessageId } : {}),
             metadata: { mediaUri: canonicalUrl, type: mediaType },
           });
         });
@@ -1478,6 +1479,7 @@ export function useConversationMessages({
       doc: { uri: string; name: string; mimeType?: string },
       existingCanonicalUrl?: string,
       stableClientMessageId?: string,
+      caption?: string,
     ) => {
       if (!conversationId) return;
       const clientMessageId = stableClientMessageId ?? createStableId('cmsg');
@@ -1499,14 +1501,16 @@ export function useConversationMessages({
             ),
           );
           patchStoreMessage({ id: msgId, clientMessageId }, { uploadStatus: "failed" });
-          show("Document upload failed. Tap to retry.", "error");
+          show(namespaceT('messaging')('outcomes.documentUploadFailed'), "error");
           return;
         }
       }
 
       sendConversationMessageOnApi(
         conversationId,
-        doc.name,
+        // The file name is the body a document send falls back to; a caption the
+        // writer added is what they actually meant to say.
+        caption || doc.name,
         {
           mediaUri: canonicalUrl,
           mediaType: 'document',
@@ -1550,8 +1554,8 @@ export function useConversationMessages({
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
               err.status === 400
-                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
-                : "You can't send messages in this conversation.",
+                ? namespaceT('messaging')('safety.scamBlockToast')
+                : namespaceT('messaging')('outcomes.cannotSend'),
               "error",
             );
             setMessages((prev) =>
@@ -1618,7 +1622,7 @@ export function useConversationMessages({
             ),
           );
           patchStoreMessage({ id: msgId, clientMessageId }, { uploadStatus: "failed" });
-          show("Voice upload failed. Tap voice message to retry.", "error");
+          show(namespaceT('messaging')('outcomes.voiceUploadFailed'), "error");
           return;
         }
       }
@@ -1668,8 +1672,8 @@ export function useConversationMessages({
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
               err.status === 400
-                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
-                : "You can't send messages in this conversation.",
+                ? namespaceT('messaging')('safety.scamBlockToast')
+                : namespaceT('messaging')('outcomes.cannotSend'),
               "error",
             );
             setMessages((prev) =>
@@ -1790,6 +1794,7 @@ export function useConversationMessages({
               },
               alreadyUploaded ? docUri : undefined,
               msg.clientMessageId,
+              msg.text || undefined,
             );
           }, 0);
           return prev.map((m) =>
@@ -1810,6 +1815,7 @@ export function useConversationMessages({
             msg.text || undefined,
             alreadyUploaded ? msg.mediaUri : undefined,
             msg.clientMessageId,
+            msg.replyToMessageId,
           ),
           0,
         );
@@ -1889,6 +1895,7 @@ export function useConversationMessages({
           },
           canonical,
           clientMessageId,
+          msg.text || undefined,
         );
         haptic.light();
         return;
@@ -1911,6 +1918,7 @@ export function useConversationMessages({
           msg.text || undefined,
           canonical,
           clientMessageId,
+          msg.replyToMessageId,
         );
         haptic.light();
         return;
@@ -1950,7 +1958,7 @@ export function useConversationMessages({
                 show(
                   err.status === 400
                     ? namespaceT('messaging')('safety.scamBlockToast')
-                    : "You can't send messages in this conversation.",
+                    : namespaceT('messaging')('outcomes.cannotSend'),
                   "error",
                 );
                 setMessages((p) =>
@@ -1979,9 +1987,13 @@ export function useConversationMessages({
     [conversationId, show, haptic, currentUser?.id, patchStoreMessage, sendMediaMessage, sendVoiceMessage, sendDocumentMessage],
   );
 
+  // The media type is not decided here. The composer read it off the asset the user picked
+  // (useConversationComposer.resolvePickedMediaType) and this is the layer that writes it into a
+  // message row, so it carries that value. Re-deriving it from a URI here would put a second, weaker
+  // answer in the one place where the answer becomes permanent.
   const createMediaMessage = useCallback(
-    (uri: string): Message => {
-      const mediaType = isVideoUri(uri) ? "video" : "image";
+    (attachment: { uri: string; mediaType: "image" | "video" }, replyToMessageId?: string): Message => {
+      const mediaType = attachment.mediaType;
       const sentAt = new Date().toISOString();
       return {
         id: makeStableId(`msg_${mediaType}`, 7),
@@ -1992,8 +2004,9 @@ export function useConversationMessages({
         date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: "",
-        mediaUri: uri,
+        mediaUri: attachment.uri,
         mediaType,
+        ...(replyToMessageId ? { replyToMessageId } : {}),
         uploadStatus: "uploading",
         clientMessageId: createStableId('cmsg'),
       };
@@ -2001,24 +2014,43 @@ export function useConversationMessages({
     [currentUser?.username],
   );
 
-  const handleSendPendingAttachment = useCallback(
+  /**
+   * Send everything the composer staged.
+   *
+   * Each picked item is its own message with its own `clientMessageId`, because that is what makes a
+   * retry honest: if the third photo's upload failed, tapping that bubble replays only the third
+   * photo. The text the user typed rides on the first item — one caption describes the set, and
+   * repeating it under every photo would be three messages saying the same thing — and the reply the
+   * user armed is carried too, so a quote they set is not silently dropped by a media send.
+   */
+  const handleSendPendingAttachments = useCallback(
     (
       caption: string,
-      pendingAttachment: { uri: string; mediaType: "image" | "video" } | null,
-      setPendingAttachment: (v: null) => void,
+      attachments: { uri: string; mediaType: "image" | "video" }[],
+      clearAttachments: () => void,
+      replyToMessageId?: string,
     ) => {
-      if (!pendingAttachment) return;
-      const { uri, mediaType } = pendingAttachment;
-      const outgoing = createMediaMessage(uri);
-      if (caption) {
-        outgoing.text = caption;
-      }
-      pushMessage(outgoing);
-      appendToConversationStore(outgoing, currentUser?.id ?? "me");
+      if (!attachments.length) return;
+      attachments.forEach((attachment, index) => {
+        const outgoing = createMediaMessage(attachment, index === 0 ? replyToMessageId : undefined);
+        if (index === 0 && caption) {
+          outgoing.text = caption;
+        }
+        pushMessage(outgoing);
+        appendToConversationStore(outgoing, currentUser?.id ?? "me");
+        sendMediaMessage(
+          outgoing.id,
+          attachment.uri,
+          attachment.mediaType,
+          outgoing.text || undefined,
+          undefined,
+          outgoing.clientMessageId,
+          outgoing.replyToMessageId,
+        );
+      });
       haptic.success();
       scheduleScrollToEnd();
-      sendMediaMessage(outgoing.id, uri, mediaType, outgoing.text || undefined, undefined, outgoing.clientMessageId);
-      setPendingAttachment(null);
+      clearAttachments();
     },
     [createMediaMessage, pushMessage, appendToConversationStore, currentUser?.id, haptic, scheduleScrollToEnd, sendMediaMessage],
   );
@@ -2027,6 +2059,7 @@ export function useConversationMessages({
   // as media. The bubble renders the document row from documentUri.
   const handleSendPendingDocument = useCallback(
     (
+      caption: string,
       pendingDocument: { uri: string; name: string; mimeType?: string } | null,
       setPendingDocument: (v: null) => void,
     ) => {
@@ -2040,7 +2073,7 @@ export function useConversationMessages({
         timestamp: sentAt,
         date: sentAt,
         senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
-        text: '',
+        text: caption || '',
         documentUri: pendingDocument.uri,
         documentName: pendingDocument.name,
         documentMimeType: pendingDocument.mimeType,
@@ -2052,7 +2085,7 @@ export function useConversationMessages({
       appendToConversationStore(outgoing, currentUser?.id ?? 'me');
       haptic.success();
       scheduleScrollToEnd();
-      sendDocumentMessage(outgoing.id, pendingDocument, undefined, outgoing.clientMessageId);
+      sendDocumentMessage(outgoing.id, pendingDocument, undefined, outgoing.clientMessageId, caption || undefined);
       setPendingDocument(null);
     },
     [conversationId, currentUser?.id, currentUser?.username, pushMessage, appendToConversationStore, haptic, scheduleScrollToEnd, sendDocumentMessage],
@@ -2153,8 +2186,8 @@ export function useConversationMessages({
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
               err.status === 400
-                ? "This message was blocked to protect you from potential scams. Keep payments on the platform."
-                : "You can't send messages in this conversation.",
+                ? namespaceT('messaging')('safety.scamBlockToast')
+                : namespaceT('messaging')('outcomes.cannotSend'),
               "error",
             );
             setMessages((prev) =>
@@ -2181,7 +2214,7 @@ export function useConversationMessages({
             text: outgoing.text ?? '',
             metadata: { listingShare: { listingId: listing.id } },
           }).catch(() => undefined);
-          show('Listing share may not have sent. Check your connection.', 'error');
+          show(namespaceT('messaging')('outcomes.listingShareUnconfirmed'), 'error');
         });
     },
     [
@@ -2237,8 +2270,8 @@ export function useConversationMessages({
           patchStoreMessage({ id: messageId }, { text: original.text, isEdited: original.isEdited });
           const message =
             err instanceof ApiRequestError && err.status === 403
-              ? "This message can no longer be edited."
-              : "Edit failed. Check your connection and try again.";
+              ? namespaceT('messaging')('outcomes.editExpired')
+              : namespaceT('messaging')('outcomes.editFailed');
           show(message, "error");
         });
     },
@@ -2292,8 +2325,8 @@ export function useConversationMessages({
           applySavedState(priorSavedBy, priorSavedAt);
           show(
             wasSavedByMe
-              ? "Couldn't remove the saved marker. Try again."
-              : "Couldn't save this message. Try again.",
+              ? namespaceT('messaging')('outcomes.saveRemoveFailed')
+              : namespaceT('messaging')('outcomes.saveAddFailed'),
             "error",
           );
         });
@@ -2309,7 +2342,7 @@ export function useConversationMessages({
   const handleUndoDelete = useCallback(() => {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     if (deleteApiStatusRef.current === "success") {
-      show("Messages were deleted on the server and cannot be restored.", "info");
+      show(namespaceT('messaging')('outcomes.deleteServerConfirmed'), "info");
       setRecentlyDeleted([]);
       return;
     }
@@ -2374,7 +2407,7 @@ export function useConversationMessages({
             deleteApiStatusRef.current = "success";
           } catch {
             deleteApiStatusRef.current = "error";
-            show("Some messages may not have been deleted on the server.", "error");
+            show(namespaceT('messaging')('outcomes.deletePartial'), "error");
           }
         },
       });
@@ -2438,8 +2471,8 @@ export function useConversationMessages({
             patchStoreMessage({ id: msg.id }, msg);
           }
           show(scope === 'everyone'
-            ? "Delete failed. The message may still be visible to others."
-            : "Message deleted locally. It may still be visible to others.", "info");
+            ? namespaceT('messaging')('outcomes.deleteEveryoneFailed')
+            : namespaceT('messaging')('outcomes.deleteLocalOnly'), "info");
         }
       };
 
@@ -2491,41 +2524,46 @@ export function useConversationMessages({
     seenMessageCountRef.current = messagesRef.current.length;
   }, []);
 
-  const scrollToMessage = useCallback((messageId: string) => {
-    setMessages((prev) => {
-      const idx = prev.findIndex((m) => m.id === messageId);
-      if (idx >= 0 && listRef.current) {
-        try {
-          listRef.current.scrollToIndex({
-            index: idx,
-            animated: true,
-            viewPosition: 0.5,
-          });
-        } catch {
-          // FlashList may not have rendered the item yet
-        }
-      }
-      return prev;
-    });
+  const scrollToMessage = useCallback((messageId: string): boolean => {
+    const idx = messagesRef.current.findIndex((m) => m.id === messageId);
+    if (idx < 0 || !listRef.current) return false;
+    try {
+      listRef.current.scrollToIndex({
+        index: idx,
+        animated: true,
+        viewPosition: 0.5,
+      });
+      return true;
+    } catch {
+      // The caller can open the focused context surface if the list cannot
+      // address a loaded row (for example, before layout has measured it).
+      return false;
+    }
   }, []);
 
-  // Date separator computation
+  // Date separator computation.
+  //
+  // A day boundary is the date authority's definition of "the same day"
+  // (`localDayKey`), on an instant parsed by `parseServerDate`. It used to be a
+  // comparison of timestamp strings: `parseMessageDate` returned null for the
+  // `created_at::text` values this backend selects for every chat row, and the
+  // fallback compared the raw strings — so on a device, where Hermes reads those
+  // values as NaN, two messages sent a minute apart looked like two different
+  // days, and the labels `formatDateSeparator` produced were null for all of
+  // them. A real thread showed no day structure at all.
+  //
+  // A message with no readable day does not invent a boundary. The first message
+  // is always marked: a thread opens with its heading.
   const dateSeparatorIndices = useMemo(() => {
     const indices = new Set<number>();
-    const extractDate = (d?: string) => {
-      if (!d) return "";
-      const parsed = parseMessageDate(d);
-      if (!parsed) return d;
-      return `${parsed.getFullYear()}-${parsed.getMonth()}-${parsed.getDate()}`;
-    };
     for (let i = 0; i < messages.length; i++) {
       if (i === 0) {
         indices.add(i);
         continue;
       }
-      const prevDate = extractDate(messages[i - 1]?.date);
-      const currDate = extractDate(messages[i]?.date);
-      if (currDate && prevDate && currDate !== prevDate) {
+      const prevDay = localDayKey(messages[i - 1]?.date);
+      const currentDay = localDayKey(messages[i]?.date);
+      if (currentDay && prevDay && currentDay !== prevDay) {
         indices.add(i);
       }
     }
@@ -2600,7 +2638,7 @@ export function useConversationMessages({
     handleRetryUpload,
     handleRetrySendMessage,
     createMediaMessage,
-    handleSendPendingAttachment,
+    handleSendPendingAttachments,
     handleUndoDelete,
     handleBulkDelete,
     handleDeleteMessage,

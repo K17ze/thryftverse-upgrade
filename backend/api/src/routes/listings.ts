@@ -1,8 +1,9 @@
-﻿import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '../lib/auth.js';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
+import { isPubliclyViewableListingStatus } from '../../../../packages/domain/listingStatus.js';
 
 // ── Listing interaction endpoints ──────────────────────────────────
 //
@@ -74,8 +75,9 @@ app.post('/listings/:listingId/view', async (request, reply) => {
     return { ok: true, recorded: false, reason: 'self_view' };
   }
 
-  // Only record views for public listings
-  if (!['active', 'sold'].includes(listingResult.rows[0].status)) {
+  // Only record views for public listings — the same gate the detail route applies,
+  // so an interaction is never recorded for a row no buyer can be served.
+  if (!isPubliclyViewableListingStatus(listingResult.rows[0].status)) {
     return { ok: true, recorded: false, reason: 'not_public' };
   }
 

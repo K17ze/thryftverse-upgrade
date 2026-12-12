@@ -33,6 +33,7 @@ import type {
   PlaceAuctionPreBidResult,
 } from '../../services/marketApi';
 import type { AuctionDetailPresentation } from '../../hooks/auctiondetail/useAuctionDetailPresentation';
+import type { AuctionBidLedgerState } from '../../hooks/auctiondetail/useAuctionBidLedger';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -45,7 +46,9 @@ interface Props {
   minuteClock: number;
   serverNow: string | null;
   bidActivity: AuctionBidActivity[];
-  bidActivityError: boolean;
+  /** The ledger the bid-history sheet reads, with what that read can claim about itself. Owned by the
+   *  screen: this component passes it to a surface that only draws it. */
+  bidLedger: AuctionBidLedgerState;
   initialBidAmount?: number;
   // Sheet visibility
   overflowVisible: boolean;
@@ -76,7 +79,6 @@ interface Props {
   onSubmitBuyNow: (gbpAmount: number, idempotencyKey: string) => Promise<BuyNowResult>;
   onRefreshDetail: () => Promise<AuctionDetailResponse | null>;
   onDismissBidHistory: () => void;
-  onRetryBidHistory: () => void;
   onDismissSellerActions: () => void;
   onViewBids: () => void;
   onCancelAuction: () => void;
@@ -115,7 +117,7 @@ export function AuctionDetailSheets({
   minuteClock,
   serverNow,
   bidActivity,
-  bidActivityError,
+  bidLedger,
   initialBidAmount,
   overflowVisible,
   bidSheetVisible,
@@ -140,7 +142,6 @@ export function AuctionDetailSheets({
   onSubmitBuyNow,
   onRefreshDetail,
   onDismissBidHistory,
-  onRetryBidHistory,
   onDismissSellerActions,
   onViewBids,
   onCancelAuction,
@@ -174,6 +175,7 @@ export function AuctionDetailSheets({
   const {
     isSeller,
     isLive,
+    auctionStatus,
     isUpcoming,
     liveMsToEnd,
     liveMsToStart,
@@ -278,19 +280,24 @@ export function AuctionDetailSheets({
         formatFromFiat={formatFromFiat}
         onSubmitBuyNow={onSubmitBuyNow}
         onRefreshDetail={onRefreshDetail}
+        onViewOrder={(orderId) => {
+          // The win provisions an order that still needs payment — route
+          // the winner straight to it instead of stranding them on the
+          // auction screen with a "Done" button.
+          onDismissBuyNowSheet();
+          navigation.navigate('OrderDetail', { orderId });
+        }}
       />
 
       {/* ── Bid history bottom sheet ── */}
       <AuctionBidHistorySheet
         visible={bidHistorySheetVisible}
         onDismiss={onDismissBidHistory}
-        bidActivity={bidActivity}
-        bidActivityError={bidActivityError}
-        bidCount={auction.bidCount}
+        ledger={bidLedger}
         serverNow={serverNow}
         formatFromFiat={formatFromFiat}
-        onRetry={onRetryBidHistory}
-        isLive={isLive}
+        status={auctionStatus}
+        viewerIsSeller={isSeller}
         onRetractBid={onRetractBid}
       />
 

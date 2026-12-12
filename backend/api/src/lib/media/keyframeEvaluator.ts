@@ -7,7 +7,7 @@
  * this evaluator at the output frame rate — sampling at frame times makes
  * a staircase expression frame-exact with the preview.
  *
- * The sampled values are emitted as FFmpeg `between(t,…)` staircase
+ * The sampled values are emitted as FFmpeg frame-indexed staircase
  * expressions by {@link samplesToStaircaseExpr} so authored animations
  * (position, scale, rotation, opacity) are burned into exported video.
  */
@@ -85,13 +85,19 @@ export function evaluateKeyframes(
   property: ParsedKeyframe['property'],
 ): number | null {
   if (!keyframes || keyframes.length === 0) return null;
+  const track = orderedTrack(keyframes, property);
+  return track.length ? evaluateTrack(track, timeMs) : null;
+}
+
+function orderedTrack(keyframes: ParsedKeyframe[], property: ParsedKeyframe['property']): ParsedKeyframe[] {
   const track = keyframes.filter((k) => k.property === property);
-  if (track.length === 0) return null;
+  if (track.some((sample, index) => index > 0 && sample.timeMs < track[index - 1]!.timeMs)) {
+    track.sort((a, b) => a.timeMs - b.timeMs);
+  }
+  return track;
+}
 
-  const sorted = track.length > 1 && track[0].timeMs > track[track.length - 1].timeMs
-    ? [...track].sort((a, b) => a.timeMs - b.timeMs)
-    : track;
-
+function evaluateTrack(sorted: ParsedKeyframe[], timeMs: number): number {
   if (timeMs <= sorted[0].timeMs) return sorted[0].value;
   const last = sorted[sorted.length - 1];
   if (timeMs >= last.timeMs) return last.value;
@@ -133,13 +139,13 @@ export function samplePropertyTrack(
   fps: number,
   durationMs: number,
 ): number[] | null {
-  const track = keyframes.filter((k) => k.property === property);
-  if (track.length === 0 || fps <= 0 || durationMs <= 0) return null;
+  const track = orderedTrack(keyframes, property);
+  if (track.length === 0 || !Number.isFinite(fps) || fps <= 0 ||
+    !Number.isFinite(durationMs) || durationMs <= 0) return null;
   const frames = Math.max(1, Math.ceil((durationMs / 1000) * fps));
   const samples: number[] = new Array<number>(frames);
   for (let n = 0; n < frames; n++) {
-    const v = evaluateKeyframes(track, (n * 1000) / fps, property);
-    samples[n] = v ?? 0;
+    samples[n] = evaluateTrack(track, (n * 1000) / fps);
   }
   return samples;
 }
@@ -157,37 +163,29 @@ function fmtNum(v: number): string {
 }
 
 /**
- * Emit a piecewise expression over output time `t` (seconds) that returns
- * samples[n] while frame n is current. Consecutive identical samples are
- * collapsed into a single `between` range so constant holds produce tiny
- * expressions. Falls back to the last value outside all ranges.
+ * Emit a piecewise expression over a filter's timestamp variable. Each run
+ * starts at its first frame, including at the boundary where a new value
+ * takes effect. A balanced decision tree keeps long clips within FFmpeg's
+ * expression recursion limit.
  */
-export function samplesToStaircaseExpr(samples: number[], fps: number): string {
+export function samplesToStaircaseExpr(samples: number[], fps: number, clock: 't' | 'T' = 't'): string {
   if (samples.length === 0) return '0';
-  if (fps <= 0) return fmtNum(samples[0]);
+  if (!Number.isFinite(fps) || fps <= 0) return fmtNum(samples[0]);
 
-  // Collapse runs of identical samples into [startSec, endSec) ranges.
-  const runs: Array<{ startSec: number; endSec: number; value: number }> = [];
-  let runStart = 0;
-  for (let i = 1; i <= samples.length; i++) {
-    if (i === samples.length || samples[i] !== samples[runStart]) {
-      runs.push({
-        startSec: runStart / fps,
-        endSec: i / fps,
-        value: samples[runStart],
-      });
-      runStart = i;
+  const runs = [{ startFrame: 0, value: samples[0] }];
+  for (let frame = 1; frame < samples.length; frame++) {
+    if (samples[frame] !== samples[frame - 1]) {
+      runs.push({ startFrame: frame, value: samples[frame] });
     }
   }
-  if (runs.length === 1) return fmtNum(runs[0].value);
-
-  // Nested if-chain: last run becomes the fallback so the tail holds.
-  let expr = fmtNum(runs[runs.length - 1].value);
-  for (let i = runs.length - 2; i >= 0; i--) {
-    const r = runs[i];
-    expr = `if(between(t,${fmtNum(r.startSec)},${fmtNum(r.endSec)}),${fmtNum(r.value)},${expr})`;
-  }
-  return expr;
+  // Allow for floating-point timestamp error on exact frame boundaries.
+  const frameClock = `${clock}*${fps}+0.000001`;
+  const build = (start: number, end: number): string => {
+    if (end - start === 1) return fmtNum(runs[start]!.value);
+    const split = Math.floor((start + end) / 2);
+    return `if(lt(${frameClock},${runs[split]!.startFrame}),${build(start, split)},${build(split, end)})`;
+  };
+  return build(0, runs.length);
 }
 
 /**

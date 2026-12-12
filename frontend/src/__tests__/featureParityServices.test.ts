@@ -6,6 +6,7 @@ import {createListingOnApi, patchListingOnApi} from '../services/listingsApi';
 import {mapBackendListingToListing} from '../services/listingMapper';
 import {applyListingTemplate,createListingTemplate,listListingTemplates} from '../services/listingTemplatesApi';
 import {createTransfer,cancelTransfer} from '../services/transfersApi';
+import { cancelCoOwnOrder } from '../services/marketApi';
 const template={id:'t',name:'Vintage',fields:{brand:'Brand',tags:['vintage']},useCount:0,lastUsedAt:null,createdAt:'2026-10-30',updatedAt:'2026-10-30'};
 const transfer={id:'x',userId:'u',walletId:'w',fxQuoteId:null,beneficiaryId:'b',sourceCurrency:'GBP',sourceAmountMinor:'9007199254740993',targetCurrency:'GBP',targetAmountMinor:'9007199254740993',state:'PROCESSING',rail:null,railRef:null,uetr:null,failureCode:null,failureMessage:null,idempotencyKey:'immutable',txId:null,fundedAt:null,completedAt:null,createdAt:'2026-10-30T00:00:00.000Z',updatedAt:'2026-10-30T00:00:00.000Z'};
 beforeEach(()=>fetchJson.mockReset());
@@ -50,6 +51,21 @@ describe('native feature parity services',()=>{
   it('does not report a domain-failed cancellation as success',async()=>{
     fetchJson.mockResolvedValueOnce({ok:false,error:'Not cancellable'});
     await expect(cancelTransfer('x')).rejects.toThrow();
+  });
+  it('requires an exact Co-Own cancel receipt and excludes the native offline write queue', async () => {
+    const order = { id: 41, status: 'cancelled', filledUnits: 2, remainingUnits: 0 };
+    fetchJson
+      .mockResolvedValueOnce({ ok: true, order: { ...order, id: 42 } })
+      .mockResolvedValueOnce({ ok: true, order });
+    await expect(cancelCoOwnOrder('asset-1', 41, 'owner-1')).rejects.toMatchObject({
+      details: { code: 'WRITE_RESULT_UNKNOWN' },
+    });
+    await expect(cancelCoOwnOrder('asset-1', 41, 'owner-1')).resolves.toEqual({ ok: true, order });
+    expect(fetchJson.mock.calls[1]).toEqual([
+      '/co-own/assets/asset-1/orders/41/cancel',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: 'owner-1' }) },
+      { immediateWrite: true },
+    ]);
   });
   it('publishes and patches seller-declared tags as separate validated listing fields',async()=>{
     fetchJson.mockResolvedValueOnce({ok:true,listingId:'listing'}).mockResolvedValueOnce({ok:true,listingId:'listing'});

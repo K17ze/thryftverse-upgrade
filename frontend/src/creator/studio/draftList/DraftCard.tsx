@@ -18,7 +18,7 @@ import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Control, HitSlop, Stroke } from '../../../theme/designTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import type { DraftMeta } from '../../core/projectStore/drafts';
+import type { DraftLibraryItem } from './useDraftLibrary';
 import { formatRelativeTime } from '../../../utils/dateFormat';
 import { CreatorCanvas } from '../../canvas/CreatorCanvas';
 import type { CreatorDocument } from '../../core/projectStore/composition';
@@ -30,7 +30,7 @@ const SCRIM = 'rgba(0,0,0,0.55)';
 const SCRIM_STRONG = 'rgba(0,0,0,0.72)';
 
 interface DraftCardProps {
-  item: DraftMeta;
+  item: DraftLibraryItem;
   doc: CreatorDocument | null | undefined;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
@@ -168,9 +168,15 @@ export function DraftCard({
           {item.title}
         </Text>
         <Text style={styles.draftCardSub} numberOfLines={1}>
-          {item.type === 'look' ? t('draftList.typeLook') : t('draftList.typePoster')} · {formatRelativeTime(item.updatedAt)}
+          {item.type === 'look' ? t('draftList.typeLook') : t('draftList.typePoster')} · {originLabel(item, t)} · {formatRelativeTime(item.updatedAt)}
         </Text>
       </View>
     </AnimatedPressable>
   );
+}
+
+function originLabel(item: DraftLibraryItem, t: (key: string) => string): string {
+  if (item.origin.kind === 'legacy-device') return t('draftList.sourceDeviceShort');
+  if (item.origin.kind === 'guest') return t('draftList.sourceGuestShort');
+  return t('draftList.sourceAccountShort');
 }

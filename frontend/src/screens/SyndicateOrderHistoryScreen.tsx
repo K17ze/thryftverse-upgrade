@@ -23,7 +23,7 @@ import { SkeletonLoader } from '../components/SkeletonLoader';
 import { Space, Radius, Typography, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
-import { parseApiError } from '../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { haptics } from '../utils/haptics';
 import { formatCoOwnIze } from '../utils/currency';
@@ -415,7 +415,11 @@ export default function CoOwnOrderHistoryScreen() {
           })
           .catch((error) => {
             const parsed = parseApiError(error, 'Unable to cancel this order');
-            if (parsed.isNetworkError) {
+            // `isNetworkError` only reports a request that never got a status at all. A 5xx arrives
+            // with a status and without an answer, and a write the offline queue captured is still
+            // going to be replayed — both leave this cancel unresolved, so the boundary's answer is
+            // asked for here rather than inferred from the transport.
+            if (isMutationOutcomeUnknown(parsed)) {
               // U26: lost response — the cancel may have succeeded but we
               // never received the acknowledgment. Keep the row in the
               // "Cancelling…" state so the user does not assume success or

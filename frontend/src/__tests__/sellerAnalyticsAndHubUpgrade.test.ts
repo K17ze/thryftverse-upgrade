@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { formatDateRange } from '../utils/dateFormat';
+import { namespaceT, setI18nLocale } from '../i18n/i18n';
 
 describe('Seller Hub and Analytics Upgrade Verification', () => {
   const sellerHubPath = path.resolve(__dirname, '../screens/SellerHubScreen.tsx');
@@ -111,36 +112,49 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     }
   });
 
-  it('verifies SellerAnalyticsScreen contains flagship architecture and 0 AI slop', () => {
+  it('verifies SellerAnalyticsScreen composes the surface and reads copy from the catalogue', async () => {
     const content = fs.readFileSync(sellerAnalyticsPath, 'utf8');
+    await setI18nLocale('en');
+    const analytics = namespaceT('analytics');
 
     // No internal framework jargon or AI advice slop
     expect(content).not.toContain('Victory Native GPU analytics');
     expect(content).not.toContain('playbook');
     expect(content).not.toContain('Storefront Optimization');
 
-    // Multi-metric dimension switcher present
+    // Multi-metric dimension switcher present, composed from the analytics surfaces rather than
+    // rendered inline in the screen.
     expect(content).toContain('MetricDimension');
-    expect(content).toContain('Sales Trajectory');
-    expect(content).toContain('Order Volume');
-    expect(content).toContain('Store Traffic');
-    expect(content).toContain('Conversion Trajectory');
+    expect(content).toContain('AnalyticsPortfolio');
+    expect(content).toContain('AnalyticsListings');
+    expect(content).toContain('ListingAnalyticsDetail');
+
+    // Every sentence is asked for from the analytics namespace. This guard used to pin the section
+    // names as English literals inside the screen file, which meant the screen could only ever be
+    // read in one language. The names are keys now, so the guard names the keys and checks the
+    // catalogue answers them — which is the thing the literals were only ever standing in for.
+    expect(content).toContain("namespaceT('analytics')");
+    expect(analytics('seller.title')).toBe('Seller Analytics');
+    expect(analytics('seller.dimension.sales')).toBe('Sales trajectory');
+    expect(analytics('seller.dimension.orders')).toBe('Order volume');
+    expect(analytics('seller.dimension.views')).toBe('Store traffic');
+    expect(analytics('seller.dimension.conversion')).toBe('Conversion trajectory');
 
     // 5-Stage Conversion Journey Pipeline
-    expect(content).toContain('Conversion journey');
-    expect(content).toContain('Discovery Impressions');
-    expect(content).toContain('Qualified Detail Views');
-    expect(content).toContain('Vault Saves');
-    expect(content).toContain('Direct Offers & Inquiries');
-    expect(content).toContain('Settled Sales');
+    expect(analytics('seller.portfolio.journey')).toBe('Conversion journey');
+    expect(analytics('seller.funnel.impressions')).toBe('Discovery impressions');
+    expect(analytics('seller.funnel.views')).toBe('Qualified detail views');
+    expect(analytics('seller.funnel.saves')).toBe('Vault saves');
+    expect(analytics('seller.funnel.offers')).toBe('Direct offers & inquiries');
+    expect(analytics('seller.funnel.purchases')).toBe('Settled sales');
 
     // Portfolio category distribution
-    expect(content).toContain('Inventory category mix');
+    expect(analytics('seller.portfolio.categoryMix')).toBe('Inventory category mix');
 
     // Market price benchmark spectrum & adjustments
-    expect(content).toContain('Market price spectrum');
-    expect(content).toContain('Price adjustments');
-    expect(content).toContain('Velocity opportunities');
+    expect(analytics('listingDetail.comparables.title')).toBe('Market price spectrum');
+    expect(analytics('listingDetail.priceHistory.title')).toBe('Price adjustments');
+    expect(analytics('seller.listings.velocity')).toBe('Velocity opportunities');
   });
 
   describe('Commerce Analytics Domain Logic', () => {
@@ -636,9 +650,11 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(content).toContain("'90d'");
     });
 
-    it('verifies AnalyticsDateRangeSheet component exists with validation', () => {
+    it('verifies AnalyticsDateRangeSheet component exists with validation', async () => {
       const sheetPath = path.resolve(__dirname, '../components/seller/analytics/AnalyticsDateRangeSheet.tsx');
       const sheetContent = fs.readFileSync(sheetPath, 'utf8');
+      await setI18nLocale('en');
+      const analytics = namespaceT('analytics');
 
       // Sheet uses existing BottomSheet primitive
       expect(sheetContent).toContain('BottomSheet');
@@ -648,14 +664,19 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(sheetContent).toContain('startDate');
       expect(sheetContent).toContain('endDate');
 
-      // Has quick presets inside the sheet
-      expect(sheetContent).toContain('Last 7 days');
-      expect(sheetContent).toContain('Last 30 days');
-      expect(sheetContent).toContain('Last 90 days');
+      // Has quick presets inside the sheet. The span lives in the code and the wording in the
+      // catalogue, so a preset reads as "Last 7 days" in English and as the reader's own language
+      // everywhere else — checking the file for English here would only ever prove it was read in
+      // one language.
+      expect(sheetContent).toContain('QUICK_PRESETS');
+      expect(sheetContent).toContain("tt('range.lastDays'");
+      expect(analytics('seller.range.lastDays', { days: 7 })).toBe('Last 7 days');
+      expect(analytics('seller.range.lastDays', { days: 30 })).toBe('Last 30 days');
+      expect(analytics('seller.range.lastDays', { days: 90 })).toBe('Last 90 days');
 
-      // Has Apply and Cancel actions
-      expect(sheetContent).toContain('Apply');
-      expect(sheetContent).toContain('Cancel');
+      // Has Apply and Cancel actions, the shared button vocabulary doing the wording
+      expect(sheetContent).toContain("tt('range.apply')");
+      expect(sheetContent).toContain("ct('cancel')");
 
       // Uses the validation function
       expect(sheetContent).toContain('validateCustomRange');

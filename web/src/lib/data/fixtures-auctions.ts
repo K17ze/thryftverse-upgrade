@@ -16,6 +16,7 @@ import type {
 } from '@/lib/contracts/auction';
 import { AUCTION_WINDOW_MS, BID_INCREMENT_RATE } from '@/lib/contracts/auction';
 import { listingById } from '@/lib/data/fixtures';
+import { resolveAuctionUrgencyBand } from '../../../../packages/domain/auctionStatus';
 
 // Module-scope clock — every timestamp below is an offset from this instant.
 const NOW_MS = Date.now();
@@ -425,13 +426,24 @@ export function countdownLabel(vm: AuctionViewModel): string {
   return `Ends in ${formatDuration(vm.msToEnd)}`;
 }
 
-/** Urgency tone — under an hour warms up, final five minutes go loud. */
+/** Urgency tone — under an hour warms up, the final five minutes go loud. The window is the shared
+ *  clock authority's (`packages/domain/auctionStatus.js`): the same bands the app's rails, its
+ *  countdown bar and its payment banner read, so a lot is not "closing" on one client and ordinary on
+ *  the other. Which tone a band earns is this client's own choice and stays here. */
 export function countdownUrgency(vm: AuctionViewModel): CountdownUrgency {
   if (vm.lifecycle === 'ended') return 'ended';
   const ms = vm.lifecycle === 'live' ? vm.msToEnd : vm.msToStart;
-  if (ms < 5 * MIN) return 'final';
-  if (ms < HOUR) return 'soon';
-  return 'normal';
+  switch (resolveAuctionUrgencyBand(ms)) {
+    case 'finalMinutes':
+      return 'final';
+    case 'endingSoon':
+      return 'soon';
+    default:
+      /* A clock already past is not an urgent one. These thresholds used to be plain `<`
+       * comparisons on a number that could be negative — a lot whose clock had run out while its
+       * lifecycle had not caught up landed in the *loudest* tone. */
+      return 'normal';
+  }
 }
 
 /** Live competition threshold — five or more bids is a contested lot

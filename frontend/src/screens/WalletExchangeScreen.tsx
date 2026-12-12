@@ -449,11 +449,11 @@ export default function WalletExchangeScreen() {
         show(parsed.message, 'error');
         setStep('amount');
       } else {
-        const isNetworkError =
-          isOffline ||
-          parsed.isNetworkError ||
-          (error instanceof Error && /network|fetch|timeout/i.test(error.message));
-        setErrorMessage(isNetworkError ? t('errorDropped') : parsed.message);
+        // This picks which copy to show, not what happened to the mutation: the boundary already
+        // knows whether the request reached the server, and re-guessing it from the error text would
+        // dress a local refusal in connection language.
+        const undelivered = isOffline || parsed.isNetworkError;
+        setErrorMessage(undelivered ? t('errorDropped') : parsed.message);
         haptic.error();
         setStep('error');
       }

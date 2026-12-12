@@ -41,12 +41,12 @@ export interface CoOwnCapabilities {
 /** GET /co-own/assets/:id → item.marketSnapshot — freshness + provenance
  *  for the market figures. `sourceAsOf` is the newest timestamp the
  *  snapshot's sources report (not the response assembly time), and
- *  `connectionStatus` is the server's live/stale/closed verdict. Detail
+ *  `connectionStatus` is the server's live/stale/degraded/closed verdict. Detail
  *  reads only — absent on list items and fixtures. */
 export interface CoOwnMarketSnapshot {
   asOf: string;
   sourceAsOf: string;
-  connectionStatus: 'live' | 'stale' | 'closed';
+  connectionStatus: 'live' | 'stale' | 'closed' | 'degraded';
   lastExecutionPriceGbp: number | null;
   lastExecutionAt: string | null;
   volume24hGbp: number | null;

@@ -219,7 +219,11 @@ export function createGalleriaStyles(colors: ThemeColors, layout: GalleriaStyleL
     assetImageWrap: {
       width: '100%',
       borderRadius: Radius.lg,
-      overflow: 'hidden' },
+      overflow: 'hidden',
+      // The reserved media box holds a surface, not transparency: an asset tile
+      // keeps its shape while expo-image decodes, so a slow image never punches
+      // a hole in the masonry rhythm. Shared by both Galleria walls.
+      backgroundColor: colors.surfaceAlt },
     assetImage: {
       width: '100%',
       height: '100%' } as ImageStyle,

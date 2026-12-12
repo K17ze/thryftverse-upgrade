@@ -26,7 +26,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { showWishlistChangeOutcome } from '../platform/product/wishlistFeedback';
 import { describeListingCardPostage } from '../platform/product/listingPurchaseTerms';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO, resolveListingMediaAspectRatio, resolveServerListingMediaAspectRatio } from '../utils/listingMediaGeometry';
-import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../utils/measuredMediaRatio';
+import { useMediaAspectRatio } from '../utils/measuredMediaRatio';
 import { useRenderTrace } from '../performance/renderTrace';
 import { SustainabilityBadge } from './product/SustainabilityBadge';
 import type { DiscoveryListingSummary } from '../contracts/DiscoveryListingSummary';
@@ -661,32 +661,33 @@ function ProductDiscoveryTileBase({
   const pricePlacement: PricePlacement = TILE_PRICE_PLACEMENT.ProductDiscoveryTile;
   const priceStyles = React.useMemo(() => createOnMediaPriceStyles(colors), [colors]);
   const gallery = React.useMemo(() => discoveryGallery({ images: item.images, media: item.media }), [item.images, item.media]);
+  // The image-only tile and the gallery both show the first published still,
+  // even when a video occurs earlier in images[]. Cache geometry against that
+  // rendered source, not the listing's recycled cell identity.
+  const primaryImage = getListingCoverUri(item.images ?? [], '', item.media ?? []);
+  const primaryMedia = findListingCoverMedia(item.media, primaryImage);
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const tileWidth = downscaleWidth ?? measuredWidth;
   const hasGallery = gallery.length > 1 && tileWidth > 0;
   useRenderTrace('ProductDiscoveryTile', { itemId: item.id, isSaved, aspectRatio });
   // Geometry truth order: explicit caller reservation → server geometry →
-  // session-measured decoded pixels → the honest 3:4 portrait standard.
-  // Server-provided dims (top-level fields or the media[] record) are real
-  // API truth; when a feed row carries none (e.g. the /recommendations
-  // For-You feed does not join listing_images), the measured-geometry
-  // feedback cache supplies the real ratio after first decode — the
-  // Pinterest pattern that turns a uniform grid into a true masonry
-  // stagger.
+  // session-measured decoded pixels → the honest 3:4 portrait standard. The order
+  // itself is owned by `useMediaAspectRatio`: a feed unit, a product tile and a
+  // home card all had to answer the same question and each answered it in its own
+  // words, which is how a rule drifts. Server-provided dims (top-level fields or
+  // the media[] record) are real API truth; when a feed row carries none (e.g. the
+  // /recommendations For-You feed does not join listing_images), the measured
+  // geometry supplies the real ratio after first decode — the pattern that turns a
+  // uniform grid into a true masonry stagger.
   const serverRatio = resolveServerListingMediaAspectRatio(item);
-  const measuredRatio = useMeasuredMediaRatio(
-    aspectRatio == null && serverRatio == null ? item.id : null,
-  );
-  const ratio = aspectRatio ?? serverRatio ?? measuredRatio ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO;
-  // Report the decoded pixel geometry only when the row carried no server
-  // truth — measurements never override the API, and each id records once.
-  const handleMediaLoad = useCallback(
-    (event: { source: { width: number; height: number } }) => {
-      if (serverRatio != null) return;
-      recordMeasuredMediaRatio(item.id, event.source.width, event.source.height);
-    },
-    [serverRatio, item.id],
-  );
+  const { ratio, measurementKey, onLoad: handleMediaLoad } = useMediaAspectRatio({
+    owner: 'listing',
+    ownerId: item.id,
+    mediaId: primaryMedia?.id,
+    uri: primaryImage,
+    authoritative: aspectRatio ?? serverRatio,
+    reservation: DEFAULT_LISTING_MEDIA_ASPECT_RATIO,
+  });
   // Truthful price: the tile never fabricates £0. A null price (e.g. a
   // search result whose index row carries no price) renders no price line;
   // the accessibility label states the honest state.
@@ -708,11 +709,9 @@ function ProductDiscoveryTileBase({
       : null;
   // Use getListingCoverUri to always pick an image (not a video) — ExpoImage
   // cannot render video URIs, and the discovery tile is image-only.
-  const primaryImage = getListingCoverUri(item.images ?? [], '', item.media ?? []);
   // Resolve the canonical media record matching the cover URI so the tile
   // renders its pipeline blurhash/LQIP and serves a sized derivative
   // instead of the full-resolution original.
-  const primaryMedia = findListingCoverMedia(item.media, primaryImage);
   const showSaveButton = !!onSaveToggle;
   // The one postage fact a card may state, owned by the same module that owns
   // the item page's postage and returns sentences. The row projects
@@ -797,6 +796,7 @@ function ProductDiscoveryTileBase({
         ) : primaryImage ? (
           <SharedTransitionView style={StyleSheet.absoluteFill} sharedTransitionTag={sharedTag}>
           <CachedImage
+            key={measurementKey ?? JSON.stringify([primaryMedia?.id ?? null, primaryImage])}
             uri={primaryImage}
             mediaKind={primaryMedia?.kind}
             style={StyleSheet.absoluteFill}

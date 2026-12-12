@@ -449,6 +449,9 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
+    // Cells live in a horizontal ScrollView: never compress them, or a
+    // grown label gets squeezed back into truncation inside the rail.
+    flexShrink: 0,
   },
   // ── Primary/secondary separator ──
   // A hairline vertical divider between the two declared lanes. Communicates

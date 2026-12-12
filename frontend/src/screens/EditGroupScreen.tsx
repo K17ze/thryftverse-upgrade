@@ -42,6 +42,7 @@ import { EditGroupSheets } from '../components/groupchatinfo/EditGroupSheets';
 import {
   EditGroupChecking,
   EditGroupNotFound,
+  EditGroupPermissionUnavailable,
   EditGroupRestricted,
 } from '../components/groupchatinfo/EditGroupStates';
 
@@ -75,7 +76,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
     saveStatus,
     navigation,
   });
-  const { editPermission, canEditGroup } = useEditGroupPermission(
+  const { editPermission, canEditGroup, retryPermissionCheck } = useEditGroupPermission(
     conversation,
     conversationId,
     currentUser?.id
@@ -90,6 +91,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
   const { isLeaving, leaveGroup } = useEditGroupLeave({
     conversationId,
     currentUserId: currentUser?.id,
+    hasUnsavedChanges: form.hasChanges,
     setConfirmSheet,
     navigation,
   });
@@ -135,9 +137,21 @@ export default function EditGroupScreen({ navigation, route }: Props) {
     return <EditGroupChecking onBack={() => navigation.goBack()} />;
   }
 
+  if (editPermission === 'error') {
+    return (
+      <EditGroupPermissionUnavailable
+        onBack={() => navigation.goBack()}
+        onRetry={retryPermissionCheck}
+      />
+    );
+  }
+
   if (!canEditGroup) {
     return <EditGroupRestricted onBack={() => navigation.goBack()} />;
   }
+
+  const leaveDisabled =
+    isLeaving || form.isSaving || media.isUploadingPhoto || media.isUploadingCover;
 
   const mosaicMembers = (conversation.participantProfiles ?? []).map((member) => ({
     id: member.id,
@@ -162,12 +176,20 @@ export default function EditGroupScreen({ navigation, route }: Props) {
           isUploadingCover={media.isUploadingCover}
           avatarDisplayUri={media.avatarDisplayUri}
           isUploadingPhoto={media.isUploadingPhoto}
+          avatarUploadError={media.avatarUploadError}
+          coverUploadError={media.coverUploadError}
+          canRetryAvatar={media.canRetryAvatar}
+          canRetryCover={media.canRetryCover}
           isSaving={form.isSaving}
           mosaicMembers={mosaicMembers}
           fallbackInitials={form.name.trim() || 'Group'}
           groupId={conversationId}
           onPickCover={handlePickCoverPhoto}
           onPickAvatar={handlePickGroupPhoto}
+          onRetryCover={media.retryCover}
+          onRetryAvatar={media.retryAvatar}
+          onDiscardFailedCover={media.discardFailedCover}
+          onDiscardFailedAvatar={media.discardFailedAvatar}
         />
 
         <View style={styles.formColumn}>
@@ -175,6 +197,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
           <EditGroupFieldsSection
             name={form.name}
             description={form.description}
+            disabled={form.isSaving}
             onNameChange={form.handleNameChange}
             onDescriptionChange={form.handleDescriptionChange}
           />
@@ -199,6 +222,7 @@ export default function EditGroupScreen({ navigation, route }: Props) {
               form.isSaving ||
               media.isUploadingPhoto ||
               media.isUploadingCover ||
+              media.hasFailedUpload ||
               !form.name.trim() ||
               !form.hasChanges
             }
@@ -207,15 +231,15 @@ export default function EditGroupScreen({ navigation, route }: Props) {
 
           {/* ── Leave ── */}
           <AnimatedPressable
-            style={[styles.leaveRow, isLeaving && styles.disabled]}
+            style={[styles.leaveRow, leaveDisabled && styles.disabled]}
             onPress={leaveGroup}
             activeOpacity={0.68}
             scaleValue={0.985}
-            disabled={isLeaving}
+            disabled={leaveDisabled}
             accessibilityRole="button"
             accessibilityLabel={isLeaving ? t('edit.leavingA11y') : t('edit.leave')}
             accessibilityHint={t('edit.leaveHint')}
-            accessibilityState={{ busy: isLeaving, disabled: isLeaving }}
+            accessibilityState={{ busy: isLeaving || form.isSaving, disabled: leaveDisabled }}
           >
             {isLeaving ? (
               <ActivityIndicator size="small" color={colors.dangerText} />

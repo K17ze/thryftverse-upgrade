@@ -26,7 +26,7 @@ import {
   getPaymentIntentStatus,
   type CommerceOrder,
 } from '../../services/commerceApi';
-import { parseApiError, ApiRequestError, isRecord } from '../../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError, ApiRequestError, isRecord } from '../../lib/apiClient';
 import { waitForPaymentIntentSettlement } from '../../services/checkoutPaymentIntent';
 import {
   type CheckoutStage,
@@ -175,6 +175,14 @@ export interface UseCheckoutPaymentFlowOptions {
    * totals after confirmed cancellation of a listing-checkout order.
    */
   applyServerOrder?: (order: CommerceOrder | null) => void;
+  /** Refreshes address-bound persisted quotes after the server rejects the
+   * selected quote. This refreshes checkout data only; it never retries a
+   * payment or treats the rejection as a settlement result. */
+  refreshShippingQuotes?: () => void | Promise<void>;
+  /** The buyer explicitly changed the destination on a resumed order. */
+  forceBoundOrderRebind?: boolean;
+  /** Current destination identity for the persisted shipping quote. */
+  checkoutDestinationKey?: string | null;
 }
 
 /**
@@ -207,6 +215,9 @@ export function useCheckoutPaymentFlow({
   onezeRequiredEstimateIze,
   setHasAttemptedPay,
   applyServerOrder,
+  refreshShippingQuotes,
+  forceBoundOrderRebind = false,
+  checkoutDestinationKey = null,
 }: UseCheckoutPaymentFlowOptions) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
@@ -687,6 +698,7 @@ export function useCheckoutPaymentFlow({
           useOnezePayment ? 'oneze_internal' : isPlatformPayTender ? 'platform_pay' : savedPaymentMethod?.id ?? 'none',
           postageOption.carrierId ?? 'none',
           postageOption.quoteId ?? 'none',
+          checkoutDestinationKey ?? 'destination-unavailable',
           verificationRequested ? 'verified' : 'none',
         ].join('|');
         // Skip re-binding when the order already carries these selections —
@@ -695,6 +707,8 @@ export function useCheckoutPaymentFlow({
         const alreadyBound =
           boundCheckoutSignatureRef.current === boundSignature
           || (
+            !forceBoundOrderRebind
+            &&
             invalidBoundCheckoutOrderIdRef.current !== boundOrderId
             &&
             boundOrder.addressId != null
@@ -1209,9 +1223,43 @@ export function useCheckoutPaymentFlow({
       }
 
       const parsed = parseApiError(error);
-      // Canonical classification — parseApiError.isNetworkError covers raw
-      // fetch failures and timeouts the ad-hoc errorCode check missed.
-      const isNetworkError = isOffline || parsed.isNetworkError;
+      // One classification, the one every money mutation in this app uses. A 5xx arrives with a
+      // status and without an answer: the rail may already have taken the money. `isNetworkError`
+      // alone means "the server answered", which is the false reassurance that skips the settlement
+      // poll below and invites a second charge for a payment that already went through.
+      const outcomeUnknown = isMutationOutcomeUnknown(parsed, isOffline);
+
+      // Shipping quotes are short lived. If one expires between selection
+      // and the order/bind request, repeating Pay with the same quote only
+      // repeats the failure. Rehydrate the quote from the backend and let
+      // the buyer review any changed delivery price before another attempt.
+      // This branch runs before generic 409 handling and never creates or
+      // retries a payment intent.
+      if (
+        parsed.code === 'SHIPPING_QUOTE_INVALID'
+        || parsed.code === 'FALLBACK_QUOTE_NOT_CHARGEABLE'
+        || parsed.code === 'SHIPPING_QUOTE_REQUIRED'
+      ) {
+        pendingIntentIdRef.current = null;
+        // An explicit rejection from order creation means no order owns this
+        // create key. A refreshed quote changes the payload, so replaying the
+        // rejected key would correctly trigger an idempotency mismatch.
+        if (!createdOrderIdRef.current) orderIdempotencyKeyRef.current = null;
+        if (boundOrderId) {
+          boundCheckoutSignatureRef.current = null;
+          invalidBoundCheckoutOrderIdRef.current = boundOrderId;
+        }
+        setStage('payment_failed');
+        stageRef.current = 'payment_failed';
+        setOrderError(namespaceT('commerce')('checkout.shippingQuoteStale'));
+        try {
+          await refreshShippingQuotes?.();
+        } catch {
+          // Hydration owns its own visible error state. Keep checkout
+          // blocked if it cannot obtain a current persisted quote.
+        }
+        return;
+      }
 
       // ── Error-code switch — each server code maps to its truthful state
       // instead of collapsing into a generic retryable failure. ──
@@ -1412,7 +1460,7 @@ export function useCheckoutPaymentFlow({
         return;
       }
 
-      if (isNetworkError && pendingIntentIdRef.current) {
+      if (outcomeUnknown && pendingIntentIdRef.current) {
         // Lost response during payment — the server may have committed.
         // Show unknown_outcome and poll for the authoritative status instead
         // of telling the user the payment failed (which invites unsafe retry).
@@ -1462,7 +1510,10 @@ export function useCheckoutPaymentFlow({
         );
       } else {
         setStage('payment_failed');
-        const message = isNetworkError
+        // Copy, not outcome: only an undelivered request is described as a connection problem. A 5xx
+        // has its own answer and gets the server's reason, or the honest payment-failure line.
+        const undelivered = isOffline || parsed.isNetworkError;
+        const message = undelivered
           ? namespaceT('commerce')('checkout.error.offline')
           : (error instanceof Error ? error.message : namespaceT('commerce')('checkout.error.paymentFailed'));
         setOrderError(message);
@@ -1502,6 +1553,9 @@ export function useCheckoutPaymentFlow({
     verificationRequested,
     setHasAttemptedPay,
     applyServerOrder,
+    refreshShippingQuotes,
+    forceBoundOrderRebind,
+    checkoutDestinationKey,
   ]);
 
   // Named-tender entry point for the Apple Pay / Google Pay buttons — keeps

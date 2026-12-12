@@ -15,7 +15,9 @@ import { useBiometricGate } from '../hooks/useBiometricGate';
 import { useBreakpoint } from '../hooks/useBreakpoint';
 import { useToast } from '../context/ToastContext';
 import { cancelCoOwnOrderReservation, placeCoOwnOrder, lookupCoOwnOrderByIdempotencyKey, fetchCoOwnAssetById } from '../services/marketApi';
-import { parseApiError } from '../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import { OFFLINE_WRITE_QUEUED_CODE } from '../lib/offlineQueue';
+import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
 import { FEE_RATE_PERCENT_DIGITS, formatCoOwnQuoteGbp, formatRatePercent, formatCoOwnIze } from '../utils/currency';
@@ -89,6 +91,9 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   const haptic = useHaptic();
   const biometricGate = useBiometricGate();
   const { show } = useToast();
+  // Whether the device currently believes it can reach the network is an input to how a dropped
+  // response is classified — the same input every other money surface passes to the boundary.
+  const { isOffline } = useConnectivity();
   const currentUser = useStore((state) => state.currentUser);
   const invalidateCoOwnAsset = useInvalidateCoOwnAsset();
 
@@ -414,49 +419,68 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
       goOrderHistory({ orderId: String(remoteOrder.order.id), assetId });
     } catch (error) {
       const parsedError = parseApiError(error, t('trade.error.submitFailed'));
-      if (!parsedError.isNetworkError) {
-        show(parsedError.message, parsedError.status && parsedError.status >= 500 ? 'error' : 'info');
-        // Non-network failure at this point is treated as recoverable-but-distinct
-        // by the backend's own idempotency dedup; keep the key so a user retry
-        // after fixing the cause (e.g. re-authenticating) still dedupes correctly.
-      } else {
-        // P0.7: Network error — the request may or may not have reached the
-        // server. Attempt to look up the result by idempotency key before
-        // telling the user the result is unknown.
-        try {
-          const lookup = await lookupCoOwnOrderByIdempotencyKey(
-            assetId,
-            idempotencyKeyRef.current!,
-          );
-          if (lookup.status === 'acknowledged') {
-            // The idempotency lookup returned the server's actual order
-            // status. Mirror that status instead of treating acknowledgement
-            // as execution.
-            if (lookup.order.status === 'rejected') {
-              show(t('trade.confirm.outcome.rejected'), 'error');
-            } else if (lookup.order.status === 'filled') {
-              show(t('trade.confirm.outcome.filledConfirmed'), 'success');
-            } else if (lookup.order.status === 'partially_filled') {
-              show(t('trade.confirm.outcome.partialConfirmed'), 'info');
-            } else {
-              show(t('trade.confirm.outcome.restingConfirmed'), 'info');
-            }
-            goOrderHistory({ orderId: String(lookup.order.id), assetId });
-            return;
+
+      // Two branches were carrying three different endings. Each one needs a different answer, and
+      // `isNetworkError` cannot tell them apart — it reports the transport, not the outcome.
+      if (parsedError.code === OFFLINE_WRITE_QUEUED_CODE) {
+        // The command never left the device and the client has queued it for automatic replay with
+        // this same idempotency key. Nothing was declined and nothing is unknown yet, so the key is
+        // kept, the reservation is held, and the user is told what was actually done: saved, not
+        // submitted. A lookup now would find no record and read as "not placed", which would be a
+        // claim about an order the queue has not yet sent.
+        show(parsedError.message, 'info');
+        return;
+      }
+
+      if (!isMutationOutcomeUnknown(parsedError, isOffline)) {
+        // A refusal: the server understood the command and declined it. That is a blocking answer,
+        // and the key stays so a retry after the cause is fixed still dedupes against the same
+        // command (the backend's own idempotency dedup relies on this).
+        show(parsedError.message, 'error');
+        return;
+      }
+
+      // The response was lost, not the answer refused: the transport dropped, a 5xx arrived without
+      // an answer, or the server said this key is still committing. An order may already be live, so
+      // it is reconciled against the server's own record before anything is said about it (§11).
+      try {
+        const lookup = await lookupCoOwnOrderByIdempotencyKey(
+          assetId,
+          idempotencyKeyRef.current!,
+        );
+        if (lookup.status === 'acknowledged') {
+          // The idempotency lookup returned the server's actual order
+          // status. Mirror that status instead of treating acknowledgement
+          // as execution.
+          if (lookup.order.status === 'rejected') {
+            show(t('trade.confirm.outcome.rejected'), 'error');
+          } else if (lookup.order.status === 'filled') {
+            show(t('trade.confirm.outcome.filledConfirmed'), 'success');
+          } else if (lookup.order.status === 'partially_filled') {
+            show(t('trade.confirm.outcome.partialConfirmed'), 'info');
+          } else {
+            show(t('trade.confirm.outcome.restingConfirmed'), 'info');
           }
-          if (lookup.status === 'processing') {
-            show(t('trade.confirm.outcome.unknown'), 'info');
-            // Outcome unknown — pass the idempotency key so the history screen
-            // can locate the order once the server finishes processing it.
-            goOrderHistory({ idempotencyKey: idempotencyKeyRef.current!, assetId });
-            return;
-          }
-          // safe_to_retry — no record found, keep the key for safe retry
-          show(t('trade.confirm.outcome.notPlaced'), 'error');
-        } catch {
-          // Lookup itself failed — keep the key so retry is a safe no-op
-          show(t('trade.confirm.outcome.engineUnavailable'), 'error');
+          goOrderHistory({ orderId: String(lookup.order.id), assetId });
+          return;
         }
+        if (lookup.status === 'processing') {
+          show(t('trade.confirm.outcome.unknown'), 'info');
+          // Outcome unknown — pass the idempotency key so the history screen
+          // can locate the order once the server finishes processing it.
+          goOrderHistory({ idempotencyKey: idempotencyKeyRef.current!, assetId });
+          return;
+        }
+        // safe_to_retry — no record was ever written, so this order was not placed and the key may
+        // be used again. Saying so is safe precisely because the lookup proved it.
+        show(t('trade.confirm.outcome.notPlaced'), 'error');
+      } catch {
+        // The lookup could not answer either. The order may still be live, so the honest statement
+        // is that the result is unconfirmed — not that the trading engine is down, which is a claim
+        // about the server this reading cannot support. The idempotency key goes with the reader so
+        // the ledger can locate the order once it lands.
+        show(t('trade.confirm.outcome.unknown'), 'info');
+        goOrderHistory({ idempotencyKey: idempotencyKeyRef.current!, assetId });
       }
     } finally {
       setIsSubmitting(false);

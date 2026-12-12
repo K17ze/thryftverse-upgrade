@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { Space, Radius, Typography, Control } from '../../theme/designTokens';
+import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
@@ -29,7 +29,13 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       justifyContent: 'space-between',
       paddingHorizontal: gutter,
       paddingTop: Space.xxs,
-      paddingBottom: Space.xs,
+      // The header is the whole first chrome block now: the full-width
+      // "All categories" disclosure band that used to sit under the title is
+      // gone (it restated the screen heading and spent 56pt before the first
+      // result), so this bottom pad is the single gap between the title row and
+      // the refinement rail: 8pt above the chips, 4pt below them before the
+      // first result. Two chrome lines, one rhythm.
+      paddingBottom: Space.sm,
       gap: Space.xs },
     headerActions: { flexDirection: 'row', alignItems: 'center' },
 
@@ -37,11 +43,16 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       flex: 1,
       minWidth: 0 },
     hugeTitle: {
-      fontSize: TypographyV2.sectionTitle.size,
-      fontFamily: TypographyV2.sectionTitle.fontFamily,
+      // Screen identity, not a section label. This used to paint at the
+      // sectionTitle stop (16/24) — the same role a look tile uses for its
+      // overlay title — while the screenTitle stop (24/32) was unused. The
+      // discovery screen is the marketplace's front page; its title should
+      // dominate the chrome, not sit level with the cards beneath it.
+      fontSize: TypographyV2.screenTitle.size,
+      fontFamily: TypographyV2.screenTitle.fontFamily,
       color: colors.textPrimary,
-      letterSpacing: TypographyV2.sectionTitle.letterSpacing,
-      lineHeight: TypographyV2.sectionTitle.lineHeight },
+      letterSpacing: TypographyV2.screenTitle.letterSpacing,
+      lineHeight: TypographyV2.screenTitle.lineHeight },
     itemCountText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -51,65 +62,53 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
 
     filterBar: { paddingBottom: Space.xs },
     filterRow: { paddingHorizontal: gutter, gap: Space.xsSm, alignItems: 'center' },
+    // ONE chip grammar for the whole refinement row — the category-tree entry,
+    // the filter trigger, the sort trigger and (when this context can be
+    // saved) Save search all wear it. 36dp tall, 12dp radius, one hairline
+    // stroke, transparent fill; 16pt icons, 14sp labels. The reference chip is
+    // 24dp tall at a 12dp radius (Pinterest card-chip tokens) and Depop's sort
+    // pill is 14sp; this app's controls carry a little more label, so the shape
+    // is 36dp at the same 12dp radius. The old row was a 48dp capsule beside a
+    // filled sort box and two bare text actions — three grammars in one line.
+    //
+    // Every control's 36pt visible box sits inside AnimatedPressable's 12pt
+    // default hit slop (60pt effective target), which is how a compact chip
+    // keeps a ≥44pt target without drawing a bigger box.
     filterPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xsSm,
-      paddingHorizontal: Space.smPlus,
-      minHeight: Control.row,
-      borderRadius: Radius.full,
+      paddingHorizontal: Space.sm,
+      // Control.chrome (36) — the compact visible box a control draws; the
+      // 44pt+ target comes from AnimatedPressable's hit slop, never from a
+      // bigger drawn pill.
+      height: Control.chrome,
+      borderRadius: Radius.lg,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
       backgroundColor: 'transparent' },
+    // State is said by stroke weight + ink, never by a fill: the active chip
+    // keeps the same shape as its neighbours and only firms its border, so one
+    // control never turns into a different-looking primary beside the others.
     filterPillActive: {
       borderColor: colors.textPrimary },
-    filterPillTextActive: { color: colors.textPrimary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
-    saveSearchAction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xsSm,
-      paddingHorizontal: Space.smPlus,
-      minHeight: Control.row,
-      backgroundColor: 'transparent' },
-    filterPillText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
-    saveSearchTextActive: {
-      color: colors.brand,
-      fontFamily: Typography.family.semibold },
-    sortTrigger: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xsSm,
-      paddingHorizontal: Space.smPlus,
-      minHeight: Control.row,
-      backgroundColor: 'transparent' },
-    sortTriggerActive: {
-      backgroundColor: colors.surfaceAlt,
-      borderRadius: Radius.md },
-    sortTriggerText: { color: colors.textSecondary, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
-    sortTriggerTextActive: { color: colors.textPrimary, fontFamily: TypographyV2.meta.fontFamily },
-    sortMenu: {
-      marginHorizontal: gutter,
-      marginBottom: Space.sm,
-      borderRadius: Radius.md,
-      overflow: 'hidden',
-      backgroundColor: colors.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border },
-    sortMenuItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: Space.smPlus,
-      paddingHorizontal: Space.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border },
-    sortMenuItemText: {
+    // Save search is an action on the current search, not a selection: when it
+    // has happened the chip keeps the shape and takes the brand stroke.
+    filterPillSaved: {
+      borderColor: colors.brand },
+    filterPillText: {
+      color: colors.textSecondary,
+      // 14sp label rung (Pinterest's chip type ladder is 12/14/16; Depop's sort
+      // pill reads at 14sp). Weight stays the chip's 500 at rest.
       fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      color: colors.textPrimary },
-    sortMenuItemTextActive: {
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily },
+    filterPillTextActive: {
+      color: colors.textPrimary,
+      fontFamily: TypographyV2.bodyStrong.fontFamily },
+    filterPillTextSaved: {
       color: colors.brand,
-      fontFamily: Typography.family.semibold },
+      fontFamily: TypographyV2.bodyStrong.fontFamily },
     activeBadgeRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -123,7 +122,7 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       gap: Space.xs,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xsSm,
-      borderRadius: Radius.full,
+      borderRadius: Radius.lg,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },
     activeBadgeText: {
@@ -136,41 +135,28 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       alignItems: 'center',
       justifyContent: 'center' },
     signalSubRail: {
-      paddingBottom: Space.sm,
+      paddingBottom: Space.xs,
     },
     signalSubRailContent: {
       paddingHorizontal: gutter,
-      gap: Space.xs,
+      gap: Space.sm,
       alignItems: 'center',
     },
-    signalSubTarget: { minHeight: Control.row, justifyContent: 'center' },
+    signalSubTarget: { minHeight: Control.row, minWidth: Control.row, justifyContent: 'center', alignItems: 'center' },
     signalSubChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs,
-      paddingHorizontal: Space.smPlus,
+      paddingHorizontal: Space.sm,
       paddingVertical: Space.xs,
-      borderRadius: Radius.full,
+      backgroundColor: 'transparent',
+      // Same state grammar as the filter pills above: a hairline border the
+      // active state firms, never a solid fill — one refinement zone, one
+      // grammar.
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      backgroundColor: 'transparent',
-    },
-    signalSubChipPersonalized: {
-      borderColor: colors.borderSubtle,
-      backgroundColor: colors.surfaceAlt,
     },
     signalSubChipActive: {
-      backgroundColor: colors.textPrimary,
       borderColor: colors.textPrimary,
-    },
-    signalSubDot: {
-      width: Space.xsSm,
-      height: Space.xsSm,
-      borderRadius: Radius.full,
-      backgroundColor: colors.brand,
-    },
-    signalSubDotActive: {
-      backgroundColor: colors.background,
     },
     signalSubText: {
       fontSize: TypographyV2.meta.size,
@@ -178,8 +164,11 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
       color: colors.textSecondary,
     },
     signalSubTextActive: {
-      color: colors.background,
-      fontFamily: Typography.family.semibold,
+      // Ink, not inverse — the active state firms the stroke and the ink,
+      // matching filterPillActive; and TypographyV2, not the legacy family
+      // table every other rule in this file already reads.
+      color: colors.textPrimary,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
     },
     activeBadgeDivider: {
       width: StyleSheet.hairlineWidth,
@@ -189,7 +178,7 @@ export function createBrowseStyles(colors: ThemeColors, gutter: number = Space.m
     clearAllBtn: {
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xsSm,
-      borderRadius: Radius.full,
+      borderRadius: Radius.lg,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },
     clearAllText: {

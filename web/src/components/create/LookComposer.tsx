@@ -214,6 +214,7 @@ export function LookComposer({ draft, initialFile, onDraftSaved, onBack }: LookC
           <MediaField
             id="look-media-input"
             media={media}
+            focalPoint={{ x: 0.5, y: 0.35 }}
             disabled={busy}
             onPick={pick}
             onClear={clear}

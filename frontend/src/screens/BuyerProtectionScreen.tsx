@@ -2,9 +2,10 @@
  * BuyerProtectionScreen — shows buyer protection status for an order.
  *
  * Displays coverage amount, eligibility window, and claim history.
- * Allows initiating a new protection claim with reason + description.
- * (The API accepts optional evidenceUrls; the claim form does not collect
- * evidence yet — the ticket detail screen is the follow-up surface.)
+ * Allows initiating a new protection claim with reason + description + optional
+ * photo evidence. The claim API has always accepted evidenceUrls; the form now
+ * collects them with the same optional-attachment posture as the order-support
+ * claim flow — photos strengthen a protection claim but never block it.
  */
 import React from 'react';
 import {
@@ -37,6 +38,8 @@ import {
   type BuyerProtectionInfo } from '../services/commerceApi';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { formatFullDate } from '../utils/dateFormat';
+import { SupportEvidenceFileList } from '../components/support/SupportEvidenceFileList';
+import { useSupportEvidenceFiles } from '../hooks/support/useSupportEvidenceFiles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BuyerProtection'>;
 
@@ -49,6 +52,11 @@ const CLAIM_STATE_KEYS: Record<string, string> = {
   open: 'state.open',
   resolved: 'state.resolved',
   closed: 'state.closed' };
+
+// A protection claim takes the same attachment budget as an order-support
+// claim. Evidence is optional and never blocks the claim — the same posture
+// eBay's aftersales takes (PhotoModule.getMinimumPhotosRequired is nullable).
+const BUYER_PROTECTION_EVIDENCE_SLOTS = 3;
 
 export default function BuyerProtectionScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
@@ -82,6 +90,15 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
     onConfirm: () => void;
     variant: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', confirmLabel: t('buyerProtection.submitConfirm'), cancelLabel: t('buyerProtection.cancel'), onConfirm: () => {}, variant: 'default' });
+
+  // Optional photo evidence for the claim. Uploaded URLs are projected into
+  // createBuyerProtectionClaim; the submit control stays gated while a row is
+  // still in flight so a claim is never filed short of an attachment mid-upload.
+  const evidence = useSupportEvidenceFiles({
+    maxFiles: BUYER_PROTECTION_EVIDENCE_SLOTS,
+    show,
+    haptic: { light: () => haptics.tap() },
+  });
 
   const loadProtection = React.useCallback(async () => {
     try {
@@ -127,7 +144,8 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
         try {
           const claim = await createBuyerProtectionClaim(orderId, {
             reason: reason.trim(),
-            description: description.trim() });
+            description: description.trim(),
+            evidenceUrls: evidence.uploadedUrls });
           haptics.success();
           show(t('buyerProtection.submittedToast'), 'success');
           setShowClaimForm(false);
@@ -276,6 +294,24 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
                   accessibilityHint={t('buyerProtection.descHint')}
                 />
 
+                {/* Optional evidence — shared attachment budget + copy with the
+                    order-support claim flow; SupportEvidenceFileList owns its own
+                    supportMedia upload/error strings. Camera capture is offered
+                    because a protection claim is usually about physical condition. */}
+                <Text style={styles.inputLabel}>{t('orderSupport.evidence')}</Text>
+                <Text style={styles.evidenceHint}>{t('orderSupport.evidenceHintPhotos')}</Text>
+                <SupportEvidenceFileList
+                  files={evidence.files}
+                  maxFiles={BUYER_PROTECTION_EVIDENCE_SLOTS}
+                  canAdd={evidence.canAdd}
+                  disabled={submitting}
+                  onAddPhotos={evidence.pickPhotos}
+                  onTakePhoto={evidence.takePhoto}
+                  onAddDocument={evidence.pickDocument}
+                  onRetry={evidence.retryFile}
+                  onRemove={evidence.removeFile}
+                />
+
                 <View style={styles.claimFormActions}>
                   <AppButton
                     title={t('buyerProtection.cancel')}
@@ -289,7 +325,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
                     onPress={handleSubmitClaim}
                     variant="primary"
                     size="md"
-                    disabled={submitting}
+                    disabled={submitting || evidence.isUploading}
                     loading={submitting}
                     style={{ flex: 1 }}
                   />
@@ -351,6 +387,12 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       marginTop: Space.sm,
       marginBottom: Space.xs },
+    evidenceHint: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
+      lineHeight: TypographyV2.meta.lineHeight,
+      marginBottom: Space.sm },
     input: {
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,

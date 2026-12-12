@@ -43,6 +43,10 @@ export function useMotionConfig() {
           tabSwitch: { ...Motion.transitions.tabSwitch, duration: Motion.duration.instant, translateX: 0 },
           crossfade: { ...Motion.transitions.crossfade, duration: Motion.duration.instant },
           mediaLoad: { ...Motion.transitions.mediaLoad, duration: Motion.duration.instant },
+          // Segment switch keeps its identity as a fade (travel zeroed);
+          // the peek settles with no scale travel at all.
+          segmentSwitch: { ...Motion.transitions.segmentSwitch, duration: Motion.duration.instant, translateX: 0 },
+          peek: { ...Motion.transitions.peek, duration: Motion.duration.instant, scaleFrom: 1 },
         }
       : Motion.transitions;
 

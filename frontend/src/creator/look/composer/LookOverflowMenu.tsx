@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { OverflowItem } from '../../canvas/OverflowMenu';
@@ -13,6 +13,7 @@ import { ExportProgressBar } from '../../export/ExportProgress';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { ToolShortcutPanel } from '../../controls/ToolShortcutPanel';
 import type { ContextToolRailModel } from '../../controls/ContextToolRail';
+import { AppIcon } from '../../../components/common/AppIcon';
 // ── Global overflow groups ────────────────────────────────────────────
 // Grouped like the Poster composer's overflow sheet: Canvas, Project,
 // Accessibility, Help. Context tools render above these.
@@ -26,6 +27,7 @@ export type GlobalOverflowItem = {
    *  variant and the trailing check. */
   selected?: boolean;
   label: string;
+  disabled?: boolean;
   /**
    * Rows whose work the sheet itself has to show — a running save and its
    * progress — keep the sheet open, because that is where the progress is
@@ -120,6 +122,19 @@ export function LookOverflowMenu({
                   style={[styles.overflowGroup, groupIndex > 0 && styles.overflowGroupGap]}
                 >
                   {group.items.map((item) => {
+                    if (item.disabled) {
+                      return (
+                        <View key={item.id} style={styles.overflowStatus}>
+                          <AppIcon name={item.icon} size="standard" color="textSecondary" decorative />
+                          <Text
+                            style={[styles.overflowStatusText, { color: colors.textSecondary }]}
+                            accessibilityLiveRegion="polite"
+                          >
+                            {item.label}
+                          </Text>
+                        </View>
+                      );
+                    }
                     const isVideoSaveStop = item.id === 'look-stop-video-save';
                     return (
                       <View key={item.id}>

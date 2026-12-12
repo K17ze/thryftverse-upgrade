@@ -12,6 +12,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { namespaceT } from '../../i18n/i18n';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -39,6 +40,11 @@ export function CoOwnSupportCTA({
   compact,
 }: CoOwnSupportCTAProps) {
   const { colors } = useAppTheme();
+  // Every label here is catalogue copy. The component used to spell 'Support',
+  // 'Contact support', 'Raise a dispute' and 'View support history' as English
+  // literals, which is why no locale-carrying screen could mount it — the hub has
+  // had no support or dispute entry point at all while this sat unused.
+  const hubT = namespaceT('coOwn');
 
   const handleContact = () => { haptics.tap(); onContactSupport?.(); };
   const handleDispute = () => { haptics.tap(); onRaiseDispute?.(); };
@@ -54,9 +60,10 @@ export function CoOwnSupportCTA({
       <View style={styles.headerRow}>
         <AppIcon name="headset-outline" size="sm" color="textSecondary" decorative />
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          Support
+          {hubT('hub.support.title')}
         </Text>
         {isSupportAvailable != null && (
+          // Availability is stated in words too — a dot alone is not a message.
           <View style={[styles.availabilityDot, { backgroundColor: isSupportAvailable ? colors.success : colors.textMuted }]} />
         )}
       </View>
@@ -71,17 +78,17 @@ export function CoOwnSupportCTA({
               { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Contact support"
+            accessibilityLabel={hubT('hub.support.contact')}
           >
             <View style={styles.actionLeft}>
               <AppIcon name="chatbubbles-outline" size="sm" color="textPrimary" decorative />
               <View style={styles.actionTextWrap}>
                 <Text style={[styles.actionTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-                  Contact support
+                  {hubT('hub.support.contact')}
                 </Text>
                 {isSupportAvailable != null && (
                   <Text style={[styles.actionSub, { color: isSupportAvailable ? colors.successText : colors.textMuted }]} numberOfLines={1}>
-                    {isSupportAvailable ? 'Available now' : 'Leave a message'}
+                    {isSupportAvailable ? hubT('hub.support.availableNow') : hubT('hub.support.leaveMessage')}
                   </Text>
                 )}
               </View>
@@ -98,12 +105,12 @@ export function CoOwnSupportCTA({
               { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Raise a dispute"
+            accessibilityLabel={hubT('hub.support.raiseDispute')}
           >
             <View style={styles.actionLeft}>
               <AppIcon concept="flag" size="sm" color="textPrimary" decorative />
               <Text style={[styles.actionTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-                Raise a dispute
+                {hubT('hub.support.raiseDispute')}
               </Text>
             </View>
             <AppIcon concept="forward" size={IconSize.sm} color="textMuted" decorative />
@@ -115,11 +122,11 @@ export function CoOwnSupportCTA({
             onPress={handleHistory}
             style={styles.historyRow}
             accessibilityRole="button"
-            accessibilityLabel="View support history"
+            accessibilityLabel={hubT('hub.support.history')}
             scaleValue={0.98}
           >
             <Text style={[styles.historyText, { color: colors.textSecondary }]}>
-              Support history
+              {hubT('hub.support.history')}
             </Text>
             <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
           </AnimatedPressable>

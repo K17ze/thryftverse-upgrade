@@ -152,6 +152,9 @@ export class UploadManager {
   /** In-memory mirror of persisted jobs for synchronous access. */
   private jobsCache: Map<string, UploadJob> = new Map();
   private processing = false;
+  private readonly isScopeCurrent: () => boolean;
+  private disposed = false;
+  private readonly disposalController = new AbortController();
   /** Per-job timestamp (ms) of the last progress persist to the job store.
    *  Progress events fire very frequently; throttling the AsyncStorage
    *  write to at most once every 500ms avoids a storm of read-modify-write
@@ -199,8 +202,10 @@ export class UploadManager {
       multipartEnabled?: boolean;
       partSize?: number;
     },
+    isScopeCurrent: () => boolean = () => true,
   ) {
     this.jobStore = jobStore;
+    this.isScopeCurrent = isScopeCurrent;
     this.maxConcurrent = options?.maxConcurrent ?? DEFAULT_MAX_CONCURRENT;
     this.multipartEnabled = options?.multipartEnabled ?? true;
     this.multipartUploader = new MultipartUploader({
@@ -226,6 +231,7 @@ export class UploadManager {
    * auto-processing) to begin.
    */
   async queueUpload(params: QueueUploadParams): Promise<string> {
+    if (!this.isActive()) throw new Error('Upload account changed. Please try again.');
     // In-flight dedup: the existing-job check below happens before the
     // async `resolveFileSize` call, so two concurrent calls for the same
     // asset would both pass it and create duplicate jobs. Join on a
@@ -245,6 +251,7 @@ export class UploadManager {
 
   private async queueUploadInner(params: QueueUploadParams): Promise<string> {
     await this.hydrate();
+    if (!this.isActive()) throw new Error('Upload account changed. Please try again.');
 
     // Idempotency: check for an existing job with the same key.
     const existingJob = this.findExistingJob(params);
@@ -289,6 +296,7 @@ export class UploadManager {
 
     // Resolve real file size. Never 0.
     const sizeBytes = await this.resolveFileSize(params.localPath);
+    if (!this.isActive()) throw new Error('Upload account changed. Please try again.');
 
     // Pre-validate against the maximum allowed file size. Failing early
     // here avoids wasting a presign round-trip (and potentially starting a
@@ -315,8 +323,9 @@ export class UploadManager {
       createdAt: now,
       updatedAt: now,
     };
-    this.jobsCache.set(id, job);
     await this.jobStore.addJob(job);
+    if (!this.isActive()) throw new Error('Upload account changed. Please try again.');
+    this.jobsCache.set(id, job);
     this.emit({ type: 'jobAdded', job });
     // Kick off processing so callers don't need to call processQueue manually.
     void this.processQueue();
@@ -346,6 +355,7 @@ export class UploadManager {
    *   uploader; single-PUT jobs restart the byte stream honestly).
    */
   setOnline(online: boolean): void {
+    if (!this.isActive()) return;
     if (online === this.isOnline) return;
     this.isOnline = online;
     this.emit({ type: 'connectivityChanged', online });
@@ -377,17 +387,22 @@ export class UploadManager {
    * No-ops while offline — jobs stay `queued` until connectivity returns.
    */
   async processQueue(): Promise<void> {
+    if (!this.isActive()) return;
     if (this.processing || !this.isOnline) return;
     this.processing = true;
     try {
       await this.hydrate();
+      if (!this.isActive()) return;
 
       while (this.activeUploads.size < this.maxConcurrent) {
+        if (!this.isActive()) break;
         const next = this.pickNextJob();
         if (!next) break;
         // Fire-and-forget; the loop continues as slots free up.
         void this.processJob(next);
       }
+    } catch {
+      // A later queue or recovery request can retry a transient storage read.
     } finally {
       this.processing = false;
     }
@@ -401,6 +416,7 @@ export class UploadManager {
    * state (see `retryJob` / `resumeJob`).
    */
   pauseJob(jobId: string): void {
+    if (!this.isActive()) return;
     const controller = this.activeUploads.get(jobId);
     const current = this.jobsCache.get(jobId);
     if (current && (current.status === 'completed' || current.status === 'failed'
@@ -422,6 +438,7 @@ export class UploadManager {
    * duplicate drive the moment the running attempt frees its slot.
    */
   async resumeJob(jobId: string): Promise<void> {
+    if (!this.isActive()) return;
     const current = this.jobsCache.get(jobId);
     if (!current || this.activeUploads.has(jobId)) return;
     if (current.status !== 'paused' && current.status !== 'failed') return;
@@ -429,6 +446,7 @@ export class UploadManager {
       const session = { ...current.session, presignedUrls: {} };
       this.jobsCache.set(jobId, { ...current, session });
       await this.jobStore.updateJob(jobId, { session });
+      if (!this.isActive()) return;
     }
     await this.persistState(jobId, {
       status: 'queued',
@@ -452,7 +470,9 @@ export class UploadManager {
    * purges it like any other settled job.
    */
   async cancelJob(jobId: string): Promise<void> {
+    if (!this.isActive()) return;
     await this.hydrate();
+    if (!this.isActive()) return;
     const controller = this.activeUploads.get(jobId);
     // Same contract as pauseJob — abort in place; processJob's finally
     // owns the removal so a concurrent resume can never double-drive.
@@ -462,6 +482,7 @@ export class UploadManager {
     // disk without being in the hydrated cache, and updateJob is a no-op
     // when no row exists at all.
     await this.jobStore.updateJob(jobId, { status: 'cancelled' });
+    if (!this.isActive()) return;
     const snapshot = job
       ? { ...job, status: 'cancelled' as const, updatedAt: Date.now() }
       : undefined;
@@ -469,6 +490,7 @@ export class UploadManager {
     // Abort the multipart session if one exists.
     if (snapshot?.session) {
       await this.multipartUploader.abort(snapshot.session, snapshot.localPath);
+      if (!this.isActive()) return;
     }
     this.jobsCache.delete(jobId);
     this.clearThroughput(jobId);
@@ -478,6 +500,7 @@ export class UploadManager {
 
   /** Retry a failed job: reset retry counter and re-queue. */
   async retryJob(jobId: string): Promise<void> {
+    if (!this.isActive()) return;
     const current = this.jobsCache.get(jobId);
     if (!current || this.activeUploads.has(jobId)) return;
     if (current.status !== 'failed') return;
@@ -492,7 +515,9 @@ export class UploadManager {
 
   /** Get all jobs for a project (from the in-memory cache, hydrated lazily). */
   async getJobs(projectId: string): Promise<UploadJob[]> {
+    if (!this.isActive()) return [];
     await this.hydrate();
+    if (!this.isActive()) return [];
     const result: UploadJob[] = [];
     for (const job of this.jobsCache.values()) {
       if (job.projectId === projectId) result.push(job);
@@ -500,9 +525,18 @@ export class UploadManager {
     return result;
   }
 
+  /** Snapshot the live hydrated queue without crash-recovery normalization. */
+  async getAllJobs(): Promise<UploadJob[]> {
+    await this.hydrate();
+    if (!this.isActive()) return [];
+    return [...this.jobsCache.values()];
+  }
+
   /** Restore persisted jobs after process start and resume recoverable work. */
   async resumePendingJobs(): Promise<void> {
+    if (!this.isActive()) return;
     await this.hydrate();
+    if (!this.isActive()) return;
     for (const job of this.jobsCache.values()) {
       if (!this.activeUploads.has(job.id) && (
         job.status === 'uploading' || job.status === 'initiating'
@@ -545,7 +579,9 @@ export class UploadManager {
    * further status transitions.
    */
   async reconcileOnStartup(): Promise<{ resumedCount: number }> {
+    if (!this.isActive()) return { resumedCount: 0 };
     await this.hydrate();
+    if (!this.isActive()) return { resumedCount: 0 };
     let resumedCount = 0;
     const recoverable: UploadJob['status'][] = ['queued', 'uploading', 'initiating', 'stalled', 'confirming'];
     for (const job of this.jobsCache.values()) {
@@ -557,6 +593,7 @@ export class UploadManager {
           error: undefined,
           errorCode: undefined,
         });
+        if (!this.isActive()) return { resumedCount: 0 };
       }
     }
     await this.processQueue();
@@ -565,6 +602,9 @@ export class UploadManager {
 
   /** Stop timers and abort active work when the JS runtime is torn down. */
   dispose(): void {
+    this.disposed = true;
+    this.disposalController.abort();
+    this.listeners.clear();
     if (this.stallCheckInterval) clearInterval(this.stallCheckInterval);
     this.stallCheckInterval = undefined;
     // Mark each in-flight job offline-aborted AND requeue it — an
@@ -591,10 +631,12 @@ export class UploadManager {
   }
 
   private async hydrate(): Promise<void> {
+    if (!this.isActive()) return;
     if (this.jobsCache.size > 0) return;
     if (!this.hydrationPromise) {
       this.hydrationPromise = this.jobStore.loadJobs()
         .then((jobs) => {
+          if (!this.isActive()) return;
           // Terminal-job retention: completed/failed jobs serve no
           // recovery purpose after the retention window and would
           // otherwise grow AsyncStorage unboundedly across sessions.
@@ -622,6 +664,35 @@ export class UploadManager {
         });
     }
     await this.hydrationPromise;
+  }
+
+  private isActive(): boolean {
+    return !this.disposed && this.isScopeCurrent();
+  }
+
+  private waitForPoll(intervalMs: number, callerSignal?: AbortSignal): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const disposalSignal = this.disposalController.signal;
+      if (disposalSignal.aborted || callerSignal?.aborted) {
+        reject(new Error('Upload wait aborted.'));
+        return;
+      }
+      const cleanup = () => {
+        clearTimeout(timer);
+        disposalSignal.removeEventListener('abort', abort);
+        callerSignal?.removeEventListener('abort', abort);
+      };
+      const abort = () => {
+        cleanup();
+        reject(new Error('Upload wait aborted.'));
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        resolve();
+      }, intervalMs);
+      disposalSignal.addEventListener('abort', abort, { once: true });
+      callerSignal?.addEventListener('abort', abort, { once: true });
+    });
   }
 
   /**
@@ -655,6 +726,7 @@ export class UploadManager {
     intervalMs = 250,
     opts?: { signal?: AbortSignal; timeoutMs?: number },
   ): Promise<UploadJob[]> {
+    if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
     // First, make sure the queue is processing.
     void this.processQueue();
 
@@ -663,7 +735,9 @@ export class UploadManager {
     // Poll until all jobs are settled.
     // eslint-disable-next-line no-constant-condition
     while (true) {
+      if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
       const jobs = await this.getJobs(projectId);
+      if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
       if (jobs.length === 0) return jobs;
       const allSettled = jobs.every(
         (j) => j.status === 'completed' || j.status === 'failed'
@@ -674,8 +748,9 @@ export class UploadManager {
         return jobs;
       }
       try {
-        await abortableSleep(intervalMs, opts?.signal);
+        await this.waitForPoll(intervalMs, opts?.signal);
       } catch {
+        if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
         // Aborted mid-poll — return the latest list per the contract.
         return this.getJobs(projectId);
       }
@@ -744,11 +819,16 @@ export class UploadManager {
     this.activeUploads.set(job.id, controller);
 
     await this.persistState(job.id, { status: 'uploading' });
+    if (!this.isActive()) {
+      this.activeUploads.delete(job.id);
+      return;
+    }
     const started = this.jobsCache.get(job.id);
     if (started) this.emit({ type: 'jobStarted', job: started });
 
     try {
       const result = await this.runWithRetry(job, controller.signal);
+      if (!this.isActive() || controller.signal.aborted) return;
       if (result.ok) {
         await this.persistState(job.id, {
           status: 'completed',
@@ -808,6 +888,7 @@ export class UploadManager {
       // is the same shape — the job stays 'queued' for auto-resume.
       const current = this.jobsCache.get(job.id);
       if (
+        !this.isActive() ||
         controller.signal.aborted ||
         current?.status === 'paused' ||
         current?.status === 'cancelled' ||
@@ -859,11 +940,12 @@ export class UploadManager {
     // The retry counter is persisted below purely for telemetry/resume
     // visibility, not for controlling the loop bound.
     for (let attempt = 0; attempt < job.maxRetries; attempt++) {
-      if (signal.aborted) {
+      if (signal.aborted || !this.isActive()) {
         return { ok: false, error: 'Aborted', errorCode: 'aborted' };
       }
       // Persist retry counter for telemetry / resume visibility.
       await this.persistState(job.id, { retries: attempt });
+      if (!this.isActive()) return { ok: false, error: 'Aborted', errorCode: 'aborted' };
 
       const current = this.jobsCache.get(job.id) ?? job;
 
@@ -875,6 +957,7 @@ export class UploadManager {
       let uploadSource: PreparedUploadSource;
       try {
         uploadSource = await this.prepareUploadSource(current, signal);
+        if (!this.isActive() || signal.aborted) return { ok: false, error: 'Aborted', errorCode: 'aborted' };
       } catch (err: unknown) {
         if (signal.aborted) {
           return { ok: false, error: 'Aborted', errorCode: 'aborted' };
@@ -913,6 +996,7 @@ export class UploadManager {
       // ── transferring / finalizing — IG UploadPhase.UPLOADING +
       // SharePhase parity. Transitions below fire inside the transports.
       await this.setPhase(job.id, 'transferring');
+      if (!this.isActive() || signal.aborted) return { ok: false, error: 'Aborted', errorCode: 'aborted' };
 
       try {
         // Choose transport on the bytes actually transferred: a
@@ -1594,6 +1678,7 @@ export class UploadManager {
    * every state change is durable.
    */
   private async persistState(jobId: string, updates: Partial<UploadJob>): Promise<void> {
+    if (!this.isActive()) return;
     const current = this.jobsCache.get(jobId);
     if (!current) return;
     // `cancelled` is terminal: the only legal transition out is an
@@ -1619,6 +1704,7 @@ export class UploadManager {
 
   /** Broadcast an event to all subscribers. */
   private emit(event: UploadEvent): void {
+    if (!this.isActive()) return;
     for (const listener of this.listeners) {
       try {
         listener(event);

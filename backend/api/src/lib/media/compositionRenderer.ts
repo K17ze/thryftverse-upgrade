@@ -3627,7 +3627,8 @@ function planAnimatedOverlay(
       : null,
     rotationExpr: rotSamples ? samplesToStaircaseExpr(rotSamples, fps) : null,
     opacityExpr: opa
-      ? samplesToStaircaseExpr(opa.map((v) => clamp(v, 0, 1)), fps)
+      // geq exposes the timestamp as T. The transform filters use t.
+      ? samplesToStaircaseExpr(opa.map((v) => clamp(v, 0, 1)), fps, 'T')
       : null,
   };
 }
@@ -3639,14 +3640,17 @@ function planAnimatedOverlay(
  */
 function buildAnimatedInputChain(plan: AnimatedOverlayPlan, staticRotation: number, staticOpacity: number): string {
   const chain: string[] = ['format=rgba'];
-  // Rotate BEFORE scale: rotate's ow/oh are evaluated once at init, so its
-  // input dims must stay constant — rotw(iw)/roth(ih) give the full-rotation
-  // bounding box. scale=eval=frame then varies dims per frame on top.
+  // Rotate BEFORE scale: rotate's ow/oh are evaluated once at init. A
+  // keyframed rotation needs a canvas large enough for every angle.
   // Uniform scale and rotation commute, so ordering is visually exact.
   const angleExpr = plan.rotationExpr
     ?? (staticRotation % 360 !== 0 ? staticRotation.toFixed(4) : null);
   if (angleExpr) {
-    chain.push(`rotate=a='(${angleExpr})*PI/180':ow='rotw(iw)':oh='roth(ih)':c=none`);
+    const angle = `(${angleExpr})*PI/180`;
+    const diagonal = 'ceil(sqrt(iw*iw+ih*ih))';
+    const maxWidth = plan.rotationExpr ? diagonal : `ceil(rotw(${angle}))`;
+    const maxHeight = plan.rotationExpr ? diagonal : `ceil(roth(${angle}))`;
+    chain.push(`rotate=a='${angle}':ow='${maxWidth}':oh='${maxHeight}':c=none`);
   }
   if (plan.scaleExpr) {
     chain.push(`scale=eval=frame:w='iw*(${plan.scaleExpr})':h='ih*(${plan.scaleExpr})'`);
@@ -3878,77 +3882,58 @@ async function renderVideoComposition(
     const authoredOverlays = overlayLayers.filter(
       (l) => l.type !== 'text' || str(l.payload['text'], '') !== '',
     );
-    const animatedOverlayLayers = authoredOverlays.filter((l) => layerHasKeyframes(l.keyframes));
-    const staticOverlayLayers = authoredOverlays.filter((l) => !layerHasKeyframes(l.keyframes));
-
     if (overlayLayers.length > 0 && (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)) {
       throw new Error('Video dimensions are required to render authored overlays');
     }
 
-    // Rasterise each keyframed overlay into its own tight PNG. Scale and
-    // opacity are neutralised in the raster when the corresponding track is
-    // keyframed — the FFmpeg chain applies them per frame instead.
-    const animatedOverlays: Array<{
+    type StaticRun = { layers: CompositionLayer[]; timeRange: CompositionLayer['timeRange'] | null };
+    type OverlayInput = {
       pngPath: string;
-      layer: CompositionLayer;
-      plan: AnimatedOverlayPlan;
-    }> = [];
-    for (const al of animatedOverlayLayers) {
-      try {
-        const plan = planAnimatedOverlay(al, probeFrameRate, outputDurationMs);
-        const rasterLayer: CompositionLayer = {
-          ...al,
-          scale: plan.scaleExpr ? 1 : al.scale,
-          opacity: plan.opacityExpr ? 1 : al.opacity,
-          // payload.opacity stays in the raster: it is static, not
-          // per-frame-varying, and the sticker/text renderers fold it into
-          // `layer.opacity * payload.opacity` — the geq chain then applies
-          // keyframe × layer.opacity on top for the full product.
-        };
-        const png = await renderOverlayPng(rasterLayer, width, height, allowedUrls);
-        if (!png) throw new Error(`Required ${al.type} overlay could not be rendered`);
-        const pngPath = path.join(tmpdir(), `comp-anov-${randomUUID()}.png`);
-        await writeFile(pngPath, png);
-        overlayPngPaths.push(pngPath);
-        animatedOverlays.push({ pngPath, layer: al, plan });
-      } catch (error) {
-        logger.warn(
-          { layerId: al.id, error: String(error) },
-          '[compositionRenderer] required animated overlay rasterise failed',
-        );
-        throw error;
-      }
-    }
+      timeRange: CompositionLayer['timeRange'] | null;
+      animation?: { layer: CompositionLayer; plan: AnimatedOverlayPlan };
+    };
+    const overlayInputs: OverlayInput[] = [];
+    let staticRun: StaticRun | null = null;
+    const flushStaticRun = async (run: StaticRun) => {
+      const png = await buildStaticOverlayPng(run.layers, width, height, allowedUrls);
+      if (!png) throw new Error('Required overlay group could not be rendered');
+      const pngPath = path.join(tmpdir(), `comp-overlay-${randomUUID()}.png`);
+      await writeFile(pngPath, png);
+      overlayPngPaths.push(pngPath);
+      overlayInputs.push({ pngPath, timeRange: run.timeRange });
+    };
 
-    // Group static overlay layers by identical timeRange (empty key = always
-    // on). One PNG per window, one `overlay` filter per PNG.
-    const overlayGroups: Array<{ pngPath: string; timeRange: { startMs: number; endMs: number } | null }> = [];
-    if (staticOverlayLayers.length > 0 && width > 0 && height > 0) {
-      const buckets = new Map<string, { layers: CompositionLayer[]; timeRange: { startMs: number; endMs: number } | null }>();
-      for (const sl of staticOverlayLayers) {
-        const tr = sl.timeRange ?? null;
-        const key = tr ? `${tr.startMs}:${tr.endMs}` : '';
-        const bucket = buckets.get(key) ?? { layers: [], timeRange: tr };
-        bucket.layers.push(sl);
-        buckets.set(key, bucket);
-      }
-      for (const bucket of buckets.values()) {
-        try {
-          const png = await buildStaticOverlayPng(bucket.layers, width, height, allowedUrls);
-          if (!png) throw new Error('Required overlay group could not be rendered');
-          const pngPath = path.join(tmpdir(), `comp-overlay-${randomUUID()}.png`);
-          await writeFile(pngPath, png);
-          overlayPngPaths.push(pngPath);
-          overlayGroups.push({ pngPath, timeRange: bucket.timeRange });
-        } catch (error) {
-          logger.warn(
-            { error: String(error) },
-            '[compositionRenderer] required overlay group failed',
-          );
-          throw error;
+    for (const overlay of authoredOverlays) {
+      const timeRange = overlay.timeRange ?? null;
+      if (!layerHasKeyframes(overlay.keyframes)) {
+        // Coalesce adjacent layers only. Bucketing layers across the painter
+        // order would move a layer above or below intervening overlays.
+        if (staticRun && staticRun.timeRange?.startMs === timeRange?.startMs &&
+          staticRun.timeRange?.endMs === timeRange?.endMs) {
+          staticRun.layers.push(overlay);
+        } else {
+          if (staticRun) await flushStaticRun(staticRun);
+          staticRun = { layers: [overlay], timeRange };
         }
+        continue;
       }
+      if (staticRun) {
+        await flushStaticRun(staticRun);
+        staticRun = null;
+      }
+      const plan = planAnimatedOverlay(overlay, probeFrameRate, outputDurationMs);
+      const png = await renderOverlayPng({
+        ...overlay,
+        scale: plan.scaleExpr ? 1 : overlay.scale,
+        opacity: plan.opacityExpr ? 1 : overlay.opacity,
+      }, width, height, allowedUrls);
+      if (!png) throw new Error(`Required ${overlay.type} overlay could not be rendered`);
+      const pngPath = path.join(tmpdir(), `comp-anov-${randomUUID()}.png`);
+      await writeFile(pngPath, png);
+      overlayPngPaths.push(pngPath);
+      overlayInputs.push({ pngPath, timeRange, animation: { layer: overlay, plan } });
     }
+    if (staticRun) await flushStaticRun(staticRun);
 
     // Authored pixel effects on the media layer — filters, recipes,
     // adjusts, blur, vignette, grain — translate into an FFmpeg chain
@@ -4005,19 +3990,13 @@ async function renderVideoComposition(
       }
       a.push('-i', inputPath!);
 
-      const activeOverlayGroups = overlayGroups;
-      const activeAnimated = animatedOverlays;
-      // Static overlay PNGs are inputs 1..K (one per timeRange group); each
-      // animated layer follows as a `-loop 1` input at the output frame
-      // rate so its `t` tracks output time for the sampled expressions.
-      for (const g of activeOverlayGroups) a.push('-i', g.pngPath);
-      const animBase = 1 + activeOverlayGroups.length;
-      for (const ap of activeAnimated) {
-        a.push('-loop', '1', '-framerate', String(probeFrameRate), '-i', ap.pngPath);
+      for (const overlay of overlayInputs) {
+        if (overlay.animation) a.push('-loop', '1', '-framerate', String(probeFrameRate));
+        a.push('-i', overlay.pngPath);
       }
       // Green-screen backdrop input — looped like the overlay rasters so
       // its `t` tracks output time under the keyed media.
-      const gsInputIdx = greenScreen && gsBgPath ? animBase + activeAnimated.length : -1;
+      const gsInputIdx = greenScreen && gsBgPath ? 1 + overlayInputs.length : -1;
       if (gsInputIdx >= 0) {
         a.push('-loop', '1', '-framerate', String(probeFrameRate), '-i', gsBgPath!);
       }
@@ -4042,8 +4021,8 @@ async function renderVideoComposition(
       const gridZoomFx = normalizeMotionEffect(layer.payload['motionEffect']);
       const gridZoom = gridLayout === undefined
         && gridZoomFx?.id === 'grid-zoom' && gridZoomFx.intensity > 0;
-      const useComplex = advancedVideo || activeOverlayGroups.length > 0
-        || activeAnimated.length > 0 || mediaAnimated || greenScreen !== null
+      const useComplex = advancedVideo || overlayInputs.length > 0
+        || mediaAnimated || greenScreen !== null
         || gridLayout !== undefined || gridZoom;
 
       if (useComplex) {
@@ -4269,13 +4248,15 @@ async function renderVideoComposition(
           parts.push(`[gsbg][${vCur}]overlay=0:0[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         }
-        activeOverlayGroups.forEach((g, i) => {
-          const enable = overlayTimeEnable(g.timeRange);
-          parts.push(`[${vCur}][${i + 1}:v]overlay=0:0${enable}[${vNext()}]`);
-          vCur = `v${vSeq - 1}`;
-        });
-        activeAnimated.forEach((ap, j) => {
-          const idx = animBase + j;
+        overlayInputs.forEach((overlay, i) => {
+          const idx = i + 1;
+          const enable = overlayTimeEnable(overlay.timeRange);
+          const ap = overlay.animation;
+          if (!ap) {
+            parts.push(`[${vCur}][${idx}:v]overlay=0:0${enable}[${vNext()}]`);
+            vCur = `v${vSeq - 1}`;
+            return;
+          }
           const prep =
             `fps=${probeFrameRate}` +
             `,trim=end=${msToSec(Math.max(outputDurationMs, frameMs))}` +
@@ -4287,11 +4268,9 @@ async function renderVideoComposition(
               ap.layer.rotation,
               ap.plan.opacityExpr ? ap.layer.opacity : 1,
             );
-          parts.push(`[${idx}:v]${prep}[anov${j}]`);
+          parts.push(`[${idx}:v]${prep}[anov${i}]`);
           const { x, y } = animatedOverlayXY(ap.layer, ap.plan);
-          const tr = ap.layer.timeRange ?? null;
-          const enable = overlayTimeEnable(tr);
-          parts.push(`[${vCur}][anov${j}]overlay=x='${x}':y='${y}'${enable}[${vNext()}]`);
+          parts.push(`[${vCur}][anov${i}]overlay=x='${x}':y='${y}'${enable}[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         });
 
@@ -4450,7 +4429,7 @@ async function renderVideoComposition(
         hasFreeze,
         speedCurve: speedCurve !== null,
         overlayCount: authoredOverlays.length,
-        overlayInputs: overlayGroups.length + animatedOverlays.length,
+        overlayInputs: overlayInputs.length,
         size: buffer.length,
       },
       '[compositionRenderer] video composition rendered',

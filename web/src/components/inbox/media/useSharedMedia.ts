@@ -3,14 +3,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DATA_MODE } from '@/lib/api/client';
 import type { Conversation } from '@/lib/contracts/domain';
-import { isVideoUri } from '@/lib/utils/media';
 import {
+  mergeSharedMedia,
+  remoteMediaItemFor,
   sharedMediaItemsFor,
+  type RemoteMediaRow,
   type SharedMediaItem,
 } from './sharedMediaModel';
 
-export function useSharedMedia(conversation: Conversation | null | undefined) {
-  const [remote, setRemote] = useState<SharedMediaItem[]>([]);
+export function useSharedMedia(
+  conversation: Conversation | null | undefined,
+  viewerId?: string,
+) {
+  // The feed is kept as the rows the server returned. Mapping them here would
+  // need the conversation object, and a conversation from the query cache is
+  // not the same object on every render: keying the fetch on it re-fires the
+  // request forever. The rows are the durable part; the mapping belongs to the
+  // render that has both sources in scope.
+  const [remoteRows, setRemoteRows] = useState<RemoteMediaRow[]>([]);
   const conversationId = conversation?.id;
 
   // Live mode fetches the server media feed once — the local store only
@@ -26,25 +36,7 @@ export function useSharedMedia(conversation: Conversation | null | undefined) {
       )
       .then((payload) => {
         if (!active || !payload?.items) return;
-        setRemote(
-          (
-            payload.items as Array<{
-              id: string;
-              mediaUri: string;
-              mediaType?: string;
-              senderUserId?: string | null;
-              createdAt?: string;
-            }>
-          )
-            .filter((it) => it.mediaType !== 'document')
-            .map((it) => ({
-              id: it.id,
-              uri: it.mediaUri,
-              isVideo: it.mediaType === 'video' || isVideoUri(it.mediaUri),
-              senderLabel: 'Member',
-              timestamp: it.createdAt,
-            })),
-        );
+        setRemoteRows(payload.items as RemoteMediaRow[]);
       })
       .catch(() => {
         // Media absence is honest — the grid renders what the thread knows.
@@ -54,10 +46,13 @@ export function useSharedMedia(conversation: Conversation | null | undefined) {
     };
   }, [conversationId]);
 
+  // The grid and the thread are one conversation's media read two ways, so
+  // ordering and attribution are settled in the model rather than here.
   return useMemo(() => {
     if (!conversation) return [];
-    const local = sharedMediaItemsFor(conversation);
-    const seen = new Set(local.map((m) => m.id));
-    return [...local, ...remote.filter((m) => !seen.has(m.id))];
-  }, [conversation, remote]);
+    const remote = remoteRows
+      .map((row) => remoteMediaItemFor(conversation, row, viewerId))
+      .filter((item): item is SharedMediaItem => item !== null);
+    return mergeSharedMedia(sharedMediaItemsFor(conversation, viewerId), remote);
+  }, [conversation, remoteRows, viewerId]);
 }

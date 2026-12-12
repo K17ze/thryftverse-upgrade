@@ -234,6 +234,7 @@ export function useChatPanelWorkflow(conversationId: string) {
     menuMessage,
   } = useChatMessageFeed({
     conversation,
+    viewerId,
     historyOlder: history.older,
     pending,
     query: interactions.query,

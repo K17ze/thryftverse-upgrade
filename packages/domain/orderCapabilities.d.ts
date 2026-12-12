@@ -96,6 +96,43 @@ export declare function resolveNextActionHintId(args: {
   isDelivered?: boolean;
 }): string | null;
 
+/**
+ * The shape `resolveEtaWindow` returns: a stated delivery window, or null when
+ * the data states none. Never a string — wording is each client's own.
+ */
+export type EtaWindow =
+  | { kind: 'single'; days: number }
+  | { kind: 'range'; minDays: number; maxDays: number };
+
+/**
+ * One rule for turning fulfilment-snapshot day bounds into a delivery window,
+ * shared by every client that renders an ETA. Fractional quotes round up (an
+ * ETA is a promise; rounding down promises a delivery the data does not
+ * support) and inverted bounds read as the window the seller meant.
+ */
+export declare function resolveEtaWindow(args: {
+  minDays?: number | null;
+  maxDays?: number | null;
+}): EtaWindow | null;
+
+/**
+ * A dispatch deadline read as calendar days, shared by every surface that shows a
+ * seller how long they have left. `null` when no deadline is stated — clients do
+ * not invent one.
+ */
+export interface DispatchDeadline {
+  /** Whole calendar days: 0 is today, 1 is tomorrow, negative has passed. */
+  daysLeft: number;
+  isOverdue: boolean;
+  isUrgent: boolean;
+}
+
+export declare function resolveDispatchDeadline(args: {
+  shipByDate?: string | null;
+  /** Injectable clock so a test can pin what a given moment means. */
+  now?: number | Date;
+}): DispatchDeadline | null;
+
 export declare function resolveOrderCapabilityCore(
   ctx: OrderCapabilityCoreContext,
 ): OrderCapabilityCore;

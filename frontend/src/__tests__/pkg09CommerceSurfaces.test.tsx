@@ -165,10 +165,38 @@ vi.mock('../analytics', () => ({
   trackFunnelStep: vi.fn(),
 }));
 
-vi.mock('../i18n/useAppTranslation', () => {
+vi.mock('../i18n/useAppTranslation', async () => {
   // A stable `t` — the screens memoize loaders on it, so a new function per
   // render would loop effects forever under act().
-  const t = (key: string) => key;
+  //
+  // `detail.*` keys (the itemdetail surface's listing-namespace copy)
+  // resolve against the real en.json so PDP assertions keep seeing English;
+  // every other key keeps the historical passthrough because sibling
+  // surfaces in this suite assert on raw key strings.
+  const en = await vi.importActual<unknown>('../i18n/locales/en.json');
+  // JSON modules surface either as the parsed object or wrapped in a
+  // `default` export depending on the loader — accept both.
+  const json = (en as { default?: unknown }).default ?? en;
+  const detail = (json as { listing?: { detail?: unknown } }).listing?.detail ?? {};
+  const flat: Record<string, string> = {};
+  const walk = (node: unknown, prefix: string) => {
+    if (node && typeof node === 'object') {
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        walk(v, prefix ? `${prefix}.${k}` : k);
+      }
+    } else if (typeof node === 'string') {
+      flat[prefix] = node;
+    }
+  };
+  walk(detail, 'detail');
+  const t = (key: string, params?: Record<string, unknown>) => {
+    let value = flat[key] ?? key;
+    if (params) {
+      value = value.replace(/\{\{(\w+)\}\}/g, (_m, name: string) =>
+        params[name] === undefined ? '' : String(params[name]));
+    }
+    return value;
+  };
   return { useAppTranslation: () => ({ t }) };
 });
 
@@ -915,9 +943,12 @@ describe('FRESH-09 — condition-photo semantics', () => {
     );
     // Old code: "View condition photos" jumped to the LAST image and
     // presented it as flaw evidence. The jump now carries the generic gallery
-    // copy — keys are the rendered copy in this harness.
+    // copy. This harness resolves `detail.*` keys against the real catalogue
+    // (see the t() mock), so the assertion names the resolved English copy;
+    // the raw-key check stays as the guard for the old flaw-evidence label,
+    // which is not a catalogue key and would render verbatim if it returned.
     expect(hasText(renderer, 'viewConditionPhotos')).toBe(false);
-    expect(hasText(renderer, 'detail.itemDetails.viewAllPhotos')).toBe(true);
+    expect(hasText(renderer, 'View all photos')).toBe(true);
   });
 
   it('the gallery jump opens the photo set from the start, not an arbitrary last shot', async () => {
@@ -925,8 +956,10 @@ describe('FRESH-09 — condition-photo semantics', () => {
     const renderer = await mount(
       <ItemDetailItemDetails {...detailsProps(openViewer)} />,
     );
+    // The a11y label resolves through the catalogue like every other
+    // detail.* string in this harness.
     const jump = findHost(renderer, 'Pressable').find(
-      (n) => n.props.accessibilityLabel === 'detail.itemDetails.viewAllPhotosA11y',
+      (n) => n.props.accessibilityLabel === 'View all item photos',
     );
     expect(jump).toBeTruthy();
     await act(async () => {

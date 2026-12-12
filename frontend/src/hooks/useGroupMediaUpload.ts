@@ -29,8 +29,8 @@ export interface GroupMediaUploadResult {
   /** Effective display URI — pendingLocal takes priority over confirmedRemote. */
   avatarDisplayUri: string | null;
   coverDisplayUri: string | null;
-  pickAvatar: (source: 'gallery' | 'camera') => Promise<void>;
-  pickCover: (source: 'gallery' | 'camera') => Promise<void>;
+  pickAvatar: (source: 'gallery' | 'camera', onAccepted?: () => void) => Promise<void>;
+  pickCover: (source: 'gallery' | 'camera', onAccepted?: () => void) => Promise<void>;
   retryAvatar: () => Promise<void>;
   retryCover: () => Promise<void>;
   revertAvatar: () => void;
@@ -41,6 +41,9 @@ export interface GroupMediaUploadResult {
   setCoverUrl: (url: string) => void;
   /** True when either media type has a pending local pick not yet confirmed. */
   hasPendingUpload: boolean;
+  /** Whether an upload failure has a retained source asset that can be retried. */
+  canRetryAvatar: boolean;
+  canRetryCover: boolean;
 }
 
 const AVATAR_PRESET: ResizePresetName = 'avatar';
@@ -131,6 +134,7 @@ export function useGroupMediaUpload(
   const pickMedia = useCallback(async (
     type: GroupMediaType,
     source: 'gallery' | 'camera',
+    onAccepted?: () => void,
   ): Promise<void> => {
     const isAvatar = type === 'avatar';
     const updateState = isAvatar ? updateAvatar : updateCover;
@@ -142,7 +146,8 @@ export function useGroupMediaUpload(
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          updateState({ status: 'failed', error: 'Camera permission denied' });
+          pendingAssetRef.current[type] = undefined;
+          updateState({ pendingLocal: null, status: 'failed', error: 'Camera permission denied' });
           return;
         }
         result = await ImagePicker.launchCameraAsync({
@@ -173,7 +178,8 @@ export function useGroupMediaUpload(
         maxImageSizeBytes: 20 * 1024 * 1024,
       });
       if (!validation.valid) {
-        updateState({ status: 'failed', error: validation.errors[0]?.message ?? 'Invalid image' });
+        pendingAssetRef.current[type] = undefined;
+        updateState({ pendingLocal: null, status: 'failed', error: validation.errors[0]?.message ?? 'Invalid image' });
         return;
       }
 
@@ -186,11 +192,13 @@ export function useGroupMediaUpload(
         status: 'uploading',
         error: null,
       });
+      onAccepted?.();
 
       await performUpload(type, asset, opId);
     } catch (err: unknown) {
+      pendingAssetRef.current[type] = undefined;
       const message = err instanceof Error ? err.message : 'Could not select photo';
-      updateState({ status: 'failed', error: message });
+      updateState({ pendingLocal: null, status: 'failed', error: message });
     }
   }, [updateAvatar, updateCover, performUpload, haptic]);
 
@@ -251,8 +259,8 @@ export function useGroupMediaUpload(
     cover,
     avatarDisplayUri,
     coverDisplayUri,
-    pickAvatar: (source) => pickMedia('avatar', source),
-    pickCover: (source) => pickMedia('cover', source),
+    pickAvatar: (source, onAccepted) => pickMedia('avatar', source, onAccepted),
+    pickCover: (source, onAccepted) => pickMedia('cover', source, onAccepted),
     retryAvatar: () => retryMedia('avatar'),
     retryCover: () => retryMedia('cover'),
     revertAvatar: () => revertMedia('avatar'),
@@ -262,5 +270,7 @@ export function useGroupMediaUpload(
     setAvatarUrl: (url: string) => setMediaUrl('avatar', url),
     setCoverUrl: (url: string) => setMediaUrl('cover', url),
     hasPendingUpload,
+    canRetryAvatar: Boolean(pendingAssetRef.current.avatar),
+    canRetryCover: Boolean(pendingAssetRef.current.cover),
   };
 }

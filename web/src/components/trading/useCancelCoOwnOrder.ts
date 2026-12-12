@@ -15,6 +15,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/http';
 import * as coownService from '@/lib/api/services/coown';
 import { useSession } from '@/lib/session/SessionProvider';
+import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
 import type { WalletData } from '@/components/wallet/useWalletData';
 import { walletKeys } from '@/components/wallet/walletKeys';
 import { round2 } from '@/components/wallet/convertViewModel';
@@ -37,12 +38,13 @@ export function useCancelCoOwnOrder() {
 
   const cancelOrder = async (orderId: string): Promise<boolean> => {
     const orders =
-      queryClient.getQueryData<CoOwnOrder[]>([...ORDERS_KEY]) ?? CO_OWN_OPEN_ORDERS;
+      queryClient.getQueryData<CoOwnOrder[]>([...ORDERS_KEY]) ?? (DATA_MODE === 'live' ? [] : CO_OWN_OPEN_ORDERS);
     const order = orders.find((o) => o.id === orderId);
     if (!order || (order.status !== 'open' && order.status !== 'partially_filled')) {
       return false;
     }
 
+    let filledUnits = order.filledUnits;
     if (DATA_MODE === 'live') {
       // The cancel route is asset-scoped and requires the authenticated
       // user's id in the body (it must match the session — a mismatch
@@ -51,18 +53,30 @@ export function useCancelCoOwnOrder() {
       if (!user) {
         throw new ApiRequestError('Sign in to cancel orders', 401, { code: 'AUTH_REQUIRED' });
       }
-      await coownService.cancelCoOwnOrder({
-        assetId: order.assetId,
-        orderId: order.id,
-        userId: user.id,
-      });
+      const epoch = sessionEpoch();
+      try {
+        ({ filledUnits } = await coownService.cancelCoOwnOrder({
+          assetId: order.assetId,
+          orderId: order.id,
+          userId: user.id,
+        }));
+      } finally {
+        if (sessionIdentityIsCurrent(user.id, epoch)) {
+          for (const key of [ORDERS_KEY, POSITIONS_KEY, BOOK_KEY(order.assetId), walletKeys.root]) {
+            void queryClient.invalidateQueries({ queryKey: [...key] });
+          }
+        }
+      }
+      if (!sessionIdentityIsCurrent(user.id, epoch)) {
+        throw new ApiRequestError('Your account changed while checking the order.', 401);
+      }
     }
 
     const unfilled = order.units - order.filledUnits;
 
     queryClient.setQueryData<CoOwnOrder[]>(ORDERS_KEY, (old) =>
       (old ?? orders).map((o) =>
-        o.id === orderId ? { ...o, status: 'cancelled' as const } : o,
+        o.id === orderId ? { ...o, filledUnits, status: 'cancelled' as const } : o,
       ),
     );
 
@@ -117,11 +131,6 @@ export function useCancelCoOwnOrder() {
       }
     }
 
-    if (DATA_MODE === 'live') {
-      for (const key of [ORDERS_KEY, POSITIONS_KEY, BOOK_KEY(order.assetId), walletKeys.root]) {
-        void queryClient.invalidateQueries({ queryKey: [...key] });
-      }
-    }
     return true;
   };
 

@@ -81,6 +81,12 @@ export default async function ItemPage({ params }: ItemPageProps) {
   // paints the server's row instead of paying a second render-blocking
   // fetch. 'unresolvable' (session-published fixtures) keeps the
   // client-owned resolution path, and with it the no-markup branch.
+  // 'notViewable' also falls through, on purpose. This read is
+  // unauthenticated, so a held, paused, queued or under-review listing
+  // answers 403 for everybody who asks it — including the seller who owns
+  // it. Only the authenticated client can tell those apart, so the shell
+  // declines both the 404 and the product markup, and the client names
+  // the state (or renders the listing) from its own read.
   const listing = resolution.status === 'resolved' ? resolution.value : undefined;
   return (
     <>

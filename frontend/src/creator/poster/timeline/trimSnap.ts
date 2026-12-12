@@ -43,6 +43,42 @@ export interface TrimSnapTargets {
   end: number[];
 }
 
+/**
+ * A placed music layer's timeline geometry — the seam the music-driven
+ * beat snap maps source-time beats through (GAP-EDT-07 timeline half).
+ */
+export interface MusicBeatPlacement {
+  /** Absolute folded-timeline start of the music track (ms). */
+  startTimelineMs: number;
+  /** Absolute timeline end of the audible window; null when unbounded. */
+  endTimelineMs: number | null;
+  /** Where playback begins inside the source track (ms). */
+  sourceStartMs: number;
+}
+
+/**
+ * Map beat instants in the MUSIC track's source time to absolute timeline
+ * ms. Markers arrive ascending and the mapping is a constant offset, so
+ * the output stays ascending. Beats landing outside the track's audible
+ * window (before its timeline start, or past its end) are dropped — a
+ * snap to an inaudible instant would pull the edge somewhere the user
+ * can never hear the beat.
+ */
+export function mapMusicBeatsToTimelineMs(
+  markersMs: readonly number[],
+  placement: MusicBeatPlacement,
+): number[] {
+  const out: number[] = [];
+  for (const markerMs of markersMs) {
+    if (!Number.isFinite(markerMs)) continue;
+    const timelineMs = placement.startTimelineMs + (markerMs - placement.sourceStartMs);
+    if (timelineMs < placement.startTimelineMs) continue;
+    if (placement.endTimelineMs != null && timelineMs > placement.endTimelineMs) continue;
+    out.push(timelineMs);
+  }
+  return out;
+}
+
 const EMPTY: TrimSnapTargets = { start: [], end: [] };
 
 /**
@@ -59,6 +95,7 @@ export function computeTrimSnapTargetsPx(
   playheadMs: number,
   pxPerMs: number,
   beatMarkersMs?: readonly number[],
+  musicBeatTimelineMs?: readonly number[],
 ): TrimSnapTargets {
   if (!Number.isFinite(pxPerMs) || pxPerMs <= 0) return EMPTY;
   const speed = clip.speed > 0 ? clip.speed : 1;
@@ -102,6 +139,18 @@ export function computeTrimSnapTargetsPx(
     for (const markerMs of beatMarkersMs) {
       start.push(sourceDeltaToPx(markerMs - clip.trimStartMs));
       end.push(sourceDeltaToPx(markerMs - clip.trimEndMs));
+    }
+  }
+
+  // ── Music beat snap (GAP-EDT-07 timeline half) ──────────────────────
+  // Markers here are ABSOLUTE timeline instants — callers map them from
+  // the placed music track's geometry (mapMusicBeatsToTimelineMs) before
+  // passing them in. Timeline-space targets use the same conversion as
+  // the playhead snap, for every clip regardless of source.
+  if (musicBeatTimelineMs && musicBeatTimelineMs.length > 0) {
+    for (const beatMs of musicBeatTimelineMs) {
+      start.push(timelineDeltaToPx(beatMs - clipStartMs));
+      end.push(timelineDeltaToPx(beatMs - (clipStartMs + clip.durationMs)));
     }
   }
 
@@ -174,6 +223,33 @@ export function nearestTrimSnapIndex(
  * no equivalent helper — beat targets already ride the pixel-space target
  * arrays via `computeTrimSnapTargetsPx`'s optional `beatMarkersMs`.
  */
+/**
+ * Commit-path music beat snap (GAP-EDT-07 timeline half): nearest
+ * TIMELINE-space beat marker to `targetMs` within `radiusMs`, or null.
+ * Same contract as `nearestBeatSourceMs` (strict `< radius`, ties keep
+ * the earlier marker because markers are ascending) — only the space
+ * differs: these instants are absolute timeline ms mapped from the
+ * placed music track, so the comparison happens where the finger moves.
+ */
+export function nearestTimelineBeatMs(
+  markers: readonly number[],
+  targetMs: number,
+  radiusMs: number,
+): number | null {
+  let best: number | null = null;
+  let bestDist = radiusMs;
+  for (let i = 0; i < markers.length; i++) {
+    const m = markers[i];
+    if (!Number.isFinite(m)) continue;
+    const d = Math.abs(m - targetMs);
+    if (d < bestDist) {
+      bestDist = d;
+      best = m;
+    }
+  }
+  return best;
+}
+
 export function nearestBeatSourceMs(
   markers: readonly number[],
   targetSourceMs: number,

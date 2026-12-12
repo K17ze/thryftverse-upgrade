@@ -76,6 +76,7 @@ export type NotificationEventType =
   | 'price_drop'
   | 'new_listing_from_followed_seller'
   | 'saved_search_match'
+  | 'interest_relisted'
   | 'live_started'
   | 'live_outbid'
   | 'dispatch_extension_proposed'

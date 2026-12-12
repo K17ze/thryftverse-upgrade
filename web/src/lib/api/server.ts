@@ -19,12 +19,20 @@
  * Live reads reuse the same services the client hooks call; the http
  * transport is SSR-safe (absolute env base URL, storage access guarded).
  * A 404 is a verdict; 401/403, timeouts and 5xx mean "the client must
- * decide" — never a fabricated gravestone.
+ * decide" — never a fabricated gravestone. A 403 that arrives *with a reason*
+ * is an exception to that: see `ListingRouteResolution`. The backend names why
+ * a listing cannot be shown (`resolveListingVisibilityReason`), and a reason is
+ * a fact about the item — not a missing item, and not a failed request.
  */
 
 import { cache } from 'react';
 import { DATA_MODE } from './client';
 import { ApiRequestError } from './http';
+import type { Listing } from '@/lib/contracts/domain';
+import {
+  isListingVisibilityReason,
+  type ListingVisibilityReason,
+} from '../../../../packages/domain/listingCapabilities';
 import * as listingsService from './services/listings';
 import * as usersService from './services/users';
 import * as auctionsService from './services/auctions';
@@ -60,6 +68,26 @@ export type RouteResolution<T> =
   | { status: 'missing' }
   | { status: 'unresolvable' };
 
+/**
+ * A listing the reader can get no further than this.
+ *
+ * `missing` says the item is not there. `notViewable` says it is, and names
+ * why this reader cannot be shown it — held by another checkout, being sold in
+ * an auction, paused, queued, under review. Only the backend can tell those
+ * apart, and it does: it answers 403 with a reason code resolved through
+ * `packages/domain/listingCapabilities.js`. Folding that into `missing` is what
+ * makes a product page print "This item doesn't exist" about an item someone
+ * else is buying, and folding it into `unresolvable` is what makes the client
+ * offer a retry that cannot change the answer.
+ */
+export type ListingRouteResolution =
+  | RouteResolution<Listing>
+  | { status: 'notViewable'; reason: ListingVisibilityReason | null };
+
+export function notViewable(reason: ListingVisibilityReason | null): ListingRouteResolution {
+  return { status: 'notViewable', reason };
+}
+
 export function resolved<T>(value: T): RouteResolution<T> {
   return { status: 'resolved', value };
 }
@@ -90,9 +118,32 @@ async function fromLive<T>(run: () => Promise<T | null>): Promise<RouteResolutio
   }
 }
 
-export const resolveListingForRoute = cache(async (id: string) => {
+/**
+ * The listing route's own read. Same verdicts as `fromLive` for every other
+ * failure, plus the one the shared transport cannot express on its own: a 403
+ * that names its reason is a state of the item, so it is reported as one.
+ * A 403 without a readable reason stays honest — `reason: null`, which the
+ * client renders as "not available, cause unknown", never as a guess.
+ */
+const resolveListingLive = async (id: string): Promise<ListingRouteResolution> => {
+  try {
+    const listing = await listingsService.fetchListingById(id);
+    return listing == null ? missing() : resolved(listing);
+  } catch (error) {
+    if (error instanceof ApiRequestError) {
+      if (error.status === 404) return missing();
+      if (error.status === 403) {
+        const code = (error.details as { code?: unknown } | null | undefined)?.code;
+        return notViewable(isListingVisibilityReason(code) ? code : null);
+      }
+    }
+    return unresolvable();
+  }
+};
+
+export const resolveListingForRoute = cache(async (id: string): Promise<ListingRouteResolution> => {
   if (DATA_MODE === 'live') {
-    return fromLive(() => listingsService.fetchListingById(id));
+    return resolveListingLive(id);
   }
   const listing = listingById(id);
   // Sell flow publishes push into MY_LISTINGS client-side — a fixture

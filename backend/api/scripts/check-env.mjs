@@ -1,13 +1,33 @@
-import { config as loadDotEnv } from 'dotenv';
-import { existsSync } from 'node:fs';
+import { parse as parseDotEnv } from 'dotenv';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { collectProductionReadinessErrors } from '../src/lib/productionReadiness.ts';
 
-const envPath = resolve(process.cwd(), '.env');
-if (existsSync(envPath)) {
-  loadDotEnv({ path: envPath });
+const envFileIndex = process.argv.indexOf('--production-file');
+const envFile = envFileIndex >= 0 ? process.argv[envFileIndex + 1] : '.env';
+if (envFileIndex >= 0 && (!envFile || envFile.startsWith('--'))) {
+  console.error('Environment validation failed: --production-file requires a path');
+  process.exit(1);
 }
 
-const production = (process.env.NODE_ENV ?? 'development').trim().toLowerCase() === 'production';
+const envPath = resolve(process.cwd(), envFile);
+if (envFileIndex >= 0 && !existsSync(envPath)) {
+  console.error(`Environment validation failed: ${envFile} does not exist`);
+  process.exit(1);
+}
+
+const fileEnvironment = existsSync(envPath)
+  ? parseDotEnv(readFileSync(envPath))
+  : {};
+// CI and deployment secrets injected into the process take precedence over
+// values in the selected file. This validates that merged input, not Docker's
+// resolved Compose environment or the container's eventual runtime state.
+const environment = { ...fileEnvironment, ...process.env };
+if (envFileIndex >= 0) {
+  environment.NODE_ENV = 'production';
+}
+
+const production = (environment.NODE_ENV ?? 'development').trim().toLowerCase() === 'production';
 const required = [
   'DATABASE_URL',
   'REDIS_URL',
@@ -62,19 +82,15 @@ const bannedDefaults = new Map([
   ['ONEZE_FX_PROVIDER_API_KEY', 'replace_with_live_fx_provider_key'],
 ]);
 
-function secretKey(key) {
-  return /secret|token|password|key/i.test(key);
-}
-
 function completeProvider(keys) {
-  return keys.every((key) => Boolean(process.env[key]?.trim()));
+  return keys.every((key) => Boolean(environment[key]?.trim()));
 }
 
 const errors = [];
 const warnings = [];
 
 for (const key of required) {
-  const value = process.env[key]?.trim();
+  const value = environment[key]?.trim();
   if (!value) {
     errors.push(`${key} is missing`);
   }
@@ -82,33 +98,33 @@ for (const key of required) {
 
 if (production) {
   for (const [key, banned] of bannedDefaults) {
-    if (process.env[key]?.trim() === banned) {
+    if (environment[key]?.trim() === banned) {
       errors.push(`${key} uses a development default`);
     }
   }
 
-  if ((process.env.API_ENABLE_MOCK_WEBHOOKS ?? '').trim().toLowerCase() === 'true') {
+  if ((environment.API_ENABLE_MOCK_WEBHOOKS ?? '').trim().toLowerCase() === 'true') {
     errors.push('API_ENABLE_MOCK_WEBHOOKS must be false in production');
   }
 
-  if ((process.env.ONEZE_FX_SYNC_ENABLED ?? '').trim().toLowerCase() !== 'true') {
+  if ((environment.ONEZE_FX_SYNC_ENABLED ?? '').trim().toLowerCase() !== 'true') {
     errors.push('ONEZE_FX_SYNC_ENABLED must be true in production');
   }
 
-  if ((process.env.MEDIA_PROCESSING_ENABLED ?? '').trim().toLowerCase() !== 'true') {
+  if ((environment.MEDIA_PROCESSING_ENABLED ?? '').trim().toLowerCase() !== 'true') {
     errors.push('MEDIA_PROCESSING_ENABLED must be true in production');
   }
-  if ((process.env.MEDIA_PUBLICATION_GATE_ENABLED ?? '').trim().toLowerCase() !== 'true') {
+  if ((environment.MEDIA_PUBLICATION_GATE_ENABLED ?? '').trim().toLowerCase() !== 'true') {
     errors.push('MEDIA_PUBLICATION_GATE_ENABLED must be true in production');
   }
 
-  if (process.env.OPENAI_API_KEY?.trim()) {
-    if (!process.env.OPENAI_AGENT_DEFAULT_MODEL?.trim()) {
+  if (environment.OPENAI_API_KEY?.trim()) {
+    if (!environment.OPENAI_AGENT_DEFAULT_MODEL?.trim()) {
       errors.push('OPENAI_AGENT_DEFAULT_MODEL is required when OPENAI_API_KEY is configured');
     }
     if (
-      !process.env.AI_USAGE_PRICING_VERSION?.trim()
-      || process.env.AI_USAGE_PRICING_VERSION.trim() === 'unconfigured'
+      !environment.AI_USAGE_PRICING_VERSION?.trim()
+      || environment.AI_USAGE_PRICING_VERSION.trim() === 'unconfigured'
     ) {
       errors.push('AI_USAGE_PRICING_VERSION must identify the configured model rates');
     }
@@ -116,14 +132,14 @@ if (production) {
       'OPENAI_INPUT_COST_MICROUSD_PER_MILLION_TOKENS',
       'OPENAI_OUTPUT_COST_MICROUSD_PER_MILLION_TOKENS',
     ]) {
-      const value = Number(process.env[key]);
+      const value = Number(environment[key]);
       if (!Number.isFinite(value) || value <= 0) {
         errors.push(`${key} must be greater than zero when OPENAI_API_KEY is configured`);
       }
     }
   }
 
-  const fxProviderUrl = process.env.ONEZE_FX_PROVIDER_URL?.trim() ?? '';
+  const fxProviderUrl = environment.ONEZE_FX_PROVIDER_URL?.trim() ?? '';
   if (fxProviderUrl && !fxProviderUrl.startsWith('https://')) {
     errors.push('ONEZE_FX_PROVIDER_URL must use https:// in production');
   }
@@ -156,21 +172,25 @@ if (production) {
   }
 }
 
-const rateLimitWindow = process.env.API_RATE_LIMIT_WINDOW?.trim() || '1 minute';
+const rateLimitWindow = environment.API_RATE_LIMIT_WINDOW?.trim() || '1 minute';
 if (!/^\d+\s*(?:ms|millisecond|milliseconds|s|second|seconds|m|minute|minutes|h|hour|hours)$/i.test(rateLimitWindow)) {
   errors.push('API_RATE_LIMIT_WINDOW is not a valid positive duration');
 }
 
 for (const key of optional) {
-  if (!process.env[key]?.trim()) {
+  if (!environment[key]?.trim()) {
     warnings.push(`${key} is not set`);
   }
 }
 
 console.log(`Thryftverse backend environment check (${production ? 'production' : 'non-production'})`);
 for (const key of required) {
-  const value = process.env[key]?.trim();
-  console.log(`${value ? 'OK' : 'MISSING'}: ${key}${value && !secretKey(key) ? ` = ${value}` : ''}`);
+  const value = environment[key]?.trim();
+  console.log(`${value ? 'OK' : 'MISSING'}: ${key}`);
+}
+
+if (production) {
+  errors.push(...collectProductionReadinessErrors(environment));
 }
 
 if (warnings.length > 0) {

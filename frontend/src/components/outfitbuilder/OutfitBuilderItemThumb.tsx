@@ -13,16 +13,18 @@ export interface OutfitBuilderItemThumbProps {
   item: StyleItem;
   onPress: () => void;
   isSelected: boolean;
-  screenWidth: number;
+  /** Resolved by the section through `FeedLayout` — this component draws at the
+   *  width it is given and does not derive a grid from a window it is not in. */
+  thumbWidth: number;
 }
 
 function OutfitBuilderItemThumbImpl({
   item,
   onPress,
   isSelected,
-  screenWidth }: OutfitBuilderItemThumbProps) {
+  thumbWidth }: OutfitBuilderItemThumbProps) {
   const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
+  const styles = useMemo(() => createStyles(colors, thumbWidth), [colors, thumbWidth]);
   return (
     <AnimatedPressable
       style={[styles.card, isSelected && styles.cardSelected]}
@@ -64,10 +66,10 @@ function OutfitBuilderItemThumbImpl({
 
 export const OutfitBuilderItemThumb = React.memo(OutfitBuilderItemThumbImpl);
 
-function createStyles(colors: ThemeColors, screenWidth: number) {
+function createStyles(colors: ThemeColors, thumbWidth: number) {
   return StyleSheet.create({
   card: {
-    width: (screenWidth - Space.lg) / 2,
+    width: thumbWidth,
     overflow: 'hidden',
     marginBottom: Space.sm,
     borderBottomWidth: Stroke.hairline,

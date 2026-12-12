@@ -31,6 +31,7 @@ import { orderEnrichmentFor } from '@/lib/data/fixtures-commerce';
 import {
   humaniseStatus,
   isTerminalStatus,
+  isInTransitStatus,
   needsAction,
   normaliseOrderStatus,
   resolveCapabilities,
@@ -129,20 +130,15 @@ export function ChatTransactionStrip({ listingId }: { listingId: string }) {
       if (shipByDaysLeft === 1) return 'Ship tomorrow';
       return `Ship by ${new Date(shipByDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
     }
-    if (
-      !isSeller &&
-      etaWindow &&
-      (normalised === 'shipped' ||
-        normalised === 'in transit' ||
-        normalised === 'out for delivery')
-    ) {
+    if (!isSeller && etaWindow && isInTransitStatus(normalised)) {
       return `ETA ${etaWindow}`;
     }
     return null;
   })();
 
-  // Status tone — the resolver's tone grammar wins; the legacy
-  // normalised check is the fallback, same as native.
+  // Status tone — the resolver's tone grammar decides the colour and nothing
+  // else. Re-listing the statuses in the fallback is how this strip and the
+  // order surfaces came to disagree about the same trade.
   const toneClass = (() => {
     switch (capabilities.statusTone) {
       case 'danger':
@@ -154,12 +150,7 @@ export function ChatTransactionStrip({ listingId }: { listingId: string }) {
       case 'pending':
         return 'text-warning-text';
       default:
-        return normalised === 'paid' ||
-          normalised === 'shipped' ||
-          normalised === 'in transit' ||
-          normalised === 'out for delivery'
-          ? 'text-brand'
-          : 'text-text-primary';
+        return 'text-brand';
     }
   })();
   const dotClass = (() => {
@@ -173,12 +164,7 @@ export function ChatTransactionStrip({ listingId }: { listingId: string }) {
       case 'pending':
         return 'bg-warning-text';
       default:
-        return normalised === 'paid' ||
-          normalised === 'shipped' ||
-          normalised === 'in transit' ||
-          normalised === 'out for delivery'
-          ? 'bg-brand'
-          : 'bg-text-primary';
+        return 'bg-brand';
     }
   })();
 

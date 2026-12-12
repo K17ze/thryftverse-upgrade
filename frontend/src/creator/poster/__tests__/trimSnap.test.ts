@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   computeTrimSnapTargetsPx,
+  mapMusicBeatsToTimelineMs,
   nearestBeatSourceMs,
+  nearestTimelineBeatMs,
   nearestTrimSnapIndex,
   TRIM_SNAP_PX,
   type TrimSnapClip,
@@ -188,5 +190,87 @@ describe('nearestTrimSnapIndex', () => {
   it('handles empty and non-finite input', () => {
     expect(nearestTrimSnapIndex([], 0, 10, -1, 1)).toBe(-1);
     expect(nearestTrimSnapIndex([Number.NaN, 50], 52, 10, -1, 100)).toBe(1);
+  });
+});
+
+// ── Music-driven beat snap (GAP-EDT-07 timeline half) ────────────────
+
+describe('mapMusicBeatsToTimelineMs', () => {
+  it('offsets source-time beats through the placement', () => {
+    // Music starts at timeline 4000ms and plays from source 2000ms: a
+    // beat at source 2500 lands at timeline 4500.
+    const mapped = mapMusicBeatsToTimelineMs([2500, 3000, 3500], {
+      startTimelineMs: 4000,
+      endTimelineMs: null,
+      sourceStartMs: 2000,
+    });
+    expect(mapped).toEqual([4500, 5000, 5500]);
+  });
+
+  it('drops beats outside the audible window and non-finite input', () => {
+    // Window [4000, 6000]: source 2500→4500 stays; source 1500→3500 is
+    // before the track starts; source 4500→7500 is past the end.
+    const mapped = mapMusicBeatsToTimelineMs(
+      [1500, 2500, 4500, Number.NaN],
+      { startTimelineMs: 4000, endTimelineMs: 6000, sourceStartMs: 2000 },
+    );
+    expect(mapped).toEqual([4500]);
+  });
+
+  it('keeps ascending order and handles an empty grid', () => {
+    const mapped = mapMusicBeatsToTimelineMs([100, 200], {
+      startTimelineMs: 0, endTimelineMs: null, sourceStartMs: 0,
+    });
+    expect(mapped).toEqual([100, 200]);
+    expect(mapMusicBeatsToTimelineMs([], {
+      startTimelineMs: 0, endTimelineMs: null, sourceStartMs: 0,
+    })).toEqual([]);
+  });
+});
+
+describe('computeTrimSnapTargetsPx — music beats', () => {
+  it('adds timeline-space beat targets to both edges of any clip', () => {
+    // Clip at timeline [1000, 3000], pxPerMs 0.5. Beats at timeline
+    // 2000 and 2600: start edge target = (2000-1000)*0.5 = 500;
+    // end edge target = (2000-3000)*0.5 = -500; second beat: 800 / -200.
+    const clip = makeClip({ timelineStartMs: 1000, durationMs: 2000 });
+    const { start, end } = computeTrimSnapTargetsPx(
+      clip, [clip], 0, 0, 0.5, undefined, [2000, 2600],
+    );
+    expect(start).toContain(500);
+    expect(start).toContain(800);
+    expect(end).toContain(-500);
+    expect(end).toContain(-200);
+  });
+
+  it('binds clips of a different source — the instants are timeline-space', () => {
+    const foreign = makeClip({ sourceUri: 'file:///foreign.mp4', timelineStartMs: 0, durationMs: 5000 });
+    const { start } = computeTrimSnapTargetsPx(foreign, [foreign], 0, 0, 1, undefined, [1200]);
+    // Start edge at timeline 0; beat at 1200 → +1200px.
+    expect(start).toContain(1200);
+  });
+
+  it('is a no-op when the grid is absent or empty', () => {
+    const clip = makeClip();
+    const baseline = computeTrimSnapTargetsPx(clip, [clip], 0, 0, 0.5);
+    expect(computeTrimSnapTargetsPx(clip, [clip], 0, 0, 0.5, undefined, undefined)).toEqual(baseline);
+    expect(computeTrimSnapTargetsPx(clip, [clip], 0, 0, 0.5, undefined, [])).toEqual(baseline);
+  });
+});
+
+describe('nearestTimelineBeatMs', () => {
+  it('returns the nearest marker within the radius', () => {
+    expect(nearestTimelineBeatMs([1000, 1500, 2000], 1520, 150)).toBe(1500);
+    expect(nearestTimelineBeatMs([1000, 1500, 2000], 1990, 150)).toBe(2000);
+  });
+
+  it('is null outside the radius and on empty input', () => {
+    expect(nearestTimelineBeatMs([1000, 1500], 1300, 150)).toBeNull();
+    expect(nearestTimelineBeatMs([], 0, 150)).toBeNull();
+    expect(nearestTimelineBeatMs([Number.NaN], 0, 150)).toBeNull();
+  });
+
+  it('keeps the earlier marker on an exact tie', () => {
+    expect(nearestTimelineBeatMs([1000, 2000], 1500, 501)).toBe(1000);
   });
 });

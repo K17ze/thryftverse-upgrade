@@ -220,8 +220,14 @@ export function useDiscoverySearch(initialQuery?: string) {
   // network request intentionally waits for the debounce.
   const currentSearchIdentity = JSON.stringify([
     normalizedQuery,
-    searchScope,
     searchRetryCount,
+    searchFilters,
+    currentUserId ?? null,
+  ]);
+  // Viewport identity mirrors the actual item request inputs but deliberately
+  // excludes the retry counter, so an explicit retry keeps the buyer's place.
+  const itemWindowIdentity = JSON.stringify([
+    normalizedQuery,
     searchFilters,
     currentUserId ?? null,
   ]);
@@ -229,15 +235,14 @@ export function useDiscoverySearch(initialQuery?: string) {
   // state must not cross an account switch while this hook remains mounted.
   const currentPeopleIdentity = JSON.stringify([
     normalizedQuery,
-    searchScope,
     peopleRetryCount,
     currentUserId ?? null,
   ]);
-  const canSearchPeople = normalizedQuery.length >= 2 && searchScope === 'people';
+  const canSearchPeople = normalizedQuery.length >= 2;
   // Treat a new identity as pending immediately, including the debounce
   // interval before its request effect starts. This prevents stale empty or
   // error UI from rendering for a newly typed query.
-  const isSearchingPeople = canSearchPeople && (
+  const isSearchingPeople = searchScope === 'people' && canSearchPeople && (
     peopleRequestFor !== currentPeopleIdentity || peopleLoadingFor === currentPeopleIdentity
   );
   const isSearchingCurrentItems = normalizedQuery.length >= 2 && searchScope === 'items' && (
@@ -251,6 +256,8 @@ export function useDiscoverySearch(initialQuery?: string) {
   // moved on, so a slow page-2 response from query A can never append into
   // query B's results or clobber its paging state.
   const searchEpochRef = useRef(0);
+  const requestedItemsIdentityRef = useRef('');
+  const lastItemIdentityRef = useRef(currentSearchIdentity);
   // Epoch whose next page is currently in flight (-1 = none). Synchronous,
   // so back-to-back onEndReached calls from one render cannot double-fetch
   // the same page; keyed by epoch so a new query is never blocked by a
@@ -272,12 +279,11 @@ export function useDiscoverySearch(initialQuery?: string) {
   const itemSearchInputs = useMemo(
     () => ({
       normalizedQuery,
-      searchScope,
       searchRetryCount,
       searchFilters,
       currentUserId,
       t }),
-    [normalizedQuery, searchScope, searchRetryCount, searchFilters, currentUserId, t],
+    [normalizedQuery, searchRetryCount, searchFilters, currentUserId, t],
   );
   const debouncedItemSearchInputs = useDebouncedValue(
     itemSearchInputs,
@@ -285,8 +291,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     null,
   );
   const peopleSearchInputs = useMemo(
-    () => ({ normalizedQuery, searchScope, peopleRetryCount, currentUserId, t }),
-    [normalizedQuery, searchScope, peopleRetryCount, currentUserId, t],
+    () => ({ normalizedQuery, peopleRetryCount, currentUserId, t }),
+    [normalizedQuery, peopleRetryCount, currentUserId, t],
   );
   const debouncedPeopleSearchInputs = useDebouncedValue(
     peopleSearchInputs,
@@ -294,12 +300,25 @@ export function useDiscoverySearch(initialQuery?: string) {
     null,
   );
 
-  // ── Search request bookkeeping (runs immediately on every input change,
-  //  exactly like the head of the original single effect) ──
+  // ── Item window bookkeeping. Scope changes leave resolved pages and
+  //  in-flight requests intact; query/filter/account changes invalidate it. ──
   useEffect(() => {
-    // Every run is a new request identity — pending initial fetches
-    // and in-flight page fetches from the previous identity are dead.
     searchEpochRef.current += 1;
+    if (lastItemIdentityRef.current !== currentSearchIdentity) {
+      lastItemIdentityRef.current = currentSearchIdentity;
+      setSearchResults([]);
+      setSearchResultsFor('');
+      setSearchError(null);
+      setSearchPageError(null);
+      setSearchUsedFallback(false);
+      setSearchResultTotal(undefined);
+      setSearchPage(1);
+      setSearchHasMore(false);
+      setIsSearchingMore(false);
+    }
+    if (requestedItemsIdentityRef.current !== currentSearchIdentity) {
+      requestedItemsIdentityRef.current = '';
+    }
 
     if (!normalizedQuery || normalizedQuery.length < 2) {
       setSearchResults([]);
@@ -319,41 +338,38 @@ export function useDiscoverySearch(initialQuery?: string) {
       return;
     }
 
-    // Scope is user-controlled — this effect must never override an explicit
-    // Items/People selection. When the People scope is active, the
-    // people-search effect below owns the query; item results stay cached so
-    // toggling back to Items is instant.
-    if (searchScope !== 'items') {
-      setIsSearching(false);
-      setIsSearchingMore(false);
-      setSearchPageError(null);
-      return;
-    }
-
     setIsSearching(true);
     setIsSearchingMore(false);
     setSearchPageError(null);
     // `searchFilters` is memoized — a filter edit re-issues the request.
     // The epoch additionally invalidates any page fetch still in flight
     // from the previous identity.
-  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters, currentSearchIdentity, t]);
+  }, [normalizedQuery, searchRetryCount, searchFilters, currentSearchIdentity, t]);
 
   // ── Item search fetch — fires only when the debounced inputs commit ──
   useEffect(() => {
     const d = debouncedItemSearchInputs;
     if (!d) return;
     if (!d.normalizedQuery || d.normalizedQuery.length < 2) return;
-    if (d.searchScope !== 'items') return;
+    if (searchScope !== 'items') return;
+    const requestIdentity = JSON.stringify([
+      d.normalizedQuery,
+      d.searchRetryCount,
+      d.searchFilters,
+      d.currentUserId ?? null,
+    ]);
+    if (requestIdentity !== currentSearchIdentity) return;
+    if (searchResultsFor === currentSearchIdentity || requestedItemsIdentityRef.current === currentSearchIdentity) return;
 
-    let cancelled = false;
+    requestedItemsIdentityRef.current = currentSearchIdentity;
     const epoch = searchEpochRef.current;
     searchListingsFromApi(d.normalizedQuery, d.searchFilters)
       .then((result) => {
-        if (cancelled || epoch !== searchEpochRef.current) return;
+        if (epoch !== searchEpochRef.current) return;
         if (result.error) {
           setSearchResults([]);
           setSearchResultsFor(JSON.stringify([
-            d.normalizedQuery, d.searchScope, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
+            d.normalizedQuery, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
           ]));
           setSearchHasMore(false);
           setSearchUsedFallback(false);
@@ -408,7 +424,7 @@ export function useDiscoverySearch(initialQuery?: string) {
                   : AspectRatio.marketplace),
             )));
             setSearchResultsFor(JSON.stringify([
-              d.normalizedQuery, d.searchScope, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
+              d.normalizedQuery, d.searchRetryCount, d.searchFilters, d.currentUserId ?? null,
             ]));
             setSearchPage(1);
             setSearchResultTotal(result.total);
@@ -419,13 +435,9 @@ export function useDiscoverySearch(initialQuery?: string) {
           }
         })
         .finally(() => {
-          if (!cancelled && epoch === searchEpochRef.current) setIsSearching(false);
+          if (epoch === searchEpochRef.current) setIsSearching(false);
         });
-
-    return () => { cancelled = true; };
-    // `cancelled` guards this effect's own writes; the epoch additionally
-    // invalidates any page fetch still in flight from the previous identity.
-  }, [debouncedItemSearchInputs]);
+  }, [debouncedItemSearchInputs, currentSearchIdentity, searchResultsFor, searchScope]);
 
   // ── Search pagination — page-based (the contract supports `page`, not a
   //  cursor). Appends deduped units; an error mid-pagination keeps the
@@ -529,10 +541,10 @@ export function useDiscoverySearch(initialQuery?: string) {
     requestMoreSearch(false);
   }, [requestMoreSearch]);
 
-  // ── People search bookkeeping — runs immediately on every input change;
-  //  the cleanup invalidates any in-flight people fetch, the role the old
-  //  effect's `cancelled` flag played. ──
+  // ── People window bookkeeping follows its independent identity. Item-only
+  //  filters and scope changes cannot erase people pages or their cursor. ──
   useEffect(() => {
+    const reqId = ++peopleReqIdRef.current;
     peopleCursorRef.current = null;
     peoplePageInFlightRef.current = null;
     setPeopleHasMore(false);
@@ -546,26 +558,34 @@ export function useDiscoverySearch(initialQuery?: string) {
       setPeopleRequestFor('');
       setPeopleLoadingFor('');
     } else {
+      setPeopleResults([]);
+      setPeopleResultsFor('');
+      setPeopleRequestFor('');
+      setPeopleLoadingFor('');
       setPeopleError(null);
       setPeopleErrorFor('');
     }
-    return () => { peopleReqIdRef.current += 1; };
-  }, [normalizedQuery, searchScope, peopleRetryCount, currentUserId, canSearchPeople, t]);
+    return () => {
+      if (peopleReqIdRef.current === reqId) peopleReqIdRef.current += 1;
+    };
+  }, [currentPeopleIdentity, canSearchPeople]);
 
   // ── People search fetch — fires only when the debounced inputs commit ──
   useEffect(() => {
     const d = debouncedPeopleSearchInputs;
     if (!d) return;
-    if (!d.normalizedQuery || d.normalizedQuery.length < 2 || d.searchScope !== 'people') {
+    if (!d.normalizedQuery || d.normalizedQuery.length < 2) {
       return;
     }
+    if (searchScope !== 'people') return;
     const reqId = peopleReqIdRef.current;
     const requestIdentity = JSON.stringify([
       d.normalizedQuery,
-      d.searchScope,
       d.peopleRetryCount,
       d.currentUserId ?? null,
     ]);
+    if (requestIdentity !== currentPeopleIdentity) return;
+    if (peopleResultsFor === currentPeopleIdentity || peopleRequestFor === currentPeopleIdentity || peopleLoadingFor === currentPeopleIdentity) return;
     setPeopleRequestFor(requestIdentity);
     setPeopleLoadingFor(requestIdentity);
     setPeopleError(null);
@@ -596,7 +616,7 @@ export function useDiscoverySearch(initialQuery?: string) {
           setPeopleLoadingFor((identity) => identity === requestIdentity ? '' : identity);
         }
       });
-  }, [debouncedPeopleSearchInputs]);
+  }, [debouncedPeopleSearchInputs, currentPeopleIdentity, peopleResultsFor, peopleRequestFor, peopleLoadingFor, searchScope]);
 
   // ── People pagination ──
   // Carries the cursor the server produced and appends the rows it hands back,
@@ -741,6 +761,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     isSearchingMode,
     searchScope,
     setSearchScope,
+    itemWindowIdentity,
+    peopleWindowIdentity: currentPeopleIdentity,
     // Search results are already feed units (built in the effect) — exposed
     // only while they answer the live draft, so a re-committed query can
     // never render units fetched for a different one.

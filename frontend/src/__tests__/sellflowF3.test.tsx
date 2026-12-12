@@ -22,7 +22,6 @@ import { readFileSync } from 'node:fs';
 import {
   buildAuctionPrefillSeed,
   isAuctionPickerEligibleStatus,
-  AUCTION_PICKER_EXCLUDED_STATUSES,
 } from '../components/auction/create/auctionDraft';
 
 const readSrc = (path: string) =>
@@ -84,22 +83,38 @@ describe('buildAuctionPrefillSeed — defensive auctionPrefill read', () => {
 });
 
 // ── 3. Picker status filter ─────────────────────────────────────────
+// The eligibility rule itself lives in packages/domain/listingStatus.js and is asserted there
+// against the lot engine's own guard. What this test owns is the consequence for the Sell flow:
+// which rows a seller is offered.
+//
+// Retargeted from a copy of the old hand-written exclusion list. That list treated 'deleted',
+// 'removed' and 'reserved' as eligible, so a row Inventory files under Sold, or shows as deleted,
+// could be picked for an auction the engine would refuse with LISTING_NOT_ELIGIBLE. Those are not
+// sellable states: 'reserved' and 'removed' are spellings the boundary resolves to 'sold' and
+// 'deleted'. An absent status is still not a refusal — the row is shown and the API answers at
+// submit.
 
 describe('auction picker eligibility', () => {
-  it('excludes exactly the statuses the defect names', () => {
-    for (const s of ['sold', 'draft', 'paused', 'risk_pending', 'completed', 'ended']) {
-      expect(AUCTION_PICKER_EXCLUDED_STATUSES.has(s)).toBe(true);
+  it('offers the state that can actually carry a lot', () => {
+    expect(isAuctionPickerEligibleStatus('active')).toBe(true);
+  });
+
+  it('excludes the states the lifecycle refuses', () => {
+    for (const s of ['sold', 'draft', 'paused', 'risk_pending', 'scheduled', 'deleted', 'completed', 'ended']) {
       expect(isAuctionPickerEligibleStatus(s)).toBe(false);
     }
   });
 
-  it('keeps sellable/unsent states eligible', () => {
-    for (const s of ['active', 'reserved', 'unknown', 'deleted', 'removed']) {
-      expect(isAuctionPickerEligibleStatus(s)).toBe(true);
-    }
+  it('resolves legacy spellings before deciding', () => {
+    expect(isAuctionPickerEligibleStatus('reserved')).toBe(false);
+    expect(isAuctionPickerEligibleStatus('removed')).toBe(false);
+  });
+
+  it('keeps unsent and unclassified rows eligible', () => {
     expect(isAuctionPickerEligibleStatus(undefined)).toBe(true);
     expect(isAuctionPickerEligibleStatus(null)).toBe(true);
     expect(isAuctionPickerEligibleStatus('')).toBe(true);
+    expect(isAuctionPickerEligibleStatus('unknown')).toBe(true);
   });
 });
 

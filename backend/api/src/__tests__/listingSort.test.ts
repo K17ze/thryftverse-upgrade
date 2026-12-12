@@ -34,20 +34,36 @@ describe('buildListingSortPlan', () => {
     expect(plan.orderBy).toBe('COALESCE(li.like_count, 0) DESC, l.id DESC');
   });
 
-  it('ending_soon keeps the NULLS LAST tail reachable past a non-null cursor', () => {
-    const plan = buildListingSortPlan('ending_soon', { sortValue: '2026-01-01T00:00:00Z', id: 'l1' }, 0);
-    expect(plan.orderBy).toBe('a.ends_at ASC NULLS LAST, l.id ASC');
-    // Null-auction rows sort after every non-null row — the predicate must
-    // include them or the tail is unreachable.
+  it('ending_soon puts the auction-less tail in a real order, and reaches it past a live auction', () => {
+    const plan = buildListingSortPlan('ending_soon', {
+      sortValue: '2026-01-01T00:00:00Z', id: 'l1', tiebreak: '2025-11-01T00:00:00.000Z',
+    }, 0);
+    // The tail used to be ordered by `l.id`, and listings.id is a random UUID — so a catalogue
+    // with no live auctions answered "Ending soonest" in an arbitrary order. Same tiebreak the
+    // search route and the search-eval comparator already use.
+    expect(plan.orderBy).toBe('a.ends_at ASC NULLS LAST, l.created_at DESC, l.id DESC');
+    // Null-auction rows sort after every live one — the predicate must include them, or the tail
+    // is unreachable; and a row sharing this auction's end time must not be skipped.
     expect(plan.cursorCondition).toBe(
-      '(a.ends_at IS NULL OR (a.ends_at, l.id) > ($1, $2))',
+      '(a.ends_at IS NULL OR a.ends_at > $1' +
+      ' OR (a.ends_at = $1 AND (l.created_at, l.id) < ($2, $3)))',
     );
+    expect(plan.cursorArgs).toEqual(['2026-01-01T00:00:00Z', '2025-11-01T00:00:00.000Z', 'l1']);
   });
 
-  it('ending_soon inside the null tail paginates on id only', () => {
-    const plan = buildListingSortPlan('ending_soon', { sortValue: null, id: 'l7' }, 2);
-    expect(plan.cursorCondition).toBe('a.ends_at IS NULL AND l.id > $3');
-    expect(plan.cursorArgs).toEqual(['l7']);
+  it('ending_soon inside the recency tail continues on that recency', () => {
+    const plan = buildListingSortPlan('ending_soon', {
+      sortValue: null, id: 'l7', tiebreak: '2025-10-01T00:00:00.000Z',
+    }, 2);
+    expect(plan.cursorCondition).toBe('a.ends_at IS NULL AND (l.created_at, l.id) < ($3, $4)');
+    expect(plan.cursorArgs).toEqual(['2025-10-01T00:00:00.000Z', 'l7']);
+  });
+
+  it('a tail cursor written without a tiebreak resumes at the head of the tail, not nowhere', () => {
+    const plan = buildListingSortPlan('ending_soon', { sortValue: null, id: 'l7' }, 0);
+    expect(plan.cursorArgs[0]).toBe('9999-12-31T23:59:59.999Z');
+    // Repeating rows is survivable; silently dropping the rest of the shelf is not.
+    expect(plan.cursorArgs[1]).toBe('l7');
   });
 
   it('newest keyset goes backward on created_at', () => {

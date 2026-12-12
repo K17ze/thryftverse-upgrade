@@ -15,6 +15,7 @@ import {
 } from '../lib/media/listingMediaProjection.js';
 import { normalizeStorefrontPolicies } from '../lib/storefrontPolicies.js';
 import { currentUkTaxYear, ukTaxYearPeriod } from '../lib/ukTaxYear.js';
+import { listingHoldOf } from '../../../../packages/domain/listingHold.js';
 import type {
   WishlistMembershipResponse,
   WishlistVersionRequired,
@@ -2967,13 +2968,14 @@ const fetchSavedListingItems = async (userId: string, list: SavedList) => {
       condition: string | null;
       original_price_gbp: number | string | null;
       created_at: string;
+      pause_source: string | null;
       auction_ends_at: string | null;
       auction_bid_count: number | null;
       auction_current_bid_gbp: number | string | null;
     }>(
       `SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
               l.status, l.category, l.brand, l.size, l.condition,
-              l.original_price_gbp, l.created_at,
+              l.original_price_gbp, l.created_at, l.pause_source,
               live_a.ends_at AS auction_ends_at,
               live_a.bid_count AS auction_bid_count,
               live_a.current_bid_gbp AS auction_current_bid_gbp
@@ -3002,6 +3004,11 @@ const fetchSavedListingItems = async (userId: string, list: SavedList) => {
     condition: row.condition,
     originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
     createdAt: row.created_at,
+    // Why this listing is unavailable, when it is. `status` can only ever say 'paused' — the
+    // migration 305 provenance is what separates an item a buyer is checking out right now from
+    // one its seller has unpublished, and a saved grid has no business guessing which it is
+    // looking at. null means the row does not say; a value only ever comes from a paused row.
+    holdSource: listingHoldOf(row)?.source ?? null,
     // Live-auction market state — the same LEFT JOIN auctions projection
     // feed.ts/searchExtended.ts emit. NULL legs mean "no live auction",
     // never zero; saved tiles render "Ending soon" only off a real clock.

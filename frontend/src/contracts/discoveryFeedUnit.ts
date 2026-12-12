@@ -91,7 +91,15 @@ export interface LookFeedUnit extends DiscoveryFeedUnitBase {
   look: LookApiItem;
   title: string;
   coverImageUri: string;
-  aspectRatio: number;
+  /**
+   * Reserved aspect ratio for first paint. Looks have no server-side media
+   * dimensions anywhere in the stack, so this is an authored reservation and
+   * `null` is valid: the real ratio comes from the measured decode (the same
+   * mechanism listings use when their rows carry no `media[]` geometry). A
+   * layout must never treat a reservation as measured truth.
+   */
+  aspectRatio: number | null;
+  /** Listing ids tagged on the look, used for the on-media item-count mark. */
   itemIds: string[];
   /**
    * Decodable BlurHash LQIP for the cover, when the backend media pipeline
@@ -113,7 +121,9 @@ export interface PosterFeedUnit extends DiscoveryFeedUnitBase {
   story: PosterStory;
   /** Cover media URI (first frame or composition thumbnail). */
   coverUri: string;
-  aspectRatio: number;
+  /** Reserved aspect ratio for first paint; `null` when the layout should take
+   *  the measured decode as its geometry. See `LookFeedUnit.aspectRatio`. */
+  aspectRatio: number | null;
   /** Decodable BlurHash LQIP for the cover frame, when the bound media
    *  asset produced one. Absent → no placeholder (fail-closed). */
   blurhash?: string;
@@ -132,6 +142,10 @@ export interface MoodboardFeedUnit extends DiscoveryFeedUnitBase {
   type: 'moodboard';
   moodboard: Moodboard;
   coverUri: string;
+  /** Authored collage ratio, deliberately not nullable. A moodboard tile is a
+   *  composition of up to three assets; no single decoded image describes its
+   *  shape, so measurement has nothing to report and the authored reservation is
+   *  the truth. This is the one unit type where `aspectRatio` is authoritative. */
   aspectRatio: number;
   /** Decodable BlurHash LQIP for the cover cell, when the cover URL
    *  resolves to a processed media asset or listing image. Absent → no

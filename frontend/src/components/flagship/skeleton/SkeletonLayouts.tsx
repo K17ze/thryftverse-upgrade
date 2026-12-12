@@ -6,6 +6,7 @@ import {
   Radius,
   AvatarSize,
   AspectRatio,
+  FeedLayout,
   ProfileLayout,
   Stroke,
   IconGrammar,
@@ -44,7 +45,6 @@ import {
 // ---------------------------------------------------------------------------
 
 const LISTING_GAP = Space.sm;
-const LISTING_COLUMNS = 2;
 
 /**
  * Listing card skeleton — matches FlagshipProductCard:
@@ -52,6 +52,12 @@ const LISTING_COLUMNS = 2;
  *   - 2-line title (body size)
  *   - price line (bodyStrong size)
  *   - seller row (meta size)
+ *
+ * Its column count is resolved from the same published ladder the live feed reads.
+ * It used to hard-code two columns here while the comment claimed the frame matched
+ * the card exactly — at the widths where the feed resolves three, the person was
+ * shown wider boxes than the cards that replaced them, and the grid reflowed on
+ * swap.
  */
 export const ListingCardSkeleton = memo(function ListingCardSkeleton({
   cardWidth,
@@ -59,7 +65,7 @@ export const ListingCardSkeleton = memo(function ListingCardSkeleton({
   cardWidth?: number;
 }) {
   const { width: screenWidth } = useWindowDimensions();
-  const cardW = cardWidth ?? (screenWidth - Space.xl - LISTING_GAP) / LISTING_COLUMNS;
+  const cardW = cardWidth ?? FeedLayout.tileWidth(screenWidth, FeedLayout.columnsFor(screenWidth));
   const cardH = cardW / AspectRatio.marketplace; // 4:5
 
   return (
@@ -160,10 +166,15 @@ const MasonryFeedCard = memo(function MasonryFeedCard({
 });
 
 /**
- * Feed skeleton — a 2-column masonry of listing card skeletons with variable
- * image heights, matching the HomeScreen masonry feed composition. Cards are
- * assigned to columns round-robin and cycle through 4:5, 1:1, and 3:4 aspect
- * ratios for a natural masonry rhythm.
+ * Feed skeleton — a masonry of listing card skeletons matching the live feed
+ * composition. Cards cycle through 4:5, 1:1 and 3:4 image heights for a natural
+ * rhythm, and each one is placed in the shortest column so far.
+ *
+ * Both of those were previously stated as "two columns, alternating left/right".
+ * The live grid resolves its column count from the published width ladder and
+ * places span-1 items into the shortest column (`optimizeItemArrangement`), so a
+ * two-column round-robin frame showed a different arrangement from the feed it
+ * stood in for, and wider reflowed on swap.
  */
 export const FeedSkeleton = memo(function FeedSkeleton({
   count = 6,
@@ -171,30 +182,34 @@ export const FeedSkeleton = memo(function FeedSkeleton({
   count?: number;
 }) {
   const { width: screenWidth } = useWindowDimensions();
-  const cardW = (screenWidth - Space.xl - LISTING_GAP) / LISTING_COLUMNS;
+  const columns = FeedLayout.columnsFor(screenWidth);
+  const cardW = FeedLayout.tileWidth(screenWidth, columns);
 
-  // Round-robin masonry: assign cards to two columns, varying the image
-  // aspect ratio for natural height rhythm (4:5, 1:1, 3:4).
-  const left: React.ReactNode[] = [];
-  const right: React.ReactNode[] = [];
+  // Shortest-column placement, from the same reserved heights the cards draw.
+  const columnNodes: React.ReactNode[] = Array.from({ length: columns }, () => []);
+  const columnHeights = new Array<number>(columns).fill(0);
   for (let i = 0; i < count; i++) {
     const ratio = FEED_MASONRY_RATIOS[i % FEED_MASONRY_RATIOS.length];
-    const card = <MasonryFeedCard key={i} cardWidth={cardW} aspectRatio={ratio} />;
-    if (i % 2 === 0) {
-      left.push(card);
-    } else {
-      right.push(card);
+    let shortest = 0;
+    for (let c = 1; c < columns; c++) {
+      if (columnHeights[c] < columnHeights[shortest]) shortest = c;
     }
+    columnNodes[shortest] = (
+      <>
+        {columnNodes[shortest]}
+        <MasonryFeedCard key={i} cardWidth={cardW} aspectRatio={ratio} />
+      </>
+    );
+    columnHeights[shortest] += cardW / ratio;
   }
 
   return (
     <View style={styles.feedContainer}>
-      <View style={styles.feedMasonryColumn}>
-        {left}
-      </View>
-      <View style={styles.feedMasonryColumn}>
-        {right}
-      </View>
+      {columnNodes.map((node, index) => (
+        <View key={index} style={styles.feedMasonryColumn}>
+          {node}
+        </View>
+      ))}
     </View>
   );
 });

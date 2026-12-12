@@ -21,6 +21,9 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_CO
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../components/MediaPreview', () => ({ MediaPreview: (props: Record<string, unknown>) => React.createElement('media-preview', props) }));
+const { prefetchImages, resolveImageSource } = vi.hoisted(() => ({ prefetchImages: vi.fn(() => Promise.resolve()), resolveImageSource: vi.fn((uri: string) => `${uri}?sized`) }));
+vi.mock('../utils/imagePreloader', () => ({ preloadCriticalImages: prefetchImages }));
+vi.mock('../components/CachedImage', () => ({ resolveCachedImageSourceUri: resolveImageSource }));
 // HomeDiscoveryCard paints its DEP-008 bottom scrim with expo-linear-gradient;
 // the native gradient view has no test-renderer host, so stub it.
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
@@ -101,7 +104,11 @@ describe('discovery photo inspection', () => {
     expect(media.findAllByProps({ accessibilityLabel: 'Save item' })).toHaveLength(0);
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Save item' }).length).toBeGreaterThan(0);
     expect(media.props.accessibilityLabel).toContain('Sponsored');
-    expect(menu.props.style).toMatchObject({ width: 44, height: 44 });
+    // The feed menu is a distinct action, and its 44pt target is derived from
+    // the compact visible shape rather than drawn as a 48pt box that would
+    // set every caption row's height (AGENTS.md §4 hit-area/visible-shape).
+    expect(menu.props.style).toMatchObject({ width: 28, height: 28 });
+    expect(menu.props.hitSlop).toBeGreaterThanOrEqual(8);
     menu.props.onPress();
     expect(showOptions).toHaveBeenCalledWith(item);
     expect(open).not.toHaveBeenCalled();
@@ -137,5 +144,21 @@ describe('discovery photo inspection', () => {
     expect(open).toHaveBeenCalledOnce();
     expect(open).toHaveBeenLastCalledWith('detail.jpg');
     await act(async () => { tree.unmount(); pageTree.unmount(); });
+  });
+
+  it('prefetches a bounded next-photo window using the rendered derivative cache key', async () => {
+    const media = [
+      { uri: 'cover.jpg', kind: 'image' as const },
+      { uri: 'detail.jpg', kind: 'image' as const, derivatives: [{ variant: 'jpeg_320', url: 'detail-small.jpg', width: 320, height: 420, format: 'jpeg', contentType: 'image/jpeg' }] },
+      { uri: 'label.jpg', kind: 'image' as const },
+      { uri: 'back.jpg', kind: 'image' as const },
+    ];
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<DiscoveryMediaPager media={media} width={170} height={220} title="Jacket" onOpen={vi.fn()} />); });
+    expect(resolveImageSource).toHaveBeenCalledWith('detail.jpg', expect.objectContaining({ downscaleWidth: 170, mediaKind: 'image' }));
+    expect(prefetchImages).toHaveBeenLastCalledWith(['detail.jpg?sized', 'label.jpg?sized'], { priority: 'low', maxConcurrent: 2, cachePolicy: 'disk' });
+    await act(async () => tree.root.findByType('FlatList' as never).props.onViewableItemsChanged({ viewableItems: [{ index: 1, isViewable: true }] }));
+    expect(prefetchImages).toHaveBeenLastCalledWith(['label.jpg?sized', 'back.jpg?sized'], { priority: 'low', maxConcurrent: 2, cachePolicy: 'disk' });
+    await act(async () => tree.unmount());
   });
 });

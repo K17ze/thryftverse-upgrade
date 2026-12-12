@@ -50,7 +50,6 @@ import { OfferToLikersSheet } from './OfferToLikersSheet';
 import { RowCheckbox } from './table/RowCheckbox';
 
 export { RowCheckbox } from './table/RowCheckbox';
-export { statusBadge, statusWord } from './table/ListingStatusBadge';
 export { BulkActionBar } from './table/BulkActionBar';
 export { ListingConfirmSheet, type ConfirmTarget } from './table/ListingConfirmSheet';
 
@@ -80,6 +79,7 @@ export function ListingManagementTable({
   onDeleteDraft,
   onRelist,
   onResume,
+  onUnschedule,
   onViewStats,
   isLoading = false,
 }: {
@@ -106,6 +106,8 @@ export function ListingManagementTable({
   /** Absent in live mode — 'sold' is terminal; relisting can't run. */
   onRelist?: (row: ManagedListingRow) => void;
   onResume: (row: ManagedListingRow) => void;
+  /** The only verb a queued listing accepts — see backend/api/src/routes/listingLifecycle.ts. */
+  onUnschedule: (row: ManagedListingRow) => void;
   onViewStats: (row: ManagedListingRow) => void;
   /** Renders column-geometry skeleton rows and inerts the region —
    *  for surfaces that gate loading inside the table rather than at
@@ -225,6 +227,7 @@ export function ListingManagementTable({
           onRequestDelete={(r) => setTarget({ kind: 'delete-draft', row: r })}
           onRelist={onRelist}
           onResume={onResume}
+          onUnschedule={onUnschedule}
           onViewStats={onViewStats}
         />
       ),

@@ -537,6 +537,17 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     aggregationTemplate: listingAggregation,
     objectExtractor: getListingObject,
   },
+  // A relisted item a buyer previously asked about (listing_interest rows).
+  // Targeted demand feedback — 'important' because the recipient explicitly
+  // signalled interest; the clone listing is the object, so it routes to the
+  // PDP like saved_search_match routes to its results.
+  interest_relisted: {
+    semanticRole: "commerce",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: listingAggregation,
+    objectExtractor: getListingObject,
+  },
   new_follower: {
     semanticRole: "social",
     attention: "info",
@@ -1052,6 +1063,7 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
   new_item: [
     "new_listing_from_followed_seller",
     "saved_search_match",
+    "interest_relisted",
     "live_started",
   ],
   review: ["review_received", "review_response_received", "review_moderated"],

@@ -99,6 +99,8 @@ export function MultiSelectBadge({ count, onCancel }: MultiSelectBadgeProps) {
 // ---------------------------------------------------------------------------
 export interface SelectionControlsProps {
   multiSelectMode: boolean;
+  canEdit: boolean;
+  canComment: boolean;
   selectedCount: number;
   selectedItem: MoodboardItem | null;
   onBringAllToFront: () => void;
@@ -110,6 +112,8 @@ export interface SelectionControlsProps {
 
 export function SelectionControls({
   multiSelectMode,
+  canEdit,
+  canComment,
   selectedCount,
   selectedItem,
   onBringAllToFront,
@@ -120,7 +124,7 @@ export function SelectionControls({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('moodboard');
   if (multiSelectMode) {
-    if (selectedCount < 2) return null;
+    if (!canEdit || selectedCount < 2) return null;
     return (
       <View style={styles.selectionControlsRow} pointerEvents="box-none">
         <View style={[styles.selectionToolBar, { backgroundColor: colors.overlay }]}>
@@ -141,10 +145,11 @@ export function SelectionControls({
       </View>
     );
   }
-  if (!selectedItem) return null;
+  if (!selectedItem || (!canEdit && !canComment)) return null;
   return (
     <View style={styles.selectionControlsRow} pointerEvents="box-none">
       <View style={[styles.selectionToolBar, { backgroundColor: colors.overlay }]}>
+        {canEdit && <>
         <SelectionControl
           icon="arrow-up"
           label={t('selection.bringToFront')}
@@ -157,6 +162,8 @@ export function SelectionControls({
           hint={t('selection.sendToBackHint')}
           onPress={() => void onReorder(selectedItem.id, 'back')}
         />
+        </>}
+        {canComment && (
         <SelectionControl
           icon="chatbubble-outline"
           label={t('selection.commentLabel')}
@@ -165,6 +172,8 @@ export function SelectionControls({
             onComment(selectedItem.id);
           }}
         />
+        )}
+        {canEdit && (
         <SelectionControl
           icon="trash-outline"
           label={t('selection.removeItem')}
@@ -172,6 +181,7 @@ export function SelectionControls({
           onPress={() => void onDeleteItem(selectedItem.id)}
           destructive
         />
+        )}
       </View>
     </View>
   );

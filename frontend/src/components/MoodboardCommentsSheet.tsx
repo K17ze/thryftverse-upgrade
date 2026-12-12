@@ -23,6 +23,8 @@ export interface MoodboardCommentsSheetProps {
   visible: boolean;
   onDismiss: () => void;
   moodboardId: string;
+  canComment: boolean;
+  canEdit: boolean;
   /** When provided, comments are filtered to this canvas item. */
   itemId?: string;
 }
@@ -31,7 +33,7 @@ type LoadStatus = 'loading' | 'error' | 'loaded';
 const AVATAR_SIZE = 28;
 
 export function MoodboardCommentsSheet({
-  visible, onDismiss, moodboardId, itemId }: MoodboardCommentsSheetProps) {
+  visible, onDismiss, moodboardId, itemId, canComment, canEdit }: MoodboardCommentsSheetProps) {
   const { colors } = useAppTheme();
   const currentUserId = useStore((s) => s.currentUser?.id);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -66,7 +68,7 @@ export function MoodboardCommentsSheet({
 
   const handleSend = useCallback(async () => {
     const body = draft.trim();
-    if (!body || submitting) return;
+    if (!canComment || !body || submitting) return;
     setSubmitting(true);
     try {
       const created = await createMoodboardComment(moodboardId, body, itemId);
@@ -77,9 +79,11 @@ export function MoodboardCommentsSheet({
     } finally {
       setSubmitting(false);
     }
-  }, [draft, submitting, moodboardId, itemId]);
+  }, [canComment, draft, submitting, moodboardId, itemId]);
 
   const handleToggleResolve = useCallback(async (comment: MoodboardComment) => {
+    const isAuthor = comment.authorId === currentUserId;
+    if (!canEdit && !(canComment && isAuthor)) return;
     const next = !comment.resolved;
     setComments((prev) => prev.map((c) =>
       c.id === comment.id
@@ -93,9 +97,11 @@ export function MoodboardCommentsSheet({
         c.id === comment.id ? { ...c, resolved: comment.resolved } : c,
       ));
     }
-  }, [moodboardId]);
+  }, [canEdit, canComment, currentUserId, moodboardId]);
 
   const handleDelete = useCallback(async (comment: MoodboardComment) => {
+    const isAuthor = comment.authorId === currentUserId;
+    if (!canEdit && !(canComment && isAuthor)) return;
     const snapshot = comments;
     setComments((prev) => prev.filter((c) => c.id !== comment.id));
     try {
@@ -103,10 +109,11 @@ export function MoodboardCommentsSheet({
     } catch {
       setComments(snapshot);
     }
-  }, [moodboardId, comments]);
+  }, [canEdit, canComment, currentUserId, moodboardId, comments]);
 
   const renderItem = useCallback<ListRenderItem<MoodboardComment>>(({ item }) => {
     const isAuthor = item.authorId === currentUserId;
+    const canChangeComment = canEdit || (canComment && isAuthor);
     return (
       <View style={styles.row}>
         <View style={styles.avatarWrap}>
@@ -132,6 +139,7 @@ export function MoodboardCommentsSheet({
           <Text style={[styles.body, item.resolved && styles.bodyResolved]}>{item.body}</Text>
 
           <View style={styles.actionsRow}>
+            {canChangeComment && <>
             <AnimatedPressable
               style={styles.iconButton}
               onPress={() => handleToggleResolve(item)}
@@ -146,6 +154,7 @@ export function MoodboardCommentsSheet({
                 accessible={false}
               />
             </AnimatedPressable>
+            </>}
             {!isAuthor && currentUserId && (
               <AnimatedPressable
                 style={styles.iconButton}
@@ -165,7 +174,7 @@ export function MoodboardCommentsSheet({
                 <AppIcon concept="flag" size={Control.icon} color={colors.textMuted} accessible={false} />
               </AnimatedPressable>
             )}
-            {isAuthor && (
+            {isAuthor && canComment && (
               <AnimatedPressable
                 style={styles.iconButton}
                 onPress={() => handleDelete(item)}
@@ -180,7 +189,7 @@ export function MoodboardCommentsSheet({
         </View>
       </View>
     );
-  }, [styles, currentUserId, colors, handleToggleResolve, handleDelete, navigation, onDismiss]);
+  }, [styles, currentUserId, colors, canEdit, canComment, handleToggleResolve, handleDelete, navigation, onDismiss]);
 
   const emptyState = useMemo(() => {
     if (status === 'loading') {
@@ -204,7 +213,7 @@ export function MoodboardCommentsSheet({
     return <View style={styles.stateWrap}><Text style={styles.stateText}>No comments yet</Text></View>;
   }, [status, colors, styles, load]);
 
-  const canSend = draft.trim().length > 0 && !submitting;
+  const canSend = canComment && draft.trim().length > 0 && !submitting;
 
   return (
     <FormSheet visible={visible} onDismiss={onDismiss} title="Comments" snapPoint={0.7} scrollable={false}>
@@ -222,7 +231,7 @@ export function MoodboardCommentsSheet({
           keyboardShouldPersistTaps="handled"
         />
 
-        <View style={styles.inputBar}>
+        {canComment && <View style={styles.inputBar}>
           <TextInput
             style={styles.input}
             value={draft}
@@ -242,7 +251,7 @@ export function MoodboardCommentsSheet({
           >
             <Text style={styles.sendText}>Send</Text>
           </AnimatedPressable>
-        </View>
+        </View>}
       </View>
     </FormSheet>
   );

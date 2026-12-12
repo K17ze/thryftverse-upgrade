@@ -807,6 +807,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "已预留" },
+      "active": { "label": "上架中" },
+      "draft": { "label": "草稿" },
+      "paused": { "label": "已暂停" },
+      "sold": { "label": "已售出" },
+      "deleted": { "label": "已删除" },
+      "scheduled": {
+        "label": "已排期",
+        "explanation": "此商品将在你设定的时间上架。在此之前买家看不到它。",
+        "actionLabel": "取消排期",
+        "outcome": "已从排期中移除。在你发布之前，它保持为草稿。"
+      },
+      "risk_pending": {
+        "label": "审核中",
+        "explanation": "此商品正在等待审核。目前无法更改其状态。"
+      },
+      "unknown": { "label": "未知" }
+    },
+    "manage": {
+      "title": "管理商品",
+      "titleAuction": "管理竞拍",
+      "titleCoOwn": "管理 Co-Own 商品",
+      "listingNotFound": "未找到该商品",
+      "listingRemoved": "该商品可能已被移除。",
+      "couldNotLoad": "无法加载该商品",
+      "permissionDenied": "没有权限",
+      "noPermission": "你无权管理该商品。",
+      "stateChanged": "该商品在其他地方被修改。当前显示其最新状态。",
+      "editListing": "编辑商品",
+      "preview": "预览",
+      "more": "更多",
+      "moreActions": "更多操作",
+      "listingDetails": "商品详情",
+      "priceAndOffers": "价格与报价",
+      "delivery": "配送",
+      "shippingOptions": "配送方式",
+      "format": "销售方式",
+      "poster": "海报",
+      "wishlists": "心愿单",
+      "saves": "已保存",
+      "buyerActivity": "买家动态",
+      "questions": "提问",
+      "activeOffers": "进行中的报价",
+      "noOffersYet": "暂无报价",
+      "viewAnalytics": "查看数据",
+      "analyticsSubtitle": "所有商品的整体表现",
+      "viewQuestions": "查看提问",
+      "viewOffers": "查看报价",
+      "timeOnMarket": "上架时长",
+      "offerToLikers": "向感兴趣的人报价",
+      "offerToLikersNone": "没有可接收该报价的人",
+      "offerToLikersFailed": "报价发送失败——请重试",
+      "pauseListing": "暂停销售",
+      "pauseSubtitle": "暂时对买家隐藏",
+      "markAsSold": "标记为已售出",
+      "markSoldSubtitle": "不再可供购买",
+      "reactivateListing": "重新上架",
+      "reactivateSubtitle": "重新对买家可见",
+      "soldRecord": "成交记录",
+      "soldRecordSubtitle": "已售出的商品会保留在成交记录中，不能重新上架或删除。",
+      "deleteListing": "删除商品",
+      "deleteSubtitle": "永久移除此商品",
+      "deleteHint": "此操作无法撤销",
+      "deleteTitle": "删除商品",
+      "deleteMessage": "此操作无法撤销。确定要永久移除此商品？",
+      "deleted": "商品已删除。",
+      "deleteFailed": "删除商品失败",
+      "markSoldTitle": "标记为已售出",
+      "markSoldMessage": "该商品将不再可供购买。",
+      "markSold": "标记为已售出",
+      "markedSold": "商品已标记为已售出。",
+      "updateFailed": "更新商品失败",
+      "paused": "商品已暂停",
+      "reactivated": "商品已重新上架",
+      "shareFailed": "无法分享该商品",
+      "shareMessage": "我在 Thryftverse 上的商品 {{title}}，售价 {{price}}。{{link}}",
+      "sellSimilar": "出售相似商品",
+      "endListing": "结束销售",
+      "relist": {
+        "action": "重新发布",
+        "subtitle": "作为新商品再次出售",
+        "success": "商品已重新发布",
+        "notEligible": "该商品不能重新发布",
+        "failed": "重新发布失败"
+      }
+    },
+    "publish": {
+      "yourListing": "你的商品",
+      "pricePending": "未设置价格",
+      "outcome": {
+        "live": "你的商品已在 Thryftverse 上架，买家可以看到。",
+        "underReview": "正在等待审核。买家暂时看不到。",
+        "paused": "已暂停，在你恢复之前买家看不到。",
+        "sold": "已标记为已售出，不再出售。",
+        "draft": "已保存为草稿。发布后才会显示。",
+        "scheduled": "已排期在你设定的时间上架。在那之前买家看不到。",
+        "checking": "正在与 Thryftverse 确认该商品的状态。",
+        "unrecognised": "暂时无法确认该商品的状态。其最新状态会显示在这里。"
+      },
+      "actions": {
+        "viewListing": "查看商品",
+        "manageListing": "管理商品",
+        "shareListing": "分享商品",
+        "createAnother": "发布另一件商品",
+        "continueBrowsing": "继续浏览"
+      },
+      "share": {
+        "title": "分享商品",
+        "message": "{{title}}（Thryftverse）"
+      },
+      "support": "就该商品获取帮助"
+    },
     "sellerPolicies": {
       "shipping": "配送",
       "returns": "退货"
@@ -868,11 +981,7 @@
       "couldNotOpenLibrary": "无法打开您的相册",
       "mediaFailedRetry": "照片加载失败，请重试。",
       "retry": "重试",
-      "lockedPhotos": "编辑时照片已锁定",
-      "statusDraft": "草稿",
-      "statusActive": "上架中",
-      "statusPaused": "已暂停",
-      "statusSold": "已售出"
+      "lockedPhotos": "编辑时照片已锁定"
     },
     "create": {
       "title": "出售",
@@ -995,6 +1104,9 @@
   "messaging": {
     "compose": {
       "placeholder": "输入消息…",
+      "restrictedNotice": "此群组仅管理员可发送消息。",
+      "permissionCheckFailed": "此群组的消息权限无法检查。",
+      "permissionRetry": "重试",
       "send": "发送",
       "attach": "附件",
       "attachPhoto": "照片",
@@ -1043,7 +1155,12 @@
       "savedInChat": "已保存",
       "tapToRetry": "点击重试",
       "messageDeleted": "此消息已删除",
-      "youDeletedMessage": "您已删除此消息"
+      "youDeletedMessage": "您已删除此消息",
+      "contextTitle": "消息上下文",
+      "contextLoading": "正在加载消息上下文…",
+      "contextLoadError": "无法加载此消息。请检查网络连接后重试。",
+      "contextUnavailable": "此消息在此对话中不可用。",
+      "contextReferenced": "引用的消息"
     },
     "inbox": {
       "primary": "主要",
@@ -1146,7 +1263,6 @@
       "noMediaSubtitle": "本对话中共享的照片和视频会显示在这里。",
       "videoThumbnail": "视频缩略图",
       "deleteSelected": "删除选中的媒体",
-      "summary": "{{photoCount}} 张照片{{photoPlural}} · {{videoCount}} 个视频{{videoPlural}}",
       "select": "选择",
       "deselect": "取消选择",
       "photo": "照片",
@@ -1308,6 +1424,7 @@
     "search": {
       "placeholder": "在聊天中搜索",
       "inConversation": "在对话中搜索",
+      "noMatches": "无匹配结果",
       "previousResult": "上一个结果",
       "nextResult": "下一个结果",
       "closeSearch": "关闭搜索",
@@ -1335,6 +1452,36 @@
       "systemSender": "系统",
       "untitledGroup": "未命名群组",
       "noMessages": "暂无消息"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "无法发送智能体草稿。点击重试。",
+      "mediaUploadFailed": "上传失败。点击媒体重试。",
+      "documentUploadFailed": "文档上传失败。点击重试。",
+      "voiceUploadFailed": "语音消息上传失败。点击重试。",
+      "editExpired": "此消息已无法编辑。",
+      "editFailed": "编辑失败。请检查网络连接后重试。",
+      "saveRemoveFailed": "无法移除已保存标记。请重试。",
+      "saveAddFailed": "无法保存此消息。请重试。",
+      "deleteServerConfirmed": "消息已在服务器上删除，无法恢复。",
+      "deletePartial": "部分消息可能未在服务器上删除。",
+      "deleteEveryoneFailed": "删除失败。其他人可能仍然可以看到该消息。",
+      "deleteLocalOnly": "已在你的设备上删除。其他人可能仍然可以看到该消息。",
+      "agentConnectFailed": "无法连接智能体。请重试。",
+      "agentRemoved": "已移除智能体",
+      "agentRemoveFailed": "无法移除智能体。请重试。",
+      "offerMissingReference": "无法接受此报价 — 缺少报价引用。",
+      "offerAcceptedOrderUnavailable": "报价已接受。无法从此处打开订单。",
+      "offerAcceptFailed": "无法接受报价。请重试。",
+      "offerDeclineMissingReference": "无法拒绝此报价 — 缺少报价引用。",
+      "offerDeclineFailed": "无法拒绝报价。请重试。",
+      "offerCancelMissingReference": "无法取消此报价 — 缺少报价引用。",
+      "offerCancelFailed": "无法取消报价。请重试。",
+      "offerCounterNoListing": "没有关联的发布，无法还价。",
+      "cannotSend": "你无法在此对话中发送消息。",
+      "conversationClosed": "你已无法在此对话中发送消息。",
+      "blockedByRecipient": "你无法向该用户发送消息。",
+      "listingShareUnconfirmed": "发布可能未成功分享。请检查你的网络连接。",
+      "agentConnected": "已连接 {{name}}"
     },
     "messageActions": {
       "dismissReply": "关闭回复",
@@ -1569,9 +1716,7 @@
           "secondChance": "第二次机会"
         },
         "actions": {
-          "payNow": "立即支付",
           "more": "更多",
-          "notifyMe": "通知我",
           "buyNow": "立即购买"
         },
         "live": {
@@ -1966,6 +2111,7 @@
       }
     },
     "bag": {
+      "restStayInBag_other": "袋中还有 {{count}} 件商品——下一件继续结算。",
       "sellerItems_other": "{{seller}} 的 {{count}} 件商品",
       "subtotal_other": "小计（{{count}} 件商品）",
       "addMore_other": "再加购 {{count}} 件商品，立享 {{pct}}% 折扣"
@@ -2030,7 +2176,9 @@
         "selling": "卖家中心"
       },
       "contextSold": "已售出",
-      "deadlineBy": "于 {{date}} 前发货"
+      "deadlineBy": "于 {{date}} 前发货",
+      "deadlineUnavailable": "没有可用的发货期限",
+      "deadlineSlaRecorded": "已超过发货期限 — 已记录在该订单"
     },
     "hint": {
       "etaDay_other": "{{count}}天",
@@ -3137,6 +3285,30 @@
       "menu": {
         "orders": "订单",
         "priceAlerts": "价格提醒"
+      },
+      "status": {
+        "offering": "募集中",
+        "tradingPaused": "交易已暂停",
+        "trading": "交易中",
+        "allocated": "已分配",
+        "closed": "已结束",
+        "availableToTrade": "可交易",
+        "fundingEnded": "募资已结束"
+      },
+      "labels": {
+        "lastSettled": "最近成交",
+        "referenceValuation": "参考估值",
+        "unpriced": "未估值",
+        "valuationUnavailable": "无可用估值",
+        "staleMark": "过期价格"
+      },
+      "support": {
+        "title": "客服支持",
+        "contact": "联系支持",
+        "availableNow": "现在可联系",
+        "leaveMessage": "留言",
+        "raiseDispute": "发起争议",
+        "history": "支持记录"
       },
       "positions": {
         "retry": "重试"

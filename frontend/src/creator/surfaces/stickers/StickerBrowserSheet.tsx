@@ -46,6 +46,7 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { SheetContainer } from '../../shared/CreatorAnimations';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { useSheetContentWidth } from '../../shared/sheetChrome';
+import { pickerColumnsFor } from '../pickers/pickerShared';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -92,14 +93,11 @@ export function StickerBrowserSheet({
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
   const sheetContentWidth = useSheetContentWidth();
+  /* The cell count is derived from the published gutter model via the picker
+     family owner: these cells have a touch-target floor, so the sheet asks how
+     many fit rather than being told a column count. */
   const columns = useMemo(
-    () => Math.max(
-      1,
-      Math.min(
-        GRID_COLUMNS,
-        Math.floor((sheetContentWidth - Space.xl + Space.xs) / (CELL_TOUCH + Space.xs)),
-      ),
-    ),
+    () => pickerColumnsFor(sheetContentWidth, CELL_TOUCH, GRID_COLUMNS),
     [sheetContentWidth],
   );
   const styles = useMemo(

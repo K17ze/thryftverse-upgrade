@@ -77,7 +77,7 @@ type SweepClient = {
  */
 export async function advanceSecondChanceOffer(input: {
   client: SweepClient;
-  auction: { id: string; listing_id: string; seller_id: string; title: string };
+  auction: { id: string; listing_id: string; seller_id: string; title: string; listing_image_url?: string | null };
   excludeBidderId?: string | null;
   reason: string;
   /** The participant who triggered this advance (decline route actor). */
@@ -200,6 +200,8 @@ export async function advanceSecondChanceOffer(input: {
           payload: {
             auctionId: auction.id,
             listingId: auction.listing_id,
+            listingTitle: auction.title,
+            listingImage: auction.listing_image_url ?? undefined,
             event: 'auction_second_chance',
             paymentDeadlineAt: secondChanceDeadline,
           },
@@ -222,7 +224,7 @@ export async function advanceSecondChanceOffer(input: {
           title: 'Payment expired — second chance offered',
           body: `The winner of ${auction.title} didn't pay. We've offered it to the next bidder.`,
           eventType: 'auction_sold_awaiting_payment',
-          payload: { auctionId: auction.id, event: 'auction_second_chance_seller' },
+          payload: { auctionId: auction.id, listingId: auction.listing_id, listingTitle: auction.title, listingImage: auction.listing_image_url ?? undefined, event: 'auction_second_chance_seller' },
           route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
           idempotencyKey: `auction-sc-offer-seller-${auction.id}-${next.bidder_id}`,
           metadata: { reason },
@@ -446,9 +448,23 @@ async function sweepEndedAuctions(
     seller_id: string;
     title: string;
     reserve_price_gbp: string | null;
+    listing_image_url: string | null;
   }>(
     `
-      SELECT a.id, a.listing_id, a.seller_id, l.title, a.reserve_price_gbp::text
+      SELECT a.id, a.listing_id, a.seller_id, l.title, a.reserve_price_gbp::text,
+             -- Notification cover resolution, identical grammar to the bid
+             -- route's cover_media LATERAL (index.ts accept-bid query): the
+             -- first listing media item, its poster when it is a video, else
+             -- the listing's own image. A scalar subquery, not a join, so the
+             -- FOR UPDATE below keeps locking exactly the rows it did before.
+             COALESCE(
+               (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                  FROM listing_images li
+                 WHERE li.listing_id = l.id
+                 ORDER BY li.sort_order, li.created_at
+                 LIMIT 1),
+               l.image_url
+             ) AS listing_image_url
       FROM auctions a
       INNER JOIN listings l ON l.id = a.listing_id
       WHERE a.ends_at <= NOW()
@@ -651,6 +667,8 @@ async function sweepEndedAuctions(
           payload: {
             auctionId: auction.id,
             listingId: auction.listing_id,
+            listingTitle: auction.title,
+            listingImage: auction.listing_image_url ?? undefined,
             event: 'auction_won',
             paymentDeadlineAt: paymentDeadline,
           },
@@ -673,7 +691,7 @@ async function sweepEndedAuctions(
           title: 'Auction sold — awaiting payment',
           body: `${auction.title} sold at £${topBidGbp.toFixed(2)}. Awaiting buyer payment.`,
           eventType: 'auction_sold_awaiting_payment',
-          payload: { auctionId: auction.id, listingId: auction.listing_id, event: 'auction_sold_awaiting_payment' },
+          payload: { auctionId: auction.id, listingId: auction.listing_id, listingTitle: auction.title, listingImage: auction.listing_image_url ?? undefined, event: 'auction_sold_awaiting_payment' },
           route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
           idempotencyKey: `auction-awaiting-payment-seller-${auction.id}`,
           metadata: { reason },
@@ -708,6 +726,8 @@ async function sweepEndedAuctions(
             payload: {
               auctionId: auction.id,
               listingId: auction.listing_id,
+              listingTitle: auction.title,
+              listingImage: auction.listing_image_url ?? undefined,
               event: 'auction_lost_bidder',
               finalBidGbp: topBidGbp,
             },
@@ -738,10 +758,19 @@ async function sweepOverduePayments(
     title: string;
     winner_bidder_id: string;
     winner_bid_id: number;
+    listing_image_url: string | null;
   }>(
     `
       SELECT a.id, a.listing_id, a.seller_id, l.title,
-             a.winner_bidder_id, a.winner_bid_id
+             a.winner_bidder_id, a.winner_bid_id,
+             COALESCE(
+               (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                  FROM listing_images li
+                 WHERE li.listing_id = l.id
+                 ORDER BY li.sort_order, li.created_at
+                 LIMIT 1),
+               l.image_url
+             ) AS listing_image_url
       FROM auctions a
       INNER JOIN listings l ON l.id = a.listing_id
       WHERE a.status = 'awaiting_payment'
@@ -788,10 +817,19 @@ async function sweepExpiredSecondChanceOffers(
     seller_id: string;
     title: string;
     second_chance_offered_to: string;
+    listing_image_url: string | null;
   }>(
     `
       SELECT a.id, a.listing_id, a.seller_id, l.title,
-             a.second_chance_offered_to
+             a.second_chance_offered_to,
+             COALESCE(
+               (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                  FROM listing_images li
+                 WHERE li.listing_id = l.id
+                 ORDER BY li.sort_order, li.created_at
+                 LIMIT 1),
+               l.image_url
+             ) AS listing_image_url
       FROM auctions a
       INNER JOIN listings l ON l.id = a.listing_id
       WHERE a.status = 'payment_expired'
@@ -879,9 +917,18 @@ async function sweepGoingLiveNotifications(
     seller_id: string;
     title: string;
     starts_at: string;
+    listing_image_url: string | null;
   }>(
     `
-      SELECT a.id, a.listing_id, a.seller_id, l.title, a.starts_at::text
+      SELECT a.id, a.listing_id, a.seller_id, l.title, a.starts_at::text,
+             COALESCE(
+               (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                  FROM listing_images li
+                 WHERE li.listing_id = l.id
+                 ORDER BY li.sort_order, li.created_at
+                 LIMIT 1),
+               l.image_url
+             ) AS listing_image_url
       FROM auctions a
       INNER JOIN listings l ON l.id = a.listing_id
       WHERE a.starts_at <= NOW()
@@ -944,6 +991,8 @@ async function sweepGoingLiveNotifications(
             payload: {
               auctionId: auction.id,
               listingId: auction.listing_id,
+              listingTitle: auction.title,
+              listingImage: auction.listing_image_url ?? undefined,
               event: 'auction_started',
               startsAt: auction.starts_at,
             },
@@ -981,13 +1030,22 @@ async function sweepEndingSoonNotifications(
     title: string;
     ends_at: string;
     tier: 'day' | 'hour';
+    listing_image_url: string | null;
   }>(
     `
       SELECT a.id, a.listing_id, a.seller_id, l.title, a.ends_at::text,
         CASE
           WHEN a.ends_at <= NOW() + ${ENDING_SOON_HOUR_WINDOW} THEN 'hour'
           ELSE 'day'
-        END AS tier
+        END AS tier,
+        COALESCE(
+          (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+             FROM listing_images li
+            WHERE li.listing_id = l.id
+            ORDER BY li.sort_order, li.created_at
+            LIMIT 1),
+          l.image_url
+        ) AS listing_image_url
       FROM auctions a
       INNER JOIN listings l ON l.id = a.listing_id
       WHERE a.starts_at <= NOW()
@@ -1022,13 +1080,19 @@ async function sweepEndingSoonNotifications(
           notification: {
             userId,
             title: 'Auction ending soon',
+            // The row's trailing action already carries the verb ("Place bid"),
+            // so the body states the object and the fact only — restating the
+            // CTA in the copy is a duplicate label, and the long sentence was
+            // what forced the two-line wrap that orphaned the timestamp.
             body: isHourTier
-              ? `${auction.title} ends in under an hour — place your bid before it closes.`
-              : `${auction.title} ends within 24 hours — place your bid before it closes.`,
+              ? `${auction.title} ends in under an hour.`
+              : `${auction.title} ends within 24 hours.`,
             eventType: 'auction_ending_soon',
             payload: {
               auctionId: auction.id,
               listingId: auction.listing_id,
+              listingTitle: auction.title,
+              listingImage: auction.listing_image_url ?? undefined,
               event: 'auction_ending_soon',
               tier: auction.tier,
               endsAt: auction.ends_at,

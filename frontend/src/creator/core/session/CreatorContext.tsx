@@ -17,7 +17,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../projectStore/composition';
 import { buildClipComposition, createEmptyDocument } from '../projectStore/composition';
 import { useHistoryStack } from '../projectStore/useHistoryStack';
-import type { HistoryContext, HistoryRestore } from '../projectStore/history';
+import type { HistoryContext, HistoryCoalescing, HistoryRestore } from '../projectStore/history';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { haptics } from '../../../utils/haptics';
 import type { CreatorInitialMedia } from '../../../navigation/types';
@@ -71,8 +71,10 @@ export interface CreatorContextValue {
   retryDraftLoad: (id: string) => void;
 
   setDocument: (doc: CreatorDocument) => void;
-  /** Commit a document update through the history stack (undo/redo). */
-  commitDocument: (doc: CreatorDocument, label: string) => void;
+  /** Commit a document update through the history stack (undo/redo).
+   *  `coalesce` scopes a continuous adjustment (slider drag) into one undo
+   *  step; omitted means a discrete action. */
+  commitDocument: (doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing) => void;
   /** Replace the whole document with a freshly-built one (a template) as an
    *  UNDOABLE edit. Unlike `setDocument` — a draft load that resets history and
    *  marks the doc clean — this pushes a history entry, keeps the change dirty so
@@ -94,7 +96,7 @@ export interface CreatorContextValue {
   updateLayerLive: (id: string, updates: Partial<CreatorLayer>) => void;
   commitLayerTransform: UseLayerOps['commitLayerTransform'];
   applyLayerLayout: UseLayerOps['applyLayerLayout'];
-  removeLayer: (id: string) => void;
+  removeLayer: UseLayerOps['removeLayer'];
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
   moveLayerInStack: UseLayerOps['moveLayerInStack'];
@@ -352,8 +354,11 @@ export function CreatorProvider({ children, initialType, draftId, draftOrigin, t
   const [isDirty, setIsDirty] = useState(false);
   const lastSavedDocRef = useRef(JSON.stringify(initialDoc));
 
-  const commit = useCallback((doc: CreatorDocument, label: string) => {
-    pushHistory(doc, label, false);
+  const commit = useCallback((doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing) => {
+    // `coalesce` scopes continuous adjustments (a slider drag) into ONE undo
+    // step — the same grammar canvas gestures already use. Omitted = false =
+    // a discrete action.
+    pushHistory(doc, label, coalesce ?? false);
     setDocumentState(doc);
     setIsDirty(true);
   }, [pushHistory]);

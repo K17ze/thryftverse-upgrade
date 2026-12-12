@@ -187,13 +187,12 @@ describe('seller dossier — measured seller facts', () => {
 
 describe('auction detail — eBay demand and protection grammar', () => {
   const basePanel = {
-    isTerminal: false,
+    status: 'live' as const,
     priceLabel: 'Current bid' as const,
     priceText: '£120.00',
     primaryState: null,
     reserveStatus: 'none' as const,
     subordinateStateText: null,
-    isLive: true,
     viewerState: 'not_participating' as const,
     minimumNextBidText: null,
   };
@@ -215,12 +214,61 @@ describe('auction detail — eBay demand and protection grammar', () => {
     act(() => renderer.unmount());
   });
 
+  /* A scheduled lot accepts pre-bids and no bids, so its line counts and names a different set of
+   * commitments. The row used to build this itself — `${n} ${n === 1 ? 'pre-bid' : 'pre-bids'}` —
+   * English plural grammar on the line that states how many people have committed.
+   * The tally now names the book on its own: the frame's heading is no longer rendered as an
+   * eyebrow above it — "Pre-bids" over "2 pre-bids" restated the tally instead of adding signal. */
+  it('names a scheduled lot by the commitments it actually accepts', () => {
+    const renderer = renderTree(
+      <AuctionBidPanel {...basePanel} status="upcoming" bidCount={0} preBidCount={2} />,
+    );
+    expect(hasText(renderer, '2 pre-bids')).toBe(true);
+    expect(hasText(renderer, 'Pre-bids')).toBe(false);
+    expect(hasText(renderer, 'Live bids')).toBe(false);
+    expect(hasText(renderer, '0 bids')).toBe(false);
+    act(() => renderer.unmount());
+
+    // The singular is the frame's job now, not a ternary's. This is the exact case the hand-built
+    // grammar got right and every other language got wrong.
+    const single = renderTree(
+      <AuctionBidPanel {...basePanel} status="upcoming" bidCount={0} preBidCount={1} />,
+    );
+    expect(hasText(single, '1 pre-bid')).toBe(true);
+    expect(hasText(single, '1 pre-bids')).toBe(false);
+    act(() => single.unmount());
+  });
+
+  /* A zero in a row whose whole subject is commitments that have not happened yet is a claim the row
+   * makes about itself, so it is stated in words rather than as a number that reads as a broken cell. */
+  it('says a scheduled lot has no pre-bids rather than counting zero of them', () => {
+    const renderer = renderTree(
+      <AuctionBidPanel {...basePanel} status="upcoming" bidCount={0} preBidCount={0} />,
+    );
+    expect(hasText(renderer, 'No pre-bids yet')).toBe(true);
+    expect(hasText(renderer, '0 pre-bids')).toBe(false);
+    expect(hasText(renderer, 'No bids yet')).toBe(false);
+    act(() => renderer.unmount());
+  });
+
+  /* Bidding over and a sale still in flight is not the same as a lot that simply ran out: the panel
+   * still renders, and it counts the same book a live lot counts, under a heading that makes no claim
+   * about the clock still running. */
+  it('a lot with its sale in flight counts the same book under a heading that does not claim it is open', () => {
+    const renderer = renderTree(
+      <AuctionBidPanel {...basePanel} status="awaiting_payment" bidCount={7} />,
+    );
+    expect(hasText(renderer, 'Bid activity')).toBe(true);
+    expect(hasText(renderer, '7 bids')).toBe(true);
+    expect(hasText(renderer, 'Live bids')).toBe(false);
+    expect(hasText(renderer, 'Pre-bids')).toBe(false);
+    act(() => renderer.unmount());
+  });
+
   it('states the escrow mechanism only when the contract flags protection', () => {
-    const base = { id: 'a1', description: null, category: null, brand: null, conditionLabel: 'Good', bidCount: 0 };
+    const base = { id: 'a1', description: null, category: null, brand: null, conditionLabel: 'Good', bidCount: 0, currentBidGbp: 0 };
     const props = {
       bidActivity: [] as never[],
-      bidActivityError: false,
-      isLive: true,
       serverNow: null,
       onViewAllBids: vi.fn(),
       onShowRules: vi.fn(),
@@ -241,10 +289,8 @@ describe('auction detail — eBay demand and protection grammar', () => {
   it('rides the condition fact on the shared spec-row grammar', () => {
     const renderer = renderTree(
       <AuctionDetailInfoSections
-        auction={{ id: 'a1', description: null, category: 'Electronics', brand: 'Apple', conditionLabel: 'Good', bidCount: 0, buyerProtection: false }}
+        auction={{ id: 'a1', description: null, category: 'Electronics', brand: 'Apple', conditionLabel: 'Good', bidCount: 0, currentBidGbp: 0, buyerProtection: false }}
         bidActivity={[]}
-        bidActivityError={false}
-        isLive
         serverNow={null}
         onViewAllBids={vi.fn()}
         onShowRules={vi.fn()}

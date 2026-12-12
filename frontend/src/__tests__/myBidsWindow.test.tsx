@@ -18,7 +18,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  *   3. `nextCursor === null` is the server's own end, so the end row may say
  *      it — and names which tab it ran out of;
  *   4. switching tabs opens a new window: the previous tab's cursor cannot page
- *      it and its rows cannot stand in for the new tab's rows.
+ *      it and its rows cannot be borrowed for the new tab;
+ *   5. a standing is stated together with the condition on it: the row says when
+ *      the lot's standing price is under the seller's reserve, and says nothing
+ *      where the record cannot back the claim.
  */
 
 const h = vi.hoisted(() => ({
@@ -122,19 +125,25 @@ vi.mock('../hooks/useFormattedPrice', () => ({
 // The real hook returns useCallback-stable handles. Returning fresh ones per
 // render would re-create the screen's fetch callback and re-fire its window
 // effect forever, which is a bug in this double and not in the screen.
-vi.mock('../hooks/useServerClock', () => ({
-  useBucketedServerClock: () => ({
-    minuteClock: h.nowMs,
-    secondClock: h.nowMs,
-    serverNowMs: h.nowMs,
-    offsetMs: 0,
-    resync: h.resync,
-    needsResync: false,
-    resyncFailed: false,
-    markResyncFailed: h.markResyncFailed,
-    clearResyncFailed: h.clearResyncFailed,
-  }),
-}));
+/* The screen resolves a row's state and remaining time through `resolveAuctionTiming`, the same
+ * function its cards use, so only the clock hook is mocked: the resolver is the real one. */
+vi.mock('../hooks/useServerClock', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/useServerClock')>();
+  return {
+    ...actual,
+    useBucketedServerClock: () => ({
+      minuteClock: h.nowMs,
+      secondClock: h.nowMs,
+      serverNowMs: h.nowMs,
+      offsetMs: 0,
+      resync: h.resync,
+      needsResync: false,
+      resyncFailed: false,
+      markResyncFailed: h.markResyncFailed,
+      clearResyncFailed: h.clearResyncFailed,
+    }),
+  };
+});
 
 vi.mock('../services/marketApi', () => ({
   getMyAuctionBids: (...args: unknown[]) => h.getMyAuctionBids(...args),
@@ -241,13 +250,15 @@ type BidRow = {
   auctionId: string;
   amountGbp: number;
   createdAt: string;
-  bidState: 'leading' | 'outbid' | 'won' | 'lost';
+  bidState: 'leading' | 'outbid' | 'won' | 'lost' | 'active';
   auction: {
     id: string;
     title: string;
     imageUrl: string | null;
     currentBidGbp: number;
     bidCount: number;
+    reserveStatus: 'not_set' | 'met' | 'not_met';
+    startsAt: string;
     endsAt: string;
     lifecycle: string;
     terminalReason: string | null;
@@ -268,6 +279,10 @@ function bidRow(id: number, auctionId: string): BidRow {
       imageUrl: null,
       currentBidGbp: 120,
       bidCount: 3,
+      // The ordinary lot in this file has no reserve: the seller set no floor, so the row says nothing
+      // about one. The reserve cases below set the posture they are about.
+      reserveStatus: 'not_set',
+      startsAt: '2026-01-01T00:00:00.000Z',
       endsAt: '2026-02-01T00:00:00.000Z',
       lifecycle: 'live',
       terminalReason: null,
@@ -327,6 +342,14 @@ const screenText = (renderer: TestRenderer.ReactTestRenderer) =>
 
 const findByA11yLabel = (root: TestRenderer.ReactTestInstance, label: string) =>
   root.findAll((node) => typeof node.type === 'string' && node.props?.accessibilityLabel === label);
+
+/** The row for one lot, by the title its accessible name starts with. A row's accessible name is the
+ *  same facts the eye reads, so a claim about what a screen reader is told is a claim about this. */
+const rowA11yLabels = (root: TestRenderer.ReactTestInstance, title: string) =>
+  root
+    .findAll((node) => typeof node.type === 'string' && typeof node.props?.accessibilityLabel === 'string'
+      && String(node.props.accessibilityLabel).startsWith(`${title},`))
+    .map((node) => String(node.props.accessibilityLabel));
 
 const bidRows = (renderer: TestRenderer.ReactTestRenderer) =>
   screenText(renderer).match(/Lot auc-\d+/g) ?? [];
@@ -457,6 +480,121 @@ describe('MyBidsScreen — the bid window', () => {
     scrollToEnd();
     await settle();
     expect(h.getMyAuctionBids).toHaveBeenCalledTimes(2);
+
+    act(() => renderer.unmount());
+  });
+
+  /* A pre-bid is a real row of the Active tab. While the wire carried only `endsAt` the ledger could
+   * only ever read a forward clock, so a lot whose bidding had not opened read as a lot that was
+   * closing — the one claim its own card never made about the same lot. */
+  it('names the clock that has not started for a lot whose bidding has not opened', async () => {
+    const unopened = bidRow(1, 'auc-1');
+    unopened.auction.startsAt = '2026-01-02T06:00:00.000Z';
+    unopened.auction.endsAt = '2026-01-03T06:00:00.000Z';
+    unopened.auction.lifecycle = 'upcoming';
+    h.getMyAuctionBids.mockResolvedValue({ items: [unopened], nextCursor: null });
+
+    const renderer = await openMyBids();
+    const text = screenText(renderer);
+
+    // Thirty hours to the open, read against the clock the screen is told to use.
+    expect(text).toContain('Starts in 1d 6h');
+    expect(text).not.toContain('left');
+
+    act(() => renderer.unmount());
+  });
+
+  /* Leading is not winning. The my-bids read now carries the lot's reserve posture — the same answer the
+   * board, the detail and bid-terms already give — and which rows may say anything with it is decided
+   * once, in packages/domain/auctionReservePosture.js. What follows is the screen-side half. */
+  it('says when the lot it reports as leading would not sell at that price', async () => {
+    const underFloor = bidRow(1, 'auc-1');
+    underFloor.auction.reserveStatus = 'not_met';
+    h.getMyAuctionBids.mockResolvedValue({ items: [underFloor], nextCursor: null });
+
+    const renderer = await openMyBids();
+    const text = screenText(renderer);
+
+    expect(text).toContain('Reserve not met');
+
+    // A screen reader is told the same facts in the same order. A fact that changes the meaning of
+    // "You're leading" cannot live only in a visual line.
+    const labels = rowA11yLabels(renderer.root, 'Lot auc-1');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('Reserve not met');
+
+    act(() => renderer.unmount());
+  });
+
+  it('says nothing about a floor this lot does not have, or one its price has already reached', async () => {
+    for (const posture of ['not_set', 'met'] as const) {
+      const row = bidRow(1, 'auc-1');
+      row.auction.reserveStatus = posture;
+      h.getMyAuctionBids.mockResolvedValue({ items: [row], nextCursor: null });
+
+      const renderer = await openMyBids();
+      // A line about a reserve on a lot with no reserve is a lie about a fact that does not exist, and
+      // a met floor is not news on a row whose subject is the reader's own standing.
+      expect(screenText(renderer)).not.toContain('Reserve');
+      expect(rowA11yLabels(renderer.root, 'Lot auc-1')[0]).not.toContain('Reserve');
+
+      act(() => renderer.unmount());
+    }
+  });
+
+  it('keeps the floor off a lot that has already finished, where the row names its outcome', async () => {
+    const closed = bidRow(1, 'auc-1');
+    closed.bidState = 'lost';
+    closed.auction.lifecycle = 'reserve_not_met';
+    closed.auction.terminalReason = 'reserve_not_met';
+    closed.auction.endsAt = '2026-01-01T06:00:00.000Z';
+    closed.auction.reserveStatus = 'not_met';
+    h.getMyAuctionBids.mockResolvedValue({ items: [closed], nextCursor: null });
+
+    const renderer = await openMyBids();
+    const lines = screenText(renderer).split('\n');
+    // The row already says what happened: the standing names the outcome and the time column names why
+    // the lot closed — that is one reading of the reserve, in the past, and it is correct. What must not
+    // appear is a second one under the standing chip: a present-tense posture on a lot that can no
+    // longer change its floor describes a settled auction as one still taking bids.
+    expect(lines.filter((line) => line === 'Reserve not met')).toHaveLength(1);
+    expect(rowA11yLabels(renderer.root, 'Lot auc-1')[0]).not.toContain('Reserve');
+
+    act(() => renderer.unmount());
+  });
+
+  it('shows no standing where the record names none', async () => {
+    const unclassified = bidRow(1, 'auc-1');
+    // The wire's union carries `active`; the route that fills this board names a standing for every row
+    // it returns, so nothing produces it. It stays in the union so an older cached row keeps its meaning,
+    // and the row shows no standing for it rather than a word the app made up.
+    unclassified.bidState = 'active';
+    h.getMyAuctionBids.mockResolvedValue({ items: [unclassified], nextCursor: null });
+
+    const renderer = await openMyBids();
+    const labels = rowA11yLabels(renderer.root, 'Lot auc-1');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).not.toContain('Active');
+    // Everything the row can still evidence is still there.
+    expect(labels[0]).toContain('your bid £120.00');
+
+    act(() => renderer.unmount());
+  });
+
+  it('does not tell a watcher about a bid they never placed', async () => {
+    h.getMyAuctionBids.mockResolvedValue({ items: [], nextCursor: null });
+    h.getWatchlist.mockResolvedValue({ items: [watchRow('watch-9')], nextCursor: null });
+
+    const renderer = await openMyBids();
+    const watching = findByA11yLabel(renderer.root, 'Show watched auctions')[0];
+    act(() => { watching.props.onPress(); });
+    await settle();
+
+    // The visual column already said nothing when there was no bid. The accessible name claimed one for
+    // every row, including the watched ones.
+    const labels = rowA11yLabels(renderer.root, 'Watched watch-9');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).not.toContain('your bid');
 
     act(() => renderer.unmount());
   });

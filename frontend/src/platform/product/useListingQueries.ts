@@ -13,6 +13,8 @@ import { fetchJson } from '../../lib/apiClient';
 import type { SellerTrustSummary } from './listingDetailContract';
 import { mapBackendListingToListing } from '../../services/listingMapper';
 import { useStore } from '../../store/useStore';
+import { getAccountScope, isAccountScopeCurrent, type AccountScope } from '../../lib/accountScope';
+import { recordConfirmedFollow } from '../server/useProfileSocialQueries';
 import { ENABLE_RUNTIME_MOCKS } from '../../constants/runtimeFlags';
 import { MOCK_LISTINGS, MOCK_USERS } from '../../data/mockData';
 
@@ -79,9 +81,10 @@ export function useListingDetail(listingId: string | undefined) {
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     retry: (failureCount, error: any) => {
-      // 404 = gone; 403 = LISTING_NOT_PUBLIC (private/draft for this
-      // viewer). Neither is transient — surface the unavailable canvas
-      // immediately instead of retrying.
+      // 404 = gone; 403 = the listing exists but is not public for this viewer, and the payload
+      // names which state it is (`code`: LISTING_ON_HOLD, LISTING_IS_DRAFT, LISTING_SCHEDULED,
+      // LISTING_UNDER_REVIEW, LISTING_PAUSED, …). Neither is transient — surface the matching
+      // unavailable canvas immediately instead of retrying.
       if (error?.status === 404 || error?.status === 403) return false;
       return failureCount < 2;
     },
@@ -162,23 +165,28 @@ export function useSellerTrust(sellerId: string | undefined) {
 
 export function useSellerFollow(sellerId: string | undefined) {
   const queryClient = useQueryClient();
-  return useMutation({
+  const mutation = useMutation<{ ok: boolean; isFollowing: boolean }, Error, { shouldFollow: boolean; accountScope: AccountScope }>({
     // Same mutationKey namespace as useFollowMutation — non-RQ surfaces
     // (the composed Following feed on Home) subscribe to it to reload.
     mutationKey: ['social', 'follow', sellerId],
     // Directional mutation — POST creates, DELETE removes. The previous
     // always-POST shape made the "Following" button a dead end: unfollow
     // was unreachable even though the DELETE route exists.
-    mutationFn: async (shouldFollow: boolean) => {
+    scope: { id: `social-follow:${getAccountScope().generation}:${sellerId ?? 'unknown'}` },
+    mutationFn: async ({ shouldFollow, accountScope }) => {
       if (!sellerId) throw new Error('No sellerId');
+      if (!isAccountScopeCurrent(accountScope)) throw new Error('Follow request belongs to an expired account session');
       const res = await fetchJson<{ ok: boolean; isFollowing: boolean }>(
         `/sellers/${sellerId}/follow`,
-        { method: shouldFollow ? 'POST' : 'DELETE' }
+        { method: shouldFollow ? 'POST' : 'DELETE' },
+        { accountScope, immediateWrite: true }
       );
       return res;
     },
-    onSuccess: (data) => {
+    onSuccess: (data, request) => {
+      if (!isAccountScopeCurrent(request.accountScope)) return;
       if (sellerId) {
+        recordConfirmedFollow(queryClient, sellerId, request.accountScope, data.isFollowing);
         queryClient.setQueryData(['seller', 'trust', sellerId], (old: SellerTrustSummary | null) =>
           old ? { ...old, isFollowing: data.isFollowing } : old
         );
@@ -196,4 +204,11 @@ export function useSellerFollow(sellerId: string | undefined) {
       }
     },
   });
+  return {
+    ...mutation,
+    mutate: (shouldFollow: boolean, options?: Parameters<typeof mutation.mutate>[1]) =>
+      mutation.mutate({ shouldFollow, accountScope: getAccountScope() }, options),
+    mutateAsync: (shouldFollow: boolean, options?: Parameters<typeof mutation.mutateAsync>[1]) =>
+      mutation.mutateAsync({ shouldFollow, accountScope: getAccountScope() }, options),
+  };
 }

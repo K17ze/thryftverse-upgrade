@@ -346,7 +346,6 @@ export default function AppNavigator() {
       <Stack.Screen name="Chat" getComponent={withScreenErrorBoundary(() => require('../screens/ChatScreen').default, 'Chat')} />
       <Stack.Screen name="Inbox" getComponent={withScreenErrorBoundary(() => require('../screens/InboxScreen').default, 'Inbox')} />
       <Stack.Screen name="CreateGroupChat" getComponent={withScreenErrorBoundary(() => require('../screens/CreateGroupChatScreen').default, 'CreateGroupChat')} options={modalScreenOptions} />
-      <Stack.Screen name="GroupChat" getComponent={withScreenErrorBoundary(() => require('../screens/GroupChatScreen').default, 'GroupChat')} />
       <Stack.Screen name="GroupChatInfo" getComponent={withScreenErrorBoundary(() => require('../screens/GroupChatInfoScreen').default, 'GroupChatInfo')} />
       <Stack.Screen name="GroupMembers" getComponent={withScreenErrorBoundary(() => require('../screens/GroupMembersScreen').default, 'GroupMembers')} />
       <Stack.Screen name="GroupPermissions" getComponent={withScreenErrorBoundary(() => require('../screens/GroupPermissionsScreen').default, 'GroupPermissions')} />

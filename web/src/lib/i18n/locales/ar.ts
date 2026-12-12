@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,23 @@ export const ar: DeepPartial<Messages> = {
     "on": "مفعّل",
     "off": "معطّل",
     "none": "لا شيء",
+    "mediaUpload": {
+      "processing": "قيد المعالجة",
+      "uploadComplete": "اكتمل الرفع",
+      "photo": "صورة",
+      "video": "فيديو"
+    },
+    "listingMedia": {
+      "coverTag": "غلاف"
+    },
     "accessibility": {
       "closePicker": "إغلاق المنتقي",
       "closePickerHint": "إغلاق ورقة المنتقي",
       "goBack": "رجوع",
       "backHint": "يعود إلى الشاشة السابقة"
+    },
+    "filters": {
+      "removeSellerRating": "إزالة عامل التصفية الخاص بتقييم البائع"
     }
   },
   "chrome": {
@@ -207,5 +220,75 @@ export const ar: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "أنت غير متصل. يتم عرض المحتوى المخزّن."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "محجوزة"
+      },
+      "scheduled": {
+        "label": "مجدول",
+        "explanation": "سيُنشر هذا الإعلان في الوقت الذي حدّدته. لا يمكن للمشترين رؤيته قبل ذلك.",
+        "actionLabel": "إلغاء الجدولة",
+        "outcome": "أُزيل من الجدولة. يبقى مسودة حتى تنشره."
+      },
+      "risk_pending": {
+        "label": "قيد المراجعة",
+        "explanation": "هذا الإعلان معلّق ريثما تتم مراجعته. لا يمكن تغيير حالته الآن."
+      },
+      "active": {
+        "label": "نشط"
+      },
+      "draft": {
+        "label": "مسودة"
+      },
+      "paused": {
+        "label": "متوقف مؤقتًا"
+      },
+      "sold": {
+        "label": "تم البيع"
+      },
+      "deleted": {
+        "label": "محذوف"
+      },
+      "unknown": {
+        "label": "غير معروف"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "إعادة النشر",
+        "success": "تمت إعادة نشر الإعلان",
+        "notEligible": "لا يمكن إعادة نشر هذا الإعلان",
+        "failed": "تعذّرت إعادة نشر الإعلان"
+      }
+    },
+    "detail": {
+      "browseSimilar": "تصفح مشابه",
+      "messageSeller": "رسالة",
+      "buyNow": "اشترِ الآن",
+      "makeOffer": "قدّم عرضاً"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "العناصر",
+      "active": "نشط",
+      "paused": "متوقف مؤقتًا",
+      "sold": "تم البيع"
+    },
+    "tabs": {
+      "all": "الكل",
+      "active": "نشط",
+      "paused": "متوقف مؤقتًا",
+      "sold": "تم البيع",
+      "draft": "مسودة"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "الأحدث",
+      "mostLiked": "الأكثر إعجاباً"
+    }
   }
 };

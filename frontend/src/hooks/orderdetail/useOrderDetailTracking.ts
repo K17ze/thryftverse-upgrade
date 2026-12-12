@@ -5,8 +5,8 @@ import {
   buildTimelineEntries,
   formatEtaWindowFromSnapshot,
   parseEstimatedDeliveryDate,
-  isStaleTrackingEvent,
   formatPackageSummary } from '../../utils/orderDetailLogic';
+import { isCarrierFailureStatus, resolveShipmentProgress } from '../../../../packages/domain/orderStatus';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CommerceOrder, OrderParcelEvent } from '../../services/commerceApi';
 import type { OrderReview } from '../../services/reviewApi';
@@ -14,6 +14,7 @@ import type { FulfilmentSnapshot } from '../../components/orders/orderCapabiliti
 import type { IssueCategory } from '../../components/orders/IssueCategorySelector';
 import type { TimelineEntry } from '../../components/orders/OrderTrackingTimeline';
 import type { SupportTicket } from '../../store/useStore';
+import { readerLocale } from '../../utils/readerLocale';
 
 export interface UseOrderDetailTrackingParams {
   backendOrder: CommerceOrder | null;
@@ -41,6 +42,9 @@ export interface UseOrderDetailTrackingResult {
   estimatedDeliveryDate: Date | null;
   estimatedDeliveryLabel: string | null;
   isStaleTracking: boolean;
+  /** True while the parcel is on its way and has no outcome yet — the only
+   * state a delivery promise belongs in. */
+  shipmentLive: boolean;
   contextualIssues: IssueCategory[];
   packageSummary: string | null;
   showShipmentDetails: boolean;
@@ -133,15 +137,31 @@ export function useOrderDetailTracking({
   }, [backendOrder]);
 
   const estimatedDeliveryLabel = estimatedDeliveryDate
-    ? estimatedDeliveryDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+    ? estimatedDeliveryDate.toLocaleDateString(readerLocale(), { weekday: 'short', month: 'short', day: 'numeric' })
     : null;
 
+  // --- Shipment progress ---
+  // Where the parcel is comes from the carrier rows, through the shared owner.
+  // The order status cannot answer this: it holds 'shipped' for the whole
+  // journey, so reading shipment states out of it cannot tell a parcel that has
+  // gone quiet from one the carrier already delivered — and this screen used to
+  // tell the buyer "tracking may be delayed" about parcels that had an outcome.
+  const shipmentProgress = useMemo(
+    () => resolveShipmentProgress(normalisedStatus, parcelEvents),
+    [normalisedStatus, parcelEvents],
+  );
+
   // --- Stale event indicator ---
-  // If the last parcel event is > 48 hours old and the order is still in transit,
-  // show a "tracking may be delayed" warning.
-  const isStaleTracking = useMemo(() => {
-    return isStaleTrackingEvent(latestParcelEvent, normalisedStatus);
-  }, [latestParcelEvent, normalisedStatus]);
+  // Only a parcel that is still moving can go quiet. A parcel the carrier
+  // delivered, lost or returned is not delayed; it has a result, and the
+  // timeline says what it is.
+  const isStaleTracking = shipmentProgress?.isStale === true;
+
+  // Whether a delivery promise is still worth printing. A window that ends on
+  // Friday is not a promise once the carrier has said the box arrived.
+  const shipmentLive = shipmentProgress !== null
+    && shipmentProgress.stage !== 'delivered'
+    && shipmentProgress.stage !== 'failed';
 
   // --- Contextual issue categories ---
   // Per report §11.3: problem entry is contextual — the buyer sees the
@@ -153,13 +173,11 @@ export function useOrderDetailTracking({
   const contextualIssues = useMemo((): IssueCategory[] => {
     if (!isBuyer) return [];
 
-    // Before first scan: shipped but carrier has not scanned it yet
-    const isShippedState =
-      normalisedStatus === 'shipped' ||
-      normalisedStatus === 'in transit' ||
-      normalisedStatus === 'out for delivery';
-    const hasParcelEvents = parcelEvents.length > 0;
-    if (isShippedState && !hasParcelEvents) {
+    // Before the carrier's first scan: the order says the parcel was sent and
+    // the carrier has said nothing about the box yet. A `handoff_asserted` row
+    // is the seller's claim, not the carrier's, so it does not close this case —
+    // that is the situation the category exists for.
+    if (shipmentProgress?.stage === 'awaiting_carrier_scan') {
       return [
         {
           id: 'carrier_not_scanned',
@@ -193,7 +211,7 @@ export function useOrderDetailTracking({
     }
 
     // Return flow
-    if (normalisedStatus === 'returned' || normalisedStatus === 'delivery failed') {
+    if (isCarrierFailureStatus(normalisedStatus)) {
       return [
         {
           id: 'track_return',
@@ -203,7 +221,7 @@ export function useOrderDetailTracking({
     }
 
     return [];
-  }, [isBuyer, normalisedStatus, parcelEvents.length, isStaleTracking, t]);
+  }, [isBuyer, normalisedStatus, shipmentProgress, isStaleTracking, t]);
 
   // --- Package summary from snapshot ---
   const packageSummary = useMemo(() => {
@@ -227,6 +245,7 @@ export function useOrderDetailTracking({
     estimatedDeliveryDate,
     estimatedDeliveryLabel,
     isStaleTracking,
+    shipmentLive,
     contextualIssues,
     packageSummary,
     showShipmentDetails,

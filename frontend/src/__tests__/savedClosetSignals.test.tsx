@@ -90,18 +90,28 @@ describe('savedItemSignals — resolveSavedSignalKind', () => {
     ).toBeNull();
   });
 
-  it('prefers a live auction clock over lifecycle statuses', () => {
+  it('prefers a live auction clock over a hold', () => {
     expect(
       resolveSavedSignalKind(
-        { status: 'reserved', auctionEndsAt: iso(3_600_000) },
+        { status: 'paused', holdSource: 'checkout_reservation', auctionEndsAt: iso(3_600_000) },
         NOW,
       ),
     ).toBe('endingSoon');
   });
 
-  it('surfaces reserved/paused lifecycle states honestly', () => {
-    expect(resolveSavedSignalKind({ status: 'reserved' }, NOW)).toBe('reserved');
-    expect(resolveSavedSignalKind({ status: 'paused' }, NOW)).toBe('paused');
+  it('claims "Reserved" only from the checkout provenance that earns it', () => {
+    expect(
+      resolveSavedSignalKind({ status: 'paused', holdSource: 'checkout_reservation' }, NOW),
+    ).toBe('reserved');
+    // A status spelling no migration admits cannot produce the claim on its own.
+    expect(resolveSavedSignalKind({ status: 'reserved' }, NOW)).toBeNull();
+    // Every other pause is honestly "paused" — the app may not invent a reason for it.
+    for (const holdSource of ['seller', 'auction', 'coown_asset', null] as const) {
+      expect(resolveSavedSignalKind({ status: 'paused', holdSource }, NOW)).toBe('paused');
+    }
+    // A provenance on a row that is not paused is not a hold.
+    expect(resolveSavedSignalKind({ status: 'active', holdSource: 'checkout_reservation' }, NOW))
+      .toBeNull();
   });
 
   it('returns null for ordinary active items — no invented badges', () => {
@@ -125,9 +135,15 @@ const harness = vi.hoisted(() => ({
     wishlist: [] as string[],
     wishlistIntents: [] as Array<{ id: string; listingId: string; present: boolean; conflict?: boolean }>,
     savedProducts: [] as string[],
+    getSavedProductRevision: vi.fn(() => 0),
+    commitSavedProductsFromHydration: vi.fn((itemIds: string[]) => {
+      harness.storeState.savedProducts = itemIds;
+      return true;
+    }),
     currentUser: null as { id: string } | null,
     isAuthenticated: false,
     hydrateWishlist: vi.fn(async (): Promise<{ itemIds: string[]; items: Listing[] }> => ({ itemIds: [], items: [] })),
+    hydrateSavedLists: vi.fn(async (): Promise<{ saved: { itemIds: string[]; items: Listing[] }; wishlist: { itemIds: string[]; items: Listing[] } } | undefined> => undefined),
     syncWishlistChanges: vi.fn(async (_includeConflicts?: boolean): Promise<void> => undefined),
     dismissWishlistConflicts: vi.fn(),
     collections: [] as Array<{ id: string; name: string; itemIds: string[] }>,
@@ -153,6 +169,7 @@ vi.mock('../store/useStore', () => {
       setState: (partial: Partial<typeof harness.storeState>) => {
         Object.assign(harness.storeState, partial);
       },
+      getState: () => harness.storeState,
     },
   );
   return { useStore };
@@ -220,8 +237,12 @@ const resetHarness = () => {
   harness.storeState.wishlist = [];
   harness.storeState.wishlistIntents = [];
   harness.storeState.savedProducts = [];
+  harness.storeState.getSavedProductRevision.mockReturnValue(0);
+  harness.storeState.commitSavedProductsFromHydration.mockClear();
   harness.storeState.currentUser = null;
   harness.storeState.isAuthenticated = false;
+  harness.storeState.hydrateSavedLists.mockReset();
+  harness.storeState.hydrateSavedLists.mockResolvedValue(undefined);
   setAccountScope(null);
   harness.storeState.collections = [];
   harness.storeState.outfits = [];
@@ -298,6 +319,47 @@ describe('useClosetData — saved-list sync truthfulness', () => {
     expect(latest.wishlistItems).toEqual([]);
     expect(latest.savedItems).toEqual([]);
     expect(harness.storeState.savedProducts).toEqual([]);
+  });
+
+  it('keeps local saves when account reconciliation fails during mount and retries through the same owner', async () => {
+    setAccountScope('account-a');
+    harness.storeState.currentUser = { id: 'account-a' };
+    harness.storeState.isAuthenticated = true;
+    harness.storeState.savedProducts = ['local-only'];
+    harness.storeState.hydrateSavedLists.mockRejectedValueOnce(new Error('adoption not confirmed'));
+
+    await mount();
+
+    expect(latest.savedListsError).toBe(true);
+    expect(harness.storeState.savedProducts).toEqual(['local-only']);
+    expect(mockedFetchSavedList).not.toHaveBeenCalled();
+
+    harness.storeState.hydrateSavedLists.mockResolvedValueOnce({
+      saved: savedListResult([makeListing('local-only')]),
+      wishlist: savedListResult([]),
+    });
+    await act(async () => { await latest.handleRefresh(); });
+
+    expect(latest.savedListsError).toBe(false);
+    expect(latest.savedItems.map((item) => item.id)).toEqual(['local-only']);
+    expect(harness.storeState.savedProducts).toEqual(['local-only']);
+    expect(harness.storeState.hydrateSavedLists).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not overwrite a save made while authenticated list reconciliation is in flight', async () => {
+    setAccountScope('account-a');
+    harness.storeState.currentUser = { id: 'account-a' };
+    harness.storeState.isAuthenticated = true;
+    let resolveReconcile!: (value: { saved: { itemIds: string[]; items: Listing[] }; wishlist: { itemIds: string[]; items: Listing[] } }) => void;
+    harness.storeState.hydrateSavedLists.mockReturnValueOnce(new Promise((resolve) => { resolveReconcile = resolve; }));
+
+    await act(async () => { TestRenderer.create(<Probe {...defaultParams} />); });
+    harness.storeState.savedProducts = ['new-save'];
+    resolveReconcile({ saved: savedListResult([makeListing('old-server-item')]), wishlist: savedListResult([]) });
+    await act(async () => { await Promise.resolve(); });
+
+    expect(harness.storeState.savedProducts).toEqual(['new-save']);
+    expect(latest.savedItems).toEqual([]);
   });
 
   it('serializes wishlist retry actions and forwards the explicit conflict choice', async () => {

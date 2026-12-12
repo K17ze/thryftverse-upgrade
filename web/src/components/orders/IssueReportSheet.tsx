@@ -10,9 +10,11 @@
  * the parent wires it to the support-ticket flow.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
+import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { parseApiError } from '@/lib/api/http';
 import {
   EvidencePhotoField,
   type EvidencePhoto,
@@ -53,14 +55,20 @@ interface Props {
   open: boolean;
   /** State-specific issues, listed first (e.g. failed delivery). */
   contextualIssues?: IssueCategory[];
-  onSelect: (category: IssueCategory, note: string, evidenceUris: string[]) => void;
+  onSelect: (category: IssueCategory, note: string, evidenceUris: string[]) => Promise<void>;
+  hasPending: () => boolean;
+  onResume: () => Promise<void>;
   onClose: () => void;
 }
 
-export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: Props) {
+export function IssueReportSheet({ open, contextualIssues, onSelect, hasPending, onResume, onClose }: Props) {
   const [selected, setSelected] = useState<IssueCategory | null>(null);
   const [note, setNote] = useState('');
   const [evidence, setEvidence] = useState<EvidencePhoto[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const pending = open && hasPending();
 
   const hasContextual = contextualIssues != null && contextualIssues.length > 0;
 
@@ -78,8 +86,26 @@ export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: 
   };
 
   const handleClose = () => {
+    if (submittingRef.current) return;
     reset();
+    setError(null);
     onClose();
+  };
+
+  const send = async (submit: () => Promise<void>) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await submit();
+      reset();
+    } catch (failure) {
+      setError(parseApiError(failure, 'The support request could not be confirmed.').message);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   const Row = ({ category }: { category: IssueCategory }) => (
@@ -105,7 +131,21 @@ export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: 
 
   return (
     <Sheet open={open} onClose={handleClose} title="Report an issue" maxWidth={480}>
-      <div className="px-5 pb-6">
+      {pending ? (
+        <div className="px-5 pb-6" aria-busy={submitting}>
+          <h3 className="flex items-center gap-2 text-body font-semibold text-text-primary">
+            <Icon name="clock" size={16} className="shrink-0 text-warning-text" aria-hidden />
+            Request awaiting confirmation
+          </h3>
+          <p role={error ? 'alert' : 'status'} className="mt-1.5 text-body text-text-secondary">
+            {error ?? 'Retry the original support request to recover its result.'}
+          </p>
+          <Button variant="primary" size="md" fullWidth className="mt-4" disabled={submitting} onClick={() => void send(onResume)}>
+            {submitting ? 'Confirming…' : 'Retry original request'}
+          </Button>
+        </div>
+      ) : (
+      <fieldset disabled={submitting} aria-busy={submitting} className="min-w-0 px-5 pb-6">
         <p className="mb-2 text-body text-text-secondary">
           What went wrong with this order?
         </p>
@@ -171,15 +211,16 @@ export function IssueReportSheet({ open, contextualIssues, onSelect, onClose }: 
               const uris = evidence
                 .filter((e) => e.state === 'attached')
                 .map((e) => e.uri);
-              onSelect(selected, note.trim(), uris);
-              reset();
+              void send(() => onSelect(selected, note.trim(), uris));
             }}
             className="pressable flex-1 rounded-md bg-brand py-3 text-body font-semibold text-text-inverse disabled:opacity-50"
           >
-            {uploading ? 'Uploading…' : 'Continue'}
+            {submitting ? 'Submitting…' : uploading ? 'Uploading…' : 'Send report'}
           </button>
         </div>
-      </div>
+        {error ? <p role="alert" className="mt-3 text-caption text-danger-text">{error}</p> : null}
+      </fieldset>
+      )}
     </Sheet>
   );
 }

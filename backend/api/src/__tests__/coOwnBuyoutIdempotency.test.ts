@@ -14,7 +14,9 @@ function createHarness(db: Pool) {
   const handlers = new Map<string, RouteHandler>();
   const app = {
     get(path: string, handler: RouteHandler) { handlers.set(`GET ${path}`, handler); },
-    post(path: string, _opts: unknown, handler: RouteHandler) { handlers.set(`POST ${path}`, handler); },
+    post(path: string, optionsOrHandler: unknown, handler?: RouteHandler) {
+      handlers.set(`POST ${path}`, handler ?? optionsOrHandler as RouteHandler);
+    },
     patch() {}, put() {}, delete() {},
     log: { error() {}, warn() {} },
   } as unknown as FastifyInstance;
@@ -48,6 +50,54 @@ function reply() {
     code(code: number) { this.statusCode = code; return this; },
   };
 }
+
+test('replays only the owner’s committed order cancellation without releasing reserves twice', async () => {
+  let owner = 'bidder_a';
+  let reason = 'user';
+  let hasReceipt = true;
+  const statements: string[] = [];
+  const client = {
+    async query(sql: string, params?: unknown[]) {
+      statements.push(sql);
+      if (sql.includes('RETURNING next_sequence')) return { rows: [{ next_sequence: '15' }] };
+      if (sql.includes('FROM coOwn_orders')) {
+        return { rows: [{ id: 41, user_id: owner, status: 'cancelled', cancel_reason: reason, filled_units: 2, remaining_units: 0 }] };
+      }
+      if (sql.includes('FROM domain_outbox')) {
+        assert.deepEqual(params, ['coown_order_cancelled_41', 'coown_order:asset_1:41', 'bidder_a']);
+        return { rows: [], rowCount: hasReceipt ? 1 : 0 };
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  const handlers = createHarness({ connect: async () => client } as unknown as Pool);
+  const cancel = handlers.get('POST /co-own/assets/:assetId/orders/:orderId/cancel');
+  assert.ok(cancel);
+  const request = {
+    authUser: { userId: 'bidder_a' },
+    params: { assetId: 'asset_1', orderId: 41 },
+    body: { userId: 'bidder_a' },
+  };
+
+  assert.deepEqual(await cancel(request, reply()), {
+    ok: true, order: { id: 41, status: 'cancelled', filledUnits: 2, remainingUnits: 0 },
+  });
+  hasReceipt = false;
+  const legacyCancel = reply();
+  await cancel(request, legacyCancel);
+  assert.equal(legacyCancel.statusCode, 409);
+  reason = 'system';
+  const systemCancel = reply();
+  await cancel(request, systemCancel);
+  assert.equal(systemCancel.statusCode, 409);
+  owner = 'other_owner';
+  const wrongOwner = reply();
+  await cancel(request, wrongOwner);
+  assert.equal(wrongOwner.statusCode, 403);
+  assert.equal(statements.filter((sql) => sql === 'ROLLBACK').length, 4);
+  assert.equal(statements.some((sql) => /UPDATE coown_order_reservations|INSERT INTO domain_outbox|COMMIT/i.test(sql)), false);
+});
 
 function seededReceiptHash() {
   return crypto.createHash('sha256').update(JSON.stringify({

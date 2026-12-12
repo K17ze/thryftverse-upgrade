@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -13,7 +14,6 @@ export const id: DeepPartial<Messages> = {
       "save": "Simpan",
       "cancel": "Batal",
       "delete": "Hapus",
-      "edit": "Edit",
       "share": "Bagikan",
       "retry": "Coba lagi",
       "close": "Tutup",
@@ -29,7 +29,6 @@ export const id: DeepPartial<Messages> = {
       "buy": "Beli",
       "bid": "Tawar",
       "sell": "Jual",
-      "ok": "OK",
       "confirm": "Konfirmasi",
       "verify": "Verifikasi"
     },
@@ -74,11 +73,22 @@ export const id: DeepPartial<Messages> = {
     "on": "Aktif",
     "off": "Nonaktif",
     "none": "Tidak ada",
+    "mediaUpload": {
+      "processing": "Memproses",
+      "uploadComplete": "Unggahan selesai",
+      "photo": "foto"
+    },
+    "listingMedia": {
+      "coverTag": "Sampul"
+    },
     "accessibility": {
       "closePicker": "Tutup pemilih",
       "closePickerHint": "Tutup lembar pemilih",
       "goBack": "Kembali",
       "backHint": "Kembali ke layar sebelumnya"
+    },
+    "filters": {
+      "removeSellerRating": "Hapus filter penilaian penjual"
     }
   },
   "chrome": {
@@ -207,5 +217,75 @@ export const id: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Anda sedang offline. Menampilkan konten tersimpan."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Dicadangkan"
+      },
+      "scheduled": {
+        "label": "Terjadwal",
+        "explanation": "Iklan ini akan tayang pada waktu yang Anda tentukan. Sampai saat itu, iklan ini tidak terlihat oleh pembeli.",
+        "actionLabel": "Batalkan jadwal",
+        "outcome": "Dihapus dari jadwal. Iklan ini tetap menjadi draf sampai Anda menayangkannya."
+      },
+      "risk_pending": {
+        "label": "Sedang ditinjau",
+        "explanation": "Iklan ini ditahan selama ditinjau. Statusnya tidak dapat diubah saat ini."
+      },
+      "active": {
+        "label": "Aktif"
+      },
+      "draft": {
+        "label": "Draf"
+      },
+      "paused": {
+        "label": "Jeda"
+      },
+      "sold": {
+        "label": "Terjual"
+      },
+      "deleted": {
+        "label": "Dihapus"
+      },
+      "unknown": {
+        "label": "Tidak diketahui"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Pasang ulang",
+        "success": "Listing dipasang ulang",
+        "notEligible": "Listing ini tidak dapat dipasang ulang",
+        "failed": "Listing tidak dapat dipasang ulang"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Jelajahi yang serupa",
+      "messageSeller": "Pesan",
+      "buyNow": "Beli sekarang",
+      "makeOffer": "Buat penawaran"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Item",
+      "active": "Aktif",
+      "paused": "Jeda",
+      "sold": "Terjual"
+    },
+    "tabs": {
+      "all": "Semua",
+      "active": "Aktif",
+      "paused": "Jeda",
+      "sold": "Terjual",
+      "draft": "Draf"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Terbaru",
+      "mostLiked": "Paling disukai"
+    }
   }
 };

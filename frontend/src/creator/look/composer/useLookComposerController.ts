@@ -281,6 +281,7 @@ export function useLookComposerController({ openEntry }: { openEntry?: boolean }
 
   return {
     draftId: route.params?.draftId,
+    sourceDocumentId: route.params?.sourceDocumentId,
     navigation,
     colors,
     insets,

@@ -630,13 +630,14 @@ describe('useChatHeaderData — the header speaks from the record it was given',
   });
 });
 
-// ── The resolver those three surfaces now share ──
+// ── The resolver those surfaces now share ──
 //
-// hooks/chat/useChatHeaderData.ts, screens/GroupChatScreen.tsx and
-// components/chat/InboxConversationRow.tsx all hand facts to utils/chatActivityLine.ts and
-// render what comes back. These cases drive that resolver with the same translator the surfaces
-// above are given, so what is asserted is the string a reader would see, in their language, in
-// the form their grammar asks for.
+// hooks/chat/useChatHeaderData.ts (which the conversation surface renders
+// through) and components/chat/InboxConversationRow.tsx hand facts to
+// utils/chatActivityLine.ts and render what comes back. These cases drive that
+// resolver with the same translator those surfaces are given, so what is asserted
+// is the string a reader would see, in their language, in the form their grammar
+// asks for.
 
 describe('chatActivityLine — the sentence is the catalogue’s', () => {
   beforeEach(() => {

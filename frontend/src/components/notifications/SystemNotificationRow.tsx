@@ -10,6 +10,7 @@ import {
   NotificationThumbnail,
   type NotificationInlineAction } from './NotificationRowBase';
 import {
+  Control,
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
@@ -23,7 +24,10 @@ import {
 // resolution_*, review_moderated, scheduled_publication_*, support.*,
 // ops_alert, safety_outcome, generic. Each type owns a distinct icon
 // metaphor; the information-circle default is for unregistered types only.
-// Layout: status icon → subject + status → optional "Respond" action button
+// Layout (media-first, 2026-12-07 pass): a real object image leads when the
+// payload carries one; the subject glyph is the fallback — most system
+// events are entity-less and lead with it. The quiet verb ("Respond",
+// "Reply") sits in the row's trailing slot, never on a detached line.
 // ---------------------------------------------------------------------------
 
 export interface SystemNotificationRowProps {
@@ -125,7 +129,7 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
     case 'generic':
       // The registered "everything else" type: a bell, the notification
       // itself — still distinct from the unregistered-type info marker.
-      return { icon: 'notifications-outline', accentKey: 'brand', statusLabel: label('systemUpdate') };
+      return { icon: 'bell', accentKey: 'brand', statusLabel: label('systemUpdate') };
     default:
       return { icon: 'information-circle-outline', accentKey: 'brand', statusLabel: label('systemUpdate') };
   }
@@ -163,25 +167,25 @@ export function SystemNotificationRow({
 
   const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.requiresAction ? t('a11y.actionRequired') : ''}${titleText}. ${bodyText}. ${time}${visual.actionLabel ? `. ${t('a11y.button', { label: visual.actionLabel })}` : ''}`;
 
-  const leading = (
+  // Media-first: a real object image leads the row when the payload carries
+  // one; the subject glyph is the fallback for the entity-less majority of
+  // system events. One action affordance for all action-required rows — the
+  // base's quiet text treatment in the trailing slot (see the same change in
+  // AuctionNotificationRow; AGENTS.md anti-pattern + the references'
+  // text-action feeds). No glyph placeholder tiles anywhere.
+  const hasVisualAction = Boolean(visual.actionLabel) && event.requiresAction;
+  const leading = objectImage ? (
+    <NotificationThumbnail
+      uri={objectImage}
+      colors={colors}
+      size={Control.row}
+    />
+  ) : (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
     />
   );
-
-  // One action affordance for all action-required rows — the base's quiet
-  // text treatment (see the same change in AuctionNotificationRow; AGENTS.md
-  // anti-pattern + the references' text-action feeds). Trailing is a real
-  // item image only; no glyph placeholder tiles.
-  const hasVisualAction = Boolean(visual.actionLabel) && event.requiresAction;
-  const trailing = objectImage ? (
-    <NotificationThumbnail
-      uri={objectImage}
-      colors={colors}
-      size={40}
-    />
-  ) : undefined;
 
   return (
     <NotificationRowBase
@@ -196,7 +200,6 @@ export function SystemNotificationRow({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}
-      trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
       <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>

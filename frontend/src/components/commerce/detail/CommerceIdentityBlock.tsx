@@ -7,6 +7,7 @@ import { Space, Control } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { AnimatedPressable } from '../../AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CommerceDetailIdentity } from './CommerceDetailIdentity';
 import type { Listing } from '../../../services/listingsApi';
 import { resolveSizeGuide } from '../../../domain/sizeGuide';
@@ -42,6 +43,7 @@ export function CommerceIdentityBlock({
   onSizeGuidePress,
 }: CommerceIdentityBlockProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('listing');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const hasSizeGuide = !!item.size && resolveSizeGuide(item.category) !== null;
 
@@ -71,7 +73,7 @@ export function CommerceIdentityBlock({
                 style={styles.conditionTarget}
                 scaleValue={0.98}
                 hapticFeedback="light"
-                accessibilityLabel={`Condition: ${item.condition}. Tap for definition.`}
+                accessibilityLabel={t('detail.identity.conditionA11y', { condition: item.condition })}
                 accessibilityRole="button"
               >
                 <Text style={[styles.conditionText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
@@ -97,11 +99,11 @@ export function CommerceIdentityBlock({
               style={styles.quietTextTarget}
               scaleValue={0.98}
               hapticFeedback="light"
-              accessibilityLabel="View size guide"
+              accessibilityLabel={t('detail.identity.sizeGuideA11y')}
               accessibilityRole="button"
             >
               <Text style={[styles.sizeGuideLink, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                Size guide
+                {t('detail.identity.sizeGuide')}
               </Text>
             </AnimatedPressable>
           )}

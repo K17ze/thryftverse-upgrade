@@ -1,7 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { Space, Radius, Control, LetterSpacing, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
 export function createVisualSearchStyles(colors: ThemeColors) {
@@ -206,13 +205,6 @@ export function createVisualSearchStyles(colors: ThemeColors) {
 
   // ── Results ───────────────────────────────────────────────────────────
   resultsSection: { flex: 1, marginTop: Space.lg },
-  skeletonGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // Same rail + gutter the masonry grid measures, so the loading frame
-    // and the populated grid share one silhouette edge-to-edge.
-    gap: DISCOVERY_GRID_GAP,
-    paddingHorizontal: DISCOVERY_GRID_PADDING },
 
   // ── Empty / error ─────────────────────────────────────────────────────
   emptyState: { alignItems: 'center', gap: Space.sm, paddingVertical: Space.xl, paddingHorizontal: Space.md },

@@ -4,10 +4,12 @@ import responses from '../../../../packages/contracts/auctions.responses.json' w
 import {
   parseAuctionAwaitingPaymentResponse,
   parseAuctionBidLookupResponse,
+  parseAuctionLaunchLookupResponse,
   parseAuctionBidPageResponse,
   parseAuctionBidPlacedResponse,
   parseAuctionBidTermsResponse,
   parseAuctionBuyNowResponse,
+  parseAuctionBuyNowLookupResponse,
   parseAuctionCancelPreBidResponse,
   parseAuctionCancelResponse,
   parseAuctionCreateResponse,
@@ -163,6 +165,55 @@ describe('shared auction contracts used by mobile, web, and API', () => {
     const retry = parseAuctionBidLookupResponse(responses.validBidLookupRetry);
     assert.equal(retry.ok, false);
     assert.equal(retry.status, 'safe_to_retry');
+
+    // A seller's launch is reconciled the same way, and `safe_to_retry` is a
+    // complete answer there rather than a maybe: the key is only ever stored on a
+    // lot that was created.
+    const launched = parseAuctionLaunchLookupResponse(responses.validAuctionLaunchLookup);
+    assert.equal(launched.status, 'acknowledged');
+    assert.equal(launched.auction.listingId, 'lst_detail_01');
+    const launchRetry = parseAuctionLaunchLookupResponse(responses.validAuctionLaunchLookupRetry);
+    assert.equal(launchRetry.status, 'safe_to_retry');
+    assert.throws(
+      () => parseAuctionLaunchLookupResponse({ ok: true, status: 'acknowledged', auction: { id: 'a', listingId: 'l', startsAt: 's', endsAt: 'e', status: 'live' } }),
+      /createdAt/,
+      'a reconciled launch was accepted without the moment it was created',
+    );
+  });
+
+  it('validates the Buy Now reconciliation read, including a purchase whose order row is absent', () => {
+    const bought = parseAuctionBuyNowLookupResponse(responses.validBuyNowLookup);
+    assert.equal(bought.status, 'acknowledged');
+    assert.equal(bought.purchase.orderId, 'auc-auc_live_01-7f3c9a21b0d4');
+    assert.equal(bought.purchase.amountGbp, 148);
+    // The lot figures a reconciliation reports are its current values, not the
+    // values at the instant the purchase was attempted.
+    assert.equal(bought.auction.settledAt, null);
+
+    // A ledger row predating order provisioning still proves the purchase
+    // committed: nulls are the honest shape, not a failure.
+    const orderless = parseAuctionBuyNowLookupResponse(responses.validBuyNowLookupOrderless);
+    assert.equal(orderless.status, 'acknowledged');
+    assert.equal(orderless.purchase.orderId, null);
+    assert.equal(orderless.purchase.amountGbp, null);
+    assert.equal(orderless.auction.settledAt, '2026-11-27T09:00:00.000Z');
+
+    const retry = parseAuctionBuyNowLookupResponse(responses.validBuyNowLookupRetry);
+    assert.equal(retry.ok, false);
+    assert.equal(retry.status, 'safe_to_retry');
+
+    // Nullability is explicit: the reader must be told the order is unknown, not
+    // left to infer it from a missing key.
+    assert.throws(
+      () => parseAuctionBuyNowLookupResponse({ ok: true, status: 'acknowledged', purchase: { auctionId: 'a', orderStatus: null, amountGbp: 1, committedAt: 'c' }, auction: { currentBidGbp: 1, bidCount: 1, endsAt: 'e', settledAt: null, winnerBidderId: null } }),
+      /orderId/,
+      'a reconciled purchase was accepted without saying whether its order exists',
+    );
+    assert.throws(
+      () => parseAuctionBuyNowLookupResponse({ ok: true, status: 'acknowledged', purchase: { auctionId: 'a', orderId: null, orderStatus: null, amountGbp: 1, committedAt: 'c' }, auction: { currentBidGbp: 1, bidCount: 'seven', endsAt: 'e', settledAt: null, winnerBidderId: null } }),
+      /bidCount/,
+      'a reconciled lot was accepted with a bid count that is not a count',
+    );
   });
 
   it('validates the winner-pay envelope — pending handle, paid replay without intent, unpaid', () => {

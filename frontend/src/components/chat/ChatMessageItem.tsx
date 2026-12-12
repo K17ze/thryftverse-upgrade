@@ -35,10 +35,14 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../../navigation/types";
 import { IconSize } from '../../theme/iconTokens';
 
-export type ChatMessageItemNavigation = NativeStackNavigationProp<
-  RootStackParamList,
-  "Chat"
->;
+/**
+ * The row navigates to media, item and order surfaces. Those destinations are
+ * fixed by the message, not by whichever conversation screen hosts the row, so
+ * the type names the stack and not a route — a direct-message screen and a
+ * group screen pass the same thing here.
+ */
+export type ChatMessageItemNavigation =
+  NativeStackNavigationProp<RootStackParamList>;
 
 export interface ChatMessageItemProps {
   message: Message;
@@ -261,7 +265,7 @@ export function ChatMessageItem({
 
   const dateSeparator =
     showDateSeparator && dateLabel ? (
-      <View style={styles.dateWrap}>
+      <View style={styles.dateWrap} accessibilityRole="header">
         <View style={styles.datePill}>
           <Text style={styles.dateText}>{dateLabel}</Text>
         </View>
@@ -494,7 +498,13 @@ export function ChatMessageItem({
                         text: parent.isDeleted
                           ? t('messaging:conversation.messageDeleted')
                           : parent.text ?? "" }
-                    : null;
+                    // Keep a truthful, tappable quote when the original is
+                    // outside this page. These navigation labels do not
+                    // claim the missing message's sender or contents.
+                    : {
+                        senderName: t('messaging:conversation.message'),
+                        text: t('messaging:conversation.contextTitle'),
+                      };
                 })()
               : null
           }
@@ -604,10 +614,11 @@ export function ChatMessageItem({
 
 /**
  * "New messages" banner — the read/unread boundary marker rendered above
- * the first unread incoming message. Exported so GroupChatScreen (which
- * renders its own rows, not ChatMessageItem) shares the same grammar.
+ * the first unread incoming message. It was exported while a second group
+ * surface rendered its own rows and needed the same grammar; that surface was
+ * retired on 2026-11-27, so the divider belongs to this row again.
  */
-export function UnreadMessagesDivider() {
+function UnreadMessagesDivider() {
   const { colors } = useAppTheme();
   const { t: msg } = useAppTranslation('messaging');
   const label = msg('conversation.newMessages');

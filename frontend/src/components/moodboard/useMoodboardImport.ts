@@ -46,6 +46,8 @@ export interface MoodboardImportController {
 export interface UseMoodboardImportArgs {
   /** Board the imported items belong to — '' until the board exists. */
   moodboardId: string;
+  /** Imports start only after the current viewer is confirmed as an editor. */
+  enabled?: boolean;
   /** Called after each item lands on the board — receives the placed item
    *  so callers (board reconcile, undo history) can use it. The return is
    *  ignored — `Promise<unknown>` so `board.reconcileBoard` (which reports
@@ -59,6 +61,7 @@ const ADDED_DISMISS_MS = 1800;
 
 export function useMoodboardImport({
   moodboardId,
+  enabled = true,
   onItemAdded,
 }: UseMoodboardImportArgs): MoodboardImportController {
   const { isOffline } = useConnectivity();
@@ -69,6 +72,7 @@ export function useMoodboardImport({
   const jobsRef = useRef<MoodboardImportJob[]>([]);
   const runningRef = useRef(0);
   const isOfflineRef = useRef(isOffline);
+  const enabledRef = useRef(enabled);
   const moodboardIdRef = useRef(moodboardId);
   const onItemAddedRef = useRef(onItemAdded);
   const dismissTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -77,6 +81,7 @@ export function useMoodboardImport({
   const pumpRef = useRef<() => void>(() => {});
 
   isOfflineRef.current = isOffline;
+  enabledRef.current = enabled;
   moodboardIdRef.current = moodboardId;
   onItemAddedRef.current = onItemAdded;
 
@@ -141,7 +146,7 @@ export function useMoodboardImport({
 
   const pump = useCallback(() => {
     // Offline: jobs stay 'queued' — the reconnect effect re-pumps.
-    if (isOfflineRef.current) return;
+    if (isOfflineRef.current || !enabledRef.current) return;
     for (const job of jobsRef.current) {
       if (runningRef.current >= MAX_CONCURRENT_IMPORTS) break;
       if (job.stage !== 'queued') continue;
@@ -161,7 +166,7 @@ export function useMoodboardImport({
     if (!isOffline) {
       pump();
     }
-  }, [isOffline, pump]);
+  }, [isOffline, enabled, pump]);
 
   // Clear pending auto-dismiss timers on unmount.
   useEffect(() => {
@@ -174,7 +179,7 @@ export function useMoodboardImport({
 
   const enqueue = useCallback(
     (assets: SelectedAsset[]) => {
-      if (!assets || assets.length === 0) return;
+      if (!enabledRef.current || !assets || assets.length === 0) return;
       const fresh: MoodboardImportJob[] = assets
         .filter(
           (asset) =>
@@ -191,13 +196,13 @@ export function useMoodboardImport({
       updateJobs((prev) => [...prev, ...fresh]);
       pump();
     },
-    [updateJobs, pump],
+    [enabled, updateJobs, pump],
   );
 
   const retry = useCallback(
     (jobId: string) => {
       const job = jobsRef.current.find((j) => j.id === jobId);
-      if (!job || job.stage !== 'failed') return;
+      if (!enabledRef.current || !job || job.stage !== 'failed') return;
       patchJob(jobId, { stage: 'queued', error: undefined });
       pump();
     },

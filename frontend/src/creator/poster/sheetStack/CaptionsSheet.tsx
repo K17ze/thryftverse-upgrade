@@ -11,9 +11,11 @@
  * `updateLayerOnPage` (text/timing/highlight patches — one history entry
  * per save, never per keystroke).
  *
- * Truthfulness: this is manual captioning only. There is no speech
- * recognition and nothing here claims otherwise — the user types each
- * cue's text and times it against the frame's own window.
+ * Truthfulness: two authoring paths live here. Manual cues are typed and
+ * timed by the user. Auto captions run the server speech-to-text pipeline
+ * (`useAutoCaptions` → POST /creator/documents/:id/transcriptions) and
+ * apply the returned timed cues through the same cue ops — every phase
+ * renders real server state, and every failure branch has honest copy.
  *
  * The sheet reads the editing session through `useCreatorSelector` (the
  * CreatorLayersSheet pattern) so it stays prop-light: the only inputs it
@@ -22,6 +24,7 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Keyboard,
   StyleSheet,
   Text,
@@ -68,6 +71,10 @@ import {
 import { pageSpanMs, pageStartMsById } from '../../core/projectStore/composition/timelineDocOps';
 import { formatTimecode } from '../../core/playback/timecode';
 import { useCreatorSelector, type CreatorContextValue } from '../../core/session/CreatorContext';
+import {
+  useAutoCaptions,
+  type AutoCaptionFailureReason,
+} from './useAutoCaptions';
 
 // ── Props ────────────────────────────────────────────────────────────
 
@@ -94,7 +101,25 @@ const selectCaptionsOps = (v: CreatorContextValue) => ({
   commitDocument: v.commitDocument,
   updateLayerOnPage: v.updateLayerOnPage,
   selectLayer: v.selectLayer,
+  setDocument: v.setDocument,
 });
+
+/** Honest, per-reason copy for every way the auto-caption flow can end.
+ *  Every key exists in the catalog — no branch renders a generic failure. */
+const AUTO_FAILURE_KEY: Record<AutoCaptionFailureReason, string> = {
+  unavailable: 'captions.autoFailedUnavailable',
+  receiptMissing: 'captions.autoFailedReceiptMissing',
+  receiptMismatch: 'captions.autoFailedReceiptMismatch',
+  notReady: 'captions.autoFailedNotReady',
+  mediaUnavailable: 'captions.autoFailedMediaUnavailable',
+  forbidden: 'captions.autoFailedForbidden',
+  notFound: 'captions.autoFailedNotFound',
+  providerFailed: 'captions.autoFailedProvider',
+  network: 'captions.autoFailedNetwork',
+  noVideo: 'captions.autoFailedNoVideo',
+  conflict: 'captions.autoFailedConflict',
+  noPlaceableCues: 'captions.autoFailedNoPlaceable',
+};
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -116,7 +141,7 @@ function fieldToMs(text: string): number | null {
 
 export function CaptionsSheet({ sheetPaddingBottom, onClose, playheadMs }: CaptionsSheetProps) {
   const { document, activePageIndex } = useCreatorSelector(selectCaptionsState, shallow);
-  const { commitDocument, updateLayerOnPage, selectLayer } = useCreatorSelector(selectCaptionsOps, shallow);
+  const { commitDocument, updateLayerOnPage, selectLayer, setDocument } = useCreatorSelector(selectCaptionsOps, shallow);
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { t } = useAppTranslation('creator');
@@ -311,6 +336,14 @@ export function CaptionsSheet({ sheetPaddingBottom, onClose, playheadMs }: Capti
     if (editCue) handleDeleteCue(editCue);
   }, [editCue, handleDeleteCue]);
 
+  // ── Auto captions (server speech-to-text) ──────────────────────────
+  const autoCaptionsContext = useMemo(
+    () => ({ document, activePageIndex, commitDocument, setDocument }),
+    [document, activePageIndex, commitDocument, setDocument],
+  );
+  const historyAddAutoLabel = t('history.addAutoCaptions');
+  const autoCaptions = useAutoCaptions(autoCaptionsContext, historyAddAutoLabel);
+
   // ── Render ─────────────────────────────────────────────────────────
   const renderCueRow = (cue: CaptionCue) => {
     const locked = cue.layer.locked;
@@ -369,8 +402,186 @@ export function CaptionsSheet({ sheetPaddingBottom, onClose, playheadMs }: Capti
     );
   };
 
+  // ── Auto-caption section ────────────────────────────────────────────
+  // Flat utility row above the manual cue list: one hairline-separated
+  // block, no card chrome. Every non-idle phase renders its honest server
+  // state — busy shows the live phase, ready previews the transcript, and
+  // every failure branch has dedicated copy (AUTO_FAILURE_KEY).
+  const renderAutoCaptions = () => {
+    const p = autoCaptions.phase;
+    if (p.tag === 'idle') {
+      return (
+        <AnimatedPressable
+          onPress={() => { haptic.light(); void autoCaptions.generate(); }}
+          style={[styles.autoRow, { borderTopColor: colors.borderSubtle }]}
+          accessibilityLabel={t('captions.autoA11y')}
+          accessibilityHint={t('captions.autoHint')}
+          accessibilityRole="button"
+        >
+          <AppIcon concept="sparkle" size="standard" color="brand" decorative />
+          <View style={styles.autoRowText}>
+            <Text style={[styles.autoTitle, { color: colors.textPrimary }]}>
+              {t('captions.autoTitle')}
+            </Text>
+            <Text style={[styles.autoMeta, { color: colors.textMuted }]}>
+              {t('captions.autoHint')}
+            </Text>
+          </View>
+        </AnimatedPressable>
+      );
+    }
+    if (p.tag === 'preparing' || p.tag === 'saving' || p.tag === 'transcribing') {
+      const label = p.tag === 'preparing'
+        ? t('captions.autoUploading')
+        : p.tag === 'saving'
+          ? t('captions.autoSaving')
+          : `${t('captions.autoTranscribing')} · ${formatTimecode(autoCaptions.elapsedSeconds * 1000)}`;
+      return (
+        <View
+          style={[styles.autoRow, { borderTopColor: colors.borderSubtle }]}
+          accessibilityLiveRegion="polite"
+        >
+          <ActivityIndicator size="small" color={colors.brand} />
+          <Text style={[styles.autoMeta, { color: colors.textSecondary }]}>
+            {label}
+          </Text>
+        </View>
+      );
+    }
+    if (p.tag === 'ready') {
+      const draft = autoCaptions.draftCues ?? [];
+      return (
+        <View style={[styles.autoRow, { borderTopColor: colors.borderSubtle }]}>
+          <Text style={[styles.autoTitle, { color: colors.textPrimary }]}>
+            {t('captions.autoReady', { count: String(draft.length) })}
+          </Text>
+          <Text style={[styles.autoMeta, { color: colors.textMuted }]}>
+            {t('captions.autoEditNote')}
+          </Text>
+          {draft.map((cue, index) => (
+            <View key={cue.id} style={styles.autoEditRow}>
+              <Text style={[styles.autoPreviewTime, { color: colors.textMuted }]}>
+                {formatTimecode(cue.startMs)}
+              </Text>
+              <TextInput
+                style={[styles.autoEditInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
+                value={cue.text}
+                onChangeText={(text) => autoCaptions.editDraftCue(index, text)}
+                maxLength={CAPTION_CUE_MAX_TEXT_LENGTH}
+                placeholder={t('captions.autoSegmentPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel={t('captions.autoSegmentTextA11y', { index: String(index + 1), count: String(draft.length) })}
+                accessibilityHint={t('captions.autoSegmentTextHint')}
+              />
+            </View>
+          ))}
+          {autoCaptions.edited && (
+            <AnimatedPressable
+              onPress={autoCaptions.discardDraftEdits}
+              style={styles.autoTextBtn}
+              accessibilityLabel={t('captions.autoResetEditsA11y')}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.autoMeta, { color: colors.textSecondary }]}>
+                {t('captions.autoResetEdits')}
+              </Text>
+            </AnimatedPressable>
+          )}
+          <AnimatedPressable
+            onPress={() => { if (!autoCaptions.canApply) return; haptic.medium(); autoCaptions.apply(); }}
+            disabled={!autoCaptions.canApply}
+            style={[styles.autoAddBtn, { backgroundColor: colors.brand }, !autoCaptions.canApply && { opacity: 0.45 }]}
+            accessibilityLabel={t('captions.autoAddA11y', { count: String(draft.length) })}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !autoCaptions.canApply }}
+          >
+            <Text style={[styles.saveBtnText, { color: colors.textInverse }]}>
+              {t('captions.autoAdd', { count: String(draft.length) })}
+            </Text>
+          </AnimatedPressable>
+          <AnimatedPressable
+            onPress={autoCaptions.reset}
+            style={styles.autoTextBtn}
+            accessibilityLabel={t('captions.autoDiscardA11y')}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.autoMeta, { color: colors.textSecondary }]}>
+              {t('captions.autoDiscard')}
+            </Text>
+          </AnimatedPressable>
+        </View>
+      );
+    }
+    if (p.tag === 'applied') {
+      return (
+        <View
+          style={[styles.autoRow, { borderTopColor: colors.borderSubtle }]}
+          accessibilityLiveRegion="polite"
+        >
+          <AppIcon concept="check" size="standard" color="textSecondary" decorative />
+          <Text style={[styles.autoMeta, { color: colors.textSecondary }]}>
+            {t('captions.autoApplied', { count: String(p.count) })}
+          </Text>
+          <AnimatedPressable
+            onPress={autoCaptions.reset}
+            style={styles.autoTextBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('captions.doneA11y')}
+          >
+            <Text style={[styles.autoMeta, { color: colors.textMuted }]}>
+              {t('captions.autoDone')}
+            </Text>
+          </AnimatedPressable>
+        </View>
+      );
+    }
+    if (p.tag === 'unavailable') {
+      return (
+        <View style={[styles.autoRow, { borderTopColor: colors.borderSubtle }]}>
+          <Text style={[styles.autoMeta, { color: colors.textMuted }]}>
+            {t('captions.autoFailedUnavailable')}
+          </Text>
+        </View>
+      );
+    }
+    // failed
+    return (
+      <View style={[styles.autoRow, { borderTopColor: colors.borderSubtle }]}>
+        <Text style={[styles.autoMeta, { color: colors.dangerText }]}>
+          {t(AUTO_FAILURE_KEY[p.reason])}
+        </Text>
+        <View style={styles.autoFailActions}>
+          {p.canRetry && (
+            <AnimatedPressable
+              onPress={() => { haptic.light(); void autoCaptions.generate(); }}
+              style={styles.autoTextBtn}
+              accessibilityLabel={t('captions.autoRetryA11y')}
+              accessibilityRole="button"
+            >
+              <AppIcon concept="refresh" size={IconSize.sm} color="textSecondary" decorative />
+              <Text style={[styles.autoMeta, { color: colors.textSecondary }]}>
+                {t('captions.autoRetry')}
+              </Text>
+            </AnimatedPressable>
+          )}
+          <AnimatedPressable
+            onPress={autoCaptions.reset}
+            style={styles.autoTextBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('captions.autoDismissA11y')}
+          >
+            <Text style={[styles.autoMeta, { color: colors.textMuted }]}>
+              {t('captions.autoDismiss')}
+            </Text>
+          </AnimatedPressable>
+        </View>
+      </View>
+    );
+  };
+
   const renderList = () => (
     <View style={styles.listBody}>
+      {renderAutoCaptions()}
       {addRange != null && (
         <AnimatedPressable
           onPress={openAddEditor}
@@ -605,6 +816,70 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     fontSize: TypographyV2.meta.size,
     textAlign: 'center',
+  },
+  autoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Space.smMd,
+    paddingVertical: Space.smMd,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  autoRowText: {
+    flex: 1,
+    gap: Space.xxs,
+  },
+  autoTitle: {
+    fontFamily: FontFamily.semibold,
+    fontSize: TypographyV2.body.size,
+  },
+  autoMeta: {
+    fontFamily: FontFamily.regular,
+    fontSize: TypographyV2.meta.size,
+  },
+  autoEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    width: '100%',
+  },
+  autoPreviewTime: {
+    fontFamily: FontFamily.medium,
+    fontSize: TypographyV2.meta.size,
+    fontVariant: ['tabular-nums'],
+    width: 64,
+  },
+  autoEditInput: {
+    flex: 1,
+    fontFamily: FontFamily.regular,
+    fontSize: TypographyV2.body.size,
+    borderWidth: Stroke.standard,
+    borderRadius: Radius.md,
+    paddingHorizontal: Space.smMd,
+    minHeight: Control.hit,
+  },
+  autoAddBtn: {
+    width: '100%',
+    height: Control.row,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: Radius.lg,
+    marginTop: Space.xs,
+  },
+  autoTextBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    // A real tappable action (Discard/Retry/Dismiss) declares the row box —
+    // it never borrows the 44pt floor for a control it draws.
+    minHeight: Control.row,
+    justifyContent: 'center',
+  },
+  autoFailActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md,
+    width: '100%',
   },
   cueRow: {
     flexDirection: 'row',

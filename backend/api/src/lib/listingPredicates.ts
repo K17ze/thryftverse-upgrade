@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { categoryAliasTerms, categoryAliasTermsMany } from './taxonomyValidation.js';
 import { reachExcludedSql } from './sellerReach.js';
 import { publishedReviewAvgScalarSql } from './listingChatCardFacts.js';
+import { LIVE_LISTING_STATUS, PUBLIC_LISTING_STATUSES } from '../../../../packages/domain/listingStatus.js';
 
 export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
 export type ListingQueryMode = 'search' | 'browse';
@@ -73,6 +74,20 @@ export const listingFacetValuePredicate = (
   ? `l.${dimension} = ${valueSql}`
   : `l.${dimension} ILIKE ('%' || ${valueSql} || '%')`;
 
+/**
+ * The status leg every buyer-facing listing query needs. `includeSold` widens from the live rows to
+ * the completed sales as well, because a sold listing stays viewable and is simply not buyable —
+ * that distinction is the shared vocabulary's, not this file's.
+ *
+ * The literals come from packages/domain/listingStatus.js rather than being written here, so a
+ * status moved to the private side of that decision cannot survive as a fourth private spelling in
+ * a query. They are vocabulary constants, not user input, so they are inlined rather than bound.
+ */
+export const buyerVisibleStatusSql = (column: string, includeSold = false): string =>
+  includeSold
+    ? `${column}.status IN (${PUBLIC_LISTING_STATUSES.map((status) => `'${status}'`).join(', ')})`
+    : `${column}.status = '${LIVE_LISTING_STATUS}'`;
+
 /** Shared owner for result rows, totals and aggregates. Ordering, ranking
  * and pagination belong to callers and never enter this filter set. */
 export async function buildListingPredicate(
@@ -82,8 +97,7 @@ export async function buildListingPredicate(
   filters: ListingFilterInput,
   omitDimension?: ListingFacetDimension,
 ): Promise<{ conditions: string[]; args: unknown[] }> {
-  const conditions: string[] = [filters.includeSold
-    ? `l.status IN ('active', 'sold')` : `l.status = 'active'`];
+  const conditions: string[] = [buyerVisibleStatusSql('l', filters.includeSold)];
   const args: unknown[] = [];
   const bind = (value: unknown): string => {
     args.push(value);

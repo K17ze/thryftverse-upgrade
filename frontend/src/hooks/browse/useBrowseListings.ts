@@ -5,6 +5,7 @@ import type { BrowseFilterState } from '../../store/useStore';
 import { matchesSignal } from '../../services/algorithmicSignalsService';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 import { getSubcategoryToken } from '../../utils/subcategoryToken';
+import { passesBrowseFilters, sortBrowseListings } from './browseListingFilter';
 
 const toKey = (value: string) => value.trim().toLowerCase();
 
@@ -37,9 +38,6 @@ export function useBrowseListings({
   const dataToRender = useMemo(() => {
     const normalizedCategory = toKey(categoryId);
     const normalizedSubcategory = getSubcategoryToken(categoryId, subcategoryId, title);
-    const normalizedQuery = browseFilters.query.trim().toLowerCase();
-    const selectedBrands = new Set(browseFilters.brands.map((brand) => brand.toLowerCase()));
-    const selectedSizes = new Set(browseFilters.sizes.map((size) => size.toLowerCase()));
 
     // 'search' and 'all' are unscoped browse modes — no real category is
     // literally "all", so applying the category/subcategory predicates there
@@ -59,90 +57,9 @@ export function useBrowseListings({
       return true;
     });
 
-    const filteredList = baseList.filter((listing) => {
-      if (normalizedQuery) {
-        const searchable = [
-          listing.title,
-          listing.brand,
-          listing.description,
-          listing.category,
-          listing.subcategory,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
+    const filteredList = baseList.filter((listing) => passesBrowseFilters(listing, browseFilters));
 
-        if (!searchable?.includes(normalizedQuery)) {
-          return false;
-        }
-      }
-
-      if (selectedBrands.size > 0 && !selectedBrands.has(listing.brand?.toLowerCase() ?? '')) {
-        return false;
-      }
-
-      if (selectedSizes.size > 0 && !selectedSizes.has(listing.size?.toLowerCase() ?? '')) {
-        return false;
-      }
-
-      if (browseFilters.condition !== 'Any' && listing.condition !== browseFilters.condition) {
-        return false;
-      }
-
-      // Price range filter (GBP)
-      if (browseFilters.priceMin != null && listing.price < browseFilters.priceMin) return false;
-      if (browseFilters.priceMax != null && listing.price > browseFilters.priceMax) return false;
-
-      // Open-to-offers facet — only an explicit false excludes (absent =
-      // pre-378 rows, platform default is accepting).
-      if (browseFilters.openToOffers && listing.acceptsOffers === false) return false;
-
-      // Seller-rating floor — mirrors the server predicate exactly: an
-      // unrated seller never passes a floor (even floor 0), because "no
-      // rating" is not a good rating. `seller.rating` is absent on feed rows
-      // the API did not decorate, so those rows fail closed here too.
-      if (browseFilters.minSellerRating != null) {
-        const sellerRating = listing.seller?.rating;
-        if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < browseFilters.minSellerRating) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    const sorted = [...filteredList];
-    switch (browseFilters.sort) {
-      case 'Price: Low to High':
-        sorted.sort((a, b) => a.price - b.price);
-        break;
-      case 'Price: High to Low':
-        sorted.sort((a, b) => b.price - a.price);
-        break;
-      case 'Newest':
-        sorted.sort((a, b) => {
-          const aDate = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const bDate = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-          return bDate - aDate;
-        });
-        break;
-      case 'Most liked':
-        sorted.sort((a, b) => b.likes - a.likes);
-        break;
-      case 'Ending soon':
-        // Order by real auction end time; listings without a live auction
-        // sink to the end rather than masquerading as ending soon.
-        sorted.sort((a, b) => {
-          const aDate = a.auctionEndsAt ? new Date(a.auctionEndsAt).getTime() : Infinity;
-          const bDate = b.auctionEndsAt ? new Date(b.auctionEndsAt).getTime() : Infinity;
-          return aDate - bDate;
-        });
-        break;
-      case 'Recommended':
-      default:
-        sorted.sort((a, b) => b.likes - a.likes);
-        break;
-    }
+    const sorted = sortBrowseListings([...filteredList], browseFilters.sort);
 
     if (activeSignal.filterKey !== 'all') {
       return sorted.filter((listing) => matchesSignal(listing, activeSignal));

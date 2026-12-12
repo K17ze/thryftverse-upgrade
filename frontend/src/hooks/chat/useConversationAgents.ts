@@ -23,6 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useStore } from "../../store/useStore";
+import { namespaceT } from "../../i18n/i18n";
 import {
   type ChatAgent,
   type SuggestedReply,
@@ -120,7 +121,7 @@ export function useConversationAgents({
       haptic.success();
       const finish = () => {
         setChatAgentPickerVisible(false);
-        show(`${agent.name} connected`, "success");
+        show(namespaceT('messaging')('outcomes.agentConnected', { name: agent.name }), "success");
         setChatAgentSuggestions([]);
         refreshDeployments();
       };
@@ -136,7 +137,7 @@ export function useConversationAgents({
           deployBotToConversation(conversationId, agent.id);
           finish();
         })
-        .catch(() => show("Could not connect agent. Try again.", "error"));
+        .catch(() => show(namespaceT('messaging')('outcomes.agentConnectFailed'), "error"));
     },
     [conversationId, deployments, haptic, show, deployBotToConversation, refreshDeployments],
   );
@@ -149,9 +150,9 @@ export function useConversationAgents({
         .then(() => {
           undeployBotFromConversation(conversationId, agentId);
           setChatAgentSuggestions([]);
-          show("Agent removed", "info");
+          show(namespaceT('messaging')('outcomes.agentRemoved'), "info");
         })
-        .catch(() => show("Could not remove agent. Try again.", "error"));
+        .catch(() => show(namespaceT('messaging')('outcomes.agentRemoveFailed'), "error"));
     },
     [conversationId, haptic, show, undeployBotFromConversation],
   );

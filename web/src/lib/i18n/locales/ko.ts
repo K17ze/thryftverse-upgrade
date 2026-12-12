@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,23 @@ export const ko: DeepPartial<Messages> = {
     "on": "켜짐",
     "off": "꺼짐",
     "none": "없음",
+    "mediaUpload": {
+      "processing": "처리 중",
+      "uploadComplete": "업로드 완료",
+      "photo": "사진",
+      "video": "동영상"
+    },
+    "listingMedia": {
+      "coverTag": "표지"
+    },
     "accessibility": {
       "closePicker": "선택기 닫기",
       "closePickerHint": "선택기 시트 닫기",
       "goBack": "뒤로",
       "backHint": "이전 화면으로 돌아갑니다"
+    },
+    "filters": {
+      "removeSellerRating": "판매자 평점 필터 제거"
     }
   },
   "chrome": {
@@ -207,5 +220,75 @@ export const ko: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "오프라인 상태입니다. 캐시된 콘텐츠를 표시합니다."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "예약됨"
+      },
+      "scheduled": {
+        "label": "예약됨",
+        "explanation": "이 리스팅은 설정한 시간에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
+        "actionLabel": "예약 취소",
+        "outcome": "예약에서 삭제했습니다. 공개할 때까지 초안으로 유지됩니다."
+      },
+      "risk_pending": {
+        "label": "검토 중",
+        "explanation": "이 리스팅은 검토가 끝날 때까지 보류됩니다. 현재 상태를 변경할 수 없습니다."
+      },
+      "active": {
+        "label": "활성"
+      },
+      "draft": {
+        "label": "초안"
+      },
+      "paused": {
+        "label": "일시정지"
+      },
+      "sold": {
+        "label": "판매 완료"
+      },
+      "deleted": {
+        "label": "삭제됨"
+      },
+      "unknown": {
+        "label": "알 수 없음"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "재등록",
+        "success": "상품이 다시 등록되었습니다",
+        "notEligible": "이 상품은 재등록할 수 없습니다",
+        "failed": "다시 등록하지 못했습니다"
+      }
+    },
+    "detail": {
+      "browseSimilar": "유사한 상품 둘러보기",
+      "messageSeller": "메시지",
+      "buyNow": "지금 구매",
+      "makeOffer": "제안하기"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "상품",
+      "active": "활성",
+      "paused": "일시정지",
+      "sold": "판매 완료"
+    },
+    "tabs": {
+      "all": "전체",
+      "active": "활성",
+      "paused": "일시정지",
+      "sold": "판매 완료",
+      "draft": "초안"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "최신순",
+      "mostLiked": "좋아요 많은순"
+    }
   }
 };

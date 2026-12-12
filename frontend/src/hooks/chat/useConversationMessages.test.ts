@@ -33,6 +33,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useConversationMessages } from './useConversationMessages';
 import { ApiRequestError } from '../../lib/apiClient';
+import { localDayKey } from '../../utils/dateFormat';
 import type { Message } from './types';
 
 // ── House renderHook with props (mirrors hooks/useDebouncedValue.test.ts) ──
@@ -534,8 +535,10 @@ describe('useConversationMessages terminal send rejections', () => {
     expect(voice?.uploadStatus).toBe('sent');
     expect(voice?.voiceUri).toBe('https://cdn.example/voice.m4a');
     expect(enqueueMock).not.toHaveBeenCalled();
+    // The hook asks for the shipped localised outcome; this suite stubs translation as identity,
+    // so the key is what arrives. What matters here is that the send failed terminally with no outbox.
     expect(options.show).toHaveBeenCalledWith(
-      "You can't send messages in this conversation.",
+      'outcomes.cannotSend',
       'error',
     );
   });
@@ -559,7 +562,7 @@ describe('useConversationMessages terminal send rejections', () => {
     expect(voice?.status).toBe('failed');
     expect(enqueueMock).not.toHaveBeenCalled();
     expect(options.show).toHaveBeenCalledWith(
-      'This message was blocked to protect you from potential scams. Keep payments on the platform.',
+      'safety.scamBlockToast',
       'error',
     );
   });
@@ -575,9 +578,9 @@ describe('useConversationMessages terminal send rejections', () => {
 
     sendMessageMock.mockRejectedValueOnce(makeApiError(403));
     await act(async () => {
-      result.current.handleSendPendingAttachment(
+      result.current.handleSendPendingAttachments(
         '',
-        { uri: 'file:///photo.jpg', mediaType: 'image' },
+        [{ uri: 'file:///photo.jpg', mediaType: 'image' }],
         vi.fn(),
       );
     });
@@ -588,8 +591,10 @@ describe('useConversationMessages terminal send rejections', () => {
     expect(media?.uploadStatus).toBe('sent');
     expect(media?.mediaUri).toBe('https://cdn.example/photo.jpg');
     expect(enqueueMock).not.toHaveBeenCalled();
+    // The hook asks for the shipped localised outcome; this suite stubs translation as identity,
+    // so the key is what arrives. What matters here is that the send failed terminally with no outbox.
     expect(options.show).toHaveBeenCalledWith(
-      "You can't send messages in this conversation.",
+      'outcomes.cannotSend',
       'error',
     );
   });
@@ -660,9 +665,9 @@ describe('useConversationMessages optimistic timestamps', () => {
     await act(async () => {});
 
     act(() => {
-      result.current.handleSendPendingAttachment(
+      result.current.handleSendPendingAttachments(
         'cap',
-        { uri: 'file:///photo.jpg', mediaType: 'image' },
+        [{ uri: 'file:///photo.jpg', mediaType: 'image' }],
         vi.fn(),
       );
     });
@@ -691,9 +696,9 @@ describe('useConversationMessages typed retry dispatch', () => {
     // uploadStatus 'sent', canonical mediaUri on the row.
     sendMessageMock.mockRejectedValueOnce(makeApiError(403));
     await act(async () => {
-      result.current.handleSendPendingAttachment(
+      result.current.handleSendPendingAttachments(
         'see this',
-        { uri: 'file:///photo.jpg', mediaType: 'image' },
+        [{ uri: 'file:///photo.jpg', mediaType: 'image' }],
         vi.fn(),
       );
     });
@@ -766,6 +771,7 @@ describe('useConversationMessages typed retry dispatch', () => {
     sendMessageMock.mockRejectedValueOnce(makeApiError(403));
     await act(async () => {
       result.current.handleSendPendingDocument(
+        'the signed lease',
         { uri: 'file:///doc.pdf', name: 'lease.pdf', mimeType: 'application/pdf' },
         vi.fn(),
       );
@@ -843,5 +849,222 @@ describe('useConversationMessages listing share lifecycle', () => {
         metadata: { listingShare: { listingId: 'listing-1' } },
       }),
     );
+  });
+});
+
+describe('useConversationMessages staged media batch', () => {
+  it('carries the caption a document review asked for', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    await act(async () => {
+      result.current.handleSendPendingDocument(
+        'the signed lease',
+        { uri: 'file:///lease.pdf', name: 'lease.pdf', mimeType: 'application/pdf' },
+        vi.fn(),
+      );
+    });
+    await act(async () => {});
+
+    const doc = result.current.messages.find((m) => m.type === 'document');
+    expect(doc?.text).toBe('the signed lease');
+    // The review sheet asks for a caption. A send that dropped it would make
+    // that field a lie, and the file name alone is not what the writer said.
+    expect(sendMessageMock.mock.calls[0][1]).toBe('the signed lease');
+  });
+
+  it('sends every staged photo as its own message with its own idempotency key', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    const clearAttachments = vi.fn();
+    await act(async () => {
+      result.current.handleSendPendingAttachments(
+        'the sole, then the label',
+        [
+          { uri: 'file:///sole.jpg', mediaType: 'image' },
+          { uri: 'file:///label.jpg', mediaType: 'image' },
+        ],
+        clearAttachments,
+      );
+    });
+    await act(async () => {});
+
+    const media = result.current.messages.filter((m) => m.type === 'media');
+    expect(media).toHaveLength(2);
+    // Two photos must never share one clientMessageId: a retry is per bubble,
+    // and a shared key would replay both when only one failed.
+    expect(new Set(media.map((m) => m.clientMessageId)).size).toBe(2);
+    // The caption describes the set once. Repeating it under both photos would
+    // be two messages saying the same thing.
+    expect(media[0].text).toBe('the sole, then the label');
+    expect(media[1].text).toBe('');
+    expect(sendMessageMock).toHaveBeenCalledTimes(2);
+    expect(clearAttachments).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the media type the composer stated when the URI itself says nothing', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    // An Android gallery URI: no extension to read, and this suite's isVideoUri
+    // mock answers false. The type the picker stated about the asset has to
+    // survive into the payload, because that row is what every other device reads.
+    await act(async () => {
+      result.current.handleSendPendingAttachments(
+        '',
+        [{ uri: 'content://media/external/video/media/17', mediaType: 'video' }],
+        vi.fn(),
+      );
+    });
+    await act(async () => {});
+
+    const media = result.current.messages.find((m) => m.type === 'media');
+    expect(media?.mediaType).toBe('video');
+    expect(sendMessageMock.mock.calls[0][4]).toMatchObject({ type: 'video' });
+  });
+
+  it('carries the reply the user armed on the message that carries the caption', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    await act(async () => {
+      result.current.handleSendPendingAttachments(
+        'here are both angles',
+        [
+          { uri: 'file:///angle-one.jpg', mediaType: 'image' },
+          { uri: 'file:///angle-two.jpg', mediaType: 'image' },
+        ],
+        vi.fn(),
+        'msg-quoted',
+      );
+    });
+    await act(async () => {});
+
+    const media = result.current.messages.filter((m) => m.type === 'media');
+    expect(media[0]?.replyToMessageId).toBe('msg-quoted');
+    expect(media[1]?.replyToMessageId).toBeUndefined();
+    // The quote is part of what the user composed: a media send that drops it
+    // silently would show a reply the recipient never received.
+    expect(sendMessageMock.mock.calls[0][4]).toMatchObject({ replyToMessageId: 'msg-quoted' });
+    expect(sendMessageMock.mock.calls[1][4]).not.toHaveProperty('replyToMessageId');
+  });
+});
+
+/**
+ * A thread's day structure.
+ *
+ * The backend selects every chat row as `m.created_at::text` and `chatApi`
+ * carries that value straight into `Message.date` (chatApi.ts:133-134). Hermes
+ * reads that spelling as an invalid date, and the boundary computation used to
+ * fall back to comparing the raw strings — so on a device, four messages sent
+ * across two evenings looked like four different days, and the heading each one
+ * would have carried came back `null`. A real conversation showed no day
+ * structure at all.
+ */
+describe('useConversationMessages day structure', () => {
+  /** The rows as `fetchConversationMessagesFromApi` hands them over. */
+  const serverRows = () => [
+    {
+      id: 'srv-1',
+      body: 'is this still available?',
+      senderUserId: 'them',
+      senderType: 'user',
+      createdAt: '2026-11-27 09:04:11.123456+00',
+    },
+    {
+      id: 'srv-2',
+      body: 'yes, taking offers',
+      senderUserId: 'me',
+      senderType: 'user',
+      createdAt: '2026-11-27 09:06:02.987654+00',
+    },
+    {
+      id: 'srv-3',
+      body: 'sending you the second angle',
+      senderUserId: 'me',
+      senderType: 'user',
+      createdAt: '2026-11-28 22:58:40.000000+00',
+    },
+    {
+      id: 'srv-4',
+      body: 'got it, thank you',
+      senderUserId: 'them',
+      senderType: 'user',
+      createdAt: '2026-11-28 23:41:07.500000+00',
+    },
+  ];
+
+  /**
+   * The thread as the screen holds it. The hook reads its messages from the
+   * store through `hydratedMessages`; `replaceConversationMessages` is a mock
+   * here, so a fetched page never round-trips back into the component. Seeding
+   * `hydratedMessages` is how a real thread reaches this hook.
+   */
+  const threadFixture = (): Message[] =>
+    serverRows().map((row) => ({
+      id: String(row.id),
+      sender: row.senderUserId === 'me' ? 'me' : 'other',
+      senderId: row.senderUserId,
+      text: row.body,
+      timestamp: row.createdAt,
+      date: row.createdAt,
+      type: 'text',
+      status: 'sent',
+    }));
+
+  it('reads the backend’s timestamps as real days', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: serverRows(), hasMore: false }));
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      makeOptions({ hydratedMessages: threadFixture() }),
+    );
+    await act(async () => {});
+
+    const days = result.current.messages.map((m) => localDayKey(m.date));
+    expect(days).toHaveLength(4);
+    // Nothing fell through as unreadable: a thread whose rows have no day is a
+    // thread with no headings, which is what this looked like on a device.
+    expect(days.every((day) => day !== null)).toBe(true);
+    expect(new Set(days).size).toBe(2);
+  });
+
+  it('marks one boundary per day change, not one per message', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: serverRows(), hasMore: false }));
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      makeOptions({ hydratedMessages: threadFixture() }),
+    );
+    await act(async () => {});
+
+    const days = result.current.messages.map((m) => localDayKey(m.date));
+    const expected = days.reduce<number[]>((indices, day, index) => {
+      if (index === 0) return [0]; // a thread opens with its heading
+      if (day && day !== days[index - 1]) indices.push(index);
+      return indices;
+    }, []);
+
+    expect([...result.current.dateSeparatorIndices].sort((a, b) => a - b)).toEqual(expected);
+    expect(expected).toEqual([0, 2]);
   });
 });

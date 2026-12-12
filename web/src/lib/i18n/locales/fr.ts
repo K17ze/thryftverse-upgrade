@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -25,11 +26,9 @@ export const fr: DeepPartial<Messages> = {
       "refresh": "Actualiser",
       "follow": "Suivre",
       "unfollow": "Ne plus suivre",
-      "message": "Message",
       "buy": "Acheter",
       "bid": "Enchérir",
       "sell": "Vendre",
-      "ok": "OK",
       "confirm": "Confirmer",
       "verify": "Vérifier"
     },
@@ -52,7 +51,6 @@ export const fr: DeepPartial<Messages> = {
     "actions": {
       "follow": "Suivre",
       "unfollow": "Ne plus suivre",
-      "message": "Message",
       "buy": "Acheter",
       "bid": "Enchérir",
       "sell": "Vendre"
@@ -74,11 +72,22 @@ export const fr: DeepPartial<Messages> = {
     "on": "Activé",
     "off": "Désactivé",
     "none": "Aucun",
+    "mediaUpload": {
+      "processing": "Traitement",
+      "uploadComplete": "Envoi terminé",
+      "video": "vidéo"
+    },
+    "listingMedia": {
+      "coverTag": "Couverture"
+    },
     "accessibility": {
       "closePicker": "Fermer le sélecteur",
       "closePickerHint": "Fermer la feuille du sélecteur",
       "goBack": "Retour",
       "backHint": "Revient à l'écran précédent"
+    },
+    "filters": {
+      "removeSellerRating": "Supprimer le filtre de note du vendeur"
     }
   },
   "chrome": {
@@ -207,5 +216,74 @@ export const fr: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Vous êtes hors ligne. Contenu en cache affiché."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Réservée"
+      },
+      "scheduled": {
+        "label": "Programmé",
+        "explanation": "Cette annonce sera publiée à l'heure que vous avez définie. Elle n'est visible par les acheteurs qu'à ce moment-là.",
+        "actionLabel": "Annuler la programmation",
+        "outcome": "Retiré de la programmation. Elle reste un brouillon jusqu'à sa publication."
+      },
+      "risk_pending": {
+        "label": "En cours d'examen",
+        "explanation": "Cette annonce est retenue pendant son examen. Son état ne peut pas être modifié pour l'instant."
+      },
+      "active": {
+        "label": "Actif"
+      },
+      "draft": {
+        "label": "Brouillon"
+      },
+      "paused": {
+        "label": "En pause"
+      },
+      "sold": {
+        "label": "Vendu"
+      },
+      "deleted": {
+        "label": "Supprimé"
+      },
+      "unknown": {
+        "label": "Inconnu"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Republier",
+        "success": "Annonce publiée de nouveau",
+        "notEligible": "Cette annonce ne peut pas être republiée",
+        "failed": "Impossible de republier cette annonce"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Voir les similaires",
+      "buyNow": "Acheter maintenant",
+      "makeOffer": "Faire une offre"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Articles",
+      "active": "Actif",
+      "paused": "En pause",
+      "sold": "Vendu"
+    },
+    "tabs": {
+      "all": "Tout",
+      "active": "Actif",
+      "paused": "En pause",
+      "sold": "Vendu",
+      "draft": "Brouillon"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Plus récent",
+      "mostLiked": "Plus aimés"
+    }
   }
 };

@@ -188,9 +188,11 @@ vi.mock('@shopify/flash-list', async () => {
           : emptySource
         : null;
 
+      // `data` is kept on the rendered props: a guard that asks "what did the
+      // list actually get handed?" cannot answer it from a tree alone.
       return ReactModule.createElement(
         'FlashList',
-        rest,
+        { ...rest, data },
         header,
         empty,
         data.map((item, index) =>
@@ -470,6 +472,81 @@ describe('purchase-history list states', () => {
       await refresh.props.onRefresh();
     });
     expect(h.listUserOrders).toHaveBeenCalledTimes(2);
+
+    act(() => tree.unmount());
+  });
+
+  it('the whole ledger is one scrolling list: no month carries its own disabled list', async () => {
+    h.listUserOrders.mockResolvedValue({
+      items: [
+        ORDER,
+        { ...ORDER, id: 'order-older', createdAt: '2025-04-02T10:00:00.000Z' },
+      ],
+      nextCursor: null,
+      needsActionCount: 0,
+    });
+    const tree = await mount();
+
+    const lists = hostNodes(tree, 'FlashList');
+    // A `FlashList scrollEnabled={false}` nested per month was one list per band
+    // that could not virtualize anything, and the outer list could only recycle a
+    // whole month at a time. The screen owns the scroll once.
+    expect(lists).toHaveLength(1);
+    for (const node of lists) {
+      expect(node.props.scrollEnabled).not.toBe(false);
+    }
+
+    // The data the list is handed is the reading order: a heading cell, then the
+    // rows it names, then the next heading. The rows are the units the list
+    // recycles, not the months.
+    const data = lists[0].props.data as Array<{ kind: string; key: string }>;
+    expect(data.map((entry) => entry.kind)).toEqual(['band', 'order', 'band', 'order']);
+    expect(new Set(data.map((entry) => entry.key)).size).toBe(data.length);
+
+    // Both orders are still on screen, under a heading each.
+    const flat = text(tree);
+    expect(flat).toContain('Vintage leather jacket');
+    expect(flat.split('Vintage leather jacket').length - 1).toBe(2);
+    expect(hostNodes(tree, 'View').filter((node) => node.props.accessibilityRole === 'header').length)
+      .toBeGreaterThanOrEqual(2);
+
+    act(() => tree.unmount());
+  });
+
+  it('a year filter does not remove the other years it could switch to', async () => {
+    const yearOf = (iso: string) => Number(iso.slice(0, 4));
+    h.listUserOrders.mockImplementation(async (_viewerId: string, params: Record<string, unknown> = {}) => {
+      const items = [
+        { ...ORDER, id: 'o-2026', createdAt: '2026-02-11T10:00:00.000Z' },
+        { ...ORDER, id: 'o-2025', listingTitle: 'Suede field boot', createdAt: '2025-06-04T10:00:00.000Z' },
+        { ...ORDER, id: 'o-2024', listingTitle: 'Waxed canvas carryall', createdAt: '2024-09-19T10:00:00.000Z' },
+      ];
+      return {
+        items: params.year ? items.filter((item) => yearOf(item.createdAt) === params.year) : items,
+        nextCursor: null,
+        needsActionCount: 0,
+      };
+    });
+
+    const tree = await mount();
+    act(() => byTestId(tree, 'orders-header-action-filter').props.onPress());
+
+    let sheet = hostNodes(tree, 'OrdersFilterSheet')[0];
+    // Every year the ledger read is offered, including years the reader has not
+    // bought in this calendar year.
+    expect(sheet.props.availableYears).toEqual([2026, 2025, 2024]);
+
+    // Apply 2024. The remaining years stay offered: a filter must not narrow
+    // itself out of existence, and the way back is not only "all".
+    await act(async () => { sheet.props.onApply({ classification: 'all', year: 2024 }); });
+    sheet = hostNodes(tree, 'OrdersFilterSheet')[0];
+    expect(text(tree)).toContain('Waxed canvas carryall');
+    expect(text(tree)).not.toContain('Vintage leather jacket');
+    expect(sheet.props.availableYears).toEqual([2026, 2025, 2024]);
+
+    // A year the ledger never read is never offered, so no chip can resolve to an
+    // empty list.
+    expect(sheet.props.availableYears).not.toContain(2023);
 
     act(() => tree.unmount());
   });

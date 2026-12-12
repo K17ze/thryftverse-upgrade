@@ -9,7 +9,8 @@ import {
   NotificationThumbnail,
   NotificationStatusIcon,
   type NotificationInlineAction } from './NotificationRowBase';
-import { FontFamily, LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { removeRepeatedHeadline } from './notificationCopy';
+import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { readPayloadNumber, type NotificationEventV2 } from '../../services/notificationsApi';
@@ -22,8 +23,10 @@ import { readPayloadNumber, type NotificationEventV2 } from '../../services/noti
 // smart_sell_decision, support_case_opened, price_drop, saved_search_match.
 // Each event type owns a distinct icon metaphor; the default (receipt) is
 // reserved for genuinely unregistered commerce-role events only.
-// Layout: order status icon → status text + object label + lifecycle
-// progress → object thumbnail.
+// Layout (media-first, 2026-12-07 pass): the ordered item's photo leads the
+// row when the payload carries one; the order-status glyph is the fallback
+// for entity-less events. Title → status + object → lifecycle progress →
+// time read as one object; the quiet verb sits in the row's trailing slot.
 //
 // The lifecycle progress strip is the Depop/Grailed 2026 shipping-update
 // pattern: a compact 4-step indicator (Placed → Paid → Shipped → Delivered)
@@ -120,6 +123,11 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
       return { icon: 'trending', accentKey: 'successText', statusLabel: label('priceDrop') };
     case 'saved_search_match':
       return { icon: 'search-outline', accentKey: 'brand', statusLabel: label('savedSearchMatch') };
+    case 'interest_relisted':
+      // The item itself, back — the house object noun in the brand accent.
+      // The interest history is why this row is here; the glyph says what
+      // changed, which is the listing returning.
+      return { icon: 'box', accentKey: 'brand', statusLabel: label('interestRelisted') };
     case 'offer_created':
       return { icon: 'offer', accentKey: 'brand', statusLabel: label('newOffer') };
     case 'offer_countered':
@@ -256,7 +264,15 @@ export function CommerceNotificationRow({
   const visual = useMemo(() => resolveCommerceVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = resolveStatusAccent(colors, visual.accentKey);
 
-  const objectLabel = event.objectRef?.label ?? t('rows.commerce.yourOrder');
+  // Object copy is role-aware: the family default object is the order, but a
+  // listing-role object — a relisted item, a price-dropped listing — is not
+  // the user's order, and "your order" is false copy for it. With no
+  // structured label the row names the neutral item noun; the backend body
+  // carries the real detail (item title, price) below.
+  const objectLabel = event.objectRef?.label
+    ?? (event.objectRef?.type === 'listing'
+      ? t('rows.commerce.thisItem')
+      : t('rows.commerce.yourOrder'));
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
 
   const lifecycleStep = useMemo(() => resolveLifecycleStep(event.eventType), [event.eventType]);
@@ -274,28 +290,44 @@ export function CommerceNotificationRow({
     ? `${currencySymbol}${previousPrice.toFixed(2)} → ${currencySymbol}${newPrice.toFixed(2)}`
     : null;
 
+  const titleText = event.title || visual.statusLabel;
+
+  // The backend body carries the object's detail — item title and price for
+  // a relist, the offer amount, the shipment line. The presenter used to
+  // drop it and restate the status label, which duplicated the headline on
+  // events whose title IS the status label: a wishlist relist read "Back in
+  // stock" over "Back in stock · your order". Dedupe a restated headline
+  // against the title the way the auction and social rows do, and prefer the
+  // body when it carries detail the constructed line cannot restate.
+  const rawBody = event.body?.trim();
+  const bodyWithoutHeadline = rawBody
+    ? removeRepeatedHeadline(rawBody, titleText) ?? removeRepeatedHeadline(rawBody, visual.statusLabel)
+    : null;
+
   const description = priceMovement
     ? `${priceMovement} · ${objectLabel}`
-    : `${visual.statusLabel} · ${objectLabel}`;
-  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${visual.statusLabel}. ${objectLabel}. ${time}${showProgress ? `. ${t('a11y.progress', { label: lifecycleLabel(lifecycleStep!, t) })}` : ''}`;
+    : bodyWithoutHeadline
+      ?? (rawBody && rawBody !== titleText && rawBody !== visual.statusLabel
+        ? rawBody
+        : `${visual.statusLabel} · ${objectLabel}`);
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${titleText}. ${description}. ${time}${showProgress ? `. ${t('a11y.progress', { label: lifecycleLabel(lifecycleStep!, t) })}` : ''}`;
 
-  const leading = (
+  // Media-first: the ordered item's photo leads the row whenever the payload
+  // carries one — a feed of repeated identical status glyphs reads as a debug
+  // feed, not a product. The lifecycle glyph leads only when there is no
+  // media, keeping the accentKey state contract (DEP-025: no glyph tile).
+  const leading = objectImage ? (
+    <NotificationThumbnail
+      uri={objectImage}
+      size={Control.row}
+      colors={colors}
+    />
+  ) : (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
     />
   );
-
-  // Trailing shows the real item image only — glyph placeholder tiles are
-  // gone (the thumbnail now returns null without an image; 2026-11-04
-  // notification-surface pass, DEP-025: reference feeds never tile icons).
-  const trailing = event.objectRef ? (
-    <NotificationThumbnail
-      uri={objectImage}
-      size={40}
-      colors={colors}
-    />
-  ) : undefined;
 
   return (
     <NotificationRowBase
@@ -310,11 +342,10 @@ export function CommerceNotificationRow({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}
-      trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
       <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
-        {event.title || visual.statusLabel}
+        {titleText}
       </Text>
       <Text style={styles.body} numberOfLines={showProgress ? 1 : 2}>
         {description}

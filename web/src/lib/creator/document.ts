@@ -571,8 +571,9 @@ const MusicLayerPayloadSchema = z.object({
   fadeOutMs: z.number().min(0).default(0),
   trimStartMs: z.number().min(0).optional(),
   trimEndMs: z.number().min(0).optional(),
-  // Mix volume for the video's original audio (0 = mute). Mapped onto
-  // AudioTrackRef.originalVolume by migrateDocumentToSequence on native.
+  // Mix volume for the video's original audio (0 = mute). The native
+  // export contract carries it as a mixdown parameter for the backend
+  // render (partial volume is not expressible as the mute flag).
   originalVolume: z.number().min(0).max(1).optional(),
   // Audio ducking — lowers original/background audio to duckingLevel while
   // this track plays.

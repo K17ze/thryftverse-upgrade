@@ -51,8 +51,6 @@ export { SellerInfoCard } from './SellerInfoCard';
 export type { SellerInfoCardProps } from './SellerInfoCard';
 export { SellerStandardsBadges } from './SellerStandardsBadges';
 export type { SellerStandardsBadgesProps } from './SellerStandardsBadges';
-export { RelatedItemsRail } from './RelatedItemsRail';
-export type { RelatedItemsRailProps } from './RelatedItemsRail';
 export { ShippingReturnsInfo } from './ShippingReturnsInfo';
 export type { ShippingReturnsInfoProps } from './ShippingReturnsInfo';
 export { SustainabilityImpact } from './SustainabilityImpact';

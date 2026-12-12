@@ -26,7 +26,9 @@ import {
 // order_verification_refund_initiated, coown_* (buyout accepted, verification
 // demanded/responded, price alert, DRIP receipt). Each type owns a distinct
 // icon metaphor; the wallet default is for unregistered financial events only.
-// Layout: amount icon → type + amount + status → (no trailing thumbnail)
+// Layout (2026-12-07 pass): state glyph leads (financial events carry no
+// object media by contract) → title → tabular amount → payload status when
+// one exists → time; the quiet verb sits in the row's trailing slot.
 // ---------------------------------------------------------------------------
 
 export interface FinancialNotificationRowProps {
@@ -150,15 +152,21 @@ export function FinancialNotificationRow({
   // Structured amount from the payload — never from prose text.
   const amount = readPayloadNumber(event.payload, 'amountGbp') ?? readPayloadNumber(event.payload, 'amount');
   const currency = readPayloadString(event.payload, 'currency') ?? currencySymbol;
-  const status = readPayloadString(event.payload, 'status') ?? t('rows.financial.statusProcessed');
+  // Fail-closed status: the row states a status only when the payload
+  // carries one. The old `?? 'processed'` default asserted a state no
+  // backend row evidenced, and the `${typeLabel} · ${status}` body restated
+  // the title directly above it — the duplicate-heading tell.
+  const status = readPayloadString(event.payload, 'status');
 
   const amountText = amount != null ? `${currency}${amount.toFixed(2)}` : null;
   // The amount is the visual anchor of a financial notification — render it
   // as a dedicated tabular-figures element rather than burying it in prose.
-  const description = `${visual.typeLabel} · ${status}`;
 
-  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${visual.typeLabel}${amountText ? ` of ${amountText}` : ''}. ${status}. ${time}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${visual.typeLabel}${amountText ? ` of ${amountText}` : ''}${status ? `. ${status}` : ''}. ${time}`;
 
+  // Financial events are entity-less by contract (wallet extractors carry no
+  // object media), so the state glyph leads — colour carries the outcome via
+  // the accentKey contract, and the amount anchors the row.
   const leading = (
     <NotificationStatusIcon
       icon={visual.icon}
@@ -189,9 +197,11 @@ export function FinancialNotificationRow({
           {amountText}
         </Text>
       ) : null}
-      <Text style={styles.body} numberOfLines={2}>
-        {description}
-      </Text>
+      {status ? (
+        <Text style={styles.body} numberOfLines={1}>
+          {status}
+        </Text>
+      ) : null}
     </NotificationRowBase>
   );
 }

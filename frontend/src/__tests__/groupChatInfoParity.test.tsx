@@ -19,7 +19,11 @@ function enGroupInfo(key: string): string {
 
 describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architecture', () => {
   const groupInfoSrc = readSrc('screens/GroupChatInfoScreen.tsx');
-  const groupChatSrc = readSrc('screens/GroupChatScreen.tsx');
+  // A group thread is opened on the one conversation surface that also serves
+  // direct threads (the separate GroupChat surface was retired on 2026-11-27 —
+  // .flagship/handoff.md, GAP-GROUP-SURFACE-UNIFY-01), so the assertions about
+  // what a group thread can do target ChatScreen.
+  const chatSrc = readSrc('screens/ChatScreen.tsx');
   const createGroupSrc = readSrc('screens/CreateGroupChatScreen.tsx');
   // Extracted create-group hook — capability lives here after the
   // decomposition, so prefill assertions target the domain hook.
@@ -62,17 +66,24 @@ describe('GROUP-CHAT-INFO — iOS Group Details Parity & Single-Scroll Architect
       expect(quickActionsSrc.length).toBeGreaterThan(500);
     });
 
-    it('wires the Search action to navigate to GroupChat with initialSearch: true', () => {
-      expect(groupInfoSrc).toContain("navigation.navigate('GroupChat'");
+    it('wires the Search action to open the conversation surface with search already active', () => {
+      expect(groupInfoSrc).toContain("navigation.navigate('Chat'");
       expect(groupInfoSrc).toContain('initialSearch: true');
       expect(typesSrc).toContain('initialSearch?: boolean');
     });
 
-    it('wires the in-chat search in GroupChatScreen to filter messages dynamically', () => {
-      expect(groupChatSrc).toContain('initialSearch');
-      expect(groupChatSrc).toContain('isSearchActive');
-      expect(groupChatSrc).toContain('searchQuery');
-      expect(groupChatSrc).toContain('displayMessages');
+    it('the conversation surface keeps in-chat search with a match position, not a filtered subset', () => {
+      // The retired group surface filtered the thread down to matching messages.
+      // The canonical surface — the one the inbox routes every thread through —
+      // keeps the whole thread in place, scrolls to each match and states which
+      // match the reader is on, which is the grammar the reference messengers
+      // use and the one a group thread needs when the point of searching is to
+      // find a message inside a conversation, not to hide the conversation.
+      expect(chatSrc).toContain('initialSearch');
+      expect(chatSrc).toContain('isSearchActive');
+      expect(chatSrc).toContain('searchQuery');
+      expect(chatSrc).toContain('useChatSearchScroll');
+      expect(chatSrc).toContain('searchResultLabel');
     });
   });
 

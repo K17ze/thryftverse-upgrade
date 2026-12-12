@@ -10,7 +10,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useToast } from '../context/ToastContext';
-import { parseApiError } from '../lib/apiClient';
+import { parseApiError, isMutationOutcomeUnknown } from '../lib/apiClient';
 import { fetchCoOwnAssetById, fetchCoOwnHoldings, createCoOwnBuyoutOffer, listCoOwnBuyoutOffers, lookupCoOwnBuyoutOfferByKey, acceptCoOwnBuyoutOffer, MarketCoOwnAsset, MarketCoOwnBuyoutOffer } from '../services/marketApi';
 import { AppButton } from '../components/ui/AppButton';
 import { PriceInput } from '../components/ui/PriceInput';
@@ -29,7 +29,7 @@ import {
   CoOwnStateCanvas,
   CoOwnStickyActionDock } from '../components/coown';
 import { groupedNumber } from '../utils/currency';
-import { buyoutIntent, buyoutPendingStorageKey, readBuyoutPendingOperation, serializeBuyoutPendingOperation } from './buyoutPendingOperation';
+import { buyoutIntent, buyoutPendingStorageKey, buyoutSubmitGate, readBuyoutPendingOperation, serializeBuyoutPendingOperation } from './buyoutPendingOperation';
 
 type RouteT = RouteProp<RootStackParamList, 'Buyout'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -88,9 +88,12 @@ export default function BuyoutScreen() {
   // than creating a duplicate. The key is stored in session storage keyed
   // by asset + price + target so a changed intent starts a new operation.
   const [pendingIdempotencyKey, setPendingIdempotencyKey] = React.useState<string | null>(null);
-  const [submitUncertain, setSubmitUncertain] = React.useState(false);
   const [pendingIntent, setPendingIntent] = React.useState<string | null>(null);
   const [checkedPendingKey, setCheckedPendingKey] = React.useState<string | null>(null);
+
+  // The unresolved attempt IS the uncertain state. Keeping a second boolean for
+  // it is a second place to be wrong: every path that sets one sets the other.
+  const hasUnresolvedAttempt = pendingIdempotencyKey !== null;
 
   React.useEffect(() => {
     const ownerId = accountScope.ownerId;
@@ -104,14 +107,12 @@ export default function BuyoutScreen() {
     if (!ownerId || !buyoutAssetId || ownerId !== currentUser?.id) {
       setPendingIdempotencyKey(null);
       setPendingIntent(null);
-      setSubmitUncertain(false);
       return;
     }
     const key = buyoutPendingStorageKey(ownerId, buyoutAssetId);
     const pending = readBuyoutPendingOperation(sessionStorage.getString(key), ownerId, buyoutAssetId);
     setPendingIdempotencyKey(pending?.idempotencyKey ?? null);
     setPendingIntent(pending?.intent ?? null);
-    setSubmitUncertain(Boolean(pending));
     if (pending) {
       const [price, units] = pending.intent.split(':');
       setOfferPrice(price);
@@ -228,7 +229,6 @@ export default function BuyoutScreen() {
         sessionStorage.remove(buyoutPendingStorageKey(requestScope.ownerId, buyoutAssetId));
         setPendingIdempotencyKey(null);
         setPendingIntent(null);
-        setSubmitUncertain(false);
         haptics.success();
         show(t('buyout.toast.confirmed'), 'success');
         navigation.replace('AssetDetail', { assetId: buyoutAssetId });
@@ -246,9 +246,9 @@ export default function BuyoutScreen() {
   }, [buyoutAssetId, offersScopeKey, pendingIdempotencyKey, show, navigation, currentUser?.id]);
 
   React.useEffect(() => {
-    if (!buyoutAssetId || !submitUncertain) return;
+    if (!buyoutAssetId || !hasUnresolvedAttempt) return;
     void resolvePendingOffer();
-  }, [buyoutAssetId, submitUncertain, resolvePendingOffer]);
+  }, [buyoutAssetId, hasUnresolvedAttempt, resolvePendingOffer]);
 
   const handleBack = React.useCallback(() => {
     if (navigation.canGoBack()) { navigation.goBack(); return; }
@@ -269,20 +269,26 @@ export default function BuyoutScreen() {
       return;
     }
     const intent = buyoutIntent(priceNum, unitsNum);
-    if (submitUncertain && (checkedPendingKey !== pendingIdempotencyKey || pendingIntent !== intent)) return;
+    // The dock control and this guard read one answer. A second rule here is a
+    // second place for the two to disagree.
+    const gate = buyoutSubmitGate({
+      pending: pendingIdempotencyKey ? { idempotencyKey: pendingIdempotencyKey, intent: pendingIntent ?? '' } : null,
+      checkedKey: checkedPendingKey,
+      intent,
+    });
+    if (gate.state === 'awaiting_check' || gate.state === 'changed_offer') return;
 
-    // U44: explicit per-unit / total / target / expiry / settlement
-    // denomination breakdown shown in the confirmation step.
+    // U44: explicit per-unit / total / target / settlement denomination
+    // breakdown shown in the confirmation step. No expiry line: the offer's
+    // lifetime is the server's policy (POST /co-own buyout-offers owns
+    // expires_at), and a client-predicted timestamp would be a fabricated
+    // data point on a money surface — the real expiresAt is stated by the
+    // server once the offer exists and is shown on each offer row below.
     const effectiveUnits = unitsNum ?? (holdingsUnavailable ? 0 : Math.max(0, asset.totalUnits - sharesOwned));
     const totalGbp = priceNum * effectiveUnits;
-    const expiryDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const expiryLabel = expiryDate.toLocaleString('en-GB', {
-      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-    });
     const breakdown = [
       t('buyout.confirm.breakdownTotal', { price: groupedNumber(priceNum, 2), units: groupedNumber(effectiveUnits, 0), total: groupedNumber(totalGbp, 2) }),
       t('buyout.confirm.breakdownTarget', { count: groupedNumber(effectiveUnits, 0) }),
-      t('buyout.confirm.breakdownExpires', { date: expiryLabel }),
       t('buyout.confirm.breakdownSettlement'),
     ].join('\n');
 
@@ -299,7 +305,10 @@ export default function BuyoutScreen() {
         if (!isCurrentRequest() || !requestScope.ownerId || submittingScopeRef.current === offersScopeKey) return;
         const storageKey = buyoutPendingStorageKey(requestScope.ownerId, asset.id);
         const saved = readBuyoutPendingOperation(sessionStorage.getString(storageKey), requestScope.ownerId, asset.id);
-        if (saved && (saved.idempotencyKey !== checkedPendingKey || saved.intent !== intent)) return;
+        // The durable record is the authority for what is unresolved, so the
+        // gate is answered from it rather than from the mirrored state.
+        const gate = buyoutSubmitGate({ pending: saved, checkedKey: checkedPendingKey, intent });
+        if (gate.state === 'awaiting_check' || gate.state === 'changed_offer') return;
         const idempotencyKey = saved?.idempotencyKey ?? `buyout-${asset.id}-${makeStableId('key')}`;
         const retirePending = () => {
           const pending = readBuyoutPendingOperation(sessionStorage.getString(storageKey), currentUser.id, asset.id);
@@ -323,7 +332,6 @@ export default function BuyoutScreen() {
           if (!isCurrentRequest()) return;
           setPendingIdempotencyKey(null);
           setPendingIntent(null);
-          setSubmitUncertain(false);
           haptics.success();
           show(t('buyout.toast.submitted'), 'success');
           setOfferPrice('');
@@ -331,13 +339,22 @@ export default function BuyoutScreen() {
           navigation.replace('AssetDetail', { assetId: asset.id });
         } catch (err) {
           const parsed = parseApiError(err, t('buyout.errors.submitFallback'));
-          const ambiguous = isOffline || parsed.isNetworkError || parsed.status === undefined
-            || parsed.status >= 500 || parsed.code === 'IDEMPOTENCY_KEY_REUSED'
-            || Boolean(saved && (parsed.status === 401 || parsed.status === 429));
-          if (!ambiguous) retirePending();
+          // One rule for every money mutation in this app. The exceptions this
+          // screen used to add were not neutral:
+          //  - `IDEMPOTENCY_KEY_REUSED` is the server refusing the request in
+          //    words ("already used with different buyout terms",
+          //    backend/api/src/routes/coOwn.ts:6117-6123). Kept as unresolved
+          //    here, the pending record survived and the lookup below answered
+          //    with the EARLIER offer stored under that key, which this screen
+          //    then reported as confirmed with a success haptic — a success this
+          //    attempt did not produce.
+          //  - 401 and 429 are answered by auth and rate-limit hooks before the
+          //    handler runs (the route's own `rateLimit` at coOwn.ts:6055), so
+          //    nothing was written and nothing is unknown about them.
+          const outcomeUnknown = isMutationOutcomeUnknown(parsed, isOffline);
+          if (!outcomeUnknown) retirePending();
           if (!isCurrentRequest()) return;
-          if (ambiguous) {
-            setSubmitUncertain(true);
+          if (outcomeUnknown) {
             show(t('buyout.toast.unconfirmedInfo'), 'info');
           } else {
             setPendingIdempotencyKey(null);
@@ -350,7 +367,18 @@ export default function BuyoutScreen() {
         }
       },
       variant: 'default' });
-  }, [asset, buyoutAssetId, checkedPendingKey, currentUser?.id, haptics, holdingsUnavailable, isOffline, navigation, offerPrice, offersScopeKey, pendingIdempotencyKey, pendingIntent, sharesOwned, show, submitUncertain, t, targetUnits]);
+  }, [asset, buyoutAssetId, checkedPendingKey, currentUser?.id, haptics, holdingsUnavailable, isOffline, navigation, offerPrice, offersScopeKey, pendingIdempotencyKey, pendingIntent, sharesOwned, show, t, targetUnits]);
+
+  // One answer, three consumers: what the banner says, what the primary control
+  // is allowed to do, and what the submit path refuses. Deriving them from the
+  // same gate is the only way to keep the words and the control agreeing.
+  const attemptGate = buyoutSubmitGate({
+    pending: pendingIdempotencyKey
+      ? { idempotencyKey: pendingIdempotencyKey, intent: pendingIntent ?? '' }
+      : null,
+    checkedKey: checkedPendingKey,
+    intent: buyoutIntent(Number(offerPrice), targetUnits.trim() ? Number(targetUnits) : undefined),
+  });
 
   if (isLoading) {
     return (
@@ -406,7 +434,11 @@ export default function BuyoutScreen() {
       header={
         <FlagshipHeader
           title={t('buyout.header.title')}
-          subtitle={asset.title}
+          // The item name is anchored once — in the body under the hero image —
+          // not restated here. A header subtitle that repeats the body title is
+          // the "duplicate heading" tell (AGENTS.md §4); the header instead names
+          // what this screen does, matching the loading/error headers.
+          subtitle={t('buyout.header.subtitle')}
           onBack={handleBack}
         />
       }
@@ -445,23 +477,20 @@ export default function BuyoutScreen() {
           </View>
         </View>
 
-        {/* Status message — flat section */}
+        {/* Position consequence — one quiet line, not a centered icon/title/body
+            hero (§4). The ownsAll title states the terminal fact; the offer form
+            needs no section title (the header already names the screen and each
+            field self-labels), only the one mechanic the fields cannot say:
+            an offer is a request holders decide on, not an instant purchase. */}
         {ownsAll ? (
-          <View style={[styles.statusSection, { borderBottomColor: colors.borderSubtle }]}>
-            <AppIcon concept="success" variant="filled" size="xl" color="successText" decorative />
-            <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>{t('buyout.position.ownsAll')}</Text>
-            <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
-              You already hold all units in this Co-Own. No buyout is needed.
-            </Text>
+          <View style={styles.quietNote}>
+            <AppIcon concept="success" variant="filled" size="sm" color="successText" decorative />
+            <Text style={[styles.quietNoteText, { color: colors.textPrimary }]}>{t('buyout.position.ownsAll')}</Text>
           </View>
         ) : (
-          <View style={[styles.statusSection, { borderBottomColor: colors.borderSubtle }]}>
-            <AppIcon concept="payout" size="xl" color="brand" decorative />
-            <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>{t('buyout.form.title')}</Text>
-            <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
-              Submit an offer to acquire the remaining {remainingUnits != null ? `${remainingUnits} ` : ''}units from current holders. Holders will be notified and can accept or decline.
-            </Text>
-          </View>
+          <Text style={[styles.quietNoteText, { color: colors.textMuted }]}>
+            {t('buyout.form.mechanicHint')}
+          </Text>
         )}
 
         {/* Buyout offer form — flat section */}
@@ -494,17 +523,18 @@ export default function BuyoutScreen() {
               {t('buyout.form.targetHint')}
             </Text>
 
-            {/* U44: live per-unit / total breakdown before submit */}
+            {/* U44: live per-unit / total breakdown before submit. Every row
+                here is a client-computable truth (price × units, target,
+                settlement currency). The offer's expiry is deliberately
+                absent — it is the server's policy fact, stated by the offer
+                row once the offer exists, never predicted from the handset
+                clock before submission (AGENTS.md §11). */}
             {(() => {
               const priceNum = parseFloat(offerPrice);
               if (!priceNum || priceNum <= 0) return null;
               const unitsNum = targetUnits.trim() ? parseInt(targetUnits, 10) : (remainingUnits ?? 0);
               if (!unitsNum || unitsNum <= 0) return null;
               const totalGbp = priceNum * unitsNum;
-              const expiryDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
-              const expiryLabel = expiryDate.toLocaleString('en-GB', {
-                day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-              });
               return (
                 <View style={[styles.breakdown, { borderTopColor: colors.borderSubtle }]}>
                   <Text style={[styles.breakdownLine, { color: colors.textPrimary }]}>
@@ -513,10 +543,6 @@ export default function BuyoutScreen() {
                   <View style={[styles.breakdownRow, { borderBottomColor: colors.borderSubtle }]}>
                     <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.target')}</Text>
                     <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{t('buyout.breakdown.units', { count: groupedNumber(unitsNum, 0) })}</Text>
-                  </View>
-                  <View style={[styles.breakdownRow, { borderBottomColor: colors.borderSubtle }]}>
-                    <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.expires')}</Text>
-                    <Text style={[styles.breakdownValue, { color: colors.textPrimary }]}>{expiryLabel}</Text>
                   </View>
                   <View style={styles.breakdownRowLast}>
                     <Text style={[styles.breakdownLabel, { color: colors.textMuted }]}>{t('buyout.breakdown.settlement')}</Text>
@@ -528,16 +554,22 @@ export default function BuyoutScreen() {
           </View>
         )}
 
-        {/* U45: uncertain-submit banner — a lost response means the offer
-            may already be live. The user can retry to resolve it. */}
-        {submitUncertain && (
+        {/* U45: an unresolved create. Three states, each named: the check has
+            not returned, the check returned nothing so this same offer may be
+            replayed, or the form now holds a different offer and the primary
+            control is inert until the earlier one is resolved. */}
+        {hasUnresolvedAttempt && (
           <View style={[styles.uncertainSection, { borderBottomColor: colors.borderSubtle }]}>
             <AppIcon name="cloud-offline-outline" size="lg" color="warningText" decorative />
             <Text style={[styles.uncertainTitle, { color: colors.textPrimary }]}>
               {t('buyout.uncertain.title')}
             </Text>
             <Text style={[styles.uncertainBody, { color: colors.textSecondary }]}>
-              {t(checkedPendingKey && checkedPendingKey === pendingIdempotencyKey ? 'buyout.uncertain.retryBody' : 'buyout.uncertain.body')}
+              {attemptGate.state === 'replay_same_offer'
+                ? t('buyout.uncertain.retryBody')
+                : attemptGate.state === 'changed_offer'
+                  ? t('buyout.uncertain.changedOfferBody')
+                  : t('buyout.uncertain.body')}
             </Text>
             <AppButton
               title={offersLoading ? t('buyout.uncertain.checking') : t('buyout.uncertain.retry')}
@@ -706,7 +738,43 @@ export default function BuyoutScreen() {
                               } catch (err) {
                                 if (!isCurrentAccept()) return;
                                 const parsed = parseApiError(err, t('buyout.errors.acceptFallback'));
-                                show(parsed.message, 'error');
+                                // §37.7 — a response that never arrived is an unknown
+                                // outcome, not a failure. The create path above already
+                                // holds this line; the accept path must not be the
+                                // exception. Asserting a definitive error here would
+                                // imply nothing was committed and invite a blind retry
+                                // that can double-accept units the holder meant to sell
+                                // once. So: never a fake error, never a fake success —
+                                // re-read the offer book and holdings so the surface
+                                // shows the server's real state, then tell the buyer the
+                                // result is unconfirmed and safe to re-check.
+                                const outcomeUnknown = isMutationOutcomeUnknown(parsed, isOffline);
+                                if (outcomeUnknown) {
+                                  try {
+                                    const [refreshed, refreshedHoldings] = await Promise.all([
+                                      listCoOwnBuyoutOffers(asset.id, { status: 'open', limit: 20 }),
+                                      fetchCoOwnHoldings(currentUser.id).catch(() => null),
+                                    ]);
+                                    if (!isCurrentAccept()) return;
+                                    setBuyoutOffers(refreshed);
+                                    if (refreshedHoldings) {
+                                      const holding = refreshedHoldings.find((h) => h.assetId === asset.id);
+                                      setSharesOwned(holding?.unitsOwned ?? 0);
+                                    }
+                                    setAcceptUnits((prev) => {
+                                      const next = { ...prev };
+                                      delete next[offer.id];
+                                      return next;
+                                    });
+                                  } catch {
+                                    // The re-read also failed (still offline) — leave the
+                                    // book untouched; the unconfirmed notice below is
+                                    // still the honest answer.
+                                  }
+                                  show(t('buyout.toast.unconfirmedInfo'), 'info');
+                                } else {
+                                  show(parsed.message, 'error');
+                                }
                               } finally {
                                 if (acceptingScopeRef.current === offersScopeKey) acceptingScopeRef.current = null;
                                 if (isCurrentAccept()) setAcceptingOfferId(null);
@@ -764,10 +832,8 @@ export default function BuyoutScreen() {
               onPress={() => { haptics.press(); void handleCreateBuyoutOffer(); }}
               variant="primary"
               size="lg"
-              disabled={submitting || offersLoading || !offerPrice || (submitUncertain && (
-                !checkedPendingKey || checkedPendingKey !== pendingIdempotencyKey
-                || pendingIntent !== buyoutIntent(Number(offerPrice), targetUnits.trim() ? Number(targetUnits) : undefined)
-              ))}
+              disabled={submitting || offersLoading || !offerPrice
+                || attemptGate.state === 'awaiting_check' || attemptGate.state === 'changed_offer'}
               icon={submitting ? <ActivityIndicator size="small" color={colors.textInverse} /> : <AppIcon concept="send" size="sm" color="textInverse" decorative />}
               accessibilityLabel={t('buyout.dock.submitA11y')}
               style={{ flex: 2 }}
@@ -824,21 +890,19 @@ const styles = StyleSheet.create({
   positionValue: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
-  statusSection: {
-    paddingVertical: Space.lg,
-    gap: Space.sm,
+  // One quiet line — the position consequence and the offer mechanic. Left
+  // edge flush with the position rows above; no centered hero, no border
+  // (the position section's hairline already separates the blocks).
+  quietNote: {
+    flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth },
-  statusTitle: {
-    fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: TypographyV2.sectionTitle.fontFamily,
-    letterSpacing: TypographyV2.sectionTitle.letterSpacing + 0.1,
-    textAlign: 'center' },
-  statusBody: {
+    gap: Space.xs,
+    paddingVertical: Space.sm },
+  quietNoteText: {
+    flex: 1,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    lineHeight: TypographyV2.body.lineHeight,
-    textAlign: 'center' },
+    lineHeight: TypographyV2.body.lineHeight },
   formSection: {
     paddingVertical: Space.md },
   formLabel: {

@@ -110,6 +110,7 @@ describe('useDiscoverySearch — request identity (FRESH-02)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    searchListings.mockResolvedValue({ items: [] });
     storeState.browseContextKey = 'discovery';
     storeState.browseFiltersByContext = {};
     storeState.browseFilters = {
@@ -420,6 +421,7 @@ describe('useDiscoverySearch — failed page state (FRESH-03)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    searchListings.mockResolvedValue({ items: [] });
     storeState.browseFilters = {
       brands: [],
       sizes: [],
@@ -654,6 +656,53 @@ describe('useDiscoverySearch — the people window (FRESH-02 for people)', () =>
     expect(latest.peopleResults.map((user) => user.id)).toEqual(['sam', 'sana', 'saul']);
     expect(latest.peopleHasMore).toBe(false);
     expect(latest.peopleIsLoadingMore).toBe(false);
+    act(() => { renderer.unmount(); });
+  });
+
+  it('keeps each scope window, cursor, and next page across scope switches', async () => {
+    vi.mocked(searchListings)
+      .mockResolvedValueOnce({ items: pageOf('item-a', 50), total: 150 })
+      .mockResolvedValueOnce({ items: pageOf('item-b', 50), total: 150 })
+      .mockResolvedValueOnce({ items: pageOf('item-c', 10), total: 110 });
+    vi.mocked(searchUsersPage)
+      .mockResolvedValueOnce({ items: Array.from({ length: 20 }, (_, i) => person(`p${i}`)), nextCursor: 'people-cursor-2' })
+      .mockResolvedValueOnce({ items: Array.from({ length: 20 }, (_, i) => person(`p${i + 20}`)), nextCursor: 'people-cursor-3' });
+
+    const renderer = await mount();
+    act(() => { latest.setQuery('coats'); });
+    act(() => { vi.advanceTimersByTime(300); });
+    await settle();
+    expect(latest.searchResults).toHaveLength(50);
+    expect(latest.searchHasMore).toBe(true);
+
+    act(() => { latest.loadMoreSearch(); });
+    await settle();
+    expect(latest.searchResults).toHaveLength(100);
+
+    act(() => { latest.setSearchScope('people'); });
+    act(() => { vi.advanceTimersByTime(300); });
+    await settle();
+    expect(latest.peopleResults).toHaveLength(20);
+    act(() => { latest.loadMorePeople(); });
+    await settle();
+    expect(latest.peopleResults).toHaveLength(40);
+
+    act(() => { latest.setSearchScope('items'); });
+    expect(latest.searchResults).toHaveLength(100);
+    expect(latest.searchHasMore).toBe(true);
+    expect(searchListings).toHaveBeenCalledTimes(2);
+    act(() => { latest.loadMoreSearch(); });
+    await settle();
+    expect(latest.searchResults).toHaveLength(110);
+    expect(latest.searchHasMore).toBe(false);
+
+    act(() => { latest.setSearchScope('people'); });
+    expect(latest.peopleResults).toHaveLength(40);
+    expect(latest.peopleHasMore).toBe(true);
+    act(() => { latest.loadMorePeople(); });
+    expect(searchUsersPage).toHaveBeenLastCalledWith({ query: 'coats', limit: 20, cursor: 'people-cursor-3' });
+    await settle();
+    expect(searchUsersPage).toHaveBeenCalledTimes(3);
     act(() => { renderer.unmount(); });
   });
 

@@ -18,19 +18,29 @@ vi.mock('./entryMediaLocalize', () => ({
 
 async function mount(initialMedia: CreatorInitialMedia[]) {
   let pending = true;
+  const entryDocument = createEmptyDocument('poster');
+  let currentDocument = entryDocument;
+  let failedMediaCount = 0;
   function Harness() {
-    const [document, setDocumentState] = React.useState(() => createEmptyDocument('poster'));
-    pending = useEntryMediaSeeding({
+    const [document, setDocumentState] = React.useState(() => entryDocument);
+    currentDocument = document;
+    const state = useEntryMediaSeeding({
       initialType: 'poster',
       initialMedia,
+      entryDocument,
+      currentDocument: document,
       setDocumentState,
       resetHistory: vi.fn(),
       setIsDirty: vi.fn(),
+      commitDocument: vi.fn(),
+      getDocumentRevision: () => 0,
     });
+    pending = state.pending;
+    failedMediaCount = state.failedMediaCount;
     return null;
   }
   await act(async () => { TestRenderer.create(<Harness />); });
-  return { pending: () => pending };
+  return { pending: () => pending, document: () => currentDocument, failedMediaCount: () => failedMediaCount };
 }
 
 const asset = (id: string): CreatorInitialMedia =>
@@ -44,7 +54,9 @@ describe('useEntryMediaSeeding — seedingPending lifecycle', () => {
 
   it('clears the flag when the localize/seed chain rejects', async () => {
     localizeEntryMedia.mockRejectedValueOnce(new Error('localize crashed'));
-    const seeded = await mount([asset('b')]);
+    const seeded = await mount([{ id: 'b', uri: 'content://b', kind: 'image' }]);
     expect(seeded.pending()).toBe(false);
+    expect(seeded.document().pages[0].layers[0]).toMatchObject({ type: 'media', payload: { mediaUri: 'content://b' } });
+    expect(seeded.failedMediaCount()).toBe(1);
   });
 });

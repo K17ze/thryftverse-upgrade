@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -25,6 +26,7 @@ export const en = {
       "share": "Share",
       "retry": "Retry",
       "close": "Close",
+      "clear": "Clear",
       "done": "Done",
       "continue": "Continue",
       "clearAll": "Clear all",
@@ -106,7 +108,8 @@ export const en = {
       "closePicker": "Close picker",
       "closePickerHint": "Close the picker sheet",
       "goBack": "Go back",
-      "backHint": "Returns to the previous screen"
+      "backHint": "Returns to the previous screen",
+      "actionHint": "Activates {{label}}"
     },
     "filters": {
       "removeQuery": "Remove the query {{value}}",
@@ -119,7 +122,27 @@ export const en = {
       "removeCondition": "Remove the condition filter",
       "openToOffers": "Open to offers",
       "removeOffers": "Remove the offers filter",
+      "removeSellerRating": "Remove the seller rating filter",
       "clearAllA11y": "Clear all filters"
+    },
+    "errors": {
+      "sessionChangedRetry": "Your session changed. Please try again.",
+      "sessionChanged": "Your session changed.",
+      "savedStateUnconfirmed": "The saved state could not be confirmed.",
+      "collectionMembershipUnconfirmed": "Collection membership could not be confirmed.",
+      "signInToReorderCollection": "Sign in to reorder this collection.",
+      "collectionChangedElsewhere": "Collection changed on another device. The current order has been refreshed.",
+      "kycRequired": "Identity verification (KYC) required",
+      "riskDisclosureRequired": "Risk disclosure must be accepted",
+      "stablecoinWalletRequired": "Stablecoin wallet connection required",
+      "coOwnEducationRequired": "Co-ownership education module required",
+      "dac7Required": "DAC7 tax information required",
+      "poolClosed": "Pool currently closed",
+      "unitsMinOne": "Units must be at least 1",
+      "insufficientUnits": "Not enough units available",
+      "insufficientHoldings": "Not enough units in holdings",
+      "quickRepliesLoadFailed": "Quick replies could not be loaded",
+      "quickReplyNotFound": "Quick reply not found"
     }
   },
   "chrome": {
@@ -235,8 +258,8 @@ export const en = {
         "body": "One moment while this loads."
       },
       "empty": {
-        "headline": "Nothing here yet",
-        "body": "Content will appear here once it is available."
+        "headline": "Nothing to show yet",
+        "body": "Check back soon — there's always something new around the corner."
       },
       "error": {
         "headline": "Could not load this",
@@ -248,7 +271,7 @@ export const en = {
       },
       "unavailable": {
         "headline": "Not available",
-        "body": "This is not available right now."
+        "body": "This isn't available right now."
       },
       "partial": {
         "headline": "Some items did not load",
@@ -259,7 +282,7 @@ export const en = {
         "body": "This was updated elsewhere."
       },
       "stale": {
-        "headline": "Data stale",
+        "headline": "Showing older data",
         "body": "Showing the last reliable data. Reconnecting…",
         "bodyWithData": "Last reliable data: {{timestamp}}. Reconnecting…"
       },
@@ -375,6 +398,359 @@ export const en = {
       "addListing": "Add a listing",
       "clearFilters": "Clear filters"
     },
+    "contextual": {
+      "domains": {
+        "inbox": {
+          "empty": {
+            "headline": "No conversations",
+            "body": "Start chatting with a seller from any listing.",
+            "actionLabel": "Browse listings"
+          },
+          "error": {
+            "headline": "Could not load messages",
+            "body": "Check your connection and try again.",
+            "actionLabel": "Retry"
+          },
+          "offline": {
+            "headline": "Inbox is offline",
+            "body": "Your messages will sync when you reconnect.",
+            "actionLabel": "Retry"
+          }
+        },
+        "chat": {
+          "empty": {
+            "headline": "Start the conversation",
+            "body": "Send a message about this item.",
+            "actionLabel": "Send a message"
+          },
+          "error": {
+            "headline": "Message did not send",
+            "body": "Check your connection and try again.",
+            "actionLabel": "Retry"
+          },
+          "offline": {
+            "headline": "You are offline",
+            "body": "Your message will send when you reconnect."
+          }
+        },
+        "discovery": {
+          "empty": {
+            "headline": "No listings nearby",
+            "body": "Try expanding your search radius or browse categories.",
+            "actionLabel": "Browse categories",
+            "secondaryAction": "Expand search radius"
+          },
+          "error": {
+            "headline": "Could not load items",
+            "body": "Pull down to refresh, or check your connection.",
+            "actionLabel": "Retry"
+          },
+          "loading": {}
+        },
+        "pdp": {
+          "error": {
+            "headline": "Could not load this item",
+            "body": "It may have been removed or is temporarily unavailable.",
+            "actionLabel": "Retry"
+          },
+          "unavailable": {
+            "headline": "Item no longer available",
+            "body": "This listing has been removed by the seller or violates our policies.",
+            "actionLabel": "Browse similar"
+          }
+        },
+        "checkout": {
+          "empty": {
+            "headline": "Your bag is empty",
+            "body": "Browse listings to add items.",
+            "actionLabel": "Browse listings"
+          },
+          "error": {
+            "headline": "Could not start checkout",
+            "body": "Try again, or contact support if the problem continues.",
+            "actionLabel": "Retry"
+          },
+          "offline": {
+            "headline": "Cannot checkout offline",
+            "body": "Connect to the internet to complete your purchase.",
+            "actionLabel": "Retry"
+          }
+        },
+        "settings": {
+          "empty": {
+            "headline": "No notification preferences set",
+            "body": "Configure how we contact you.",
+            "actionLabel": "Set preferences"
+          },
+          "error": {
+            "headline": "Could not load settings",
+            "body": "Try again in a moment.",
+            "actionLabel": "Retry"
+          }
+        },
+        "sellerHub": {
+          "empty": {
+            "headline": "No listings yet",
+            "body": "List your first item to see analytics here.",
+            "actionLabel": "List an item"
+          },
+          "error": {
+            "headline": "Could not load your dashboard",
+            "body": "Try again to see your tasks and metrics.",
+            "actionLabel": "Retry"
+          }
+        },
+        "analytics": {
+          "empty": {
+            "headline": "No data yet",
+            "body": "Your analytics will appear here once you have sales activity.",
+            "actionLabel": "List an item"
+          },
+          "error": {
+            "headline": "Could not load analytics",
+            "body": "Try again to see your performance.",
+            "actionLabel": "Retry"
+          },
+          "partial": {
+            "headline": "Some metrics are unavailable",
+            "body": "Showing what we can load. Try again for the full picture.",
+            "actionLabel": "Retry"
+          }
+        },
+        "inventory": {
+          "empty": {
+            "headline": "No listings in your store",
+            "body": "Tap the camera button to add your first item.",
+            "actionLabel": "Add a listing"
+          },
+          "error": {
+            "headline": "Could not load your listings",
+            "body": "Try again to see your inventory.",
+            "actionLabel": "Retry"
+          }
+        },
+        "orders": {
+          "empty": {
+            "headline": "No orders yet",
+            "body": "When you buy or sell, orders appear here with tracking.",
+            "actionLabel": "Browse listings"
+          },
+          "error": {
+            "headline": "Could not load orders",
+            "body": "Try again to see your order history.",
+            "actionLabel": "Retry"
+          }
+        },
+        "wallet": {
+          "empty": {
+            "headline": "No transactions yet",
+            "body": "Your earnings and payouts will appear here.",
+            "actionLabel": "List an item"
+          },
+          "error": {
+            "headline": "Could not load wallet",
+            "body": "Try again to see your balance and history.",
+            "actionLabel": "Retry"
+          }
+        },
+        "profile": {
+          "empty": {
+            "headline": "No listings yet",
+            "body": "This user has not listed any items.",
+            "actionLabel": "Browse listings"
+          },
+          "error": {
+            "headline": "Could not load profile",
+            "body": "Try again in a moment.",
+            "actionLabel": "Retry"
+          }
+        },
+        "search": {
+          "empty": {
+            "headline": "No results",
+            "body": "Try different keywords or browse categories.",
+            "actionLabel": "Browse categories"
+          },
+          "error": {
+            "headline": "Search failed",
+            "body": "Try again, or browse categories instead.",
+            "actionLabel": "Retry"
+          }
+        },
+        "generic": {}
+      },
+      "screens": {
+        "homeFeed": {
+          "firstUse": {
+            "headline": "No listings nearby",
+            "body": "Try expanding your search radius or browse categories.",
+            "actionLabel": "Browse categories",
+            "secondaryAction": "Expand search radius"
+          },
+          "cleared": {
+            "headline": "No listings in this area",
+            "body": "Adjust your filters or expand the search radius to see more.",
+            "actionLabel": "Clear filters"
+          }
+        },
+        "searchResults": {
+          "firstUse": {
+            "headline": "No results yet",
+            "body": "Search for something to see results here.",
+            "actionLabel": "Browse categories"
+          },
+          "cleared": {
+            "headline": "No results",
+            "body": "Try a different term or clear filters.",
+            "actionLabel": "Clear filters",
+            "secondaryAction": "Edit search",
+            "headlineWithQuery": "No results for \"{{query}}\""
+          }
+        },
+        "inbox": {
+          "firstUse": {
+            "headline": "No conversations yet",
+            "body": "Start chatting with a seller from any listing.",
+            "actionLabel": "Browse listings"
+          },
+          "cleared": {
+            "headline": "Inbox cleared",
+            "body": "New messages will appear here.",
+            "actionLabel": "Browse listings"
+          }
+        },
+        "myListings": {
+          "firstUse": {
+            "headline": "No listings in your store",
+            "body": "Tap the camera button to add your first item.",
+            "actionLabel": "Add a listing"
+          },
+          "cleared": {
+            "headline": "All listings archived",
+            "body": "Your active listings will appear here.",
+            "actionLabel": "Add a listing"
+          }
+        },
+        "soldComps": {
+          "firstUse": {
+            "headline": "No sold comparables yet",
+            "body": "Listings appear here after your first sale.",
+            "actionLabel": "View your listings"
+          },
+          "cleared": {
+            "headline": "No sold comparables in this range",
+            "body": "Sold listings will appear here after your next sale.",
+            "actionLabel": "View your listings"
+          }
+        },
+        "sellerHub": {
+          "firstUse": {
+            "headline": "No listings yet",
+            "body": "List your first item to see analytics here.",
+            "actionLabel": "List an item"
+          },
+          "cleared": {
+            "headline": "No active listings",
+            "body": "List an item to see analytics and orders here.",
+            "actionLabel": "List an item"
+          }
+        },
+        "orders": {
+          "firstUse": {
+            "headline": "No orders yet",
+            "body": "When you buy or sell, orders appear here with tracking.",
+            "actionLabel": "Browse listings"
+          },
+          "cleared": {
+            "headline": "No orders in this view",
+            "body": "Change the filter to see completed or cancelled orders.",
+            "actionLabel": "Clear filters"
+          }
+        },
+        "offers": {
+          "firstUse": {
+            "headline": "No offers yet",
+            "body": "Make an offer on any listing to start negotiating.",
+            "actionLabel": "Browse listings"
+          },
+          "cleared": {
+            "headline": "No offers in this view",
+            "body": "New offers will appear here as they come in.",
+            "actionLabel": "Browse listings"
+          }
+        },
+        "watchlist": {
+          "firstUse": {
+            "headline": "No saved items",
+            "body": "Tap the bookmark on any listing to save it here.",
+            "actionLabel": "Browse listings"
+          },
+          "cleared": {
+            "headline": "All saved items removed",
+            "body": "Bookmark listings to save them here.",
+            "actionLabel": "Browse listings"
+          }
+        },
+        "reviews": {
+          "firstUse": {
+            "headline": "No reviews yet",
+            "body": "After your first transaction, buyers can leave reviews.",
+            "actionLabel": "Browse listings"
+          },
+          "cleared": {
+            "headline": "No reviews in this view",
+            "body": "Reviews will appear here after completed transactions.",
+            "actionLabel": "Browse listings"
+          }
+        },
+        "settingsNotifications": {
+          "firstUse": {
+            "headline": "No notification preferences set",
+            "body": "Configure how we contact you.",
+            "actionLabel": "Set preferences"
+          },
+          "cleared": {
+            "headline": "Notifications turned off",
+            "body": "Re-enable notifications to stay informed about orders and messages.",
+            "actionLabel": "Set preferences"
+          }
+        },
+        "checkoutCart": {
+          "firstUse": {
+            "headline": "Your bag is empty",
+            "body": "Browse listings to add items.",
+            "actionLabel": "Browse listings"
+          },
+          "cleared": {
+            "headline": "Your bag is empty",
+            "body": "Items you add will appear here before checkout.",
+            "actionLabel": "Browse listings"
+          }
+        }
+      },
+      "errors": {
+        "network": {
+          "headline": "Could not load this",
+          "body": "Check your connection and try again.",
+          "actionLabel": "Retry",
+          "headlineWithScreen": "Couldn't load {{screen}}"
+        },
+        "permission": {
+          "headline": "Allow access",
+          "body": "Grant access to see this content.",
+          "actionLabel": "Allow access",
+          "headlineWithPermission": "Allow {{permission}} access",
+          "bodyWithFeature": "Grant access to see {{feature}}.",
+          "fallbackPermission": "this",
+          "fallbackFeature": "this content"
+        },
+        "rateLimited": {
+          "headline": "Too many requests",
+          "body": "Wait a moment and try again.",
+          "actionLabel": "Retry"
+        }
+      }
+    },
     "notifications": {
       "loading": "Loading your notifications",
       "empty": "No notifications yet. Offers, orders and new followers will show up here.",
@@ -396,5 +772,99 @@ export const en = {
   },
   "offline": {
     "banner": "You are offline. Showing cached content."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Reserved",
+        "explanation": "This item is held while another buyer completes checkout. It is available again if that checkout doesn't finish."
+      },
+      "inAuction": {
+        "label": "In an auction",
+        "explanation": "This item is being sold through an auction. It isn't available to buy directly while the auction is running."
+      },
+      "scheduled": {
+        "label": "Scheduled",
+        "explanation": "This listing will go live at the time you set. It isn't visible to buyers before then.",
+        "actionLabel": "Unschedule listing",
+        "outcome": "Taken out of the schedule. It stays a draft until you publish it."
+      },
+      "risk_pending": {
+        "label": "Under review",
+        "explanation": "This listing is held while it's reviewed. Its status can't be changed right now."
+      },
+      "active": {
+        "label": "Active"
+      },
+      "draft": {
+        "label": "Draft"
+      },
+      "paused": {
+        "label": "Paused"
+      },
+      "sold": {
+        "label": "Sold"
+      },
+      "deleted": {
+        "label": "Deleted"
+      },
+      "unknown": {
+        "label": "Unknown"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Relist",
+        "success": "Listing relisted",
+        "notEligible": "This listing can't be relisted",
+        "failed": "Could not relist this listing"
+      }
+    },
+    "detail": {
+      "dock": {
+        "sold": "Sold",
+        "blocked": "Blocked",
+        "sellerRestricted": "This seller's account is currently restricted",
+        "unavailableDraft": "Not published",
+        "unavailableDraftBody": "This listing is not available to buy",
+        "unavailablePaused": "Paused",
+        "unavailablePausedBody": "The seller has paused this listing",
+        "unavailableMissingPrice": "Price unavailable",
+        "unavailableMissingPriceBody": "The seller has not supplied a valid price",
+        "unavailableMissingSeller": "Seller unavailable",
+        "unavailableMissingSellerBody": "Seller details could not be verified",
+        "unavailableUnknown": "Status unavailable",
+        "unavailableUnknownBody": "Purchase availability could not be verified",
+        "unavailableGeneric": "Unavailable",
+        "unavailableGenericBody": "This listing is no longer available"
+      },
+      "blockedSeller": "You blocked this seller",
+      "browseSimilar": "Browse similar",
+      "messageSeller": "Message",
+      "buyNow": "Buy now",
+      "makeOffer": "Make offer"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Items",
+      "active": "Active",
+      "paused": "Paused",
+      "sold": "Sold",
+      "value": "Value"
+    },
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "paused": "Paused",
+      "sold": "Sold",
+      "draft": "Draft"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Newest",
+      "mostLiked": "Most liked"
+    }
   }
 };

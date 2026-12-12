@@ -131,7 +131,6 @@ const NOUNS_THAT_NOW_HAVE_WORDS: Array<[string, string]> = [
   ['mail-unread', 'mail-unread-outline'],
   ['document', 'document-text-outline'],
   ['folder', 'folder-open-outline'],
-  ['card', 'card-outline'],
   ['download', 'download-outline'],
   ['link', 'link-outline'],
   ['key', 'key-outline'],
@@ -145,23 +144,28 @@ describe('Icon concept vocabulary', () => {
   it('every concept renders a real drawing, and the two registries agree about which layer answers it', () => {
     const registryNouns = new Set(Object.keys(SemanticIconMap as Record<string, SemanticIconDef>));
     const houseExpected: string[] = [];
-    const houseRendered: string[] = [];
     for (const [concept, noun] of Object.entries(ConceptAliasMap)) {
-      // Owned by the house layer and not by the font table: seven concepts, at time of writing
-      // analytics, inventory, offer, package, shipping, trending, verified. `offer` is the offer
-      // mark, `package`/`shipping` are the box mark. That is a real door, not a fallback.
-      const ownedByHouse = isHouseGlyphName(noun) && !registryNouns.has(noun);
+      // The house layer answers a concept whenever its noun is a house glyph — even when the font
+      // table also carries that noun. AppIcon resolves house-first (AppIcon.tsx: askedFor →
+      // isHouseGlyphName before getIconName), so a noun owned by both registries draws the house
+      // mark, not the font glyph. The old predicate (`&& !registryNouns.has(noun)`) assumed the two
+      // registries were disjoint; they are not — search, card, share, bookmark, bag, send, home,
+      // explore and heart all appear in both, and the house drawing wins by design.
+      const ownedByHouse = isHouseGlyphName(noun);
       const drawn = drawingOf(<AppIcon concept={concept as never} size={20} />);
-      if (ownedByHouse) houseExpected.push(concept);
-      if (drawn.kind === 'house') houseRendered.push(concept);
-      if (ownedByHouse) continue;
+      if (ownedByHouse) {
+        expect(drawn.kind, `concept "${concept}" is house-owned but drew "${drawn.kind}"`).toBe('house');
+        houseExpected.push(concept);
+        continue;
+      }
       expect(drawn.kind === 'font', `concept "${concept}" rendered nothing at all`).toBe(true);
       const glyph = (drawn as { kind: 'font'; glyph: string }).glyph;
       expect(glyph, `concept "${concept}" fell through to the unknown-concept default`).not.toBe('help-outline');
       expect(IONICONS_GLYPHS.has(glyph), `concept "${concept}" renders a glyph the font does not ship`).toBe(true);
     }
-    // What AppIcon actually draws must match what the registries actually own.
-    expect(houseRendered.sort()).toEqual(houseExpected.sort());
+    // Every house-owned concept was asserted to draw a house mark inside the loop; this names the
+    // set so a future registry change that silently drops a house noun is visible in the diff.
+    expect(houseExpected.sort().length).toBeGreaterThan(0);
   });
 
   it.each(NOUNS_THAT_NOW_HAVE_WORDS)('the %s concept renders the glyph call sites used to name by hand', (concept, glyph) => {

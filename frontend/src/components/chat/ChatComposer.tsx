@@ -33,9 +33,19 @@ export interface ChatComposerProps {
   // ── Composer bar ──
   value: string;
   onChangeText: (text: string) => void;
+  /** Forwarded to the input. A host that resolves @mentions needs the caret. */
+  onSelectionChange?: (event: { nativeEvent: { selection: { start: number; end: number } } }) => void;
+  /** Rendered inside the dock, directly above the input bar — the one place a
+   *  suggestion list can sit and still rise with the keyboard. */
+  aboveInput?: React.ReactNode;
   onSend: () => void;
   onAttachmentPress: () => void;
   onCameraPress: () => void;
+  /** Media the user has picked and not yet sent. The strip above the input is
+   *  what a staged photo looks like: a real thumbnail per item, each removable
+   *  on its own. Passed straight through to the bar, which draws it. */
+  attachments?: { uri: string; type?: "image" | "video" }[];
+  onRemoveAttachment?: (index: number) => void;
   onVoiceRecord: (draft: {
     uri: string;
     fileName: string;
@@ -100,9 +110,13 @@ export function ChatComposer({
   bottomInset,
   value,
   onChangeText,
+  onSelectionChange,
+  aboveInput,
   onSend,
   onAttachmentPress,
   onCameraPress,
+  attachments,
+  onRemoveAttachment,
   onVoiceRecord,
   isVoiceRecording,
   onVoiceRecordingChange,
@@ -316,7 +330,7 @@ export function ChatComposer({
             ) : null}
 
             {isSlotVisible(resolution, 'offlineBanner') && isOffline && (
-              <OfflineBanner message="You are offline. Messages will be sent when you reconnect." />
+              <OfflineBanner message={msg('conversation.offlineMessage')} />
             )}
 
             {isSlotVisible(resolution, 'undoBanner') && recentlyDeletedCount > 0 && (
@@ -325,8 +339,7 @@ export function ChatComposer({
                   style={styles.undoBannerText}
                   accessibilityLiveRegion="polite"
                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  {recentlyDeletedCount} message
-                  {recentlyDeletedCount === 1 ? "" : "s"} deleted
+                  {msg('conversation.messagesDeleted', { count: recentlyDeletedCount })}
                 </Text>
                 <AnimatedPressable
                   onPress={onUndoDelete}
@@ -397,23 +410,27 @@ export function ChatComposer({
             />
             <Text style={[styles.agentChipText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {deployedAgents.length === 1
-                ? `${deployedAgents[0].name} active`
-                : `${deployedAgents.length} agents active`}
+                ? msg('agentPicker.activeShortOne', { name: deployedAgents[0]?.name })
+                : msg('agentPicker.activeShortMany', { count: deployedAgents.length })}
             </Text>
           </AnimatedPressable>
         </View>
       )}
 
+      {aboveInput}
+
       <ChatComposerBar
         value={value}
         onChangeText={onChangeText}
+        onSelectionChange={onSelectionChange}
         onSend={onSend}
         onAttachmentPress={onAttachmentPress}
         onCameraPress={onCameraPress}
+        attachments={attachments}
+        onRemoveAttachment={onRemoveAttachment}
         onVoiceRecord={onVoiceRecord}
         isVoiceRecording={isVoiceRecording}
         onVoiceRecordingChange={onVoiceRecordingChange}
-        placeholder="Message..."
         isSending={isSending}
         quickReplies={
           // Chat stays quiet by default — quick replies only appear when
@@ -434,7 +451,7 @@ export function ChatComposer({
                         label: text,
                         onPress: () => onSelectReply(text) }))),
                   {
-                    label: "Manage replies",
+                    label: msg('suggestedReplies.manage'),
                     onPress: () => onManageReplies("seller") },
                 ]
               : [
@@ -446,7 +463,7 @@ export function ChatComposer({
                         label: text,
                         onPress: () => onSelectReply(text) }))),
                   {
-                    label: "Manage replies",
+                    label: msg('suggestedReplies.manage'),
                     onPress: () => onManageReplies("buyer") },
                 ]
             : undefined

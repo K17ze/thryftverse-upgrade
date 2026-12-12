@@ -100,25 +100,6 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted },
-    sortMenu: {
-      marginHorizontal: Space.md,
-      marginBottom: Space.sm,
-      borderRadius: Radius.md,
-      overflow: 'hidden',
-      backgroundColor: colors.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border },
-    sortMenuItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: Space.smPlus,
-      paddingHorizontal: Space.md,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border },
-    sortMenuItemText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily },
     listScroll: {
       flex: 1 },
     listContent: {

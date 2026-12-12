@@ -23,6 +23,7 @@ import {
   PublishAsyncUnknownError,
 } from '../../../services/creatorPublicationsApi';
 import { CreatorDocumentConflictError } from '../../../services/creatorDocumentsApi';
+import { getAccountScope } from '../../../lib/accountScope';
 import {
   PublishFlowError,
   publishFailureCode,
@@ -239,6 +240,7 @@ describe('mapPublishErrorToState — reason plumbing onto the sheet FSM', () => 
       usedAsyncPublish: false,
       attemptId: 'attempt-1',
       schedAttemptId: '',
+      accountScope: getAccountScope(),
       setPublishState: (s) => states.push(s),
       serverDocMetaRef: { current: null },
       // Passthrough — the mapper's authored literals resolve to their
@@ -271,25 +273,35 @@ describe('mapPublishErrorToState — reason plumbing onto the sheet FSM', () => 
       .toMatchObject({ tag: 'scheduleUnknown', reason: 'network' });
   });
 
+  it('keeps rejected async polling unknown because enqueue may already have committed', () => {
+    expect(run(apiErr(403), { usedAsyncPublish: true }))
+      .toMatchObject({ tag: 'scheduleUnknown', reason: 'forbidden' });
+    expect(run(apiErr(409, 'DOCUMENT_HASH_CONFLICT'), { usedAsyncPublish: true }))
+      .toMatchObject({ tag: 'scheduleUnknown', reason: 'document_conflict' });
+  });
+
   it('treats a pre-send transport drop as a plain retriable error', () => {
     const state = run(new Error('Network request failed'), { publicationRequestStarted: false });
     expect(state).toMatchObject({ tag: 'error', reason: 'network', canRetry: true });
   });
 
   it('stamps typed reasons for server rejections', () => {
-    expect(run(apiErr(500))).toMatchObject({ tag: 'error', reason: 'server_error' });
-    expect(run(apiErr(429))).toMatchObject({ tag: 'error', reason: 'rate_limited' });
+    expect(run(apiErr(500))).toMatchObject({ tag: 'unknown', reason: 'server_error' });
+    expect(run(apiErr(429))).toMatchObject({ tag: 'unknown', reason: 'rate_limited' });
+    expect(run(apiErr(409, 'IDEMPOTENCY_CONFLICT'))).toMatchObject({ tag: 'unknown', reason: 'publication_rejected' });
     expect(run(apiErr(403))).toMatchObject({ tag: 'error', reason: 'forbidden' });
-    expect(run(new PublishFlowError('validation', 'bad doc')))
+    expect(run(new PublishFlowError('validation', 'bad doc'), { publicationRequestStarted: false }))
       .toMatchObject({ tag: 'error', reason: 'validation' });
-    expect(run(new Error('mystery'))).toMatchObject({ tag: 'error', reason: 'raw' });
+    expect(run(new Error('mystery'))).toMatchObject({ tag: 'unknown', reason: 'raw' });
   });
 
   it('returns to review on abort without recording a failure', () => {
     const controller = new AbortController();
     controller.abort();
-    expect(run(new Error('anything'), { abortController: controller }))
+    expect(run(new Error('anything'), { abortController: controller, publicationRequestStarted: false }))
       .toEqual({ tag: 'review' });
+    expect(run(new DOMException('aborted', 'AbortError'), { abortController: controller }))
+      .toMatchObject({ tag: 'unknown', reason: 'aborted' });
   });
 
   it('resolves authored fallbacks through the messageKey, never verbatim', () => {
@@ -297,13 +309,13 @@ describe('mapPublishErrorToState — reason plumbing onto the sheet FSM', () => 
     // proof the copy came from the catalog, not the error literal.
     expect(run(new PublishAsyncFailedError('s', null)))
       .toMatchObject({ tag: 'error', reason: 'publication_failed', message: 'publish.publicationFailedFallback' });
-    expect(run(new PublishFlowError('media_upload_paused', 'literal', { messageKey: 'publish.uploadPaused' })))
+    expect(run(new PublishFlowError('media_upload_paused', 'literal', { messageKey: 'publish.uploadPaused' }), { publicationRequestStarted: false }))
       .toMatchObject({ tag: 'error', reason: 'media_upload_paused', message: 'publish.uploadPaused' });
     // A thrown Error keeps its own words; only the non-Error fallback is
     // ours to word — it resolves through genericError.
-    expect(run(new Error('mystery')))
+    expect(run(new Error('mystery'), { publicationRequestStarted: false }))
       .toMatchObject({ tag: 'error', reason: 'raw', message: 'mystery' });
-    expect(run('a string thrown?'))
+    expect(run('a string thrown?', { publicationRequestStarted: false }))
       .toMatchObject({ tag: 'error', reason: 'raw', message: 'publish.genericError' });
   });
 

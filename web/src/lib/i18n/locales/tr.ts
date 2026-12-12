@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,22 @@ export const tr: DeepPartial<Messages> = {
     "on": "Açık",
     "off": "Kapalı",
     "none": "Yok",
+    "mediaUpload": {
+      "processing": "İşleniyor",
+      "uploadComplete": "Yükleme tamamlandı",
+      "photo": "fotoğraf"
+    },
+    "listingMedia": {
+      "coverTag": "Kapak"
+    },
     "accessibility": {
       "closePicker": "Seçiciyi kapat",
       "closePickerHint": "Seçici sayfasını kapat",
       "goBack": "Geri git",
       "backHint": "Önceki ekrana döner"
+    },
+    "filters": {
+      "removeSellerRating": "Satıcı puanı filtresini kaldır"
     }
   },
   "chrome": {
@@ -207,5 +219,75 @@ export const tr: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Çevrimdışısınız. Önbelleğe alınmış içerik gösteriliyor."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Ayrılmış"
+      },
+      "scheduled": {
+        "label": "Zamanlandı",
+        "explanation": "Bu ilan belirlediğiniz saatte yayına alınacak. O saate kadar alıcılara görünmez.",
+        "actionLabel": "Zamanlamayı iptal et",
+        "outcome": "Zamanlamadan çıkarıldı. Yayınlayana kadar taslak olarak kalır."
+      },
+      "risk_pending": {
+        "label": "İncelemede",
+        "explanation": "Bu ilan incelenene kadar bekletiliyor. Durumu şu anda değiştirilemiyor."
+      },
+      "active": {
+        "label": "Aktif"
+      },
+      "draft": {
+        "label": "Taslak"
+      },
+      "paused": {
+        "label": "Duraklatıldı"
+      },
+      "sold": {
+        "label": "Satıldı"
+      },
+      "deleted": {
+        "label": "Silindi"
+      },
+      "unknown": {
+        "label": "Bilinmiyor"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Yeniden yayınla",
+        "success": "İlan yeniden yayınlandı",
+        "notEligible": "Bu ilan yeniden yayınlanamaz",
+        "failed": "İlan yeniden yayınlanamadı"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Benzerleri keşfet",
+      "messageSeller": "Mesaj",
+      "buyNow": "Hemen satın al",
+      "makeOffer": "Teklif yap"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Ürünler",
+      "active": "Aktif",
+      "paused": "Duraklatıldı",
+      "sold": "Satıldı"
+    },
+    "tabs": {
+      "all": "Tümü",
+      "active": "Aktif",
+      "paused": "Duraklatıldı",
+      "sold": "Satıldı",
+      "draft": "Taslak"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "En yeni",
+      "mostLiked": "En çok beğenilen"
+    }
   }
 };

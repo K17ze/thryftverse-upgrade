@@ -1,5 +1,12 @@
 import type { StorefrontPolicies } from '../../services/storefrontApi';
 import type { Listing, ListingSeller, ListingShippingOptionsPayload } from '../../services/listingsApi';
+import { listingHoldOf, type ListingHoldSource } from '../../../../packages/domain/listingHold';
+import {
+  isOfferableListing,
+  isSoldListing,
+  resolveListingCapabilityReason,
+  type ListingCapabilityReason,
+} from '../../../../packages/domain/listingCapabilities';
 
 export interface SellerTrustSummary {
   id: string;
@@ -23,7 +30,7 @@ export interface SellerTrustSummary {
   isFollowing?: boolean;
   /** Holiday/away mode — when true, the seller's shop is paused:
    *  checkout and new offers are rejected server-side (409 SELLER_AWAY). */
-  holidayMode?: boolean;
+  holidayMode?: boolean | null;
   /** Optional away message set by the seller for buyers. */
   awayMessage?: string | null;
   /** Seller-declared return instant (ISO-8601). Present only while the
@@ -36,6 +43,20 @@ export interface SellerTrustSummary {
    * surface no purchase affordance on any of their listings.
    */
   reachState?: 'normal' | 'limited' | 'suspended' | null;
+}
+
+/** True only when the seller projection carries both commerce gates. Older
+ * feed payloads omit them; those remain unknown until the seller query resolves. */
+export function canTransactWithSeller(seller: SellerTrustSummary | null | undefined): boolean {
+  return hasKnownSellerTransactionState(seller)
+    && (seller!.reachState === 'normal' || seller!.reachState === 'limited')
+    && seller!.holidayMode === false;
+}
+
+export function hasKnownSellerTransactionState(seller: SellerTrustSummary | null | undefined): boolean {
+  return !!seller
+    && (seller.reachState === 'normal' || seller.reachState === 'limited' || seller.reachState === 'suspended')
+    && typeof seller.holidayMode === 'boolean';
 }
 
 export type VerificationTier = 'email' | 'id' | 'seller';
@@ -99,13 +120,20 @@ export const SELLER_BADGES: Record<SellerBadgeType, SellerBadgeInfo> = {
     type: 'topSeller',
     label: 'Top Seller',
     icon: 'ribbon',
-    description: '50+ completed sales with a 4.5+ rating',
+    // Matches the backend TOP_PERFORMER programme criteria
+    // (sellerPerformance.ts: topPerformerLifetimeOrders 100,
+    // topPerformerMaxShipTimeHours 24, topPerformerMaxCancellationRate 0.01).
+    // The old copy ("50+ completed sales with a 4.5+ rating") claimed a
+    // rating criterion the programme does not measure.
+    description: '100+ lifetime dispatches with top-tier dispatch speed',
   },
   fastShipper: {
     type: 'fastShipper',
     label: 'Fast Shipper',
     icon: 'flash-outline',
-    description: 'Dispatches within 1 day',
+    // Matches PROGRAM_CRITERIA.maxShipTimeHours = 48. The old copy
+    // ("Dispatches within 1 day") over-claimed against the real criterion.
+    description: 'Average dispatch within 2 days',
   },
   responsive: {
     type: 'responsive',
@@ -228,16 +256,21 @@ export interface ListingCapabilities {
   isOwner: boolean;
   isSold: boolean;
   isAvailable: boolean;
-  unavailableReason:
-    | 'sold'
-    | 'reserved'
-    | 'paused'
-    | 'draft'
-    | 'removed'
-    | 'missing_price'
-    | 'missing_seller'
-    | 'status_unknown'
-    | null;
+  /**
+   * Which of migration 305's provenances is holding a paused listing, whenever the row carries one —
+   * including `seller`, which is the pause that is not a hold. A surface needs the provenance to say
+   * the true thing about an unavailability: "reserved for another buyer's checkout" is true for one of
+   * them and false for the rest, and a surface that cannot see the difference attributes the pause to
+   * the wrong person.
+   */
+  holdSource?: ListingHoldSource | null;
+  /**
+   * Why this listing cannot be bought — `packages/domain/listingCapabilities.js`, the same answer the
+   * browser client and the API's own detail gate give. This surface adds no reason of its own and
+   * renames none: a reason added to `listings.status` arrives here through the shared resolver, and a
+   * surface that could name one state differently is a surface that will describe it differently.
+   */
+  unavailableReason: ListingCapabilityReason | null;
 }
 
 export interface ListingDetail {
@@ -266,6 +299,10 @@ export function buildSellerTrustSummary(
     completedSales: seller.completedSales ?? null,
     responseRate: seller.responseRate ?? null,
     memberSince: seller.memberSince ?? null,
+    reachState: seller.reachState ?? null,
+    holidayMode: seller.holidayMode ?? null,
+    holidayModeUntil: seller.holidayModeUntil ?? null,
+    awayMessage: seller.awayMessage ?? null,
     ...extras,
   };
 }
@@ -362,17 +399,15 @@ export function buildCapabilities(
   currentUserId?: string
 ): ListingCapabilities {
   const isOwner = !!currentUserId && listing.sellerId === currentUserId;
-  const status = listing.status ?? (listing.isSold ? 'sold' : undefined);
-  const isSold = status === 'sold';
-  let unavailableReason: ListingCapabilities['unavailableReason'] = null;
-  if (isSold) unavailableReason = 'sold';
-  else if (status === 'reserved') unavailableReason = 'reserved';
-  else if (status === 'paused') unavailableReason = 'paused';
-  else if (status === 'draft') unavailableReason = 'draft';
-  else if (status === 'deleted' || status === 'removed') unavailableReason = 'removed';
-  else if (status !== 'active') unavailableReason = 'status_unknown';
-  else if (listing.price === null) unavailableReason = 'missing_price';
-  else if (listing.sellerId === null) unavailableReason = 'missing_seller';
+  // The status claim and the reason a listing cannot be bought both come from the shared vocabulary,
+  // so this surface cannot disagree with the inventory row, the Manage surface, the browser client or
+  // the API's own detail gate about what a state means — or about who caused it.
+  const isSold = isSoldListing(listing);
+  const unavailableReason = resolveListingCapabilityReason(listing);
+  // The provenance stays a separate field. `on_hold` says someone other than the seller is holding
+  // this listing; only the provenance says which of them, and only that says whether the sentence is
+  // "reserved for another buyer's checkout" or simply "not on sale right now".
+  const hold = listingHoldOf(listing);
 
   const isAvailable = unavailableReason === null;
 
@@ -382,11 +417,10 @@ export function buildCapabilities(
   const commerceTier = detectCommerceTier(category, priceGbp);
 
   let canBuy = !isOwner && isAvailable;
-  // Seller opt-out (listings.accepts_offers, migration 378): `false` is a
-  // declared state — the offer path closes regardless of tier. undefined/
-  // null means the wire didn't project the flag (pre-migration rows default
-  // to accepting), so only an explicit false gates.
-  let canOffer = !isOwner && isAvailable && listing.acceptsOffers !== false;
+  // Seller opt-out (listings.accepts_offers, migration 378) read through the same gate the offer
+  // route enforces with 409 OFFERS_DISABLED: an explicit false closes the path whatever the tier,
+  // and a flag the wire never projected is not a decision the seller made.
+  let canOffer = !isOwner && isOfferableListing(listing);
   let canEnquire = false;
   let canRequestViewing = false;
 
@@ -424,6 +458,7 @@ export function buildCapabilities(
     isSold,
     isAvailable,
     unavailableReason,
+    holdSource: hold?.source ?? null,
   };
 }
 

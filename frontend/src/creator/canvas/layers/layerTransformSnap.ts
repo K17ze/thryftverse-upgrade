@@ -124,16 +124,24 @@ export function snapWithHysteresis(
   position: number,
   targets: readonly number[],
   capturedIndex: number,
-  enterPx = SMART_GUIDE_THRESHOLD_PX,
-  exitPx = SNAP_EXIT_PX,
+  enterPx?: number,
+  exitPx?: number,
 ): { position: number; capturedIndex: number } {
   'worklet';
+  // The defaults resolve here, not in the parameter list: the UI-thread
+  // worklet runtime evaluates parameter defaults before the closure
+  // destructuring runs, so an imported module constant there is an
+  // unresolvable global (ReferenceError). Body references see the
+  // destructured closure, so `??` against the shared constant is safe
+  // and keeps layerGeometry the single source.
+  const enter = enterPx ?? SMART_GUIDE_THRESHOLD_PX;
+  const exit = exitPx ?? SNAP_EXIT_PX;
   const held = targets[capturedIndex];
-  if (held !== undefined && Math.abs(position - held) <= exitPx) {
+  if (held !== undefined && Math.abs(position - held) <= exit) {
     return { position: held, capturedIndex };
   }
   let captured = -1;
-  let best = enterPx;
+  let best = enter;
   for (let i = 0; i < targets.length; i++) {
     const distance = Math.abs(position - targets[i]);
     if (distance < best) { captured = i; best = distance; }

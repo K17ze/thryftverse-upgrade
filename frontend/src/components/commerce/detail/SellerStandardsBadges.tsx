@@ -1,9 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space } from '../../../theme/designTokens';
+import { Control, Space } from '../../../theme/designTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { BottomSheet } from '../../BottomSheet';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
   SellerBadgeType,
   SellerBadgeInfo,
@@ -16,12 +18,21 @@ interface BadgeChipProps {
   size?: 'sm' | 'md';
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
+  /** Catalog label — the badge type's owned copy, not a hardcoded string. */
+  label: string;
+  onPress: () => void;
 }
 
-function BadgeChip({ badge, size = 'md', colors, styles }: BadgeChipProps) {
+function BadgeChip({ badge, size = 'md', colors, styles, label, onPress }: BadgeChipProps) {
   const isSm = size === 'sm';
   return (
-    <View style={styles.chip}>
+    <Pressable
+      style={styles.chip}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+    >
       <AppIcon
         name={badge.icon}
         variant="filled"
@@ -30,9 +41,9 @@ function BadgeChip({ badge, size = 'md', colors, styles }: BadgeChipProps) {
         decorative
       />
       <Text style={[styles.chipText, isSm && styles.chipTextSm]} numberOfLines={1}>
-        {badge.label}
+        {label}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -55,10 +66,24 @@ export function SellerStandardsBadges({
   limit }: SellerStandardsBadgesProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('listing');
+  const { t: tCommon } = useAppTranslation('common');
   const earnedBadges = React.useMemo(
     () => deriveSellerBadges(sellerTrust),
     [sellerTrust],
   );
+
+  // Tap-to-explain: a badge is a backend programme claim, and the claim's
+  // meaning (the criterion it stands for, plus the seller's live dispatch
+  // fact when the row exists) belongs one tap away — the same disclosure
+  // Depop's shipping-badge modal carries. Fail-closed stays fail-closed:
+  // no badge row, no chip, no sheet.
+  const [explainType, setExplainType] = React.useState<SellerBadgeType | null>(null);
+  const explainBadge = explainType ? SELLER_BADGES[explainType] : null;
+  const explainLabel = explainType ? t(`detail.sellerBadges.${explainType}`) : '';
+  const explainDescription = explainType
+    ? t(`detail.sellerBadges.${explainType}Description`)
+    : '';
 
   if (earnedBadges.length === 0) return null;
 
@@ -69,8 +94,47 @@ export function SellerStandardsBadges({
       {badgesToShow.map((type) => {
         const badge = SELLER_BADGES[type];
         if (!badge) return null;
-        return <BadgeChip key={type} badge={badge} size={size} colors={colors} styles={styles} />;
+        return (
+          <BadgeChip
+            key={type}
+            badge={badge}
+            size={size}
+            colors={colors}
+            styles={styles}
+            label={t(`detail.sellerBadges.${type}`)}
+            onPress={() => setExplainType(type)}
+          />
+        );
       })}
+      <BottomSheet
+        visible={explainBadge != null}
+        onDismiss={() => setExplainType(null)}
+        snapPoint={0.3}
+      >
+        <View style={styles.explainBody}>
+          <Text style={[styles.explainTitle, { color: colors.textPrimary }]}>
+            {explainLabel}
+          </Text>
+          <Text style={[styles.explainText, { color: colors.textSecondary }]}>
+            {explainDescription}
+          </Text>
+          {sellerTrust?.dispatchTimeLabel ? (
+            <Text style={[styles.explainFact, { color: colors.textPrimary }]}>
+              {sellerTrust.dispatchTimeLabel}
+            </Text>
+          ) : null}
+          <Pressable
+            style={styles.explainClose}
+            onPress={() => setExplainType(null)}
+            accessibilityRole="button"
+            accessibilityLabel={tCommon('buttons.close')}
+          >
+            <Text style={[styles.explainCloseText, { color: colors.textPrimary }]}>
+              {tCommon('buttons.close')}
+            </Text>
+          </Pressable>
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -97,5 +161,30 @@ function createStyles(colors: ThemeColors) {
     color: colors.brand,
     letterSpacing: TypographyV2.meta.letterSpacing },
   chipTextSm: {
-    fontSize: TypographyV2.meta.size } });
+    fontSize: TypographyV2.meta.size },
+  explainBody: {
+    paddingHorizontal: Space.lg,
+    paddingBottom: Space.lg,
+    gap: Space.sm },
+  explainTitle: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily },
+  explainText: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily },
+  /* The seller's live dispatch fact — the row that evidences the badge,
+     rendered in primary ink because it is data, not decoration. */
+  explainFact: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily },
+  explainClose: {
+    marginTop: Space.xs,
+    minHeight: Control.hit,
+    justifyContent: 'center' },
+  explainCloseText: {
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily } });
 }

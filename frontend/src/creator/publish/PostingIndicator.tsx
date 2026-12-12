@@ -15,7 +15,7 @@
 // Mount: feed surfaces pass the animated offset that tracks their
 // collapsing header (HomeScreen's headerHeightSV) so the row reads as
 // part of the header chrome, never floating mid-feed.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Reanimated, {
   useAnimatedStyle,
@@ -49,6 +49,7 @@ import {
   type PostingIndicatorModel,
 } from './postingIndicatorModel';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../../lib/accountScope';
 
 /** Row geometry — 36pt thumb matches the compact media grammar used by
  *  rail tiles and draft rows; the bar is the 3px slim track grammar. This
@@ -78,6 +79,7 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
+  const accountScope = useSyncExternalStore(subscribeAccountScope, getAccountScope, getAccountScope);
   const navigation = useNavigation<NavT>();
   // Home is nested HomeStack → BottomTabs → RootStack. CreatorStudio is a
   // root-stack modal — dispatch through the root navigator so the tap
@@ -89,8 +91,13 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   // Whole-store subscription: every upload job is publish-bound, and a
   // post dismissed mid-upload keeps reporting here.
   const { jobs, isOffline, retryJob, resumeJob } = useUploadManager();
-  const [pendingAttempts, setPendingAttempts] = useState<PublicationAttempt[]>([]);
-  const [recentAttempts, setRecentAttempts] = useState<PublicationAttempt[]>([]);
+  const [attemptSnapshot, setAttemptSnapshot] = useState<{
+    generation: number;
+    pending: PublicationAttempt[];
+    settled: PublicationAttempt[];
+  }>({ generation: -1, pending: [], settled: [] });
+  const pendingAttempts = attemptSnapshot.generation === accountScope.generation ? attemptSnapshot.pending : [];
+  const recentAttempts = attemptSnapshot.generation === accountScope.generation ? attemptSnapshot.settled : [];
   const [tick, setTick] = useState(0);
   const [draftThumbUri, setDraftThumbUri] = useState<string | null>(null);
   const dismissedFailuresRef = useRef<Set<string>>(new Set());
@@ -103,21 +110,20 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
     let cancelled = false;
     const reload = async () => {
       const [pending, settled] = await Promise.all([
-        getPendingAttempts(),
-        getSettledAttemptsSince(FAILED_SURFACE_MS),
+        getPendingAttempts(accountScope),
+        getSettledAttemptsSince(FAILED_SURFACE_MS, accountScope),
       ]);
-      if (cancelled) return;
-      setPendingAttempts(pending);
-      setRecentAttempts(settled);
+      if (cancelled || !isAccountScopeCurrent(accountScope)) return;
+      setAttemptSnapshot({ generation: accountScope.generation, pending, settled });
     };
     void reload();
-    void reconcilePublicationAttempts().then(reload).catch(() => {});
+    void reconcilePublicationAttempts(accountScope).then(reload).catch(() => {});
     const unsub = subscribePublicationAttempts(() => void reload());
     return () => {
       cancelled = true;
       unsub();
     };
-  }, []);
+  }, [accountScope]);
 
   const model = useMemo(
     () =>
@@ -142,10 +148,10 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
     const delay = Math.max(0, model.revalidateAt - Date.now());
     const timer = setTimeout(() => {
       setTick((v) => v + 1);
-      void reconcilePublicationAttempts().catch(() => {});
+      void reconcilePublicationAttempts(accountScope).catch(() => {});
     }, delay);
     return () => clearTimeout(timer);
-  }, [model.revalidateAt]);
+  }, [accountScope, model.revalidateAt]);
 
   // Draft-index thumbnail for thumbs the job itself can't render
   // (video bytes, attempt-only posts). The draft index stores the
@@ -253,13 +259,13 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
       case 'checkAndOpenDraft':
         // The honest "finish posting" verb: ask the server what landed
         // before the user republishes — a real check, never a blind retry.
-        void reconcilePublicationAttempts().catch(() => {});
+        void reconcilePublicationAttempts(accountScope).catch(() => {});
         openDraft(action.documentId, action.documentType);
         return;
       case 'none':
         return;
     }
-  }, [model.tap, haptic, retryJob, resumeJob, openDraft]);
+  }, [model.tap, haptic, retryJob, resumeJob, openDraft, accountScope]);
 
   const containerStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,

@@ -19,6 +19,7 @@
  */
 
 import { SHIPPING_FEE } from '@/lib/data/fixtures-commerce';
+import { resolveEtaWindow } from '../../../../packages/domain/orderCapabilities';
 
 /** Mirrors mobile ShippingQuoteItem (services/commerceApi.ts) minus the
  *  quote-hash/expiry fields only a server can issue. */
@@ -93,10 +94,13 @@ export function defaultParcelQuote(): CheckoutDeliveryQuote {
   return PARCEL_DELIVERY_QUOTES[0]!;
 }
 
-/** ETA copy — mirrors mobile toEtaLabelFromRange (utils/checkoutFlow). */
+/** ETA copy — the checkout wording ("working days"), over the shared window
+ *  rule in packages/domain/orderCapabilities. Mirrors the app's
+ *  toEtaLabelFromRange (utils/checkoutFlow), which uses the same rule. */
 export function etaLabelFor(minDays: number, maxDays: number): string {
-  if (minDays === maxDays) {
-    return `${minDays} working day${minDays === 1 ? '' : 's'}`;
-  }
-  return `${minDays}–${maxDays} working days`;
+  const window = resolveEtaWindow({ minDays, maxDays });
+  if (!window) return '';
+  return window.kind === 'range'
+    ? `${window.minDays}–${window.maxDays} working days`
+    : `${window.days} working day${window.days === 1 ? '' : 's'}`;
 }

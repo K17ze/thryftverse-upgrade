@@ -3,16 +3,32 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { useLocale } from '@/lib/i18n';
 import { timeAgo } from '@/lib/utils/format';
 import type { Listing } from '@/lib/contracts/domain';
 import type { ManagedListingRow } from '@/components/seller/listingManagementModel';
+import { canRelistListing, resolveListingOwnerActions } from '../../../../../packages/domain/listingStatus';
 
+/** The verbs this page asks the seller to confirm first — each one takes a live
+ *  listing off the shelf or removes it. */
 export type ListingPendingAction =
   | { kind: 'pause' }
   | { kind: 'resume' }
   | { kind: 'mark-sold' }
-  | { kind: 'relist' }
   | { kind: 'delete' };
+
+/** The verbs the API runs as its own commands, with no status transition to
+ *  confirm: `relist` creates a new listing, `unschedule` takes a queue out of the
+ *  schedule. The native inventory runs both directly (ManageListingScreen), and so
+ *  does this page. */
+export type ListingLifecycleCommand = { kind: 'relist' } | { kind: 'unschedule' };
+
+/**
+ * Statuses the relist command accepts, from the shared capability that is pinned
+ * against `RELISTABLE_STATUSES` in backend/api/src/routes/listingLifecycle.ts.
+ * Not derived from the status transition table, because relist is not a
+ * transition: it clones.
+ */
 
 interface ListingManageActionMenuProps {
   listing: Listing;
@@ -25,6 +41,7 @@ interface ListingManageActionMenuProps {
   onOpenPromote: () => void;
   onOpenPrice: () => void;
   onSelectAction: (action: ListingPendingAction) => void;
+  onRunCommand: (command: ListingLifecycleCommand) => void;
 }
 
 export function ListingManageActionMenu({
@@ -38,7 +55,15 @@ export function ListingManageActionMenu({
   onOpenPromote,
   onOpenPrice,
   onSelectAction,
+  onRunCommand,
 }: ListingManageActionMenuProps) {
+  const { t } = useLocale();
+  // Which verbs this listing's own state accepts, from the shared table the
+  // backend's transition rules are pinned against. A listing held for review is
+  // blocked in every direction by the API — `risk_pending: []` — including delete,
+  // so the shelf must not offer one and then report a failure.
+  const lifecycle = status ? resolveListingOwnerActions(status) : null;
+  const canRelist = status !== null && canRelistListing(status);
   return (
     <div>
       {/* Primary cluster — share / preview / edit as quiet icon row. */}
@@ -150,33 +175,34 @@ export function ListingManageActionMenu({
         </li>
       </ul>
 
-      {/* Lifecycle — destructive verbs separated, each confirmed. */}
+      {/* Lifecycle — destructive verbs separated, each confirmed; the two commands
+          the API runs directly run directly. */}
       <ul className="mt-5 divide-y divide-border-subtle border-y border-border-subtle">
-        {status === 'active' ? (
-          <>
-            <li>
-              <button
-                type="button"
-                onClick={() => onSelectAction({ kind: 'pause' })}
-                className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
-              >
-                <Icon name="pause" size={18} className="text-text-secondary" />
-                Pause listing
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => onSelectAction({ kind: 'mark-sold' })}
-                className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
-              >
-                <Icon name="check" size={18} className="text-text-secondary" />
-                Mark as sold
-              </button>
-            </li>
-          </>
+        {lifecycle?.canPause ? (
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelectAction({ kind: 'pause' })}
+              className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
+            >
+              <Icon name="pause" size={18} className="text-text-secondary" />
+              Pause listing
+            </button>
+          </li>
         ) : null}
-        {status === 'paused' ? (
+        {lifecycle?.canMarkSold ? (
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelectAction({ kind: 'mark-sold' })}
+              className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
+            >
+              <Icon name="check" size={18} className="text-text-secondary" />
+              Mark as sold
+            </button>
+          </li>
+        ) : null}
+        {lifecycle?.canResume ? (
           <li>
             <button
               type="button"
@@ -188,19 +214,33 @@ export function ListingManageActionMenu({
             </button>
           </li>
         ) : null}
-        {status === 'sold' ? (
+        {lifecycle?.canUnschedule ? (
+          // The only owner action a queued listing accepts. Named and explained by
+          // the same vocabulary that states the state, in the reader's language.
           <li>
             <button
               type="button"
-              onClick={() => onSelectAction({ kind: 'relist' })}
+              onClick={() => onRunCommand({ kind: 'unschedule' })}
               className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
             >
-              <Icon name="refresh" size={18} className="text-text-secondary" />
-              Relist
+              <Icon name="clock" size={18} className="text-text-secondary" />
+              {t('listing.status.scheduled.actionLabel')}
             </button>
           </li>
         ) : null}
-        {status !== 'sold' && status !== 'draft' ? (
+        {canRelist ? (
+          <li>
+            <button
+              type="button"
+              onClick={() => onRunCommand({ kind: 'relist' })}
+              className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
+            >
+              <Icon name="refresh" size={18} className="text-text-secondary" />
+              {t('listing.manage.relist.action')}
+            </button>
+          </li>
+        ) : null}
+        {lifecycle?.canDelete ? (
           <li>
             <button
               type="button"

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { createEmptyDocument, type CreatorDocument } from '../projectStore/composition';
-import { DraftDocumentChangedDuringSaveError, useAutosave } from './useAutosave';
+import { DraftAccountChangedDuringSaveError, DraftDocumentChangedDuringSaveError, useAutosave } from './useAutosave';
+import { setAccountScope } from '../../../lib/accountScope';
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(),
@@ -31,14 +32,14 @@ vi.mock('react-native', () => ({
   } },
 }));
 
-function mount(document: CreatorDocument) {
+function mount(document: CreatorDocument, isDraftSessionCurrent?: () => boolean, draftStorage?: Parameters<typeof useAutosave>[0]['draftStorage']) {
   const documentRef = { current: document };
   const lastSavedDocRef = { current: '' };
   const setIsDirty = vi.fn();
   const result = { current: null as ReturnType<typeof useAutosave> | null };
   function Harness() {
     result.current = useAutosave({ document: documentRef.current, documentRef,
-      isDirty: true, setIsDirty, lastSavedDocRef });
+      isDirty: true, setIsDirty, lastSavedDocRef, isDraftSessionCurrent, draftStorage });
     return null;
   }
   let renderer: TestRenderer.ReactTestRenderer;
@@ -51,6 +52,7 @@ function mount(document: CreatorDocument) {
 describe('creator persistence coordination', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    setAccountScope('owner-a');
     mocks.save.mockReset().mockResolvedValue(undefined);
     mocks.remove.mockReset();
     mocks.undoListener = null;
@@ -119,6 +121,88 @@ describe('creator persistence coordination', () => {
     expect(hook.lastSavedDocRef.current).not.toBe(JSON.stringify(next));
     // Avoid the normal unmount flush retrying this intentionally superseded test fixture.
     hook.lastSavedDocRef.current = JSON.stringify(next);
+    hook.unmount();
+  });
+
+  it('does not mark a save complete after the account changes away and back', async () => {
+    let bindingCurrent = true;
+    const hook = mount(createEmptyDocument('poster'), () => bindingCurrent);
+    let release!: () => void;
+    mocks.save.mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+    let pending!: Promise<void>;
+    await act(async () => { pending = hook.result.current!.saveDraft(); await Promise.resolve(); });
+    setAccountScope('owner-b');
+    bindingCurrent = false;
+    setAccountScope('owner-a');
+    await act(async () => {
+      release();
+      await expect(pending).rejects.toBeInstanceOf(DraftAccountChangedDuringSaveError);
+    });
+    expect(hook.setIsDirty).not.toHaveBeenCalledWith(false);
+    expect(hook.lastSavedDocRef.current).toBe('');
+    hook.unmount();
+  });
+
+  it('does not start a queued save after the editor account is invalidated', async () => {
+    let bindingCurrent = true;
+    const hook = mount(createEmptyDocument('poster'), () => bindingCurrent);
+    let release!: () => void;
+    mocks.save.mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+    let first!: Promise<void>;
+    let queued!: Promise<void>;
+    await act(async () => {
+      first = hook.result.current!.saveDraft();
+      await Promise.resolve();
+      queued = hook.result.current!.saveDraft();
+    });
+    setAccountScope('owner-b');
+    bindingCurrent = false;
+    await act(async () => {
+      release();
+      await expect(first).rejects.toBeInstanceOf(DraftAccountChangedDuringSaveError);
+      await expect(queued).rejects.toBeInstanceOf(DraftAccountChangedDuringSaveError);
+    });
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    hook.unmount();
+  });
+
+  it('explicitly saves a separate device recovery copy without marking the editor clean', async () => {
+    const document = createEmptyDocument('poster');
+    const hook = mount(document, () => false);
+    let release!: () => void;
+    mocks.save.mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    await act(async () => {
+      first = hook.result.current!.saveDeviceRecoveryCopy();
+      second = hook.result.current!.saveDeviceRecoveryCopy();
+    });
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(mocks.save.mock.calls[0][0].id).not.toBe(document.id);
+    await act(async () => { release(); await Promise.all([first, second]); });
+    expect(hook.setIsDirty).not.toHaveBeenCalledWith(false);
+    expect(hook.lastSavedDocRef.current).toBe('');
+    hook.unmount();
+  });
+
+  it('saves through the selected draft origin and subscribes to its undo notifications', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const subscribe = vi.fn().mockReturnValue(() => {});
+    const document = createEmptyDocument('look');
+    const hook = mount(document, () => true, { saveDraft: save, subscribeDraftRemovalUndo: subscribe } as never);
+    await act(async () => { await hook.result.current!.saveDraft(); });
+    expect(save).toHaveBeenCalledWith(document);
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(subscribe).toHaveBeenCalledWith(document.id, expect.any(Function));
+    hook.unmount();
+  });
+
+  it('does not fall back to the shared store when the editor scope is unavailable', async () => {
+    const hook = mount(createEmptyDocument('look'), () => true, null);
+    await act(async () => {
+      await expect(hook.result.current!.saveDraft()).rejects.toBeInstanceOf(DraftAccountChangedDuringSaveError);
+    });
+    expect(mocks.save).not.toHaveBeenCalled();
     hook.unmount();
   });
 

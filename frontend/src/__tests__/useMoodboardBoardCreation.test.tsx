@@ -42,6 +42,7 @@ const api = vi.hoisted(() => ({
   createMoodboard: vi.fn(),
   fetchMoodboardByCreationKey: vi.fn(),
   fetchMoodboardDetail: vi.fn(),
+  fetchPickerItems: vi.fn(),
 }));
 
 const storeState = vi.hoisted(() => ({
@@ -108,7 +109,7 @@ const THEME = {
 vi.mock('../services/moodboardApi', () => ({
   fetchMoodboardDetail: (...args: unknown[]) => api.fetchMoodboardDetail(...args),
   fetchMoodboardThemes: async () => [THEME],
-  fetchPickerItems: async () => [],
+  fetchPickerItems: (...args: unknown[]) => api.fetchPickerItems(...args),
   createMoodboard: (...args: unknown[]) => api.createMoodboard(...args),
   fetchMoodboardByCreationKey: (...args: unknown[]) => api.fetchMoodboardByCreationKey(...args),
   getThemeById: () => THEME,
@@ -149,6 +150,11 @@ function Probe() {
   return null;
 }
 
+function PublicBoardProbe() {
+  hook = useMoodboardBoard({ moodboardId: 'public-board' });
+  return null;
+}
+
 /** Mount a fresh editor session (no route board id) and let loadAll settle. */
 async function mountEditor() {
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -175,6 +181,8 @@ beforeEach(() => {
   api.createMoodboard.mockReset();
   api.fetchMoodboardByCreationKey.mockReset();
   api.fetchMoodboardDetail.mockReset();
+  api.fetchPickerItems.mockReset();
+  api.fetchPickerItems.mockResolvedValue([]);
   storeState.currentUser = { id: 'user-1', username: 'maker' };
 });
 
@@ -224,6 +232,58 @@ describe('dropped create response — orphan recovery', () => {
     // server-side dedupe slot.
     expect(sessionRecord()?.boardId).toBeNull();
     act(() => { renderer.unmount(); });
+  });
+});
+
+describe('public board access', () => {
+  it('loads a public visitor as read-only without fetching the editing picker or queuing writes', async () => {
+    storeState.currentUser = { id: 'visitor-2', username: 'visitor' };
+    api.fetchMoodboardDetail.mockResolvedValue({
+      ...makeBoard('public-board'),
+      creatorId: 'owner-1',
+      viewerRole: null,
+      isPublic: true,
+    });
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<PublicBoardProbe />);
+    });
+    await act(async () => {});
+
+    expect(hook.permissionsReady).toBe(true);
+    expect(hook.moodboard?.id).toBe('public-board');
+    expect(hook.isOwner).toBe(false);
+    expect(hook.canEdit).toBe(false);
+    expect(hook.canComment).toBe(false);
+    expect(hook.isMember).toBe(false);
+    expect(hook.pickerItems).toEqual([]);
+    expect(api.fetchPickerItems).not.toHaveBeenCalled();
+    await expect(hook.submitBoardOps([{
+      operationId: 'visitor-edit',
+      operation: 'item.transform',
+      payload: { itemId: 'item-1', positionX: 0.6, positionY: 0.5, rotation: 0, scale: 1 },
+    }])).resolves.toBe('forbidden');
+    act(() => renderer.unmount());
+  });
+
+  it('does not carry an owner role across an account switch while the next lookup is pending', async () => {
+    api.fetchMoodboardDetail.mockResolvedValue({ ...makeBoard('public-board'), isPublic: true });
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => { renderer = TestRenderer.create(<PublicBoardProbe />); });
+    await act(async () => {});
+    expect(hook.canEdit).toBe(true);
+
+    let resolveVisitor!: (board: Moodboard) => void;
+    api.fetchMoodboardDetail.mockReturnValueOnce(new Promise<Moodboard>((resolve) => { resolveVisitor = resolve; }));
+    storeState.currentUser = { id: 'visitor-2', username: 'visitor' };
+    await act(async () => { renderer.update(<PublicBoardProbe />); });
+    expect(hook.permissionsReady).toBe(false);
+    expect(hook.canEdit).toBe(false);
+    await act(async () => { resolveVisitor({ ...makeBoard('public-board'), creatorId: 'owner-1', viewerRole: null, isPublic: true }); });
+    expect(hook.permissionsReady).toBe(true);
+    expect(hook.canEdit).toBe(false);
+    act(() => renderer.unmount());
   });
 });
 

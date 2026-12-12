@@ -18,6 +18,7 @@ import {
   type OrderRole,
   type ReturnCaseAwaiting,
 } from './orderCapabilities';
+import { resolveDispatchDeadline } from '../../../../packages/domain/orderCapabilities';
 import { formatShortDate, formatTime } from '../../utils/dateFormat';
 import { resolveOrderHoldNotice } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../../utils/reservationNotice';
@@ -120,12 +121,14 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
     formatDate: formatShortDate,
   });
 
-  // Ship-by deadline urgency (seller view, paid status)
-  const shipByDaysLeft = order.shipByDate
-    ? Math.ceil((new Date(order.shipByDate).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
-    : null;
-  const shipByOverdue = shipByDaysLeft != null && shipByDaysLeft < 0;
-  const shipByUrgent = shipByDaysLeft != null && shipByDaysLeft >= 0 && shipByDaysLeft <= 1;
+  // Ship-by deadline urgency (seller view, paid status) — the shared rule, so
+  // this row, the chat strip and the fulfilment panel all read one order's
+  // deadline the same way. The local version measured a rolling 24-hour clock
+  // against `Date.now()` at whatever moment this row happened to render.
+  const shipByDeadline = resolveDispatchDeadline({ shipByDate: order.shipByDate });
+  const shipByDaysLeft = shipByDeadline?.daysLeft ?? null;
+  const shipByOverdue = shipByDeadline?.isOverdue ?? false;
+  const shipByUrgent = shipByDeadline?.isUrgent ?? false;
   const showDeadlineBadge = isNeedsAction && order.role === 'seller' && order.shipByDate;
 
   const contextVerb = order.role === 'buyer' ? t('list.contextBought') : t('list.contextSold');

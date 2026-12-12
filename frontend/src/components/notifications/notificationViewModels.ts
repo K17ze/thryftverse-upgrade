@@ -167,6 +167,10 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   price_drop: 'price',
   new_listing_from_followed_seller: 'new_item',
   saved_search_match: 'new_item',
+  // A relisted item the buyer asked about arrives as a new-item card — the
+  // clone listing with its media is the object; the interest history is the
+  // reason it is in this buyer's list, not a separate card grammar.
+  interest_relisted: 'new_item',
   live_started: 'new_item',
   dispatch_extension_proposed: 'order',
   dispatch_extension_responded: 'order',
@@ -584,7 +588,7 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'coown_buyout_expired',
     'coown_buyout_settled',
   ],
-  new_item: ['new_listing_from_followed_seller', 'saved_search_match', 'live_started'],
+  new_item: ['new_listing_from_followed_seller', 'saved_search_match', 'interest_relisted', 'live_started'],
   review: ['review_received', 'review_response_received', 'review_moderated'],
   price: ['price_drop'],
   auction: [

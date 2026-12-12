@@ -417,7 +417,6 @@ export function RefinedResults({
                 units={units}
                 columns={columns}
                 isLoading={isLoading}
-                uniformRatio={0.75}
                 showSeller
               />
             ) : pagedOutOfRange && pagination ? (

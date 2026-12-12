@@ -49,14 +49,24 @@ export function GalleriaCollectionRailSkeleton() {
   );
 }
 
-export function GalleriaFeaturedMasonrySkeleton() {
+/**
+ * Featured masonry skeleton.
+ *
+ * `metaRows` states which wall is loading. The Galleria wall's tiles name the
+ * collection an asset belongs to, so they carry a collection line; a single
+ * collection's own detail wall does not — its collection is already the page
+ * title. Asking for the wrong row count makes the loading block taller than the
+ * rows it stands in for, which is the geometry shift §14 asks skeletons to
+ * avoid. Defaults to the featured wall's three rows.
+ */
+export function GalleriaFeaturedMasonrySkeleton({ metaRows = 3 }: { metaRows?: 2 | 3 }) {
   const styles = useGalleriaStyles();
   const { width: SCREEN_W } = useWindowDimensions();
   const MASONRY_COL_WIDTH = getMasonryColumnWidth(SCREEN_W);
   const skeletonItems = Array.from({ length: 6 }).map((_, i) => ({
     id: `skel-${i}`,
     aspectRatio: SKELETON_ASPECT_RATIOS[i % SKELETON_ASPECT_RATIOS.length] }));
-  const columns = buildMasonryColumns(skeletonItems as GalleriaFeaturedAsset[], MASONRY_COL_WIDTH);
+  const columns = buildMasonryColumns(skeletonItems as GalleriaFeaturedAsset[], MASONRY_COL_WIDTH, metaRows);
 
   return (
     <View style={styles.masonryGrid}>
@@ -68,7 +78,9 @@ export function GalleriaFeaturedMasonrySkeleton() {
               <View key={item.id} style={styles.assetCard}>
                 <PremiumSkeletonTile width="100%" height={imgHeight} borderRadius={Radius.lg} />
                 <View style={styles.assetMeta}>
-                  <PremiumSkeletonTile width={60} height={10} borderRadius={Radius.sm} />
+                  {metaRows >= 3 ? (
+                    <PremiumSkeletonTile width={60} height={10} borderRadius={Radius.sm} />
+                  ) : null}
                   <PremiumSkeletonTile width="100%" height={14} borderRadius={Radius.sm} />
                   <PremiumSkeletonTile width={70} height={16} borderRadius={Radius.sm} />
                 </View>

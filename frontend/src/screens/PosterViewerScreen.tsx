@@ -30,19 +30,14 @@ import {
   deletePosterStory,
   archivePosterStory,
   fetchPosterTags,
-  recordPosterTagClick,
-  votePosterPoll,
-  votePosterQuiz,
-  answerPosterQuestion,
-  votePosterStyle } from '../services/postersApi';
+  recordPosterTagClick } from '../services/postersApi';
+import { usePosterStickerInteraction } from '../hooks/poster/usePosterStickerInteraction';
 import type {
   PosterStory,
   PosterFrame,
   PosterReactionType,
   PosterTag,
-  PosterSticker as ApiPosterSticker,
-  PollVoteResult,
-  QuizVoteResult } from '../services/postersApi';
+  PosterSticker as ApiPosterSticker } from '../services/postersApi';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -138,19 +133,37 @@ export default function PosterViewerScreen() {
   // Caption expand/collapse — 3-line clamp with "more" tap.
   const [captionExpanded, setCaptionExpanded] = React.useState(false);
 
-  // ── Sticker interaction state ────────────────────────────────────────
-  // Tracks the currently active interactive sticker (poll, quiz, question,
-  // style_vote) and cached vote/answer results so the user sees feedback
-  // after interacting. Tap sticker to interact.
-  const [activeInteractionSticker, setActiveInteractionSticker] = React.useState<ApiPosterSticker | null>(null);
-  // Ref mirror of activeInteractionSticker.id so vote/answer closures always
-  // read the current value instead of a stale render-time capture.
-  const activeStickerIdRef = React.useRef<string | null>(null);
-  const [pollResult, setPollResult] = React.useState<PollVoteResult | null>(null);
-  const [quizResult, setQuizResult] = React.useState<QuizVoteResult | null>(null);
-  const [questionAnswer, setQuestionAnswer] = React.useState('');
-  const [questionAnswerSent, setQuestionAnswerSent] = React.useState(false);
-  const [isStickerSubmitting, setIsStickerSubmitting] = React.useState(false);
+  /* The frame on screen, resolved once, before anything that depends on it. The
+     sticker owner needs it to clear an answer when playback moves on, and the
+     hardware-back layer below needs to know whether a sticker panel is open. */
+  const activeStory = stories[storyIndex];
+  const activeFrame: PosterFrame | undefined = activeStory?.frames[frameIndex];
+
+  // ── Sticker interaction ──────────────────────────────────────────────
+  // Polls, quizzes, questions and style votes, with their results and the
+  // reset that belongs to a frame change. Owned by `usePosterStickerInteraction`
+  // so the in-flight guard, the announcement and the haptic tier exist once.
+  const sticker = usePosterStickerInteraction({
+    frameId: activeFrame?.id,
+    haptic,
+    show,
+    t,
+  });
+  const {
+    activeInteractionSticker,
+    pollResult,
+    quizResult,
+    questionAnswer,
+    questionAnswerSent,
+    isStickerSubmitting,
+    setQuestionAnswer,
+    openSticker,
+    closeSticker,
+    votePoll,
+    voteQuiz,
+    voteStyle,
+    submitQuestion,
+  } = sticker;
   const [confirmSheet, setConfirmSheet] = React.useState<{
     visible: boolean;
     title: string;
@@ -183,15 +196,14 @@ export default function PosterViewerScreen() {
         return true;
       }
       if (activeInteractionSticker) {
-        activeStickerIdRef.current = null;
-        setActiveInteractionSticker(null);
+        closeSticker();
         return true;
       }
       navigation.goBack();
       return true;
     });
     return () => subscription.remove();
-  }, [navigation, haptic, moreMenuVisible, confirmSheet.visible, shareVisible, activeInteractionSticker]);
+  }, [navigation, haptic, moreMenuVisible, confirmSheet.visible, shareVisible, activeInteractionSticker, closeSticker]);
 
   React.useEffect(() => {
     let mounted = true;
@@ -237,8 +249,6 @@ export default function PosterViewerScreen() {
     setRecordedFrames(new Set());
   }, [storyId]);
 
-  const activeStory = stories[storyIndex];
-  const activeFrame: PosterFrame | undefined = activeStory?.frames[frameIndex];
   const isOwner = !!activeStory && !!currentUser && activeStory.creatorId === currentUser.id;
 
   // Video frames drive progression from real playback position; image/text
@@ -702,101 +712,9 @@ export default function PosterViewerScreen() {
   };
 
   // ── Sticker interaction handlers ─────────────────────────────────────
-  // These handle poll votes, quiz answers, question replies, and style
-  // votes. Each shows immediate visual feedback (results/confirmation)
-  // in the sticker interaction panel.
-
-  // Reset sticker interaction state when the frame or active sticker changes.
-  React.useEffect(() => {
-    setActiveInteractionSticker(null);
-    activeStickerIdRef.current = null;
-    setPollResult(null);
-    setQuizResult(null);
-    setQuestionAnswer('');
-    setQuestionAnswerSent(false);
-    setIsStickerSubmitting(false);
-  }, [activeFrame?.id]);
-
-  const handlePollVote = React.useCallback(async (stickerId: string, optionId: string) => {
-    if (isStickerSubmitting) return;
-    setIsStickerSubmitting(true);
-    haptic.selection();
-    try {
-      const result = await votePosterPoll(stickerId, optionId);
-      setPollResult(result);
-      AccessibilityInfo.announceForAccessibility(t('viewer.voteSubmitted'));
-    } catch {
-      haptic.error();
-      show(t('viewer.voteFailed'), 'error');
-    } finally {
-      setIsStickerSubmitting(false);
-    }
-  }, [isStickerSubmitting, haptic, show, t]);
-
-  const handleQuizVote = React.useCallback(async (stickerId: string, optionId: string) => {
-    if (isStickerSubmitting) return;
-    setIsStickerSubmitting(true);
-    haptic.selection();
-    try {
-      const result = await votePosterQuiz(stickerId, optionId);
-      setQuizResult(result);
-      AccessibilityInfo.announceForAccessibility(
-        result.isCorrect ? t('viewer.correctAnswer') : t('viewer.incorrectAnswer')
-      );
-    } catch {
-      haptic.error();
-      show(t('viewer.answerFailed'), 'error');
-    } finally {
-      setIsStickerSubmitting(false);
-    }
-  }, [isStickerSubmitting, haptic, show, t]);
-
-  const handleQuestionSubmit = React.useCallback(async (stickerId: string) => {
-    const trimmed = questionAnswer.trim();
-    if (!trimmed || isStickerSubmitting) return;
-    setIsStickerSubmitting(true);
-    haptic.light();
-    try {
-      await answerPosterQuestion(stickerId, trimmed);
-      setQuestionAnswerSent(true);
-      haptic.success();
-      AccessibilityInfo.announceForAccessibility(t('viewer.answerSubmitted'));
-    } catch {
-      haptic.error();
-      show(t('viewer.answerFailed'), 'error');
-    } finally {
-      setIsStickerSubmitting(false);
-    }
-  }, [questionAnswer, isStickerSubmitting, haptic, show, t]);
-
-  const handleStyleVote = React.useCallback(async (stickerId: string, optionId: string) => {
-    if (isStickerSubmitting) return;
-    setIsStickerSubmitting(true);
-    haptic.selection();
-    try {
-      // The API returns real aggregate results — render them instead of a
-      // stub so the option fill bars show honest percentages.
-      const result = await votePosterStyle(stickerId, optionId);
-      setPollResult(result);
-      AccessibilityInfo.announceForAccessibility(t('viewer.voteSubmitted'));
-      show(t('viewer.voteSubmitted'), 'success');
-    } catch {
-      haptic.error();
-      show(t('viewer.voteFailed'), 'error');
-    } finally {
-      setIsStickerSubmitting(false);
-    }
-  }, [isStickerSubmitting, haptic, show, t]);
-
-  const handleStickerTap = React.useCallback((sticker: ApiPosterSticker) => {
-    haptic.light();
-    activeStickerIdRef.current = sticker.id;
-    setActiveInteractionSticker(sticker);
-    setPollResult(null);
-    setQuizResult(null);
-    setQuestionAnswer('');
-    setQuestionAnswerSent(false);
-  }, [haptic]);
+  // Poll votes, quiz answers, question replies and style votes live in
+  // `usePosterStickerInteraction`, which owns the in-flight guard, the result
+  // state and the reset that belongs to a frame change.
 
   const handleShare = () => {
     haptic.light();
@@ -1411,7 +1329,7 @@ export default function PosterViewerScreen() {
                       accessibilityHint={
                         sticker.type === 'question' ? t('viewer.answerHint') : t('viewer.voteHint')
                       }
-                      onPress={() => handleStickerTap(sticker)}
+                      onPress={() => openSticker(sticker)}
                     />
                   );
                 })}
@@ -1535,26 +1453,11 @@ export default function PosterViewerScreen() {
             questionAnswerSent={questionAnswerSent}
             isSubmitting={isStickerSubmitting}
             onQuestionAnswerChange={setQuestionAnswer}
-            onPollVote={(optionId) => {
-              const id = activeStickerIdRef.current;
-              if (id) handlePollVote(id, optionId);
-            }}
-            onQuizVote={(optionId) => {
-              const id = activeStickerIdRef.current;
-              if (id) handleQuizVote(id, optionId);
-            }}
-            onQuestionSubmit={() => {
-              const id = activeStickerIdRef.current;
-              if (id) handleQuestionSubmit(id);
-            }}
-            onStyleVote={(optionId) => {
-              const id = activeStickerIdRef.current;
-              if (id) handleStyleVote(id, optionId);
-            }}
-            onDismiss={() => {
-              activeStickerIdRef.current = null;
-              setActiveInteractionSticker(null);
-            }}
+            onPollVote={(optionId) => votePoll(optionId)}
+            onQuizVote={(optionId) => voteQuiz(optionId)}
+            onQuestionSubmit={() => submitQuestion()}
+            onStyleVote={(optionId) => voteStyle(optionId)}
+            onDismiss={closeSticker}
             colors={colors}
           />
         )}

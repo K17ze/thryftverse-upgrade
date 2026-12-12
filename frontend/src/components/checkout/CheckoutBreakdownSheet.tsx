@@ -28,6 +28,10 @@ interface Props {
   /** Item verification add-on price label (e.g. "Free") — when set, the
    *  verification row renders after the protection-fee row. */
   verificationLabel?: string;
+  /** Server-priced bundle saving, shown only when the persisted gross/net
+   *  order amounts reconcile. */
+  bundleSavingLabel?: string;
+  bundleSavingPct?: number;
   /** Formatted wallet credit — when set, the applied row renders as a
    *  negative deduction directly above the total. */
   walletAppliedLabel?: string;
@@ -58,6 +62,8 @@ export function CheckoutBreakdownSheet({
   deliveryLabel,
   vatIncludedLabel,
   verificationLabel,
+  bundleSavingLabel,
+  bundleSavingPct,
   walletAppliedLabel,
   totalLabel,
   returnsDisclosure,
@@ -102,6 +108,12 @@ export function CheckoutBreakdownSheet({
         <PriceRow label={t('checkout.breakdown.buyerProtectionFee')} value={protectionLabel} />
         {verificationLabel ? (
           <PriceRow label={t('checkout.verification.label')} value={verificationLabel} />
+        ) : null}
+        {bundleSavingLabel && typeof bundleSavingPct === 'number' && bundleSavingPct > 0 ? (
+          <PriceRow
+            label={t('bag.bundleSaving', { pct: bundleSavingPct })}
+            value={`−${bundleSavingLabel}`}
+          />
         ) : null}
         {showProtectionNote ? (
           <View style={styles.protectionIncludedRow}>

@@ -518,12 +518,12 @@ export async function createSupportTicket(input: {
   topicLabel: string;
   details: string;
   evidenceMediaUrls?: string[];
-}): Promise<SupportTicket> {
+}, idempotencyKey?: string): Promise<SupportTicket> {
   const payload = await fetchJson<{ ok: boolean; ticket?: ApiSupportTicket }>(
     '/support/tickets',
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }) },
       body: JSON.stringify({
         orderId: input.orderId,
         topicId: input.topicId,
@@ -535,7 +535,7 @@ export async function createSupportTicket(input: {
       }),
     },
   );
-  if (!payload.ok || !payload.ticket) throw new Error('Support request was not created');
+  if (!payload.ok || !payload.ticket?.id) throw new Error('The support request could not be confirmed.');
   return mapTicketRow(payload.ticket);
 }
 

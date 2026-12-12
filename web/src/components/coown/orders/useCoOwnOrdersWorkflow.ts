@@ -66,9 +66,13 @@ export function useCoOwnOrdersWorkflow() {
   }, [highlight, ordersQ.data, historyQ.data]);
 
   const onCancel = async (id: string) => {
-    const ok = await cancelOrder(id);
-    if (!ok) show('Could not cancel the order — try again.', 'error');
-    else show('Order cancelled', 'success');
+    try {
+      const ok = await cancelOrder(id);
+      if (!ok) show('Could not cancel the order — try again.', 'error');
+      else show('Order cancelled', 'success');
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Cancellation could not be confirmed.', 'info');
+    }
   };
 
   return {

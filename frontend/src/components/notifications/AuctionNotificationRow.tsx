@@ -10,7 +10,9 @@ import {
   NotificationThumbnail,
   NotificationStatusIcon,
   type NotificationInlineAction } from './NotificationRowBase';
+import { removeRepeatedHeadline } from './notificationCopy';
 import {
+  Control,
   Space,
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -29,8 +31,11 @@ import {
 //   outcomes     auction_won (+ second-chance variant) · auction_sold
 //   no sale      auction_reserve_not_met · auction_cancelled
 //   settlement   auction_sold_awaiting_payment · auction_payment_expired
-// Layout: status glyph → current bid / status → quiet text action (action-
-// required events) or an item thumbnail (when a real image exists).
+// Layout (media-first, 2026-12-07 pass): the lot's photo leads the row when
+// the payload carries one; the lifecycle glyph is the fallback only for
+// entity-less events. Title → detail → bid amount → time read as one object;
+// the quiet verb for action-required events sits in the row's trailing slot,
+// never on a detached line below.
 // ---------------------------------------------------------------------------
 
 export interface AuctionNotificationRowProps {
@@ -217,40 +222,45 @@ export function AuctionNotificationRow({
   // Deduplicate title vs body: Avoid repeating "Auction won" in both lines.
   const titleText = event.title || visual.urgencyLabel;
   const rawBody = event.body?.trim();
-  const description = rawBody && rawBody !== titleText
-    ? rawBody
-    : objectLabel && objectLabel !== t('rows.auction.theAuction')
-      ? objectLabel
-      : event.objectRef?.label ?? t('rows.auction.update');
+  const bodyWithoutHeadline = rawBody
+    ? removeRepeatedHeadline(rawBody, titleText) ?? removeRepeatedHeadline(rawBody, visual.urgencyLabel)
+    : null;
+  const description = bodyWithoutHeadline ?? (
+    rawBody && rawBody !== titleText && rawBody !== visual.urgencyLabel
+      ? rawBody
+      : objectLabel && objectLabel !== t('rows.auction.theAuction')
+        ? objectLabel
+        : event.objectRef?.label ?? t('rows.auction.update')
+  );
 
-  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.requiresAction ? t('a11y.actionRequired') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${titleText} on ${objectLabel}${bidAmount ? `. ${bidPrefix} ${bidAmount}` : ''}. ${time}${event.requiresAction ? `. ${t('a11y.button', { label: visual.actionLabel })}` : ''}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.requiresAction ? t('a11y.actionRequired') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${titleText}. ${description}${bidAmount ? `. ${bidPrefix} ${bidAmount}` : ''}. ${time}${event.requiresAction ? `. ${t('a11y.button', { label: visual.actionLabel })}` : ''}`;
 
-  const leading = (
+  // Media-first: the lot's photo is the row's leading visual whenever the
+  // payload carries one (objectRef.imageUrl ?? imageUrl — the wire contract
+  // fields), because a feed of repeated identical glyphs reads as a debug
+  // feed, not a product. The lifecycle glyph leads only when there is no
+  // media, keeping the accentKey state contract and the house-glyph allow-list.
+  const leading = objectImage ? (
+    <NotificationThumbnail
+      uri={objectImage}
+      colors={colors}
+      size={Control.row}
+    />
+  ) : (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
     />
   );
 
-  // The row action is the base's quiet text affordance, not a pill:
-  // AGENTS.md names "pills around every control" an anti-pattern, the base's
-  // own action-required rows ("Respond", "Dispatch now") already use the
-  // quiet affordance, and the reference feeds run text actions — Depop's
-  // fragment_notification Compose feed and Vinted's bell rows carry no
-  // in-list buttons (EBAY-018/DEP-025/VNT-055, 2026-11-04 pass). Keeping
-  // every action-required row on one affordance is also what stopped pills
-  // competing with the row's own title for attention.
-  // A thumbnail renders only when there is a real image — the old
-  // fallback-glyph tile duplicated the leading icon and read as noise.
-  // 40pt is the DEP-025 secondary-tile rung every row type shares.
-  const trailing = objectImage ? (
-    <NotificationThumbnail
-      uri={objectImage}
-      colors={colors}
-      size={40}
-    />
-  ) : undefined;
-
+  // The row action is the base's quiet text affordance in the trailing slot,
+  // not a pill and not a detached line under the body: AGENTS.md names
+  // "pills around every control" an anti-pattern, the reference feeds run
+  // text actions (Depop's fragment_notification Compose feed and Vinted's
+  // bell rows carry no in-list buttons — EBAY-018/DEP-025/VNT-055), and the
+  // 2026-12-07 device review flagged the stacked action line as the row's
+  // "bot looking" defect. One affordance for every action-required row is
+  // also what stopped pills competing with the row's own title.
   return (
     <NotificationRowBase
       event={event}
@@ -264,7 +274,6 @@ export function AuctionNotificationRow({
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       leading={leading}
-      trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
       <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>

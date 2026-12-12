@@ -7,8 +7,10 @@
 import { useCallback, type MutableRefObject } from 'react';
 import { withSpring, type SharedValue } from 'react-native-reanimated';
 import { schedulePublication } from '../../services/creatorPublicationsApi';
+import type { PublishCommand } from '../../services/creatorPublicationsApi';
 import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
 import {
+  PublicationAttemptPendingError,
   savePublicationAttempt,
   updatePublicationAttemptState,
 } from './publicationAttemptStore';
@@ -20,8 +22,9 @@ import {
   buildPublishCommand,
   generatePublicationAttemptId,
   type PublishState } from './publishWorkflowShared';
-import { publishFailureCode, toPublishFlowError } from './publishErrors';
+import { isDefinitivePublishRejection, publishFailureCode, toPublishFlowError } from './publishErrors';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { getAccountScope, isAccountScopeCurrent } from '../../lib/accountScope';
 
 export interface ScheduleRetryParams {
   document: CreatorDocument;
@@ -32,9 +35,11 @@ export interface ScheduleRetryParams {
   progressWidth: SharedValue<number>;
   setPublishState: (state: PublishState) => void;
   setScheduleAttemptId: (id: string) => void;
-  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
+  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']> | ((current: CreatorDocument['metadata']) => Partial<CreatorDocument['metadata']> | null)) => void;
   /** The theme the author is composing in; the published frame's sticker chrome follows it. */
   chromeTheme: 'dark' | 'light';
+  currentUserId: string | null;
+  isCurrentEditor: () => boolean;
 }
 
 export function useScheduleRetry({
@@ -47,12 +52,17 @@ export function useScheduleRetry({
   setPublishState,
   setScheduleAttemptId,
   updateMetadataLive,
-  chromeTheme }: ScheduleRetryParams) {
+  chromeTheme,
+  currentUserId,
+  isCurrentEditor }: ScheduleRetryParams) {
   const { t } = useAppTranslation('creator');
 
   // Retry scheduling after a failure. With the new server-owned schedule,
   // this re-creates the schedule row (the old row was cancelled on retry).
   const handleRetrySchedule = useCallback(async () => {
+    const scope = getAccountScope();
+    const isCurrent = () => isCurrentEditor() && isAccountScopeCurrent(scope) && scope.ownerId === currentUserId && !!currentUserId;
+    if (!isCurrent()) return;
     if (!document.metadata.scheduledFor) return;
     const serverMeta = serverDocMetaRef.current;
     if (!serverMeta) {
@@ -69,7 +79,9 @@ export function useScheduleRetry({
       // Build the same publish command via the shared pure builder so
       // the schedule retry's media contract is identical to the initial
       // schedule and publish-now paths.
-      const retryCommand = buildPublishCommand(document, serverMeta, chromeTheme);
+      const retryCommand = JSON.parse(JSON.stringify(
+        buildPublishCommand(document, serverMeta, chromeTheme),
+      )) as PublishCommand;
 
       // Persist the schedule attempt before sending so unknown-outcome
       // recovery can resolve it.
@@ -84,36 +96,61 @@ export function useScheduleRetry({
         targetId: null,
         failureCode: null,
         commandType: 'schedule',
+        replayRequest: {
+          kind: 'schedule',
+          dueAt: document.metadata.scheduledFor,
+          timezone: 'UTC',
+          immediate: false,
+          publishCommand: retryCommand,
+        },
         // Genuine scheduled post — feeds label the committed outcome
         // "Scheduled", never "Published".
         scheduledFor: document.metadata.scheduledFor ?? null,
-      });
+      }, scope);
+      if (!isCurrent()) return;
 
       scheduleRequestStarted = true;
-      await schedulePublication(document.id, {
+      const receipt = await schedulePublication(document.id, {
         dueAt: document.metadata.scheduledFor,
         publishCommand: retryCommand,
         idempotencyKey: schedAttemptId });
+      if (!isCurrent()) return;
+      if (!receipt.ok || receipt.documentId !== document.id || !receipt.scheduleId || !receipt.dueAt) {
+        setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail: t('publish.retryUnconfirmed') });
+        return;
+      }
 
       // Update the persisted schedule attempt to committed.
       await updatePublicationAttemptState(schedAttemptId, {
         state: 'committed',
         lastCheckedAt: new Date().toISOString(),
-      });
+      }, scope);
+      if (!isCurrent()) return;
 
       progressWidth.value = reduceMotion ? 1 : withSpring(1, spring.success);
       setPublishState({ tag: 'scheduled', dueAt: document.metadata.scheduledFor });
       CreatorAnalytics.publishSuccess(document.type, `scheduled:${document.id}`);
       // Schedule intent is server-owned now — clear it so a later publish
       // doesn't silently re-schedule.
-      updateMetadataLive({ scheduledFor: undefined });
+      updateMetadataLive((current) => current.scheduledFor === document.metadata.scheduledFor ? { scheduledFor: undefined } : null);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
+      if (err instanceof PublicationAttemptPendingError) {
+        const pending = err.attempt;
+        if (pending.commandType === 'schedule') {
+          setScheduleAttemptId(pending.attemptId);
+          setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail: t('publish.previousAttemptPending') });
+        } else {
+          setPublishState({ tag: 'unknown', reason: 'publication_pending', detail: t('publish.previousAttemptPending') });
+        }
+        return;
+      }
       const flow = toPublishFlowError(err);
       // Authored fallbacks carry a key; server/transport words pass through.
       const msg = flow.messageKey ? t(flow.messageKey) : flow.message;
-      const isUnknown = scheduleRequestStarted && flow.reason === 'network';
+      const isUnknown = scheduleRequestStarted && !isDefinitivePublishRejection(err);
       if (isUnknown) {
-        setPublishState({ tag: 'scheduleUnknown', reason: flow.reason, detail: msg });
+        setPublishState({ tag: 'scheduleUnknown', reason: flow.reason, detail: flow.reason === 'network' ? msg : t('publish.retryUnconfirmed') });
         CreatorAnalytics.scheduleUnknown(document.type);
       } else {
         setPublishState({ tag: 'scheduleFailed', reason: flow.reason, error: msg });
@@ -121,11 +158,11 @@ export function useScheduleRetry({
           state: 'failed',
           failureCode: publishFailureCode(flow),
           lastCheckedAt: new Date().toISOString(),
-        });
+        }, scope);
       }
       CreatorAnalytics.publishError(document.type, `Schedule retry failed: ${flow.reason}`);
     }
-  }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId, chromeTheme, t]);
+  }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId, chromeTheme, currentUserId, isCurrentEditor, t]);
 
   return { handleRetrySchedule };
 }

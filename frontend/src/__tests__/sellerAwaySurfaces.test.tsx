@@ -143,11 +143,13 @@ const dockProps = {
   onMakeOffer: () => {},
   onEnquire: () => {},
   onRequestViewing: () => {},
+  onRetrySellerEligibility: () => {},
 };
 
 const awaySeller: SellerTrustSummary = {
   id: 'seller_1',
   username: 'away_seller',
+  reachState: 'normal',
   holidayMode: true,
   holidayModeUntil: '2026-03-10T00:00:00.000Z',
   awayMessage: null,
@@ -199,6 +201,7 @@ describe('seller-away surfaces (react-test-renderer)', () => {
     const activeSeller: SellerTrustSummary = {
       id: 'seller_1',
       username: 'active_seller',
+      reachState: 'normal',
       holidayMode: false,
       holidayModeUntil: null,
     };
@@ -206,6 +209,29 @@ describe('seller-away surfaces (react-test-renderer)', () => {
       <CommerceActionDock {...dockProps} seller={activeSeller} />
     );
     expect(hasText(renderer, 'Seller away')).toBe(false);
+    expect(hasText(renderer, 'Buy now')).toBe(true);
+  });
+
+  it('fails closed with a retry when seller transaction gates are missing', () => {
+    const renderer = renderTree(
+      <CommerceActionDock {...dockProps} seller={null} onRetrySellerEligibility={() => {}} />
+    );
+    expect(hasText(renderer, 'Status unavailable')).toBe(true);
+    expect(hasText(renderer, 'Retry')).toBe(true);
+    expect(hasText(renderer, 'Buy now')).toBe(false);
+    expect(hasText(renderer, 'Make offer')).toBe(false);
+  });
+
+  it('keeps the suspended state reachable and removes purchase actions', () => {
+    const renderer = renderTree(
+      <CommerceActionDock
+        {...dockProps}
+        seller={{ id: 'seller_1', username: 'restricted', reachState: 'suspended', holidayMode: false }}
+        onRetrySellerEligibility={() => {}}
+      />
+    );
+    expect(hasText(renderer, "This seller's account is currently restricted")).toBe(true);
+    expect(hasText(renderer, 'Buy now')).toBe(false);
   });
 
   // ── CommerceTrustDossier — the first-viewport trust facts carry the away

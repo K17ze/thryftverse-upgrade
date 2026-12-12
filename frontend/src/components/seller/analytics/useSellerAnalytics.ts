@@ -23,6 +23,13 @@ import { haptics } from '../../../utils/haptics';
 import { track } from '../../../analytics';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import { useA11yAudit } from '../../../hooks/useA11yAudit';
+import { namespaceT } from '../../../i18n/i18n';
+
+/**
+ * The longest custom range the analytics window will compute. The picker's minimum date and the
+ * validation message both read this value so they can never disagree about what a legal range is.
+ */
+export const MAX_RANGE_DAYS = 365;
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type SellerAnalyticsRoute = RouteProp<RootStackParamList, 'SellerAnalytics'>;
@@ -41,22 +48,23 @@ function periodKey(period: Period): string {
  * Returns null when valid, or an error message describing the problem.
  */
 export function validateCustomRange(startDate: string, endDate: string): string | null {
+  const t = namespaceT('analytics');
   const start = new Date(startDate + 'T00:00:00.000Z');
   const end = new Date(endDate + 'T00:00:00.000Z');
   if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-    return 'Enter valid dates';
+    return t('seller.range.invalidDates');
   }
   const today = new Date();
   today.setUTCHours(23, 59, 59, 999);
   if (start > today || end > today) {
-    return 'Dates cannot be in the future';
+    return t('seller.range.futureDates');
   }
   const diffDays = (end.getTime() - start.getTime()) / 86400000;
   if (diffDays < 0) {
-    return 'Start must be before end';
+    return t('seller.range.startAfterEnd');
   }
-  if (diffDays > 365) {
-    return 'Range cannot exceed 365 days';
+  if (diffDays > MAX_RANGE_DAYS) {
+    return t('seller.range.tooLong', { maxDays: MAX_RANGE_DAYS });
   }
   return null;
 }

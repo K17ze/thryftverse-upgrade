@@ -22,6 +22,8 @@ import {
   transactionErrorText,
   type TransactionError } from '../../utils/transactionSheetLogic';
 import { parseApiError } from '../../lib/apiClient';
+import { useUnknownOutcomeReconciliation } from '../../hooks/useUnknownOutcomeReconciliation';
+import { lookupAuctionBuyNowByIdempotencyKey } from '../../services/marketApi';
 import { FlagshipState } from '../flagship/FlagshipState';
 import { createStableId } from '../../utils/createStableId';
 import { toIze, formatAuctionIze, type FxRates } from '../../utils/currency';
@@ -50,9 +52,17 @@ interface BuyNowSheetProps {
   formatFromFiat: ReturnType<typeof import('../../hooks/useFormattedPrice').useFormattedPrice>['formatFromFiat'];
   onSubmitBuyNow: (gbpAmount: number, idempotencyKey: string) => Promise<BuyNowResult>;
   onRefreshDetail: () => Promise<AuctionDetailResponse | null>;
+  /**
+   * Routes the winner to the order the buy-now provisioned. The response
+   * contract carries `orderId`; without this the success stage dead-ends
+   * at "Done" and the buyer never reaches the awaiting-payment step —
+   * the highest-stakes conversion moment in the auction flow. Optional:
+   * callers without a navigation route keep the previous Done-only stage.
+   */
+  onViewOrder?: (orderId: string) => void;
 }
 
-type BuyNowStage = 'review' | 'submitting' | 'success' | 'error';
+type BuyNowStage = 'review' | 'submitting' | 'unknown_outcome' | 'success' | 'error';
 
 export function BuyNowSheet({
   visible,
@@ -62,7 +72,8 @@ export function BuyNowSheet({
   fxRates,
   formatFromFiat,
   onSubmitBuyNow,
-  onRefreshDetail }: BuyNowSheetProps) {
+  onRefreshDetail,
+  onViewOrder }: BuyNowSheetProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -73,6 +84,18 @@ export function BuyNowSheet({
   const [sheetOpenedAtMs, setSheetOpenedAtMs] = React.useState(0);
   const [authoritativePrice, setAuthoritativePrice] = React.useState<number | null>(null);
   const idempotencyKeyRef = React.useRef<string | null>(null);
+  /** The order the winning buy-now provisioned — set from the response
+   *  (or the reconciliation lookup) so the success stage can route the
+   *  winner to it. Null when the contract omitted it; the stage then
+   *  falls back to the Done-only close. */
+  const [successOrderId, setSuccessOrderId] = React.useState<string | null>(null);
+  const isMountedRef = React.useRef(true);
+  const { reconcile } = useUnknownOutcomeReconciliation();
+
+  React.useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
 
   React.useEffect(() => {
     if (visible) {
@@ -83,6 +106,7 @@ export function BuyNowSheet({
       setSheetOpenedAtMs(Date.now());
       setAuthoritativePrice(auction.buyNowPriceGbp);
       idempotencyKeyRef.current = null;
+      setSuccessOrderId(null);
     }
   }, [visible, auction.buyNowPriceGbp]);
 
@@ -186,6 +210,7 @@ export function BuyNowSheet({
         throw new Error(t('buyNowSheet.errors.confirmUnconfirmed'));
       }
       setStage('success');
+      if (result.orderId) setSuccessOrderId(result.orderId);
       // Purchase-complete compound haptic — confirmed Buy Now win.
       HapticPatterns.purchaseComplete();
     } catch (err) {
@@ -205,8 +230,42 @@ export function BuyNowSheet({
       haptics.error();
 
       if (txError.isAmbiguous) {
-        // Ambiguous failure — preserve the same idempotency key for replay
-        setStage('error');
+        // The server may have bought the lot for this buyer. Ask it, with the
+        // same key, instead of telling the buyer to check a result the sheet had
+        // no way to check. The key is not spent by a reconciliation — a lookup is
+        // a read, and a manual retry after an unresolved one must still replay
+        // rather than create a second purchase.
+        setStage('unknown_outcome');
+        const key = idempotencyKeyRef.current;
+        if (!key) {
+          setStage('error');
+          return;
+        }
+        await reconcile({
+          lookup: () => lookupAuctionBuyNowByIdempotencyKey(key),
+          onAcknowledged: (value) => {
+            // The purchase committed. Show exactly what a delivered 201 would
+            // have shown — same stage, same haptic, same detail refresh.
+            setStage('success');
+            if (value && typeof value.orderId === 'string' && value.orderId) {
+              setSuccessOrderId(value.orderId);
+            }
+            HapticPatterns.purchaseComplete();
+            void onRefreshDetail();
+          },
+          onSafeToRetry: () => {
+            // The ledger proved nothing was written. The lot is still buyable and
+            // the buyer is not left thinking they may have bought it.
+            idempotencyKeyRef.current = null;
+            setError(null);
+            setStage('review');
+          },
+          onUnresolved: () => {
+            setError(txError);
+            setStage('error');
+          },
+          shouldContinue: () => isMountedRef.current && visible,
+        });
       } else if (txError.kind === 'buy_now_price_changed') {
         // Price changed — use structured price from error, refresh once, retain sheet, clear old key
         if (txError.currentBuyNowPriceGbp) {
@@ -392,6 +451,22 @@ export function BuyNowSheet({
           </View>
         )}
 
+        {/* ── Reconciling stage ── */}
+        {/* The purchase may have committed while the connection was lost. The
+            sheet is reading the ledger by the same idempotency key, so this is
+            not a retry and not a failure — it is the app finding out. Same
+            grammar as the bid and pre-bid sheets: an area load owned by the
+            shared loading surface. */}
+        {stage === 'unknown_outcome' && (
+          <View style={styles.centerStage}>
+            <FlagshipState
+              variant="loading"
+              title={t('buyNowSheet.states.checkingTitle')}
+              subtitle={t('buyNowSheet.states.checkingSubtitle')}
+            />
+          </View>
+        )}
+
         {/* ── Success stage ── */}
         {stage === 'success' && (
           <View style={styles.centerStage}>
@@ -402,15 +477,44 @@ export function BuyNowSheet({
             <Text style={styles.successDetail}>
               {t('buyNowSheet.success.detail', { price: priceText })}
             </Text>
-            <AppButton
-              style={styles.doneBtn}
-              onPress={handleDismiss}
-              variant="primary"
-              size="md"
-              align="center"
-              title={t('buyNowSheet.success.done')}
-              accessibilityLabel={t('buyNowSheet.success.doneA11y')}
-            />
+            {onViewOrder && successOrderId ? (
+              <>
+                {/* The win provisions an order that still needs payment —
+                    the primary action is the route to it, never a bare
+                    "Done" that strands the winner. */}
+                <AppButton
+                  style={styles.doneBtn}
+                  onPress={() => {
+                    haptics.press();
+                    onViewOrder(successOrderId);
+                  }}
+                  variant="primary"
+                  size="md"
+                  align="center"
+                  title={t('buyNowSheet.success.viewOrder')}
+                  accessibilityLabel={t('buyNowSheet.success.viewOrderA11y')}
+                />
+                <AppButton
+                  style={styles.doneBtnSecondary}
+                  onPress={handleDismiss}
+                  variant="secondary"
+                  size="md"
+                  align="center"
+                  title={t('buyNowSheet.success.done')}
+                  accessibilityLabel={t('buyNowSheet.success.doneA11y')}
+                />
+              </>
+            ) : (
+              <AppButton
+                style={styles.doneBtn}
+                onPress={handleDismiss}
+                variant="primary"
+                size="md"
+                align="center"
+                title={t('buyNowSheet.success.done')}
+                accessibilityLabel={t('buyNowSheet.success.doneA11y')}
+              />
+            )}
           </View>
         )}
 
@@ -603,6 +707,9 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   doneBtn: {
     minWidth: 160,
     marginTop: Space.sm },
+  doneBtnSecondary: {
+    minWidth: 160,
+    marginTop: Space.xs },
   errorIcon: {
     marginBottom: Space.xs },
   errorIconSmall: {

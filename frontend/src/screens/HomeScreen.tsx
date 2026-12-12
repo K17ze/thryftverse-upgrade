@@ -51,6 +51,7 @@ import { ProductAnalytics } from '../platform/product/productAnalytics';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useFollowingFeed } from '../hooks/useFollowingFeed';
 import { useForYouFeed } from '../hooks/useForYouFeed';
+import { useHomeFeedScrollRestoration } from '../hooks/useHomeFeedScrollRestoration';
 import { useRecommendationImpressions } from '../hooks/useRecommendationImpressions';
 import { useFeatureFlag } from '../analytics';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
@@ -67,6 +68,7 @@ import { HomeFeedHeader, type FeedMode } from '../components/home/HomeFeedHeader
 import { FeedHideReasonSheet } from '../components/home/FeedHideReasonSheet';
 import { FeedHideToast } from '../components/home/FeedHideToast';
 import { FeedOverlayPills } from '../components/home/FeedOverlayPills';
+import { FeedSignalSheet } from '../components/home/FeedSignalSheet';
 import { applyHiddenFilter, addHiddenId, removeHiddenId } from '../components/home/feedHideModel';
 import {
   hideFeedItem,
@@ -97,6 +99,16 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 // Posters rail was moved off Home (it renders at the top of the Inbox).
 const NO_POSTER_STORIES: never[] = [];
+
+/**
+ * Background freshness fallback for the home feed. The feed's PRIMARY
+ * freshness mechanism is focus-time refetch (useFocusEffect) plus realtime
+ * listing events; this interval only covers the gap while the app sits in
+ * the foreground with no events — it is leak-free (cleared on unmount) and
+ * AppState-gated (never fires in background). Named so the interval is a
+ * decision on the record, not an unnamed magic number.
+ */
+const HOME_SILENT_REFRESH_INTERVAL_MS = 55_000;
 
 export default function HomeScreen() {
   const { colors, isDark } = useAppTheme();
@@ -147,6 +159,9 @@ export default function HomeScreen() {
   // the session-scoped hide ledger; deleting an id restores the tile at
   // its previous position because the underlying serve data is untouched.
   const [hideSheetItem, setHideSheetItem] = React.useState<HomeDiscoveryItemVM | null>(null);
+  // Interest-filter sheet visibility. Owned by the screen (not the list
+  // header) so the overlay survives the header scrolling out of the window.
+  const [signalSheetOpen, setSignalSheetOpen] = React.useState(false);
   const [hiddenIds, setHiddenIds] = React.useState<Set<string>>(() => new Set());
   const [hideToast, setHideToast] = React.useState<{
     item: HomeDiscoveryItemVM;
@@ -314,7 +329,7 @@ export default function HomeScreen() {
       if (AppState.currentState === 'active') {
         runSilentRefresh();
       }
-    }, 55000);
+    }, HOME_SILENT_REFRESH_INTERVAL_MS);
 
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
       setIsForeground(nextState === 'active');
@@ -351,19 +366,36 @@ export default function HomeScreen() {
     scrollRef.current?.scrollToOffset?.({ offset: 0, animated: true });
   }, [scrollRef]);
 
+  /** Floor for the pull indicator: a cache-hit refresh should still read as
+   *  a refresh rather than a flicker. Never a ceiling — see handleRefresh. */
+  const REFRESH_MIN_INDICATOR_MS = 320;
+
   const handleRefresh = async () => {
     // Pull haptic owned by AppRefreshControl — fires once per gesture.
     setRefreshing(true);
-    await refreshListings();
-    void followingFeed.refresh();
-    void forYouFeed.refresh();
-    loadFeedLooks();
-    acknowledgeNewListings();
-    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-    refreshTimerRef.current = setTimeout(() => {
-      refreshTimerRef.current = null;
-      setRefreshing(false);
-    }, 380);
+    const startedAt = Date.now();
+    try {
+      // A pull refreshes three independent reads. `allSettled` is the honest
+      // combinator here: one feed failing must not cancel the other two, and
+      // the indicator must not clear while any of them is still in flight.
+      // The previous implementation awaited only the listings sync and then
+      // cleared the spinner on a 380ms timer, so on a slow connection the
+      // control declared the feed fresh before the network had answered.
+      await Promise.allSettled([
+        refreshListings(),
+        followingFeed.refresh(),
+        forYouFeed.refresh(),
+      ]);
+      loadFeedLooks();
+      acknowledgeNewListings();
+    } finally {
+      const remaining = Math.max(0, REFRESH_MIN_INDICATOR_MS - (Date.now() - startedAt));
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(() => {
+        refreshTimerRef.current = null;
+        setRefreshing(false);
+      }, remaining);
+    }
   };
 
   // Poster stories are intentionally absent from Home — the rail lives at
@@ -408,7 +440,13 @@ export default function HomeScreen() {
           title: l.title,
           sellerUsername: l.creator.username ?? undefined,
           sellerAvatar: l.creator.avatar ?? undefined,
-          taggedCount: l.tags?.length ?? 0 }));
+          taggedCount: l.tags?.length ?? 0,
+          // Progressive first paint — the rail shows the blurhash frame
+          // instead of blank grey while the cover decodes, and the crop
+          // keeps its authored focal point (same treatment the discovery
+          // grid ships).
+          blurhash: l.blurhash ?? undefined,
+          focalPoint: l.focalPoint ?? null }));
         setFeedLooks(lookItems);
       })
       .catch(() => { /* silent fail — looks are optional enrichment */ });
@@ -451,6 +489,10 @@ export default function HomeScreen() {
     () => FeedLayout.tileWidth(windowWidth, FeedLayout.columnsFor(windowWidth), windowGutter),
     [windowWidth, windowGutter],
   );
+  // The loading skeleton reserves this same column count, so first paint and
+  // loaded content share one geometry (wide windows previously jumped from a
+  // hard-coded 2-column skeleton to 3-5 real columns).
+  const gridColumns = React.useMemo(() => FeedLayout.columnsFor(windowWidth), [windowWidth]);
 
   const savedProducts = useStore((state) => state.savedProducts);
 
@@ -603,6 +645,23 @@ export default function HomeScreen() {
     if (activeFeedData.length === 0) return [];
     return composeHomeFeed(applyHiddenFilter([...activeFeedData], hiddenIds), feedLooks, hasSupportingContent);
   }, [hasSupportingContent, activeFeedData, feedLooks, hiddenIds, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading]);
+
+  const feedScroll = useHomeFeedScrollRestoration({
+    feedMode,
+    ownerId: currentUser?.id ?? 'guest',
+    refinementKey: selectedSignalChip.filterKey,
+    data: feedGridData,
+    listRef: scrollRef,
+  });
+  const captureFeedPosition = feedScroll.captureCurrentPosition;
+  const handleFeedModeChange = React.useCallback((mode: FeedMode) => {
+    if (mode === feedMode) return;
+    // Preserve the outgoing lane at the moment of intent, then restore the
+    // other lane by its visible media anchor after the same list receives its
+    // data. This avoids carrying one tab's deep offset into another feed.
+    captureFeedPosition(scrollY.value);
+    setFeedMode(mode);
+  }, [feedMode, captureFeedPosition, scrollY, setFeedMode]);
 
   // An active signal chip that filters the loaded feed to zero is a filter
   // outcome, not an empty feed — the header names the chip and offers the
@@ -862,7 +921,7 @@ export default function HomeScreen() {
           <View style={{ marginHorizontal: -feedGridInset }}>
           <HomeFeedHeader
             feedMode={feedMode}
-            onFeedModeChange={setFeedMode}
+            onFeedModeChange={handleFeedModeChange}
             // The tab badge is a total, and a windowed feed only knows its
             // total once the window closes. While a cursor remains, the honest
             // value is unknown and no number is drawn.
@@ -892,11 +951,14 @@ export default function HomeScreen() {
             followingHasNoSellers={followingFeed.membershipKnown && !followingFeed.hasFollowing}
             onFollowingRefresh={() => void followingFeed.refresh()}
             forYouError={forYouFeed.error}
+            forYouRefreshError={forYouFeed.refreshError}
             forYouIsEmpty={forYouIsEmpty}
             forYouHasError={forYouHasError}
             onForYouRefresh={() => void forYouFeed.refresh()}
             onBrowse={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Explore' })}
+            onOpenSignalSheet={() => setSignalSheetOpen(true)}
             gridTileWidth={gridTileWidth}
+            gridColumns={gridColumns}
           />
           </View>
         }
@@ -932,16 +994,13 @@ export default function HomeScreen() {
         activePlaybackKey={activePlaybackKey}
       />
 
-      {/* Floating feed controls — refresh pill inflates once the user has
-          scrolled deep; the tune pill is the persistent personalisation
-          entry and yields while the hide affirmation occupies the dock. */}
+      {/* Deep-scroll refresh prompt. Nothing floats over the resting grid:
+          the tune entry moved into the feed signal sheet, so the only
+          overlay chrome is this pill and it inflates past 480pt of scroll. */}
       <FeedOverlayPills
         scrollY={scrollY}
         topOffset={headerCollapsedHeight + Space.sm}
-        bottomOffset={insets.bottom + 84}
-        tuneVisible={feedGridData.length > 0 && !hideToast}
         onRefresh={() => void handleRefresh()}
-        onTune={handleTuneFeed}
       />
 
       <FeedHideReasonSheet
@@ -949,6 +1008,24 @@ export default function HomeScreen() {
         itemTitle={hideSheetItem?.identity.primary}
         onSelectReason={handleHideReason}
         onClose={() => setHideSheetItem(null)}
+      />
+
+      {/* The interest filter is the tab rail's only extra entry. It lives at
+          the screen root so the list header (which owns the trigger) can
+          scroll out without unmounting the sheet mid-selection. */}
+      <FeedSignalSheet
+        visible={signalSheetOpen}
+        signals={dynamicSignals}
+        selectedSignal={selectedSignalChip}
+        onSelectSignal={(signal) => {
+          handleSelectSignal(signal);
+          setSignalSheetOpen(false);
+        }}
+        onTuneFeed={() => {
+          setSignalSheetOpen(false);
+          handleTuneFeed();
+        }}
+        onClose={() => setSignalSheetOpen(false)}
       />
 
       <FeedHideToast
@@ -985,7 +1062,9 @@ export default function HomeScreen() {
                 <CanonicalMediaPreview
                   uri={peekItem.media.uri}
                   mediaKind={peekItem.media.kind}
-                  posterUri={peekItem.media.posterUri}
+                  posterUri={peekItem.media.posterUri ?? (peekItem.media.blurhash ? undefined : peekItem.media.lqip)}
+                  blurhash={peekItem.media.blurhash}
+                  focalPoint={peekItem.media.focalPoint}
                   style={styles.peekMedia}
                   shouldPlay
                   contentFit="cover"

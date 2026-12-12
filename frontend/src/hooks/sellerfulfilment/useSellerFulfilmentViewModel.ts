@@ -9,17 +9,18 @@ import {
   type FulfilmentSnapshot } from '../../components/orders/orderCapabilities';
 import type { CommerceOrder } from '../../services/commerceApi';
 import type { ShippingProviderErrorCode } from '../../services/shippingProviderRegistry';
+import { namespaceT } from '../../i18n/i18n';
+import { resolveDispatchDeadline } from '../../../../packages/domain/orderCapabilities';
+
 import {
   getShipByDate,
   formatShipByDate,
-  daysUntil,
   formatEtaWindow,
   formatShipByLine,
   getPendingExtension,
   buildEscrowFootnote } from '../../components/sellerfulfilment/fulfilmentViewModels';
 
-export interface UseSellerFulfilmentViewModelParams {
-  order: CommerceOrder | null;
+export interface UseSellerFulfilmentViewModelParams {  order: CommerceOrder | null;
   hasReview: boolean;
   labelErrorCode: ShippingProviderErrorCode | null;
   generatedLabelUrl: string | null;
@@ -108,15 +109,19 @@ export function useSellerFulfilmentViewModel({
 
   const shipByDate = order ? getShipByDate(order) : null;
   const shipByLabel = formatShipByDate(shipByDate);
-  const shipByDaysLeft = daysUntil(shipByDate);
-  const shipByUrgent = shipByDaysLeft != null && shipByDaysLeft <= 1;
-  const shipByOverdue = shipByDaysLeft != null && shipByDaysLeft < 0;
+  // One deadline reading from the shared rule. The local version derived urgency
+  // as `daysLeft <= 1` with no lower bound, so an overdue order counted as
+  // "urgent" here while the orders list classified the same order as past-due.
+  const shipByDeadline = resolveDispatchDeadline({ shipByDate });
+  const shipByDaysLeft = shipByDeadline?.daysLeft ?? null;
+  const shipByUrgent = shipByDeadline?.isUrgent ?? false;
+  const shipByOverdue = shipByDeadline?.isOverdue ?? false;
   const shipByText = formatShipByLine(shipByLabel, shipByDaysLeft, shipByOverdue);
 
   // Recorded SLA defect flag — server-persisted (order_sla_breaches). The
   // client never infers a breach locally; it only renders the stored flag.
   const slaBreachText = order?.slaBreach
-    ? 'Dispatch deadline missed · A service-level flag was recorded'
+    ? namespaceT('orders')('list.deadlineSlaRecorded')
     : null;
 
   const serviceName = snapshot?.serviceName ?? snapshot?.carrierId ?? order?.shippingProvider ?? null;

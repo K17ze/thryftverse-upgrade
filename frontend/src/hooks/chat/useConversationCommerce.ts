@@ -17,6 +17,7 @@ import { acceptListingOfferOnApi, cancelListingOfferOnApi, declineListingOfferOn
 import { queryKeys } from "../../platform/server/queryKeys";
 import type { ListingDetailResult } from "../../platform/product/useListingQueries";
 import { useBackendData } from "../../context/BackendDataContext";
+import { namespaceT } from "../../i18n/i18n";
 import { useStore } from "../../store/useStore";
 
 import type { ConversationContext } from "../../domain";
@@ -75,7 +76,7 @@ export function useConversationCommerce({
       const msg = messages.find((m) => m.id === msgId);
       const offerId = msg?.offer?.offerId;
       if (!offerId) {
-        show("Cannot accept this offer — missing offer reference.", "error");
+        show(namespaceT('messaging')('outcomes.offerMissingReference'), "error");
         return;
       }
 
@@ -124,7 +125,7 @@ export function useConversationCommerce({
         if (orderId) {
           navigation.navigate("OrderDetail", { orderId });
         } else {
-          show("Offer accepted. The order could not be opened from here.", "info");
+          show(namespaceT('messaging')('outcomes.offerAcceptedOrderUnavailable'), "info");
         }
       } catch {
         setMessages((prev) =>
@@ -138,7 +139,7 @@ export function useConversationCommerce({
           const revertedStatus = prevStatus ? MESSAGE_OFFER_TO_CONTEXT_STATUS[prevStatus] ?? "pending" : "pending";
           onUpdateContext({ ...context, offer: { ...context.offer, status: revertedStatus } });
         }
-        show("Could not accept offer. Try again.", "error");
+        show(namespaceT('messaging')('outcomes.offerAcceptFailed'), "error");
       }
     },
     [messages, setMessages, routeItemId, conversationItemId, conversationId, context, onUpdateContext, show, haptic, navigation, queryClient, refreshListings, currentUserId],
@@ -149,7 +150,7 @@ export function useConversationCommerce({
       const msg = messages.find((m) => m.id === msgId);
       const offerId = msg?.offer?.offerId;
       if (!offerId) {
-        show("Cannot decline this offer — missing offer reference.", "error");
+        show(namespaceT('messaging')('outcomes.offerDeclineMissingReference'), "error");
         return;
       }
 
@@ -188,7 +189,7 @@ export function useConversationCommerce({
           const revertedStatus = prevStatus ? MESSAGE_OFFER_TO_CONTEXT_STATUS[prevStatus] ?? "pending" : "pending";
           onUpdateContext({ ...context, offer: { ...context.offer, status: revertedStatus } });
         }
-        show("Could not decline offer. Try again.", "error");
+        show(namespaceT('messaging')('outcomes.offerDeclineFailed'), "error");
       }
     },
     [messages, setMessages, routeItemId, conversationItemId, context, onUpdateContext, show, haptic, queryClient],
@@ -202,7 +203,7 @@ export function useConversationCommerce({
       const msg = messages.find((m) => m.id === msgId);
       const offerId = msg?.offer?.offerId;
       if (!offerId) {
-        show("Cannot cancel this offer — missing offer reference.", "error");
+        show(namespaceT('messaging')('outcomes.offerCancelMissingReference'), "error");
         return;
       }
 
@@ -239,7 +240,7 @@ export function useConversationCommerce({
           const revertedStatus = prevStatus ? MESSAGE_OFFER_TO_CONTEXT_STATUS[prevStatus] ?? "pending" : "pending";
           onUpdateContext({ ...context, offer: { ...context.offer, status: revertedStatus } });
         }
-        show("Could not cancel offer. Try again.", "error");
+        show(namespaceT('messaging')('outcomes.offerCancelFailed'), "error");
       }
     },
     [messages, setMessages, routeItemId, conversationItemId, context, onUpdateContext, show, haptic, queryClient],
@@ -250,7 +251,7 @@ export function useConversationCommerce({
       haptic.medium();
       const linkedItemId = routeItemId || conversationItemId;
       if (!linkedItemId) {
-        show("Cannot counter without a linked listing.", "info");
+        show(namespaceT('messaging')('outcomes.offerCounterNoListing'), "info");
         return;
       }
       const currentMsg = messages.find((m) => m.id === msgId);

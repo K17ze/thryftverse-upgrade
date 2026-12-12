@@ -5,8 +5,8 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Switch,
 } from 'react-native';
+import { AppSwitch } from '../../components/primitives/AppSwitch';
 import { AppIcon } from '../../components/common/AppIcon';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ButtonGeometry, FieldGeometry, Space, Radius, Typography, Control, Stroke, MediaTile} from '../../theme/designTokens';
@@ -217,10 +217,9 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               <Text style={styles.sectionLabel}>{t('settingsSheet.visibility')}</Text>
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t('settingsSheet.public')}</Text>
-                <Switch
+                <AppSwitch
                   value={document.metadata.visibility === 'public'}
                   onValueChange={(v) => updateMetadata({ visibility: v ? 'public' : 'private' })}
-                  trackColor={{ false: colors.border, true: colors.brand }}
                   accessibilityLabel={t('settingsSheet.publicA11yLook')}
                   accessibilityHint={t('settingsSheet.publicHintLook')}
                 />
@@ -229,10 +228,9 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               <Text style={styles.sectionLabel}>{t('settingsSheet.recreatePermission')}</Text>
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t('settingsSheet.allowRecreate')}</Text>
-                <Switch
+                <AppSwitch
                   value={document.metadata.allowRemix ?? false}
                   onValueChange={(v) => updateMetadata({ allowRemix: v })}
-                  trackColor={{ false: colors.border, true: colors.brand }}
                   accessibilityLabel={t('settingsSheet.allowRecreateA11y')}
                   accessibilityHint={t('settingsSheet.allowRecreateHint')}
                 />
@@ -246,10 +244,9 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               <Text style={styles.sectionLabel}>{t('settingsSheet.audience')}</Text>
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t('settingsSheet.public')}</Text>
-                <Switch
+                <AppSwitch
                   value={document.metadata.visibility === 'public'}
                   onValueChange={(v) => updateMetadata({ visibility: v ? 'public' : 'private' })}
-                  trackColor={{ false: colors.border, true: colors.brand }}
                   accessibilityLabel={t('settingsSheet.publicA11yPoster')}
                   accessibilityHint={t('settingsSheet.publicHintPoster')}
                 />
@@ -258,10 +255,9 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               <Text style={styles.sectionLabel}>{t('settingsSheet.allowReplies')}</Text>
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t('settingsSheet.replies')}</Text>
-                <Switch
+                <AppSwitch
                   value={document.metadata.allowReplies ?? true}
                   onValueChange={(v) => updateMetadata({ allowReplies: v })}
-                  trackColor={{ false: colors.border, true: colors.brand }}
                   accessibilityLabel={t('settingsSheet.repliesA11y')}
                   accessibilityHint={t('settingsSheet.repliesHint')}
                 />
@@ -270,10 +266,9 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
               <Text style={styles.sectionLabel}>{t('settingsSheet.allowReactions')}</Text>
               <View style={styles.row}>
                 <Text style={styles.rowLabel}>{t('settingsSheet.reactions')}</Text>
-                <Switch
+                <AppSwitch
                   value={document.metadata.allowReactions ?? true}
                   onValueChange={(v) => updateMetadata({ allowReactions: v })}
-                  trackColor={{ false: colors.border, true: colors.brand }}
                   accessibilityLabel={t('settingsSheet.reactionsA11y')}
                   accessibilityHint={t('settingsSheet.reactionsHint')}
                 />

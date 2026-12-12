@@ -357,7 +357,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           {/* ── Master toggle — a pause gate, not a category reset ── */}
           <SettingsSection title={t('prefs.delivery')} noCard>
             <SettingsRow
-              icon="notifications-outline"
+              icon="bell"
               title={t('prefs.pushNotifications')}
               subtitle={masterOn ? t('prefs.alertsReachDevice') : t('prefs.pausedCategoriesKept')}
               toggleValue={masterOn}

@@ -164,6 +164,12 @@ export interface PosterTimelineDockProps {
    */
   beatMarkers?: PosterBeatMarkers | null;
   /**
+   * Music-driven beat instants in absolute timeline ms (GAP-EDT-07
+   * timeline half). Passed straight to `TimelineTrack`, which adds them
+   * as live trim detents on every clip. Null/absent = unchanged.
+   */
+  musicBeatTimelineMs?: readonly number[] | null;
+  /**
    * Beat-synced auto cut (G4 residual): splits the plan's eligible clips
    * as one history entry. The affordance renders only when the planner
    * currently yields cuts (`autoCutBeatCount > 0`) — same computation the
@@ -240,6 +246,7 @@ export function PosterTimelineDock({
   hasAudioContent,
   audioUri,
   beatMarkers,
+  musicBeatTimelineMs,
   autoCutBeatCount = 0,
   onAutoCutBeats,
   haptic,
@@ -411,6 +418,7 @@ export function PosterTimelineDock({
                 playheadMs={playbackState.currentTimeMs}
                 totalDurationMs={timelineTotalDurationMs}
                 beatMarkers={beatMarkers}
+                musicBeatTimelineMs={musicBeatTimelineMs}
                 scrubMsSV={timelineScrubMsSV}
                 onSelectClip={(id) => {
                   runTimelineContextAction(inlineTextEditing, () => {

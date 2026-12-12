@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { AspectRatio, Control, LetterSpacing, PressScale, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { AspectRatio, Control, FeedLayout, LetterSpacing, PressScale, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -15,9 +16,9 @@ interface Props {
   imageUrl: string | null;
   brand?: string | null;
   /** 1ZE primary text e.g. "24.60 1ZE" */
-  izeText: string;
+  primaryText: string;
   /** Local currency e.g. "£123.00" */
-  localText?: string | null;
+  equivalentText?: string | null;
   /** Value state controls prefix */
   valueState?: 'current' | 'starting' | 'final';
   bidCount: number;
@@ -57,8 +58,8 @@ function AuctionGridCardBase({
   title,
   imageUrl,
   brand,
-  izeText,
-  localText,
+  primaryText,
+  equivalentText,
   valueState = 'current',
   bidCount,
   watcherCount,
@@ -76,7 +77,12 @@ function AuctionGridCardBase({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
-  const w = cardWidth ?? (width - Space.lg) / 2;
+  /* The compositions always pass a width resolved by `useAuctionHomeLayout`. This
+     fallback exists for a card placed without one, and it follows the published
+     ladder for the current window rather than assuming a two-column grid with a
+     24pt gutter — the rule that made this card disagree with the skeleton standing
+     in for it. */
+  const w = cardWidth ?? FeedLayout.tileWidth(width, FeedLayout.columnsFor(width));
 
   // Single personal marker — not both chip and state badge
   const personalLabel = viewerState === 'outbid' ? 'Outbid'
@@ -87,11 +93,11 @@ function AuctionGridCardBase({
   // outbid/leading and the ended state are transaction facts, not chrome.
   const a11yParts = [
     title,
-    `${priceLabel ? `${priceLabel} ` : ''}${izeText}`,
+    `${priceLabel ? `${priceLabel} ` : ''}${primaryText}`,
     countdownText,
   ];
   if (personalLabel) a11yParts.splice(1, 0, personalLabel);
-  if (bidCount > 0) a11yParts.push(`${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}`);
+  if (bidCount > 0) a11yParts.push(resolveAuctionBidCountText(bidCount));
   if (watcherCount != null && watcherCount > 0) a11yParts.push(`${watcherCount} watching`);
 
   return (
@@ -164,8 +170,8 @@ function AuctionGridCardBase({
         {brand && <Text style={styles.brand} numberOfLines={1}>{brand}</Text>}
         {/* Current value is the dominant object; the lot name is context. */}
         <AuctionValueLockup
-          izeText={izeText}
-          localText={localText}
+          primaryText={primaryText}
+          equivalentText={equivalentText}
           state={valueState}
           scale="supporting"
         />
@@ -173,7 +179,7 @@ function AuctionGridCardBase({
         <View style={styles.metaRow}>
           <AuctionCountdown text={countdownText} urgent={urgent} compact />
           {bidCount > 0 && (
-            <Text style={styles.bidCount}>{bidCount} {bidCount === 1 ? 'bid' : 'bids'}</Text>
+            <Text style={styles.bidCount}>{resolveAuctionBidCountText(bidCount)}</Text>
           )}
           {watcherCount != null && watcherCount > 0 && (
             <Text style={styles.watcherCount}>{watcherCount} watching</Text>

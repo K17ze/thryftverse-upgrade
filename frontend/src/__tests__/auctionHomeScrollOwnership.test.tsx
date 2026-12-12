@@ -23,7 +23,7 @@ const h = vi.hoisted(() => ({
   browse: {} as any,
   search: {} as any,
   refresh: vi.fn(),
-  valueLockup: (amount: number) => ({ izeText: `${amount} 1ZE`, localText: null as string | null }),
+  valueLockup: (amount: number) => ({ primaryText: `${amount} 1ZE`, equivalentText: null as string | null }),
 }));
 
 vi.mock('@shopify/flash-list', async () => {

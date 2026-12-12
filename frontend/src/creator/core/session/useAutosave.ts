@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { AppState } from 'react-native';
 import type { CreatorDocument } from '../projectStore/composition';
+import { duplicateDocument } from '../projectStore/composition/duplicateDocument';
 import { CreatorDraftService, DraftPendingDeletionError, subscribeDraftRemovalUndo } from '../projectStore/drafts';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { AutosaveScheduler } from '../recovery/autosaveScheduler';
+import { getAccountScope, isAccountScopeCurrent } from '../../../lib/accountScope';
+import type { CreatorDraftStorageHandle } from '../projectStore/draftStorage';
 
 const AUTOSAVE_INTERVAL_MS = 5000;
 type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
@@ -16,18 +19,32 @@ export class DraftDocumentChangedDuringSaveError extends Error {
   }
 }
 
+export class DraftAccountChangedDuringSaveError extends Error {
+  constructor() {
+    super('The account changed while this draft was being saved.');
+    this.name = 'DraftAccountChangedDuringSaveError';
+  }
+}
+
 export interface UseAutosaveOptions {
   document: CreatorDocument;
   documentRef: MutableRefObject<CreatorDocument>;
   isDirty: boolean;
   setIsDirty: Dispatch<SetStateAction<boolean>>;
   lastSavedDocRef: MutableRefObject<string>;
+  /** The editor's original identity remains valid, including guest sessions. */
+  isDraftSessionCurrent?: () => boolean;
+  getDocumentRevision?: () => number;
+  /** Undefined retains legacy callers; null is an unavailable editor scope. */
+  draftStorage?: CreatorDraftStorageHandle | null;
 }
 
 export interface UseAutosave {
   autosaveStatus: AutosaveStatus;
   saveDraft: () => Promise<void>;
   retryAutosave: () => Promise<void>;
+  /** Explicitly preserve a snapshot as an unassigned device-local copy. */
+  saveDeviceRecoveryCopy: () => Promise<void>;
 }
 
 /** One persistence path for explicit saves, debounce, background and exit. */
@@ -37,6 +54,9 @@ export function useAutosave({
   isDirty,
   setIsDirty,
   lastSavedDocRef,
+  isDraftSessionCurrent,
+  getDocumentRevision,
+  draftStorage,
 }: UseAutosaveOptions): UseAutosave {
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle');
   const mountedRef = useRef(true);
@@ -45,7 +65,9 @@ export function useAutosave({
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
   const schedulerRef = useRef<AutosaveScheduler | null>(null);
+  const recoveryCopyRef = useRef<Promise<void> | null>(null);
   const documentId = document.id;
+  const documentRevision = getDocumentRevision?.();
 
   const updateStatus = useCallback((status: AutosaveStatus) => {
     if (mountedRef.current) setAutosaveStatus(status);
@@ -55,18 +77,28 @@ export function useAutosave({
     // Bind an explicit save to the document visible when it was requested,
     // even when it must wait behind another persistence operation.
     const requestedId = documentRef.current.id;
+    const scope = getAccountScope();
+    const ensureCurrent = () => {
+      if (draftStorage === null || !isAccountScopeCurrent(scope) || (isDraftSessionCurrent && !isDraftSessionCurrent())) {
+        throw new DraftAccountChangedDuringSaveError();
+      }
+    };
     const result = queueRef.current.then(async () => {
       updateStatus('saving');
       deferredSaveRef.current = false;
       const id = requestedId;
       try {
+        ensureCurrent();
         if (documentRef.current.id !== id) throw new DraftDocumentChangedDuringSaveError();
         // Drain edits that arrive during file copying before Save & Close
         // resolves; a newer revision must never be marked saved by an old one.
         while (documentRef.current.id === id) {
           const snapshot = documentRef.current;
           const serialized = JSON.stringify(snapshot);
-          await CreatorDraftService.saveDraft(snapshot);
+          ensureCurrent();
+          if (draftStorage) await draftStorage.saveDraft(snapshot);
+          else await CreatorDraftService.saveDraft(snapshot);
+          ensureCurrent();
           if (documentRef.current.id !== id) throw new DraftDocumentChangedDuringSaveError();
           lastSavedDocRef.current = serialized;
           if (JSON.stringify(documentRef.current) !== serialized) continue;
@@ -94,7 +126,7 @@ export function useAutosave({
     });
     queueRef.current = result.catch(() => {});
     return result;
-  }, [documentRef, lastSavedDocRef, setIsDirty, updateStatus]);
+  }, [documentRef, draftStorage, isDraftSessionCurrent, lastSavedDocRef, setIsDirty, updateStatus]);
 
   // Latest-callback refs so the scheduler (created once) always invokes
   // the current saveDraft/updateStatus closures.
@@ -136,15 +168,18 @@ export function useAutosave({
   // A deferred save is intentionally parked while the draft is in its
   // delete-undo window. Wake it only when the matching draft is restored;
   // otherwise a timer retry could recreate a draft after deletion expires.
-  useEffect(() => subscribeDraftRemovalUndo(documentId, () => {
-    const scheduler = schedulerRef.current;
-    // The undo can race the async save rejection that marks it deferred.
-    // If a dirty save is already queued or in flight, wakeDeferred records
-    // the wake and re-arms only if that save reports a deletion veto.
-    if (deferredSaveRef.current || scheduler?.hasPendingEdits || scheduler?.isSaving) {
-      scheduler?.wakeDeferred();
-    }
-  }), [documentId]);
+  useEffect(() => {
+    if (draftStorage === null) return;
+    const subscribe = draftStorage ? draftStorage.subscribeDraftRemovalUndo.bind(draftStorage) : subscribeDraftRemovalUndo;
+    const wake = () => {
+      const scheduler = schedulerRef.current;
+      // The undo can race an in-flight deletion veto.
+      if (deferredSaveRef.current || scheduler?.hasPendingEdits || scheduler?.isSaving) {
+        scheduler?.wakeDeferred();
+      }
+    };
+    try { return subscribe(documentId, wake); } catch { return; }
+  }, [documentId, draftStorage]);
 
   // Drive the cadence from document/isDirty transitions:
   //   - dirty + document changed → noteEdit() re-arms the debounce;
@@ -170,6 +205,24 @@ export function useAutosave({
     await saveDraft();
   }, [documentRef, lastSavedDocRef, saveDraft]);
 
+  const saveDeviceRecoveryCopy = useCallback((): Promise<void> => {
+    if (recoveryCopyRef.current) return recoveryCopyRef.current;
+    if (documentRef.current.id !== documentId || (getDocumentRevision && getDocumentRevision() !== documentRevision)) {
+      return Promise.reject(new DraftDocumentChangedDuringSaveError());
+    }
+    let copy: CreatorDocument;
+    try {
+      copy = duplicateDocument(documentRef.current);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    const operation = CreatorDraftService.saveDraft(copy).finally(() => {
+      if (recoveryCopyRef.current === operation) recoveryCopyRef.current = null;
+    });
+    recoveryCopyRef.current = operation;
+    return operation;
+  }, [documentId, documentRef, documentRevision, getDocumentRevision]);
+
   useEffect(() => {
     mountedRef.current = true;
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -192,5 +245,5 @@ export function useAutosave({
     };
   }, [retryAutosave, documentRef, lastSavedDocRef]);
 
-  return { autosaveStatus, saveDraft, retryAutosave };
+  return { autosaveStatus, saveDraft, retryAutosave, saveDeviceRecoveryCopy };
 }

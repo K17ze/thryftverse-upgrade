@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, TextInput, Switch } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, TextInput } from 'react-native';
+import { AppSwitch } from '../primitives/AppSwitch';
 import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -281,12 +282,12 @@ export function OfferToLikersSheet({
                   <Text style={styles.toggleSub}>{t('offers:likers.freeShippingSub')}</Text>
                 </View>
               </View>
-              <Switch
+              {/* Canonical switch — its own light-impact haptic replaces the
+                  manual tap that used to fire here. */}
+              <AppSwitch
                 value={includeFreeShipping}
-                onValueChange={(v) => { setIncludeFreeShipping(v); haptics.tap(); }}
-                accessibilityRole="switch"
+                onValueChange={setIncludeFreeShipping}
                 accessibilityLabel={t('offers:likers.freeShippingA11y')}
-                accessibilityState={{ checked: includeFreeShipping }}
               />
             </View>
 
@@ -349,7 +350,7 @@ export function OfferToLikersSheet({
               style={styles.sendBtn}
               title={t('offers:likers.sendCta', { count: likerCount })}
               subtitle={formattedOfferPrice}
-              icon={<AppIcon name="paper-plane-outline" size="sm" color="textInverse" accessible={false} />}
+              icon={<AppIcon name="send" size="sm" color="textInverse" accessible={false} />}
               variant="primary"
               size="lg"
               onPress={handleSend}

@@ -66,6 +66,12 @@ const FILTER_TABS: FilterTab[] = [
 
 const TILE_SKELETON_COUNT = 6;
 
+/** Import review is a fixed two-up comparison grid: each tile carries an image plus
+ *  the fields being reviewed against it, and the skeleton above uses the same count so
+ *  the loading layout is the final layout. Not the product-feed ladder — this surface
+ *  is reviewing rows, not browsing a catalogue. */
+const IMPORT_REVIEW_GRID_COLUMNS = 2;
+
 // Seller assertions recorded on the approve call — the same three
 // attestations collected on the consent screen. Approval cannot synthesize
 // them; the seller must check each one explicitly.
@@ -212,7 +218,7 @@ export default function CatalogImportReviewScreen() {
           <FlashList
             data={Array.from({ length: TILE_SKELETON_COUNT }, (_, i) => i)}
             renderItem={renderSkeleton}
-            numColumns={2}
+            numColumns={IMPORT_REVIEW_GRID_COLUMNS}
             contentContainerStyle={styles.gridContent}
             keyExtractor={(item) => String(item)}
             showsVerticalScrollIndicator={false}
@@ -291,7 +297,7 @@ export default function CatalogImportReviewScreen() {
       <FlashList
         data={items}
         renderItem={renderItem}
-        numColumns={2}
+        numColumns={IMPORT_REVIEW_GRID_COLUMNS}
         contentContainerStyle={{
           paddingHorizontal: Space.sm,
           paddingVertical: Space.sm,

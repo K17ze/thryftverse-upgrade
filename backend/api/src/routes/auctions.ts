@@ -671,6 +671,154 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
   };
 });
 
+// ── Unknown-outcome reconciliation for auction launches ──────────────
+//
+// GET /users/me/auctions/lookup-by-key/:idempotencyKey
+//
+// POST /auctions already replays a same-key launch: it looks the key up in
+// `auctions.idempotency_key` (index.ts:40385) and returns the lot it created,
+// and migration 045 gives (seller_id, idempotency_key) a partial unique index.
+// So a seller who launches the same draft twice cannot get two lots — but that
+// safety is only reachable by launching again. The seller whose response never
+// arrived has no way to learn whether the lot exists without creating something.
+// This resolves the ambiguity the way the bid lookup does, without a write:
+//   - 200 { ok: true, status: 'acknowledged', auction }
+//   - 404 { ok: false, status: 'safe_to_retry' }
+// The key is stored only on a row that was created, so a missing row is a
+// conclusive answer rather than a slower maybe. Scoped to the seller: another
+// seller's key is nothing this reader may learn about.
+app.get('/users/me/auctions/lookup-by-key/:idempotencyKey', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const sellerId = request.authUser.userId;
+  const { idempotencyKey } = z.object({
+    idempotencyKey: z.string().min(2).max(200),
+  }).parse(request.params);
+
+  const found = await db.query<{
+    id: string;
+    listing_id: string;
+    starts_at: string;
+    ends_at: string;
+    status: string;
+    created_at: string;
+  }>(
+    `SELECT id, listing_id, starts_at, ends_at, status, created_at
+     FROM auctions
+     WHERE seller_id = $1 AND idempotency_key = $2
+     LIMIT 1`,
+    [sellerId, idempotencyKey],
+  );
+
+  if (!found.rowCount) {
+    reply.code(404);
+    return { ok: false, status: 'safe_to_retry' as const };
+  }
+
+  const row = found.rows[0];
+
+  return {
+    ok: true as const,
+    status: 'acknowledged' as const,
+    auction: {
+      id: row.id,
+      // The seller's own listing: a reconciled launch invalidates it exactly as
+      // a launch with a delivered response would.
+      listingId: row.listing_id,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      status: row.status,
+      createdAt: row.created_at,
+    },
+  };
+});
+
+// ── Unknown-outcome reconciliation for Buy Now purchases ─────────────
+//
+// GET /users/me/auction-purchases/lookup-by-key/:idempotencyKey
+//
+// Buy Now is the app's one-click purchase and the only auction money action
+// that had no lookup. POST /auctions/:auctionId/buy-now claims `buy_now:<key>`
+// in auction_transaction_idempotency and writes its 201 body in the same
+// transaction that creates the order and the payment hold (index.ts:42944,
+// index.ts:42981) — and the claim INSERT itself is inside that transaction, so
+// a rolled-back or still-running purchase is not visible to any other reader.
+// A row therefore exists only for a purchase that committed with its response:
+// 404 is conclusive in the direction that matters, nothing was bought.
+//   - 200 { ok: true, status: 'acknowledged', purchase, auction }
+//   - 404 { ok: false, status: 'safe_to_retry' }
+// The recorded facts (which order this key bought, at what amount, when) come
+// from the ledger and the order row; the lot's current figures come from the
+// live auctions row, so a reconciled purchase never reports the lot as it was
+// at the instant of the attempt. Scoped to the buyer: another buyer's key is
+// nothing this reader may learn about.
+app.get('/users/me/auction-purchases/lookup-by-key/:idempotencyKey', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const buyerId = request.authUser.userId;
+  const { idempotencyKey } = z.object({
+    idempotencyKey: z.string().min(2).max(200),
+  }).parse(request.params);
+
+  const found = await db.query<{
+    auction_id: string;
+    created_at: string;
+    order_id: string | null;
+    order_status: string | null;
+    amount_gbp: number | string | null;
+    current_bid_gbp: number | string;
+    bid_count: number;
+    ends_at: string;
+    settled_at: string | null;
+    winner_bidder_id: string | null;
+  }>(
+    `SELECT t.auction_id, t.created_at,
+            o.id AS order_id, o.status AS order_status,
+            COALESCE(o.total_gbp, (t.response_body -> 'bid' ->> 'amountGbp')::numeric) AS amount_gbp,
+            a.current_bid_gbp, a.bid_count, a.ends_at, a.settled_at, a.winner_bidder_id
+     FROM auction_transaction_idempotency t
+     JOIN auctions a ON a.id = t.auction_id
+     LEFT JOIN orders o ON o.id = (t.response_body ->> 'orderId') AND o.buyer_id = t.user_id
+     WHERE t.user_id = $1 AND t.operation_type = 'buy_now' AND t.idempotency_key = $2
+     LIMIT 1`,
+    [buyerId, `buy_now:${idempotencyKey}`],
+  );
+
+  if (!found.rowCount) {
+    reply.code(404);
+    return { ok: false, status: 'safe_to_retry' as const };
+  }
+
+  const row = found.rows[0];
+
+  return {
+    ok: true as const,
+    status: 'acknowledged' as const,
+    purchase: {
+      auctionId: row.auction_id,
+      // An order row is absent only when the recorded predates order provisioning;
+      // the claim row alone still proves the purchase committed.
+      orderId: row.order_id,
+      orderStatus: row.order_status,
+      amountGbp: row.amount_gbp === null ? null : Number(row.amount_gbp),
+      committedAt: row.created_at,
+    },
+    auction: {
+      currentBidGbp: Number(row.current_bid_gbp),
+      bidCount: row.bid_count,
+      endsAt: row.ends_at,
+      settledAt: row.settled_at,
+      winnerBidderId: row.winner_bidder_id,
+    },
+  };
+});
+
 // ── T20: Seller cancellation ──────────────────────────────────────
 // Allows a seller to cancel an auction that is not yet terminal.
 // Notifies all bidders and reactivates the listing.
@@ -1949,8 +2097,17 @@ app.post('/auctions/:auctionId/second-chance/decline', async (request, reply) =>
       status: string;
       second_chance_offered_to: string | null;
       title: string;
+      listing_image_url: string | null;
     }>(
-      `SELECT a.id, a.listing_id, a.seller_id, a.status, a.second_chance_offered_to, l.title
+      `SELECT a.id, a.listing_id, a.seller_id, a.status, a.second_chance_offered_to, l.title,
+              COALESCE(
+                (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                   FROM listing_images li
+                  WHERE li.listing_id = l.id
+                  ORDER BY li.sort_order, li.created_at
+                  LIMIT 1),
+                l.image_url
+              ) AS listing_image_url
        FROM auctions a
        INNER JOIN listings l ON l.id = a.listing_id
        WHERE a.id = $1 FOR UPDATE OF a`,
@@ -1989,6 +2146,7 @@ app.post('/auctions/:auctionId/second-chance/decline', async (request, reply) =>
         listing_id: auction.listing_id,
         seller_id: auction.seller_id,
         title: auction.title,
+        listing_image_url: auction.listing_image_url,
       },
       excludeBidderId: userId,
       reason: 'second_chance_declined',
@@ -2040,8 +2198,25 @@ app.post('/auctions/:auctionId/accept-highest-bid', async (request, reply) => {
       seller_id: string;
       listing_id: string;
       status: string;
+      title: string | null;
+      listing_image_url: string | null;
     }>(
-      `SELECT id, seller_id, listing_id, status FROM auctions WHERE id = $1 FOR UPDATE`,
+      `SELECT a.id, a.seller_id, a.listing_id, a.status, l.title,
+              -- Notification cover resolution — same grammar as the bid
+              -- route's cover_media LATERAL (video poster, else listing
+              -- image). Scalar subquery: the FOR UPDATE lock scope on
+              -- auctions is unchanged by the join.
+              COALESCE(
+                (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                   FROM listing_images li
+                  WHERE li.listing_id = l.id
+                  ORDER BY li.sort_order, li.created_at
+                  LIMIT 1),
+                l.image_url
+              ) AS listing_image_url
+       FROM auctions a
+       INNER JOIN listings l ON l.id = a.listing_id
+       WHERE a.id = $1 FOR UPDATE OF a`,
       [auctionId],
     );
 
@@ -2135,9 +2310,18 @@ app.post('/auctions/:auctionId/accept-highest-bid', async (request, reply) => {
       await queueUserNotification({
         userId: top.bidder_id,
         title: 'Seller accepted your bid',
-        body: `The seller accepted your bid of £${Number(top.amount_gbp).toFixed(2)} even though the reserve wasn't met. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} to complete your purchase.`,
+        // "Pay by <deadline>" is the fact; the row's trailing action already
+        // says "Complete purchase", so the body does not restate it.
+        body: `The seller accepted your bid of £${Number(top.amount_gbp).toFixed(2)} even though the reserve wasn't met. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`,
         eventType: 'auction_won',
-        payload: { auctionId, event: 'seller_accepted_below_reserve', paymentDeadlineAt: paymentDeadline },
+        payload: {
+          auctionId,
+          listingId: auction.listing_id,
+          listingTitle: auction.title ?? undefined,
+          listingImage: auction.listing_image_url ?? undefined,
+          event: 'seller_accepted_below_reserve',
+          paymentDeadlineAt: paymentDeadline,
+        },
         route: { screen: 'AuctionDetail', params: { auctionId } },
         idempotencyKey: `auction-accept-${auctionId}`,
       });
@@ -2196,10 +2380,19 @@ app.post('/auctions/:auctionId/end-early', async (request, reply) => {
       reserve_price_gbp: string | null;
       starts_at: string;
       ends_at: string;
+      listing_image_url: string | null;
     }>(
       `SELECT a.id, a.seller_id, a.listing_id, l.title, a.status,
               a.cancelled_at, a.settled_at, a.paid_at, a.winner_bidder_id,
-              a.reserve_price_gbp::text, a.starts_at::text, a.ends_at::text
+              a.reserve_price_gbp::text, a.starts_at::text, a.ends_at::text,
+              COALESCE(
+                (SELECT CASE WHEN li.media_type = 'video' THEN li.poster_url END
+                   FROM listing_images li
+                  WHERE li.listing_id = l.id
+                  ORDER BY li.sort_order, li.created_at
+                  LIMIT 1),
+                l.image_url
+              ) AS listing_image_url
        FROM auctions a
        INNER JOIN listings l ON l.id = a.listing_id
        WHERE a.id = $1
@@ -2351,11 +2544,14 @@ app.post('/auctions/:auctionId/end-early', async (request, reply) => {
         notification: {
           userId: top.bidder_id,
           title: 'You won the auction',
-          body: `The seller ended ${auction.title} early — you won at £${topBidGbp.toFixed(2)}. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} to complete your purchase.`,
+          // Fact plus deadline only — the row's trailing action carries the verb.
+          body: `The seller ended ${auction.title} early — you won at £${topBidGbp.toFixed(2)}. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`,
           eventType: 'auction_won',
           payload: {
             auctionId,
             listingId: auction.listing_id,
+            listingTitle: auction.title,
+            listingImage: auction.listing_image_url ?? undefined,
             event: 'auction_won',
             reason: 'seller_ended_early',
             paymentDeadlineAt: paymentDeadline,
@@ -2379,7 +2575,7 @@ app.post('/auctions/:auctionId/end-early', async (request, reply) => {
           title: 'Auction ended early — awaiting payment',
           body: `${auction.title} ended early and sold at £${topBidGbp.toFixed(2)} to the highest bidder. Awaiting buyer payment.`,
           eventType: 'auction_sold_awaiting_payment',
-          payload: { auctionId, listingId: auction.listing_id, event: 'auction_ended_early' },
+          payload: { auctionId, listingId: auction.listing_id, listingTitle: auction.title, listingImage: auction.listing_image_url ?? undefined, event: 'auction_ended_early' },
           route: { screen: 'AuctionDetail', params: { auctionId } },
           idempotencyKey: `auction-end-early-seller-${auctionId}`,
           metadata: { reason: 'seller_ended_early' },

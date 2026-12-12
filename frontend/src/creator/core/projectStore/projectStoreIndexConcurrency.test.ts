@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: vi.fn(async (key: string) => {
-      if (key === '@thryftverse/creator/project_index') {
+      if (key.startsWith('@thryftverse/creator/project_index')) {
         mocks.indexReads += 1;
         // Force the first index read to finish after the second create would
         // have read/written without serialization. Later reads observe the
@@ -49,7 +49,16 @@ vi.mock('expo-file-system', () => {
       }
       mocks.directories.delete(this.uri);
     }
-    list() { return []; }
+    list() {
+      const prefix = this.uri.replace(/\/+$/, '') + '/';
+      const children = new Set<string>();
+      for (const uri of mocks.directories) {
+        if (!uri.startsWith(prefix)) continue;
+        const name = uri.slice(prefix.length).split('/')[0];
+        if (name) children.add(name);
+      }
+      return [...children].map((name) => new Directory(prefix + name + '/'));
+    }
   }
 
   class File {
@@ -80,6 +89,8 @@ vi.mock('expo-file-system', () => {
 
 import { ProjectStore } from './ProjectStore';
 import { AssetRegistry } from './AssetRegistry';
+import { createCreatorDraftStorage } from './draftStorage';
+import { getAccountScope, setAccountScope } from '../../../lib/accountScope';
 
 describe('ProjectStore index mutation serialization', () => {
   beforeEach(() => {
@@ -102,6 +113,68 @@ describe('ProjectStore index mutation serialization', () => {
     expect(entries.map((entry) => entry.projectId).sort()).toEqual(
       [first.projectId, second.projectId].sort(),
     );
+  });
+
+  it('uses separate indexes for every account-owned project root', async () => {
+    const defaultStore = new ProjectStore();
+    const isolatedStore = new ProjectStore('file:///isolated-projects/');
+    const defaultProject = await defaultStore.createProject('look');
+    const isolatedProject = await isolatedStore.createProject('poster');
+
+    expect(mocks.storage.has('@thryftverse/creator/project_index')).toBe(true);
+    expect(mocks.storage.has('@thryftverse/creator/project_index:file%3A%2F%2F%2Fisolated-projects%2F')).toBe(true);
+    expect((await defaultStore.listProjects()).map((entry) => entry.projectId)).toEqual([defaultProject.projectId]);
+    expect((await isolatedStore.listProjects()).map((entry) => entry.projectId)).toEqual([isolatedProject.projectId]);
+  });
+
+  it('does not replace an unreadable index while creating a project', async () => {
+    const key = '@thryftverse/creator/project_index';
+    mocks.storage.set(key, '{broken');
+    const store = new ProjectStore();
+    await expect(store.listProjects()).rejects.toThrow();
+    await expect(store.createProject('look')).rejects.toThrow();
+    expect(mocks.storage.get(key)).toBe('{broken');
+  });
+
+  it('keeps index rebuild and deletion inside the owning base directory', async () => {
+    const firstStore = new ProjectStore('file:///first-projects/');
+    const secondStore = new ProjectStore('file:///second-projects/');
+    const firstProject = await firstStore.createProject('look');
+    const secondProject = await secondStore.createProject('poster');
+
+    // A rebuild scans only its own root and cannot replace the other root's index.
+    await firstStore.rebuildIndex();
+    expect((await firstStore.listProjects()).map((entry) => entry.projectId)).toEqual([firstProject.projectId]);
+    expect((await secondStore.listProjects()).map((entry) => entry.projectId)).toEqual([secondProject.projectId]);
+
+    await firstStore.deleteProject(firstProject.projectId);
+    expect(await firstStore.listProjects()).toEqual([]);
+    expect((await secondStore.listProjects()).map((entry) => entry.projectId)).toEqual([secondProject.projectId]);
+    expect(await secondStore.loadProject(secondProject.projectId)).not.toBeNull();
+  });
+
+  it('keeps scoped account and guest projects outside legacy garbage collection', async () => {
+    const legacyStore = new ProjectStore();
+    await legacyStore.init();
+
+    setAccountScope('gc-owner');
+    const accountStore = createCreatorDraftStorage(getAccountScope()).projectStore;
+    await accountStore.init();
+    const accountProject = accountStore.getProjectDir('accountDraft');
+    mocks.directories.add(accountProject);
+
+    setAccountScope(null);
+    const guestStore = createCreatorDraftStorage(getAccountScope()).projectStore;
+    await guestStore.init();
+    const guestProject = guestStore.getProjectDir('guestDraft');
+    mocks.directories.add(guestProject);
+
+    expect(accountStore.getBaseDir()).toContain('/creator_scoped_projects/');
+    expect(guestStore.getBaseDir()).toContain('/creator_scoped_projects/');
+    expect(legacyStore.getBaseDir()).toContain('/creator_projects/');
+    expect(await legacyStore.gc([])).toEqual([]);
+    expect(mocks.directories.has(accountProject)).toBe(true);
+    expect(mocks.directories.has(guestProject)).toBe(true);
   });
 
   it('serializes concurrent project read-modify-write updates', async () => {

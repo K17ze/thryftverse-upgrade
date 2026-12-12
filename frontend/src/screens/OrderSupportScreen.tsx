@@ -611,15 +611,20 @@ function OrderSupportContent({ navigation, route, viewerId }: Props & { viewerId
               </>
             )}
             {submission?.kind === 'unconfirmed' && (
-              <>
-                <Text style={styles.resultTitle} accessibilityRole="header">
-                  {t(submission.stage === 'return' ? 'orderSupport.returnUnconfirmedTitle' : 'orderSupport.ticketUnconfirmedTitle')}
-                </Text>
-                <Caption color={colors.textSecondary}>
-                  {t(submission.stage === 'return' ? 'orderSupport.returnUnconfirmedBody' : 'orderSupport.ticketUnconfirmedBody')}
-                </Caption>
+              <View style={styles.unconfirmedOutcome}>
+                <View style={styles.unconfirmedMessage}>
+                  <AppIcon concept="clock" size="standard" color="warningText" decorative />
+                  <View style={styles.orderInfo}>
+                    <Text style={styles.resultTitle} accessibilityRole="header">
+                      {t(submission.stage === 'return' ? 'orderSupport.returnUnconfirmedTitle' : 'orderSupport.ticketUnconfirmedTitle')}
+                    </Text>
+                    <Caption color={colors.textSecondary}>
+                      {t(submission.stage === 'return' ? 'orderSupport.returnUnconfirmedBody' : 'orderSupport.ticketUnconfirmedBody')}
+                    </Caption>
+                  </View>
+                </View>
                 <AppButton title={t(submission.stage === 'return' ? 'orderSupport.retryReturn' : 'orderSupport.retryTicket')} onPress={resume} />
-              </>
+              </View>
             )}
             {submission?.kind === 'blocked' && (
               <>
@@ -747,6 +752,13 @@ function createStyles(colors: ThemeColors) {
   resultSection: {
     gap: Space.sm,
     paddingBottom: Space.md },
+  unconfirmedOutcome: {
+    gap: Space.md,
+    paddingVertical: Space.sm },
+  unconfirmedMessage: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.sm },
   resultTitle: {
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,

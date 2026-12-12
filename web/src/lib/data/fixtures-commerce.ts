@@ -1790,9 +1790,17 @@ export function bumpListing(id: string): Listing | null {
 
 /**
  * Fixture-mode status write — mirrors mobile patchListingOnApi({status}).
- * 'sold' takes the listing off the public shelf; 'active' relists it.
+ * 'sold' takes the listing off the public shelf; 'active' relists it; 'draft' is
+ * where a scheduled listing lands when its owner takes it out of the schedule.
+ * The accepted states are the ones the shared transition table says a status
+ * PATCH can produce (packages/domain/listingStatus.js); a fixture that could
+ * write a state the API would refuse would be simulating a product that does not
+ * exist.
  */
-export function setListingStatus(id: string, status: 'active' | 'sold'): Listing | null {
+export function setListingStatus(
+  id: string,
+  status: 'active' | 'sold' | 'paused' | 'draft',
+): Listing | null {
   const listing = MY_LISTINGS.find((l) => l.id === id);
   if (!listing) return null;
   listing.status = status;

@@ -686,7 +686,7 @@ function createStyles(colors: ThemeColors) {
   },
   fontPresetTarget: {
     minHeight: Control.hit,
-    minWidth: 44,
+    minWidth: Control.hit,
     justifyContent: 'center',
   },
   fontPresetPill: {

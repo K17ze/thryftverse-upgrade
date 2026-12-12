@@ -10,6 +10,7 @@ import type {
   ImpressionEntry,
 } from '../domain/recommendation';
 import { deriveScoreBand, deriveServeMode } from '../domain/recommendation';
+import { confirmRecommendationImpressions } from '../platform/product/recommendationImpressions';
 
 interface BackendRecommendationItem {
   listing: BackendListingRow;
@@ -408,40 +409,21 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
   const confirmImpressions = React.useCallback(
     async (entries: ImpressionEntry[]) => {
       if (entries.length === 0) return;
+      // Attribution lives in the shared owner now (platform/product/
+      // recommendationImpressions). This surface supplies what only it knows:
+      // which serve emitted each listing, with the current page's serve as the
+      // fallback for a tile that left the data set before its confirmation landed.
       const serveByListing = new Map<string, string>();
       for (const item of itemsRef.current) {
         if (item.serveRequestId) serveByListing.set(item.listing.id, item.serveRequestId);
       }
-      const fallbackRequestId = pageRef.current?.requestId ?? null;
-
-      // A viewable flush can span tiles from several pages. Each entry is
-      // attributed to the serve that emitted its listing so the backend's
-      // request-scoped impression row matches; entries whose serve can no
-      // longer be identified fall back to the feed's own serve.
-      const grouped = new Map<string, ImpressionEntry[]>();
-      for (const entry of entries) {
-        const requestId = serveByListing.get(entry.listingId) ?? fallbackRequestId;
-        if (!requestId) continue;
-        const bucket = grouped.get(requestId);
-        if (bucket) bucket.push(entry);
-        else grouped.set(requestId, [entry]);
-      }
-
-      for (const [requestId, bucket] of grouped) {
-        try {
-          await fetchJson(
-            '/recommendations/impressions',
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ requestId, entries: bucket }),
-            },
-            { maxRetries: 1, timeoutMs: 8000 }
-          );
-        } catch {
-          // Best-effort: viewability confirmation failure is non-fatal.
-        }
-      }
+      await confirmRecommendationImpressions(
+        entries,
+        (listingId) => {
+          const requestId = serveByListing.get(listingId) ?? pageRef.current?.requestId ?? null;
+          return requestId ? { requestId } : null;
+        },
+      );
     },
     []
   );

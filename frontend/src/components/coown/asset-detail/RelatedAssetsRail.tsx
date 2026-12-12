@@ -16,7 +16,6 @@ import { ExchangeLayout, Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
 import { CachedImage } from '../../CachedImage';
-import { formatFullCount } from '../../../utils/numberFormat';
 import { CoOwnRelatedAssetsRailSkeleton } from '../CoOwnSkeletons';
 import { formatCoOwnIze } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
@@ -104,7 +103,10 @@ export function RelatedAssetsRail({
                   }]} />
                   <Text style={[styles.status, { color: colors.textMuted }]} numberOfLines={1}>
                     {relAvailable
-                      ? t('detail.related.unitsLeft', { count: formatFullCount(relAsset.availableUnits) })
+                      // i18next picks the plural form from `count`, so it must
+                      // stay numeric — a pre-formatted string ("1,234") breaks
+                      // plural resolution and the key misses entirely.
+                      ? t('detail.related.unitsLeft', { count: relAsset.availableUnits })
                       : t('detail.related.allocated')}
                   </Text>
                 </View>

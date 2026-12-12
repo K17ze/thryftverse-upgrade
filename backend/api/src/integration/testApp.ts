@@ -195,6 +195,7 @@ export async function createTestApp(): Promise<FastifyInstance> {
     allowedHeaders: [
       "Content-Type",
       "Authorization",
+      "Idempotency-Key",
       "X-Service-Token",
       "X-Security-Admin-Token",
     ],

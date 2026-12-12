@@ -51,8 +51,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { getI18nLocale } from '../../i18n/i18n';
-import { parseServerDate } from '../../utils/dateFormat';
+import { formatMonthHeading } from '../../utils/dateFormat';
 import type { ListingCommerceContext, SellerTrustSummary } from '../../platform/product';
 
 export interface ItemDetailTrustBlockProps {
@@ -114,11 +113,14 @@ export function ItemDetailTrustBlock({
 
   // "Member since October 2021" — the eBay tenure grammar. Rendered only
   // from a parseable backend timestamp; never derived from listing age.
+  // `formatMonthHeading` is the app's owner of a month band: the same name a
+  // wallet month rail or a membership line gives that month, in the reader's
+  // language and region. `getI18nLocale()` alone drops the region, and a device
+  // locale would write a seller's tenure in a language the reader is not reading.
   const memberSinceLabel = React.useMemo(() => {
-    const d = parseServerDate(seller?.memberSince);
-    return d
-      ? d.toLocaleDateString(getI18nLocale(), { year: 'numeric', month: 'long' })
-      : null;
+    const value = seller?.memberSince;
+    if (!value) return null;
+    return formatMonthHeading(value) || null;
   }, [seller?.memberSince]);
 
   const rows: TrustRowSpec[] = [];

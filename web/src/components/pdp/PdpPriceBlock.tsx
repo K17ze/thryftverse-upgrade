@@ -32,6 +32,7 @@ import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
 import { useDisplayCurrency } from '@/lib/currency';
 import { listingIdentity } from '@/lib/utils/listingAlt';
+import { categoryLabel } from '@/components/search/categoryDirectoryStore';
 import { CONDITION_META } from './PdpAbout';
 
 interface PdpPriceBlockProps {
@@ -72,10 +73,17 @@ export function PdpPriceBlock({
   const [conditionOpen, setConditionOpen] = useState(false);
   const canDisclose = Boolean(conditionMeta) || Boolean(sellerNotes);
 
+  // The category cell names the category the item was filed under. `listing.category` is a
+  // taxonomy row id, and this block's own `capitalize` renders `women-shoes` as "Women-shoes" —
+  // a buyer reading a slug as a product category. The About section on this same page already
+  // resolves the row through `categoryLabel`, so this reads the same name. A row that names
+  // nothing is left out rather than given an invented value.
+  const categoryValue = categoryLabel(listing.subcategory?.trim() || listing.category).trim() || null;
+
   const facts = [
     { label: 'Condition', value: listing.condition },
     { label: 'Size', value: listing.size ?? 'One size' },
-    { label: 'Category', value: listing.subcategory ?? listing.category },
+    ...(categoryValue ? [{ label: 'Category', value: categoryValue }] : []),
   ];
 
   return (

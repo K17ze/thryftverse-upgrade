@@ -22,6 +22,8 @@ export const DRAFT_UNDO_WINDOW_MS = 5000;
 interface DraftRemoval { token: string; expiresAt: number }
 const removalTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const removalUndoListeners = new Map<string, Set<() => void>>();
+let recoveryWriteQueue: RecoveryWriteQueue | null = null;
+let recoveryWriteQueueInit: Promise<RecoveryWriteQueue> | null = null;
 
 /** Listen for a draft becoming writable again after the user undoes removal. */
 export function subscribeDraftRemovalUndo(id: string, listener: () => void): () => void {
@@ -68,8 +70,6 @@ function scheduleRemoval(id: string, removal: DraftRemoval) {
 // semantics instead of being dropped or failing the save that produced
 // it. Lazily bound to the crash journal on first use; `null` on web
 // where there is no journal file.
-let recoveryWriteQueue: RecoveryWriteQueue | null = null;
-let recoveryWriteQueueInit: Promise<RecoveryWriteQueue> | null = null;
 async function getRecoveryWriteQueue(): Promise<RecoveryWriteQueue | null> {
   if (Platform.OS === 'web') return null;
   if (recoveryWriteQueue) return recoveryWriteQueue;
@@ -179,6 +179,29 @@ export class CreatorDraftService {
       if (await AsyncStorage.getItem(`${REMOVAL_PREFIX}${snapshot.id}`)) {
         throw new DraftPendingDeletionError(snapshot.id);
       }
+      const key = `${DRAFT_PREFIX}${snapshot.id}`;
+      // Preserve unreadable or lossy payloads before touching either the
+      // native project package or the compatibility slot. A failed salvage
+      // must abort the save rather than destroy the only recoverable bytes.
+      const existingRaw = await AsyncStorage.getItem(key);
+      if (existingRaw) {
+        let needsSalvage = false;
+        try {
+          needsSalvage = parseCreatorDocument(JSON.parse(existingRaw)).status !== 'success';
+        } catch {
+          needsSalvage = true;
+        }
+        if (needsSalvage) {
+          const salvageKey = `${key}.salvage`;
+          const previousSalvage = await AsyncStorage.getItem(salvageKey);
+          if (previousSalvage !== existingRaw) {
+            const destination = previousSalvage === null
+              ? salvageKey
+              : `${salvageKey}.${createStableId('revision')}`;
+            await AsyncStorage.setItem(destination, existingRaw);
+          }
+        }
+      }
       const queue = await getRecoveryWriteQueue();
       // The journal entry doubles as the recovery model
       // (snap_editor_recovery): `lastEditTime` feeds the 24h expiry and
@@ -208,23 +231,6 @@ export class CreatorDraftService {
       // gated by the media-identity check on the recovery path.
       if (persisted !== snapshot) {
         await queue?.writeRecoveryModel({ ...baseEntry, data: persisted });
-      }
-      const key = `${DRAFT_PREFIX}${doc.id}`;
-      // Never silently destroy a stored payload that this build could not
-      // losslessly read back. A partial / version-mismatched / corrupt slot
-      // may still be recoverable (a newer build, a repair pass), so its
-      // bytes get a `.salvage` sidecar before the overwrite.
-      const existingRaw = await AsyncStorage.getItem(key);
-      if (existingRaw) {
-        let needsSalvage = false;
-        try {
-          needsSalvage = parseCreatorDocument(JSON.parse(existingRaw)).status !== 'success';
-        } catch {
-          needsSalvage = true;
-        }
-        if (needsSalvage) {
-          await AsyncStorage.setItem(`${key}.salvage`, existingRaw).catch(() => {});
-        }
       }
       await AsyncStorage.setItem(key, JSON.stringify(persisted));
       await this.updateDraftIndex(persisted);
@@ -338,7 +344,13 @@ export class CreatorDraftService {
         result.status === 'success' &&
         JSON.stringify(migrated) !== JSON.stringify(parsed)
       ) {
-        await AsyncStorage.setItem(key, JSON.stringify(migrated)).catch(() => {});
+        // A save may complete while this read is parsing. Serialize the
+        // repair with draft writes and apply it only to the bytes we read.
+        await mutate(async () => {
+          if (await AsyncStorage.getItem(key) === raw) {
+            await AsyncStorage.setItem(key, JSON.stringify(migrated));
+          }
+        }).catch(() => {});
       }
       return {
         state: result.status,
@@ -647,17 +659,17 @@ export class CreatorDraftService {
 
   static async deleteFolder(id: string): Promise<void> {
     return mutate(async () => {
-      // Remove the folder record and unfile any drafts that belonged to it
+      // Read the complete index, including drafts hidden by the undo window.
+      // Rebuilding it from listDrafts() would permanently lose those entries.
       const folders = await this.getFoldersRaw();
+      const raw = await AsyncStorage.getItem(DRAFT_INDEX_KEY);
+      const drafts: DraftMeta[] = raw ? JSON.parse(raw) : [];
       const filtered = folders.filter((f) => f.id !== id);
-      await AsyncStorage.setItem(FOLDERS_KEY, JSON.stringify(filtered));
-
-      const drafts = await this.listDrafts();
       const updated = drafts.map((d) =>
         d.folderId === id ? { ...d, folderId: undefined } : d,
       );
-      // Persist the unfiled state back to the index
       await AsyncStorage.setItem(DRAFT_INDEX_KEY, JSON.stringify(updated));
+      await AsyncStorage.setItem(FOLDERS_KEY, JSON.stringify(filtered));
     });
   }
 
@@ -679,11 +691,9 @@ export class CreatorDraftService {
   private static async getFoldersRaw(): Promise<Folder[]> {
     const raw = await AsyncStorage.getItem(FOLDERS_KEY);
     if (!raw) return [];
-    try {
-      return JSON.parse(raw) as Folder[];
-    } catch {
-      return [];
-    }
+    // Do not replace unreadable stored folders with an empty collection on a
+    // later create, rename, or delete. Preserve the bytes for recovery.
+    return JSON.parse(raw) as Folder[];
   }
 
   /**

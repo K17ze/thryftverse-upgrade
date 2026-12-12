@@ -415,10 +415,18 @@ export function usePosterEffects(
     return adjust ? isAutoAdjustNode(adjust) : false;
   }, [currentEffects]);
 
+  // Auto-adjust runs real pixel analysis (`computeAutoAdjust`) — genuine
+  // async work. The busy flag feeds the button's loading state and the ref
+  // guards re-entry synchronously (a fast double-tap before the re-render
+  // would otherwise start two analyses whose results race).
+  const autoAdjustBusyRef = useRef(false);
+  const [isAutoAdjusting, setIsAutoAdjusting] = useState(false);
+
   const handleAutoAdjust = useCallback(async () => {
-    if (!selectedMediaLayer) return;
+    if (!selectedMediaLayer || autoAdjustBusyRef.current) return;
     const existing = currentEffects.find((n) => n.type === 'adjust');
     if (existing && isAutoAdjustNode(existing)) {
+      // Toggle-off is synchronous — no analysis, no busy state.
       const newEffects = currentEffects.filter((n) => n.type !== 'adjust');
       updateLayer(selectedMediaLayer.id, {
         type: 'media',
@@ -426,15 +434,22 @@ export function usePosterEffects(
       }, t('composer.history.removeAutoAdjust'));
       return;
     }
-    const autoNode = await computeAutoAdjust(effectsSourceUri);
-    const newEffects: EffectNode[] = [
-      ...currentEffects.filter((n) => n.type !== 'adjust'),
-      autoNode,
-    ];
-    updateLayer(selectedMediaLayer.id, {
-      type: 'media',
-      payload: { ...selectedMediaLayer.payload, effects: newEffects },
-    }, t('composer.history.applyAutoAdjust'));
+    autoAdjustBusyRef.current = true;
+    setIsAutoAdjusting(true);
+    try {
+      const autoNode = await computeAutoAdjust(effectsSourceUri);
+      const newEffects: EffectNode[] = [
+        ...currentEffects.filter((n) => n.type !== 'adjust'),
+        autoNode,
+      ];
+      updateLayer(selectedMediaLayer.id, {
+        type: 'media',
+        payload: { ...selectedMediaLayer.payload, effects: newEffects },
+      }, t('composer.history.applyAutoAdjust'));
+    } finally {
+      autoAdjustBusyRef.current = false;
+      setIsAutoAdjusting(false);
+    }
   }, [selectedMediaLayer, currentEffects, updateLayer, effectsSourceUri, t]);
 
   // ── Filter HUD (swipe-to-filter indicator) ─────────────────────────
@@ -533,6 +548,7 @@ export function usePosterEffects(
     handleAIEffectApply,
     handleAIEffectRemove,
     handleAutoAdjust,
+    isAutoAdjusting,
     filterHudName,
     filterHudAnimatedStyle,
     cycleFilter,

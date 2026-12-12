@@ -5,12 +5,14 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
-  useWindowDimensions } from 'react-native';
+  useWindowDimensions,
+  type ViewabilityConfig,
+  type ViewToken } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { AppIcon } from '../common/AppIcon';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop, MediaTile } from '../../theme/designTokens';
+import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop, MediaTile, FeedLayout } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { RecommendationSection, RecommendationLook } from '../../platform/product';
 import { isRecommendationLook, ProductAnalytics } from '../../platform/product';
@@ -135,6 +137,9 @@ export interface RecommendationRailProps {
    *  this component: a shared rail with its own English is a component that
    *  cannot be localised. Without them the footer does not render at all. */
   paginationLabels?: RailPaginationLabels;
+  /** Receives the items this person actually reached in this rail. See the
+   *  FlashList wiring below for why that distinction is load-bearing. */
+  onViewableItemsChanged?: (info: ViewableItemsChangedInfo) => void;
 }
 
 export function RecommendationRail({
@@ -147,22 +152,29 @@ export function RecommendationRail({
   paginationError = null,
   onLoadMore,
   onRetryPage,
-  paginationLabels }: RecommendationRailProps) {
+  paginationLabels,
+  onViewableItemsChanged }: RecommendationRailProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
 
   const listingItems = section.items.filter((item): item is Listing => !isRecommendationLook(item));
 
-  const isComplementary = section.key === 'complete_the_look';
   const isPersonalised = section.personalised;
-  // Portrait 3:4 card geometry (2026 Poshmark/Depop standard).
-  // Card width targets 160–180px so taller portrait cards still show 2+ media
-  // objects in the first viewport. Height is derived from width via the 3:4
-  // ratio so the frame always matches the image crop.
-  const cardWidth = isComplementary
-    ? (screenWidth - Space.md) / 2.0
-    : (screenWidth - Space.md) / 2.15;
+  /* Rail card width, measured with the published grid geometry at two cards visible.
+   * This is a horizontal rail, so the column ladder does not apply — what applies is
+   * the gutter model and the resulting tile edge, which is the same number every
+   * other surface uses for a two-wide arrangement.
+   *
+   * It used to be `(screenWidth - Space.md) / 2.15` for ordinary rails and `/ 2.0`
+   * for complete-the-look. The 2.15 was a hand-tuned approximation of the published
+   * formula (it lands within a point of it at every phone width), and the comment
+   * beside it already stated the real target: 160–180px so two portrait cards stay in
+   * the first viewport. The second divisor overshot that target to 187–206 on a phone,
+   * and `isComplementary` changed nothing else about the card — no different content,
+   * no different state — so the same card was being drawn at two sizes for no reason. */
+  const railColumns = 2;
+  const cardWidth = FeedLayout.tileWidth(screenWidth, railColumns);
   const cardHeight = Math.round(cardWidth / AspectRatio.portrait);
   const showAccent = isPersonalised;
 
@@ -240,6 +252,13 @@ export function RecommendationRail({
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ItemSeparatorComponent={() => <View style={{ width: Space.sm }} />}
+        // A recommendation only counts as shown when it was actually reached.
+        // The backend's hide/feedback contract requires a confirmed impression row
+        // for the serve that produced the item, so a rail nobody scrolled to must
+        // not report its items as impressions. Optional: a caller that has no
+        // attribution path leaves this unset rather than guessing one.
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={RAIL_VIEWABILITY_CONFIG}
         onEndReached={onLoadMore ? onLoadMore : undefined}
         onEndReachedThreshold={ListPrefetch.feed}
         ListFooterComponent={
@@ -258,6 +277,22 @@ export function RecommendationRail({
       />
     </View>
   );
+}
+
+/**
+ * A rail card counts as shown only when most of it is on screen. Horizontal rails
+ * routinely leave the next card peeking at the trailing edge to signal that there
+ * is more; counting that sliver as an impression would over-report what the person
+ * saw and make every attributed hide look justified when it was not.
+ */
+const RAIL_VIEWABILITY_CONFIG: ViewabilityConfig = {
+  itemVisiblePercentThreshold: 60,
+  minimumViewTime: 250,
+};
+
+interface ViewableItemsChangedInfo {
+  changed: ViewToken[];
+  viewableItems: ViewToken[];
 }
 
 /**

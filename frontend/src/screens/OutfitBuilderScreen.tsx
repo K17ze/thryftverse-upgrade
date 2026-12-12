@@ -18,7 +18,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import { DockConstants, Space } from '../theme/designTokens';
+import { DockConstants, FeedLayout, Space } from '../theme/designTokens';
 import {
   useOutfitBuilderActions,
   useOutfitBuilderData,
@@ -38,10 +38,23 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 // ── Main Screen ──
 
+/* A fixed five-slot density: an outfit is top / bottom / shoes / bag / outer, and
+   that is the domain's own shape, not a count derived from the window. Named so the
+   decision is stated rather than appearing inside an arithmetic expression. */
+const OUTFIT_SLOT_COLUMNS = 5;
+
 export default function OutfitBuilderScreen() {
   const navigation = useNavigation<NavT>();
   const { width: SCREEN_W } = useWindowDimensions();
-  const SLOT_SIZE = (SCREEN_W - Space.lg * 4) / 5;
+  /* The five outfit slots sit inside the preview card, which insets itself by
+     `Space.md` of margin and `Space.md` of padding on each side. Their size used to
+     come from `(SCREEN_W − Space.lg × 4) / 5` — charging 24pt per gutter against a
+     row that declares none and lets `space-between` scatter whatever is left, so the
+     slots were narrower than the box could hold and the gaps between them were
+     uneven. Sized through the published grid owner at the width the card actually
+     provides, the five slots fill the row with even, named gutters. */
+  const previewInnerWidth = SCREEN_W - 2 * (Space.md + Space.md);
+  const SLOT_SIZE = FeedLayout.tileWidth(previewInnerWidth, OUTFIT_SLOT_COLUMNS, 0);
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 

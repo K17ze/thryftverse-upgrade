@@ -17,7 +17,56 @@ import { fetchUserListingsFromApi, type UserListingBrowseOptions } from '../../s
 import { fetchLooksFromApi } from '../../services/looksApi';
 import { fetchSellerReviews } from '../../services/sellerReviewsApi';
 import { useStore } from '../../store/useStore';
+import { getAccountScope, isAccountScopeCurrent, type AccountScope } from '../../lib/accountScope';
 import { queryKeys } from './queryKeys';
+
+type FollowWriteChain = { nextId: number; latestId: number; active: number; confirmed: unknown };
+type FollowMutationRequest = { shouldFollow: boolean; accountScope: AccountScope };
+type FollowMutationContext = { chainKey: string; operationId: number; accountScope: AccountScope; stale?: boolean };
+const followWriteChains = new WeakMap<object, Map<string, FollowWriteChain>>();
+
+function projectFollowState(value: unknown, isFollowing: boolean): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const aggregate = value as Record<string, unknown>;
+  const stats = aggregate.stats as Record<string, unknown> | undefined;
+  const viewer = aggregate.viewer as Record<string, unknown> | undefined;
+  const wasFollowing = viewer?.isFollowing;
+  const followerCount = stats?.followerCount;
+  const delta = typeof wasFollowing === 'boolean' && wasFollowing !== isFollowing
+    ? (isFollowing ? 1 : -1)
+    : 0;
+  return {
+    ...aggregate,
+    ...(stats ? { stats: {
+      ...stats,
+      ...(typeof followerCount === 'number' ? { followerCount: Math.max(0, followerCount + delta) } : {}),
+    } } : {}),
+    viewer: { ...viewer, isFollowing },
+  };
+}
+
+function getFollowWriteChains(client: object): Map<string, FollowWriteChain> {
+  let chains = followWriteChains.get(client);
+  if (!chains) {
+    chains = new Map();
+    followWriteChains.set(client, chains);
+  }
+  return chains;
+}
+
+/** Keep a concurrent seller-detail receipt in step with an optimistic profile
+ * mutation's rollback baseline, while each surface retains its own cache. */
+export function recordConfirmedFollow(
+  client: object,
+  userId: string,
+  accountScope: AccountScope,
+  isFollowing: boolean,
+): void {
+  if (!isAccountScopeCurrent(accountScope)) return;
+  const chainKey = `${accountScope.ownerId ?? 'anonymous'}:${accountScope.generation}:${userId}`;
+  const chain = getFollowWriteChains(client).get(chainKey);
+  if (chain) chain.confirmed = projectFollowState(chain.confirmed, isFollowing);
+}
 
 // ── User listings (infinite, status-filtered) ───────────────────────
 
@@ -90,32 +139,59 @@ export function useFollowingInfinite(userId: string | null | undefined) {
 export function useFollowMutation(userId: string) {
   const queryClient = useQueryClient();
   const profileKey = queryKeys.user.profile(userId);
-
-  return useMutation({
+  const mutation = useMutation<{ isFollowing: boolean }, Error, FollowMutationRequest, FollowMutationContext>({
     // Keyed so non-RQ surfaces (the composed Following feed on Home) can
     // observe successful follow/unfollow mutations via the mutation cache —
     // query invalidation alone cannot reach direct-fetch surfaces.
     mutationKey: ['social', 'follow', userId],
-    mutationFn: async (shouldFollow: boolean) => {
+    // Different profile surfaces can issue follow intents for the same
+    // target. Keep their network writes in user-intent order so a late earlier
+    // request cannot become the server's final relationship state.
+    scope: { id: `social-follow:${getAccountScope().generation}:${userId}` },
+    mutationFn: async ({ shouldFollow, accountScope }) => {
+      if (!isAccountScopeCurrent(accountScope)) throw new Error('Follow request belongs to an expired account session');
       if (shouldFollow) {
-        return followUser(userId);
+        return followUser(userId, accountScope);
       }
-      return unfollowUser(userId);
+      return unfollowUser(userId, accountScope);
     },
-    onMutate: async (shouldFollow) => {
+    onMutate: async ({ shouldFollow, accountScope }) => {
       await queryClient.cancelQueries({ queryKey: profileKey });
       const previous = queryClient.getQueryData(profileKey);
+      const chainKey = `${accountScope.ownerId ?? 'anonymous'}:${accountScope.generation}:${userId}`;
+      if (!isAccountScopeCurrent(accountScope)) {
+        return { chainKey, operationId: 0, accountScope, stale: true };
+      }
+      const chains = getFollowWriteChains(queryClient);
+      let chain = chains.get(chainKey);
+      if (!chain) {
+        chain = { nextId: 0, latestId: 0, active: 0, confirmed: previous };
+        chains.set(chainKey, chain);
+      }
+      if (chain.active === 0) chain.confirmed = previous;
+      const operationId = ++chain.nextId;
+      chain.latestId = operationId;
+      chain.active += 1;
       queryClient.setQueryData(profileKey, (old: unknown) => {
         if (!old || typeof old !== 'object') return old;
         const agg = old as Record<string, unknown>;
         const oldStats = (agg.stats as Record<string, unknown> | undefined) ?? {};
         const oldViewer = (agg.viewer as Record<string, unknown> | undefined) ?? {};
-        const oldFollowerCount = (oldStats.followerCount as number | undefined) ?? 0;
+        // The server treats follow edges idempotently. Mirror that contract in
+        // the optimistic projection: only a known relationship transition
+        // changes the count. In particular, don't invent a count when the
+        // viewer projection has not resolved yet.
+        const wasFollowing = oldViewer.isFollowing;
+        const followerDelta = typeof wasFollowing === 'boolean' && wasFollowing !== shouldFollow
+          ? (shouldFollow ? 1 : -1)
+          : 0;
         return {
           ...agg,
           stats: {
             ...oldStats,
-            followerCount: Math.max(0, oldFollowerCount + (shouldFollow ? 1 : -1)),
+            ...(typeof oldStats.followerCount === 'number'
+              ? { followerCount: Math.max(0, oldStats.followerCount + followerDelta) }
+              : {}),
           },
           viewer: {
             ...oldViewer,
@@ -123,14 +199,32 @@ export function useFollowMutation(userId: string) {
           },
         };
       });
-      return { previous };
+      return { chainKey, operationId, accountScope };
     },
-    onError: (_err, _shouldFollow, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(profileKey, context.previous);
+    onSuccess: (result, _request, context) => {
+      if (!context || context.stale || !isAccountScopeCurrent(context.accountScope)) return;
+      const chain = getFollowWriteChains(queryClient).get(context.chainKey);
+      if (chain) chain.confirmed = projectFollowState(chain.confirmed, result.isFollowing);
+    },
+    onError: (_err, _request, context) => {
+      if (context && !context.stale && isAccountScopeCurrent(context.accountScope)) {
+        // Only the latest intent may roll back. Its baseline includes any
+        // earlier successful writes, while a queued earlier failure cannot
+        // erase the newer optimistic relationship.
+        const chain = getFollowWriteChains(queryClient).get(context.chainKey);
+        if (chain?.latestId === context.operationId) queryClient.setQueryData(profileKey, chain.confirmed);
       }
     },
-    onSettled: () => {
+    onSettled: (_data, _error, _request, context) => {
+      if (!context || context.stale) return;
+      const chains = getFollowWriteChains(queryClient);
+      const chain = chains.get(context.chainKey);
+      if (chain) chain.active = Math.max(0, chain.active - 1);
+      if (chain?.active === 0) chains.delete(context.chainKey);
+      // Session purge clears query and mutation caches. A request from the old
+      // account may finish afterwards; it must not invalidate the new account's
+      // viewer-dependent profile projection.
+      if (!isAccountScopeCurrent(context.accountScope)) return;
       queryClient.invalidateQueries({ queryKey: profileKey });
       // The target's followers list gained/lost the viewer, and the
       // viewer's own following list changed — invalidate both so
@@ -145,6 +239,17 @@ export function useFollowMutation(userId: string) {
       }
     },
   });
+
+  // Capture account generation at the user action, not when a queued request
+  // eventually starts. This keeps an old account's queued intent from being
+  // sent with a newly active session's credentials.
+  return {
+    ...mutation,
+    mutate: (shouldFollow: boolean, options?: Parameters<typeof mutation.mutate>[1]) =>
+      mutation.mutate({ shouldFollow, accountScope: getAccountScope() }, options),
+    mutateAsync: (shouldFollow: boolean, options?: Parameters<typeof mutation.mutateAsync>[1]) =>
+      mutation.mutateAsync({ shouldFollow, accountScope: getAccountScope() }, options),
+  };
 }
 
 // ── Block / unblock mutation ────────────────────────────────────────

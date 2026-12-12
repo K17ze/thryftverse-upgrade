@@ -26,6 +26,7 @@ import {
   useInventoryFilters,
   useInventorySelection,
   useInventoryActions,
+  useInventoryTabLabels,
   useSellerPromotions } from '../hooks/inventory';
 import type { InventoryFilterTab, InventoryTabCounts } from '../hooks/inventory/types';
 import {
@@ -50,6 +51,7 @@ const EMPTY_STATE_KEYS: Record<InventoryFilterTab, { titleKey: string; ctaKey?: 
   all: { titleKey: 'empty.all', ctaKey: 'empty.startListing' },
   active: { titleKey: 'empty.active', ctaKey: 'empty.startListing' },
   offers: { titleKey: 'empty.offers' },
+  scheduled: { titleKey: 'empty.scheduled' },
   paused: { titleKey: 'empty.paused' },
   draft: { titleKey: 'empty.draft', ctaKey: 'empty.startListing' },
   underReview: { titleKey: 'empty.underReview' },
@@ -62,6 +64,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   const { formatFromFiat } = useFormattedPrice();
   const { show: showToast } = useToast();
   const { t: ti } = useAppTranslation('inventory');
+  // The word for the tab the seller is standing in — the same word the rail and each row's badge
+  // use. The search-empty message names the filter, so it must not name the internal key.
+  const tabLabel = useInventoryTabLabels();
   // The listing currently being promoted (drives the flat-fee sheet).
   const [promoteTarget, setPromoteTarget] = useState<ListingApiItem | null>(null);
   // Promotions management surface (full-screen modal, not a nav route).
@@ -77,10 +82,27 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     }, [promotions.refresh])
   );
 
+  // The scope is asked for before the rows: the tab, ordering and search term
+  // *are* the request, so the list on screen is the server's answer to it rather
+  // than a window filtered locally.
+  const {
+    searchText,
+    setSearchText,
+    searchQuery,
+    clearSearch,
+    activeFilter,
+    setActiveFilter,
+    sortOption,
+    setSortOption,
+    sortMenuOpen,
+    setSortMenuOpen,
+    scope } = useInventoryFilters();
+
   const {
     listings,
     setListings,
     isLoading,
+    isScopeLoading,
     isRefreshing,
     isLoadingMore,
     loadMoreError,
@@ -90,18 +112,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     load,
     loadMore,
     retryLoadMore,
-    onRefresh } = useInventoryData();
-
-  const {
-    searchQuery,
-    setSearchQuery,
-    activeFilter,
-    setActiveFilter,
-    sortOption,
-    setSortOption,
-    sortMenuOpen,
-    setSortMenuOpen,
-    filteredListings } = useInventoryFilters(listings);
+    onRefresh } = useInventoryData(scope);
 
   const {
     selectionMode,
@@ -144,24 +155,29 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   );
 
   /**
-   * Tab counts (eBay "Active (12)"). Status buckets come from the server
-   * totals when available and fall back to the loaded page — the partial
-   * note in the summary strip discloses that scope. 'offers' and
-   * 'underReview' have no totals bucket, so they count the loaded set,
-   * which is exactly what the tab reveals when tapped.
+   * Tab counts (eBay "Active (12)"). Every bucket the rail offers — the status
+   * buckets and the pending-offer filter — is counted by the server aggregate
+   * with the same definition its rows are served with, so a tab's number and the
+   * rows under it cannot drift. When that aggregate is unreachable the rail
+   * shows bare labels: a window of one bucket says nothing about the others, and
+   * `null` means no number rather than a guessed one.
    */
-  const tabCounts = useMemo<InventoryTabCounts>(() => ({
-    all: summary.total,
-    active: summary.active,
-    sold: summary.sold,
-    paused: summary.paused,
-    draft: summary.draft,
-    offers: listings.filter((l) => (l.engagement?.activeOfferCount ?? 0) > 0).length,
-    underReview: listings.filter((l) => l.status === 'risk_pending').length,
-  }), [summary, listings]);
+  const tabCounts = useMemo<InventoryTabCounts>(() => (
+    summary
+      ? {
+        all: summary.total,
+        active: summary.active,
+        sold: summary.sold,
+        paused: summary.paused,
+        draft: summary.draft,
+        scheduled: summary.scheduled,
+        underReview: summary.underReview,
+        offers: summary.offers,
+      }
+      : {}
+  ), [summary]);
 
-  const allSelected = filteredListings.length > 0
-    && filteredListings.every((l) => selectedIds.has(l.id));
+  const allSelected = listings.length > 0 && listings.every((l) => selectedIds.has(l.id));
 
   // ── States ──
   if (isLoading) {
@@ -189,7 +205,17 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     );
   }
 
-  const showFilteredEmpty = listings.length > 0 && filteredListings.length === 0;
+  /**
+   * Three different "nothing here" states, needing different words and different
+   * actions: the store is empty, this bucket is empty, or this search found
+   * nothing. Telling the first two apart needs a store-wide count — which is why
+   * a seller with 37 sold listings used to be shown the first-run "Nothing for
+   * sale yet / List your first piece" panel the moment they opened a tab that
+   * happened to have no rows in the loaded window. `summary` is the only thing
+   * here that speaks for the store, so it decides which of the two is claimed.
+   */
+  const storeEmpty = !error && summary !== null && summary.total === 0;
+  const showScopeEmpty = !storeEmpty && !isScopeLoading && listings.length === 0;
   const emptyKeys = EMPTY_STATE_KEYS[activeFilter];
 
   return (
@@ -207,7 +233,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
                 accessibilityLabel={ti('managePromotions')}
                 hapticFeedback="light"
               >
-                <AppIcon name="megaphone-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
+                <AppIcon name="megaphone" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
               </AnimatedPressable>
               <AnimatedPressable
                 style={styles.headerAction}
@@ -228,14 +254,18 @@ export default function InventoryManagementScreen({ navigation }: Props) {
       <View style={styles.root}>
         {/* ── Search bar ── */}
         <InventorySearchBar
-          value={searchQuery}
-          onChangeText={setSearchQuery}
+          value={searchText}
+          onChangeText={setSearchText}
+          onClear={clearSearch}
           colors={colors}
           styles={styles}
         />
 
         {/* ── Summary header — flat canvas, hairline separators ── */}
-        {listings.length > 0 ? (
+        {/* The store's own figures, from the store-wide aggregate. They stay put
+            while the seller moves between tabs, because they are not about the
+            tab. */}
+        {summary && summary.total > 0 ? (
           <InventorySummaryRow
             summary={summary}
             valueLabel={formatFromFiat(summary.totalValue, 'GBP')}
@@ -260,12 +290,16 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           sortMenuOpen={sortMenuOpen}
           onToggleMenu={() => setSortMenuOpen((v) => !v)}
           onSelectOption={(option) => { setSortOption(option); setSortMenuOpen(false); }}
-          colors={colors}
           styles={styles}
         />
 
-        {/* ── Inventory list ── */}
-        {listings.length === 0 ? (
+        {/* ── Inventory list ──
+            A new scope clears the rows it cannot answer, so the list area
+            skeletonises while the search bar, the rail and the sort row stay
+            where the seller's thumb already is. */}
+        {isScopeLoading ? (
+          <InventoryLoadingSkeleton slots="list" />
+        ) : storeEmpty ? (
           <ScrollView
             contentContainerStyle={styles.emptyScroll}
             refreshControl={<AppRefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.textMuted} />}
@@ -278,7 +312,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
               onCtaPress={() => navigation.navigate('Sell')}
             />
           </ScrollView>
-        ) : showFilteredEmpty ? (
+        ) : showScopeEmpty ? (
           <View style={styles.filteredEmptyWrap}>
             <EmptyState
               icon="filter-outline"
@@ -286,7 +320,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
                 ? ti('filteredEmptyTitle')
                 : ti(emptyKeys.titleKey)}
               subtitle={searchQuery
-                ? ti('filteredEmptySearch', { query: searchQuery, filter: activeFilter })
+                ? ti('filteredEmptySearch', { query: searchQuery, filter: tabLabel(activeFilter) })
                 : undefined}
               ctaLabel={!searchQuery && emptyKeys.ctaKey ? ti(emptyKeys.ctaKey) : undefined}
               onCtaPress={!searchQuery && emptyKeys.ctaKey ? () => navigation.navigate('Sell') : undefined}
@@ -295,7 +329,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           </View>
         ) : (
           <InventoryList
-            listings={filteredListings}
+            listings={listings}
             colors={colors}
             styles={styles}
             selectionMode={selectionMode}
@@ -336,9 +370,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
       {selectionMode ? (
         <InventoryBulkActionsBar
           selectedCount={selectedIds.size}
-          totalCount={filteredListings.length}
+          totalCount={listings.length}
           allSelected={allSelected}
-          onSelectAll={() => setAllSelected(filteredListings.map((l) => l.id), !allSelected)}
+          onSelectAll={() => setAllSelected(listings.map((l) => l.id), !allSelected)}
           onEdit={openBulkEdit}
           onPause={() => void handleBulkPause(false)}
           onResume={() => void handleBulkPause(true)}
@@ -426,29 +460,36 @@ export default function InventoryManagementScreen({ navigation }: Props) {
 // bar, the three-cell summary strip, the filter tab rail, the sort row and
 // Control.row-height item rows with the shared 52pt thumbnail box
 // (Control.hit + Space.sm, the same expression InventoryRow declares).
-function InventoryLoadingSkeleton() {
+// `slots="list"` is the same item rows on their own: on a tab, sort or search
+// change the chrome is already real and already correct, so only the rows it
+// cannot yet answer are reserved.
+function InventoryLoadingSkeleton({ slots = 'full' }: { slots?: 'full' | 'list' }) {
   const thumb = Control.hit + Space.sm;
   return (
     <View style={invSkeletonStyles.root}>
-      <View style={invSkeletonStyles.searchBar}>
-        <SkeletonBlock width="100%" height={Control.row} radius={Radius.md} />
-      </View>
-      <View style={invSkeletonStyles.summaryRow}>
-        {[0, 1, 2].map((cell) => (
-          <View key={cell} style={invSkeletonStyles.summaryCell}>
-            <SkeletonTextLine width="52%" height={TypographyV2.body.size} />
-            <SkeletonTextLine width="68%" height={TypographyV2.meta.size} />
+      {slots === 'full' ? (
+        <>
+          <View style={invSkeletonStyles.searchBar}>
+            <SkeletonBlock width="100%" height={Control.row} radius={Radius.md} />
           </View>
-        ))}
-      </View>
-      <View style={invSkeletonStyles.filterRail}>
-        {[56, 64, 48, 72, 52].map((w, i) => (
-          <SkeletonTextLine key={i} width={w} height={TypographyV2.body.size} />
-        ))}
-      </View>
-      <View style={invSkeletonStyles.sortRow}>
-        <SkeletonTextLine width={72} height={TypographyV2.meta.lineHeight} />
-      </View>
+          <View style={invSkeletonStyles.summaryRow}>
+            {[0, 1, 2].map((cell) => (
+              <View key={cell} style={invSkeletonStyles.summaryCell}>
+                <SkeletonTextLine width="52%" height={TypographyV2.body.size} />
+                <SkeletonTextLine width="68%" height={TypographyV2.meta.size} />
+              </View>
+            ))}
+          </View>
+          <View style={invSkeletonStyles.filterRail}>
+            {[56, 64, 48, 72, 52].map((w, i) => (
+              <SkeletonTextLine key={i} width={w} height={TypographyV2.body.size} />
+            ))}
+          </View>
+          <View style={invSkeletonStyles.sortRow}>
+            <SkeletonTextLine width={72} height={TypographyV2.meta.lineHeight} />
+          </View>
+        </>
+      ) : null}
       {Array.from({ length: 6 }).map((_, i) => (
         <View key={i} style={invSkeletonStyles.row}>
           <SkeletonBlock width={thumb} height={thumb} radius={Radius.md} />

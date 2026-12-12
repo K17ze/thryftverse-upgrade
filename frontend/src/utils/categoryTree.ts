@@ -186,3 +186,43 @@ export function rowForListing(
   if (byCategory) return byCategory;
   return findRowByToken(index, subcategoryToken);
 }
+
+/**
+ * The name a listing's category is read by.
+ *
+ * A listing stores the row it was filed under — a taxonomy id in `category`, or, for
+ * rows written before the taxonomy was addressable, the name itself; which column
+ * holds it depends on how deep the item was filed. This answers through
+ * `rowForListing`, the same lookup a category tile uses to claim its photography, so
+ * a listing is labelled one way in the category index and the same way in the
+ * seller's own analytics.
+ *
+ * Display names are not unique in this taxonomy — "Shoes" and "Clothing" exist under
+ * Women, Men and Kids — so a name is shown bare only when it is the only row with
+ * that name, and qualified by its parent when it is not. Showing "Shoes" for two
+ * different filings is the case where a correct name is still a wrong answer.
+ *
+ * A token the taxonomy does not carry comes back exactly as it was stored. Showing
+ * what a row actually says is honest; inventing a name for a row that does not exist
+ * is not.
+ */
+export function categoryDisplayName(
+  index: CategoryIndex,
+  categoryToken: unknown,
+  subcategoryToken?: unknown,
+): string | null {
+  const category = typeof categoryToken === 'string' ? categoryToken.trim() : '';
+  const subcategory = typeof subcategoryToken === 'string' ? subcategoryToken.trim() : '';
+  if (!category && !subcategory) return null;
+
+  const row = rowForListing(index, category || undefined, subcategory || undefined);
+  if (!row) return category || subcategory;
+
+  const sharesItsName = [...index.rowsById.values()].some(
+    (other) => other.id !== row.id && other.name === row.name,
+  );
+  if (!sharesItsName) return row.name;
+
+  const parent = parentOf(index, row);
+  return parent ? `${parent.name} · ${row.name}` : row.name;
+}

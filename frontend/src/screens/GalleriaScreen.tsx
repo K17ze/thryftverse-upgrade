@@ -7,6 +7,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ChromeGeometry, Space } from '../theme/designTokens';
+import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { OfflineBanner } from '../components/OfflineBanner';
 import {
@@ -45,6 +46,7 @@ export default function GalleriaScreen() {
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const styles = useGalleriaStyles();
+  const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const { t } = useAppTranslation('galleria');
 
@@ -282,12 +284,14 @@ export default function GalleriaScreen() {
           paddingBottom: ChromeGeometry.screenBottomInset }}
         showsVerticalScrollIndicator={false}
         refreshControl={
+          // The pull gesture needs visible feedback while refreshing —
+          // every other feed tints the spinner with the brand colour;
+          // a transparent spinner reads as a dead screen.
           <AppRefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="transparent"
-            colors={['transparent']}
-            progressBackgroundColor="transparent"
+            tintColor={colors.brand}
+            colors={[colors.brand]}
           />
         }
       />

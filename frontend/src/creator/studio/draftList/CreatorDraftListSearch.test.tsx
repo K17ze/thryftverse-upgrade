@@ -1,12 +1,20 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { expect, it, vi } from 'vitest';
+import type { CreatorDraftStorageOrigin } from '../../core/projectStore/draftStorage';
+import type { DraftLibraryItem } from './useDraftLibrary';
 
 const harness = vi.hoisted(() => {
-  const drafts = [
-    { id: 'autumn-folder', type: 'look', title: 'Autumn layers', updatedAt: '2026-10-03T00:00:00Z', folderId: 'seasonal' },
-    { id: 'autumn-other', type: 'poster', title: 'Autumn campaign', updatedAt: '2026-10-02T00:00:00Z', folderId: 'archive' },
-    { id: 'spring-folder', type: 'look', title: 'Spring layers', updatedAt: '2026-10-01T00:00:00Z', folderId: 'seasonal' },
+  /* Typed as the real library item shape. Left to inference, every element's
+     `origin` widens to `{ kind: string; ownerId: string }` from the first row,
+     which is not a shape production accepts — it rejects an account-less
+     legacy or guest draft, and that is precisely the case this file tests.
+     `storage` stays a stub: this screen only ever calls `assertCurrent()` on it,
+     so the handle's other members are asserted away rather than faked. */
+  const drafts: DraftLibraryItem[] = [
+    { id: 'autumn-folder', type: 'look', title: 'Autumn layers', updatedAt: '2026-10-03T00:00:00Z', folderId: 'seasonal', origin: { kind: 'account', ownerId: 'owner-a' }, originKey: 'account:owner-a', identity: 'account:owner-a:autumn-folder', storage: { assertCurrent() {} } as never },
+    { id: 'autumn-other', type: 'poster', title: 'Autumn campaign', updatedAt: '2026-10-02T00:00:00Z', folderId: 'archive', origin: { kind: 'account', ownerId: 'owner-a' }, originKey: 'account:owner-a', identity: 'account:owner-a:autumn-other', storage: { assertCurrent() {} } as never },
+    { id: 'spring-folder', type: 'look', title: 'Spring layers', updatedAt: '2026-10-01T00:00:00Z', folderId: 'seasonal', origin: { kind: 'account', ownerId: 'owner-a' }, originKey: 'account:owner-a', identity: 'account:owner-a:spring-folder', storage: { assertCurrent() {} } as never },
   ];
   return {
     library: {
@@ -14,14 +22,16 @@ const harness = vi.hoisted(() => {
       setDrafts: vi.fn(),
       draftDocs: {},
       folders: [
-        { id: 'seasonal', name: 'Seasonal', createdAt: '2026-01-01T00:00:00Z' },
-        { id: 'archive', name: 'Archive', createdAt: '2026-01-02T00:00:00Z' },
+        { id: 'seasonal', name: 'Seasonal', createdAt: '2026-01-01T00:00:00Z', originKey: 'account:owner-a', identity: 'account:owner-a:seasonal', origin: { kind: 'account', ownerId: 'owner-a' }, storage: {} },
+        { id: 'archive', name: 'Archive', createdAt: '2026-01-02T00:00:00Z', originKey: 'account:owner-a', identity: 'account:owner-a:archive', origin: { kind: 'account', ownerId: 'owner-a' }, storage: {} },
       ],
+      storages: [],
       loading: false,
       refreshing: false,
       error: null,
       loadDrafts: vi.fn(),
     },
+    navigate: vi.fn(),
   };
 });
 
@@ -29,7 +39,7 @@ vi.mock('react-native', async () => ({
   ...await import('../../../__tests__/reactNativeTestSurface'),
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 1, fontScale: 1 }),
 }));
-vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: vi.fn(), goBack: vi.fn() }) }));
+vi.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: harness.navigate, goBack: vi.fn() }) }));
 vi.mock('react-native-reanimated', () => {
   const identity = (value: number) => value;
   const factory = () => identity;
@@ -63,6 +73,7 @@ vi.mock('../../../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({
   t: (key: string, values?: Record<string, unknown>) => {
     if (key === 'draftList.noMatchTitle') return `No drafts match ${String(values?.query ?? '')}`;
     if (key === 'draftList.folderFilterA11y') return `Filter ${String(values?.name ?? '')}`;
+    if (key === 'draftList.folderOriginFilter') return `${String(values?.name ?? '')} · ${String(values?.source ?? '')} (${String(values?.count ?? '')})`;
     if (key === 'draftList.allProjects') return `All projects (${String(values?.count ?? '')})`;
     if (key === 'draftList.unfiled') return `Unfiled (${String(values?.count ?? '')})`;
     return key;
@@ -77,7 +88,7 @@ vi.mock('./FilterTab', () => ({
   FilterTab: (props: Record<string, unknown>) => React.createElement('FilterTab', props),
 }));
 vi.mock('./DraftCard', () => ({
-  DraftCard: ({ item }: { item: { id: string; title: string } }) => React.createElement('DraftCard', { testID: item.id, title: item.title }),
+  DraftCard: ({ item, onPress }: { item: { identity: string; title: string }; onPress: () => void }) => React.createElement('DraftCard', { testID: item.identity, title: item.title, onPress }),
 }));
 vi.mock('./EmptyDraftsState', () => ({ EmptyDraftsState: () => null }));
 vi.mock('./DraftListSkeleton', () => ({ DraftListSkeleton: () => null }));
@@ -109,11 +120,11 @@ it('filters live by title within the selected folder and recovers from the empty
   const input = tree.root.findByType('TextInput' as never);
   expect(input.props.accessibilityLabel).toBe('draftList.searchA11y');
   act(() => input.props.onChangeText(' autumn '));
-  expect(visibleDraftIds(tree)).toEqual(['autumn-folder', 'autumn-other']);
+  expect(visibleDraftIds(tree)).toEqual(['account:owner-a:autumn-folder', 'account:owner-a:autumn-other']);
 
-  const seasonalFolder = tree.root.find((node) => String(node.type) === 'FilterTab' && node.props.accessibilityLabel === 'Filter Seasonal');
+  const seasonalFolder = tree.root.find((node) => String(node.type) === 'FilterTab' && String(node.props.accessibilityLabel).startsWith('Seasonal'));
   act(() => seasonalFolder.props.onPress());
-  expect(visibleDraftIds(tree)).toEqual(['autumn-folder']);
+  expect(visibleDraftIds(tree)).toEqual(['account:owner-a:autumn-folder']);
 
   act(() => tree.root.findByType('TextInput' as never).props.onChangeText('no matching title'));
   expect(visibleDraftIds(tree)).toEqual([]);
@@ -123,5 +134,35 @@ it('filters live by title within the selected folder and recovers from the empty
     .find((node) => node.props.children?.props?.children === 'draftList.clearSearch');
   expect(clearRecovery).toBeDefined();
   act(() => clearRecovery!.props.onPress());
-  expect(visibleDraftIds(tree)).toEqual(['autumn-folder', 'spring-folder']);
+  expect(visibleDraftIds(tree)).toEqual(['account:owner-a:autumn-folder', 'account:owner-a:spring-folder']);
+});
+
+it('keeps equal raw IDs distinct and routes a legacy draft with its explicit origin', () => {
+  const originalLength = harness.library.drafts.length;
+  const legacy = {
+    ...harness.library.drafts[0],
+    /* A device-local draft has no account owner, which is exactly what the
+       discriminated origin union encodes; asserting the type here keeps the
+       fixture honest instead of inferring a widened shape. */
+    origin: { kind: 'legacy-device' } as CreatorDraftStorageOrigin,
+    originKey: 'legacy-device',
+    identity: 'legacy-device:autumn-folder',
+    storage: { assertCurrent() {} } as never,
+  };
+  harness.library.drafts.push(legacy);
+  harness.navigate.mockClear();
+  try {
+    const tree = renderScreen();
+    const cards = visibleDraftIds(tree);
+    expect(cards).toContain('account:owner-a:autumn-folder');
+    expect(cards).toContain('legacy-device:autumn-folder');
+    const legacyCard = tree.root.findByProps({ testID: 'legacy-device:autumn-folder' });
+    act(() => legacyCard.props.onPress());
+    expect(harness.navigate).toHaveBeenCalledWith('CreatorStudio', expect.objectContaining({
+      draftId: 'autumn-folder',
+      draftOrigin: { kind: 'legacy-device' },
+    }));
+  } finally {
+    harness.library.drafts.splice(originalLength);
+  }
 });

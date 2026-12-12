@@ -83,7 +83,8 @@ vi.mock('../hooks/useHaptic', () => ({
 // the real 'profile' and 'collection' namespace resources drive the rendered copy.
 import '../i18n/i18n';
 import { setI18nLocale } from '../i18n/i18n';
-import { fetchUserPublicMoodboards, type Moodboard } from '../services/moodboardApi';
+import { fetchMyMoodboardsPage, fetchUserPublicMoodboards, type Moodboard } from '../services/moodboardApi';
+import { canCommitProfilePage } from '../hooks/myprofile/profilePageOwnership';
 import {
   moodboardsToBoardItems,
   boardsTabVisible,
@@ -168,6 +169,46 @@ describe('fetchUserPublicMoodboards', () => {
   it('propagates errors — no silent fallback', async () => {
     api.fetchJson.mockRejectedValue(new Error('network down'));
     await expect(fetchUserPublicMoodboards('seed_u1')).rejects.toThrow('network down');
+  });
+});
+
+describe('fetchMyMoodboardsPage', () => {
+  beforeEach(() => api.fetchJson.mockReset());
+
+  it('uses the owner endpoint and preserves the server offset cursor', async () => {
+    api.fetchJson.mockResolvedValue({ items: [], hasMore: true, nextOffset: 24 });
+    const page = await fetchMyMoodboardsPage(24, 0);
+    expect(api.fetchJson).toHaveBeenCalledWith('/me/moodboards?limit=24');
+    expect(page).toEqual({ items: [], nextOffset: 24 });
+  });
+
+  it('requests the supplied offset and ends on the server terminal page', async () => {
+    api.fetchJson.mockResolvedValue({ items: [], hasMore: false, nextOffset: null });
+    const page = await fetchMyMoodboardsPage(24, 24);
+    expect(api.fetchJson).toHaveBeenCalledWith('/me/moodboards?limit=24&offset=24');
+    expect(page.nextOffset).toBeNull();
+  });
+
+  it('honors a terminal marker even when the last page is exactly full', async () => {
+    const board = { id: 'b1', title: 'Board', description: '', curator: 'me', curatorAvatar: '', items: [], coverImage: '', isPublic: false, theme: 'theme-linen', createdAt: '', updatedAt: '', creatorId: 'me', viewerRole: null, revision: 1, deletedAt: null };
+    api.fetchJson.mockResolvedValue({ items: Array.from({ length: 24 }, (_, i) => ({ ...board, id: `b${i}` })), hasMore: false, nextOffset: null });
+    const page = await fetchMyMoodboardsPage(24, 24);
+    expect(page.items).toHaveLength(24);
+    expect(page.nextOffset).toBeNull();
+  });
+
+  it('rejects a repeated owner-board cursor', async () => {
+    api.fetchJson.mockResolvedValue({ items: [], hasMore: true, nextOffset: 24 });
+    await expect(fetchMyMoodboardsPage(24, 24)).rejects.toThrow('non-advancing nextOffset');
+  });
+});
+
+describe('owner-scoped profile page commits', () => {
+  it('ignores a request from the previous signed-in owner after an account switch', () => {
+    const oldRequest = { owner: 'owner-a', id: 1 };
+    const newRequest = { owner: 'owner-b', id: 2 };
+    expect(canCommitProfilePage('owner-a', oldRequest, 'owner-b', newRequest)).toBe(false);
+    expect(canCommitProfilePage('owner-b', newRequest, 'owner-b', newRequest)).toBe(true);
   });
 });
 

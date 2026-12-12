@@ -18,6 +18,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 export interface EditGroupFieldsSectionProps {
   name: string;
   description: string;
+  disabled: boolean;
   onNameChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
 }
@@ -25,6 +26,7 @@ export interface EditGroupFieldsSectionProps {
 export function EditGroupFieldsSection({
   name,
   description,
+  disabled,
   onNameChange,
   onDescriptionChange,
 }: EditGroupFieldsSectionProps) {
@@ -37,11 +39,13 @@ export function EditGroupFieldsSection({
         <TextInput
           style={styles.input}
           value={name}
+          editable={!disabled}
           onChangeText={onNameChange}
           placeholder={t('edit.namePlaceholder')}
           placeholderTextColor={colors.textMuted}
           maxLength={80}
           accessibilityLabel={t('edit.nameA11y')}
+          accessibilityState={{ disabled }}
         />
         <Caption color={colors.textMuted} style={styles.charCount}>
           {name.length}/80
@@ -52,12 +56,14 @@ export function EditGroupFieldsSection({
         <TextInput
           style={[styles.input, styles.textarea]}
           value={description}
+          editable={!disabled}
           onChangeText={onDescriptionChange}
           placeholder={t('edit.descriptionPlaceholder')}
           placeholderTextColor={colors.textMuted}
           maxLength={280}
           multiline
           accessibilityLabel={t('edit.descriptionA11y')}
+          accessibilityState={{ disabled }}
         />
         <Caption color={colors.textMuted} style={styles.charCount}>
           {description.length}/280

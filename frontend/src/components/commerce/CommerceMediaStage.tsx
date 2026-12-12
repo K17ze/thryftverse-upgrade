@@ -20,12 +20,13 @@ import {
   GestureDetector,
   Gesture,
   FlatList } from 'react-native-gesture-handler';
+import { useIsFocused } from '@react-navigation/native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Image as ExpoImage } from 'expo-image';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, HitSlop, LetterSpacing, PressScale, Radius, Space, Stroke, ZIndex } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -39,9 +40,8 @@ import { Motion } from '../../theme/motionTokens';
 import type { ProductMediaItem } from '../../platform/product/productDetailViewModel';
 import { clamp, rubberBand as applyRubberBand } from '../../utils/posterPhysics';
 import { commerceMediaPageKey, useCommerceMediaPager } from '../../hooks/useCommerceMediaPager';
-import { useCommercePhotoZoom } from '../../hooks/useCommercePhotoZoom';
-
-const MAX_ZOOM = 4;
+import { MAX_INLINE_ZOOM, useCommercePhotoZoom, zoomPanBounds } from '../../hooks/useCommercePhotoZoom';
+import { preloadMediaStageWindow } from '../media/mediaStagePrefetch';
 
 const createSubComponentStyles = (colors: ThemeColors) => StyleSheet.create({
   page: {
@@ -49,19 +49,7 @@ const createSubComponentStyles = (colors: ThemeColors) => StyleSheet.create({
   image: {
     width: '100%',
     height: '100%' },
-  retryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.sm,
-    borderRadius: Radius.full,
-    backgroundColor: colors.surfaceAlt,
-    minHeight: Control.row },
-  retryText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textSecondary } });
+});
 
 interface MediaPageProps {
   item: ProductMediaItem;
@@ -97,22 +85,20 @@ function MediaPage({
   const reducedMotion = useReducedMotion();
   const { colors } = useAppTheme();
   const subComponentStyles = useMemo(() => createSubComponentStyles(colors), [colors]);
-  const [failed, setFailed] = useState(false);
-  // Retry key — incrementing forces CachedImage to remount and re-fetch.
-  const [retryKey, setRetryKey] = useState(0);
+  const [terminalFailure, setTerminalFailure] = useState(false);
+  useEffect(() => setTerminalFailure(false), [item.uri]);
   const {
     isZoomed, pinch, updateZoomMode, scale, savedScale, translateX, translateY, savedTranslateX, savedTranslateY,
-  } = useCommercePhotoZoom(pageKey, MAX_ZOOM, setZoomLock, onZoomStart);
+  } = useCommercePhotoZoom(pageKey, MAX_INLINE_ZOOM, setZoomLock, onZoomStart);
 
   // Pan is only enabled when zoomed in. When not zoomed, horizontal
   // swipes pass through to the parent FlatList for carousel pagination.
   const pan = Gesture.Pan()
-    .enabled(isZoomed)
+    .enabled(!terminalFailure && isZoomed)
     .onUpdate((e) => {
       const zoom = Math.max(scale.value, savedScale.value);
       if (zoom > 1) {
-        const maxX = (width * (zoom - 1)) / 2;
-        const maxY = (height * (zoom - 1)) / 2;
+        const { maxX, maxY } = zoomPanBounds(width, height, zoom);
         translateX.value = applyRubberBand(savedTranslateX.value + e.translationX, -maxX, maxX);
         translateY.value = applyRubberBand(savedTranslateY.value + e.translationY, -maxY, maxY);
       }
@@ -126,8 +112,7 @@ function MediaPage({
         translateY.value = withSpring(0, Motion.spring.settle);
         return;
       }
-      const maxX = (width * (zoom - 1)) / 2;
-      const maxY = (height * (zoom - 1)) / 2;
+      const { maxX, maxY } = zoomPanBounds(width, height, zoom);
       const tx = clamp(translateX.value + e.velocityX * 0.08, -maxX, maxX);
       const ty = clamp(translateY.value + e.velocityY * 0.08, -maxY, maxY);
       savedTranslateX.value = tx;
@@ -142,6 +127,7 @@ function MediaPage({
   // both magnified the photo and silently wishlisted the listing.
   // Inline zoom-in stays on pinch + the fullscreen viewer (single tap).
   const doubleTap = Gesture.Tap()
+    .enabled(!terminalFailure)
     .numberOfTaps(2)
     .onEnd((_event, success) => {
       if (!success) return;
@@ -160,6 +146,7 @@ function MediaPage({
 
   const singleTap = Gesture.Tap()
     .numberOfTaps(1)
+    .enabled(!terminalFailure)
     .onEnd((_event, success) => {
       if (!success) return;
       if (onOpenFullscreen) runOnJS(onOpenFullscreen)();
@@ -170,7 +157,7 @@ function MediaPage({
   // holding still past it wins the long-press, and any finger travel
   // (paging pan / pinch) fails it — same contract as ContextMenu.
   const longPress = Gesture.LongPress()
-    .enabled(Boolean(onLongPress))
+    .enabled(Boolean(onLongPress) && !terminalFailure)
     .minDuration(400)
     .maxDistance(12)
     .onStart(() => {
@@ -188,9 +175,9 @@ function MediaPage({
     <GestureDetector gesture={composed}>
       <Reanimated.View
         style={[subComponentStyles.page, { width, height }, animStyle]}
-        accessible
-        accessibilityRole="imagebutton"
-        accessibilityLabel={`${item.altText ?? mediaLabel ?? 'Listing image'}. Open fullscreen.`}
+        accessible={!terminalFailure}
+        accessibilityRole={terminalFailure ? undefined : 'imagebutton'}
+        accessibilityLabel={terminalFailure ? undefined : `${item.altText ?? mediaLabel ?? 'Listing image'}. Open fullscreen.`}
         accessibilityHint={onLongPress ? 'Long-press for image actions' : undefined}
         accessibilityActions={onLongPress ? [{ name: 'longpress' as const, label: 'Open image actions' }] : undefined}
         onAccessibilityAction={onLongPress
@@ -199,31 +186,12 @@ function MediaPage({
             }
           : undefined}
         accessibilityIgnoresInvertColors
-        onAccessibilityTap={onOpenFullscreen}
+        onAccessibilityTap={terminalFailure ? undefined : onOpenFullscreen}
       >
-        {failed || !item.uri ? (
-          <ImageEmptyGraphic
-            icon="image-outline"
-            label="Photo unavailable"
-            style={subComponentStyles.image}
-          >
-            <AnimatedPressable
-              style={subComponentStyles.retryBtn}
-              scaleValue={PressScale.tap}
-              activeOpacity={0.85}
-              onPress={() => { setFailed(false); setRetryKey((k) => k + 1); }}
-              accessibilityLabel="Retry loading image"
-              accessibilityRole="button"
-            >
-              <AppIcon name="refresh-outline" size={IconSize.compact} color="textSecondary" decorative />
-              <Text style={subComponentStyles.retryText}>Retry</Text>
-            </AnimatedPressable>
-          </ImageEmptyGraphic>
-        ) : (
+        {item.uri ? (
           // Single image path — the focal point (when the media contract
           // carries one) is a prop, not a branching condition.
           <CachedImage
-            key={retryKey}
             uri={item.uri}
             previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
             blurhash={item.blurhash ?? undefined}
@@ -234,9 +202,12 @@ function MediaPage({
             transition={Motion.duration.normal}
             focalPoint={item.focalPoint ?? undefined}
             sharedTransitionTag={sharedTransitionTag}
-            onError={() => setFailed(true)}
+            onError={() => setTerminalFailure(true)}
+            onLoad={() => setTerminalFailure(false)}
             downscaleWidth={width}
           />
+        ) : (
+          <ImageEmptyGraphic icon="image-outline" label="Photo unavailable" style={subComponentStyles.image} />
         )}
       </Reanimated.View>
     </GestureDetector>
@@ -265,9 +236,11 @@ function VideoPage({
   mediaLabel?: string;
   onOpenFullscreen?: () => void;
 }) {
+  const routeIsFocused = useIsFocused();
+  const { t } = useAppTranslation('looks');
   // Pause video when the page is offscreen (scrolled away) or the app
   // is backgrounded. This prevents audio bleed and saves resources.
-  const [appIsActive, setAppIsActive] = useState(true);
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState === 'active');
   const { colors } = useAppTheme();
   const subComponentStyles = useMemo(() => createSubComponentStyles(colors), [colors]);
   const videoControlStyles = useMemo(() => createVideoControlStyles(colors), [colors]);
@@ -277,18 +250,27 @@ function VideoPage({
   // Bespoke minimal control layer replaces generic useNativeControls.
   // Per audit 03: play/pause, mute, scrub only when meaningful, duration,
   // full-screen. Controls auto-hide after 3s of inactivity, reappear on tap.
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [wantsPlayback, setWantsPlayback] = useState(false);
+  const [isActuallyPlaying, setIsActuallyPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
+  const [playbackFailed, setPlaybackFailed] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
   const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userIsScrubbingRef = useRef(false);
-
   const sourceUri = item.uri;
-  const shouldPlay = isActive && appIsActive;
+  const requestedSource = useRef<string | null>(null);
+  const currentSource = useRef(sourceUri);
+  const initializedSource = useRef(sourceUri);
+  const isPageActive = useRef(isActive && appIsActive && routeIsFocused);
+  currentSource.current = sourceUri;
+  isPageActive.current = isActive && appIsActive && routeIsFocused;
 
-  const player = useVideoPlayer(sourceUri, (instance) => {
+  const shouldPlay = isActive && appIsActive && routeIsFocused;
+
+  const player = useVideoPlayer(null, (instance) => {
     try {
       instance.muted = true;
       instance.loop = false;
@@ -297,11 +279,41 @@ function VideoPage({
     }
   });
 
+  useEffect(() => {
+    if (initializedSource.current === sourceUri) return;
+    initializedSource.current = sourceUri;
+    requestedSource.current = null;
+    setPlaybackFailed(false);
+    setRetrying(false);
+    setWantsPlayback(false);
+    setIsActuallyPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+  }, [sourceUri]);
+
+  // Do not open a decoder or media connection for offscreen pager pages.
+  useEffect(() => {
+    if (!player || !shouldPlay || playbackFailed || requestedSource.current === sourceUri) return;
+    let cancelled = false;
+    requestedSource.current = sourceUri;
+    void player.replaceAsync(sourceUri).catch(() => {
+      if (!cancelled && currentSource.current === sourceUri && isPageActive.current) {
+        requestedSource.current = null;
+        setPlaybackFailed(true);
+        setWantsPlayback(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (requestedSource.current === sourceUri) requestedSource.current = null;
+    };
+  }, [player, playbackFailed, shouldPlay, sourceUri]);
+
   // Sync play/pause with isActive and appIsActive
   useEffect(() => {
     if (!player) return;
     try {
-      if (shouldPlay && isPlaying) {
+      if (shouldPlay && wantsPlayback && !playbackFailed) {
         player.play();
       } else {
         player.pause();
@@ -309,7 +321,7 @@ function VideoPage({
     } catch {
       /* no-op */
     }
-  }, [shouldPlay, isPlaying, player]);
+  }, [playbackFailed, shouldPlay, player, wantsPlayback]);
 
   // Sync mute state
   useEffect(() => {
@@ -325,43 +337,41 @@ function VideoPage({
   useEffect(() => {
     if (!player) return;
     const sub = player.addListener?.('playingChange', ({ isPlaying: playing }: { isPlaying: boolean }) => {
-      setIsPlaying(playing);
+      setIsActuallyPlaying(playing);
     });
-    return () => sub?.remove?.();
-  }, [player]);
-
-  // Track duration and current time for scrub bar
-  useEffect(() => {
-    if (!player) return;
-    const sub = player.addListener?.('statusChange', ({ status }: { status: string }) => {
+    const endSub = player.addListener?.('playToEnd', () => {
+      setWantsPlayback(false);
+      setIsActuallyPlaying(false);
+      if (player.duration > 0) setCurrentTime(player.duration);
+    });
+    const errorSub = player.addListener?.('statusChange', ({ status }: { status: string }) => {
+      if (!isPageActive.current || requestedSource.current !== currentSource.current) return;
       if (status === 'readyToPlay') {
-        try {
-          setDuration(player.duration || 0);
-        } catch {
-          /* no-op */
-        }
+        setDuration(player.duration || 0);
+        setPlaybackFailed(false);
+        setRetrying(false);
+      } else if (status === 'error') {
+        setPlaybackFailed(true);
+        setRetrying(false);
+        setWantsPlayback(false);
+        setIsActuallyPlaying(false);
       }
     });
-    return () => sub?.remove?.();
+    return () => { sub?.remove?.(); endSub?.remove?.(); errorSub?.remove?.(); };
   }, [player]);
 
-  // Poll current time for scrub bar (expo-video doesn't emit timeChange)
+  // Use expo-video's native time stream and subscribe only while visible audio is running.
   useEffect(() => {
-    if (!player || !shouldPlay) return;
-    const interval = setInterval(() => {
-      if (userIsScrubbingRef.current) return;
-      try {
-        setCurrentTime(player.currentTime || 0);
-        // Update duration if it wasn't set yet
-        if (duration === 0 && player.duration > 0) {
-          setDuration(player.duration);
-        }
-      } catch {
-        /* no-op */
-      }
-    }, 250);
-    return () => clearInterval(interval);
-  }, [player, shouldPlay, duration]);
+    if (!player || !shouldPlay || !isActuallyPlaying) return;
+    player.timeUpdateEventInterval = 0.25;
+    const sub = player.addListener?.('timeUpdate', ({ currentTime: time }: { currentTime: number }) => {
+      if (!userIsScrubbingRef.current) setCurrentTime(time);
+    });
+    return () => {
+      sub?.remove?.();
+      player.timeUpdateEventInterval = 0;
+    };
+  }, [player, shouldPlay, isActuallyPlaying]);
 
   React.useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -379,9 +389,9 @@ function VideoPage({
       clearTimeout(controlsTimerRef.current);
     }
     controlsTimerRef.current = setTimeout(() => {
-      if (isPlaying) setControlsVisible(false);
+      if (isActuallyPlaying) setControlsVisible(false);
     }, 3000);
-  }, [isPlaying]);
+  }, [isActuallyPlaying]);
 
   const hideControls = useCallback(() => {
     setControlsVisible(false);
@@ -392,10 +402,10 @@ function VideoPage({
 
   // Auto-hide controls when video starts playing
   useEffect(() => {
-    if (isPlaying && controlsVisible) {
+    if (isActuallyPlaying && controlsVisible) {
       showControls();
     }
-  }, [isPlaying, controlsVisible, showControls]);
+  }, [isActuallyPlaying, controlsVisible, showControls]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -407,7 +417,7 @@ function VideoPage({
   }, []);
 
   const togglePlayPause = useCallback(() => {
-    setIsPlaying((prev) => {
+    setWantsPlayback((prev) => {
       const next = !prev;
       if (next) {
         AccessibilityInfo.announceForAccessibility('Video playing');
@@ -459,9 +469,27 @@ function VideoPage({
     onOpenFullscreen?.();
   }, [onOpenFullscreen]);
 
+  const retryPlayback = useCallback(() => {
+    if (!player || retrying) return;
+    requestedSource.current = sourceUri;
+    setRetrying(true);
+    setWantsPlayback(true);
+    void player.replaceAsync(sourceUri).catch(() => {
+      if (!isPageActive.current || currentSource.current !== sourceUri) {
+        setRetrying(false);
+        setWantsPlayback(false);
+        return;
+      }
+      requestedSource.current = null;
+      setRetrying(false);
+      setPlaybackFailed(true);
+      setWantsPlayback(false);
+    });
+  }, [player, retrying, sourceUri]);
+
   const hasDuration = duration > 0;
   const progress = hasDuration ? currentTime / duration : 0;
-  const showPoster = !!item.posterUri && !isPlaying && currentTime === 0;
+  const showPoster = !playbackFailed && !!item.posterUri && !isActuallyPlaying && currentTime === 0;
 
   return (
     <View
@@ -476,26 +504,37 @@ function VideoPage({
         nativeControls={false}
       />
 
+      {playbackFailed && (
+        <View style={videoControlStyles.failureOverlay} accessibilityRole="alert">
+          <Text style={videoControlStyles.failureText}>{t('detail.videoUnavailable')}</Text>
+          <AnimatedPressable
+            style={videoControlStyles.failureRetry}
+            onPress={retryPlayback}
+            accessibilityRole="button"
+            accessibilityLabel={t('detail.retryVideo')}
+            disabled={retrying}
+          >
+            <Text style={videoControlStyles.failureText}>{retrying ? t('common:states.loading') : t('common:buttons.retry')}</Text>
+          </AnimatedPressable>
+        </View>
+      )}
+
       {/* Poster image shown until video starts playing — honour the media
           contract's focal point so the placeholder crops the same way the
           poster renders on focal-aware surfaces (no focal-crop shift on
           crossfade). */}
       {showPoster && item.posterUri && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <ExpoImage
-            source={{ uri: item.posterUri }}
+          <CachedImage
+            uri={item.posterUri}
+            mediaKind="image"
+            retryEnabled={false}
+            accessible={false}
+            downscaleWidth={width}
             style={StyleSheet.absoluteFill}
+            containerStyle={StyleSheet.absoluteFill}
             contentFit={item.fit === 'cover' ? 'cover' : 'contain'}
-            contentPosition={
-              item.focalPoint
-                ? {
-                    top: `${Math.round(item.focalPoint.y * 100)}%`,
-                    left: `${Math.round(item.focalPoint.x * 100)}%`,
-                  }
-                : undefined
-            }
-            cachePolicy="memory-disk"
-            recyclingKey={item.posterUri}
+            focalPoint={item.focalPoint ?? undefined}
           />
         </View>
       )}
@@ -511,7 +550,7 @@ function VideoPage({
       {/* ── Bespoke minimal control layer ──
           Per audit 03: play/pause, mute, scrub only when meaningful,
           duration, full-screen. Auto-hides after 3s when playing. */}
-      {controlsVisible && (
+      {controlsVisible && !playbackFailed && (
         <>
           {/* Bottom gradient scrim for control legibility */}
           <LinearGradient
@@ -522,7 +561,7 @@ function VideoPage({
           />
 
           {/* Center play/pause button — only show when paused or on first load */}
-          {!isPlaying && (
+          {!isActuallyPlaying && (
             <AnimatedPressable
               style={videoControlStyles.centerPlayBtn}
               scaleValue={PressScale.tap}
@@ -544,11 +583,11 @@ function VideoPage({
               scaleValue={PressScale.tap}
               activeOpacity={0.85}
               onPress={togglePlayPause}
-              accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
+              accessibilityLabel={wantsPlayback ? 'Pause video' : 'Play video'}
               accessibilityRole="button"
               hitSlop={HitSlop.around(IconSize.md)}
             >
-              <AppIcon name={isPlaying ? 'pause' : 'play'} variant="filled" size={IconSize.md} color="scrimTextPrimary" decorative />
+              <AppIcon name={wantsPlayback ? 'pause' : 'play'} variant="filled" size={IconSize.md} color="scrimTextPrimary" decorative />
             </AnimatedPressable>
 
             {/* Scrub bar — only when duration is meaningful (> 0) */}
@@ -624,6 +663,31 @@ const createVideoControlStyles = (colors: ThemeColors) => StyleSheet.create({
     left: 0,
     right: 0,
     height: 80 },
+  failureOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.sm,
+    backgroundColor: 'rgba(0,0,0,0.62)' },
+  failureText: {
+    color: colors.scrimTextPrimary,
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily },
+  failureRetry: {
+    // A labelled button states the row box (48), like every other button in this
+    // file — the floor is what a target must reach, not what a control draws.
+    minWidth: Control.row,
+    minHeight: Control.row,
+    paddingHorizontal: Space.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.md,
+    borderWidth: Stroke.hairline,
+    borderColor: colors.scrimTextPrimary },
   centerPlayBtn: {
     position: 'absolute',
     top: '50%',
@@ -847,25 +911,11 @@ export function CommerceMediaStage({
     items: mediaItems, initialIndex, pageWidth: screenWidth, followIndex: true, onIndexChange: onActiveIndexChange,
   });
 
-  // ── Preload adjacent media ──
-  // Per audit 03 P0: "preload next image and video poster, not every full
-  // video." When the active page changes, prefetch the next image and the
-  // next video's poster (not the full video) so swipe-forward feels instant.
-  // expo-image's prefetch API warms the disk cache without rendering.
+  // Warm the same derivative/CDN rendition used by the rendered page. Keep
+  // the window to two frames and warm posters rather than video payloads.
   React.useEffect(() => {
-    if (mediaItems.length < 2) return;
-    const nextIdx = activeIndex + 1;
-    if (nextIdx >= mediaItems.length) return;
-    const nextItem = mediaItems[nextIdx];
-    if (nextItem.kind === 'video') {
-      // Only preload the poster, not the full video
-      if (nextItem.posterUri) {
-        ExpoImage.prefetch(nextItem.posterUri).catch(() => {});
-      }
-    } else if (nextItem.uri) {
-      ExpoImage.prefetch(nextItem.uri).catch(() => {});
-    }
-  }, [activeIndex, mediaItems]);
+    preloadMediaStageWindow(mediaItems, activeIndex, screenWidth);
+  }, [activeIndex, mediaItems, screenWidth]);
 
   // Preserve the authored product crop when the API provides intrinsic media
   // dimensions. The bounded fallback keeps legacy callers stable.
@@ -1145,7 +1195,7 @@ export function CommerceMediaStage({
               activeOpacity={0.85}
               accessibilityLabel="Share"
             >
-              <AppIcon name="share-outline" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} decorative />
+              <AppIcon name="share" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} decorative />
             </AnimatedPressable>
 
             {showSaveControl && onSave && (

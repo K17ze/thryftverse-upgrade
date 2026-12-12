@@ -11,13 +11,9 @@ import { useDisplayCurrency } from '@/lib/currency';
 import { isUsableUri } from '@/lib/utils/media';
 import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 import { hasFreeDelivery } from '@/components/filters/filterTypes';
-import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
 import { formatClock, formatDuration } from '@/lib/data/fixtures-auctions';
 import { listingIdentity } from '@/lib/utils/listingAlt';
-
-/** Final-five-minutes threshold — the same escalation boundary the
- *  auctions board's countdownUrgency uses. */
-const AUCTION_FINAL_MS = 5 * 60_000;
+import { resolveAuctionUrgencyBand } from '../../../../packages/domain/auctionStatus';
 
 /**
  * Quiet auction attribute row for a tile carrying live-auction state
@@ -50,13 +46,17 @@ function auctionMeta(
     parts.push('Ended');
     return { text: parts.join(' · '), tone: 'text-text-muted' };
   }
-  parts.push(`Ends in ${msToEnd < URGENT_MS ? formatClock(msToEnd) : formatDuration(msToEnd)}`);
+  /* Which band this close falls in comes from the shared clock authority, the same one the auction
+   * cards and the app's rails read. This file had its own 5-minute constant and imported another
+   * file's hour. */
+  const band = resolveAuctionUrgencyBand(msToEnd);
+  parts.push(`Ends in ${band !== 'none' ? formatClock(msToEnd) : formatDuration(msToEnd)}`);
   return {
     text: parts.join(' · '),
     tone:
-      msToEnd < AUCTION_FINAL_MS
+      band === 'finalMinutes'
         ? 'font-semibold text-danger-text'
-        : msToEnd < URGENT_MS
+        : band === 'endingSoon'
           ? 'text-warning-text'
           : 'text-text-muted',
   };

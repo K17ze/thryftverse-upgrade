@@ -20,7 +20,10 @@ interface OrderTrackingSectionProps {
   onPackagePress?: () => void;
   isBuyer: boolean;
   etaWindow: string | null;
-  normalisedStatus: string;
+  /** The parcel is on its way and has no outcome yet. Supplied rather than a
+   * status string: this section has no business deciding which spellings mean
+   * a shipment is in flight, and a delivery promise belongs only in this state. */
+  shipmentLive: boolean;
   estimatedDeliveryDate: Date | null;
   estimatedDeliveryLabel: string | null;
   serviceName: string | null;
@@ -43,7 +46,7 @@ export function OrderTrackingSection({
   onPackagePress,
   isBuyer,
   etaWindow,
-  normalisedStatus,
+  shipmentLive,
   estimatedDeliveryDate,
   estimatedDeliveryLabel,
   serviceName,
@@ -75,7 +78,12 @@ export function OrderTrackingSection({
           Per report §11.3: ETA disappears when stale (past) so the
           buyer is never shown a false delivery promise. The stale
           tracking warning below covers the overdue case. */}
-      {isBuyer && etaWindow && (normalisedStatus === 'shipped' || normalisedStatus === 'in transit' || normalisedStatus === 'out for delivery') && (!estimatedDeliveryDate || estimatedDeliveryDate.getTime() >= Date.now()) ? (
+      {/* ETA banner — a delivery promise belongs only to a parcel that is still
+          on its way. Per report §11.3: the window disappears when it has passed
+          (the stale-tracking warning covers the overdue case) and when the
+          carrier has already reported an outcome, because a box that arrived or
+          was lost does not have a delivery date. */}
+      {isBuyer && etaWindow && shipmentLive && (!estimatedDeliveryDate || estimatedDeliveryDate.getTime() >= Date.now()) ? (
         <EtaBanner
           etaWindow={etaWindow}
           estimatedDeliveryLabel={estimatedDeliveryLabel}

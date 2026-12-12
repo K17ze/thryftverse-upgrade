@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { CommerceLayout, FieldGeometry, FontFamily, LetterSpacing, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -38,6 +39,7 @@ export function CommerceRelatedRail({
   items,
   onPressItem }: CommerceRelatedRailProps) {
   const { colors } = useAppTheme();
+  const { t: tCoOwn } = useAppTranslation('coOwn');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   if (items.length === 0) return null;
@@ -106,7 +108,7 @@ export function CommerceRelatedRail({
                   <>
                     {item.availableUnits != null && item.totalUnits != null ? (
                       <Text style={[styles.cardMeta, { color: colors.textMuted }]}>
-                        {item.availableUnits}/{item.totalUnits}u available
+                        {item.availableUnits}/{item.totalUnits} {tCoOwn('detail.related.unitsAvailable')}
                       </Text>
                     ) : null}
                     {item.marketMoveText ? (

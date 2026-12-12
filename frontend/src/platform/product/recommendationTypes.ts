@@ -39,6 +39,24 @@ export interface RecommendationSection {
 export interface RecommendationResponse {
   listingId: string;
   decision?: {
+    /**
+     * The serve this response came from, or absent when the response carried
+     * none. The backend generates one per recommendation request (`rec_<uuid>`),
+     * writes a `recommendation_serves` row plus one impression row per served
+     * item, and returns it here.
+     *
+     * It is the only handle the client has on "this was shown to you by that
+     * serve". Hiding or giving feedback on an item without it lands as an
+     * unattributed interaction, so the tuning pipeline cannot tell a rejection
+     * of this recommendation apart from a rejection of the listing in general.
+     * A surface that shows recommendations but has no requestId cannot confirm
+     * impressions at all, and `/interactions` 422s an attributed write whose
+     * requestId has no confirmed impression row.
+     *
+     * Optional rather than required because a cached or fallback decision may not
+     * carry one; absence must stay visible so no surface invents attribution.
+     */
+    requestId?: string;
     policyVersion: string;
     capabilityLevel: 'heuristic_baseline';
     trainedModel: false;

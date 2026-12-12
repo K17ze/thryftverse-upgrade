@@ -57,8 +57,8 @@ vi.mock('../components/common/AppIcon', () => ({ AppIcon: 'AppIcon' }));
 const baseProps = {
   title: 'Vintage denim jacket',
   imageUrl: 'https://example.test/a.jpg',
-  izeText: '24.60 1ZE',
-  localText: '£18.00',
+  primaryText: '24.60 1ZE',
+  equivalentText: '£18.00',
   bidCount: 3,
   countdownText: '2h left',
   state: 'live' as const,

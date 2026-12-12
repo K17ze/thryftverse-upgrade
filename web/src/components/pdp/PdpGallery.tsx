@@ -25,6 +25,8 @@ import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import { SustainabilityChip } from '@/components/ui/Badge';
 import type { Listing } from '@/lib/contracts/domain';
+import { resolveListingCapabilityReason } from '../../../../packages/domain/listingCapabilities';
+import { listingHoldOf } from '../../../../packages/domain/listingHold';
 import { useAuctionBoard } from '@/lib/hooks/auction-queries';
 import { DATA_MODE } from '@/lib/api/client';
 import { useHydrated } from '@/lib/store/useStore';
@@ -55,6 +57,27 @@ const PdpLightbox = dynamic(
 
 interface PdpGalleryProps {
   listing: Listing;
+}
+
+/**
+ * The one status signal the media stage may carry.
+ *
+ * A pause is not one fact. A listing another buyer is mid-checkout on is "Reserved" — that is what is
+ * happening to it, and it is the only case that word describes. A listing an auction is running on is
+ * in an auction, which is why there is no Buy control and what a buyer could take part in instead.
+ * Reading migration 305's provenance is what stops the badge attributing someone else's hold to the
+ * seller, which is what a `status === 'paused'` check does by default. A sold, withdrawn, unpriced or
+ * queued listing earns nothing here; the badge states why the item cannot be bought now, and only that.
+ */
+function mediaStageStatusBadge(listing: Listing): string | null {
+  const reason = resolveListingCapabilityReason(listing);
+  if (reason === 'on_hold') {
+    const source = listingHoldOf(listing)?.source;
+    if (source === 'checkout_reservation') return 'Reserved';
+    if (source === 'auction') return 'In an auction';
+    return 'Paused';
+  }
+  return reason === 'paused' ? 'Paused' : null;
 }
 
 export function PdpGallery({ listing }: PdpGalleryProps) {
@@ -95,6 +118,8 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
   const showSustainability =
     !listing.isSold &&
     (listing.sustainabilityGrade === 'A' || listing.sustainabilityGrade === 'B');
+
+  const statusBadge = mediaStageStatusBadge(listing);
 
   // A photo change drops the lens — magnification never survives onto a
   // different frame (same rule as the lightbox's zoom reset).
@@ -389,18 +414,13 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
             </>
           ) : null}
 
-          {/* The urgency slot — one signal, bottom-left, only when a real
-              contract state exists: the same status vocabulary the buy
-              panel reads (reserved / paused take the slot outright — a
-              listing mid-checkout or on hold can't carry a live auction
-              deadline, so the board query stays unmounted for them);
-              otherwise a real auction window earns the countdown. Ordinary
-              listings get nothing — urgency is never fabricated. */}
-          {!listing.isSold &&
-          (listing.status === 'reserved' || listing.status === 'paused') ? (
-            <MediaBadge className="absolute bottom-3 left-3">
-              {listing.status === 'reserved' ? 'Reserved' : 'Paused'}
-            </MediaBadge>
+          {/* The urgency slot — one signal, bottom-left, only when a real contract state exists.
+              A pause or a hold takes the slot outright (a listing someone else is mid-checkout on,
+              or an auction lot held by its own auction, cannot also carry a live auction deadline, so
+              the board query stays unmounted for them); otherwise a real auction window earns the
+              countdown. Ordinary listings get nothing — urgency is never fabricated. */}
+          {statusBadge ? (
+            <MediaBadge className="absolute bottom-3 left-3">{statusBadge}</MediaBadge>
           ) : listing.auctionEndsAt != null || DATA_MODE !== 'live' ? (
             <AuctionDeadlineChip listing={listing} />
           ) : null}

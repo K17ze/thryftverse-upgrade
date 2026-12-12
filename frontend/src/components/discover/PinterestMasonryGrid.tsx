@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
@@ -29,13 +29,26 @@ import type {
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import { mapListingToDiscoverySummary } from '../../contracts/DiscoveryListingSummary';
 import { ProductDiscoveryTile } from '../ProductCard';
-import { Space, Typography, Radius, GlyphShadow, HitSlop } from '../../theme/designTokens';
+import { Space, Typography, AspectRatio, GlyphShadow, HitSlop, Control } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2, typographyV2Style } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useStore } from '../../store/useStore';
 import { resolveServerListingMediaAspectRatio } from '../../utils/listingMediaGeometry';
-import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../../utils/measuredMediaRatio';
+import {
+  FEED_MEDIA_RADIUS,
+  FEED_OVERLAY_INSET,
+  LOOK_MEDIA_ASPECT_RATIO,
+  POSTER_MEDIA_ASPECT_RATIO,
+  FeedCollageFrame,
+  FeedCollageMedia,
+  FeedMediaFallback,
+  FeedMediaScrim,
+  FeedUnitFrame,
+  FeedUnitPress,
+  FeedMediaUnit,
+  feedMediaWidth,
+  type FeedRenderContext,
+} from './FeedUnitCreator';
 import { getListingCoverUri, findListingCoverMedia } from '../../utils/media';
 import { resolveCachedImageSourceUri } from '../CachedImage';
 import type { ListingMediaRecord } from '../../contracts/listingMedia';
@@ -51,6 +64,9 @@ import { DiscoveryCollectionRailCard } from '../discovery/DiscoveryCollectionRai
 // when the grid mounts outside the app shell (tests, previews).
 import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useToast } from '../../context/ToastContext';
+import { useHaptic } from '../../hooks/useHaptic';
+import { likeLookOnApi, unlikeLookOnApi } from '../../services/looksApi';
 
 // ============================================================================
 // ANIMATED FLASHLIST
@@ -244,6 +260,10 @@ interface Props {
    * in 4.x).
    */
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** Explicit user drag signal for canceling a pending viewport restore. */
+  onScrollBeginDrag?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** Called after FlashList has completed its first measured draw. */
+  onLoad?: () => void;
   /** Optional ref forwarded to the FlashList (scrollToOffset / useScrollToTop). */
   scrollRef?: React.MutableRefObject<any>;
   /**
@@ -321,13 +341,14 @@ export function PinterestMasonryGrid({
   firstItemTestID,
   refreshControl,
   onScroll,
+  onScrollBeginDrag,
+  onLoad,
   scrollRef,
   listHeaderComponent,
   listFooterAccessory,
   listEmptyComponent,
   enableImagePrefetch = false }: Props) {
   const { width: windowWidth } = useWindowDimensions();
-  const reducedMotionEnabled = useReducedMotion();
   const savedProducts = useStore((state) => state.savedProducts);
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('feed');
@@ -437,12 +458,11 @@ export function PinterestMasonryGrid({
           onMoodboardPress,
           onCollectionPress,
           onModuleRetry,
-          horizontalPadding,
-          reducedMotion: reducedMotionEnabled });
+          horizontalPadding });
       }
       // Legacy listing path — single-column tile with optional save button.
       return (
-        <View style={{ paddingHorizontal: gap / 2, paddingBottom: gap, width: '100%' }}>
+        <FeedUnitFrame gap={gap} style={{ width: '100%' }}>
           <ProductDiscoveryTile
             item={item}
             onPress={(initialMediaUri) => handleListingPress(item, initialMediaUri)}
@@ -458,10 +478,10 @@ export function PinterestMasonryGrid({
             onSaveToggle={onItemSaveToggle ? () => onItemSaveToggle(mapListingToDiscoverySummary(item)) : undefined}
             onSaveLongPress={onItemSaveLongPress ? () => onItemSaveLongPress(mapListingToDiscoverySummary(item)) : undefined}
           />
-        </View>
+        </FeedUnitFrame>
       );
     },
-    [gap, colWidth, testIDPrefix, firstItemTestID, handleListingPress, handleUnitPress, numColumns, onItemSaveToggle, onItemSaveLongPress, onListingLongPress, isItemSaved, onLookPress, onPosterPress, onMoodboardPress, onCollectionPress, onModuleRetry, horizontalPadding, reducedMotionEnabled],
+    [gap, colWidth, testIDPrefix, firstItemTestID, handleListingPress, handleUnitPress, numColumns, onItemSaveToggle, onItemSaveLongPress, onListingLongPress, isItemSaved, onLookPress, onPosterPress, onMoodboardPress, onCollectionPress, onModuleRetry, horizontalPadding],
   );
 
   // overrideItemLayout — span is decided here from the unit's declared span
@@ -488,13 +508,13 @@ export function PinterestMasonryGrid({
           <View style={styles.footerSkeletonRow}>
             <PremiumSkeletonTile
               width={footerTileWidth}
-              height={Math.round(footerTileWidth / 0.75)}
-              borderRadius={Radius.xl}
+              height={Math.round(footerTileWidth / AspectRatio.portrait)}
+              borderRadius={FEED_MEDIA_RADIUS}
             />
             <PremiumSkeletonTile
               width={footerTileWidth}
-              height={Math.round(footerTileWidth / 1.0)}
-              borderRadius={Radius.xl}
+              height={Math.round(footerTileWidth / AspectRatio.marketplace)}
+              borderRadius={FEED_MEDIA_RADIUS}
             />
           </View>
         </View>
@@ -552,16 +572,22 @@ export function PinterestMasonryGrid({
     </View>
   ));
 
-  // `reducedMotionEnabled` flows into the unit render context — non-listing
-  // media (look/poster/moodboard covers) swap instantly instead of
-  // crossfading when the OS or in-app reduced-motion preference is on.
-  // Listing tiles get the same behavior inside CachedImage.
+  /* Every feed unit now decodes through CachedImage, which reads the
+     reduced-motion preference itself and swaps media instantly. The grid used to
+     read it here and thread it through every tile so each one could pass it to
+     its own image component — a preference the tiles could also have ignored. */
   return (
     <AnimatedFlashList
       ref={scrollRef}
       data={items}
       masonry
       numColumns={numColumns}
+      /* FlashList places single-span items in the shortest column and chooses
+       * a position for multi-span items using its measured layouts. Pinterest's
+       * shipped manager also has span-aware layout and records item measurements
+       * by key, but that static evidence does not establish identical placement
+       * or stability across refreshes. Keep the local arrangement policy explicit. */
+      optimizeItemArrangement
       renderItem={renderItem}
       // isItemSaved is a stable store function, so renderItem's identity
       // never changes on a save toggle — the saved set re-renders the
@@ -573,6 +599,8 @@ export function PinterestMasonryGrid({
       onEndReachedThreshold={ListPrefetch.feed}
       overrideItemLayout={overrideItemLayout}
       onScroll={onScroll}
+      onScrollBeginDrag={onScrollBeginDrag}
+      onLoad={onLoad}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: Math.max(horizontalPadding - gap / 2, 0) }}
       ListHeaderComponent={listHeaderComponent}
@@ -586,93 +614,11 @@ export function PinterestMasonryGrid({
 }
 
 // ============================================================================
-// DISCOVERY MEDIA — shared loading/error contract for non-listing units
-// ============================================================================
-// Listing tiles inherit their failure handling from CachedImage (a failed
-// source resolves to the shared ImageEmptyGraphic — never a blank rect).
-// Look, poster and moodboard covers render through expo-image directly, so
-// this wrapper gives them the same behavioral contract:
-//   - missing/empty source → muted fill + a small neutral glyph
-//   - decode/network failure → the same quiet fallback. The failure is keyed
-//     to the failed URI, so a recycled cell carrying a new source recovers
-//     automatically (no stale "failed" state crosses recycled instances).
-//   - reduced motion → the media swap is instant (`transition={0}`), matching
-//     CachedImage's reduced-motion behavior for listing tiles.
-// The tile frame, authored ratio and textual overlay stay with the caller,
-// so a failed tile keeps the unit's shape and identity — restrained, not an
-// error banner, and never a substitute stock image.
-function DiscoveryMediaImage({
-  uri,
-  style,
-  recyclingKey,
-  reducedMotion,
-  blurhash,
-  lqip,
-  focalPoint,
-  onLoad }: {
-  uri: string | null | undefined;
-  style?: StyleProp<ImageStyle>;
-  recyclingKey: string;
-  reducedMotion: boolean;
-  /** Decodable BlurHash LQIP — server-truth placeholder, omitted entirely
-   *  when the source media has none (fail-closed, never fabricated). */
-  blurhash?: string;
-  /** 20px blurred-JPEG data-URI placeholder — used when no blurhash exists. */
-  lqip?: string;
-  /** Authored focal point → contentPosition (same mapping as CachedImage). */
-  focalPoint?: { x: number; y: number };
-  onLoad?: (event: { source?: { width?: number; height?: number } }) => void;
-}) {
-  const { colors } = useAppTheme();
-  const [failedUri, setFailedUri] = React.useState<string | null>(null);
-  const hasSource = typeof uri === 'string' && uri.trim().length > 0;
-  const failed = !hasSource || failedUri === uri;
-  const handleError = useCallback(() => {
-    if (hasSource && uri) {
-      setFailedUri(uri);
-    }
-  }, [hasSource, uri]);
-  const contentPosition = focalPoint
-    ? { top: `${Math.round(focalPoint.y * 100)}%`, left: `${Math.round(focalPoint.x * 100)}%` }
-    : undefined;
-  const placeholder = blurhash ? { blurhash } : lqip ? { uri: lqip } : undefined;
-  if (failed) {
-    return (
-      <View
-        testID="discovery-media-fallback"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[style as StyleProp<ViewStyle>, { alignItems: 'center', justifyContent: 'center' }]}
-      >
-        <AppIcon concept="image" size={IconSize.compact} color={colors.textMuted} accessible={false} />
-      </View>
-    );
-  }
-  return (
-    <ExpoImage
-      source={{ uri }}
-      style={style}
-      contentFit="cover"
-      contentPosition={contentPosition}
-      placeholder={placeholder}
-      placeholderContentFit="cover"
-      cachePolicy="memory-disk"
-      recyclingKey={recyclingKey}
-      transition={reducedMotion ? 0 : 160}
-      onLoad={onLoad}
-      onError={handleError}
-    />
-  );
-}
-
-// ============================================================================
-// UNIT RENDERER — switches on DiscoveryFeedUnit.type
+// UNIT RENDERERS — FeedUnitCreator.tsx owns the media frame, decoding, scrim,
+// press grammar and accessibility wording shared by every unit type.
 // ============================================================================
 
-interface UnitRenderContext {
-  numColumns: number;
-  gap: number;
-  colWidth: number;
+interface UnitRenderContext extends FeedRenderContext {
   testIDPrefix?: string;
   firstItemTestID?: string;
   onListingPress: (listing: DiscoveryListingSummary, initialMediaUri?: string) => void;
@@ -684,109 +630,211 @@ interface UnitRenderContext {
   onPosterPress?: (storyId: string) => void;
   onMoodboardPress?: (moodboardId: string) => void;
   onCollectionPress?: (collectionId: string) => void;
-  onModuleRetry?: () => void;
-  /** Grid edge inset — full-width rails counter it to bleed to the screen
-   *  edge while their first card lands on the same tile rail. */
-  horizontalPadding: number;
-  /** OS/in-app reduced-motion preference — media swaps render instantly. */
-  reducedMotion: boolean;
 }
+
+/**
+ * Unit type → renderer. This replaces a switch that restated the same row frame
+ * for every case and gave each tile its own ad-hoc props. A unit type now maps
+ * to one creator that receives the whole context, so adding a feed unit type
+ * means registering it — not editing the grid's control flow and copying the
+ * gutter and press grammar a sixth time.
+ */
+type UnitCreator = (unit: DiscoveryFeedUnit, index: number, ctx: UnitRenderContext) => React.ReactElement | null;
+
+const UNIT_CREATORS: Record<string, UnitCreator> = {
+  listing: renderListingUnit,
+  recommendation_break: renderRecommendationBreakUnit,
+  look: renderLookUnit,
+  poster: renderPosterUnit,
+  moodboard: renderMoodboardUnit,
+  collection_rail: renderCollectionRailUnit,
+  // Editorial remains fail-closed until a valid server-owned module and
+  // destination are present. Looks, Posters and Moodboards have concrete
+  // renderers above and are filtered at the assembly boundary.
+  editorial: () => null,
+};
 
 function renderUnit(
   unit: DiscoveryFeedUnit,
   index: number,
   ctx: UnitRenderContext,
 ): React.ReactElement | null {
-  switch (unit.type) {
-    case 'listing': {
-      const u = unit as ListingFeedUnit;
-      const isHero = (u.span ?? 1) >= ctx.numColumns;
-      return (
-        <View
-          style={{
-            paddingHorizontal: ctx.gap / 2,
-            paddingBottom: ctx.gap,
-            width: '100%' }}
-        >
-          <ProductDiscoveryTile
-            item={u.listing}
-            onPress={(initialMediaUri) => ctx.onListingPress(u.listing, initialMediaUri)}
-            onLongPress={ctx.onListingLongPress ? () => ctx.onListingLongPress!(u.listing) : undefined}
-            // u.aspectRatio is the assembly-time reservation (server truth
-            // or the 3:4 standard). Pass only the server-resolved value so
-            // rows without geometry pick up the session-measured ratio
-            // inside the tile instead of freezing on the fallback.
-            aspectRatio={resolveServerListingMediaAspectRatio(u.listing) ?? undefined}
-            // Hero (full-width) units request a wider derivative; single-
-            // column units request the column width.
-            downscaleWidth={isHero ? ctx.colWidth * ctx.numColumns + ctx.gap : ctx.colWidth}
-            testID={index === 0 ? (ctx.firstItemTestID ?? (ctx.testIDPrefix ? `${ctx.testIDPrefix}-first` : undefined)) : undefined}
-            isSaved={ctx.isListingSaved?.(u.listing.id)}
-            onSaveToggle={ctx.onListingSaveToggle ? () => ctx.onListingSaveToggle!(u.listing) : undefined}
-            onSaveLongPress={ctx.onListingSaveLongPress ? () => ctx.onListingSaveLongPress!(u.listing) : undefined}
-          />
-        </View>
-      );
-    }
-    case 'recommendation_break': {
-      const u = unit as RecommendationBreakFeedUnit;
-      return <RecommendationBreakRow label={u.label} gap={ctx.gap} />;
-    }
-    case 'look': {
-      const u = unit as LookFeedUnit;
-      return (
-        <View style={{ paddingHorizontal: ctx.gap / 2, paddingBottom: ctx.gap }}>
-          <LookDiscoveryTile unit={u} onPress={ctx.onLookPress} reducedMotion={ctx.reducedMotion} />
-        </View>
-      );
-    }
-    case 'poster': {
-      const u = unit as PosterFeedUnit;
-      return (
-        <View style={{ paddingHorizontal: ctx.gap / 2, paddingBottom: ctx.gap }}>
-          <PosterDiscoveryTile unit={u} onPress={ctx.onPosterPress} reducedMotion={ctx.reducedMotion} />
-        </View>
-      );
-    }
-    case 'moodboard': {
-      const u = unit as MoodboardFeedUnit;
-      return (
-        // Same vertical rhythm as every other unit — the grid gutter owns
-        // inter-row spacing, not per-unit padding.
-        <View style={{ paddingHorizontal: ctx.gap / 2, paddingBottom: ctx.gap }}>
-          <MoodboardDiscoveryTile unit={u} onPress={ctx.onMoodboardPress} reducedMotion={ctx.reducedMotion} />
-        </View>
-      );
-    }
-    case 'collection_rail': {
-      const u = unit as CollectionRailFeedUnit;
-      return (
-        <CollectionRailUnit
-          unit={u}
-          gap={ctx.gap}
-          horizontalPadding={ctx.horizontalPadding}
-          onCollectionPress={ctx.onCollectionPress}
-          onModuleRetry={ctx.onModuleRetry}
-        />
-      );
-    }
-    case 'editorial':
-      // Editorial remains fail-closed until a valid server-owned module and
-      // destination are present. Looks, Posters and Moodboards have concrete
-      // renderers above and are filtered at the assembly boundary.
-      return null;
-    default:
-      return null;
+  const creator = UNIT_CREATORS[unit.type];
+  return creator ? creator(unit, index, ctx) : null;
+}
+
+function renderListingUnit(
+  unit: DiscoveryFeedUnit,
+  index: number,
+  ctx: UnitRenderContext,
+): React.ReactElement {
+  const u = unit as ListingFeedUnit;
+  const isHero = (u.span ?? 1) >= ctx.numColumns;
+  return (
+    <FeedUnitFrame gap={ctx.gap}>
+      <ProductDiscoveryTile
+        item={u.listing}
+        onPress={(initialMediaUri) => ctx.onListingPress(u.listing, initialMediaUri)}
+        onLongPress={ctx.onListingLongPress ? () => ctx.onListingLongPress!(u.listing) : undefined}
+        // u.aspectRatio is the assembly-time reservation (server truth
+        // or the 3:4 standard). Pass only the server-resolved value so
+        // rows without geometry pick up the session-measured ratio
+        // inside the tile instead of freezing on the fallback.
+        aspectRatio={resolveServerListingMediaAspectRatio(u.listing) ?? undefined}
+        // Hero (full-width) units request a wider derivative; single-
+        // column units request the column width.
+        downscaleWidth={isHero ? ctx.colWidth * ctx.numColumns + ctx.gap : ctx.colWidth}
+        testID={index === 0 ? (ctx.firstItemTestID ?? (ctx.testIDPrefix ? `${ctx.testIDPrefix}-first` : undefined)) : undefined}
+        isSaved={ctx.isListingSaved?.(u.listing.id)}
+        onSaveToggle={ctx.onListingSaveToggle ? () => ctx.onListingSaveToggle!(u.listing) : undefined}
+        onSaveLongPress={ctx.onListingSaveLongPress ? () => ctx.onListingSaveLongPress!(u.listing) : undefined}
+      />
+    </FeedUnitFrame>
+  );
+}
+
+function renderRecommendationBreakUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
+  const u = unit as RecommendationBreakFeedUnit;
+  return <RecommendationBreakRow label={u.label} gap={ctx.gap} />;
+}
+
+function renderLookUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
+  const u = unit as LookFeedUnit;
+  return (
+    /* Same vertical rhythm as every other unit — the grid gutter owns inter-row
+       spacing, not per-unit padding. */
+    <FeedUnitFrame gap={ctx.gap}>
+      <LookDiscoveryTile unit={u} onPress={ctx.onLookPress} mediaWidth={feedMediaWidth(ctx, u.span)} />
+    </FeedUnitFrame>
+  );
+}
+
+function renderPosterUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
+  const u = unit as PosterFeedUnit;
+  return (
+    <FeedUnitFrame gap={ctx.gap}>
+      <PosterDiscoveryTile unit={u} onPress={ctx.onPosterPress} mediaWidth={feedMediaWidth(ctx, u.span)} />
+    </FeedUnitFrame>
+  );
+}
+
+function renderMoodboardUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
+  const u = unit as MoodboardFeedUnit;
+  return (
+    <FeedUnitFrame gap={ctx.gap}>
+      <MoodboardDiscoveryTile unit={u} onPress={ctx.onMoodboardPress} mediaWidth={feedMediaWidth(ctx, u.span)} />
+    </FeedUnitFrame>
+  );
+}
+
+function renderCollectionRailUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
+  const u = unit as CollectionRailFeedUnit;
+  return (
+    <CollectionRailUnit
+      unit={u}
+      gap={ctx.gap}
+      horizontalPadding={ctx.horizontalPadding}
+      onCollectionPress={ctx.onCollectionPress}
+      onModuleRetry={ctx.onModuleRetry}
+    />
+  );
+}
+
+/**
+ * LookLikeBadge — the like affordance that was missing from look tiles.
+ *
+ * The backend contract has always carried viewer like state
+ * (`likedByViewer`/`likeCount` on every LookApiItem) and the detail screen
+ * has always shipped like/unlike (LookSocialActions); the discovery tile
+ * simply never rendered it, so looks were the only feed object without an
+ * engagement control. Same honesty rules as the detail screen: optimistic
+ * flip, server-authoritative counts ignored here (the tile shows no count),
+ * revert + toast on failure, and a sign-in notice instead of a silent no-op
+ * for anonymous viewers. Per §27.9 a like is S1 — visual state only, no
+ * celebration haptic.
+ */
+function LookLikeBadge({ look }: { look: LookFeedUnit['look'] }) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
+  const { show } = useToast();
+  const haptic = useHaptic();
+  const currentUser = useStore((s) => s.currentUser);
+  const [liked, setLiked] = useState(look.likedByViewer === true);
+  // Live count for the count-carrying a11y label (TikTok grammar: the
+  // engagement label names the number). Updated from the API response —
+  // the optimistic flip owns only the in-flight gap.
+  const [likeCount, setLikeCount] = useState(look.likeCount ?? 0);
+  const [busy, setBusy] = useState(false);
+  // Re-sync from refreshed feed data when the source flips and no request
+  // is in flight — the optimistic value only owns the gap. Both sides are
+  // normalized to booleans first: the raw field may be undefined, and an
+  // un-normalized comparison would never converge.
+  const [sourceLiked, setSourceLiked] = useState(look.likedByViewer === true);
+  const normalizedSourceLiked = look.likedByViewer === true;
+  if (normalizedSourceLiked !== sourceLiked) {
+    setSourceLiked(normalizedSourceLiked);
+    if (!busy) setLiked(normalizedSourceLiked);
   }
+
+  const handlePress = useCallback(async () => {
+    if (busy) return;
+    if (!currentUser) {
+      haptic.light();
+      show(t('social.signInToLike'), 'info');
+      return;
+    }
+    const prev = liked;
+    setLiked(!prev);
+    setBusy(true);
+    try {
+      const res = prev ? await unlikeLookOnApi(look.id) : await likeLookOnApi(look.id);
+      setLikeCount(res.likeCount);
+    } catch {
+      setLiked(prev);
+      show(t('social.likeFailed'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, currentUser, liked, look.id, haptic, show, t]);
+
+  // Count-carrying label per the TikTok engagement grammar; the plain
+  // label stands when there is no count to carry.
+  const likeA11y = likeCount > 0
+    ? t(liked ? 'social.unlikeWithCount' : 'social.likeWithCount', { likes: likeCount })
+    : (liked ? t('social.unlike') : t('social.like'));
+
+  return (
+    <AnimatedPressable
+      onPress={() => { void handlePress(); }}
+      hitSlop={HitSlop.around(Control.hit)}
+      accessibilityRole="button"
+      accessibilityState={{ selected: liked, busy }}
+      accessibilityLabel={likeA11y}
+      style={{
+        width: Control.hit - 12,
+        height: Control.hit - 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <AppIcon
+        name={liked ? 'heart' : 'heart-outline'}
+        size={IconSize.sm}
+        color={liked ? colors.dangerText : colors.scrimTextPrimary}
+        glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
+        accessible={false}
+      />
+    </AnimatedPressable>
+  );
 }
 
 function LookDiscoveryTile({
   unit,
   onPress,
-  reducedMotion }: {
+  mediaWidth }: {
   unit: LookFeedUnit;
   onPress?: (lookId: string) => void;
-  reducedMotion: boolean;
+  mediaWidth: number;
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('discovery');
@@ -795,40 +843,43 @@ function LookDiscoveryTile({
   const a11yLabel = creatorVerified
     ? t('grid.lookA11yVerified', { title: unit.title, creator })
     : t('grid.lookA11y', { title: unit.title, creator });
-  // Assembly reserves a flat 4:5 for look covers; the session-measured
-  // ratio refines the frame to the cover's real decoded geometry on first
-  // load, so creator media staggers under the same truth rules as listings.
-  const measuredRatio = useMeasuredMediaRatio(unit.id);
-  const ratio = measuredRatio ?? unit.aspectRatio;
-  const handleCoverLoad = useCallback(
-    (event: { source?: { width?: number; height?: number } }) => {
-      recordMeasuredMediaRatio(unit.id, event?.source?.width, event?.source?.height);
-    },
-    [unit.id],
-  );
-  const tile = (
-    // Media radius: 16pt — Pinterest's shipped LEGO media corner
-    // (`dimen/corner_radius_gs_lego` = 16dp in base.apk), the same radius
-    // ProductDiscoveryTile uses, so every media object in the stagger
-    // shares one corner grammar.
-    <View style={{ aspectRatio: ratio, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
-        <DiscoveryMediaImage
-          uri={unit.coverImageUri}
-          style={StyleSheet.absoluteFill}
-          recyclingKey={unit.id}
-          reducedMotion={reducedMotion}
-          blurhash={unit.blurhash}
-          lqip={unit.lqip}
-          focalPoint={unit.focalPoint}
-          onLoad={handleCoverLoad}
-        />
-        <LinearGradient
-          colors={['transparent', colors.mediaOverlayScrim]}
-          locations={[0.48, 1]}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-        <View style={{ position: 'absolute', left: Space.smMd, right: Space.smMd, bottom: Space.smMd }}>
+  return (
+    <FeedMediaUnit
+      mediaOwner="look"
+      unitId={unit.id}
+      mediaUri={unit.coverImageUri}
+      /* Look covers carry no server-side media geometry in this stack, so the
+         4:5 editorial shape is only a first-paint reservation; the shared owner
+         refines the frame from the cover's real decoded geometry, which is what
+         makes creator media stagger instead of forming uniform blocks. */
+      reservedAspectRatio={unit.aspectRatio ?? LOOK_MEDIA_ASPECT_RATIO}
+      scrimStart={0.48}
+      blurhash={unit.blurhash}
+      lqip={unit.lqip}
+      focalPoint={unit.focalPoint}
+      mediaWidth={mediaWidth}
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={t('grid.openLook')}
+      onPress={onPress ? () => onPress(unit.look.id) : undefined}
+      /* Top-right corner: the like control every feed object carries, plus
+         the cart mark when the look carries items (a shopping entry point;
+         a composition without items says nothing). */
+      badge={(
+        <View style={{ position: 'absolute', top: Space.sm, right: Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
+          <LookLikeBadge look={unit.look} />
+          {unit.itemIds.length > 0 && (
+            <AppIcon
+              concept="cart"
+              size={IconSize.sm}
+              color={colors.scrimTextPrimary}
+              glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
+              accessible={false}
+            />
+          )}
+        </View>
+      )}
+      overlay={(
+        <View style={{ position: 'absolute', left: FEED_OVERLAY_INSET, right: FEED_OVERLAY_INSET, bottom: FEED_OVERLAY_INSET }}>
           <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight }} numberOfLines={2}>
             {unit.title}
           </Text>
@@ -840,10 +891,9 @@ function LookDiscoveryTile({
               <AppIcon
                 name="checkmark-circle"
                 size={IconSize.xs}
-                // Media-overlay foreground: the glyph sits on a dark scrim
-                // over arbitrary photography, so it uses the always-light
-                // on-media role — never `colors.brand` (near-black in the
-                // light theme). The soft shadow is its controlled backing.
+                /* Media-overlay foreground: the glyph sits on a dark scrim over
+                   arbitrary photography, so it uses the always-light on-media
+                   role — never `colors.brand` (near-black in the light theme). */
                 color={colors.mediaOverlayText}
                 glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
                 accessibilityLabel={t('grid.verifiedCreator')}
@@ -851,50 +901,18 @@ function LookDiscoveryTile({
             )}
           </View>
         </View>
-        {unit.itemIds.length > 0 ? (
-          <View style={{ position: 'absolute', top: Space.sm, right: Space.sm }}>
-            <AppIcon
-              concept="cart"
-              size={IconSize.sm}
-              color={colors.scrimTextPrimary}
-              glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
-              accessible={false}
-            />
-          </View>
-        ) : null}
-    </View>
-  );
-  if (!onPress) {
-    return (
-      <View accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
-        {tile}
-      </View>
-    );
-  }
-  return (
-    <AnimatedPressable
-      onPress={() => onPress(unit.look.id)}
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel}
-      accessibilityHint={t('grid.openLook')}
-      // Same press grammar as the listing tile beside it: gentle scale +
-      // opacity spring and the light haptic — one feedback across the stagger.
-      activeOpacity={0.9}
-      scaleValue={0.98}
-      hapticFeedback="light"
-    >
-      {tile}
-    </AnimatedPressable>
+      )}
+    />
   );
 }
 
 function PosterDiscoveryTile({
   unit,
   onPress,
-  reducedMotion }: {
+  mediaWidth }: {
   unit: PosterFeedUnit;
   onPress?: (storyId: string) => void;
-  reducedMotion: boolean;
+  mediaWidth: number;
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('discovery');
@@ -903,36 +921,27 @@ function PosterDiscoveryTile({
   const a11yLabel = creatorVerified
     ? t('grid.posterA11yVerified', { creator })
     : t('grid.posterA11y', { creator });
-  // Same measured-geometry feedback as look/listing covers: 9:16 is the
-  // authored reservation; the decoded cover ratio refines it honestly.
-  const measuredRatio = useMeasuredMediaRatio(unit.id);
-  const ratio = measuredRatio ?? unit.aspectRatio;
-  const handleCoverLoad = useCallback(
-    (event: { source?: { width?: number; height?: number } }) => {
-      recordMeasuredMediaRatio(unit.id, event?.source?.width, event?.source?.height);
-    },
-    [unit.id],
-  );
-  const tile = (
-    <View style={{ aspectRatio: ratio, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
-        <DiscoveryMediaImage
-          uri={unit.coverUri}
-          style={StyleSheet.absoluteFill}
-          recyclingKey={unit.id}
-          reducedMotion={reducedMotion}
-          blurhash={unit.blurhash}
-          lqip={unit.lqip}
-          focalPoint={unit.focalPoint}
-          onLoad={handleCoverLoad}
-        />
-        <LinearGradient
-          colors={['transparent', colors.mediaOverlayScrim]}
-          locations={[0.5, 1]}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
+  return (
+    <FeedMediaUnit
+      mediaOwner="poster"
+      unitId={unit.id}
+      mediaUri={unit.coverUri}
+      /* Poster frames have no server-reported geometry either: 9:16 is the
+         editorial reservation for first paint and the decoded cover ratio
+         supplies the real frame afterwards. */
+      reservedAspectRatio={unit.aspectRatio ?? POSTER_MEDIA_ASPECT_RATIO}
+      blurhash={unit.blurhash}
+      lqip={unit.lqip}
+      focalPoint={unit.focalPoint}
+      mediaWidth={mediaWidth}
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={onPress ? t('grid.openPoster') : undefined}
+      onPress={onPress ? () => onPress(unit.story.id) : undefined}
+      badge={(
         <AppIcon name="play" size={IconSize.sm} color={colors.scrimTextPrimary} style={{ position: 'absolute', top: Space.sm, right: Space.sm }} accessible={false} />
-        <View style={{ position: 'absolute', left: Space.smMd, right: Space.smMd, bottom: Space.smMd, flexDirection: 'row', alignItems: 'center', gap: Space.xxs }}>
+      )}
+      overlay={(
+        <View style={{ position: 'absolute', left: FEED_OVERLAY_INSET, right: FEED_OVERLAY_INSET, bottom: FEED_OVERLAY_INSET, flexDirection: 'row', alignItems: 'center', gap: Space.xxs }}>
           <Text
             style={{ color: colors.scrimTextPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.caption.size, lineHeight: TypographyV2.caption.lineHeight }}
             numberOfLines={1}
@@ -943,46 +952,27 @@ function PosterDiscoveryTile({
             <AppIcon
               name="checkmark-circle"
               size={IconSize.xs}
-              // Same media-overlay foreground as the look tile — always
-              // light over the dark scrim; `colors.brand` is near-black in
-              // the light theme and would disappear over photography.
+              /* Same media-overlay foreground as the look tile — always light
+                 over the dark scrim; `colors.brand` is near-black in the light
+                 theme and would disappear over photography. */
               color={colors.mediaOverlayText}
               glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
               accessibilityLabel={t('grid.verifiedCreator')}
             />
           )}
         </View>
-    </View>
-  );
-  if (!onPress) {
-    return (
-      <View accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
-        {tile}
-      </View>
-    );
-  }
-  return (
-    <AnimatedPressable
-      onPress={() => onPress(unit.story.id)}
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel}
-      accessibilityHint={t('grid.openPoster')}
-      activeOpacity={0.9}
-      scaleValue={0.98}
-      hapticFeedback="light"
-    >
-      {tile}
-    </AnimatedPressable>
+      )}
+    />
   );
 }
 
 function MoodboardDiscoveryTile({
   unit,
   onPress,
-  reducedMotion }: {
+  mediaWidth }: {
   unit: MoodboardFeedUnit;
   onPress?: (moodboardId: string) => void;
-  reducedMotion: boolean;
+  mediaWidth: number;
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('discovery');
@@ -1002,43 +992,43 @@ function MoodboardDiscoveryTile({
   ]
     .filter((cell, index, all) => cell.uri.trim().length > 0 && all.findIndex((c) => c.uri === cell.uri) === index)
     .slice(0, 3);
+  if (cells.length === 0) {
+    /* A moodboard with no readable media is still a moodboard: it keeps its
+       authored frame, its title and its curator line rather than vanishing or
+       collapsing into an error banner. */
+    return (
+      <FeedUnitPress
+        onPress={onPress ? () => onPress(unit.moodboard.id) : undefined}
+        accessibilityLabel={a11yLabel}
+        accessibilityHint={onPress ? t('grid.openMoodboard') : undefined}
+      >
+        <FeedCollageFrame aspectRatio={unit.aspectRatio}>
+          <FeedMediaFallback />
+          <View style={{ position: 'absolute', left: Space.md, right: Space.md, bottom: FEED_OVERLAY_INSET }}>
+            <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.sectionTitle.fontFamily, fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight }} numberOfLines={1}>
+              {unit.moodboard.title}
+            </Text>
+            <Text style={{ color: colors.scrimTextSecondary, fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }} numberOfLines={1}>
+              {unit.moodboard.curator} · {unit.moodboard.items.length} pieces
+            </Text>
+          </View>
+        </FeedCollageFrame>
+      </FeedUnitPress>
+    );
+  }
   // No measured-geometry feedback here: the frame is an authored 16:10
   // full-width collage of up to three images — no single decoded asset
   // describes its shape, so the authored reservation stays the truth.
-  const tile = (
-    <View style={{ aspectRatio: unit.aspectRatio, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceAlt, flexDirection: 'row', gap: Space.xxs }}>
-        <DiscoveryMediaImage
-          uri={cells[0]?.uri}
-          style={{ flex: cells.length > 1 ? 1.35 : 1 }}
-          recyclingKey={`${unit.id}:0`}
-          reducedMotion={reducedMotion}
-          blurhash={cells[0]?.blurhash}
-          lqip={cells[0]?.lqip}
-          focalPoint={cells[0]?.focalPoint}
-        />
-        {cells.length > 1 ? (
-          <View style={{ flex: 0.9, gap: Space.xxs }}>
-            {cells.slice(1).map((cell, index) => (
-              <DiscoveryMediaImage
-                key={cell.uri}
-                uri={cell.uri}
-                style={{ flex: 1 }}
-                recyclingKey={`${unit.id}:${index + 1}`}
-                reducedMotion={reducedMotion}
-                blurhash={cell.blurhash}
-                lqip={cell.lqip}
-                focalPoint={cell.focalPoint}
-              />
-            ))}
-          </View>
-        ) : null}
-        <LinearGradient
-          colors={['transparent', colors.mediaOverlayScrim]}
-          locations={[0.48, 1]}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-        <View style={{ position: 'absolute', left: Space.md, right: Space.md, bottom: Space.smMd }}>
+  return (
+    <FeedUnitPress
+      onPress={onPress ? () => onPress(unit.moodboard.id) : undefined}
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={onPress ? t('grid.openMoodboard') : undefined}
+    >
+      <FeedCollageFrame aspectRatio={unit.aspectRatio}>
+        <FeedCollageMedia cells={cells} mediaWidth={mediaWidth} />
+        <FeedMediaScrim scrimStart={0.48} />
+        <View style={{ position: 'absolute', left: Space.md, right: Space.md, bottom: FEED_OVERLAY_INSET }}>
           <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.sectionTitle.fontFamily, fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight }} numberOfLines={1}>
             {unit.moodboard.title}
           </Text>
@@ -1046,27 +1036,8 @@ function MoodboardDiscoveryTile({
             {unit.moodboard.curator} · {unit.moodboard.items.length} pieces
           </Text>
         </View>
-      </View>
-  );
-  if (!onPress) {
-    return (
-      <View accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
-        {tile}
-      </View>
-    );
-  }
-  return (
-    <AnimatedPressable
-      onPress={() => onPress(unit.moodboard.id)}
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel}
-      accessibilityHint={t('grid.openMoodboard')}
-      activeOpacity={0.9}
-      scaleValue={0.98}
-      hapticFeedback="light"
-    >
-      {tile}
-    </AnimatedPressable>
+      </FeedCollageFrame>
+    </FeedUnitPress>
   );
 }
 

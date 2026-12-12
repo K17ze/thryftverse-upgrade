@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { UploadJobStore } from './UploadJobStore';
 import { UploadManager } from './UploadManager';
 import type { QueueUploadParams, UploadJob, UploadEventListener, ProjectProgress } from './UploadTypes';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../../../lib/accountScope';
 
 /**
  * Shared singleton store + manager. Created once per JS runtime so that
@@ -12,11 +13,37 @@ import type { QueueUploadParams, UploadJob, UploadEventListener, ProjectProgress
 let sharedStore: UploadJobStore | null = null;
 let sharedManager: UploadManager | null = null;
 let reconciliationStarted = false;
+let managerGeneration: number | null = null;
+let unsubscribeConnectivity: (() => void) | null = null;
+
+// Account transitions synchronously invalidate the old queue, before a
+// render or a subsequent API call can observe the new auth context.
+subscribeAccountScope(() => {
+  sharedManager?.dispose();
+  unsubscribeConnectivity?.();
+  unsubscribeConnectivity = null;
+  sharedManager = null;
+  sharedStore = null;
+  managerGeneration = null;
+  reconciliationStarted = false;
+});
 
 export function getSharedManager(): UploadManager {
+  const scope = getAccountScope();
+  if (managerGeneration !== scope.generation) {
+    sharedManager?.dispose();
+    unsubscribeConnectivity?.();
+    unsubscribeConnectivity = null;
+    sharedManager = null;
+    sharedStore = null;
+    managerGeneration = scope.generation;
+    reconciliationStarted = false;
+  }
   if (!sharedStore) sharedStore = new UploadJobStore();
   if (!sharedManager) {
-    sharedManager = new UploadManager(sharedStore);
+    const isCurrent = () => Boolean(scope.ownerId) && isAccountScopeCurrent(scope);
+    sharedManager = new UploadManager(sharedStore, undefined, isCurrent);
+    const manager = sharedManager;
     // Wire connectivity gating once for the singleton's lifetime. Going
     // offline aborts in-flight uploads back to 'queued' (auto-resume on
     // reconnect); coming back online kicks the queue. `isConnected` can
@@ -28,12 +55,12 @@ export function getSharedManager(): UploadManager {
     const deriveOnline = (state: { isConnected: boolean | null; isInternetReachable?: boolean | null }) =>
       state.isConnected !== false && state.isInternetReachable !== false;
     NetInfo.fetch()
-      .then((state) => sharedManager?.setOnline(deriveOnline(state)))
+      .then((state) => { if (isCurrent()) manager.setOnline(deriveOnline(state)); })
       .catch(() => {
         // NetInfo unavailable (bare bridge) — stay online by default.
       });
-    NetInfo.addEventListener((state) => {
-      sharedManager?.setOnline(deriveOnline(state));
+    unsubscribeConnectivity = NetInfo.addEventListener((state) => {
+      if (isCurrent()) manager.setOnline(deriveOnline(state));
     });
   }
   return sharedManager;
@@ -63,13 +90,16 @@ export async function reconcileCreatorUploads(): Promise<{ resumedCount: number 
  */
 export async function ensureReconciledOnStartup(): Promise<{ resumedCount: number }> {
   if (reconciliationStarted) return { resumedCount: 0 };
+  const scope = getAccountScope();
+  if (!scope.ownerId) return { resumedCount: 0 };
   reconciliationStarted = true;
   try {
-    return await reconcileCreatorUploads();
+    const result = await reconcileCreatorUploads();
+    return isAccountScopeCurrent(scope) ? result : { resumedCount: 0 };
   } catch {
     // Reconciliation failure is non-fatal. Reset the flag so a later
     // explicit retry is possible.
-    reconciliationStarted = false;
+    if (isAccountScopeCurrent(scope)) reconciliationStarted = false;
     return { resumedCount: 0 };
   }
 }
@@ -139,8 +169,9 @@ export interface UseUploadManagerResult {
  * sum(sizeBytes)`. No fake interpolation, no stage percentages.
  */
 export function useUploadManager(projectId?: string): UseUploadManagerResult {
+  const accountScope = useSyncExternalStore(subscribeAccountScope, getAccountScope, getAccountScope);
   const manager = getSharedManager();
-  const [jobs, setJobs] = useState<UploadJob[]>([]);
+  const [jobSnapshot, setJobSnapshot] = useState<{ generation: number; jobs: UploadJob[] }>({ generation: -1, jobs: [] });
   const [tick, setTick] = useState(0);
   const tickRef = useRef(0);
   const lastUpdateRef = useRef(0);
@@ -171,33 +202,45 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
     void ensureReconciledOnStartup();
     // Seed initial job list from the store.
     void (async () => {
+      const scope = accountScope;
       if (projectId) {
-        setJobs(await manager.getJobs(projectId));
+        const snapshot = await manager.getJobs(projectId);
+        if (isAccountScopeCurrent(scope)) setJobSnapshot({ generation: scope.generation, jobs: snapshot });
       } else {
-        // Whole-store snapshot via a project-agnostic query.
-        const store = sharedStore!;
-        const all = await store.loadJobs();
-        setJobs(all);
+        // Live manager snapshot; the store's load path intentionally turns
+        // transient states into queued after process death.
+        const all = await manager.getAllJobs();
+        if (isAccountScopeCurrent(scope)) setJobSnapshot({ generation: scope.generation, jobs: all });
       }
-    })();
+    })().catch(() => {
+      // Keep the last snapshot while a storage read is unavailable.
+    });
     return unsubscribe;
-  }, [manager, projectId, forceUpdate]);
+  }, [manager, projectId, forceUpdate, accountScope]);
 
   // Refresh the job snapshot whenever we re-render (post-event).
   useEffect(() => {
     let cancelled = false;
+    const scope = accountScope;
     void (async () => {
       const snapshot = projectId
         ? await manager.getJobs(projectId)
-        : await (sharedStore!.loadJobs());
-      if (!cancelled) setJobs(snapshot);
-    })();
+        : await manager.getAllJobs();
+      if (!cancelled && isAccountScopeCurrent(scope)) {
+        setJobSnapshot({ generation: scope.generation, jobs: snapshot });
+      }
+    })().catch(() => {
+      // Keep the last snapshot while a storage read is unavailable.
+    });
     return () => {
       cancelled = true;
     };
-  }, [manager, projectId, tick]);
+  }, [manager, projectId, tick, accountScope]);
 
-  const filteredJobs = useMemo(() => jobs, [jobs]);
+  const filteredJobs = useMemo(
+    () => jobSnapshot.generation === accountScope.generation ? jobSnapshot.jobs : [],
+    [jobSnapshot, accountScope.generation],
+  );
 
   const isUploading = useMemo(
     () =>

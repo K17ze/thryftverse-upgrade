@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control, AvatarSize, AspectRatio } from '../../theme/designTokens';
+import { Space, Radius, Control, AvatarSize, AspectRatio, FeedLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /**
@@ -12,15 +12,33 @@ import { TypographyV2 } from '../../theme/typography.v2';
  *   2. Expandable caption + creator row with follow affordance
  *   3. Social actions row (Like, Comment, Save, Share)
  *   4. Labeled soft seam ("More looks you might like")
- *   5. 3-column Instagram-style explore grid
+ *   5. Explore grid at the resolved column count, with the same aspect stagger
  */
+/** The explore grid staggers through lookTemplates' HEIGHT_RHYTHM. Those ratios are
+ *  not exported, so the skeleton restates them from the same published aspect tokens
+ *  rather than inventing numbers: it used 1.25 and 1.33 as hand-tuned stand-ins for
+ *  4:5 and 3:4, which is how a loading grid ends up looking almost-but-not-quite like
+ *  the real one. Aspect here is width/height, divided into the tile edge exactly as
+ *  the live grid derives its tile height. */
+const EXPLORE_ASPECT_CYCLE: number[] = [
+  AspectRatio.portrait,    // 3:4 — tall
+  AspectRatio.marketplace, // 4:5 — standard
+  AspectRatio.square,      // 1:1 — compact
+];
+
 export function LookDetailSkeleton() {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
 
   const heroHeight = Math.round(SCREEN_W / AspectRatio.marketplace);
+  /* Measured exactly as LookDetailScreen measures the explore grid it is standing in
+     for: same column count from the published ladder, same tile edge, same gap. It
+     previously drew three columns at a private width while the screen renders two on
+     any phone, so the loading layout reflowed into the real one just as the reader
+     started looking at it — and §14 asks the skeleton to resemble the final layout. */
+  const exploreColumns = FeedLayout.columnsFor(SCREEN_W);
   const exploreGap = Space.xs;
-  const colWidth = Math.floor((SCREEN_W - Space.xl - exploreGap * 2) / 3);
+  const colWidth = FeedLayout.tileWidth(SCREEN_W, exploreColumns);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -64,23 +82,25 @@ export function LookDetailSkeleton() {
         <SkeletonLoader width={160} height={TypographyV2.meta.size} borderRadius={Radius.sm} />
       </View>
 
-      {/* 5. 3-column Instagram-style explore grid skeleton */}
+      {/* 5. Explore grid skeleton — one column per resolved column, carrying the same
+          aspect-ratio cycle the real grid cycles through, rotated per column so the
+          seam between columns is not a straight line. */}
       <View style={styles.exploreGrid}>
-        <View style={[styles.exploreCol, { width: colWidth, gap: exploreGap }]}>
-          <SkeletonLoader width={colWidth} height={Math.round(colWidth * 1.25)} borderRadius={Radius.md} />
-          <SkeletonLoader width={colWidth} height={colWidth} borderRadius={Radius.md} />
-          <SkeletonLoader width={colWidth} height={Math.round(colWidth * 1.33)} borderRadius={Radius.md} />
-        </View>
-        <View style={[styles.exploreCol, { width: colWidth, gap: exploreGap }]}>
-          <SkeletonLoader width={colWidth} height={colWidth} borderRadius={Radius.md} />
-          <SkeletonLoader width={colWidth} height={Math.round(colWidth * 1.33)} borderRadius={Radius.md} />
-          <SkeletonLoader width={colWidth} height={Math.round(colWidth * 1.25)} borderRadius={Radius.md} />
-        </View>
-        <View style={[styles.exploreCol, { width: colWidth, gap: exploreGap }]}>
-          <SkeletonLoader width={colWidth} height={Math.round(colWidth * 1.33)} borderRadius={Radius.md} />
-          <SkeletonLoader width={colWidth} height={Math.round(colWidth * 1.25)} borderRadius={Radius.md} />
-          <SkeletonLoader width={colWidth} height={colWidth} borderRadius={Radius.md} />
-        </View>
+        {Array.from({ length: exploreColumns }).map((_, column) => (
+          <View key={column} style={[styles.exploreCol, { width: colWidth, gap: exploreGap }]}>
+            {EXPLORE_ASPECT_CYCLE.map((ratio, row) => {
+              const aspect = EXPLORE_ASPECT_CYCLE[(row + column) % EXPLORE_ASPECT_CYCLE.length];
+              return (
+                <SkeletonLoader
+                  key={`${column}-${row}`}
+                  width={colWidth}
+                  height={Math.round(colWidth / aspect)}
+                  borderRadius={Radius.md}
+                />
+              );
+            })}
+          </View>
+        ))}
       </View>
     </View>
   );

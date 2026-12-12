@@ -1,11 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Platform,
   View,
   Text,
   StyleSheet,
   useWindowDimensions,
-  ImageStyle,
-  ScrollView } from 'react-native';
+  ImageStyle } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { ListPrefetch } from '../constants/listPrefetch';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import Reanimated, {
   useSharedValue,
@@ -21,84 +23,81 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { Control, IconGrammar, Radius, Space, Stroke, ZIndex } from '../theme/designTokens'
+import { ChromeGeometry, Control, IconGrammar, Radius, Space, Stroke, ZIndex } from '../theme/designTokens'
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { EmptyState } from '../components/EmptyState';
-import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
+import {
+  ListPaginationFooter,
+  type ListPaginationFooterState } from '../components/ListPaginationFooter';
 import { OfflineBanner } from '../components/OfflineBanner';
+import {
+  GalleriaFeaturedMasonrySkeleton,
+  MASONRY_COLUMN_COUNT,
+  MASONRY_GAP,
+  MASONRY_PADDING,
+  getMasonryColumnWidth } from '../components/galleria';
+import { useGalleriaStyles } from '../hooks/galleria';
 import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import {
   fetchCollectionDetail,
   type GalleriaCollection,
-  type GalleriaFeaturedAsset,
-  type GalleriaCollectionDetail } from '../services/galleriaApi';
+  type GalleriaCollectionPage,
+  type GalleriaFeaturedAsset } from '../services/galleriaApi';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GalleriaCollectionDetail'>;
 
-// ── Layout constants ──
-const MASONRY_GAP = Space.sm;
-// Two columns balance visual richness with per-tile legibility on phone widths;
-// more columns would shrink art below a useful size, one column wastes horizontal space.
-const MASONRY_COLUMN_COUNT = 2;
-const MASONRY_PADDING = Space.md;
-
-// Skeleton height variation communicates loading without inventing media geometry.
-// The ratios mirror common asset aspect ratios so the loading-to-populated transition is minimal.
-const SKELETON_ASPECT_RATIOS = [1.25, 1.0, 1.32, 0.92] as const;
-
-// ---------------------------------------------------------------------------
-// Masonry layout — true Pinterest-style column assignment by shortest height
-// ---------------------------------------------------------------------------
-function buildMasonryColumns(items: GalleriaFeaturedAsset[], colWidth: number): GalleriaFeaturedAsset[][] {
-  const cols: GalleriaFeaturedAsset[][] = Array.from({ length: MASONRY_COLUMN_COUNT }, () => []);
-  const heights = Array.from({ length: MASONRY_COLUMN_COUNT }, () => 0);
-
-  items.forEach((item) => {
-    const imgHeight = Math.round(colWidth * item.aspectRatio);
-    const metaHeight = 72;
-    const itemHeight = imgHeight + metaHeight + MASONRY_GAP;
-
-    let shortestCol = 0;
-    let shortestHeight = heights[0];
-    for (let c = 1; c < MASONRY_COLUMN_COUNT; c++) {
-      if (heights[c] < shortestHeight) {
-        shortestCol = c;
-        shortestHeight = heights[c];
-      }
-    }
-    cols[shortestCol].push(item);
-    heights[shortestCol] += itemHeight;
-  });
-
-  return cols;
-}
+// ── Wall geometry ──
+// Column count, gutters and padding come from the feature's own layout module
+// (`components/galleria`), which the Galleria wall and the featured-asset card
+// already share. This screen used to keep private copies of all of it; the two
+// walls of one feature must not drift apart.
+//
+// On web: plain FlashList (Reanimated 4.x crashes with createAnimatedComponent
+// on web — issue #9266). LIST_RENDERING_POLICY.md §2.5 web fallback.
+const AnimatedFlashList: any = Platform.OS === 'web'
+  ? FlashList
+  : Reanimated.createAnimatedComponent(FlashList) as unknown as React.ComponentClass<
+      React.ComponentProps<typeof FlashList<GalleriaFeaturedAsset>> & { ref?: React.Ref<any> }
+    >;
 
 // ---------------------------------------------------------------------------
 // Collection item card — masonry tile
 // ---------------------------------------------------------------------------
+/**
+ * One tile of the collection wall.
+ *
+ * Geometry and price formatting arrive from the wall rather than being resolved
+ * per tile: a recycled list must not call `useWindowDimensions()` and redo the
+ * column maths for every visible cell (the same reason `HomeDiscoveryCard`
+ * takes `tileWidth` and `formatPrice` as props).
+ *
+ * This tile is deliberately not `GalleriaFeaturedAssetCard`. That card names
+ * the collection each asset belongs to because on the Galleria wall the assets
+ * come from different collections. Here every asset belongs to the one
+ * collection already printed as the page title, and the API returns `collection:
+ * ''` for detail rows — rendering it would put an empty label row above every
+ * title.
+ */
 const CollectionItemCard = React.memo(function CollectionItemCard({
   asset,
-  onPress,
-  sharedTag }: {
+  tileWidth,
+  formatPrice,
+  onPress }: {
   asset: GalleriaFeaturedAsset;
+  tileWidth: number;
+  formatPrice: (value: number) => string;
   onPress: () => void;
-  sharedTag?: string;
 }) {
-  const styles = useStyles();
+  const styles = useGalleriaStyles();
   const { t } = useAppTranslation('galleria');
-  const { formatFromFiat } = useFormattedPrice();
-  const { width: SCREEN_W } = useWindowDimensions();
-  const MASONRY_COL_WIDTH =
-    (SCREEN_W - MASONRY_PADDING * 2 - MASONRY_GAP * (MASONRY_COLUMN_COUNT - 1)) /
-    MASONRY_COLUMN_COUNT;
-  const imageHeight = Math.round(MASONRY_COL_WIDTH * asset.aspectRatio);
+  const imageHeight = Math.round(tileWidth * asset.aspectRatio);
 
   return (
     <AnimatedPressable
@@ -107,7 +106,7 @@ const CollectionItemCard = React.memo(function CollectionItemCard({
       activeOpacity={0.92}
       scaleValue={0.98}
       accessibilityRole="button"
-      accessibilityLabel={t('accessibility.asset', { title: asset.title, value: formatFromFiat(asset.valuation) })}
+      accessibilityLabel={t('accessibility.asset', { title: asset.title, value: formatPrice(asset.valuation) })}
       accessibilityHint={t('collectionDetail.openItemHint')}
     >
       <View style={[styles.assetImageWrap, { height: imageHeight }]}>
@@ -123,48 +122,12 @@ const CollectionItemCard = React.memo(function CollectionItemCard({
           {asset.title}
         </Text>
         <Text style={styles.assetValuation} numberOfLines={1}>
-          {formatFromFiat(asset.valuation)}
+          {formatPrice(asset.valuation)}
         </Text>
       </View>
     </AnimatedPressable>
   );
 });
-
-// ---------------------------------------------------------------------------
-// Masonry skeleton
-// ---------------------------------------------------------------------------
-function MasonrySkeleton() {
-  const styles = useStyles();
-  const { width: SCREEN_W } = useWindowDimensions();
-  const MASONRY_COL_WIDTH =
-    (SCREEN_W - MASONRY_PADDING * 2 - MASONRY_GAP * (MASONRY_COLUMN_COUNT - 1)) /
-    MASONRY_COLUMN_COUNT;
-  const skeletonItems = Array.from({ length: 6 }).map((_, i) => ({
-    id: `skel-${i}`,
-    aspectRatio: SKELETON_ASPECT_RATIOS[i % SKELETON_ASPECT_RATIOS.length] }));
-  const columns = buildMasonryColumns(skeletonItems as GalleriaFeaturedAsset[], MASONRY_COL_WIDTH);
-
-  return (
-    <View style={styles.masonryGrid}>
-      {columns.map((col, colIdx) => (
-        <View key={colIdx} style={[styles.masonryColumn, { width: MASONRY_COL_WIDTH }]}>
-          {col.map((item) => {
-            const imgHeight = Math.round(MASONRY_COL_WIDTH * item.aspectRatio);
-            return (
-              <View key={item.id} style={styles.assetCard}>
-                <PremiumSkeletonTile width="100%" height={imgHeight} borderRadius={Radius.lg} />
-                <View style={styles.assetMeta}>
-                  <PremiumSkeletonTile width="90%" height={14} borderRadius={Radius.sm} />
-                  <PremiumSkeletonTile width={70} height={16} borderRadius={Radius.sm} />
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      ))}
-    </View>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Main screen
@@ -180,22 +143,26 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
   const insets = useSafeAreaInsets();
   const { width: SCREEN_W } = useWindowDimensions();
   const HERO_HEIGHT = Math.round(SCREEN_W * 0.62);
-  const MASONRY_COL_WIDTH =
-    (SCREEN_W - MASONRY_PADDING * 2 - MASONRY_GAP * (MASONRY_COLUMN_COUNT - 1)) /
-    MASONRY_COLUMN_COUNT;
+  const TILE_WIDTH = getMasonryColumnWidth(SCREEN_W);
   const styles = useStyles();
 
   const collectionId = route.params?.collectionId;
 
-  const [detail, setDetail] = useState<GalleriaCollectionDetail | null>(null);
+  const [collection, setCollection] = useState<GalleriaCollection | null>(null);
+  // The wall holds pages, not the whole collection. `items` is what has been
+  // fetched; `page` is the server's own statement about the collection.
+  const [items, setItems] = useState<GalleriaFeaturedAsset[]>([]);
+  const [page, setPage] = useState<GalleriaCollectionPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
   const scrollY = useSharedValue(0);
 
   // ── Data loading ──
-  const loadDetail = useCallback(
+  const loadCollection = useCallback(
     async (isRefresh: boolean) => {
       if (!collectionId) return;
       if (isRefresh) {
@@ -204,9 +171,15 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
         setLoading(true);
       }
       setError(null);
+      setLoadMoreError(null);
+      // A fresh read starts a new window; the offset that failed before is no
+      // longer the offset being asked for.
+      failedOffsetRef.current = null;
       try {
-        const result = await fetchCollectionDetail(collectionId);
-        setDetail(result);
+        const result = await fetchCollectionDetail(collectionId, 0);
+        setCollection(result?.collection ?? null);
+        setItems(result?.items ?? []);
+        setPage(result?.page ?? null);
       } catch (e) {
         setError(t('collectionDetail.loadError'));
       } finally {
@@ -218,13 +191,13 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
   );
 
   useEffect(() => {
-    void loadDetail(false);
-  }, [loadDetail]);
+    void loadCollection(false);
+  }, [loadCollection]);
 
   const handleRefresh = useCallback(() => {
     haptic.selection();
-    void loadDetail(true);
-  }, [haptic, loadDetail]);
+    void loadCollection(true);
+  }, [haptic, loadCollection]);
 
   const handleGoBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -288,10 +261,196 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
       Extrapolation.CLAMP,
     ) }));
 
-  const collection = detail?.collection ?? null;
-  const items = detail?.items ?? [];
-  const masonryColumns = useMemo(() => buildMasonryColumns(items, MASONRY_COL_WIDTH), [items, MASONRY_COL_WIDTH]);
-  const sharedTag = collection ? `galleria-collection-${collection.id}` : undefined;
+  // What the collection *is* comes from the server's count, not from how many
+  // rows happen to be in memory. Under pagination `items.length` is a page.
+  const totalPieces = page?.total ?? items.length;
+
+  // Two paths on purpose, the same split the orders ledger uses: scrolling asks
+  // for the next window and is refused when that window already failed, so a
+  // dead endpoint is not re-hit on every flick. The footer's retry is the
+  // deliberate ask and re-issues the held offset.
+  const requestingRef = useRef(false);
+  const failedOffsetRef = useRef<number | null>(null);
+
+  const requestPage = useCallback(
+    async (offset: number, explicitRetry: boolean) => {
+      if (!collectionId || offset <= 0 || requestingRef.current) return;
+      if (!explicitRetry && failedOffsetRef.current === offset) return;
+      requestingRef.current = true;
+      setLoadingMore(true);
+      if (explicitRetry) setLoadMoreError(null);
+      try {
+        const next = await fetchCollectionDetail(collectionId, offset);
+        if (!next) {
+          // The collection went away mid-read. Keep what the reader is looking
+          // at and say the wall is complete rather than inventing more.
+          setPage((current) => (current ? { ...current, nextOffset: null } : current));
+          return;
+        }
+        failedOffsetRef.current = null;
+        setItems((current) => [...current, ...next.items]);
+        setPage(next.page);
+      } catch {
+        failedOffsetRef.current = offset;
+        setLoadMoreError(t('feed:grid.loadMoreFailed'));
+      } finally {
+        requestingRef.current = false;
+        setLoadingMore(false);
+      }
+    },
+    [collectionId, t],
+  );
+
+  const handleLoadMore = useCallback(() => {
+    const nextOffset = page?.nextOffset;
+    if (nextOffset == null) return;
+    void requestPage(nextOffset, false);
+  }, [page, requestPage]);
+
+  const retryMore = useCallback(() => {
+    const nextOffset = page?.nextOffset;
+    if (nextOffset == null) return;
+    void requestPage(nextOffset, true);
+  }, [page, requestPage]);
+
+  // ── Wall composition ──
+  // The hero, the count line and the loading skeleton travel as the list's
+  // header so the wall below them is one virtualized masonry instead of every
+  // tile in the collection being mounted at once. The grid split below (content
+  // inset + per-cell half-gutter) is the same one the Galleria wall uses, which
+  // lands each tile on exactly `getMasonryColumnWidth`.
+  const gridInset = Math.max(MASONRY_PADDING - MASONRY_GAP / 2, 0);
+
+  const renderItem = useCallback(
+    ({ item: asset }: { item: GalleriaFeaturedAsset }) => (
+      <View style={styles.wallCell}>
+        <CollectionItemCard
+          asset={asset}
+          tileWidth={TILE_WIDTH}
+          formatPrice={formatFromFiat}
+          onPress={() => handleItemPress(asset)}
+        />
+      </View>
+    ),
+    [styles, TILE_WIDTH, formatFromFiat, handleItemPress],
+  );
+
+  const listHeader = useMemo(
+    () => (
+      // The header spans the full width the hero was authored for; the negative
+      // margin cancels the grid inset for this one row so the cover image stays
+      // edge-to-edge while the tiles below it keep their rails.
+      <View style={{ marginHorizontal: -gridInset }}>
+        {collection ? (
+          <View style={styles.heroWrap}>
+            <Reanimated.View style={heroImageStyle}>
+              <CachedImage
+                uri={collection.coverImage}
+                style={styles.heroImage}
+                contentFit="cover"
+                priority="high"
+                // sharedTransitionTag enables a smooth shared-element transition
+                // from the collection rail card on the Galleria screen.
+                // Note: CachedImage wraps expo-image which supports the tag via
+                // Reanimated's shared transition API on native-stack.
+              />
+            </Reanimated.View>
+            <LinearGradient
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']}
+              style={styles.heroGradient}
+            />
+            <Reanimated.View style={[styles.heroContent, heroContentStyle]} pointerEvents="none">
+              <Text style={styles.heroTheme}>{collection.theme}</Text>
+              <Text style={styles.heroTitle} numberOfLines={2}>
+                {collection.title}
+              </Text>
+              <Text style={styles.heroSubtitle} numberOfLines={2}>
+                {collection.subtitle}
+              </Text>
+              <View style={styles.heroCuratorRow}>
+                <CachedImage
+                  uri={collection.curatorAvatar}
+                  style={styles.heroCuratorAvatar}
+                  contentFit="cover"
+                />
+                <Text style={styles.heroCuratorName} numberOfLines={1}>
+                  Curated by {collection.curator}
+                </Text>
+              </View>
+            </Reanimated.View>
+          </View>
+        ) : null}
+
+        {loading ? (
+          <View style={styles.itemsSection}>
+            {/* Two meta rows: this wall's tiles carry a title and a valuation,
+                not a collection label — the collection is the page title. */}
+            <GalleriaFeaturedMasonrySkeleton metaRows={2} />
+          </View>
+        ) : null}
+
+        {!loading && collection && items.length === 0 ? (
+          <View style={styles.itemsSection}>
+            <EmptyState
+              density="compact"
+              icon="albums-outline"
+              title={t('collectionDetail.emptyTitle')}
+              subtitle={t('collectionDetail.emptySubtitle')}
+              ctaLabel={t('common:buttons.refresh')}
+              onCtaPress={() => void loadCollection(true)}
+            />
+          </View>
+        ) : null}
+
+        {!loading && items.length > 0 ? (
+          <View style={styles.itemsSection}>
+            <Text style={styles.itemsSectionEyebrow}>
+              {t('collectionDetail.itemCount', { count: totalPieces })}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    ),
+    [
+      gridInset,
+      collection,
+      loading,
+      items.length,
+      totalPieces,
+      styles,
+      heroImageStyle,
+      heroContentStyle,
+      loadCollection,
+      t,
+    ],
+  );
+
+  // The wall's last row is the app-wide pagination footer, so "loading" and
+  // "couldn't load more, try again" look and behave exactly as they do on the
+  // orders ledger, the wallet ledger and the inbox. Only the words are local.
+  //
+  // No `end` row: this wall prints its true total above the first tile, so a
+  // "you've reached the end" line would restate what the reader already knows.
+  const listFooterState = (
+    loadingMore ? 'loading'
+      : loadMoreError ? 'error'
+        : null
+  ) as ListPaginationFooterState | null;
+
+  const listFooter = useMemo(() => {
+    if (listFooterState === null) return null;
+    return (
+      <ListPaginationFooter
+        state={listFooterState}
+        labels={{
+          loading: t('feed:grid.loadingMore'),
+          failed: t('feed:grid.loadMoreFailed'),
+          retry: t('feed:grid.loadMoreRetry'),
+        }}
+        onRetry={retryMore}
+      />
+    );
+  }, [listFooterState, retryMore, t]);
 
   // ── Error state ──
   if (error && !loading && !collection) {
@@ -315,7 +474,7 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
           title={t('collectionDetail.unavailableTitle')}
           subtitle={error}
           ctaLabel={t('common:buttons.retry')}
-          onCtaPress={() => void loadDetail(false)}
+          onCtaPress={() => void loadCollection(false)}
         />
       </View>
     );
@@ -392,11 +551,30 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
         <OfflineBanner message={t('collectionDetail.offlineBanner')} />
       )}
 
-      <Reanimated.ScrollView
-        showsVerticalScrollIndicator={false}
+      {/* One virtualized masonry: the hero, the count line and the skeleton
+          travel as the list header, and the tiles below them are recycled
+          instead of every item in the collection being mounted at once. */}
+      <AnimatedFlashList
+        data={items}
+        masonry
+        numColumns={MASONRY_COLUMN_COUNT}
+        keyExtractor={(asset: GalleriaFeaturedAsset) => asset.id}
+        renderItem={renderItem}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
-        contentContainerStyle={styles.listContent}
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={ListPrefetch.feed}
+        ListHeaderComponent={listHeader}
+        ListFooterComponent={listFooter}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          // Content inset + per-cell half-gutter is the split FeedLayout's
+          // grid grammar encodes; together they land each tile on exactly
+          // `getMasonryColumnWidth`, the same width the card computes.
+          paddingHorizontal: gridInset,
+          // Masonry must end clear of the home-indicator band, the same
+          // root-screen clearance every other wall reserves.
+          paddingBottom: ChromeGeometry.screenBottomInset }}
         refreshControl={
           <AppRefreshControl
             refreshing={refreshing}
@@ -406,85 +584,7 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
             progressBackgroundColor="transparent"
           />
         }
-      >
-        {/* ── Parallax hero header ── */}
-        {collection && (
-          <View style={styles.heroWrap}>
-            <Reanimated.View style={heroImageStyle}>
-              <CachedImage
-                uri={collection.coverImage}
-                style={styles.heroImage}
-                contentFit="cover"
-                priority="high"
-                // sharedTransitionTag enables a smooth shared-element transition
-                // from the collection rail card on the Galleria screen.
-                // Note: CachedImage wraps expo-image which supports the tag via
-                // Reanimated's shared transition API on native-stack.
-              />
-            </Reanimated.View>
-            <LinearGradient
-              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.7)']}
-              style={styles.heroGradient}
-            />
-            <Reanimated.View style={[styles.heroContent, heroContentStyle]} pointerEvents="none">
-              <Text style={styles.heroTheme}>{collection.theme}</Text>
-              <Text style={styles.heroTitle} numberOfLines={2}>
-                {collection.title}
-              </Text>
-              <Text style={styles.heroSubtitle} numberOfLines={2}>
-                {collection.subtitle}
-              </Text>
-              <View style={styles.heroCuratorRow}>
-                <CachedImage
-                  uri={collection.curatorAvatar}
-                  style={styles.heroCuratorAvatar}
-                  contentFit="cover"
-                />
-                <Text style={styles.heroCuratorName} numberOfLines={1}>
-                  Curated by {collection.curator}
-                </Text>
-              </View>
-            </Reanimated.View>
-          </View>
-        )}
-
-        {/* ── Items section ── */}
-        <View style={styles.itemsSection}>
-          <Text style={styles.itemsSectionEyebrow}>
-            {t('collectionDetail.itemCount', { count: items.length })}
-          </Text>
-
-          {loading ? (
-            <MasonrySkeleton />
-          ) : items.length === 0 ? (
-            <EmptyState
-              density="compact"
-              icon="albums-outline"
-              title={t('collectionDetail.emptyTitle')}
-              subtitle={t('collectionDetail.emptySubtitle')}
-              ctaLabel={t('common:buttons.refresh')}
-              onCtaPress={() => void loadDetail(true)}
-            />
-          ) : (
-            <View style={styles.masonryGrid}>
-              {masonryColumns.map((columnItems, colIdx) => (
-                <View
-                  key={colIdx}
-                  style={[styles.masonryColumn, { width: MASONRY_COL_WIDTH }]}
-                >
-                  {columnItems.map((asset) => (
-                    <CollectionItemCard
-                      key={asset.id}
-                      asset={asset}
-                      onPress={() => handleItemPress(asset)}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
-          )}
-        </View>
-      </Reanimated.ScrollView>
+      />
     </View>
   );
 }
@@ -508,8 +608,6 @@ function useStyles() {
           justifyContent: 'center',
           alignItems: 'center',
           paddingHorizontal: Space.lg },
-        listContent: {
-          paddingBottom: Space.xxl },
         // ── Floating header ──
         floatingHeader: {
           position: 'absolute',
@@ -628,40 +726,14 @@ function useStyles() {
           fontFamily: TypographyV2.meta.fontFamily,
           color: colors.textMuted,
           letterSpacing: TypographyV2.label.letterSpacing },
-        // ── Masonry ──
-        masonryGrid: {
-          flexDirection: 'row',
-          justifyContent: 'center',
-          paddingHorizontal: MASONRY_PADDING,
-          gap: MASONRY_GAP },
-        masonryColumn: {
-          flexDirection: 'column',
-          gap: MASONRY_GAP },
-        assetCard: {
-          gap: Space.xs },
-        assetImageWrap: {
-          width: '100%',
-          borderRadius: Radius.lg,
-          overflow: 'hidden',
-          backgroundColor: colors.surfaceAlt },
-        assetImage: {
-          width: '100%',
-          height: '100%' } as ImageStyle,
-        assetMeta: {
-          gap: Space.xxs },
-        assetTitle: {
-          fontSize: TypographyV2.bodyStrong.size,
-          lineHeight: TypographyV2.bodyStrong.lineHeight,
-          fontFamily: TypographyV2.bodyStrong.fontFamily,
-          color: colors.textPrimary,
-          letterSpacing: TypographyV2.body.letterSpacing },
-        assetValuation: {
-          fontSize: TypographyV2.body.size,
-          lineHeight: TypographyV2.body.lineHeight,
-          fontFamily: TypographyV2.body.fontFamily,
-          color: colors.textPrimary,
-          fontVariant: ['tabular-nums'],
-          letterSpacing: TypographyV2.body.letterSpacing } }),
+        // ── Wall cell ──
+        // Half a gutter on each side of the cell: the content inset plus this
+        // pad completes to the collection's rail margin, and neighbours end up
+        // one `MASONRY_GAP` apart. The same split every other wall in the app
+        // uses, and the reason the card needs no width of its own.
+        wallCell: {
+          paddingHorizontal: MASONRY_GAP / 2,
+          paddingBottom: MASONRY_GAP } }),
     [colors, SCREEN_W, HERO_HEIGHT],
   );
 }

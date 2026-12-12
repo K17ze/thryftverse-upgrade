@@ -35,9 +35,11 @@ import {
   CoOwnCompactPositionCard,
   CoOwnHubSkeleton,
   CoOwnInstrumentCard,
+  CoOwnLedgerSummary,
   CoOwnMarketHighlightsCarousel,
   CoOwnOfflineBanner,
   CoOwnSegmentTabs,
+  CoOwnSupportCTA,
   CoOwnStateCanvas,
   type CoOwnAssetStatus,
   type CoOwnHubSegment,
@@ -570,6 +572,21 @@ export default function CoOwnHubScreen() {
     };
   }, [yourPositions]);
 
+  // Activity breakdown for the same positions the rows render. `status` is the
+  // projection's single status source (open / paused / closed) — this counts it,
+  // it never re-derives it, so a row and its count can never disagree.
+  const positionLedger = React.useMemo(() => {
+    let openCount = 0;
+    let pausedCount = 0;
+    let closedCount = 0;
+    for (const position of yourPositions) {
+      if (position.status === 'open') openCount += 1;
+      else if (position.status === 'paused') pausedCount += 1;
+      else if (position.status === 'closed') closedCount += 1;
+    }
+    return { openCount, pausedCount, closedCount };
+  }, [yourPositions]);
+
   const headerRightAction = (
     <>
       <View style={styles.headerActions}>
@@ -869,6 +886,24 @@ export default function CoOwnHubScreen() {
                   ) : null}
                 </View>
               </View>
+              {/* What the value above rests on, and how many positions are in
+                  each state. Counts come from the same projection as the rows;
+                  an unpriced position is named as a reason, never shown as zero. */}
+              <CoOwnLedgerSummary
+                openCount={positionLedger.openCount}
+                pausedCount={positionLedger.pausedCount}
+                closedCount={positionLedger.closedCount}
+                unpricedCount={portfolioValue.unpricedCount}
+              />
+              {/* Support and dispute entry point. Both actions go to real
+                  screens — HelpSupport and the resolution centre — so the row is
+                  a working capability, not a label. A co-own dispute belongs where
+                  the positions are, not behind a profile menu. */}
+              <CoOwnSupportCTA
+                compact
+                onContactSupport={() => navigation.navigate('HelpSupport')}
+                onRaiseDispute={() => navigation.navigate('ResolutionCentre')}
+              />
               {/* Flat comparable rows. Five fit the first viewport; the
                   section's single "All N" action is the only primary action
                   and leads to the full Portfolio surface. */}

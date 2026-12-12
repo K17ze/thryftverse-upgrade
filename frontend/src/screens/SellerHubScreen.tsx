@@ -4,6 +4,7 @@ import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { RootStackParamList } from '../navigation/types';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { OfflineBanner } from '../components/OfflineBanner';
@@ -45,6 +46,7 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 export default function SellerHubScreen() {
   const { colors } = useAppTheme();
+  const { t: tHub } = useAppTranslation('myProfile');
   const styles = useMemo(() => createSellerHubScreenStyles(colors), [colors]);
   const navigation = useNavigation<NavT>();
   const currentUser = useStore((s) => s.currentUser);
@@ -167,7 +169,7 @@ export default function SellerHubScreen() {
     // sheet unchanged, because the history named above is in it and was, until now,
     // being thrown away by this line.
     loadCase: getReturnCaseById,
-    caseGoneMessage: 'This return is no longer on your account.',
+    caseGoneMessage: tHub('sellerHub.caseGone'),
     // An accepted transition changes the queue this screen is showing: the task
     // count, the order the windows close in, whether this row is still open.
     // loadAll is epoch-guarded and silent, so the hub re-derives without a flash.
@@ -211,7 +213,7 @@ export default function SellerHubScreen() {
   return (
     <FlagshipScreen
       testID="seller-hub-screen"
-      header={<FlagshipHeader title="Seller Hub" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={tHub('sellerHub.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -233,7 +235,7 @@ export default function SellerHubScreen() {
             retry — the last-good hub stays on screen, never a blank. */}
         {loadError && (
           <SyncRetryBanner
-            message="Couldn't refresh seller hub."
+            message={tHub('sellerHub.refreshFailed')}
             onRetry={() => void loadAll()}
             telemetryContext="seller_hub_overview"
             containerStyle={styles.resourceErrorBanner}
@@ -245,7 +247,7 @@ export default function SellerHubScreen() {
             first viewport answers "what needs me today". Failed fetch →
             inline retry. */}
         {sellingOrdersStatus === 'failed' && (
-          <SyncRetryBanner message="Couldn't load orders." onRetry={() => void loadOrders()}
+          <SyncRetryBanner message={tHub('sellerHub.ordersFailed')} onRetry={() => void loadOrders()}
             telemetryContext="seller_hub_orders" containerStyle={styles.resourceErrorBanner} />
         )}
         <SellerOrdersModule
@@ -292,7 +294,7 @@ export default function SellerHubScreen() {
         {/* Sales summary + traffic — the "how business is moving" beat
             sits under the work, as on eBay's hub. */}
         {dailyPointsStatus === 'failed' && (
-          <SyncRetryBanner message="Couldn't load store views." onRetry={() => void loadDailyPoints()}
+          <SyncRetryBanner message={tHub('sellerHub.viewsFailed')} onRetry={() => void loadDailyPoints()}
             telemetryContext="seller_hub_views" containerStyle={styles.resourceErrorBanner} />
         )}
         <SellerAnalyticsModule
@@ -310,7 +312,7 @@ export default function SellerHubScreen() {
         {/* Standards — the seller's program tier and real defects, with an
             appeal entry point. One status line; never re-expanded. */}
         {standardsStatus === 'failed' && (
-          <SyncRetryBanner message="Couldn't load seller standards." onRetry={() => void loadStandards()}
+          <SyncRetryBanner message={tHub('sellerHub.standardsFailed')} onRetry={() => void loadStandards()}
             telemetryContext="seller_hub_standards" containerStyle={styles.resourceErrorBanner} />
         )}
         <SellerStandardsModule
@@ -324,7 +326,7 @@ export default function SellerHubScreen() {
         {/* Catalog: live listings rail + the non-active lifecycle row
             (drafts / paused / sold) into inventory management. */}
         {ownListingsStatus === 'failed' && (
-          <SyncRetryBanner message="Couldn't load your listings." onRetry={() => void loadOwnListings()}
+          <SyncRetryBanner message={tHub('sellerHub.listingsFailed')} onRetry={() => void loadOwnListings()}
             telemetryContext="seller_hub_listings" containerStyle={styles.resourceErrorBanner} />
         )}
         <SellerListingsModule
@@ -340,25 +342,23 @@ export default function SellerHubScreen() {
           isFailed={ownListingsStatus === 'failed' && ownListings === null}
         />
 
-        {/* Manage — the hub's flat destination list (eBay's management
-            links): Orders, Wallet, Analytics, Auctions, Closet. */}
+        {/* Manage — the hub's true exits. Orders/Analytics/Closet are live
+            modules on this surface; only Wallet and Auctions have no module
+            here, so only they are listed (fold 2026-12-05). */}
         <SellerPillarTiles
-          pendingOrdersCount={pendingOrdersCount}
           walletBalanceLabel={money ? formatLedgerMoney(money.availableGbp, money.currency) : undefined}
           onOpenWallet={handleOpenWallet}
-          onOpenOrders={handleViewAllOrders}
-          onOpenAnalytics={handleNavigateToAnalytics}
-          onOpenCloset={handleNavigateToCloset}
           onOpenAuctions={handleOpenAuctions}
         />
 
-        {/* Closet: saved pieces rail — the least operational destination. */}
+        {/* Closet: saved pieces rail — the least operational destination.
+            (The old `isLoading={false}` was prop noise: saved items come
+            from the persisted store, so there is no fetch status to wire.) */}
         <SellerClosetModule
           savedCount={savedItemsCount}
           items={savedRailItems}
           onViewAll={handleNavigateToCloset}
           onItemPress={handleOpenItem}
-          isLoading={false}
         />
 
         {/* Growth — near-winners (views without sales); null

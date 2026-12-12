@@ -17,6 +17,12 @@ import type {
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
 import { t } from '../../i18n';
 import { namespaceT } from '../../i18n/i18n';
+import { listingStatusLabelKey } from '../../../../packages/domain/listingStatus';
+import {
+  listingHoldLabelKey,
+  listingHoldOf,
+  type ListingHoldCarrier,
+} from '../../../../packages/domain/listingHold';
 
 /* ── shared types ── */
 
@@ -487,15 +493,22 @@ export function buildEditAttachmentManifest(
 
 /* ── listing status ── */
 
-export function resolveListingStatusLabel(status: string | undefined): string | null {
-  switch (status) {
-    case 'active': return t('listing.edit.statusActive');
-    case 'draft': return t('listing.edit.statusDraft');
-    case 'sold': return t('listing.edit.statusSold');
-    case 'paused': return t('listing.edit.statusPaused');
-    // 'risk_pending' is a real seller-visible hold (risk/moderation gate) —
-    // render it as "Under review", never raw or collapsed into 'active'.
-    case 'risk_pending': return t('listing.edit.statusUnderReview');
-    default: return null;
-  }
+/**
+ * The word for a listing's state, from the shared listing vocabulary — the same answer the inventory
+ * row, the Manage surface and the product page give. This surface's own copy of the vocabulary
+ * ('listing.edit.status*') was missing the held listing entirely: the key it named existed in no
+ * locale file, only in the English fallback table, so a held listing was called "Under review" in
+ * English and in no other language this app ships.
+ *
+ * A hold is read from its provenance, not from the status word. An item another buyer's checkout is
+ * holding is not a listing this seller paused, and calling it "Paused" on the surface where they are
+ * about to edit it says the opposite of what is true.
+ *
+ * No status at all is not a status claim: that answers null, and the Edit surface renders no chip.
+ */
+export function resolveListingStatusLabel(row: ListingHoldCarrier | null | undefined): string | null {
+  const status = typeof row?.status === 'string' ? row.status : undefined;
+  if (!status || !status.trim()) return null;
+  const hold = listingHoldOf(row);
+  return namespaceT('listing')(listingHoldLabelKey(hold?.source) ?? listingStatusLabelKey(status));
 }

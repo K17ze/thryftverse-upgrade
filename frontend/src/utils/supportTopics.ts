@@ -14,6 +14,25 @@
  */
 
 import { isWithinReturnWindow } from './returnCase';
+import {
+  CARRIER_FAILURE_STATUSES,
+  IN_TRANSIT_STATUSES,
+} from '../../../packages/domain/orderStatus';
+
+/**
+ * The states in which a buyer's claim about a parcel is meaningful: the carrier
+ * has it, the buyer has it, or the shipment failed. Composed from the shared
+ * order vocabulary rather than spelled out here — this table used to carry the
+ * same 'shipped'/'in transit'/'out for delivery' list four times, which is how
+ * a status added on one side goes missing on the other.
+ */
+const PARCEL_CLAIM_STATUSES: readonly string[] = [
+  ...IN_TRANSIT_STATUSES,
+  'delivered',
+  ...CARRIER_FAILURE_STATUSES,
+];
+/** The parcel is with the carrier and the buyer has no claim on the item yet. */
+const PARCEL_IN_TRANSIT_STATUSES: readonly string[] = [...IN_TRANSIT_STATUSES];
 
 export interface SupportTopicRule {
   id: string;
@@ -29,14 +48,14 @@ export interface SupportTopicRule {
 export const SUPPORT_TOPIC_RULES = [
   // 'delivery_failed'/'returned' belong in "not received" — a failed or
   // returned parcel is precisely the not-received case for the buyer.
-  { id: 'not_received', label: 'Item not received', description: 'My order has not arrived within the expected timeframe.', requiresStatus: ['shipped', 'in transit', 'out for delivery', 'delivered', 'delivery failed', 'returned'], buyerOnly: true },
+  { id: 'not_received', label: 'Item not received', description: 'My order has not arrived within the expected timeframe.', requiresStatus: PARCEL_CLAIM_STATUSES, buyerOnly: true },
   { id: 'not_as_described', label: 'Not as described', description: 'The item condition, size, or authenticity does not match the listing.', requiresStatus: ['delivered'], buyerOnly: true },
   { id: 'counterfeit', label: 'Authenticity issue', description: 'The item may not be authentic.', requiresStatus: ['delivered'], buyerOnly: true },
   { id: 'damaged', label: 'Item arrived damaged', description: 'The item was damaged during shipping or arrived broken.', requiresStatus: ['delivered'], buyerOnly: true },
-  { id: 'parcel_issue', label: 'Parcel issue', description: 'The parcel was damaged, opened, or tampered with.', requiresStatus: ['shipped', 'in transit', 'out for delivery', 'delivered', 'delivery failed', 'returned'], buyerOnly: true },
+  { id: 'parcel_issue', label: 'Parcel issue', description: 'The parcel was damaged, opened, or tampered with.', requiresStatus: PARCEL_CLAIM_STATUSES, buyerOnly: true },
   { id: 'missing_contents', label: 'Missing contents', description: 'Parts or items are missing from the parcel.', requiresStatus: ['delivered'], buyerOnly: true },
-  { id: 'carrier_not_scanned', label: 'Carrier has not scanned parcel', description: 'The seller marked the parcel as sent, but tracking has not updated.', requiresStatus: ['shipped', 'in transit', 'out for delivery'], buyerOnly: true, contextualOnly: true },
-  { id: 'delivery_delayed', label: 'Delivery is delayed', description: 'Tracking has not updated for this delivery.', requiresStatus: ['shipped', 'in transit', 'out for delivery'], buyerOnly: true, contextualOnly: true },
+  { id: 'carrier_not_scanned', label: 'Carrier has not scanned parcel', description: 'The seller marked the parcel as sent, but tracking has not updated.', requiresStatus: PARCEL_IN_TRANSIT_STATUSES, buyerOnly: true, contextualOnly: true },
+  { id: 'delivery_delayed', label: 'Delivery is delayed', description: 'Tracking has not updated for this delivery.', requiresStatus: PARCEL_IN_TRANSIT_STATUSES, buyerOnly: true, contextualOnly: true },
   { id: 'parcel_not_found', label: 'Parcel not found', description: 'The order says delivered, but the parcel is missing.', requiresStatus: ['delivered'], buyerOnly: true, contextualOnly: true },
   { id: 'item_problem', label: 'Problem with the item', description: 'Something is wrong with the item that arrived.', requiresStatus: ['delivered'], buyerOnly: true, contextualOnly: true },
   { id: 'wrong_item', label: 'Wrong item sent', description: 'I received a different item than what I ordered.', requiresStatus: ['delivered'], buyerOnly: true },

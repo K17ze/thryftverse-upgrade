@@ -10,10 +10,6 @@ export type {
   TimelineOperation,
 } from './TimelineTypes';
 
-export {
-  computeTotalDuration,
-} from './TimelineTypes';
-
 export { TimelineTrack } from './TimelineTrack';
 export type { TimelineTrackProps } from './TimelineTrack';
 
@@ -56,20 +52,10 @@ export type {
   DurationValidity,
 } from './TimelineDurationGate';
 
-// Pure timeline operations (immutable clip mutations).
-export {
-  trimClipStart,
-  trimClipEnd,
-  splitClip,
-  duplicateClip,
-  replaceClipAsset,
-  reorderClip,
-  setClipSpeed,
-  setClipSpeedCurve,
-  setClipVolume,
-  cropClip,
-  rotateClip,
-  addTransition,
-  removeTransition,
-  recomputeTotalDuration,
-} from './TimelineOperations';
+// Clip-array math (trimClipStart/End, slipClip, setClipSpeed, setClipVolume)
+// is imported directly from './TimelineOperations' by its only consumer
+// (useClipOps); structural edits (split, duplicate, delete, reorder,
+// replace) are document operations in
+// core/projectStore/composition/timelineDocOps.ts — they move pages and
+// reflow overlay timeRanges, so they are not clip math and are not
+// re-exported here. This barrel carries the timeline's types and views.

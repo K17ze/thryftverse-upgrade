@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
-import { IconSize } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -28,6 +28,20 @@ interface BrowseFilterBarProps {
   onSaveSearch: () => void;
 }
 
+/**
+ * Browse's refinement rail — the one line of controls between the page title
+ * and the first result. Every control on it wears the same chip: one height
+ * (36pt), one radius (12pt), one hairline stroke, transparent fill, 16pt
+ * leading icon, 14sp label. State is stated by stroke and ink, never by a
+ * differently shaped or filled control beside its neighbours.
+ *
+ * The category tree lives here as the first chip. It used to be a full-width
+ * disclosure band under the title (FlagshipNavigationRow) that repeated the
+ * screen's own heading and spent a fixed 56pt of chrome before any result; the
+ * destination, the accessible label and the hint are unchanged. The rail
+ * scrolls, so the secondary actions remain one gesture away without inflating
+ * permanent chrome.
+ */
 export function BrowseFilterBar({
   styles,
   categoryId,
@@ -46,7 +60,7 @@ export function BrowseFilterBar({
   const { t } = useAppTranslation('browse');
   const sortLabel = useSortLabel();
   const hasCustomSort = sort !== 'Recommended';
-  // The pill shows the same words the sort menu shows. It used to print the
+  // The chip shows the same words the sort menu shows. It used to print the
   // persisted value, so Browse read "Sort by Price: Low to High" while the
   // menu underneath it offered "Price: lowest first".
   const sortText = sortLabel(sort);
@@ -54,6 +68,36 @@ export function BrowseFilterBar({
   return (
     <View style={styles.filterBar}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+        {/* Category-tree entry — same destination, label and hint as the
+            disclosure band it replaces, now as a compact chip. */}
+        <AnimatedPressable
+          style={styles.filterPill}
+          onPress={() => navigation.navigate('CategoryTree')}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={t('header.allCategories')}
+          accessibilityHint={t('header.allCategoriesHint')}
+        >
+          <AppIcon
+            name="dashboard"
+            size={IconSize.sm}
+            color="textSecondary"
+            accessible={false}
+          />
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+            style={styles.filterPillText}
+            numberOfLines={1}
+          >
+            {t('header.allCategories')}
+          </Text>
+          <AppIcon
+            name="forward"
+            size={IconSize.xs}
+            color="textMuted"
+            accessible={false}
+          />
+        </AnimatedPressable>
         <AnimatedPressable
           style={[styles.filterPill, hasActiveFilters && styles.filterPillActive]}
           onPress={() => navigation.navigate('Filter', { categoryId, subcategoryId, title, browseContextKey })}
@@ -66,16 +110,17 @@ export function BrowseFilterBar({
           <AppIcon
             name="options"
             size={IconSize.sm}
-            color={hasActiveFilters ? 'textPrimary' : 'textMuted'}
+            color={hasActiveFilters ? 'textPrimary' : 'textSecondary'}
             accessible={false}
           />
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.content}
-            style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+            style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]}
+            numberOfLines={1}>
             {hasActiveFilters ? t('filterBar.filterOn') : t('filterBar.filter')}
           </Text>
         </AnimatedPressable>
         <AnimatedPressable
-          style={[styles.sortTrigger, hasCustomSort && styles.sortTriggerActive]}
+          style={[styles.filterPill, hasCustomSort && styles.filterPillActive]}
           onPress={onToggleSortMenu}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -86,23 +131,24 @@ export function BrowseFilterBar({
           <AppIcon
             name="sort"
             size={IconSize.sm}
-            color={hasCustomSort ? 'textPrimary' : 'textMuted'}
+            color={hasCustomSort ? 'textPrimary' : 'textSecondary'}
             accessible={false}
           />
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.content}
-            style={[styles.sortTriggerText, hasCustomSort && styles.sortTriggerTextActive]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+            style={[styles.filterPillText, hasCustomSort && styles.filterPillTextActive]}
+            numberOfLines={1}>
             {sortText}
           </Text>
           <AppIcon
             name={sortMenuOpen ? 'chevronUp' : 'chevronDown'}
-            size={IconSize.micro}
+            size={IconSize.xs}
             color={hasCustomSort ? 'textPrimary' : 'textMuted'}
             accessible={false}
           />
         </AnimatedPressable>
         {canSaveSearch ? (
           <AnimatedPressable
-            style={styles.saveSearchAction}
+            style={[styles.filterPill, isCurrentSaved && styles.filterPillSaved]}
             activeOpacity={0.85}
             onPress={onSaveSearch}
             disabled={isCurrentSaved}
@@ -118,7 +164,11 @@ export function BrowseFilterBar({
               color={isCurrentSaved ? 'brand' : 'textSecondary'}
               accessible={false}
             />
-            <Text style={[styles.filterPillText, isCurrentSaved && styles.saveSearchTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+            <Text
+              style={[styles.filterPillText, isCurrentSaved && styles.filterPillTextSaved]}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+              numberOfLines={1}
+            >
               {isCurrentSaved ? t('filterBar.saved') : t('filterBar.saveSearch')}
             </Text>
           </AnimatedPressable>

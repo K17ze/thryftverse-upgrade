@@ -342,6 +342,13 @@ export function pageSpanMs(page: CreatorPage): number {
   return projectedPageSpanMs(page);
 }
 
+// The denormalized page.durationMs invariant ("tracks the clip's
+// speed-adjusted wall-clock length") is enforced at the single write
+// funnel — `updateLayerInPage` in operations.ts refreshes the copy from
+// the projector's span on every layer write — so no caller-level helper
+// is needed here, and structural ops below set the field explicitly as
+// part of their page surgery.
+
 /** Absolute timeline start of each page, keyed by page id — the same
  *  fold the projector performs: every rendered transition boundary
  *  overlaps the two neighbours by its effective window, so page i's

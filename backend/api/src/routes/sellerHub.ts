@@ -1742,6 +1742,12 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
   // server-side aggregate, not from counting a client-side subset capped at
   // 200. This lightweight endpoint returns only the counts so inventory
   // screens can show truthful totals without loading every listing row.
+  //
+  // Every bucket is one `listings.status` spelling. `reserved` is not one: no migration has
+  // admitted it to the column (a checkout hold lives in the reservations table, and 305 returns
+  // the listing to 'active' when the hold is released), so a count naming it would be counting a
+  // row the schema forbids. A payload that still claims it is resolved to Sold by
+  // packages/domain/listingStatus.js, which is where the row's own badge files it.
   // ════════════════════════════════════════════════════════════════════════
   app.get('/seller-hub/inventory/totals', async (request: FastifyRequest, reply: FastifyReply) => {
     if (!request.authUser) {
@@ -1756,6 +1762,9 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       drafts: string;
       paused: string;
       sold: string;
+      under_review: string;
+      scheduled: string;
+      offers: string;
       active_value: string | null;
     }>(
       `
@@ -1764,13 +1773,21 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         COUNT(*) FILTER (WHERE status = 'draft') AS drafts,
         COUNT(*) FILTER (WHERE status = 'paused') AS paused,
         COUNT(*) FILTER (WHERE status = 'sold') AS sold,
+        COUNT(*) FILTER (WHERE status = 'risk_pending') AS under_review,
+        COUNT(*) FILTER (WHERE status = 'scheduled') AS scheduled,
+        COUNT(*) FILTER (
+          WHERE EXISTS (
+            SELECT 1 FROM listing_offers lo WHERE lo.listing_id = listings.id AND lo.status = 'pending'
+          )
+        ) AS offers,
         COALESCE(SUM(price_gbp) FILTER (WHERE status = 'active'), 0) AS active_value
       FROM listings
       WHERE seller_id = $1 AND status != 'deleted'
     `,
       [sellerId],
     );
-    const row = inventoryResult.rows[0] ?? { active: '0', drafts: '0', paused: '0', sold: '0', active_value: '0' };
+    const row = inventoryResult.rows[0]
+      ?? { active: '0', drafts: '0', paused: '0', sold: '0', under_review: '0', scheduled: '0', offers: '0', active_value: '0' };
 
     return {
       ok: true,
@@ -1779,6 +1796,9 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         drafts: parseInt(row.drafts, 10) || 0,
         paused: parseInt(row.paused, 10) || 0,
         sold: parseInt(row.sold, 10) || 0,
+        underReview: parseInt(row.under_review, 10) || 0,
+        scheduled: parseInt(row.scheduled, 10) || 0,
+        offers: parseInt(row.offers, 10) || 0,
         listedValueGbp: parseFloat(String(row.active_value ?? '0')) || 0,
       },
     };

@@ -9,8 +9,7 @@ import {
   Text,
   ScrollView,
   TextInput,
-  ActivityIndicator,
-  useWindowDimensions } from 'react-native';
+  ActivityIndicator } from 'react-native';
 import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { Image } from 'expo-image';
 import {
@@ -22,7 +21,8 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { PickerShell, baseLayer, createStyles, GIF_GRID_COLUMNS } from './pickerShared';
+import { useSheetContentWidth } from '../../shared/sheetChrome';
 
 // ── GIF Picker ────────────────────────────────────────────────────
 // GIPHY-style search: trending GIFs on load, search by query.
@@ -75,8 +75,17 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
-  const { width: screenWidth } = useWindowDimensions();
-  const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
+  /* Tiles are measured from the sheet's content width through the shared picker
+     owner, like every other picker in this family. This previously used the window
+     width while the grid sits inside a sheet narrower than the window, so the tiles
+     were sized against a width they never actually occupied. Gif density is the
+     picker's own choice — two across for readable previews — not the product-feed
+     ladder's. */
+  const sheetContentWidth = useSheetContentWidth();
+  const styles = React.useMemo(
+    () => createStyles(colors, sheetContentWidth, GIF_GRID_COLUMNS),
+    [colors, sheetContentWidth],
+  );
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('trending');
   const [results, setResults] = useState<GifResult[]>([]);
@@ -240,7 +249,7 @@ export const GifPicker = React.memo(function GifPicker({ onClose, onAddLayer }: 
         <FlashList
           data={results}
           keyExtractor={(item) => item.id}
-          numColumns={2}
+          numColumns={GIF_GRID_COLUMNS}
           renderItem={renderGifItem}
           style={styles.gifList}
           keyboardShouldPersistTaps="handled"

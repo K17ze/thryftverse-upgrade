@@ -218,8 +218,6 @@ const FLOOR_REGISTER = [
   'components/ai/AITrustSignal.tsx undoBtn', // compact inline undo action beside the signal, not a full settings row
   'components/auctionhome/FilterChipsBar.tsx filterChip', // compact filter chip
   'components/auctionhome/FilterChipsBar.tsx filterChipClear', // compact filter-chip clear action
-  'components/chat/AttachmentReviewSheet.tsx header', // sheet header band; the close action owns its own target
-  'components/chat/AttachmentReviewSheet.tsx captionInput', // text input content minimum; field padding supplies the touch area
   'components/chat/ChatComposerBar.tsx quickReplyChip', // compact quick-reply chip
   'components/chat/ChatComposerBar.tsx inputWrap', // composer field wrapper; content minimum is not the touch box
   'components/chat/ChatTopBar.tsx searchFieldWrap', // compact search-field wrapper
@@ -237,6 +235,9 @@ const FLOOR_REGISTER = [
   'components/chat/MessagingSegmentRail.tsx tab', // segment rail tab — declared 36 pt until it was measured against the floor; now a 44 pt box inside a compact rail, so it stays below the 48 row box
   'components/chat/ScamWarningCard.tsx closeBtn', // compact close action inside an already padded warning card
   'components/chat/SuggestedRepliesBar.tsx pill', // compact suggested-reply pill
+  'components/groupchatinfo/EditGroupMediaSection.tsx mediaIssueRow', // content row carrying an issue's text + its retry affordance — a metadata strip, not a standalone control box (reviewed 2026-12-05)
+  'components/groupchatinfo/EditGroupMediaSection.tsx retryTarget', // compact retry action (56×44 drawn box) — action family, same grammar as CheckoutOrderError retryBtn (reviewed 2026-12-05)
+  'creator/shared/EntryMediaLocalizationBanner.tsx action', // compact inline action inside the banner strip — same family as InboxBanners listingFilterShowAll (reviewed 2026-12-05)
   'components/chat/VoiceMessageRecorder.tsx recordingContainer', // recorder content container, not a standalone control
   'components/chat/VoiceMessageRecorder.tsx previewContainer', // recorder preview container, not a standalone control
   'components/checkout/CheckoutCapabilityError.tsx capabilityRetryBtn', // compact retry action inside an error banner
@@ -337,6 +338,21 @@ const FLOOR_REGISTER = [
   'components/support/SupportEvidenceFileList.tsx failedOverlay', // the retry target is the scrim over a 72pt failed-upload tile, not the glyph inside it; the comment at that style states the floor is declared so the tap box is provably ≥44 without hitSlop reaching into the neighbouring tile. Same grammar as the registered overlay surfaces: the drawn surface is already larger than the glyph it carries
   // 2026-11-27 (publish surface): the help row on ListingSuccessScreen.
   'screens/ListingSuccessScreen.tsx supportLink', // a text-and-glyph row whose press target is 44pt while nothing is drawn around it: opacity is the only press state, which is the shape §4 prescribes for utility controls and §13 requires for targets. The box is named at the floor instead of borrowed through hitSlop, the same grammar as the KycFlowCard close button above it
+  // (2026-11-27, group chat): `screens/GroupChatScreen.tsx permissionRetry` was registered here for
+  // the retry action inside the group send-permission notice. That surface was retired the same day —
+  // a group thread is opened on screens/ChatScreen.tsx, whose notice is the composer's own
+  // blockedNotice, which already names its box. The entry goes with the file rather than staying as
+  // a name for nothing.)
+  // 2026-12-09: the seller-standards explain close action. controlGeometryContract
+  // flagged its bare `minHeight: 44`; tokenized to Control.hit (the value it already
+  // drew — no pixel changes) and named here so the floor is declared, not borrowed.
+  // It is a compact close action under the explanation body, not a full-width row.
+  'components/commerce/detail/SellerStandardsBadges.tsx explainClose', // seller-standards explainer close action — compact 44pt inline control under the fact row, the row above owns the line height
+  // 2026-12-09: the auto-caption transcript-segment input (milestone 11). A single-line
+  // text input in the captions sheet's review list; same compact-input grammar as the
+  // registered LookCommentsSheet/MoodboardCommentsSheet inputs — the field padding
+  // supplies the touch area, the 44 floor is the declared minimum, not a row box.
+  'creator/poster/sheetStack/CaptionsSheet.tsx autoEditInput', // auto-caption segment text input — compact inline field, not a full-width row
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

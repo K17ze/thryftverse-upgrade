@@ -23,6 +23,7 @@ import {
   type DispatchExtension } from '../../components/orders/orderCapabilities';
 import type { CounterpartyInfo } from '../../components/orders/OrderCounterpartySection';
 import type { SupportTicket } from '../../store/useStore';
+import { readerLocale } from '../../utils/readerLocale';
 
 export interface UseOrderDetailViewModelParams {
   orderId: string;
@@ -216,7 +217,7 @@ export function useOrderDetailViewModel({
     if (!pendingExtension?.proposedShipBy) return null;
     const d = new Date(pendingExtension.proposedShipBy);
     if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    return d.toLocaleDateString(readerLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
   }, [pendingExtension]);
 
   return {

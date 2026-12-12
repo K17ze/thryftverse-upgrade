@@ -194,9 +194,8 @@ export default function GroupChatInfoScreen({ navigation, route }: Props) {
               label: t('infoScreen.searchAction'),
               icon: 'search',
               onPress: () =>
-                navigation.navigate('GroupChat', {
-                  groupId: conversationId,
-                  groupName: conversation.title ?? t('info.untitled'),
+                navigation.navigate('Chat', {
+                  conversationId,
                   initialSearch: true,
                 }),
               accessibilityLabel: t('infoScreen.searchMessagesA11y'),

@@ -87,6 +87,15 @@ describe('native draft durability', () => {
     await expect(CreatorDraftService.getFolders()).rejects.toThrow();
   });
 
+  it('preserves unreadable folder bytes when a folder mutation is attempted', async () => {
+    const folderKey = '@thryftverse/creator/folders';
+    index.set(folderKey, '{broken');
+    await expect(CreatorDraftService.createFolder('New')).rejects.toThrow();
+    await expect(CreatorDraftService.renameFolder('folder', 'Name')).rejects.toThrow();
+    await expect(CreatorDraftService.deleteFolder('folder')).rejects.toThrow();
+    expect(index.get(folderKey)).toBe('{broken');
+  });
+
   it('duplicates the editable graph and owns its media after deleting the original', async () => {
     const document = createEmptyDocument('poster');
     const source = 'file:///cache/duplicate-photo.jpg';
@@ -395,6 +404,59 @@ describe('native draft durability', () => {
     expect(JSON.parse(index.get(key)!)).toMatchObject({ id: doc.id });
   });
 
+  it('does not overwrite either copy when the salvage write fails', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    const key = `creator_draft_${doc.id}`;
+    index.set(key, '{unreadable');
+    vi.mocked(AsyncStorage.setItem).mockImplementation(async (target, value) => {
+      if (target === `${key}.salvage`) throw new Error('Storage full');
+      index.set(target, value);
+    });
+    const changed = { ...doc, metadata: { ...doc.metadata, caption: 'New edit' } };
+    await expect(CreatorDraftService.saveDraft(changed)).rejects.toThrow('Storage full');
+    expect(index.get(key)).toBe('{unreadable');
+    expect((await CreatorDraftService.loadDraft(doc.id))?.metadata.caption).toBe(doc.metadata.caption);
+  });
+
+  it('retains an earlier salvage when another unreadable revision is replaced', async () => {
+    const doc = createEmptyDocument('look');
+    const key = `creator_draft_${doc.id}`;
+    index.set(`${key}.salvage`, '{earlier');
+    index.set(key, '{later');
+    await CreatorDraftService.saveDraft(doc);
+    expect(index.get(`${key}.salvage`)).toBe('{earlier');
+    expect([...index.entries()].some(([name, value]) => name.startsWith(`${key}.salvage.revision`) && value === '{later')).toBe(true);
+  });
+
+  it('does not let a delayed legacy migration overwrite a newer save', async () => {
+    const doc = createEmptyDocument('poster');
+    const key = `creator_draft_${doc.id}`;
+    const legacy = { ...doc, canvas: { ...doc.canvas, aspectRatio: 16 / 9 } };
+    const legacyRaw = JSON.stringify(legacy);
+    index.set(key, legacyRaw);
+    let releaseRead!: () => void;
+    let readStarted!: () => void;
+    const started = new Promise<void>(resolve => { readStarted = resolve; });
+    let held = false;
+    vi.mocked(AsyncStorage.getItem).mockImplementation(async target => {
+      if (target === key && !held) {
+        held = true;
+        readStarted();
+        await new Promise<void>(resolve => { releaseRead = resolve; });
+        return legacyRaw;
+      }
+      return index.get(target) ?? null;
+    });
+    const loading = CreatorDraftService.loadDraft(doc.id);
+    await started;
+    const newer = { ...doc, metadata: { ...doc.metadata, caption: 'Newer edit' } };
+    await CreatorDraftService.saveDraft(newer);
+    releaseRead();
+    await loading;
+    expect(JSON.parse(index.get(key)!).metadata.caption).toBe('Newer edit');
+  });
+
   it('does not sidecar a healthy stored payload on re-save', async () => {
     const doc = createEmptyDocument('look');
     await CreatorDraftService.saveDraft(doc);
@@ -510,6 +572,27 @@ describe('native draft durability', () => {
     if (media?.type !== 'media') throw new Error('Expected restored media');
     expect(disk.files.get(media.payload.mediaUri)).toBe('original-photo');
     expect((await CreatorDraftService.listDrafts())[0]).toMatchObject({ id: doc.id, folderId: folder.id });
+  });
+
+  it('preserves a draft hidden for undo when its folder is deleted', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    const folder = await CreatorDraftService.createFolder('Temporary');
+    await CreatorDraftService.moveDraftToFolder(doc.id, folder.id);
+    const token = await CreatorDraftService.removeDraftWithUndo(doc.id);
+    await CreatorDraftService.deleteFolder(folder.id);
+    expect(await CreatorDraftService.undoDraftRemoval(doc.id, token)).toBe(true);
+    expect((await CreatorDraftService.listDrafts())[0]).toMatchObject({ id: doc.id });
+    expect((await CreatorDraftService.listDrafts())[0].folderId).toBeUndefined();
+    expect(await CreatorDraftService.loadDraft(doc.id)).not.toBeNull();
+  });
+
+  it('does not delete a folder when the draft index is unreadable', async () => {
+    const folder = await CreatorDraftService.createFolder('Keep');
+    index.set('creator_draft_index', '{broken');
+    await expect(CreatorDraftService.deleteFolder(folder.id)).rejects.toThrow();
+    expect(JSON.parse(index.get('@thryftverse/creator/folders')!)).toContainEqual(expect.objectContaining({ id: folder.id }));
+    expect(index.get('creator_draft_index')).toBe('{broken');
   });
 
   it('expires removal and rejects autosaves that would resurrect the removed draft', async () => {
@@ -691,6 +774,7 @@ describe('native draft durability', () => {
     await CreatorDraftService.loadDraft(a.id);
     expect((await CreatorDraftService.listDrafts()).map(d => d.id)).toEqual([b.id, a.id]);
   });
+
 
   it('quarantines an unreadable stored payload instead of returning a silent null', async () => {
     const doc = createEmptyDocument('look');

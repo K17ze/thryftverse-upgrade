@@ -63,6 +63,7 @@ export function useEditGroupForm({
     coverUploadStatus,
     isUploadingPhoto,
     isUploadingCover,
+    hasFailedUpload,
   } = media;
 
   const [name, setName] = useState(conversation?.title ?? '');
@@ -101,7 +102,7 @@ export function useEditGroupForm({
       setSaveIssue('Use at least 2 characters for the group name.');
       return;
     }
-    if (!hasChanges || isSaving || isUploadingPhoto || isUploadingCover) return;
+    if (!hasChanges || isSaving || isUploadingPhoto || isUploadingCover || hasFailedUpload) return;
 
     const avatarChanged = avatar !== initialAvatar;
     const coverChanged = coverPhoto !== initialCoverPhoto;
@@ -199,6 +200,7 @@ export function useEditGroupForm({
     isSaving,
     isUploadingPhoto,
     isUploadingCover,
+    hasFailedUpload,
     avatar,
     avatarFinalizationId,
     coverPhoto,

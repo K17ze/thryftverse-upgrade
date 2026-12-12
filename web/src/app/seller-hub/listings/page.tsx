@@ -60,6 +60,7 @@ export default function SellerListingsPage() {
     handleDeleteDraft,
     handleRelist,
     handleResume,
+    handleUnschedule,
     statsRow,
     setStatsRow,
     editRows,
@@ -169,6 +170,7 @@ export default function SellerListingsPage() {
                 onDeleteDraft={handleDeleteDraft}
                 onRelist={handleRelist}
                 onResume={handleResume}
+                onUnschedule={handleUnschedule}
                 onViewStats={setStatsRow}
               />
             )}

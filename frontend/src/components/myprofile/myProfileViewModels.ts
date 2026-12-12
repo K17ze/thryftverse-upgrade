@@ -5,6 +5,7 @@
 import type { Listing } from '../../domain';
 import type { ShopRailItem } from '../profile/ShopRail';
 import type { CompletionFocus } from '../../hooks/myprofile/types';
+import { formatMonthHeading } from '../../utils/dateFormat';
 
 /**
  * Compact number formatting for social/stats counters.
@@ -152,9 +153,15 @@ export function resolveCompletionCtaKey(input: {
   return { labelKey: 'completionCta.editProfile' };
 }
 
-/** "March 2024"-style membership line for the identity hero and passport. */
+/**
+ * "March 2024"-style membership line for the identity hero and passport.
+ *
+ * Through `formatMonthHeading`, the same owner a wallet month rail and a seller's
+ * tenure line read through. An unreadable timestamp yields nothing rather than
+ * the string `toLocaleDateString` produces for it ("Invalid Date"), which on a
+ * profile is a claim about when someone joined that the app cannot support.
+ */
 export function formatMemberSince(createdAt: string | undefined | null): string | undefined {
-  return createdAt
-    ? new Date(createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })
-    : undefined;
+  if (!createdAt) return undefined;
+  return formatMonthHeading(createdAt) || undefined;
 }

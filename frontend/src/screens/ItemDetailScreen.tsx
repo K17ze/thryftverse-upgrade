@@ -61,13 +61,18 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   ProductAnalytics,
   isRecommendationLook,
+  canTransactWithSeller,
+  usePdpRecommendationImpressions,
   type ProductMediaItem,
 } from '../platform/product';
+import { LISTING_VISIBILITY_REASONS, isSoldListing } from '../../../packages/domain/listingCapabilities';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { Space } from '../theme/designTokens';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { t } from '../i18n';
 import { useItemDetailData } from '../hooks/itemDetail/useItemDetailData';
+import { getListingInterest, postListingInterest } from '../services/listingInterestApi';
+import { listingInterestRequestKey, selectListingInterestForViewer, type KeyedListingInterestState } from '../hooks/itemDetail/listingInterestState';
 import { useItemDetailActions } from '../hooks/itemDetail/useItemDetailActions';
 import { useItemDetailMedia } from '../hooks/itemDetail/useItemDetailMedia';
 import { useItemDetailDismiss } from '../hooks/itemDetail/useItemDetailDismiss';
@@ -173,6 +178,7 @@ export default function ItemDetailScreen() {
   );
   const serverCommerce = data.commerce;
   const seller = data.seller;
+  const sellerCanTransact = canTransactWithSeller(seller);
   const sellerFollowMutation = data.sellerFollow;
   // Viewer-relationship truth: a blocked seller must surface no purchase,
   // offer, message or follow affordance anywhere on the PDP — every one of
@@ -279,12 +285,152 @@ export default function ItemDetailScreen() {
 
   const listingEngagement = item?.engagement ?? null;
 
-  // 403 LISTING_NOT_PUBLIC — the listing exists but is not public for this
-  // viewer (private, draft, or moderated). That is a terminal state, not a
-  // transient failure: render the unavailable canvas, never the retry
-  // error canvas (the query itself already refuses to retry 403s).
-  const listingErrorStatus = (data.error as { status?: number } | null)?.status;
-  const listingNotPublic = listingErrorStatus === 403;
+  // 403 — the listing exists but is not public for this viewer. That is a terminal state, not a
+  // transient failure, so it gets the unavailable canvas and never the retry canvas (the query
+  // itself refuses to retry 403s). The API names which state it is, so the canvas can say what is
+  // actually true instead of guessing "maybe a draft", and it says it with the same words the
+  // seller's own surfaces use for the same state.
+  // The reason code rides in the error payload (`ApiRequestError.details`), not on the error itself.
+  const listingError = data.error as {
+    status?: number;
+    details?: { code?: unknown };
+  } | null;
+  const listingNotPublic = listingError?.status === 403;
+  const listingReasonCode = typeof listingError?.details?.code === 'string'
+    ? listingError.details.code
+    : null;
+  const notPublicCopy = (() => {
+    switch (listingReasonCode) {
+      case LISTING_VISIBILITY_REASONS.onHold:
+        return {
+          title: tListing('status.reserved.label'),
+          message: tListing('status.reserved.explanation'),
+        };
+      case LISTING_VISIBILITY_REASONS.inAuction:
+        // The row says what is holding this item, so the page says it. "The seller paused this
+        // listing" would name the wrong cause, and a bare "no longer available" would hide the one
+        // thing the buyer could act on: this item is being sold, just not by buying it.
+        return {
+          title: tListing('status.inAuction.label'),
+          message: tListing('status.inAuction.explanation'),
+        };
+      case LISTING_VISIBILITY_REASONS.draft:
+        return {
+          title: tListing('detail.dock.unavailableDraft'),
+          message: tListing('detail.dock.unavailableDraftBody'),
+        };
+      case LISTING_VISIBILITY_REASONS.scheduled:
+        return {
+          title: tListing('status.scheduled.label'),
+          message: tListing('status.scheduled.explanation'),
+        };
+      case LISTING_VISIBILITY_REASONS.underReview:
+        return {
+          title: tListing('status.risk_pending.label'),
+          message: tListing('status.risk_pending.explanation'),
+        };
+      case LISTING_VISIBILITY_REASONS.pausedBySeller:
+        return {
+          title: tListing('detail.dock.unavailablePaused'),
+          message: tListing('detail.dock.unavailablePausedBody'),
+        };
+      case LISTING_VISIBILITY_REASONS.removed:
+        return {
+          title: tListing('status.deleted.label'),
+          message: tListing('detail.dock.unavailableGenericBody'),
+        };
+      default:
+        return null;
+    }
+  })();
+
+  // ── Hook block below MUST stay above every early return ──
+  // Rules of Hooks: the loading/error/unavailable canvases below return
+  // before the main tree, so every hook this screen owns has to run on
+  // every render path or the hook count changes between the skeleton and
+  // the loaded tree ("Rendered more hooks than during the previous
+  // render").
+
+  // True while the listing query is serving keepPreviousData for a
+  // previous itemId — rendered content is stale, so commerce/save CTAs
+  // must no-op rather than act on the wrong listing.
+  const listingIsCurrent = item?.id === itemId;
+
+  // ── Interest ("ask to buy") on sold listings ──
+  // The state query runs only for a sold, non-owned listing — the one
+  // surface the backend gates the write to. A failed query leaves the
+  // action absent (fail-closed: no state, no button), never a stale one.
+  // Eligibility reads the shared sold-status vocabulary directly (the
+  // same source buildCapabilities uses) because the derived capability
+  // model is only built once `item` exists — after the early returns.
+  const interestEligible = !!item
+    && isSoldListing(item)
+    && !(!!currentUser && item.sellerId === currentUser.id);
+  const [interestState, setInterestState] = React.useState<KeyedListingInterestState | null>(null);
+  const [interestPendingKey, setInterestPendingKey] = React.useState<string | null>(null);
+  const interestRequestKey = listingInterestRequestKey(itemId ?? '', currentUser?.id ?? null);
+  const activeInterestKey = React.useRef(interestRequestKey);
+  activeInterestKey.current = interestRequestKey;
+  const visibleInterestState = interestEligible
+    ? selectListingInterestForViewer(interestState, itemId ?? '', currentUser?.id ?? null)
+    : null;
+  const interestPending = interestPendingKey === interestRequestKey;
+
+  React.useEffect(() => {
+    if (!interestEligible || !listingIsCurrent) {
+      setInterestState(null);
+      return;
+    }
+    let cancelled = false;
+    getListingInterest(itemId)
+      .then((state) => {
+        if (!cancelled) setInterestState({
+          listingId: itemId,
+          viewerId: currentUser?.id ?? null,
+          interestSent: state.interestSent,
+          interestCount: state.interestCount,
+        });
+      })
+      .catch(() => { /* fail-closed: the action stays absent */ });
+    return () => { cancelled = true; };
+  }, [interestEligible, listingIsCurrent, itemId, currentUser?.id]);
+
+  const handleShowInterest = React.useCallback(async () => {
+    if (!listingIsCurrent || interestPending) return;
+    if (!requireAuth('save_item')) return;
+    const requestKey = interestRequestKey;
+    setInterestPendingKey(requestKey);
+    try {
+      const res = await postListingInterest(itemId);
+      if (activeInterestKey.current !== requestKey) return;
+      // The response is the authority — the state comes from the row,
+      // never from a client increment.
+      setInterestState({
+        listingId: itemId,
+        viewerId: currentUser?.id ?? null,
+        interestSent: res.interestSent,
+        interestCount: res.interestCount,
+      });
+    } catch {
+      if (activeInterestKey.current === requestKey) show(tListing('detail.interest.failed'), 'error');
+    } finally {
+      setInterestPendingKey((current) => current === requestKey ? null : current);
+    }
+  }, [listingIsCurrent, interestPending, requireAuth, itemId, currentUser?.id, interestRequestKey, show, tListing]);
+
+  /* Impression confirmation for everything this screen recommends. The serve that
+     produced these sections wrote an impression row per item; confirming the ones
+     this person actually reached is what lets "Not for me" and "Show fewer" be
+     attributed to the recommendation that produced the item instead of arriving as
+     an unattributed interaction the tuning pipeline cannot learn from. */
+  const {
+    onViewableItemsChanged: onRecommendationViewableItemsChanged,
+    markRendered: markRecommendationsRendered,
+    reset: resetRecommendationImpressions } = usePdpRecommendationImpressions(data.recommendationServe);
+
+  React.useEffect(() => {
+    resetRecommendationImpressions();
+  }, [data.recommendationServe.requestId, resetRecommendationImpressions]);
 
   if (data.isLoading && !item) {
     return (
@@ -298,11 +444,16 @@ export default function ItemDetailScreen() {
 
   if (data.isError && !item) {
     if (listingNotPublic) {
+      // The fallback is the vocabulary's own answer for "availability could not be classified" —
+      // the same one the action dock gives — rather than a sentence written here about causes this
+      // screen cannot see.
+      const fallbackTitle = tListing('detail.dock.unavailableGeneric');
+      const fallbackBody = tListing('detail.dock.unavailableGenericBody');
       return (
         <ItemDetailStateCanvas
           state="unavailable"
-          title="Listing unavailable"
-          message="This listing isn't public right now — it may be private or still in draft."
+          title={notPublicCopy?.title ?? fallbackTitle}
+          message={notPublicCopy?.message ?? fallbackBody}
           onRetry={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
           retryLabel={t('product.browseSimilar')}
         />
@@ -311,9 +462,9 @@ export default function ItemDetailScreen() {
     return (
       <ItemDetailStateCanvas
         state="error"
-        title={isOffline ? "You're offline" : undefined}
+        title={isOffline ? tListing('pdpStates.offlineTitle') : undefined}
         message={isOffline
-          ? 'Connect to the internet to load this listing.'
+          ? tListing('pdpStates.offlineMessage')
           : undefined}
         onRetry={() => data.refetch()}
       />
@@ -324,8 +475,8 @@ export default function ItemDetailScreen() {
     return (
       <ItemDetailStateCanvas
         state="unavailable"
-        title="Item not found"
-        message="This listing may have been removed or is no longer available."
+        title={tListing('pdpStates.notFoundTitle')}
+        message={tListing('pdpStates.notFoundMessage')}
         onRetry={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
         retryLabel={t('product.browseSimilar')}
       />
@@ -353,10 +504,6 @@ export default function ItemDetailScreen() {
   // commitment, reversible with a second tap. Long-press = "file to
   // board" — opens the collection picker. Both tiers are gated by the
   // save auth wall.
-  // True while the listing query is serving keepPreviousData for a
-  // previous itemId — rendered content is stale, so commerce/save CTAs
-  // must no-op rather than act on the wrong listing.
-  const listingIsCurrent = item.id === itemId;
 
   const handleQuickSave = () => {
     if (!listingIsCurrent) return;
@@ -597,10 +744,10 @@ export default function ItemDetailScreen() {
         {data.isError ? (
           <View style={styles.staleNoticeWrap}>
             <CommerceDetailUnavailableInline
-              title="Couldn't refresh listing"
+              title={tListing('pdpStates.refreshFailedTitle')}
               body={isOffline
-                ? "You're offline — showing the last loaded details."
-                : 'Showing the last loaded details.'}
+                ? tListing('pdpStates.staleOfflineBody')
+                : tListing('pdpStates.staleBody')}
               icon="refresh-outline"
               onRetry={() => data.refetch()}
             />
@@ -643,10 +790,10 @@ export default function ItemDetailScreen() {
             if (!requireAuth('follow_seller')) return;
             sellerFollowMutation.mutate(!(seller?.isFollowing ?? false), {
               onSuccess: (data) => {
-                show(data.isFollowing ? 'Followed seller' : 'Unfollowed seller', 'success');
+                show(data.isFollowing ? tListing('pdpStates.followedSeller') : tListing('pdpStates.unfollowedSeller'), 'success');
               },
               onError: () => {
-                show('Could not follow seller. Try again.', 'error');
+                show(tListing('pdpStates.followFailed'), 'error');
               },
             });
           }}
@@ -776,6 +923,7 @@ export default function ItemDetailScreen() {
           onPressItem={handlePressRecommendation}
           loading={data.recommendationsLoading}
           onSeeMore={handleSeeSimilar}
+          onImpressionsRendered={markRecommendationsRendered}
         />
 
         {/* Seen in Looks — community-styled outfits featuring this item.
@@ -808,6 +956,7 @@ export default function ItemDetailScreen() {
               section={section}
               listingId={item.id}
               onPressItem={handlePressRecommendation}
+              initialRequestId={data.recommendationServe.requestId}
             />
           ) : (
             <RecommendationRail
@@ -815,6 +964,7 @@ export default function ItemDetailScreen() {
               section={section}
               listingId={item.id}
               onPressItem={handlePressRecommendation}
+              onViewableItemsChanged={onRecommendationViewableItemsChanged}
             />
           )
         ))}
@@ -853,6 +1003,10 @@ export default function ItemDetailScreen() {
         capabilities={capabilities}
         commerce={commerce}
         seller={seller}
+        onRetrySellerEligibility={() => {
+          void Promise.all([data.refetch(), data.refetchSellerTrust()]);
+        }}
+        sellerEligibilityRetrying={data.isFetching || data.isSellerTrustFetching}
         isSellerBlocked={isSellerBlocked}
         formattedPrice={formattedPrice}
         formattedOriginal={formattedOriginal}
@@ -863,8 +1017,12 @@ export default function ItemDetailScreen() {
           navigation.navigate('ManageListing', { itemId: item.id });
         }}
         onBrowseSimilar={handleBrowseSimilar}
+        interest={visibleInterestState}
+        onShowInterest={interestEligible ? handleShowInterest : undefined}
+        interestPending={interestPending}
         onBuyNow={() => {
           if (!listingIsCurrent) return;
+          if (!sellerCanTransact || !capabilities.canBuy || isSellerBlocked) return;
           if (!requireAuth('purchase')) return;
           if (item) ProductAnalytics.checkoutStart(item.id);
           // Do not fire a success haptic before the purchase has
@@ -883,6 +1041,9 @@ export default function ItemDetailScreen() {
         }}
         onMakeOffer={() => {
           if (!listingIsCurrent) return;
+          // An existing uncertain attempt must remain reviewable even when
+          // fresh seller eligibility is unknown or has since closed.
+          if (!pendingOffer && (!sellerCanTransact || !capabilities.canOffer || isSellerBlocked)) return;
           if (!requireAuth('purchase')) return;
           if (!pendingOffer) ProductAnalytics.offerStart(item.id);
           overlay.open.makeOffer();
@@ -903,7 +1064,7 @@ export default function ItemDetailScreen() {
         hasPrice={hasPrice}
         commerce={commerce}
         canSubmitOffer={capabilities.canOffer && capabilities.isAvailable && !isSellerBlocked
-          && seller?.reachState !== 'suspended' && !seller?.holidayMode}
+          && sellerCanTransact}
         formattedProtectionTotal={formattedProtectionTotal}
         selectedQuantity={selectedQuantity}
         conditionMeta={conditionMeta}
@@ -924,7 +1085,7 @@ export default function ItemDetailScreen() {
         onReport={() => navigation.navigate('Report', { type: 'item', targetId: item.id })}
         onOfferSent={(payload) => {
           overlay.dismiss.makeOffer();
-          show('Offer sent', 'success');
+          show(tListing('pdpStates.offerSent'), 'success');
           // Only navigate to Chat if the backend provisioned a real conversation.
           // If conversationId is null, the offer was created but no conversation
           // exists — stay on the detail screen rather than navigating to a dead route.

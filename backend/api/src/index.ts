@@ -27,9 +27,19 @@ import {
   sellerPolicySnapshotFromMetadata,
   sellerPolicySnapshotFromOrderSnapshot,
 } from './lib/storefrontPolicies.js';
-import { buildListingSortPlan } from './lib/listingSort.js';
+import { buildListingSortPlan, listingSortCursorFromRow, listingSortRanksByLikes, type ListingCursor } from './lib/listingSort.js';
 import { buildUserListingQuery, userListingQuerySchema } from './lib/userListingQuery.js';
+import { isPubliclyViewableListingStatus } from '../../../packages/domain/listingStatus.js';
+import { LISTING_HOLD_REFUSED_CODE, listingHoldOf } from '../../../packages/domain/listingHold.js';
+import {
+  LISTING_VISIBILITY_REASONS,
+  resolveListingVisibilityReason,
+  type ListingVisibilityReason,
+} from '../../../packages/domain/listingCapabilities.js';
 import { buildListingPredicate, listingCsvValues, listingWireBoolean } from './lib/listingPredicates.js';
+// The browse rows project the seller standing through the SAME published-review
+// builder the search cards use, so the floor and the badge cannot drift apart.
+import { publishedReviewJoinSql } from './lib/listingChatCardFacts.js';
 import { performUserErasure } from './lib/userErasure.js';
 import {
   propagateUserDeletion,
@@ -149,9 +159,9 @@ import {
   listingRevisionHash, listingRevisionIdSchema, listingRevisionReceipt, listingRevisionSchema,
   readListingRevision, writeListingRevision,
 } from './lib/listingRevision.js';
-import { canListingTransition } from './lib/listingCommandService.js';
+import { canListingTransition, isListingOnCheckoutHold } from './lib/listingCommandService.js';
 import { validateListingAttributes, type ListingAttributes } from './lib/categoryAttributes.js';
-import { fetchSellerAwayState } from './lib/sellerAway.js';
+import { fetchSellerAwayState, isEffectivelyAway } from './lib/sellerAway.js';
 import {
   getSellerReach,
   REACH_LIMITED_MULTIPLIER,
@@ -512,6 +522,7 @@ import {
   resolveAuctionReserveStatus,
 } from './routes/auctionBidTerms.js';
 import { registerListingInteractionRoutes } from './routes/listings.js';
+import { registerListingInterestRoutes } from './routes/listingInterest.js';
 import { registerListingMarketRoutes } from './routes/listingMarket.js';
 import { registerListingPricingRoutes } from './routes/listingPricing.js';
 import { registerListingLifecycleRoutes } from './routes/listingLifecycle.js';
@@ -760,6 +771,7 @@ void app.register(cors, {
   allowedHeaders: [
     'Content-Type',
     'Authorization',
+    'Idempotency-Key',
     'X-Request-Id',
     'X-Service-Token',
     'X-Security-Admin-Token',
@@ -10720,7 +10732,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'resolution_opened', 'resolution_status_changed',
   'support_case_opened',
   'review_received', 'chat_message', 'payout_processed', 'refund_completed',
-  'price_drop', 'saved_search_match',
+  'price_drop', 'saved_search_match', 'interest_relisted',
   'offer_created', 'offer_countered', 'offer_accepted', 'offer_declined',
   'offer_expired', 'offer_cancelled', 'smart_sell_decision',
   'auction_outbid', 'auction_won', 'auction_ending_soon',
@@ -10773,6 +10785,9 @@ function mapEventToPushCategory(eventType: string): NotificationPushCategory | n
   // Saved-search matches ride the `wishlist` preference — a user who opted
   // into alerts on a saved search is asking for item-interest pushes.
   if (eventType === 'saved_search_match') return 'wishlist';
+  // A relisted item a buyer asked about is the same class of push: explicit
+  // item interest, opted into via the wishlist category.
+  if (eventType === 'interest_relisted') return 'wishlist';
   // Prefix match covers the whole auction_* family (outbid, won, ending
   // soon, bid received, cancelled, reserve not met, sold, payment expired).
   if (eventType.startsWith('auction_')) return 'auctionAlerts';
@@ -10800,7 +10815,7 @@ function mapEventTypeToChannelId(eventType: string): string {
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
-  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_')) return 'news';
+  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType === 'interest_relisted' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_')) return 'news';
   if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'orders';
   if (eventType === 'smart_sell_decision') return 'orders';
   return 'default';
@@ -17728,6 +17743,15 @@ app.get('/listings', async (request, reply) => {
     includeSold: listingWireBoolean,
     minPrice: z.coerce.number().nonnegative().optional(),
     maxPrice: z.coerce.number().nonnegative().optional(),
+    // Seller-rating floor — the same wire key and the same strict semantics
+    // /search/listings and /search/facets use: an unrated seller has no
+    // rating, and no rating is not a high rating, so it never passes the
+    // floor even at 0. An empty wire value means "no floor" — coercing '' to
+    // 0 would silently drop every unrated seller.
+    minSellerRating: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.coerce.number().min(0).max(5).optional(),
+    ),
     // The browse sort contract — the client sends these for every category
     // browse, so rejecting any of them fails the whole listing fetch.
     sort: z.enum(['newest', 'price_asc', 'price_desc', 'most_liked', 'recommended', 'ending_soon']).optional().default('newest'),
@@ -17766,6 +17790,7 @@ app.get('/listings', async (request, reply) => {
     includeSold: params.includeSold,
     sustainableOnly: params.sustainableOnly,
     acceptsOffers: params.acceptsOffers,
+    minSellerRating: params.minSellerRating,
   });
 
   // Snapshot the filter conditions before the cursor predicate joins —
@@ -17781,11 +17806,11 @@ app.get('/listings', async (request, reply) => {
       ? (params.page - 1) * params.limit
       : 0;
 
-  let cursorData: { sortValue: string | number | null; id: string } | null = null;
+  let cursorData: ListingCursor | null = null;
   if (params.cursor && pageOffset === 0) {
     try {
       const decoded = JSON.parse(Buffer.from(params.cursor, 'base64').toString('utf-8'));
-      cursorData = { sortValue: decoded.sortValue, id: decoded.id };
+      cursorData = { sortValue: decoded.sortValue, id: decoded.id, tiebreak: decoded.tiebreak };
     } catch {
       // Invalid cursor — ignore it, start from beginning
     }
@@ -17824,6 +17849,8 @@ app.get('/listings', async (request, reply) => {
     auction_ends_at: string | null;
     auction_bid_count: number | null;
     auction_current_bid_gbp: number | string | null;
+    seller_rating: string | number | null;
+    seller_feedback_count: string | number | null;
   }>(
     `
       SELECT
@@ -17834,7 +17861,9 @@ app.get('/listings', async (request, reply) => {
         COALESCE(li.like_count, 0) AS like_count,
         a.ends_at AS auction_ends_at,
         a.bid_count AS auction_bid_count,
-        a.current_bid_gbp AS auction_current_bid_gbp
+        a.current_bid_gbp AS auction_current_bid_gbp,
+        seller_reviews.avg_rating AS seller_rating,
+        seller_reviews.review_count AS seller_feedback_count
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       LEFT JOIN (
@@ -17844,6 +17873,7 @@ app.get('/listings', async (request, reply) => {
         GROUP BY listing_id
       ) li ON li.listing_id = l.id
       LEFT JOIN auctions a ON a.listing_id = l.id AND a.status = 'live'
+      ${publishedReviewJoinSql('l.seller_id')}
       WHERE ${conditions.join(' AND ')}
       ORDER BY ${orderBy}
       LIMIT $${args.length + 1}
@@ -17885,17 +17915,12 @@ app.get('/listings', async (request, reply) => {
   }
 
   const lastRow = pageRows[pageRows.length - 1];
+  // The cursor is read out of the last row by the sort engine that produced the ORDER BY.
+  // Re-spelling it here is how this route ended up putting a money column into a float cursor
+  // while the shop route carried the exact decimal, and is how an added sort would leave this
+  // route continuing on the wrong column.
   const nextCursor = hasMore && lastRow
-    ? Buffer.from(JSON.stringify({
-        sortValue: params.sort === 'price_asc' || params.sort === 'price_desc'
-          ? Number(lastRow.price_gbp)
-          : params.sort === 'most_liked' || params.sort === 'recommended'
-            ? lastRow.like_count
-            : params.sort === 'ending_soon'
-              ? lastRow.auction_ends_at
-              : lastRow.created_at,
-        id: lastRow.id,
-      })).toString('base64')
+    ? Buffer.from(JSON.stringify(listingSortCursorFromRow(lastRow, params.sort))).toString('base64')
     : undefined;
 
   return {
@@ -17948,8 +17973,11 @@ app.get('/listings', async (request, reply) => {
               id: row.seller_id,
               username: row.seller_username,
               avatar: null,
-              rating: null,
-              reviewCount: null,
+              // The joined published-review average at the one decimal the card
+              // shows. Unrated stays null — a 0.0 here would read as a terrible
+              // seller rather than an unknown one.
+              rating: row.seller_rating == null ? null : Math.round(Number(row.seller_rating) * 10) / 10,
+              reviewCount: Number(row.seller_feedback_count ?? 0),
               location: null,
             }
           : null,
@@ -18702,6 +18730,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     shipping_options: unknown;
     return_policy: unknown;
     scheduled_at: string | null;
+    pause_source: string | null;
     auto_relist_max: number | null;
     auto_relist_count: number | null;
     seller_username: string | null;
@@ -18709,6 +18738,9 @@ app.get('/listings/:listingId', async (request, reply) => {
     seller_location: string | null;
     seller_created_at: string | null;
     seller_reach_state: string | null;
+    holiday_mode: boolean | null;
+    holiday_mode_until: string | null;
+    away_message: string | null;
   }>(
     `
       SELECT
@@ -18718,9 +18750,10 @@ app.get('/listings/:listingId', async (request, reply) => {
         l.updated_at, l.media_frozen_at,
         l.sustainability_grade, l.material_composition, l.weight_kg,
         l.attributes, l.min_offer_pct, l.accepts_offers,
-        l.quantity_available, l.sustainability_tags, l.shipping_options, l.return_policy, l.scheduled_at, l.auto_relist_max, l.auto_relist_count,
+        l.quantity_available, l.sustainability_tags, l.shipping_options, l.return_policy, l.scheduled_at, l.auto_relist_max, l.auto_relist_count, l.pause_source,
         u.username AS seller_username, u.avatar AS seller_avatar,
         u.location AS seller_location, u.created_at, u.reach_state AS seller_reach_state,
+        u.holiday_mode, u.holiday_mode_until::text AS holiday_mode_until, u.away_message,
         u.created_at AS seller_created_at
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
@@ -18737,19 +18770,45 @@ app.get('/listings/:listingId', async (request, reply) => {
 
   const row = result.rows[0];
 
-  // T03: Gate non-public statuses. Only the seller or a moderation
-  // privileged role (admin/moderator reviewing the hold) can view
-  // draft/paused/deleted/risk_pending listings. 'risk_pending' is the
-  // operator-visible hold every other public surface already excludes —
-  // the detail route is a public surface and must not serve it.
-  const NON_PUBLIC_STATUSES = new Set(['draft', 'paused', 'deleted', 'risk_pending']);
-  if (NON_PUBLIC_STATUSES.has(row.status)) {
+  // T03: Gate non-public statuses. Only the seller or a moderation-privileged role
+  // (admin/moderator reviewing the hold) may see a row the market does not carry. The list is
+  // the shared vocabulary's (packages/domain/listingStatus.js), not a copy made here — this
+  // route used to hand-spell it and omitted `scheduled`, so a listing its seller had only
+  // queued answered a direct link while browse, search and every rail kept it out. `risk_pending`
+  // is the operator-visible hold every other public surface already excludes; the detail route is
+  // a public surface and must not serve it.
+  if (!isPubliclyViewableListingStatus(row.status)) {
     const viewerRole = (request as any).authUser?.role as string | undefined;
     const isPrivilegedViewer =
       viewerRole === 'admin' || viewerRole === 'moderator';
     if (!isPrivilegedViewer && (!viewerUserId || viewerUserId !== row.seller_id)) {
       reply.code(403);
-      return { ok: false, error: 'You do not have permission to view this listing.', code: 'LISTING_NOT_PUBLIC' };
+      // The reason is named from the row, not guessed by the client. Migration 305's provenance says
+      // a bound checkout is holding this listing and 305:188 returns it when no active reservation
+      // remains, so "it may be private or still in draft" is wrong for the common case — a buyer
+      // who followed a link to an item another buyer is checking out.
+      //
+      // Which reason it is is decided by `resolveListingVisibilityReason`, the same resolver the
+      // product pages read, rather than by a decision written here and re-derived by each client.
+      // The codes are unchanged — they are the contract the clients switch on — and anything the
+      // vocabulary cannot read keeps the existing LISTING_NOT_PUBLIC answer, because the app may not
+      // claim a reason it cannot read. The sentences below are for a caller that has no catalogue;
+      // every surface in the app names this state in its own language instead.
+      const reasonCode = resolveListingVisibilityReason(row);
+      const reasonText: Partial<Record<ListingVisibilityReason, string>> = {
+        [LISTING_VISIBILITY_REASONS.onHold]: 'This listing is on hold for another checkout.',
+        [LISTING_VISIBILITY_REASONS.inAuction]: 'This listing is part of a live auction.',
+        [LISTING_VISIBILITY_REASONS.draft]: 'This listing has not been published.',
+        [LISTING_VISIBILITY_REASONS.scheduled]: 'This listing has not gone on sale yet.',
+        [LISTING_VISIBILITY_REASONS.underReview]: 'This listing is being reviewed.',
+        [LISTING_VISIBILITY_REASONS.pausedBySeller]: 'This listing is paused by its seller.',
+        [LISTING_VISIBILITY_REASONS.removed]: 'This listing has been removed.',
+      };
+      return {
+        ok: false,
+        error: reasonText[reasonCode] ?? 'You do not have permission to view this listing.',
+        code: reasonCode,
+      };
     }
   }
 
@@ -18882,6 +18941,11 @@ app.get('/listings/:listingId', async (request, reply) => {
     );
   }
 
+  // Snapshot seller availability once for this response, using the same
+  // effective-away predicate as GET /sellers/:id and commerce writes.
+  const sellerAway = isEffectivelyAway(row.holiday_mode, row.holiday_mode_until);
+  const parsedAwayUntil = row.holiday_mode_until ? Date.parse(row.holiday_mode_until) : Number.NaN;
+
   return {
     ok: true,
     listing: {
@@ -18894,6 +18958,11 @@ app.get('/listings/:listingId', async (request, reply) => {
       images: listingImageUrls(listingMedia, row.image_url),
       media: listingMedia,
       status: row.status,
+      // Why a paused listing is paused, resolved by the shared hold vocabulary (migration 305).
+      // The gate above already refuses a held row to a stranger; this is what the seller and a
+      // moderator see when they open the same listing, and what the detail contract turns into a
+      // reason the person can act on instead of one generic "paused".
+      holdSource: listingHoldOf(row)?.source ?? null,
       category: row.category,
       subcategory: row.subcategory,
       brand: row.brand,
@@ -18940,7 +19009,16 @@ app.get('/listings/:listingId', async (request, reply) => {
             responseRate: sellerTrustResult.rows[0]?.response_rate != null ? Number(sellerTrustResult.rows[0].response_rate) : null,
             memberSince: row.seller_created_at ?? null,
             location: row.seller_location ?? null,
-            reachState: row.seller_reach_state ?? null,
+            // GET /sellers/:id and commerce gates both treat NULL as the
+            // normal legacy state for an existing seller account.
+            reachState: row.seller_reach_state ?? 'normal',
+            // The PDP uses this projection for commitment actions, so it must
+            // use the same expiry semantics as GET /sellers/:id and commerce writes.
+            holidayMode: sellerAway,
+            holidayModeUntil: sellerAway && Number.isFinite(parsedAwayUntil)
+              ? new Date(parsedAwayUntil).toISOString()
+              : null,
+            awayMessage: sellerAway ? row.away_message ?? null : null,
           }
         : null,
       // Per spec 04_DIRECT Â§5: backend-backed engagement summary.
@@ -20705,6 +20783,20 @@ async function applyListingPatch(request: FastifyRequest, reply: FastifyReply, u
         : null;
       }
     }
+    // A checkout hold is another buyer's live claim on this row. Putting the listing back on sale
+    // while that checkout is open leaves two buyers holding one item, and the expiry restore would no
+    // longer fire because the row is already active. The rule is the command service's — every resume
+    // this API offers, single-row or bulk, is answered by the same question of the same table.
+    if (payload.status === 'active' && await isListingOnCheckoutHold(client, listingId)) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This listing is on hold for an open checkout.',
+        code: LISTING_HOLD_REFUSED_CODE,
+      };
+    }
+
     const patchUpdate = await client.query<{ updated_at: Date | string; status: string }>(
       `UPDATE listings SET ${sets.join(', ')} WHERE id = $${idx} RETURNING updated_at, status`,
       values,
@@ -20946,6 +21038,25 @@ app.get('/users/:userId/listings', async (request) => {
   const listingQuery = buildUserListingQuery(userId, viewerIsOwner, input);
   const { conditions, args } = listingQuery;
 
+  // The sort engine says when an ordering ranks by wishlist demand, and this is
+  // the only place that can supply the aggregate its clause references. Scoped as
+  // a lateral index lookup rather than the public catalogue's grouped subquery:
+  // here `l.seller_id = $1` bounds the candidate rows first, so the aggregate
+  // runs once per that seller's listing via interactions_listing_idx, instead of
+  // grouping the whole ledger to answer one shop. The definition is identical to
+  // the engagement rollup below — distinct users on the wishlist action — so the
+  // order and the number the row shows cannot disagree.
+  const likesColumn = listingSortRanksByLikes(input.sort)
+    ? 'COALESCE(li.like_count, 0) AS like_count,'
+    : '';
+  const likesAggregate = listingSortRanksByLikes(input.sort)
+    ? `LEFT JOIN LATERAL (
+        SELECT COUNT(DISTINCT wi.user_id)::int AS like_count
+        FROM interactions wi
+        WHERE wi.listing_id = l.id AND wi.action = 'wishlist'
+      ) li ON TRUE`
+    : '';
+
   const result = await readDb.query<{
     id: string;
     seller_id: string;
@@ -20964,9 +21075,11 @@ app.get('/users/:userId/listings', async (request) => {
     original_price_gbp: number | string | null;
     created_at: string;
     updated_at: string;
+    pause_source: string | null;
     auction_ends_at: string | null;
     auction_bid_count: number | null;
     auction_current_bid_gbp: number | string | null;
+    like_count: number | null;
     seller_username: string | null;
   }>(
     `
@@ -20974,14 +21087,16 @@ app.get('/users/:userId/listings', async (request) => {
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition,
         l.shipping_method, l.shipping_payer,
-        l.original_price_gbp, l.created_at, l.updated_at,
-        live_a.ends_at AS auction_ends_at,
-        live_a.bid_count AS auction_bid_count,
-        live_a.current_bid_gbp AS auction_current_bid_gbp,
+        l.original_price_gbp, l.created_at, l.updated_at, l.pause_source,
+        a.ends_at AS auction_ends_at,
+        a.bid_count AS auction_bid_count,
+        a.current_bid_gbp AS auction_current_bid_gbp,
+        ${likesColumn}
         u.username AS seller_username
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
-      LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
+      LEFT JOIN auctions a ON a.listing_id = l.id AND a.status = 'live'
+      ${likesAggregate}
       WHERE ${conditions.join(' AND ')}
         ${viewerIsOwner ? '' : reachExcludedSql('u')}
       ORDER BY ${listingQuery.orderBy}
@@ -21110,6 +21225,10 @@ app.get('/users/:userId/listings', async (request) => {
           ? primaryGeometry.width / primaryGeometry.height
           : null,
         status: row.status,
+        // Why a paused row is paused. The owner's shelf and the public shop both read this
+        // endpoint; a seller needs to tell an item a buyer is checking out from one they hid
+        // themselves, and a visitor needs the same distinction on a shop grid.
+        holdSource: listingHoldOf(row)?.source ?? null,
         category: row.category,
         subcategory: row.subcategory,
         brand: row.brand,
@@ -21363,6 +21482,10 @@ registerChatPreferencesRoutes({ app, db, resolveAuthenticatedUserId });
 // Listing view/interaction tracking — the only two routes extracted from
 // the otherwise-shadowed registerListingRoutes module (routes/listings.ts).
 registerListingInteractionRoutes({ app, db, readDb, optionalAuthenticate, ensureUserExists });
+
+// Listing interest ("ask to buy") — sold-listing demand capture. Writes
+// are sold-gated and idempotent by schema; reads are aggregate-only.
+registerListingInterestRoutes({ app, db, readDb });
 
 // W27-B: public per-listing bid/ask market book — readDb only, aggregates only.
 registerListingMarketRoutes({ app, readDb });
@@ -24260,28 +24383,38 @@ app.post('/wallet/convert-1ze-to-fiat', async (request, reply) => {
   }
 });
 
-// ── Unknown-outcome reconciliation for 1ZE→fiat conversion ─────────────────
+// ── Unknown-outcome reconciliation for 1ZE money commands ───────────────────
 //
-// GET /wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey
+// GET /wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey?operation=
 //
-// When a client sends POST /wallet/convert-1ze-to-fiat but the response is
-// lost (network timeout, app kill, offline-queue capture), the outcome is
-// ambiguous — the conversion may or may not have committed. This endpoint
-// resolves the ambiguity from the same wallet_idempotency_keys row the
-// claim-before-mutate flow writes atomically with the burn+credit, so a
-// visible row means a committed conversion. Mirrors the contract of
-// GET /users/:userId/payout-requests/lookup-by-key/:idempotencyKey:
-//   - 200 { ok: true, status: 'acknowledged', conversion } — stored response
+// When a client sends POST /wallet/convert-1ze-to-fiat or POST /wallet/buy-1ze
+// but the response is lost (network timeout, app kill, offline-queue capture),
+// the outcome is ambiguous — the command may or may not have committed. This
+// endpoint resolves the ambiguity from the same wallet_idempotency_keys row the
+// claim-before-mutate flow writes atomically with the burn+credit (sell) or the
+// debit+mint (buy), so a visible row means a committed command. The operation
+// name is a parameter because the two directions write the same table under
+// different names; the sell default keeps the original contract.
+// Mirrors GET /users/:userId/payout-requests/lookup-by-key/:idempotencyKey:
+//   - 200 { ok: true, status: 'acknowledged', conversion|purchase, wallet }
+//     — stored response for the requested operation
 //   - 200 { ok: true, status: 'processing' } — a pending claim marker was
-//     persisted outside the atomic flow; the caller keeps polling
-//   - 404 { ok: false, status: 'safe_to_retry' } — nothing committed
+//     persisted outside the atomic flow, or no row is visible yet: the claim
+//     commits in the same transaction as the mutation, so a lookup that races
+//     the POST sees nothing while the POST may still commit. Absence is never
+//     proof, so this answers 'processing' and the caller keeps polling with
+//     the same key.
 app.get('/wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey', async (request, reply) => {
   const paramsSchema = z.object({
     userId: z.string().min(2),
     idempotencyKey: z.string().min(2).max(200),
   });
+  const querySchema = z.object({
+    operation: z.enum(['convert_1ze_to_fiat', 'buy_1ze']).default('convert_1ze_to_fiat'),
+  });
 
   const { userId, idempotencyKey } = paramsSchema.parse(request.params);
+  const { operation } = querySchema.parse(request.query);
   resolveAuthenticatedUserId(request, userId);
 
   if (!(await onezeArchitectureTablesAvailable(db))) {
@@ -24297,18 +24430,15 @@ app.get('/wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey', async (
       SELECT response_payload
       FROM wallet_idempotency_keys
       WHERE user_id = $1
-        AND operation = 'convert_1ze_to_fiat'
+        AND operation = $3
         AND idempotency_key = $2
       LIMIT 1
     `,
-    [userId, idempotencyKey]
+    [userId, idempotencyKey, operation]
   );
 
   const row = result.rows[0];
-  if (!row) {
-    reply.code(404);
-    return { ok: false, status: 'safe_to_retry' as const };
-  }
+  if (!row) return { ok: true as const, status: 'processing' as const };
 
   const responsePayload = row.response_payload;
   // Mirrors WALLET_IDEMPOTENCY_CLAIM_FIELD/PENDING in
@@ -24327,7 +24457,9 @@ app.get('/wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey', async (
   return {
     ok: true as const,
     status: 'acknowledged' as const,
+    operation,
     conversion: responsePayload?.conversion ?? null,
+    purchase: responsePayload?.purchase ?? null,
     wallet: responsePayload?.wallet ?? null,
   };
 });
@@ -37764,6 +37896,10 @@ app.get('/users/:userId/orders', async (request, reply) => {
         buyerId: row.buyer_id,
         sellerId: row.seller_id,
         listingId: row.listing_id,
+        // Units bought, read from the order's frozen quote_snapshot — the
+        // same helper the detail endpoint uses, so a 3x order cannot render
+        // as a 1x order in the list and then contradict itself on open.
+        quantity: orderQuantityFromSnapshot(row.quote_snapshot),
         listingTitle: row.listing_title,
         listingImageUrl: row.listing_image_url,
         status: row.status,
@@ -40542,10 +40678,15 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
   const paramsSchema = z.object({ auctionId: z.string().min(2) });
   const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).default(50),
+    // Keyset continuation — the opaque {ts,id} pair this route's own ORDER BY
+    // walks, in the same shape GET /users/me/auction-bids already pages with
+    // (:43734-43747). Without it a lot whose history is longer than `limit`
+    // can only ever be read from the top.
+    cursor: z.string().max(400).optional(),
   });
 
   const { auctionId } = paramsSchema.parse(request.params);
-  const { limit } = querySchema.parse(request.query);
+  const { limit, cursor } = querySchema.parse(request.query);
 
   const viewerUserId = request.authUser?.userId ?? null;
 
@@ -40559,33 +40700,92 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
     return { ok: false, error: 'Auction not found' };
   }
 
+  // ── Paging: a keyset walk on the pair the ORDER BY already uses ─────────
+  // (created_at, id) is exactly the tie-break this route orders by, so a
+  // continuation can neither skip nor repeat a row that landed while the reader
+  // was scrolling — which is what OFFSET paging does to a live ledger. One row
+  // beyond the page is fetched so "is there more" is answered by the query
+  // rather than guessed from the length of a page.
+  const where = ['ab.auction_id = $1'];
+  const params: Array<string | number> = [auctionId];
+  if (cursor) {
+    let decoded: unknown = null;
+    try {
+      decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf-8'));
+    } catch {
+      decoded = null;
+    }
+    const cursorTs =
+      decoded !== null && typeof decoded === 'object'
+        ? (decoded as { ts?: unknown }).ts
+        : undefined;
+    const cursorId =
+      decoded !== null && typeof decoded === 'object'
+        ? (decoded as { id?: unknown }).id
+        : undefined;
+    if (typeof cursorTs !== 'string' || !/^\d+$/.test(String(cursorId ?? ''))) {
+      // An unreadable cursor is not a request for the first page. Answering it
+      // with the newest page would make a client append page one a second time
+      // beneath the rows it already has.
+      reply.code(400);
+      return { ok: false, code: 'CURSOR_INVALID', error: 'Bid history cursor is not readable' };
+    }
+    const tsParam = params.push(cursorTs);
+    const idParam = params.push(String(cursorId));
+    where.push(
+      `(ab.created_at < $${tsParam} OR (ab.created_at = $${tsParam} AND ab.id < $${idParam}))`
+    );
+  }
+  const limitParam = params.push(limit + 1);
+
   const result = await db.query<{
     id: number;
     auction_id: string;
     bidder_id: string;
+    /** `LEFT JOIN users` — null when the bidder row is gone; the mask
+     *  function already accepts null (renders 'unknown'). The SELECT has
+     *  always carried this column; the row type was missing it. */
+    bidder_username: string | null;
     amount_gbp: number | string;
     is_auto: boolean;
     retracted_at: string | null;
     retracted_reason: string | null;
     created_at: string;
-    bidder_username: string | null;
+    // Cursor authority, never part of the response. `created_at` reaches the driver as a JS
+    // `Date`, whose ISO form truncates to milliseconds while the column stores microseconds —
+    // a cursor built from it satisfies neither `<` nor `=` against the column and silently
+    // returns an empty continuation. This is the exact boundary the ORDER BY produced.
+    created_at_cursor: string;
   }>(
     `
       SELECT ab.id, ab.auction_id, ab.bidder_id, ab.amount_gbp, ab.is_auto,
              ab.retracted_at, ab.retracted_reason, ab.created_at,
+             to_char(ab.created_at AT TIME ZONE 'UTC',
+                     'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_cursor,
              u.username AS bidder_username
       FROM auction_bids ab
       LEFT JOIN users u ON u.id = ab.bidder_id
-      WHERE ab.auction_id = $1
+      WHERE ${where.join(' AND ')}
       ORDER BY ab.created_at DESC, ab.id DESC
-      LIMIT $2
+      LIMIT $${limitParam}
     `,
-    [auctionId, limit]
+    params
   );
+
+  const hasMore = result.rows.length > limit;
+  const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+  const lastRow = pageRows[pageRows.length - 1];
+  const nextCursor =
+    hasMore && lastRow
+      ? Buffer.from(
+          JSON.stringify({ ts: lastRow.created_at_cursor, id: String(lastRow.id) }),
+          'utf-8'
+        ).toString('base64url')
+      : null;
 
   return {
     ok: true,
-    items: result.rows.map((row) => ({
+    items: pageRows.map((row) => ({
       id: row.id,
       auctionId: row.auction_id,
       bidderId: row.bidder_id,
@@ -40611,6 +40811,11 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
           : null,
       createdAt: row.created_at,
     })),
+    // Stated by the read, not inferred by the reader. A page shorter than the
+    // limit is the end of the ledger; a page at the limit was fetched with one
+    // row behind it, so this is an answer the query produced.
+    hasMore,
+    nextCursor,
   };
 });
 
@@ -41226,7 +41431,9 @@ app.post('/auctions/:auctionId/bids', {
         await queueUserNotification({
           userId: proxyPlan.outbidUserId,
           title: 'You\'ve been outbid',
-          body: `Someone outbid you with ${resolvedCurrentBidGbp.toFixed(2)} GBP${auction.listing_title ? ` on ${auction.listing_title}` : ''}. Place a new bid to reclaim the top spot.`,
+          // The row's trailing action carries the verb ("Place bid"); the body
+          // states the fact only — restating the CTA is a duplicate label.
+          body: `Someone outbid you with ${resolvedCurrentBidGbp.toFixed(2)} GBP${auction.listing_title ? ` on ${auction.listing_title}` : ''}.`,
           eventType: 'auction_outbid',
           payload: {
             auctionId,
@@ -43699,6 +43906,7 @@ app.get('/users/me/auction-bids', async (request, reply) => {
     image_url: string | null;
     seller_id: string;
     seller_username: string | null;
+    reserve_price_gbp: string | number | null;
   }>(
     `
       SELECT
@@ -43722,7 +43930,8 @@ app.get('/users/me/auction-bids', async (request, reply) => {
           l.image_url
         ) AS image_url,
         a.seller_id,
-        u.username AS seller_username
+        u.username AS seller_username,
+        a.reserve_price_gbp
       FROM auction_bids ab
       INNER JOIN auctions a ON a.id = ab.auction_id
       LEFT JOIN listings l ON l.id = a.listing_id
@@ -43762,6 +43971,15 @@ app.get('/users/me/auction-bids', async (request, reply) => {
     const computedStatus = canonical.lifecycle;
     const currentBid = Number(row.current_bid_gbp);
     const myBid = Number(row.amount_gbp);
+    // The reserve posture is the same derivation the board, the detail and GET .../bid-terms make
+    // (routes/auctionBidTerms.ts), from the same two numbers. This row is the one surface where a
+    // bidder decides whether to bid again, and until now it was the only auction read that could not
+    // say whether the lot they lead would sell at all: the seller's floor is private by design, so the
+    // posture is emitted and the amount is not.
+    const reserveStatus = resolveAuctionReserveStatus({
+      storedReservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      currentBidGbp: currentBid,
+    });
 
     let bidState: 'active' | 'leading' | 'outbid' | 'won' | 'lost' = 'active';
     if (computedStatus === 'ended' || computedStatus === 'settled' || computedStatus === 'cancelled') {
@@ -43788,6 +44006,10 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         imageUrl: row.image_url ?? null,
         currentBidGbp: currentBid,
         bidCount: row.bid_count,
+        // Posture only. `reservePriceGbp` stays a seller-only field on every buyer projection; a
+        // bidder acts on whether the floor is reached, not on where it sits.
+        reserveStatus,
+        reserveMet: reserveStatus !== 'not_met',
         lifecycle: computedStatus,
         terminalReason: canonical.terminalReason,
         winnerBidderId: row.winner_bidder_id,
@@ -43799,6 +44021,12 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         // round trip per won row (the old N+1 on the my-bids board).
         status: row.auction_status,
         paidAt: row.paid_at,
+        // Both instants, not just the close. `resolveCanonicalLifecycle` above
+        // already reads `starts_at` to decide whether a lot has opened, and a
+        // client that is only given `endsAt` cannot repeat that judgement: a
+        // pre-bid on a lot that has not opened would render as a closing
+        // countdown. The row already selected it.
+        startsAt: row.starts_at,
         endsAt: row.ends_at,
       },
     };

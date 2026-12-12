@@ -49,6 +49,14 @@ interface HomeDiscoveryCardProps {
   shouldPlay?: boolean;
 }
 
+/**
+ * Visible shape of the tile's overflow control. The touch target is derived
+ * from it (48pt via `HitSlop.around`), not drawn: a 48pt box in this row made
+ * every caption 48pt tall and pushed ~20pt of dead space under one-line
+ * titles across the entire grid.
+ */
+const FEED_OPTIONS_VISIBLE_BOX = 28;
+
 export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
   item,
   tileWidth,
@@ -84,7 +92,10 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
 
   const measurementKey = item.media.measurementKey;
   const measuredRatio = useMeasuredMediaRatio(measurementKey);
-  const mediaHeight = Math.round(measuredRatio == null ? tileWidth * item.aspectRatio : tileWidth / measuredRatio);
+  /* `mediaHeightRatio` is this view model's height ÷ width reservation; a
+     decoded ratio from the shared measurement cache is width ÷ height, which is
+     why the two branches divide differently. */
+  const mediaHeight = Math.round(measuredRatio == null ? tileWidth * item.mediaHeightRatio : tileWidth / measuredRatio);
   const handleCoverLoad = React.useCallback(({ source }: { source: { width: number; height: number } }) => {
     recordMeasuredMediaRatio(measurementKey, source.width, source.height);
   }, [measurementKey]);
@@ -123,28 +134,30 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
         displayMode: 'fiat' })
     : null;
 
-  const accessibilityLabel = [
-    item.disclosure ?? '',
-    item.identity.primary,
-    formattedPrice,
-    item.price.originalMinor ? `was ${formattedOriginalPrice}` : '',
-    item.context?.text ?? '',
-    item.likes > 10 ? `${item.likes} likes` : '',
-    saved ? 'saved' : '',
-  ]
-    .filter(Boolean)
-    .join(', ');
-
   // Social proof: show likes count only for items with significant
   // engagement (> 10 likes) to avoid noise on low-engagement tiles.
   // 2026 research: subtle social proof below price drives discovery
   // engagement without cluttering the tile.
   const showLikes = item.likes > 10;
+  // The label only renders above 10, so the plural is guaranteed — one
+  // catalog key with the formatted value, no per-locale plural burden.
   const likesLabel = showLikes
-    ? item.likes > 999
-      ? `${(item.likes / 1000).toFixed(1)}k likes`
-      : `${item.likes} likes`
+    ? t('likesLabel', {
+        value: item.likes > 999 ? `${(item.likes / 1000).toFixed(1)}k` : String(item.likes),
+      })
     : null;
+
+  const accessibilityLabel = [
+    item.disclosure ?? '',
+    item.identity.primary,
+    formattedPrice,
+    item.price.originalMinor ? t('wasPrice', { price: formattedOriginalPrice }) : '',
+    item.context?.text ?? '',
+    likesLabel ?? '',
+    saved ? t('savedState') : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <View style={[styles.card, { width: tileWidth }]}>
@@ -156,7 +169,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           onLongPress={() => onLongPress(item)}
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="button"
-          accessibilityHint="Opens item details. Long press to preview this listing"
+          accessibilityHint={t('tileOpenHint')}
         >
           <DoubleTapHeart
             isLiked={isWishlisted}
@@ -173,6 +186,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                   onLongPress={() => onLongPress(item)} />
               ) : item.media.uri ? (
                 <CanonicalMediaPreview
+                  key={item.media.measurementKey ?? item.media.uri}
                   uri={item.media.uri}
                   mediaKind={item.media.kind}
                   // BlurHash wins when the pipeline produced one; the 20px
@@ -194,7 +208,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
               ) : (
                 <View style={styles.mediaPlaceholder}>
                   <AppIcon concept="image" size="lg" color="textMuted" decorative />
-                  <Text style={styles.mediaPlaceholderText}>Photo unavailable</Text>
+                  <Text style={styles.mediaPlaceholderText}>{t('photoUnavailable')}</Text>
                 </View>
               )}
             </SharedTransitionView>
@@ -241,7 +255,11 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           onLongPress={(event) => { event.stopPropagation(); organize(); }}
           disabled={savePending}
           style={({ pressed }) => [styles.saveButton, { opacity: savePending ? 0.6 : pressed ? 0.7 : 1 }]}
-          accessibilityLabel={savePending ? 'Updating Saved' : saved ? 'Remove from Saved' : 'Save item'}
+          // The label is the same stable a11y contract ProductCard and
+          // FlagshipProductCard ship ('Save item' / 'Remove from saved'); the
+          // pending state is announced through accessibilityState.busy above,
+          // not by swapping the label for a key no catalogue contains.
+          accessibilityLabel={saved ? 'Remove from saved' : 'Save item'}
           accessibilityRole="button"
           accessibilityState={{ selected: saved, busy: savePending, disabled: savePending }}
           accessibilityHint="Long press to organize in a collection"
@@ -294,7 +312,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
         {onFeedOptions ? (
           <AnimatedPressable
             style={styles.feedOptions}
-            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+            hitSlop={HitSlop.around(FEED_OPTIONS_VISIBLE_BOX)}
             accessibilityRole="button"
             accessibilityLabel={t('hide.affordance')}
             accessibilityHint={t('hide.affordanceHint')}
@@ -343,12 +361,13 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Space.sm,
       overflow: 'hidden' },
     // Category label: 13sp, medium, letter-spaced — quiet but confident.
+    // Enhanced for better readability in placeholder states.
     mediaPlaceholderText: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.medium,
       color: colors.textMuted,
-      letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
+      letterSpacing: TypographyV2.meta.letterSpacing + 0.1 } as TextStyle,
     // Save glyph: 48pt transparent hit area (DEP-012/DEP-063 — the
     // references' card favourite sits under a 48dp pad while the glyph
     // stays small), 24pt visible icon, top-right. No resting plate.
@@ -374,53 +393,62 @@ const createStyles = (colors: ThemeColors) =>
     },
     meta: {
       flex: 1,
-      paddingStart: Space.xxs,
-      paddingTop: Space.xs,
+      paddingTop: Space.xsSm, // Enhanced from xs for better visual separation in dense grids
       paddingBottom: Space.xxs,
     },
     metaPressed: { opacity: 0.72 },
+    // The overflow control is a 28pt shape inside the row; its 44pt target is
+    // completed by the hitSlop below (AGENTS.md §4 hit-area/visible-shape
+    // split). Sizing it 48pt made every caption row 48pt tall and pushed ~20pt
+    // of dead space under every one-line title across the whole grid.
     feedOptions: {
-      width: Control.hit,
-      height: Control.hit,
+      width: FEED_OPTIONS_VISIBLE_BOX,
+      height: FEED_OPTIONS_VISIBLE_BOX,
+      marginTop: Space.xxs,
       alignItems: 'center',
       justifyContent: 'center',
     },
     // Paid-placement disclosure — quiet text-only label above the identity.
     // Server-stamped verbatim; subtle muted ink, no pill, no icon chrome
     // (same treatment as ProductDiscoveryTile's disclosureLabel).
+    // Enhanced letter spacing for better readability at small sizes.
     disclosureLabel: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
-      letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
+      letterSpacing: TypographyV2.meta.letterSpacing + 0.15 } as TextStyle,
     // Identity: 14sp, medium weight, max 2 lines — the first text element
     // under the media now that the price rides the scrim.
+    // Enhanced for better readability in dense grid contexts with subtle letter spacing adjustment.
     identity: {
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
       fontFamily: FontFamily.medium,
       color: colors.textPrimary,
-      letterSpacing: TypographyV2.body.letterSpacing } as TextStyle,
+      letterSpacing: TypographyV2.body.letterSpacing + 0.05 } as TextStyle,
     metaInfoRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'baseline',
       marginTop: Space.xxs,
-      columnGap: Space.sm,
+      columnGap: Space.smMd, // Increased from sm for better separation in dense grids
       rowGap: Space.xxs },
     // Context: 12sp, secondary color, max one fact
+    // Enhanced letter spacing for better readability at small sizes.
     contextText: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.regular,
-      color: colors.textSecondary } as TextStyle,
+      color: colors.textSecondary,
+      letterSpacing: 0.1 } as TextStyle,
     // Social proof: subtle likes row — 12sp muted with small heart glyph.
     // Only shown when likes > 10 to avoid noise on low-engagement tiles.
+    // Enhanced spacing for better visual rhythm in dense grids.
     likesRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs },
+      gap: Space.xsSm },
     likesText: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,

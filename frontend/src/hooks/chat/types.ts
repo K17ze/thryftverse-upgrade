@@ -9,6 +9,11 @@
  */
 
 import type { Message } from '../../domain/conversation';
+import {
+  formatDaySeparator,
+  formatTime,
+  parseServerDate,
+} from '../../utils/dateFormat';
 
 // Re-export the canonical Message as the chat Message type. All consumers
 // that import `Message` from `hooks/chat` or `hooks/chat/types` get the
@@ -61,30 +66,43 @@ export function parseMessageDate(dateStr: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * The label above one day's messages in a thread, or null when the message has
+ * no readable instant — in which case the thread renders no heading rather than
+ * a wrong one.
+ *
+ * The wording belongs to the date authority (`formatDaySeparator`), which
+ * answers in the language the reader is using. It used to be written here:
+ * hardcoded `"Today"` / `"Yesterday"`, and `toLocaleDateString(undefined, …)`
+ * for everything else, which asks the *runtime's* locale and not the reader's —
+ * on a Hindi or Korean phone that thread still read English.
+ *
+ * `parseMessageDate` is kept for the legacy `M/D/YYYY` shape older cached
+ * messages carry; anything the backend sends is handled by `parseServerDate`
+ * inside the authority first.
+ */
 export function formatDateSeparator(dateStr: string): string | null {
-  const d = parseMessageDate(dateStr);
+  const d = parseServerDate(dateStr) ?? parseMessageDate(dateStr);
   if (!d) return null;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const input = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const diffDays = Math.round((today.getTime() - input.getTime()) / 86400000);
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) {
-    return d.toLocaleDateString(undefined, { weekday: "short" });
-  }
-  return d.toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  const label = formatDaySeparator(d);
+  return label || null;
 }
 
+/**
+ * A message's own time — `14:30` — or undefined when the value carries no clock.
+ *
+ * The date-only guard exists because some cached rows carry a bare day, and a
+ * time invented from midnight is not that message's time. Formatting belongs to
+ * `formatTime`: a fixed 24-hour clock in the reader's locale, instead of
+ * `toLocaleTimeString(undefined, …)`, which followed whatever locale the runtime
+ * happened to have.
+ */
 export function formatMessageTime(dateStr?: string): string | undefined {
   if (!dateStr) return undefined;
   const hasExplicitTime = /T\d{2}:\d{2}|\b\d{1,2}:\d{2}\b/.test(dateStr);
   if (!hasExplicitTime) return undefined;
-  const d = parseMessageDate(dateStr);
+  const d = parseServerDate(dateStr) ?? parseMessageDate(dateStr);
   if (!d) return undefined;
-  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = formatTime(d);
+  return time || undefined;
 }

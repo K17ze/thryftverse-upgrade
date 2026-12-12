@@ -252,7 +252,9 @@
         "retractedAt": "2026-11-24T17:55:00.000Z",
         "retractedReason": "wrong_amount"
       }
-    ]
+    ],
+    "hasMore": true,
+    "nextCursor": "eyJ0cyI6IjIwMjYtMTEtMjRUMTc6NDE6MDMuMDAwWiIsImlkIjoiOTAxOCJ9"
   },
   "validMyBidsPage": {
     "ok": true,
@@ -269,6 +271,8 @@
           "imageUrl": "https://cdn.thryftverse.test/media/supreme-hoodie.jpg",
           "currentBidGbp": 132,
           "bidCount": 4,
+          "reserveStatus": "not_set",
+          "reserveMet": true,
           "lifecycle": "live",
           "terminalReason": null,
           "winnerBidderId": null,
@@ -277,6 +281,7 @@
           "listingId": "lst_detail_01",
           "status": "live",
           "paidAt": null,
+          "startsAt": "2026-11-20T18:00:00.000Z",
           "endsAt": "2026-11-27T18:00:00.000Z"
         }
       },
@@ -292,6 +297,8 @@
           "imageUrl": null,
           "currentBidGbp": 98,
           "bidCount": 6,
+          "reserveStatus": "met",
+          "reserveMet": true,
           "lifecycle": "awaiting_payment",
           "terminalReason": "awaiting_payment",
           "winnerBidderId": "usr_bidder_07",
@@ -300,6 +307,7 @@
           "listingId": "lst_done_01",
           "status": "awaiting_payment",
           "paidAt": null,
+          "startsAt": "2026-11-05T18:00:00.000Z",
           "endsAt": "2026-11-12T18:00:00.000Z"
         }
       }
@@ -609,6 +617,62 @@
     }
   },
   "validBidLookupRetry": {
+    "ok": false,
+    "status": "safe_to_retry"
+  },
+  "validAuctionLaunchLookup": {
+    "ok": true,
+    "status": "acknowledged",
+    "auction": {
+      "id": "auc_detail_01",
+      "listingId": "lst_detail_01",
+      "startsAt": "2026-11-24T18:00:00.000Z",
+      "endsAt": "2026-11-27T18:00:00.000Z",
+      "createdAt": "2026-11-24T17:58:12.000Z",
+      "status": "upcoming"
+    }
+  },
+  "validAuctionLaunchLookupRetry": {
+    "ok": false,
+    "status": "safe_to_retry"
+  },
+  "validBuyNowLookup": {
+    "ok": true,
+    "status": "acknowledged",
+    "purchase": {
+      "auctionId": "auc_live_01",
+      "orderId": "auc-auc_live_01-7f3c9a21b0d4",
+      "orderStatus": "created",
+      "amountGbp": 148,
+      "committedAt": "2026-11-26T17:58:04.000Z"
+    },
+    "auction": {
+      "currentBidGbp": 148,
+      "bidCount": 7,
+      "endsAt": "2026-11-26T18:00:00.000Z",
+      "settledAt": null,
+      "winnerBidderId": "usr_buyer_01"
+    }
+  },
+  "validBuyNowLookupOrderless": {
+    "ok": true,
+    "status": "acknowledged",
+    "purchase": {
+      "auctionId": "auc_live_01",
+      "orderId": null,
+      "orderStatus": null,
+      "amountGbp": null,
+      "committedAt": "2026-11-26T17:58:04.000Z"
+    },
+    "auction": {
+      "currentBidGbp": 148,
+      "bidCount": 7,
+      "endsAt": "2026-11-26T18:00:00.000Z",
+      "settledAt": "2026-11-27T09:00:00.000Z",
+      "winnerBidderId": null
+    }
+  },
+  "validBuyNowLookupRetry": {
     "ok": false,
     "status": "safe_to_retry"
   },

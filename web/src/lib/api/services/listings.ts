@@ -729,6 +729,73 @@ export async function deleteListing(id: string): Promise<void> {
   });
 }
 
+/**
+ * POST /listings/:id/unschedule — the only owner action a queued listing accepts
+ * (routes/listingLifecycle.ts: 'scheduled' → 'draft', clears `scheduled_at`; any
+ * other status 409s, because unscheduling something that was never queued is not a
+ * no-op the API pretends succeeded). Non-owners 403.
+ *
+ * `status` is the landing status the server actually moved the row to — trust it
+ * over the expectation, the same rule the patch verb above follows.
+ */
+export interface UnscheduleListingResult {
+  listingId: string;
+  status?: string;
+}
+
+export async function unscheduleListing(id: string): Promise<UnscheduleListingResult> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    listingId?: string;
+    status?: string;
+    error?: string;
+  }>(`/listings/${encodeURIComponent(id)}/unschedule`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  return { listingId: payload.listingId ?? id, status: payload.status };
+}
+
+/**
+ * POST /listings/:id/relist — a command, not a status transition. It clones
+ * content, attributes and media bindings into a NEW listing id (watchers and
+ * listing history do not travel), from a `sold` or `paused` source only:
+ * `sold` is the canonical unsold/ended relist, `paused` is the seller-hidden
+ * equivalent, and any other source 409s with `LISTING_NOT_RELISTABLE`.
+ *
+ * The clone's status is the server's decision, not the caller's: the category
+ * checks and the publish-risk gate choose between `active`, `draft` and
+ * `risk_pending`. A client that assumed the relist came back live would report a
+ * listing as live on a surface where the risk gate is holding it — so the landing
+ * status is read from the response, exactly as the native caller does
+ * (`relistListingOnApi` in frontend/src/services/listingsApi.ts).
+ */
+export interface RelistListingResult {
+  listingId: string;
+  status?: string;
+  fieldsCopied?: string[];
+}
+
+export async function relistListing(id: string): Promise<RelistListingResult> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    listingId?: string;
+    status?: string;
+    fieldsCopied?: string[];
+    error?: string;
+  }>(`/listings/${encodeURIComponent(id)}/relist`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  return {
+    listingId: payload.listingId ?? id,
+    status: payload.status,
+    fieldsCopied: payload.fieldsCopied,
+  };
+}
+
 // ── Q&A (listing questions) ──────────────────────────────────────────────────
 
 interface QuestionAnswerRow {

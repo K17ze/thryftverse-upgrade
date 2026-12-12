@@ -2499,6 +2499,11 @@
         "volumeRemainingPct": "Volume remaining (%)",
         "yes": "Yes",
         "no": "No"
+      },
+      "identity": {
+        "conditionA11y": "Condition: {{condition}}",
+        "sizeGuide": "Size guide",
+        "sizeGuideA11y": "View size guide"
       }
     },
     "card": {
@@ -2625,6 +2630,19 @@
         "label": "In auction",
         "explanation": "This item is being sold through a live auction."
       }
+    },
+    "pdpStates": {
+      "offlineTitle": "You're offline",
+      "offlineMessage": "Some details can’t load until you’re back online.",
+      "notFoundTitle": "Item not found",
+      "notFoundMessage": "This listing may have been removed or sold.",
+      "refreshFailedTitle": "Couldn't refresh",
+      "staleOfflineBody": "You're offline — showing the last details we loaded.",
+      "staleBody": "These details may be out of date.",
+      "followedSeller": "Following this seller",
+      "unfollowedSeller": "No longer following this seller",
+      "followFailed": "Couldn't follow this seller",
+      "offerSent": "Offer sent"
     }
   },
   "comps": {
@@ -3395,6 +3413,36 @@
       "unblocked": "User unblocked",
       "blockError": "Could not update block status. Check your connection and try again.",
       "reportUser": "Report user"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "Couldn't send the agent draft. Tap to retry.",
+      "mediaUploadFailed": "Upload failed. Tap media to retry.",
+      "documentUploadFailed": "Document upload failed. Tap to retry.",
+      "voiceUploadFailed": "Voice upload failed. Tap voice message to retry.",
+      "editExpired": "This message can no longer be edited.",
+      "editFailed": "Couldn't edit. Check your connection and try again.",
+      "saveRemoveFailed": "Couldn't remove the saved mark. Try again.",
+      "saveAddFailed": "Couldn't save this message. Try again.",
+      "deleteServerConfirmed": "Messages were deleted on the server and can’t be restored.",
+      "deletePartial": "Some messages may not have been deleted on the server.",
+      "deleteEveryoneFailed": "Delete failed. The message may still be visible to others.",
+      "deleteLocalOnly": "Message deleted on your device. It may still be visible to others.",
+      "agentConnectFailed": "Couldn't connect the agent. Try again.",
+      "agentRemoved": "Agent removed",
+      "agentRemoveFailed": "Couldn't remove the agent. Try again.",
+      "offerMissingReference": "Can’t accept this offer — the offer reference is missing.",
+      "offerAcceptedOrderUnavailable": "Offer accepted. The order couldn’t be opened from here.",
+      "offerAcceptFailed": "Could not accept offer. Try again.",
+      "offerDeclineMissingReference": "Can’t decline this offer — the offer reference is missing.",
+      "offerDeclineFailed": "Could not decline offer. Try again.",
+      "offerCancelMissingReference": "Can’t cancel this offer — the offer reference is missing.",
+      "offerCancelFailed": "Could not cancel offer. Try again.",
+      "offerCounterNoListing": "Can’t make a counter-offer without a linked listing.",
+      "cannotSend": "You can't send messages in this conversation.",
+      "conversationClosed": "You can't send messages in this conversation anymore.",
+      "blockedByRecipient": "You can't send messages to this user.",
+      "listingShareUnconfirmed": "The listing share may not have been sent. Check your connection.",
+      "agentConnected": "{{name}} connected"
     }
   },
   "offers": {
@@ -3845,13 +3893,49 @@
         "endActive": "That's every auction you're in right now",
         "endWon": "That's every auction you've won",
         "endLost": "That's every auction you've lost",
-        "endWatching": "That's everything you're watching"
+        "endWatching": "That's everything you're watching",
+        "title": "My bids",
+        "leadingBid": "Leading bid",
+        "tabs": {
+          "active": "Active",
+          "activeA11y": "Show active auctions",
+          "won": "Won",
+          "wonA11y": "Show won auctions",
+          "lost": "Lost",
+          "lostA11y": "Show lost auctions",
+          "watching": "Watching",
+          "watchingA11y": "Show watched auctions"
+        }
       },
       "bidHistory": {
         "retractionClosed": "Bids older than {{minutes}} minutes can't be retracted inside the final {{hours}} hours — the window has closed for your bids.",
         "coverage": {
           "bounded_one": "Showing the most recent {{count}} bid",
           "bounded_other": "Showing the most recent {{count}} bids"
+        },
+        "title": "Bid history",
+        "loading": "Loading…",
+        "empty": "No bids placed yet.",
+        "unavailable": "Couldn't load bid history",
+        "retryUnavailable": "Retry loading bid history",
+        "loadMoreFailed": "The rest of the bid history didn't load.",
+        "retryMore": "Retry loading the rest",
+        "loadMore": "Load earlier bids",
+        "loadMoreHint": "Adds the older bids on this lot to this list",
+        "loadMoreLoading": "Loading earlier bids",
+        "endOfList": "That’s every bid on this lot.",
+        "you": "YOU",
+        "topBid": "Top bid",
+        "automatic": "Automatic",
+        "retract": "Retract",
+        "retractA11y": "Retract your bid of {{amount}}",
+        "retracted": "Retracted",
+        "withdrawn": "Withdrawn",
+        "removedBySeller": "Bid removed by the seller",
+        "reasons": {
+          "descriptionChanged": "The description changed significantly",
+          "wrongAmount": "I entered the wrong amount",
+          "sellerUnreachable": "I can’t reach the seller"
         }
       },
       "retract": {
@@ -3879,7 +3963,43 @@
         "antiSniping": "Extended bidding is on — a bid in the last {{window}} adds {{extension}} to the close.",
         "antiSnipingCapped": "Extended bidding is on — a bid in the last {{window}} adds {{extension}} to the close, up to {{max}} times ({{used}} used).",
         "antiSnipingOff": "Extended bidding is off — the close time doesn't move.",
-        "retractionPolicy": "Bid retraction: allowed with more than {{hours}}h to go, or within {{minutes}} min of placing a bid."
+        "retractionPolicy": "Bid retraction: allowed with more than {{hours}}h to go, or within {{minutes}} min of placing a bid.",
+        "title": "Auction rules",
+        "antiSnipingWindowUnstated": "Extended bidding is on — the close can extend when bids arrive late.",
+        "topics": {
+          "placeBid": {
+            "title": "Placing a bid",
+            "body": "A bid is a commitment to buy. If you win, you agree to pay the final price."
+          },
+          "maxBid": {
+            "title": "Maximum bid",
+            "body": "Set a maximum and the auction bids for you in fixed increments — no higher than your maximum, and never more than needed to lead."
+          },
+          "outbid": {
+            "title": "If you’re outbid",
+            "body": "We’ll tell you when another bidder’s maximum passes yours. You can raise your bid before the close."
+          },
+          "extended": {
+            "title": "Extended bidding",
+            "body": "Bids placed near the close extend the clock, so the lot ends on genuine demand rather than on timing."
+          },
+          "winning": {
+            "title": "Winning",
+            "body": "When the clock ends on your bid as the leading one, you’ve won. A payment window opens straight away."
+          },
+          "buyNow": {
+            "title": "Buy It Now",
+            "body": "Where a lot offers it, you can buy at the fixed price for as long as it stands. Buying closes the auction."
+          },
+          "reserve": {
+            "title": "Reserve price",
+            "body": "Some lots carry a hidden minimum. Bidding opens below it; the lot only sells once the reserve is met."
+          },
+          "currency": {
+            "title": "Currency",
+            "body": "Every amount on the lot — bid, reserve and payment — is stated in the currency it is listed in."
+          }
+        }
       },
       "search": {
         "closeA11y": "Close auction search",
@@ -4009,7 +4129,8 @@
         "bidsRetracted": "Your bids were retracted",
         "retractFailed": "Your bid could not be retracted — try again.",
         "retractWindowClosed": "Bids can’t be retracted now — under 12h left and this bid is over an hour old.",
-        "retractNotLive": "This auction is no longer live — bids can’t be retracted now."
+        "retractNotLive": "This auction is no longer live — bids can’t be retracted now.",
+        "protectionLine": "Payment held in escrow until the order completes"
       },
       "presentation": {
         "state": {
@@ -4105,7 +4226,7 @@
           "editPreBid": "Edit pre-bid",
           "preBid": "Pre-bid",
           "notifyMe": "Notify me",
-          "buyNow": "Buy Now",
+          "buyNow": "Buy now",
           "increaseBid": "Increase bid",
           "bidAgain": "Bid again",
           "placeBid": "Place bid"
@@ -4114,7 +4235,11 @@
           "starting": "Starting bid",
           "current": "Current bid",
           "final": "Final bid",
-          "noBids": "No bids"
+          "noBids": "No bids",
+          "prefix": {
+            "starting": "Starts at",
+            "final": "Final"
+          }
         },
         "count": {
           "ended": "Ended",
@@ -4174,6 +4299,13 @@
             "image": "image",
             "video": "video"
           }
+        },
+        "duration": {
+          "daysHours": "{{days}}d {{hours}}h",
+          "hoursMinutes": "{{hours}}h {{minutes}}m",
+          "hours": "{{hours}}h",
+          "minutes": "{{minutes}}m",
+          "seconds": "{{seconds}}s"
         }
       }
     },
@@ -4744,7 +4876,8 @@
       "context": {
         "currentBid": "Current bid",
         "minToLead": "Minimum to lead",
-        "timeRemaining": "Time remaining"
+        "timeRemaining": "Time remaining",
+        "yourMaxBid": "Your maximum bid"
       },
       "entry": {
         "heading": "PLACE YOUR BID",
@@ -4963,7 +5096,9 @@
       },
       "states": {
         "confirming": "Confirming Buy Now...",
-        "moment": "This may take a moment."
+        "moment": "This may take a moment.",
+        "checkingTitle": "Checking your purchase...",
+        "checkingSubtitle": "This may take a moment."
       },
       "success": {
         "title": "Auction won with Buy Now",
@@ -7587,6 +7722,10 @@
       "openOrdersEmpty": "No resting orders on this asset",
       "cancel": "Cancel",
       "cancelA11y": "Cancel {{side}} order {{id}}",
+      "cancelConfirmed": "Order cancelled",
+      "cancelChecking": "Checking cancellation…",
+      "cancelUnconfirmed": "Cancellation is awaiting confirmation.",
+      "cancelRetry": "Retry cancellation",
       "sideBuy": "Buy",
       "sideSell": "Sell",
       "rulesTitle": "Trading rules",
@@ -8863,7 +9002,8 @@
       "statuses": {
         "reinvested": "Reinvested",
         "reinvestFailed": "Reinvest failed",
-        "retainedCash": "Retained as cash"
+        "retainedCash": "Retained as cash",
+        "settled": "Settled"
       },
       "details": {
         "reference": "Reference",
@@ -8879,6 +9019,11 @@
         "paidReversed": "Paid (later reversed)",
         "youReceived": "You received",
         "noFeesNote": "Costs and fees are not itemised for this distribution."
+      },
+      "pagination": {
+        "loading": "Loading…",
+        "failed": "Couldn't load more distributions.",
+        "end": "All distributions loaded"
       }
     },
     "corporateAction": {
@@ -12403,7 +12548,9 @@
       "emptyCtaHint": "Starts a new draft",
       "duplicateErrorTitle": "Could not duplicate draft",
       "duplicateErrorBody": "Your original draft has not been changed. Try again.",
-      "selectedCount": "{{count}} selected"
+      "selectedCount": "{{count}} selected",
+      "scopedEditorUnavailable": "Not available for this draft",
+      "sourceDeviceShort": "Other device"
     },
     "canvas": {
       "backgroundA11y": "Canvas background, tap to deselect, long-press to compare original",
@@ -15223,7 +15370,9 @@
           "paid": "Paid",
           "shipped": "Shipped",
           "delivered": "Delivered"
-        }
+        },
+        "thisItem": "this item",
+        "interestRelisted": "Relisted"
       },
       "auction": {
         "outbid": "Outbid",

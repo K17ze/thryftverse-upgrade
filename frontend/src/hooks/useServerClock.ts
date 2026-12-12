@@ -1,28 +1,32 @@
 import React from 'react';
 import { AppState, AppStateStatus } from 'react-native';
+import {
+  resolveAuctionStatus,
+  type AuctionTerminalReason as DomainAuctionTerminalReason,
+  type ResolvedAuctionStatus,
+} from '../../../packages/domain/auctionStatus';
+import { resolveAuctionClockEndedCopy } from '../utils/auctionCopyResolution';
 
-export type AuctionEffectiveState =
-  | 'upcoming'
-  | 'live'
-  | 'ended'
-  | 'reserve_not_met'
-  | 'awaiting_payment'
-  | 'payment_expired'
-  | 'second_chance_offered'
-  | 'settled'
-  | 'cancelled';
+/**
+ * What a lot's state is called. This is not a local vocabulary: it is the API's
+ * `CanonicalLifecycle` (backend/api/src/lib/auctionClock.ts), re-exported so no screen
+ * can name a state the resolver cannot produce. `unknown` is the fail-closed answer for
+ * a payload that named nothing the vocabulary has and whose instants cannot say either;
+ * every consumer in the department has a default branch for it, so it reaches the UI as
+ * no state word rather than as a word that happens to be close.
+ * (packages/domain/auctionStatus.js, pinned to the resolver by auctionStatus.test.cjs.)
+ */
+export type AuctionEffectiveState = ResolvedAuctionStatus;
 
-export type AuctionTerminalReason =
-  | 'cancelled'
-  | 'settled'
-  | 'buy_now'
-  | 'scheduled_end'
-  | 'reserve_not_met'
-  | 'payment_expired'
-  | 'second_chance'
-  | 'seller_accepted_below_reserve'
-  | 'seller_cancelled'
-  | null;
+/**
+ * Why an auction is over. This was a local union, and it had drifted: `second_chance`
+ * is the resolver's `second_chance_offered` under another spelling,
+ * `seller_accepted_below_reserve` is an event type (routes/auctions.ts:2127), and
+ * `seller_cancelled` is a bid-retraction reason (lib/auctionProxyBidding.ts:262). None
+ * of the last two is a terminal reason for a lot, and a type that admits them lets a
+ * card describe an auction by something that never happened to it.
+ */
+export type AuctionTerminalReason = DomainAuctionTerminalReason;
 
 export interface AuctionTimingInput {
   startsAt: string;
@@ -42,40 +46,52 @@ export interface AuctionTimingOutput {
   progress: number;
 }
 
+/**
+ * The state a lot is in, and the countdown that state licenses.
+ *
+ * The state is not derived here. This function used to re-derive it from a payload the
+ * API had already resolved, with its own chain that had drifted from the authority's:
+ * `lifecycle` was cast straight into a union (`input.lifecycle as AuctionEffectiveState`)
+ * with only `'upcoming'` and `'live'` excluded, so any spelling the resolver normalises
+ * away reached a card as a state no `switch` in the department handles, typed as though
+ * it were valid; and a `terminalReason` from the wire was re-emitted whatever it named,
+ * which is how a live lot could be described as having had a second chance. Both
+ * questions now go to `resolveAuctionStatus`, which holds the resolver's precedence and
+ * its state→reason pairing, and treats the API's own answer as the authority it is.
+ *
+ * The arithmetic is separate on purpose: the API's answer says what happened, the clock
+ * says how much of it is left, and the app keeps counting between the two reads it makes
+ * of `serverNow`. An unusable schedule yields a finite zero, not `NaN` — `Math.max(0,
+ * NaN)` is `NaN`, and a corrupt schedule used to reach `formatCountdown` through it and
+ * render `NaN:NaN:NaN` in the middle of a card. The API answers the same condition by
+ * throwing `AUCTION_SCHEDULE_INVALID`; a render boundary cannot throw, so it shows
+ * nothing rather than a number that isn't one.
+ */
 export function resolveAuctionTiming(
   input: AuctionTimingInput,
   serverNowMs: number
 ): AuctionTimingOutput {
-  const startsAtMs = new Date(input.startsAt).getTime();
-  const endsAtMs = new Date(input.endsAt).getTime();
+  const resolved = resolveAuctionStatus({
+    cancelledAt: input.cancelledAt ?? null,
+    settledAt: input.settledAt ?? null,
+    winnerBidderId: input.winnerBidderId ?? null,
+    declaredStatus: input.lifecycle ?? null,
+    terminalReason: input.terminalReason ?? null,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    nowMs: serverNowMs,
+  });
 
-  const cancelledAtMs = input.cancelledAt ? new Date(input.cancelledAt).getTime() : null;
-  const settledAtMs = input.settledAt ? new Date(input.settledAt).getTime() : null;
-
-  let effectiveState: AuctionEffectiveState;
-  let terminalReason: AuctionTerminalReason = null;
-
-  if (cancelledAtMs !== null) {
-    effectiveState = 'cancelled';
-    terminalReason = 'cancelled';
-  } else if (settledAtMs !== null) {
-    effectiveState = 'settled';
-    terminalReason = 'settled';
-  } else if (input.lifecycle && input.lifecycle !== 'upcoming' && input.lifecycle !== 'live') {
-    effectiveState = input.lifecycle as AuctionEffectiveState;
-    terminalReason = (input.terminalReason as AuctionTerminalReason) ?? null;
-  } else if (input.winnerBidderId || input.terminalReason === 'buy_now') {
-    effectiveState = 'ended';
-    terminalReason = input.terminalReason === 'buy_now' ? 'buy_now' : null;
-  } else if (serverNowMs >= endsAtMs) {
-    effectiveState = 'ended';
-    terminalReason = input.terminalReason === 'scheduled_end'
-      ? 'scheduled_end'
-      : (input.terminalReason as AuctionTerminalReason) ?? 'scheduled_end';
-  } else if (serverNowMs >= startsAtMs) {
-    effectiveState = 'live';
-  } else {
-    effectiveState = 'upcoming';
+  const startsAtMs = instantMs(input.startsAt);
+  const endsAtMs = instantMs(input.endsAt);
+  if (!Number.isFinite(startsAtMs) || !Number.isFinite(endsAtMs) || endsAtMs <= startsAtMs) {
+    return {
+      effectiveState: resolved.status,
+      terminalReason: resolved.terminalReason,
+      msToStart: 0,
+      msToEnd: 0,
+      progress: 0,
+    };
   }
 
   const msToStart = Math.max(0, startsAtMs - serverNowMs);
@@ -87,11 +103,23 @@ export function resolveAuctionTiming(
     ? Math.min(1, Math.max(0, elapsed / totalDuration))
     : 0;
 
-  return { effectiveState, terminalReason, msToStart, msToEnd, progress };
+  return { effectiveState: resolved.status, terminalReason: resolved.terminalReason, msToStart, msToEnd, progress };
 }
 
+function instantMs(value: string | null | undefined): number {
+  if (typeof value !== 'string' || value.trim() === '') return NaN;
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+/**
+ * The detail dock's ticking clock. Its seconds precision is a deliberate information design, not a
+ * more accurate version of a coarse "3h 42m left" line, and it stays the dock's own. What it must
+ * not do is spell the word for having finished in its own language: a clock that ran out prints the
+ * same entry the card that opened it prints.
+ */
 export function formatCountdown(ms: number): string {
-  if (ms <= 0) return 'Ended';
+  if (ms <= 0) return resolveAuctionClockEndedCopy();
   const totalSeconds = Math.floor(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600).toString().padStart(2, '0');

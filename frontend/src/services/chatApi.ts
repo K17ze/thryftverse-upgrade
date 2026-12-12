@@ -416,6 +416,7 @@ export async function fetchConversationMessagesFromApi(
     before?: string;
     after?: string;
     aroundMessageId?: string;
+    signal?: AbortSignal;
   }
 ): Promise<{ messages: ApiMessagePayload[]; oldestCursor?: string; newestCursor?: string; hasMore?: boolean }> {
   const limit = options?.limit ?? 120;
@@ -431,7 +432,11 @@ export async function fetchConversationMessagesFromApi(
     oldestCursor?: string | null;
     newestCursor?: string | null;
     hasMore?: boolean | null;
-  }>(`/chat/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`);
+  }>(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/messages?${params.toString()}`,
+    undefined,
+    { signal: options?.signal },
+  );
 
   return {
     messages: payload.items,

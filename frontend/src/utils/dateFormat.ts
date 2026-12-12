@@ -79,6 +79,53 @@ function toDate(value: string | Date | number): Date | null {
 }
 
 /**
+ * The reader's own calendar day for an instant, as `YYYY-MM-DD`, or null when there is no readable instant.
+ *
+ * This is the app's single definition of "the same day". Anything that groups content by day — a
+ * conversation thread's separators, a shared-media library's sections, a day's ledger rows — compares
+ * through here, because two surfaces of one feature splitting the same message onto different days is not
+ * a formatting difference, it is the same message being in two places.
+ *
+ * The day belongs to the reader's clock, not to UTC: a message sent at 23:40 local belongs to that
+ * evening even though the instant is already the next day in UTC. `parseServerDate` normalises the
+ * backend's non-ISO forms first, which is what makes the instant readable at all on Hermes.
+ */
+export function localDayKey(value: string | Date | number | null | undefined): string | null {
+  const d = parseServerDate(value);
+  if (!d) return null;
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * Whole calendar days between two instants on the reader's clock, positive when `from` is in the past.
+ *
+ * Measured between local midnights and rounded, because the span between two midnights is 24 hours plus
+ * or minus a daylight-saving hour. Dividing an un-rounded span by 86400000 makes a DST boundary a
+ * non-boundary, which is how a day header goes missing for one day every year.
+ */
+function localDayGap(from: Date, to: Date): number {
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((startOfDay(to) - startOfDay(from)) / 86400000);
+}
+
+/**
+ * "Today" or "Yesterday" in the language being read, or null for any other day.
+ *
+ * Every surface that labels a day takes the phrase from here. It comes from
+ * `Intl.RelativeTimeFormat`, which declines it and pluralises it correctly in the reader's language;
+ * a hardcoded "Today" in a component is English on every phone in the app's other twelve languages.
+ */
+function relativeDayLabel(d: Date, locale: string): string | null {
+  const gap = localDayGap(d, new Date());
+  // Only these two days have a relative name in a heading. A future-dated message — a clock that has
+  // drifted — gets its date, not a promise about tomorrow.
+  if (gap !== 0 && gap !== 1) return null;
+  return getRelativeTimeFormatter(locale).format(-gap, 'day');
+}
+
+/**
  * "12 Aug" — day + short month. Omits year when same year as now.
  * Use for list rows, timestamps, and compact metadata.
  */
@@ -147,6 +194,45 @@ export function formatLongDate(value: string | Date | number, locale: string = r
   const d = toDate(value);
   if (!d) return '';
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/**
+ * "November 2026" — the month band above a group of rows.
+ *
+ * The year stays, and that is the difference from a day label. A month band heads
+ * a ledger section, a statement group, a membership date: the reader quotes it
+ * back ("paid in November 2025"), so a band that says only "November" stops being
+ * quotable the moment the list crosses a year. Naming a *day* is `formatDayLabel`
+ * (a record) or `formatDaySeparator` (a browsed stream); naming the month a group
+ * of rows belongs to is this.
+ *
+ * An unreadable value returns the empty string. A heading is never a raw
+ * timestamp: printing the value that could not be parsed puts an internal storage
+ * spelling on a money surface, where it reads as a figure the reader cannot trust.
+ */
+export function formatMonthHeading(value: string | Date | number, locale: string = readerLocale()): string {
+  const d = toDate(value);
+  if (!d) return '';
+  return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+}
+
+/**
+ * "Mar 2026" — the compact twin of `formatMonthHeading`.
+ *
+ * For a month that has to sit beside other text: a status line on a position
+ * card, a rail label, a chart band. It is the same band named shorter, not a
+ * different band, which is why it lives next to the long form rather than being
+ * assembled from `toLocaleDateString` options at the call site. Where the month is
+ * the heading itself — a ledger band, a membership line — use `formatMonthHeading`
+ * and its full month name.
+ *
+ * The same short/long pair the day formats already keep (`formatShortDate` /
+ * `formatLongDate`), applied to the band a month belongs to.
+ */
+export function formatShortMonthHeading(value: string | Date | number, locale: string = readerLocale()): string {
+  const d = toDate(value);
+  if (!d) return '';
+  return d.toLocaleDateString(locale, { month: 'short', year: 'numeric' });
 }
 
 /**
@@ -240,22 +326,49 @@ export function formatRelativeTime(value: string | Date | number, locale: string
 }
 
 /**
- * "Today", "Yesterday", or a formatted date — locale-aware via
- * Intl.RelativeTimeFormat for the day-level labels.
- * Use for section headers in grouped lists.
+ * "Today", "Yesterday", or "12 August 2026" — a day named as a civil date.
+ *
+ * Use where a day is a *record*: a wallet ledger's group header, a statement
+ * row, anything a reader may quote back later. A heading a person is quoting
+ * needs the date itself, not "Thursday".
+ *
+ * A day heading in something being *browsed* — a message thread, a media
+ * library — is `formatDaySeparator`, which keeps the relative window and then
+ * gives the weekday for recent days and a short date for older ones. Same
+ * relative wording, different tail, because the reading distance differs.
  */
 export function formatDayLabel(value: string | Date | number, locale: string = readerLocale()): string {
   const d = toDate(value);
   if (!d) return '';
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  const rtf = getRelativeTimeFormatter(locale);
-
-  if (d.toDateString() === today.toDateString()) return rtf.format(0, 'day');      // "today"
-  if (d.toDateString() === yesterday.toDateString()) return rtf.format(-1, 'day');  // "yesterday"
+  const relative = relativeDayLabel(d, locale);
+  if (relative) return relative;
   return formatLongDate(d, locale);
+}
+
+/**
+ * "Today", "Yesterday", "Thursday", or "12 Aug" — the label above one day's messages in a thread.
+ *
+ * A conversation is a list grouped by day, so its headings take the same relative wording as every other
+ * day heading. What differs from `formatDayLabel` is what comes after the relative window, and the reason
+ * is the reading distance: a thread is scrolled back through weeks of one conversation, and a full civil
+ * date on every heading repeats a year that is not in doubt and turns a scan into reading. So the
+ * recent-but-not-yesterday window gets the weekday name — the answer someone is actually asking when they
+ * scroll a chat — and anything older gets `formatShortDate`, which carries the year only once the thread
+ * crosses into another year. The weekday is long rather than short because this is a heading, not a table
+ * column, and every language declines it correctly through Intl.
+ *
+ * Use for day separators in message threads. A message's own time belongs to `formatTime`.
+ */
+export function formatDaySeparator(value: string | Date | number, locale: string = readerLocale()): string {
+  const d = toDate(value);
+  if (!d) return '';
+  const relative = relativeDayLabel(d, locale);
+  if (relative) return relative;
+  const gap = localDayGap(d, new Date());
+  if (gap > 1 && gap < 7) {
+    return d.toLocaleDateString(locale, { weekday: 'long' });
+  }
+  return formatShortDate(d, locale);
 }
 
 /**

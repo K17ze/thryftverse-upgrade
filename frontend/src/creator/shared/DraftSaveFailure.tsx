@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
@@ -36,12 +36,21 @@ const RETRY_COOLDOWN_MS = 600;
 
 type Phase = 'idle' | 'retrying' | 'failed';
 
-export function DraftSaveFailure({ onRetry }: { onRetry: () => Promise<void> }) {
+export function DraftSaveFailure({ onRetry, accountChanged = false, onSaveDeviceCopy }: {
+  onRetry: () => Promise<void>;
+  accountChanged?: boolean;
+  onSaveDeviceCopy?: () => Promise<void>;
+}) {
   const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = React.useState<Phase>('idle');
   const lastFailureAt = React.useRef(0);
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleRetry = React.useCallback(async () => {
     if (phase === 'retrying') return;
@@ -60,8 +69,26 @@ export function DraftSaveFailure({ onRetry }: { onRetry: () => Promise<void> }) 
   const busy = phase === 'retrying';
   const failed = phase === 'failed';
 
-  const message = failed ? t('shared.draftSaveFailedRetry') : t('shared.draftSaveFailed');
-  const actionLabel = busy ? t('shared.retrying') : failed ? t('shared.tryAgain') : t('shared.retry');
+  const handleDeviceCopy = () => {
+    if (busy || !onSaveDeviceCopy) return;
+    Alert.alert(t('shared.deviceRecoveryTitle'), t('shared.deviceRecoveryExplanation'), [
+      { text: t('shared.cancel'), style: 'cancel' },
+      { text: t('shared.deviceRecoveryAction'), onPress: () => {
+        if (!mounted.current) return;
+        setPhase('retrying');
+        void onSaveDeviceCopy().then(() => {
+          if (!mounted.current) return;
+          setPhase('idle');
+          Alert.alert(t('shared.deviceRecoverySaved'), t('shared.deviceRecoverySavedDetail'));
+        }).catch(() => { if (mounted.current) setPhase('failed'); });
+      } },
+    ]);
+  };
+
+  const message = accountChanged
+    ? t(failed ? 'shared.deviceRecoveryFailed' : 'shared.deviceRecoveryAccountChanged')
+    : failed ? t('shared.draftSaveFailedRetry') : t('shared.draftSaveFailed');
+  const actionLabel = busy ? t(accountChanged ? 'shared.deviceRecoverySaving' : 'shared.retrying') : accountChanged ? t('shared.deviceRecoveryAction') : failed ? t('shared.tryAgain') : t('shared.retry');
 
   return (
     <View
@@ -71,11 +98,12 @@ export function DraftSaveFailure({ onRetry }: { onRetry: () => Promise<void> }) 
     >
       <Text style={[styles.message, { color: colors.warningText }]}>{message}</Text>
       <AnimatedPressable
-        onPress={() => { void handleRetry(); }}
+        onPress={accountChanged ? handleDeviceCopy : () => { void handleRetry(); }}
+        disabled={busy || (accountChanged && !onSaveDeviceCopy)}
         accessibilityRole="button"
-        accessibilityLabel={busy ? t('shared.retryingDraftSaveA11y') : t('shared.retryDraftSaveA11y')}
-        accessibilityHint={t('shared.retryDraftSaveHint')}
-        accessibilityState={{ busy, disabled: busy }}
+        accessibilityLabel={accountChanged ? t('shared.deviceRecoveryAction') : busy ? t('shared.retryingDraftSaveA11y') : t('shared.retryDraftSaveA11y')}
+        accessibilityHint={accountChanged ? t('shared.deviceRecoveryHint') : t('shared.retryDraftSaveHint')}
+        accessibilityState={{ busy, disabled: busy || (accountChanged && !onSaveDeviceCopy) }}
         style={styles.retry}
       >
         <Text style={[styles.message, { color: colors.warningText, opacity: busy ? 0.6 : 1 }]}>

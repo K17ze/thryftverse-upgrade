@@ -9,13 +9,13 @@ import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipState, SkeletonBlock, SkeletonImage, SkeletonTextLine } from '../flagship';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { AspectRatio, Radius, Space } from '../../theme/designTokens'
+import { AspectRatio, FeedLayout, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { LookApiItem } from '../../services/looksApi';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 
-const GRID_GAP = Space.sm;
+const GRID_GAP = FeedLayout.gridGap;
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -39,7 +39,13 @@ export function ProfileLooksGrid({
   navigation }: ProfileLooksGridProps) {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  const tileWidth = (SCREEN_W - Space.xl - GRID_GAP * 2) / 3;
+  /* Columns and tile width from the published grid owner. This was `(SCREEN_W -
+   * Space.xl - GRID_GAP * 2) / 3`: a hard-coded three columns on every window, which
+   * is what the ladder returns only from 590 dp up — so on a phone it rendered three
+   * looks tiles where the design system specifies two readable ones, with its own edge
+   * inset and gap constants beside it. */
+  const looksColumns = FeedLayout.columnsFor(SCREEN_W);
+  const tileWidth = FeedLayout.tileWidth(SCREEN_W, looksColumns);
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   // The three list states are area states, not bespoke copy blocks — the
   // shared FlagshipState surface owns the anatomy (glyph, headline, body,
@@ -105,10 +111,18 @@ export function ProfileLooksGrid({
             accessibilityLabel={a11yLabel}
           >
             <View style={styles.tileImageWrap}>
+              {/* Tile-weight delivery: the grid was downloading full-resolution
+                  originals into 178pt slots. downscaleWidth snaps to the
+                  derivative bucket for the tile's physical pixels, and the
+                  look's own blurhash/focal point give it the same progressive,
+                  art-directed treatment the discovery grid ships. */}
               <CachedImage
                 uri={look.mediaType === 'video' ? (look.posterUrl ?? look.mediaUrl) : look.mediaUrl}
                 style={styles.tileImage}
                 contentFit="cover"
+                downscaleWidth={tileWidth}
+                blurhash={look.blurhash ?? undefined}
+                focalPoint={look.focalPoint ?? undefined}
                 emptyLabel="Look"
                 emptyIcon="image-outline"
               />

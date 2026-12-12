@@ -9,13 +9,14 @@
  * ReturnCase with the attached evidence URLs.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { RETURN_REASONS } from '@/lib/data/fixtures-commerce';
 import { formatPrice } from '@/lib/utils/format';
+import { parseApiError } from '@/lib/api/http';
 import {
   EvidencePhotoField,
   type EvidencePhoto,
@@ -49,17 +50,23 @@ interface Props {
     note: string;
     amountGbp: number | null;
     evidenceMediaUrls: string[];
-  }) => void;
+  }) => Promise<void>;
+  hasPending: () => boolean;
+  onResume: () => Promise<void>;
   onClose: () => void;
 }
 
-export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, onClose }: Props) {
+export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, hasPending, onResume, onClose }: Props) {
   const [reasonId, setReasonId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [amountText, setAmountText] = useState('');
   const [partial, setPartial] = useState(false);
   const [evidence, setEvidence] = useState<EvidencePhoto[]>([]);
   const [touched, setTouched] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const pending = open && hasPending();
 
   const amountResult = useMemo(
     () => validateRequestedRefundAmount(amountText, orderTotalGbp),
@@ -94,14 +101,32 @@ export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, o
   };
 
   const handleClose = () => {
+    if (submittingRef.current) return;
     reset();
+    setError(null);
     onClose();
+  };
+
+  const send = async (submit: () => Promise<void>) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await submit();
+      reset();
+    } catch (failure) {
+      setError(parseApiError(failure, 'The return request could not be confirmed.').message);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   const handleSubmit = () => {
     if (reasonId == null || !canSubmit) return;
     const reason = RETURN_REASONS.find((r) => r.id === reasonId);
-    onSubmit({
+    void send(() => onSubmit({
       reasonId,
       reasonLabel: reason?.label ?? 'Return requested',
       note: note.trim(),
@@ -109,13 +134,26 @@ export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, o
       evidenceMediaUrls: evidence
         .filter((e) => e.state === 'attached')
         .map((e) => e.uri),
-    });
-    reset();
+    }));
   };
 
   return (
     <Sheet open={open} onClose={handleClose} title="Request a return" maxWidth={480}>
-      <div className="px-5 pb-6">
+      {pending ? (
+        <div className="px-5 pb-6" aria-busy={submitting}>
+          <h3 className="flex items-center gap-2 text-body font-semibold text-text-primary">
+            <Icon name="clock" size={16} className="shrink-0 text-warning-text" aria-hidden />
+            Return awaiting confirmation
+          </h3>
+          <p role={error ? 'alert' : 'status'} className="mt-1.5 text-body text-text-secondary">
+            {error ?? 'Retry the original request to recover its result. It can only open one return.'}
+          </p>
+          <Button variant="primary" size="md" fullWidth className="mt-4" disabled={submitting} onClick={() => void send(onResume)}>
+            {submitting ? 'Confirming…' : 'Retry original request'}
+          </Button>
+        </div>
+      ) : (
+      <fieldset disabled={submitting} aria-busy={submitting} className="min-w-0 px-5 pb-6">
         {itemTitle ? (
           <p className="mb-3 text-body text-text-secondary">
             {itemTitle} — tell the seller what happened.
@@ -226,12 +264,14 @@ export function ReturnRequestSheet({ open, orderTotalGbp, itemTitle, onSubmit, o
           disabled={!canSubmit}
           onClick={handleSubmit}
         >
-          {uploading ? 'Uploading…' : 'Submit return request'}
+          {submitting ? 'Submitting…' : uploading ? 'Uploading…' : 'Submit return request'}
         </Button>
+        {error ? <p role="alert" className="mt-3 text-caption text-danger-text">{error}</p> : null}
         <p className="mt-3 text-caption text-text-muted">
           The seller responds first. If they don&apos;t, you can ask Thryft to step in.
         </p>
-      </div>
+      </fieldset>
+      )}
     </Sheet>
   );
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { FeedLayout } from '../theme/designTokens';
@@ -27,6 +28,19 @@ import {
 
 const read = (rel: string) =>
   readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+
+/**
+ * Every app source file that can host a grid. Tests are excluded because they
+ * legitimately state literal counts to prove the ladder's rungs; `numColumns` in a
+ * test is an assertion, not a layout decision.
+ */
+function gridSourceFiles(root: URL): string[] {
+  const found: string[] = [];
+  for (const entry of globSync('**/*.{ts,tsx}', { cwd: fileURLToPath(root), exclude: ['**/*.test.*', '**/__tests__/**'] })) {
+    found.push(entry.split('\\').join('/'));
+  }
+  return found.sort();
+}
 
 const LADDER_PROBES: Array<[number, number]> = [
   [320, 2], [360, 2], [390, 2], [412, 2], [589, 2],
@@ -93,6 +107,78 @@ describe('grid columns are a published width-qualified token (VNT-024/VNT-038)',
     const view = read('../components/discovery/DiscoveryFeedView.tsx');
     expect(view).not.toMatch(/numColumns=\{DISCOVERY_FEED_COLUMNS\}/);
     expect(view).toMatch(/FeedLayout\.columnsFor\(viewportWidth\)/);
+  });
+
+  it('no window-sized grid passes a column count the ladder did not resolve', () => {
+    /* The rule this contract exists to hold, enforced across the source tree instead
+       of against a list of files. A named-file allowlist is how ten surfaces drifted:
+       the guard only looked at the four that were fixed first.
+
+       A literal column count is not automatically wrong. A bounded picker — a sheet
+       whose job is to let someone choose one thing from many small tiles — has a
+       density that belongs to that tool, and reading it off the window ladder would
+       change tile size when the *sheet* didn't change. What is wrong is a grid that
+       fills the window deciding its own density: the ladder already says what that
+       window gets, and a literal means one rung was chosen while every other window
+       inherited it.
+
+       So the guard separates them by evidence: a surface that reads the window is a
+       window-sized grid and must resolve through the ladder; a surface that declares
+       a fixed count states its reason in the name. */
+    const root = new URL('..', import.meta.url);
+    const offenders: string[] = [];
+    for (const rel of gridSourceFiles(root)) {
+      const source = readFileSync(fileURLToPath(new URL(rel, root)), 'utf8');
+      const literals = [...source.matchAll(/numColumns=\{(\d+)\}/g)].map((m) => m[0]);
+      if (!literals.length) continue;
+      const readsWindow = /useWindowDimensions|Dimensions\.get\('window'\)/.test(source);
+      // Bounded surfaces state their fixed density in a named constant rather than
+      // inlining a number into JSX; that name is what marks the decision as deliberate.
+      const declaresFixedDensity = /(PICKER_GRID_COLUMNS|GRID_COLUMNS|_COLUMNS\s*=)/.test(source);
+      if (readsWindow && !declaresFixedDensity) {
+        offenders.push(`${rel}: ${literals.join(', ')}`);
+      } else if (!readsWindow && !declaresFixedDensity) {
+        // Neither a window reading nor a named decision: an unexplained number.
+        offenders.push(`${rel}: ${literals.join(', ')} (no resolved count and no declared density)`);
+      }
+    }
+    expect(offenders, `grid surfaces with an unresolved column count:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  it('no surface invents its own gutter model', () => {
+    /* A surface that computes its own card width invents its own gutters. Two grids
+       at the same window then render tiles of different sizes, and nothing in either
+       file says which one is correct — the media browser used an edge inset four times
+       the published value and a gap half of it, and its skeleton measured from the
+       window while the grid measured from the sheet.
+
+       This held a frozen backlog of twelve such surfaces as a ratchet: it failed the
+       moment a thirteenth appeared, and shrinking the list meant deleting a name.
+       The list is now empty — every grid surface in the app sizes its tiles through
+       `FeedLayout.tileWidth` (or, for the picker family, `pickerTileWidth` /
+       `pickerColumnsFor`, which are the same gutter model pointed at a sheet's
+       content width). The assertion no longer describes outstanding work; it is the
+       guard that keeps a new private formula from appearing again. */
+    const KNOWN_PRIVATE_GUTTER_SURFACES: string[] = [];
+
+    const root = new URL('..', import.meta.url);
+    const found: string[] = [];
+    for (const rel of gridSourceFiles(root)) {
+      const source = readFileSync(fileURLToPath(new URL(rel, root)), 'utf8');
+      // `(WIDTH - <spacing>) / <n>` is the private-gutter shape.
+      if (!/\(\s*(SCREEN_W|windowWidth|viewportWidth|sheetContentWidth|screenWidth|contentWidth)\s*-\s*Space\.\w+[^)]*\)\s*\/\s*/.test(source)) continue;
+      if (/FeedLayout\.tileWidth|pickerTileWidth/.test(source)) continue;
+      found.push(rel);
+    }
+
+    const drifted = found.filter((rel) => !KNOWN_PRIVATE_GUTTER_SURFACES.includes(rel));
+    expect(drifted, `new surfaces inventing a gutter model:\n${drifted.join('\n')}`).toEqual([]);
+
+    // The backlog may only shrink. A name returning after it was fixed is a regression.
+    const retired = KNOWN_PRIVATE_GUTTER_SURFACES.filter((rel) => !found.includes(rel));
+    if (retired.length) {
+      expect(KNOWN_PRIVATE_GUTTER_SURFACES, `retire these from the backlog:\n${retired.join('\n')}`).not.toContain(retired[0]);
+    }
   });
 
   it('full-span inserts are expressed against the resolved count, not a literal pair', () => {

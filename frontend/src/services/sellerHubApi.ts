@@ -231,6 +231,15 @@ export interface SellerInventoryTotals {
   drafts: number;
   paused: number;
   sold: number;
+  /** Held by review. Counted because a held listing is inventory the seller is waiting on. */
+  underReview: number;
+  /** Queued to go live at a time the seller set. */
+  scheduled: number;
+  /**
+   * Listings with a pending offer awaiting an answer. Counted by the same aggregate, with the same
+   * definition the Offers tab asks the server for, so the tab's number and its rows are one set.
+   */
+  offers: number;
   listedValueGbp: number;
 }
 

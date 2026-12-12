@@ -1300,15 +1300,17 @@ export async function requestReturn(
     evidenceMediaUrls?: string[];
     requestedAmountGbp?: number;
   },
+  idempotencyKey?: string,
 ): Promise<{ returnCaseId: string; status: string }> {
   const payload = await fetchJson<{ ok: boolean; returnCaseId: string; status: string }>(
     `/orders/${encodeURIComponent(orderId)}/return-request`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }) },
       body: JSON.stringify(input),
     },
   );
+  if (!payload.ok || !payload.returnCaseId) throw new Error('The return case could not be confirmed.');
   return { returnCaseId: payload.returnCaseId, status: payload.status };
 }
 

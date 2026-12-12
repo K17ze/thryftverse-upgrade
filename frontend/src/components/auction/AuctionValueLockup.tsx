@@ -1,17 +1,33 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { auctionPricePrefixKey, type AuctionPriceStanding } from '../../../../packages/domain/auctionStatus';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2, TABULAR_FIGURE_FEATURES, type TabularTextStyle } from '../../theme/typography.v2';
 
-type ValueState = 'current' | 'starting' | 'final';
+export type ValueState = 'current' | 'starting' | 'final';
 type ValueScale = 'featured' | 'supporting' | 'compact';
+
+/**
+ * Which visual role a price standing takes in this lockup.
+ *
+ * A lot nobody bid on gets the opening treatment, not the final one: the number on the card is
+ * the opening ask, and calling it "Final £30" would describe a sale that never happened. That
+ * decision belongs to the price standing, which every surface already resolves, and not to
+ * whichever card got there first.
+ */
+export function valueStateForStanding(standing: AuctionPriceStanding): ValueState {
+  if (standing === 'final') return 'final';
+  if (standing === 'current') return 'current';
+  return 'starting';
+}
 
 interface Props {
   /** 1ZE primary value text (e.g. "24.60 1ZE") */
-  izeText: string;
+  primaryText: string;
   /** Local currency equivalent (e.g. "£123.00") */
-  localText?: string | null;
+  equivalentText?: string | null;
   /** Which value state — controls prefix label */
   state?: ValueState;
   /** Which visual scale — controls font sizes */
@@ -29,22 +45,22 @@ const TABULAR_MONEY: TabularTextStyle = {
   fontFeatureSettings: TABULAR_FIGURE_FEATURES,
 };
 
-const STATE_PREFIX: Record<ValueState, string> = {
-  current: '',
-  starting: 'Starts at ',
-  final: 'Final ',
-};
-
 export function AuctionValueLockup({
-  izeText,
-  localText,
+  primaryText,
+  equivalentText,
   state = 'current',
   scale = 'featured',
   tone = 'surface',
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const prefix = STATE_PREFIX[state];
+  /* The qualifier beside an amount is the same claim the price label makes, so it comes from
+   * the same vocabulary — which standing the price is at. A running lot needs no word beside
+   * its number: its countdown says what the number is doing. The space belongs to the layout,
+   * not to the copy. */
+  const prefixKey = auctionPricePrefixKey(state);
+  const prefix = prefixKey === null ? '' : `${t(`auction.${prefixKey}`)} `;
   const roles = SCALE_ROLES[scale];
   const ink = tone === 'onMedia'
     ? { primary: colors.scrimTextPrimary, secondary: colors.scrimTextSecondary, muted: colors.scrimTextTertiary }
@@ -55,7 +71,7 @@ export function AuctionValueLockup({
       style={styles.container}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={`${prefix}${izeText}${localText ? `, ${localText}` : ''}`}
+      accessibilityLabel={`${prefix}${primaryText}${equivalentText ? `, ${equivalentText}` : ''}`}
     >
       {/* Monetary figures never clamp — at 200% text scale an exact value
           wraps to a second line rather than silently truncating. */}
@@ -84,9 +100,9 @@ export function AuctionValueLockup({
             {prefix}
           </Text>
         )}
-        {izeText}
+        {primaryText}
       </Text>
-      {localText && (
+      {equivalentText && (
         <Text
           style={[
             TABULAR_MONEY,
@@ -99,7 +115,7 @@ export function AuctionValueLockup({
             },
           ]}
         >
-          {localText}
+          {equivalentText}
         </Text>
       )}
     </View>

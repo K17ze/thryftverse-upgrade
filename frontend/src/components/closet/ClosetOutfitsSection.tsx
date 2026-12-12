@@ -6,7 +6,7 @@ import { EmptyState } from '../EmptyState';
 import { AppButton } from '../ui/AppButton';
 import { FlagshipEmptyGraphic } from '../flagship';
 import { OutfitCard } from '../outfit/OutfitCard';
-import { Space } from '../../theme/designTokens';
+import { FeedLayout, Space } from '../../theme/designTokens';
 import type { ClosetOutfitLike } from '../../domain/closet';
 import { closetStyles } from './closetStyles';
 
@@ -33,6 +33,12 @@ export function ClosetOutfitsSection({
 }: ClosetOutfitsSectionProps) {
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
+  /* `outfitsGrid` insets itself by Space.md on both sides with a Space.sm gap, so
+     the tile width has to be resolved against those gutters. It used to be
+     `(SCREEN_W − Space.lg)/2`, which is 16pt wider than the content box can hold
+     two of — so the outfit grid rendered one card per row with the whole right
+     half of the viewport empty, and it did that on every phone width. */
+  const columns = FeedLayout.columnsFor(SCREEN_W);
 
   if (outfits.length === 0) {
     if (!hasAnyOutfits) {
@@ -67,7 +73,7 @@ export function ClosetOutfitsSection({
             backgroundColor={outfit.backgroundColor}
             onPress={onPressOutfit}
             onLongPress={() => onLongPressOutfit(outfit)}
-            style={{ width: (SCREEN_W - Space.lg) / 2 }}
+            style={{ width: FeedLayout.tileWidth(SCREEN_W, columns, Space.md) }}
           />
         ))}
       </View>

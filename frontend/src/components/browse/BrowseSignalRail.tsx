@@ -5,6 +5,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 import type { BrowseStyles } from './browseStyles';
 import { MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface BrowseSignalRailProps {
   styles: BrowseStyles;
@@ -19,6 +20,7 @@ export function BrowseSignalRail({
   activeSignal,
   onSelectSignal }: BrowseSignalRailProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('browse');
 
   return (
     <View style={styles.signalSubRail}>
@@ -27,7 +29,7 @@ export function BrowseSignalRail({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.signalSubRailContent}
         accessibilityRole="tablist"
-        accessibilityLabel="Browse style suggestions"
+        accessibilityLabel={t('signals.label')}
       >
         {signals.map((signal) => {
           const isSelected = activeSignal.filterKey === signal.filterKey;
@@ -40,20 +42,16 @@ export function BrowseSignalRail({
                 onSelectSignal(signal);
               }}
               activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter by ${signal.label}${signal.isPersonalized ? ', personalized' : ''}`}
+              accessibilityRole="tab"
+              accessibilityLabel={t('signals.filterA11y', { label: signal.label })}
               accessibilityState={{ selected: isSelected }}
             >
               <View
                 style={[
                   styles.signalSubChip,
                   isSelected && styles.signalSubChipActive,
-                  signal.isPersonalized && !isSelected && styles.signalSubChipPersonalized,
                 ]}
                 >
-                {signal.isPersonalized && signal.kind !== 'all' ? (
-                  <View style={[styles.signalSubDot, isSelected && styles.signalSubDotActive]} />
-                ) : null}
                 <Text
                   style={[
                     styles.signalSubText,

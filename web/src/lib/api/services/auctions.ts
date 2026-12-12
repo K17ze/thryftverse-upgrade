@@ -296,23 +296,40 @@ export async function fetchAuctionDetail(
 }
 
 /**
- * GET /auctions/:auctionId/bids — the standalone ledger
- * (backend/api/src/index.ts:37635; mirrors listAuctionBids in marketApi).
- * Rows arrive newest-first and carry bidderUsername on this deployment —
- * `limit` is server-capped at 200, so 200 IS the full-history read (the
- * detail serve's bidActivity only ever carries the top 20).
+ * GET /auctions/:auctionId/bids — one page of the standalone ledger
+ * (backend/api/src/index.ts:40634; mirrors listAuctionBids in marketApi).
+ * Rows arrive newest-first and carry bidderUsername on this deployment.
+ *
+ * A page is a page, not the ledger. `limit` is server-capped, and a lot whose
+ * history is longer than the page continues through `nextCursor` — the
+ * (created_at, id) pair the route already orders by. The route reads one row
+ * beyond what it returns precisely so it can say whether it continues. (The
+ * detail serve's bidActivity only ever carries the top 20.)
  */
+export interface AuctionBidPageResult {
+  rows: AuctionBid[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 export async function fetchAuctionBids(
   auctionId: string,
-  options: { limit?: number } = {},
+  options: { limit?: number; cursor?: string | null } = {},
   signal?: AbortSignal,
-): Promise<AuctionBid[]> {
+): Promise<AuctionBidPageResult> {
   const payload = await fetchJson<AuctionBidPageContract>(
-    `/auctions/${encodeURIComponent(auctionId)}/bids${toQuery({ limit: options.limit })}`,
+    `/auctions/${encodeURIComponent(auctionId)}/bids${toQuery({
+      limit: options.limit,
+      cursor: options.cursor ?? undefined,
+    })}`,
     undefined,
     { signal },
   );
-  return payload.items.map((b) => mapAuctionBidActivity(b, auctionId));
+  return {
+    rows: payload.items.map((b) => mapAuctionBidActivity(b, auctionId)),
+    nextCursor: typeof payload.nextCursor === 'string' ? payload.nextCursor : null,
+    hasMore: payload.hasMore === true,
+  };
 }
 
 export class BidError extends Error {
@@ -1092,7 +1109,8 @@ export async function fetchAuctionWatchlist(signal?: AbortSignal): Promise<Aucti
 
 /** Canonical my-bids row — packages/contracts/auctions
  *  AuctionMyBidContract. The nested auction card is slimmer than the
- *  board row (no seller block/watch fields/startsAt); `status` is the
+ *  board row (no seller block/watch fields); both instants are present
+ *  because the lifecycle it reports is derived from both. `status` is the
  *  raw column (required), `listingId` the auction's own FK (required),
  *  `paidAt` the bound order's capture instant (nullable). */
 export type MyAuctionBidApi = AuctionMyBidContract;

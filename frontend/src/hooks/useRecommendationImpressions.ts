@@ -9,6 +9,17 @@ interface ViewableItemsChangedInfo {
 
 export interface UseRecommendationImpressionsResult {
   onViewableItemsChanged: (info: ViewableItemsChangedInfo) => void;
+  /**
+   * For a surface that renders a bounded set of recommended listings outside a
+   * virtualized list — the "More like this" grid is the case here. It reports the
+   * exact identities it drew at the `rendered` rung, which is the honest claim a
+   * non-virtualized component can make: it knows what it rendered, it has no
+   * viewability data, so it does not claim `viewable`. Without this, a person
+   * tapping "Not for me" on one of those cards applies the exclusion while the
+   * pipeline never learns which recommendation was rejected — the interaction is
+   * real but unattributed.
+   */
+  markRendered: (listingIds: readonly string[]) => void;
   reset: () => void;
 }
 
@@ -97,6 +108,16 @@ export function useRecommendationImpressions(
     [markStatus]
   );
 
+  const markRendered = React.useCallback(
+    (listingIds: readonly string[]) => {
+      for (const listingId of listingIds) {
+        if (typeof listingId !== 'string' || listingId.trim().length === 0) continue;
+        markStatus(listingId, 'rendered');
+      }
+    },
+    [markStatus],
+  );
+
   const reset = React.useCallback(() => {
     pendingRef.current.clear();
     confirmedRenderedRef.current.clear();
@@ -116,5 +137,5 @@ export function useRecommendationImpressions(
     };
   }, []);
 
-  return { onViewableItemsChanged, reset };
+  return { onViewableItemsChanged, markRendered, reset };
 }

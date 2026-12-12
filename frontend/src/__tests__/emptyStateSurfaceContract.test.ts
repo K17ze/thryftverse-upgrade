@@ -108,18 +108,15 @@ interface RegisterEntry {
 // headers ("No recent trades", "Trading halted", "Not eligible in your region")
 // now resolve through the shared state-copy catalogue and the market namespace,
 // so the file no longer renders inline state copy and its entry is removed.
-// The two that remain are cells inside an auction results table, which is a row
-// grammar, not an area to occupy.
-const REGISTER: RegisterEntry[] = [
-  {
-    file: 'components/auction/ResultRow.tsx',
-    reason: '“No bids” is a value slot inside an auction results table row; the row is the surface and a state card would replace a table cell.',
-  },
-  {
-    file: 'components/auction/SellerAuctionRow.tsx',
-    reason: 'Same row-label grammar on the seller side of the same table.',
-  },
-];
+// The two that remained are cells inside an auction results table, which is a row
+// grammar, not an area to occupy. Both are now removed. SellerAuctionRow compared against a
+// "No bids" literal in the row and spelled its own price qualifier beside the amount.
+// ResultRow authored five words of its own — Won, Lost, Cancelled, No bids, and Sold for
+// everything else — which reported a lot that failed its reserve, and a lot whose payment window
+// expired, as completed sales. Both now resolve through the shared auction vocabulary, which names
+// the standing a lot is at and the words for it. The register is empty: every surface that shows
+// an empty state shows it through a shared surface or a row that has no state copy of its own.
+const REGISTER: RegisterEntry[] = [];
 
 const detect = (): string[] => {
   const found: string[] = [];

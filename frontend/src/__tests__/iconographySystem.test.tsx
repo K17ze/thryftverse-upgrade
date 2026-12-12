@@ -97,27 +97,27 @@ describe('AppIcon Primitive Component', () => {
   it('renders semantic outline icon by default', () => {
     let renderer: any;
     act(() => {
-      renderer = TestRenderer.create(<AppIcon name="heart" testID="test-heart" />);
+      renderer = TestRenderer.create(<AppIcon name="star" testID="test-star" />);
     });
     const root = renderer.root;
     const ionic = root.findByType('Ionicons');
-    expect(ionic.props.name).toBe('heart-outline');
+    expect(ionic.props.name).toBe('star-outline');
   });
 
   it('renders semantic filled icon when focused=true', () => {
     let renderer: any;
     act(() => {
-      renderer = TestRenderer.create(<AppIcon name="heart" focused={true} testID="test-heart-focused" />);
+      renderer = TestRenderer.create(<AppIcon name="star" focused={true} testID="test-star-focused" />);
     });
     const root = renderer.root;
     const ionic = root.findByType('Ionicons');
-    expect(ionic.props.name).toBe('heart');
+    expect(ionic.props.name).toBe('star');
   });
 
   it('resolves semantic token sizes cleanly', () => {
     let renderer: any;
     act(() => {
-      renderer = TestRenderer.create(<AppIcon name="search" size="lg" testID="test-search-lg" />);
+      renderer = TestRenderer.create(<AppIcon name="eye" size="lg" testID="test-eye-lg" />);
     });
     const root = renderer.root;
     const ionic = root.findByType('Ionicons');
@@ -127,7 +127,7 @@ describe('AppIcon Primitive Component', () => {
   it('resolves theme color tokens', () => {
     let renderer: any;
     act(() => {
-      renderer = TestRenderer.create(<AppIcon name="heart" color="dangerText" testID="test-danger-icon" />);
+      renderer = TestRenderer.create(<AppIcon name="star" color="dangerText" testID="test-danger-icon" />);
     });
     const root = renderer.root;
     const ionic = root.findByType('Ionicons');

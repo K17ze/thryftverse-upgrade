@@ -4,12 +4,13 @@
  * Extracted from MediaBrowserSheet — pure extraction, no behavior change.
  */
 import React, { useEffect } from 'react';
-import { View, useWindowDimensions, type DimensionValue } from 'react-native';
+import { View, type DimensionValue } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming } from 'react-native-reanimated';
-import { Space, Radius } from '../../../theme/designTokens';
+import { FeedLayout, Radius, Space } from '../../../theme/designTokens';
+import { useSheetContentWidth } from '../../shared/sheetChrome';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -36,17 +37,19 @@ export function SkeletonBlock({ width, height, radius }: { width: DimensionValue
   );
 }
 
-// ── MediaGridSkeleton — 3 columns of square thumbnail skeletons ──────
+// ── MediaGridSkeleton — one column per GRID_COLUMNS of square thumbnails ──
 export function MediaGridSkeleton() {
   const rows = 4;
-  const { width: screenWidth } = useWindowDimensions();
-  const thumbSize = Math.floor(
-    (screenWidth - Space.xl - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
-  );
+  /* Measured from the sheet's content width, exactly as MediaBrowserSheet measures
+     the grid it replaces. This previously used the window width while the real grid
+     used the sheet width, so the skeleton showed tiles of a different size than the
+     layout it was standing in for — the loading state visibly reflowed on arrival. */
+  const sheetContentWidth = useSheetContentWidth();
+  const thumbSize = FeedLayout.tileWidth(sheetContentWidth, GRID_COLUMNS);
   return (
-    <View style={{ paddingHorizontal: Space.md, paddingVertical: Space.sm }}>
+    <View style={{ paddingHorizontal: FeedLayout.gridEdgeMargin, paddingVertical: Space.sm }}>
       {Array.from({ length: rows }).map((_, r) => (
-        <View key={r} style={{ flexDirection: 'row', gap: Space.xs, marginBottom: Space.xs }}>
+        <View key={r} style={{ flexDirection: 'row', gap: FeedLayout.gridGap, marginBottom: Space.xs }}>
           {Array.from({ length: GRID_COLUMNS }).map((_, c) => (
             <SkeletonBlock key={c} width={thumbSize} height={thumbSize} radius={Radius.md} />
           ))}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
+import { useLocale } from '@/lib/i18n';
 import { useMyListings } from '@/lib/hooks/queries';
 import {
   useFulfilmentCounts,
@@ -24,13 +25,20 @@ import {
   bulkReasonCopy,
   bumpCooldownRemaining,
   sortManagedRows,
+  type ListingFilterBucket,
   type ListingSortKey,
   type ListingStatusFilter,
   type ManagedListingRow,
 } from '@/components/seller/listingManagementModel';
 import type { SellerHubListingEditPatch } from '@/lib/api/services/sellerHub';
 import { DATA_MODE } from '@/lib/api/client';
-import { deleteListing, patchListing } from '@/lib/api/services/listings';
+import {
+  deleteListing,
+  patchListing,
+  relistListing,
+  unscheduleListing,
+} from '@/lib/api/services/listings';
+import { ApiRequestError } from '@/lib/api/http';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { MY_DRAFT_LISTINGS, MY_LISTINGS } from '@/lib/data/fixtures';
 import { bumpListing, setListingStatus } from '@/lib/data/fixtures-commerce';
@@ -44,6 +52,9 @@ export function useSellerListingsWorkflow() {
   const router = useRouter();
   const qc = useQueryClient();
   const { show } = useToast();
+  // The success line for a lifecycle command is the platform's own sentence for
+  // that command, in the reader's language — not copy written per surface.
+  const { t } = useLocale();
   const hydrated = useHydrated();
   const counts = useFulfilmentCounts();
   const batch = useListingBatchCommand();
@@ -82,9 +93,22 @@ export function useSellerListingsWorkflow() {
     });
   }, [rows]);
 
+  /**
+   * Per-chip counts. Only the states a seller can filter to are tallied. A
+   * queued or under-review row has no chip — it is reachable under All, and the
+   * "N of M" line reports it through the total, which is the truthful place for
+   * a row that is not a working bucket.
+   */
   const statusCounts = useMemo(() => {
-    const c = { active: 0, paused: 0, sold: 0, draft: 0, held: 0 };
-    for (const r of rows) c[r.status] += 1;
+    const c: Record<ListingFilterBucket, number> = {
+      active: 0,
+      paused: 0,
+      sold: 0,
+      draft: 0,
+    };
+    for (const r of rows) {
+      if (r.status in c) c[r.status as ListingFilterBucket] += 1;
+    }
     return c;
   }, [rows]);
 
@@ -133,10 +157,53 @@ export function useSellerListingsWorkflow() {
     show(`“${row.listing.title}” marked as sold`, 'success');
   };
 
+  /**
+   * The relist command. It is not a status change on this row: the API clones the
+   * listing into a NEW one and the category checks plus the publish-risk gate
+   * choose that clone's status. So the shelf does not claim the sold item came back
+   * — it reports that a listing was relisted and re-reads the shelf, where the new
+   * row appears whatever its landing status was.
+   *
+   * The fixture store holds no clone to create, so the affordance is not offered
+   * there rather than simulated as a status flip; `Sell similar`, which the row
+   * always offers, is the app's real local creation path from any listing.
+   */
   const handleRelist = (row: ManagedListingRow) => {
-    if (!setListingStatus(row.listing.id, 'active')) return;
+    void relistListing(row.listing.id)
+      .then(() => {
+        invalidate();
+        show(t('listing.manage.relist.success'), 'success');
+      })
+      .catch((e: unknown) => {
+        if (e instanceof ApiRequestError && e.status === 409) {
+          show(t('listing.manage.relist.notEligible'), 'error');
+          return;
+        }
+        show(t('listing.manage.relist.failed'), 'error');
+      });
+  };
+
+  /**
+   * Take a queued listing out of its schedule. `unschedule` is the only owner
+   * action a scheduled row accepts (backend/api/src/routes/listingLifecycle.ts),
+   * and it lands as a draft — the same landing the native inventory reports, with
+   * the same shared outcome line. The success copy is the platform's sentence for
+   * this command, not a sentence invented here.
+   */
+  const handleUnschedule = (row: ManagedListingRow) => {
+    if (LIVE) {
+      void unscheduleListing(row.listing.id)
+        .then(() => {
+          invalidate();
+          show(t('listing.status.scheduled.outcome'), 'success');
+        })
+        .catch(() => show(t('stateCopy.variants.inventory.errorRecovery'), 'error'));
+      return;
+    }
+    // The fixture contract is the API's contract: scheduled becomes a draft.
+    if (!setListingStatus(row.listing.id, 'draft')) return;
     invalidate();
-    show(`“${row.listing.title}” is live again`, 'success');
+    show(t('listing.status.scheduled.outcome'), 'success');
   };
 
   const retireDraft = (row: ManagedListingRow) => {
@@ -284,8 +351,9 @@ export function useSellerListingsWorkflow() {
     handleBump: LIVE ? undefined : handleBump,
     handleMarkSold,
     handleDeleteDraft,
-    handleRelist: LIVE ? undefined : handleRelist,
+    handleRelist: LIVE ? handleRelist : undefined,
     handleResume,
+    handleUnschedule,
     statsRow,
     setStatsRow,
     editRows,

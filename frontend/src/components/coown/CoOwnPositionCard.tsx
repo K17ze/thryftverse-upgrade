@@ -10,7 +10,7 @@ import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../data/coOwnModels';
 import { formatFullCount } from '../../utils/numberFormat';
 import { formatRatePercent, groupedNumber, percentNumberToRatio } from '../../utils/currency';
-import { readerLocale } from '../../utils/readerLocale';
+import { formatMonthHeading, formatShortMonthHeading } from '../../utils/dateFormat';
 import { formatQuoteAge } from '../../utils/quoteAge';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { POSITION_STATUS_KEYS, type CoOwnAssetMarketStatus } from './marketSessionState';
@@ -176,14 +176,17 @@ export function CoOwnPositionCard({
   // Lockup / holding period — only render a chip when the lockup is still
   // in the future. Past lockups are not shown (no chrome for resolved state).
   const lockupActive = lockupEndDate ? new Date(lockupEndDate).getTime() > Date.now() : false;
+  // One month, two lengths: the compact form fits the status line, the full month
+  // name is what a screen reader should say. Both come from the month authority,
+  // so the card cannot show one month and announce another.
   const lockupLabel = lockupActive
     ? t('money.position.lockedUntil', {
-        date: new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'short', year: 'numeric' }),
+        date: formatShortMonthHeading(lockupEndDate!),
       })
     : null;
   const lockupA11y = lockupActive
     ? t('money.position.lockedUntilA11y', {
-        date: new Date(lockupEndDate!).toLocaleDateString(readerLocale(), { month: 'long', year: 'numeric' }),
+        date: formatMonthHeading(lockupEndDate!),
       })
     : '';
 

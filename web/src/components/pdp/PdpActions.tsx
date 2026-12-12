@@ -20,13 +20,20 @@ import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
+import { useLocale } from '@/lib/i18n';
+import { LISTING_BLOCKED_STATE_KEYS } from '@/lib/commerce/capabilities';
+import { isSellerOfferOptOut } from '../../../../packages/domain/listingCapabilities';
 
 interface PdpActionsProps {
   listing: Listing;
   isOwner: boolean;
   isSold: boolean;
   sellerTrustPending: boolean;
-  effectiveStateCopy: { label: string; subtitle: string } | null;
+  /** A resolved state statement from the shared listing vocabulary. `key` is the
+   *  catalogue entry it came from: the only stable way to tell one state from
+   *  another once the words follow the reader's language. `subtitle` is absent
+   *  where the label already states the whole fact. */
+  effectiveStateCopy: { key: string; label: string; subtitle?: string } | null;
   canMessage: boolean;
   sellerBlocked: boolean;
   activeOffer?: { id: string; amount: number; status: string; expiresAt?: string } | null;
@@ -57,15 +64,16 @@ export function PdpActions({
   showToast,
 }: PdpActionsProps) {
   const router = useRouter();
+  const { t } = useLocale();
   // Sold/unavailable CTAs deep-link the item's real category — never a
   // generic /explore dead end when the taxonomy knows where this lives.
   const similarHref = useSimilarBrowseHref(listing);
-  // Seller offer opt-out (migration 378): `false` is a declared state —
-  // the CTA disappears and a quiet line names the missing affordance so a
-  // buyer who saw offers elsewhere doesn't hunt for one that can't exist.
-  // undefined/null means the wire didn't project it — pre-migration rows
-  // default to offers allowed (platform behaviour before the flag).
-  const offersOpen = listing.openToOffers !== false;
+  // Seller offer opt-out (listings.accepts_offers, migration 378) read through the same predicate the
+  // offer routes enforce with 409 OFFERS_DISABLED: an explicit false is a decision the seller made and
+  // the CTA disappears, with a quiet line naming the missing affordance so a buyer who saw offers
+  // elsewhere doesn't hunt for one that can't exist. A flag the payload never projected is not a
+  // decision — the column defaults to accepting offers.
+  const offersOpen = !isSellerOfferOptOut(listing);
   // The image-side recovery, empty when the listing carries no image.
   const cover = getListingCoverUri(listing.images);
   const visualSearchHref = cover
@@ -144,14 +152,16 @@ export function PdpActions({
       <div className="mt-5 flex flex-col gap-2">
         <Badge
           variant="neutral"
-          icon={effectiveStateCopy.label === 'Blocked' ? 'ban' : undefined}
+          icon={effectiveStateCopy.key === LISTING_BLOCKED_STATE_KEYS.labelKey ? 'ban' : undefined}
           className="self-start"
         >
           {effectiveStateCopy.label}
         </Badge>
-        <p className="text-caption text-text-secondary">{effectiveStateCopy.subtitle}</p>
+        {effectiveStateCopy.subtitle ? (
+          <p className="text-caption text-text-secondary">{effectiveStateCopy.subtitle}</p>
+        ) : null}
         <Button variant="outline" size="lg" fullWidth onClick={() => router.push(similarHref)}>
-          Browse similar items
+          {t('listing.detail.browseSimilar')}
         </Button>
         {canMessage && !sellerBlocked ? (
           <Button
@@ -161,7 +171,7 @@ export function PdpActions({
             onClick={onMessage}
             className="self-center"
           >
-            Message seller
+            {t('listing.detail.messageSeller')}
           </Button>
         ) : null}
       </div>
@@ -225,7 +235,7 @@ export function PdpActions({
           fullWidth={activeOffer != null}
           onClick={onBuyNow}
         >
-          Buy now
+          {t('listing.detail.buyNow')}
         </Button>
 
         {!activeOffer && offersOpen ? (
@@ -236,7 +246,7 @@ export function PdpActions({
             icon="offer"
             onClick={onMakeOffer}
           >
-            Make offer
+            {t('listing.detail.makeOffer')}
           </Button>
         ) : null}
       </div>
@@ -262,7 +272,7 @@ export function PdpActions({
           {inBag ? 'In bag — view' : 'Add to bag'}
         </Button>
         <Button variant="quiet" size="sm" icon="chat" className="min-h-11" onClick={onMessage}>
-          Message seller
+          {t('listing.detail.messageSeller')}
         </Button>
       </div>
     </div>

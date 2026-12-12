@@ -15,7 +15,7 @@ export interface UseDocumentOps {
   updateMetadata: (updates: Partial<CreatorDocument['metadata']>) => void;
   /** No-history metadata write for session state that should persist into
       drafts but must not pollute undo (e.g. playheadMs). */
-  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
+  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']> | ((current: CreatorDocument['metadata']) => Partial<CreatorDocument['metadata']> | null)) => void;
   updateCanvas: (updates: Partial<CreatorDocument['canvas']>) => void;
   /** Change the canvas format and re-authorise the composition to fit the new frame. */
   resizeCanvasAspect: (aspectRatio: number) => void;
@@ -39,9 +39,11 @@ export function useDocumentOps({
   // No-history metadata write — same merge as updateMetadata but skips the
   // undo stack. For session state (playhead position) that must persist
   // into drafts via autosave/saveDraft without polluting undo.
-  const updateMetadataLive = useCallback((updates: Partial<CreatorDocument['metadata']>) => {
+  const updateMetadataLive = useCallback((updates: Partial<CreatorDocument['metadata']> | ((current: CreatorDocument['metadata']) => Partial<CreatorDocument['metadata']> | null)) => {
     setDocumentState((prev) => {
-      const doc = { ...prev, metadata: { ...prev.metadata, ...updates }, updatedAt: new Date().toISOString() };
+      const resolved = typeof updates === 'function' ? updates(prev.metadata) : updates;
+      if (!resolved) return prev;
+      const doc = { ...prev, metadata: { ...prev.metadata, ...resolved }, updatedAt: new Date().toISOString() };
       setIsDirty(true);
       return doc;
     });

@@ -11,6 +11,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerPromotion } from '../../services/promotionsApi';
 import { listingRowActions } from '../../hooks/inventory/types';
+import { isCheckoutHeldListing } from '../../../../packages/domain/listingHold';
 
 interface RowAction {
   key: string;
@@ -86,7 +87,11 @@ export function InventoryRowActionsSheet({
         icon: 'pause-outline',
         onPress: run(onTogglePause) });
     }
-    if (canResume) {
+    // A checkout hold is not this seller's pause to lift. The API refuses to return a listing to
+    // 'active' while a buyer's checkout is open on it (lib/listingCommandService.ts), so the verb is
+    // not offered: a control that can only come back rejected is the dead control §11 forbids. The
+    // hold ends when that checkout completes or expires, and the row's own badge says which.
+    if (canResume && !isCheckoutHeldListing(listing)) {
       list.push({
         key: 'resume',
         label: t('actions.resume'),

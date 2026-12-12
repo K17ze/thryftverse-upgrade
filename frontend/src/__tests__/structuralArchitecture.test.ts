@@ -17,7 +17,10 @@ function readComponent(relPath: string): string {
  *  actually shown instead of a literal frozen in the component source. */
 const EN_CATALOGUE = JSON.parse(
   readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8').replace(/^\uFEFF/, ''),
-) as { coOwn: { money: { dock: Record<string, string> } } };
+) as {
+  coOwn: { money: { dock: Record<string, string> } };
+  listing: { pdpStates: Record<string, string> };
+};
 
 /**
  * Structural architecture checks.
@@ -301,7 +304,12 @@ describe('structural architecture checks', () => {
     });
 
     it('item screen handles unavailable state', () => {
-      expect(itemScreen).toContain('Item not found');
+      // The copy lives in the listing catalog now (pdpStates.*) — assert
+      // the call site AND the catalog row, so the unavailable state can
+      // never quietly lose its words in a refactor.
+      expect(itemScreen).toContain('ItemDetailStateCanvas');
+      expect(itemScreen).toContain("pdpStates.notFoundTitle");
+      expect(EN_CATALOGUE.listing.pdpStates.notFoundTitle).toContain('not found');
     });
   });
 

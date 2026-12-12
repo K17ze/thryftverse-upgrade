@@ -27,7 +27,8 @@ import { useStore } from '../../store/useStore';
 import { AppIcon } from '../common/AppIcon';
 import type { HouseGlyphName } from '../common/HouseGlyphs';
 import { listUserOrders, type CommerceUserOrder } from '../../services/commerceApi';
-import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, needsAction, resolveCapabilities, type OrderAction } from '../orders/orderCapabilities';
+import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, isInTransitStatus, needsAction, resolveCapabilities, type OrderAction } from '../orders/orderCapabilities';
+import { resolveDispatchDeadline } from '../../../../packages/domain/orderCapabilities';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Props ─────────────────────────────────────────────────────────────
@@ -99,12 +100,14 @@ export function ChatTransactionStrip({ listingId }: ChatTransactionStripProps) {
   });
 
   // Ship-by deadline for seller — resolver output already folds in any
-  // accepted dispatch extension (server value preferred over snapshot).
+  // accepted dispatch extension (server value preferred over snapshot). The
+  // days-left rule itself is shared with the orders list and the fulfilment
+  // panel through packages/domain/orderCapabilities, so one order cannot read as
+  // "Ship tomorrow" here and "Dispatch today" there.
   const shipByDate = capabilities.shipByDate;
-  const shipByDaysLeft = shipByDate
-    ? Math.ceil((new Date(shipByDate).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
-    : null;
-  const shipByOverdue = shipByDaysLeft != null && shipByDaysLeft < 0;
+  const deadline = resolveDispatchDeadline({ shipByDate });
+  const shipByDaysLeft = deadline?.daysLeft ?? null;
+  const shipByOverdue = deadline?.isOverdue ?? false;
 
   // ETA for buyer — resolver-formatted window from the fulfilment snapshot.
   const etaWindow = capabilities.etaWindow;
@@ -135,32 +138,33 @@ export function ChatTransactionStrip({ listingId }: ChatTransactionStripProps) {
     return { ...presentation, params: { orderId: order.id } };
   })();
 
-  // Deadline/ETA label
+  // Deadline/ETA label. Every sentence is catalogue copy — these three used to be
+  // English literals duplicating keys the orders list already ships.
   const deadlineLabel = (() => {
     if (terminal) return null;
     if (isSeller && normalised === 'paid' && shipByDate) {
-      if (shipByOverdue) return 'Overdue — dispatch now';
-      if (shipByDaysLeft === 0) return 'Dispatch today';
-      if (shipByDaysLeft === 1) return 'Ship tomorrow';
-      return t('orders.shipBy', { date: new Date(shipByDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
+      const dateLabel = new Date(shipByDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      if (shipByOverdue) return t('orders.list.deadlineOverdue');
+      if (shipByDaysLeft === 0) return t('orders.list.deadlineToday');
+      if (shipByDaysLeft === 1) return t('orders.list.deadlineTomorrow', { date: dateLabel });
+      return t('orders.list.deadlineBy', { date: dateLabel });
     }
-    if (!isSeller && etaWindow && (normalised === 'shipped' || normalised === 'in transit' || normalised === 'out for delivery')) {
+    if (!isSeller && etaWindow && isInTransitStatus(normalised)) {
       return t('orders.eta', { window: etaWindow });
     }
     return null;
   })();
 
-  // Status tone — the resolver's tone grammar: carrier failures read as
-  // warning/danger, not the calm "active" brand tint.
+  // Status tone — the shared tone grammar decides the colour, so this maps a
+  // tone to a token and nothing else. Naming the statuses here again is how the
+  // strip used to disagree with the order surfaces about the same order.
   const toneColor = (() => {
     switch (capabilities.statusTone) {
       case 'danger': return colors.dangerText;
       case 'success': return colors.successText;
       case 'muted': return colors.textMuted;
       case 'pending': return colors.warningText;
-      default: return normalised === 'paid' || normalised === 'shipped' || normalised === 'in transit' || normalised === 'out for delivery'
-        ? colors.brand
-        : colors.textPrimary;
+      default: return colors.brand;
     }
   })();
 

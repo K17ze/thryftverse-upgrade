@@ -12,12 +12,12 @@ import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
-import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useStore } from '../store/useStore';
 import { useIsGuest } from '../store/useStore';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { CachedImage } from '../components/CachedImage';
 import { AppIcon } from '../components/common/AppIcon';
+import { type HouseGlyphName } from '../components/common/HouseGlyphs';
 import { type SemanticIconName } from '../theme/iconTokens';
 import { getStoredCreateMode, type PersistedCreateMode } from '../preferences/createModePreferences';
 import { useTabScroll } from '../context/TabScrollContext';
@@ -47,13 +47,10 @@ const NAV_HEIGHT = ChromeGeometry.tabBar;
 // around the unchanged 40pt visible control.
 const CREATE_HIT_SIZE = HitSlop.target;
 const CREATE_CONTROL_SIZE = 36;
-interface TabSelectionIndicatorProps {
-  color: string;
-  focused: boolean;
-}
-
 interface TabIconProps {
-  name: SemanticIconName | keyof typeof Ionicons.glyphMap;
+  // House-drawn nouns join the semantic and platform unions: the tab bar is
+  // where the house grammar is most visible, so it may name them directly.
+  name: SemanticIconName | keyof typeof Ionicons.glyphMap | HouseGlyphName;
   color: string;
   focused: boolean;
   badgeCount?: number;
@@ -86,32 +83,6 @@ const renderTabLabel = ({ focused, color, children }: TabLabelRendererProps) => 
   <TabLabel focused={focused} color={color} label={children} />
 );
 
-const TabSelectionIndicator = ({ color, focused }: TabSelectionIndicatorProps) => {
-  const reducedMotion = useReducedMotion();
-  const progress = useSharedValue(Number(focused));
-
-  useEffect(() => {
-    const target = Number(focused);
-    if (reducedMotion) {
-      progress.value = target;
-    } else {
-      progress.value = withSpring(target, Motion.spring.indicator);
-    }
-  }, [focused, progress, reducedMotion]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ scale: progress.value }],
-  }));
-
-  return (
-    <Reanimated.View
-      pointerEvents="none"
-      style={[tabStyles.selectionIndicator, { backgroundColor: color }, animatedStyle]}
-    />
-  );
-};
-
 const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
   const { colors } = useAppTheme();
   const displayBadge = badgeCount !== undefined && badgeCount > 0;
@@ -120,11 +91,11 @@ const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
     : undefined;
 
   return (
+    /* No selection bar above the glyph: a bar floating over the active icon
+       reads as a rendering glitch (a detached roofline over the house), and the
+       filled/outline state plus the label weight already carry selection — the
+       grammar the reference apps use. The indicator component is gone with it. */
     <View style={tabStyles.tabIconWrap} accessible={false} importantForAccessibility="no-hide-descendants">
-      <TabSelectionIndicator
-        color={colors[TAB_SELECTION_CHROME.indicatorColorToken]}
-        focused={focused}
-      />
       <View style={tabStyles.tabGlyphWrap}>
         <AppIcon name={name} size={TAB_SELECTION_CHROME.iconSize} color={color} focused={focused} accessible={false} />
         {displayBadge && (
@@ -175,10 +146,6 @@ const ProfileTabIcon = ({ color, focused }: ProfileTabIconProps) => {
         importantForAccessibility="no-hide-descendants"
         style={tabStyles.tabIconWrap}
       >
-        <TabSelectionIndicator
-          color={colors[TAB_SELECTION_CHROME.indicatorColorToken]}
-          focused={focused}
-        />
         <View style={tabStyles.tabGlyphWrap}>
           <AppIcon
             name="profile"
@@ -198,10 +165,6 @@ const ProfileTabIcon = ({ color, focused }: ProfileTabIconProps) => {
       importantForAccessibility="no-hide-descendants"
       style={tabStyles.tabIconWrap}
     >
-      <TabSelectionIndicator
-        color={colors[TAB_SELECTION_CHROME.indicatorColorToken]}
-        focused={focused}
-      />
       <View
         accessible={false}
         importantForAccessibility="no-hide-descendants"
@@ -494,7 +457,7 @@ export default function TabNavigator() {
             freezeOnBlur: true,
             tabBarIcon: ({ color, focused }) => (
               <TabIcon
-                name="inbox"
+                name="message"
                 color={color}
                 focused={focused}
                 badgeCount={inboxBadgeCount > 0 ? inboxBadgeCount : undefined}
@@ -580,13 +543,6 @@ const tabStyles = StyleSheet.create({
     position: 'relative',
     width: TAB_SELECTION_CHROME.glyphWrapSize,
     height: TAB_SELECTION_CHROME.glyphWrapSize },
-  selectionIndicator: {
-    position: 'absolute',
-    left: TAB_SELECTION_CHROME.indicatorMarginHorizontal,
-    top: -TAB_SELECTION_CHROME.indicatorHeight,
-    width: TAB_SELECTION_CHROME.indicatorWidth,
-    height: TAB_SELECTION_CHROME.indicatorHeight,
-    borderRadius: TAB_SELECTION_CHROME.indicatorRadius },
   badge: {
     position: 'absolute',
     top: -3,

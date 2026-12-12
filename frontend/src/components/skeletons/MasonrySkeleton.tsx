@@ -68,7 +68,9 @@ export function MasonrySkeleton({
   for (let i = 0; i < itemCount; i++) {
     const shortestCol = colHeights.indexOf(Math.min(...colHeights));
     columns[shortestCol].push({ height: heights[i % heights.length], index: i });
-    colHeights[shortestCol] += heights[i % heights.length] + gap + 42;
+    // Media + 8pt gap + 14pt title line — the loaded card's real pitch. The
+    // old +42 reserved 28pt of chrome the card never drew.
+    colHeights[shortestCol] += heights[i % heights.length] + gap + 22;
   }
 
   return (
@@ -79,8 +81,12 @@ export function MasonrySkeleton({
             {columnItems.map(({ height, index }) => (
               <View key={index} style={styles.card}>
                 <SkeletonLoader width="100%" height={height} borderRadius={Radius.xl} />
-                <SkeletonLoader width="60%" height={12} borderRadius={Radius.sm} style={{ marginTop: Space.smMd }} />
-                <SkeletonLoader width="40%" height={10} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
+                {/* One title line, at the loaded tile's 14sp/20 line box and
+                    the same 8pt gap under the media. The retired second bar
+                    (10pt, below the 12pt type floor) reserved a price row that
+                    actually rides the media scrim, so every loading card was
+                    ~22pt taller than the card that replaced it. */}
+                <SkeletonLoader width="72%" height={14} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
               </View>
             ))}
           </View>
@@ -102,6 +108,8 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   card: {
-    marginBottom: Space.sm,
+    // No margin: the column's `gap` is the one inter-tile rhythm. A card
+    // margin here plus the gap stacked 16pt between skeleton tiles while the
+    // populated grid separates them by 8.
   },
 });

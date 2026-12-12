@@ -20,15 +20,25 @@ import { join } from 'node:path';
 const SRC = join(__dirname, '..');
 const read = (file: string): string => readFileSync(join(SRC, file), 'utf8');
 
-describe('Browse header exposes the category taxonomy', () => {
-  it('has a labelled All categories row that navigates to CategoryTree', () => {
-    const header = read('components/browse/BrowseHeader.tsx');
-    expect(header, 'BrowseHeader lost its category entry').toContain("title={t('header.allCategories')}");
-    expect(header, 'the category entry must navigate to CategoryTree').toMatch(
+describe('Browse refinement rail exposes the category taxonomy', () => {
+  it('keeps a labelled All categories chip that navigates to CategoryTree', () => {
+    const filterBar = read('components/browse/BrowseFilterBar.tsx');
+    expect(filterBar, 'BrowseFilterBar lost its category entry').toContain(
+      "t('header.allCategories')",
+    );
+    expect(filterBar, 'the category entry must navigate to CategoryTree').toMatch(
       /navigate\('CategoryTree'\)/,
     );
-    // The entry must stay an accessible 44/48dp control, not a bare glyph.
-    expect(header).toContain("accessibilityLabel={t('header.allCategories')}");
+    // The entry must stay an accessible control, not a bare glyph.
+    expect(filterBar).toContain("accessibilityLabel={t('header.allCategories')}");
+  });
+
+  it('does not spend a second full-width heading band on the same destination', () => {
+    const header = read('components/browse/BrowseHeader.tsx');
+    // The 56pt "All categories" disclosure row repeated the screen title; the
+    // capability now lives in the refinement rail (above). Pinning the removal
+    // stops the duplicate heading from returning.
+    expect(header).not.toContain('FlagshipNavigationRow');
   });
 });
 
@@ -50,6 +60,17 @@ describe('CategoryTree drill-down stays bounded and Back-preserving', () => {
     expect(tree, 'leaf selection must not navigate to Browse').not.toMatch(
       /navigation\.navigate\('Browse'/,
     );
+  });
+
+  it('presents branch categories as accessible compact chips that preserve their section route', () => {
+    expect(tree).toContain('renderSectionChips(prefixNode, sections)');
+    expect(tree).toContain('style={styles.sectionChip}');
+    expect(tree).toContain("accessibilityRole=\"button\"");
+    expect(tree).toContain("accessibilityHint={t('category.railNarrowHint'");
+    expect(tree).toContain('openCategoryDetail(category, row.id)');
+    expect(tree).toContain("navigation.push('CategoryDetail'");
+    expect(tree).not.toMatch(/style=\{styles\.sectionChipText\}[\s\S]{0,100}numberOfLines=\{1\}/);
+    expect(tree).toContain('paddingVertical: Space.xs');
   });
 });
 

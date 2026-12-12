@@ -39,6 +39,11 @@ export interface ItemDetailSimilarGridProps {
    *  because it knows which section it actually rendered; the caller owns
    *  navigation and receives the fully-built params. */
   onSeeMore?: (params: RelatedBrowseParams) => void;
+  /** Reports the exact listings this grid rendered so their impressions can be
+   *  confirmed against the serve that produced them. This grid draws a bounded
+   *  set inside the page rather than a virtualized list, so it is the only place
+   *  that knows which items it actually put on screen. */
+  onImpressionsRendered?: (listingIds: readonly string[]) => void;
 }
 
 /**
@@ -55,18 +60,38 @@ export function ItemDetailSimilarGrid({
   onPressItem,
   loading = false,
   onSeeMore,
+  onImpressionsRendered,
 }: ItemDetailSimilarGridProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('listing');
 
-  const similarSection = sections.find((s) => s.key === 'similar_style')
-    ?? sections.find((s) => s.key === 'same_brand');
+  /* Resolved once, and reported once, from the same value. The grid renders a
+     bounded six-item set; whatever it draws is precisely what the serve delivered
+     to this surface, so the impression report is derived here rather than passed
+     in from the screen — the screen does not know which section was chosen or
+     which items fell below the visibility floor. Memoised because it feeds a
+     dependency list: recomputing it on every render would re-report the same
+     impressions whenever the screen re-renders. */
+  const similarSection = React.useMemo(
+    () => sections.find((s) => s.key === 'similar_style')
+      ?? sections.find((s) => s.key === 'same_brand'),
+    [sections],
+  );
+  const similarItems = React.useMemo(
+    () => (similarSection?.items ?? [])
+      .filter((i): i is CatalogListing => !isRecommendationLook(i))
+      .slice(0, 6) as unknown as Listing[],
+    [similarSection],
+  );
+
+  React.useEffect(() => {
+    if (!onImpressionsRendered || similarItems.length === 0) return;
+    onImpressionsRendered(similarItems.map((item) => item.id));
+  }, [onImpressionsRendered, similarItems]);
+
   if (!similarSection || similarSection.items.length < 3) {
     return loading ? <SimilarGridSkeleton colors={colors} /> : null;
   }
-  const similarItems = similarSection.items
-    .filter((i): i is CatalogListing => !isRecommendationLook(i))
-    .slice(0, 6) as unknown as Listing[];
   if (similarItems.length < 3) {
     return loading ? <SimilarGridSkeleton colors={colors} /> : null;
   }

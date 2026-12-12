@@ -68,6 +68,15 @@ import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEp
 import * as storefrontService from '@/lib/api/services/storefront';
 import { PROFILE_AGGREGATE_ROOT } from '@/lib/hooks/profile-queries';
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
+// The order vocabulary is shared with the native app and the API's own
+// classification filter; this file composes from it instead of keeping its own
+// copies of the status spellings.
+import {
+  COMPLETED_STATUSES,
+  IN_TRANSIT_STATUSES,
+  PRE_DISPATCH_ALIASES,
+  isInTransitStatus,
+} from '../../../../packages/domain/orderStatus';
 import {
   MAX_FEATURED,
   featuredIdsFor,
@@ -401,7 +410,11 @@ function mapOrderToFulfilmentJob(o: {
 }): FulfilmentJob {
   const status = o.status.toLowerCase();
   const stage: FulfilmentJob['stage'] =
-    status === 'delivered' ? 'delivered' : o.shippedAt || status === 'shipped' || status === 'in transit' ? 'posted' : 'to-post';
+    status === 'delivered'
+      ? 'delivered'
+      : o.shippedAt || isInTransitStatus(status)
+        ? 'posted'
+        : 'to-post';
   return {
     id: o.id,
     listingId: o.listingId,
@@ -729,11 +742,15 @@ export function useAdjustListingPrice() {
   });
 }
 
-/** Statuses whose proceeds are still inside the clearance window. */
+/** Statuses whose proceeds are still inside the clearance window: paid for,
+ *  not yet delivered. Composed from the shared vocabulary so a status added on
+ *  the server cannot quietly fall out of the earnings projection. */
 const CLEARING_STATUSES = new Set([
-  'paid', 'processing', 'preparing', 'shipped', 'in transit', 'out for delivery',
+  'paid',
+  ...PRE_DISPATCH_ALIASES,
+  ...IN_TRANSIT_STATUSES,
 ]);
-const SETTLED_STATUSES = new Set(['delivered', 'completed']);
+const SETTLED_STATUSES = new Set([...COMPLETED_STATUSES]);
 
 /**
  * A clearance row on the earnings page. `releaseAt` and `soldAt` widen to

@@ -5,7 +5,7 @@ import { useAppTranslation } from "../../i18n/useAppTranslation";
 import {
   ChatActionSheet,
   type ChatAction } from "./ChatActionSheet";
-import { AttachmentReviewSheet } from "./AttachmentReviewSheet";
+import { DocumentReviewSheet } from "./DocumentReviewSheet";
 import { ChatAgentPicker } from "./ChatAgentPicker";
 import { MessageContextMenu } from "./MessageContextMenu";
 import { ForwardSheet } from "./ForwardSheet";
@@ -32,7 +32,7 @@ export interface ChatSheetsProps {
   // ── Attachment picker ──
   attachmentPickerVisible: boolean;
   onCloseAttachmentPicker: () => void;
-  onAttachmentSelect: (action: "gallery" | "camera") => void;
+  onAttachmentSelect: (action: "gallery" | "camera" | "document") => void;
   /** Linked listing context — enables the "Make an offer" rail action. */
   hasLinkedListing?: boolean;
   isSeller?: boolean;
@@ -40,10 +40,13 @@ export interface ChatSheetsProps {
   /** Sends the conversation's linked listing as a product-share card. */
   onShareListing?: () => void;
 
-  // ── Pending attachment review ──
-  pendingAttachment: { uri: string; mediaType: "image" | "video" } | null;
-  onClosePendingAttachment: () => void;
-  onSendPendingAttachment: (caption: string) => void;
+  // ── Pending document review ──
+  // A photo or video stages as a real thumbnail in the composer and is removed
+  // from there. A file has no thumbnail to stage, so it keeps its own review
+  // surface: the name, the kind of file, and a caption before it is sent.
+  pendingDocument: { uri: string; name: string; mimeType?: string } | null;
+  onClosePendingDocument: () => void;
+  onSendPendingDocument: (caption: string) => void;
 
   // ── AI agent picker ──
   chatAgentPickerVisible: boolean;
@@ -96,9 +99,9 @@ export function ChatSheets({
   isSeller = false,
   onMakeOffer,
   onShareListing,
-  pendingAttachment,
-  onClosePendingAttachment,
-  onSendPendingAttachment,
+  pendingDocument,
+  onClosePendingDocument,
+  onSendPendingDocument,
   chatAgentPickerVisible,
   onCloseAgentPicker,
   onOpenAgentPicker,
@@ -199,17 +202,16 @@ export function ChatSheets({
       <ChatActionSheet
         visible={attachmentPickerVisible && !composerSending}
         onClose={onCloseAttachmentPicker}
-        // No document-send path exists anywhere yet (GroupChatScreen's
-        // handler is a stub that discards the file) — hide the File row
-        // rather than offer a picker that silently drops the document.
+        // A file is a real capability here: the composer stages it, this sheet reviews it, and
+        // `handleSendPendingDocument` sends it. It was hidden while the only surface that could
+        // review one was a retired screen, which left the picker with no way in.
         // Listing-share sends the linked listing as a product card via
-        // `metadata.listingShare`; documents still have no send path.
-        hideDocument
+        // `metadata.listingShare`.
         hideShareListing={!onShareListing}
         hasLinkedListing={hasLinkedListing}
         isSeller={isSeller}
         onSelect={(action: ChatAction) => {
-          if (action === "gallery" || action === "camera") {
+          if (action === "gallery" || action === "camera" || action === "document") {
             onAttachmentSelect(action);
           } else if (action === "agent") {
             onOpenAgentPicker();
@@ -221,13 +223,13 @@ export function ChatSheets({
         }}
       />
 
-      {pendingAttachment && !composerSending && (
-        <AttachmentReviewSheet
-          visible={!!pendingAttachment}
-          uri={pendingAttachment.uri}
-          mediaType={pendingAttachment.mediaType}
-          onClose={onClosePendingAttachment}
-          onSend={onSendPendingAttachment}
+      {pendingDocument && !composerSending && (
+        <DocumentReviewSheet
+          visible
+          fileName={pendingDocument.name}
+          mimeType={pendingDocument.mimeType}
+          onClose={onClosePendingDocument}
+          onSend={onSendPendingDocument}
         />
       )}
 

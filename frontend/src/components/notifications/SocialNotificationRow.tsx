@@ -8,13 +8,12 @@ import type { HouseGlyphName } from '../common/HouseGlyphs';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
-  NotificationThumbnail,
   type NotificationInlineAction } from './NotificationRowBase';
+import { removeRepeatedHeadline } from './notificationCopy';
 import { Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { Ionicons } from '@expo/vector-icons';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
-import { IconSize } from '../../theme/iconTokens';
 
 /**
  * The glyph that stands in for an actor with no avatar image, and for an
@@ -53,9 +52,14 @@ export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventT
 // review_received, review_response_received, chat_message, new_follower,
 // follow_received, live_started, new_listing_from_followed_seller.
 // The ACTOR AVATAR always leads — the per-type glyph only fills in when
-// there is no avatar image (or no object image) to show, and it fills in on the
-// row family's own 40px disc, so both states of the leading slot share one geometry.
-// Layout: actor avatar (unread is the dot NotificationRowBase draws) → "X liked your item" → object thumbnail
+// there is no avatar image to show, and it fills in on the row family's own
+// 40px disc, so both states of the leading slot share one geometry. The
+// object is named in the copy ("messaged you about Vintage coat"), so the
+// row carries one leading visual and at most one trailing verb — the second
+// thumbnail the family used to trail was media the copy already stated, and
+// it occupied the slot the action verb now owns (2026-12-07 pass).
+// Layout: actor avatar (unread is the dot NotificationRowBase draws) →
+// "X liked your item" → time, with the quiet verb trailing when required.
 // ---------------------------------------------------------------------------
 
 export interface SocialNotificationRowProps {
@@ -94,7 +98,6 @@ export function SocialNotificationRow({
 
   const actor = event.actorRef;
   const objectLabel = event.objectRef?.label;
-  const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
 
   // Build the description text from structured data, not regex.
   const primaryActor = aggregatedActors?.[0] ?? actor?.displayName ?? t('rows.social.someone');
@@ -109,7 +112,24 @@ export function SocialNotificationRow({
     [event, actorName, objectLabel, t]
   );
 
-  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${description}, ${time}${onActorPress ? `. ${t('a11y.tapToOpen')}` : ''}`;
+  const backendTitle = event.title?.trim();
+  const backendBody = event.body?.trim();
+  const repeatedBodyLead = backendBody && backendTitle
+    ? removeRepeatedHeadline(backendBody, backendTitle)
+    : null;
+  const bodyDetail = repeatedBodyLead ?? (
+    backendBody && backendBody !== backendTitle ? backendBody : description
+  );
+  const titleText = backendTitle && backendTitle !== bodyDetail && backendTitle !== description
+    ? backendTitle
+    : undefined;
+  const bodyNamesActor = !actor?.displayName || bodyDetail.toLocaleLowerCase().includes(actor.displayName.toLocaleLowerCase());
+  const detailText = bodyDetail === titleText
+    ? description
+    : backendBody && bodyDetail !== description && !bodyNamesActor
+      ? `${description} · ${bodyDetail}`
+      : bodyDetail;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${titleText ? `${titleText}. ` : ''}${detailText}, ${time}${onActorPress ? `. ${t('a11y.tapToOpen')}` : ''}`;
 
   // Leading: actor avatar (unread state shown via dot in the base).
   // The avatar is its own press target — tapping it opens the actor's
@@ -137,17 +157,6 @@ export function SocialNotificationRow({
       accentColor={resolveStatusAccent(colors, 'textSecondary')}
     />
   );
-  // Trailing: object thumbnail (smaller, secondary). No image → no tile:
-  // glyph placeholders duplicated the leading visual and read as noise
-  // (2026-11-04 notification-surface pass, DEP-025).
-  const trailing = event.objectRef ? (
-    <NotificationThumbnail
-      uri={objectImage}
-      size={IconSize.xxl}
-      colors={colors}
-    />
-  ) : undefined;
-
   return (
     <NotificationRowBase
       event={event}
@@ -164,15 +173,14 @@ export function SocialNotificationRow({
         label: t('a11y.viewProfile', { name: actor?.displayName ?? primaryActor }),
         onPress: onActorPress,
       } : undefined}
-      trailing={trailing}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
-        {event.title || actorName}
-      </Text>
-      <Text style={styles.body} numberOfLines={2}>
-        {description}
-      </Text>
+      {titleText ? (
+        <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+          {titleText}
+        </Text>
+      ) : null}
+      <Text style={styles.body} numberOfLines={2}>{detailText}</Text>
     </NotificationRowBase>
   );
 }

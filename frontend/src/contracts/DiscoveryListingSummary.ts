@@ -113,7 +113,13 @@ export interface DiscoveryListingSummary {
   promotionId?: string | null;
   /** Whether the listing is sold. */
   isSold?: boolean;
-  /** Listing lifecycle status. */
+  /**
+   * Listing lifecycle status. Same vocabulary as every other listing surface, including
+   * 'risk_pending' (a hold the API does serve to an authorised viewer) and 'scheduled' (a listing
+   * queued to go live) — both were missing here, and this field is assigned by a cast, so a claim
+   * the type could not name was simply stored as one it could not mean. Meaning belongs to
+   * packages/domain/listingStatus.js.
+   */
   status?:
     | 'draft'
     | 'active'
@@ -122,6 +128,8 @@ export interface DiscoveryListingSummary {
     | 'sold'
     | 'deleted'
     | 'removed'
+    | 'scheduled'
+    | 'risk_pending'
     | 'unknown';
   /** Seller id. */
   sellerId: string;

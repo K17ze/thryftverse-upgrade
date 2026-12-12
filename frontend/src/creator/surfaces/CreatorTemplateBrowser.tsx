@@ -8,7 +8,7 @@ import {
   TextInput } from 'react-native';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import { Space, Radius, Typography, Control, Stroke, HitSlop } from '../../theme/designTokens';
+import { FeedLayout, Space, Radius, Typography, Control, Stroke, HitSlop } from '../../theme/designTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -105,6 +105,12 @@ export interface CreatorTemplateBrowserProps {
  * - Real canvas previews, not flat placeholder cards
  * - Smooth haptic feedback on category change
  */
+/** Template cards are shown two across so each preview is large enough to judge the
+ *  composition it represents — the point of a template browser is seeing the layout,
+ *  which a denser grid would defeat. Named because that is a deliberate choice about
+ *  this surface, not an inherited default. */
+const TEMPLATE_GRID_COLUMNS = 2;
+
 export function CreatorTemplateBrowser({
   visible,
   documentType,
@@ -215,14 +221,15 @@ export function CreatorTemplateBrowser({
   );
 
   // The 2-column grid sits inside listContent's Space.md gutters with a
-  // Space.md column gap; each card carries Space.xs padding on both sides.
-  // Deriving the preview width from the measured sheet width lets the
-  // canvas fill its cell on every device instead of floating at a fixed
-  // 140pt inside a ~300pt cell.
-  const gridPreviewWidth = Math.max(
-    96,
-    Math.floor((screenWidth - Space.md * 2 - Space.md - Space.xs * 4) / 2),
-  );
+  /* Preview width derived from the published card geometry for this sheet: two cards
+     across, published edge margins and gutter, minus each card's own Space.xs padding.
+     The previous expression hand-combined three spacing values (`Space.md * 2`, `Space.md`
+     and `Space.xs * 4`) so the numbers could not be checked against anything; the intent
+     they encoded is preserved here in terms the grid owner actually publishes. Deriving
+     from the measured sheet width rather than a fixed 140pt keeps the canvas filling its
+     cell on every device. */
+  const cardWidth = FeedLayout.tileWidth(screenWidth, TEMPLATE_GRID_COLUMNS);
+  const gridPreviewWidth = Math.max(96, cardWidth - Space.xs * 2);
 
   const handleApply = useCallback(
     (template: CreatorTemplate) => {
@@ -262,7 +269,7 @@ export function CreatorTemplateBrowser({
     ({ item }: { item: CreatorTemplate }) => {
       const previewDoc = previewDocs.get(item.id);
       if (!previewDoc) return null;
-      const previewWidth = screenWidth * 0.42;
+      const previewWidth = cardWidth * 0.84;
       const previewHeight = Math.floor(previewWidth / previewDoc.canvas.aspectRatio);
 
       return (
@@ -394,7 +401,7 @@ export function CreatorTemplateBrowser({
         data={standardTemplates}
         keyExtractor={(item) => item.id}
         renderItem={renderStandardItem}
-        numColumns={2}
+        numColumns={TEMPLATE_GRID_COLUMNS}
         contentContainerStyle={styles.listContent}
         columnWrapperStyle={styles.columnWrapper}
         ListHeaderComponent={

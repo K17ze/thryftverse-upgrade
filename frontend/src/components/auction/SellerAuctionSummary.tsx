@@ -4,6 +4,7 @@ import {
   StyleSheet,
   Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
 import { SupportedCurrencyCode } from '../../constants/currencies';
 import { toIze, formatAuctionIze, type FxRates } from '../../utils/currency';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -65,7 +66,7 @@ export function SellerAuctionSummary({
       {hasBidContext && (
         <View style={styles.summaryContext}>
           <Text style={styles.summaryContextText}>
-            {stats.totalBids} {stats.totalBids === 1 ? 'bid' : 'bids'} · Highest {highestBidIze}
+            {resolveAuctionBidCountText(stats.totalBids)} · Highest {highestBidIze}
             {highestBidLocal ? ` · ${highestBidLocal}` : ''}
           </Text>
         </View>

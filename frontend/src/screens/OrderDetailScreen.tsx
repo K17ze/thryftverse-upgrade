@@ -54,6 +54,10 @@ import { parseApiError } from '../lib/apiClient';
 import { useToast } from '../context/ToastContext';
 import { OrderDetailSkeleton } from '../components/orders/OrderDetailSkeleton';
 import { OrderDetailStatusHeader } from '../components/orders/OrderDetailStatusHeader';
+// The order-status vocabulary belongs to packages/domain/orderStatus, shared with
+// the web client and the API's own classification filter. This screen asks that
+// owner whether a shipment is in flight; it does not keep its own list of words.
+import { isInTransitStatus } from '../../../packages/domain/orderStatus';
 import { DispatchExtensionBanner } from '../components/orders/DispatchExtensionBanner';
 import { OrderTrackingSection } from '../components/orders/OrderTrackingSection';
 import { OrderDetailSheets } from '../components/orders/OrderDetailSheets';
@@ -132,6 +136,7 @@ export default function OrderDetailScreen() {
   const {
     timelineEntries, shipmentLastUpdated, latestEventSummary, snapshot,
     etaWindow, estimatedDeliveryDate, estimatedDeliveryLabel, isStaleTracking,
+    shipmentLive,
     contextualIssues, packageSummary, showShipmentDetails } = useOrderDetailTracking({
     backendOrder, parcelEvents, hasReview, orderReview, normalisedStatus, isBuyer, openTicket });
 
@@ -322,7 +327,13 @@ export default function OrderDetailScreen() {
 
         {/* 4c. Escrow status indicator — shows when funds are held. What the banner
             says comes from the order read's moneyProjection, not from the phone clock. */}
-        {!isCompleted && isBuyer && (normalisedStatus === 'paid' || normalisedStatus === 'shipped' || normalisedStatus === 'in transit' || normalisedStatus === 'out for delivery') ? (
+        {/* 4c. Escrow status indicator — shows when funds are held. What the banner
+            says comes from the order read's moneyProjection, not from the phone clock;
+            the banner hides itself when that row supports no claim. This gate is the
+            screen's own intent (a buyer, an unsettled trade, money captured and not
+            yet settled), stated through the shared vocabulary rather than a list of
+            status spellings this screen invented. */}
+        {!isCompleted && isBuyer && (normalisedStatus === 'paid' || isInTransitStatus(normalisedStatus)) ? (
           <EscrowBanner order={backendOrder} />
         ) : null}
 
@@ -371,8 +382,18 @@ export default function OrderDetailScreen() {
             hasReview={hasReview}
             onLeaveReview={() => { haptics.tap(); openReviewPrompt(); }}
             onBuyAgain={() => {
-              // Pure navigation — silent per the haptic grammar.
-              if (counterparty) {
+              // "Buy again" means the item, not the seller — when the
+              // listing still exists, relaunch its product page; the
+              // seller profile is only the fallback for a delisted item
+              // (the PDP's own unavailable canvas is the honest place to
+              // say so). Pure navigation — silent per the haptic grammar.
+              if (listingExists && listingId) {
+                openProductDetail(navigation, {
+                  referenceKind: 'listing',
+                  canonicalId: listingId,
+                  sourceSurface: 'OrderDetailBuyAgain',
+                });
+              } else if (counterparty) {
                 openProfile(navigation, counterparty.id, currentUser?.id);
               } else if (backendOrder?.sellerId) {
                 openProfile(navigation, backendOrder.sellerId, currentUser?.id);
@@ -400,7 +421,7 @@ export default function OrderDetailScreen() {
             } : undefined}
             isBuyer={isBuyer}
             etaWindow={etaWindow}
-            normalisedStatus={normalisedStatus}
+            shipmentLive={shipmentLive}
             estimatedDeliveryDate={estimatedDeliveryDate}
             estimatedDeliveryLabel={estimatedDeliveryLabel}
             serviceName={snapshot?.serviceName ?? null}

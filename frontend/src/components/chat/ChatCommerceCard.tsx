@@ -20,10 +20,9 @@ export type ChatFormatPrice = (
   options?: { displayMode?: CurrencyDisplayMode },
 ) => string;
 
-export type ChatCommerceCardNavigation = NativeStackNavigationProp<
-  RootStackParamList,
-  "Chat"
->;
+/** Item, order and review surfaces — reachable from any conversation surface. */
+export type ChatCommerceCardNavigation =
+  NativeStackNavigationProp<RootStackParamList>;
 
 /**
  * True when the message renders as an in-thread commerce/system card row

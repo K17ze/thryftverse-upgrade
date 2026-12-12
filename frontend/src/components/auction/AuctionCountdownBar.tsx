@@ -9,14 +9,18 @@ import {
 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { formatCountdownSentence, type AuctionExtensionState } from '../../utils/auctionDetailLogic';
+import {
+  formatCountdownSentence,
+  announcedCountdownMs,
+  splitSentenceAtTime,
+  type AuctionExtensionState,
+} from '../../utils/auctionDetailLogic';
+import { resolveAuctionUrgencyBand } from '../../../../packages/domain/auctionStatus';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   isLive: boolean;
   liveMsToEnd: number;
-  isUpcoming: boolean;
-  liveMsToStart: number;
   /** Anti-sniping state — 'may_extend' while a bid inside the trigger
    *  window would push the close, 'extended' once a committed bid
    *  already has. Renders a quiet suffix on the live countdown; no
@@ -34,43 +38,32 @@ const TIME_FIGURE: TabularTextStyle = {
 };
 
 /**
- * Screen readers must not hear a countdown every second. The visible clock is
- * server-authoritative and ticks per second; the announced value is quantised
- * to minute boundaries and 5-second buckets in the closing minute, rounding
- * DOWN only — announcing 1m 00s at 11s left overstates a binding bid window.
- * DOCUMENTED timer a11y guidance (role=timer / aria-live=polite).
+ * Prominent live-close countdown bar — sits below the media stage. One
+ * tabular clock is the dominant object; the verb ("Ends in") and any
+ * extension note are subordinate copy. Urgency is carried by glyph shape AND
+ * the danger wash — never by colour alone. No separate urgency dot: competing
+ * announces were the defect.
+ *
+ * This bar owns the LIVE close only. The scheduled open is the detail
+ * screen's own hero treatment (ScheduledStartCountdown in
+ * auctiondetail/AuctionDetailStatusBanners) at that surface's figure scale —
+ * the bar's former upcoming branch was unreachable from its only consumer and
+ * was removed rather than left to drift out of sync with it.
  */
-function announcedMs(ms: number): number {
-  if (ms <= 0) return 0;
-  if (ms < 60_000) return Math.max(1_000, Math.floor(ms / 5_000) * 5_000);
-  return Math.floor(ms / 60_000) * 60_000;
-}
-
-/** Split a translated "Ends in 12m 08s" around its time token so the digits
- *  alone carry visual weight. Falls back to the whole string when a locale
- *  places the token differently — never drops copy. */
-function splitAtTime(sentence: string, time: string): { lead: string; tail: string } {
-  const index = sentence.indexOf(time);
-  if (index < 0) return { lead: sentence, tail: '' };
-  return { lead: sentence.slice(0, index), tail: sentence.slice(index + time.length) };
-}
-
-/**
- * Prominent countdown bar — sits below the media stage. One tabular clock is
- * the dominant object; the verb ("Ends in"/"Starts in") and any extension note
- * are subordinate copy. Urgency is carried by glyph shape AND the danger wash
- * — never by colour alone. No separate urgency dot: competing announces were
- * the defect.
- */
-export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToStart, extensionState = 'none' }: Props) {
+export function AuctionCountdownBar({ isLive, liveMsToEnd, extensionState = 'none' }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
 
   if (isLive && liveMsToEnd > 0) {
-    const isClosing = liveMsToEnd < 60 * 60 * 1000;
+    /* Which band this close falls in is the shared authority's answer — the same reading the rails
+     * beside this screen use. The bar treats both closing bands identically, because that is its
+     * design (danger wash plus an alert glyph, never colour alone); what it must not do is call a
+     * lot ordinary that a rail a scroll away is calling closing, which is what two hand-written
+     * thresholds did. */
+    const isClosing = resolveAuctionUrgencyBand(liveMsToEnd) !== 'none';
     const time = formatCountdownSentence(liveMsToEnd);
     const sentence = t('auction.dock.countdown.endsIn', { text: time });
-    const { lead, tail } = splitAtTime(sentence, time);
+    const { lead, tail } = splitSentenceAtTime(sentence, time);
     const extensionLabel =
       extensionState === 'extended'
         ? t('auction.extended')
@@ -90,11 +83,11 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
         accessibilityLabel={
           extensionLabel
             ? t('auction.timeRemainingExtendedA11y', {
-              remaining: formatCountdownSentence(announcedMs(liveMsToEnd)),
+              remaining: formatCountdownSentence(announcedCountdownMs(liveMsToEnd)),
               state: extensionLabel,
             })
             : t('auction.timeRemainingA11y', {
-              remaining: formatCountdownSentence(announcedMs(liveMsToEnd)),
+              remaining: formatCountdownSentence(announcedCountdownMs(liveMsToEnd)),
             })
         }
       >
@@ -116,35 +109,6 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
               {extensionLabel}
             </Text>
           )}
-        </View>
-      </View>
-    );
-  }
-
-  if (isUpcoming && liveMsToStart > 0) {
-    // A scheduled open is a different state from a live close: calendar glyph
-    // and "Starts in" copy, not just a different wash.
-    const startsSoon = liveMsToStart < 60 * 60 * 1000;
-    const time = formatCountdownSentence(liveMsToStart);
-    const sentence = t('auction.dock.countdown.startsIn', { text: time });
-    const { lead, tail } = splitAtTime(sentence, time);
-    return (
-      <View
-        style={[
-          styles.countdownBar,
-          { backgroundColor: startsSoon ? colors.warningSubtle : colors.surface, borderBottomColor: colors.border },
-        ]}
-        accessibilityRole="timer"
-        accessibilityLiveRegion="polite"
-        accessibilityLabel={t('auction.startsInA11y', { remaining: formatCountdownSentence(announcedMs(liveMsToStart)) })}
-      >
-        <AppIcon name="calendar-outline" size={IconSize.sm} color={startsSoon ? 'warningText' : 'brand'} decorative />
-        <View style={styles.copy}>
-          <Text style={styles.line}>
-            <Text style={[styles.lead, { color: colors.textSecondary }]}>{lead}</Text>
-            <Text style={[styles.time, TIME_FIGURE, { color: colors.textPrimary }]}>{time}</Text>
-            {tail ? <Text style={[styles.lead, { color: colors.textSecondary }]}>{tail}</Text> : null}
-          </Text>
         </View>
       </View>
     );

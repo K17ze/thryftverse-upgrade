@@ -168,7 +168,7 @@ function assertCoOwnAssetRead(value, label = 'Co-Own asset') {
     const snapshot = record(asset.marketSnapshot, `${label} marketSnapshot`);
     requiredText(snapshot, 'asOf', `${label} marketSnapshot`);
     requiredText(snapshot, 'sourceAsOf', `${label} marketSnapshot`);
-    if (!['live', 'stale', 'closed'].includes(snapshot.connectionStatus)) throw new TypeError(`Invalid ${label} marketSnapshot connectionStatus`);
+    if (!['live', 'stale', 'closed', 'degraded'].includes(snapshot.connectionStatus)) throw new TypeError(`Invalid ${label} marketSnapshot connectionStatus`);
     for (const key of ['lastExecutionPriceGbp', 'volume24hGbp', 'marketMovePct24h', 'bestBidGbp', 'bestAskGbp']) optionalNumber(snapshot, key, `${label} marketSnapshot`);
   }
   if (asset.feeSchedule !== undefined && asset.feeSchedule !== null) {
@@ -288,6 +288,17 @@ function parseCoOwnSyndicateExecutionsResponse(value) {
   return response;
 }
 
+function parseCoOwnCancelResponse(value, orderId) {
+  const response = record(value, 'Co-Own cancel response');
+  const order = record(response.order, 'Co-Own cancelled order');
+  if (response.ok !== true || !Number.isSafeInteger(orderId) || orderId < 1 ||
+    order.id !== orderId || order.status !== 'cancelled' || order.remainingUnits !== 0 ||
+    !Number.isSafeInteger(order.filledUnits) || order.filledUnits < 0) {
+    throw new TypeError('Invalid Co-Own cancellation receipt');
+  }
+  return response;
+}
+
 exports.COOWN_ORDER_PRICE_SCALE = COOWN_ORDER_PRICE_SCALE;
 exports.COOWN_DEFAULT_TIME_IN_FORCE = COOWN_DEFAULT_TIME_IN_FORCE;
 exports.parseCoOwnIssuanceResponse = parseCoOwnIssuanceResponse;
@@ -297,6 +308,7 @@ exports.limitCoOwnOrderPricePrecision = limitCoOwnOrderPricePrecision;
 exports.parseCoOwnAssetRead = parseCoOwnAssetRead;
 exports.parseCoOwnAssetPageResponse = parseCoOwnAssetPageResponse;
 exports.parseCoOwnAssetDetailResponse = parseCoOwnAssetDetailResponse;
+exports.parseCoOwnCancelResponse = parseCoOwnCancelResponse;
 exports.parseCoOwnSyndicateResponse = parseCoOwnSyndicateResponse;
 exports.parseCoOwnSyndicatePageResponse = parseCoOwnSyndicatePageResponse;
 exports.parseCoOwnSyndicateExecutionsResponse = parseCoOwnSyndicateExecutionsResponse;

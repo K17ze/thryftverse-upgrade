@@ -209,7 +209,7 @@ export function AuctionDetailDock({
             }}
             secondaryAction={auction.listingId
               ? {
-                  label: t('auction.dock.actions.relist'),
+                  label: t('auction.presentation.action.relist'),
                   onPress: () => {
                     haptics.tap();
                     navigation.navigate('CreateAuction', { listingId: auction.listingId! });
@@ -232,7 +232,7 @@ export function AuctionDetailDock({
             valueLabel={t('auction.dock.value.highestBid')}
             primaryAction={auction.listingId
               ? {
-                  label: t('auction.dock.actions.relist'),
+                  label: t('auction.presentation.action.relist'),
                   onPress: () => {
                     haptics.tap();
                     navigation.navigate('CreateAuction', { listingId: auction.listingId! });
@@ -281,7 +281,7 @@ export function AuctionDetailDock({
               ? t('auction.dock.actions.payWithin', { deadline: paymentDeadlineCountdown.text })
               : undefined}
             primaryAction={{
-              label: isPayLoading ? t('auction.dock.actions.processing') : t('auction.dock.actions.payNow'),
+              label: isPayLoading ? t('auction.dock.actions.processing') : t('auction.presentation.action.payNow'),
               onPress: () => { haptics.press(); void handlePayNow(); },
               loading: isPayLoading,
               disabled: isPayLoading || isOffline,
@@ -352,17 +352,17 @@ export function AuctionDetailDock({
             valueEquivalent={terminalEquivalentText ?? undefined}
             valueLabel={t('auction.dock.value.secondChance')}
             subtitle={paymentDeadlineCountdown && !paymentDeadlineCountdown.isExpired
-              ? `${paymentDeadlineCountdown.text} to decide`
+              ? t('auction.presentation.msg.secondChanceAcceptBy', { deadline: paymentDeadlineCountdown.text })
               : undefined}
             primaryAction={{
-              label: isAcceptSecondChanceLoading ? t('auction.dock.actions.accepting') : t('auction.dock.actions.acceptSecondChance'),
+              label: isAcceptSecondChanceLoading ? t('auction.dock.actions.accepting') : t('auction.presentation.action.acceptSecondChance'),
               onPress: () => { haptics.press(); void handleAcceptSecondChance(); },
               loading: isAcceptSecondChanceLoading,
               disabled: isAcceptSecondChanceLoading,
               accessibilityLabel: t('auction.dock.a11y.acceptSecondChance'),
             }}
             secondaryAction={{
-              label: isDeclineSecondChanceLoading ? 'Declining…' : 'Decline',
+              label: isDeclineSecondChanceLoading ? t('auction.dock.actions.processing') : t('auction.presentation.action.decline'),
               onPress: () => { haptics.tap(); void handleDeclineSecondChance(); },
               loading: isDeclineSecondChanceLoading,
               disabled: isDeclineSecondChanceLoading,
@@ -431,9 +431,9 @@ export function AuctionDetailDock({
     // the value cluster and push the CTA off the dock row.
     const dockLockup = isLive && minimumNextBidLockup
       ? minimumNextBidLockup
-      : { izeText: priceText, localText: priceEquivalentText };
-    const dockValue = dockLockup.izeText;
-    const dockValueEquivalent = dockLockup.localText;
+      : { primaryText: priceText, equivalentText: priceEquivalentText };
+    const dockValue = dockLockup.primaryText;
+    const dockValueEquivalent = dockLockup.equivalentText;
     const dockValueLabel = isLive && auction.minimumNextBidGbp > 0
       ? t('auction.dock.value.minNextBid')
       : priceLabel;
@@ -447,11 +447,13 @@ export function AuctionDetailDock({
         ? t('auction.dock.countdown.startsIn', { text: formatCountdownSentence(liveMsToStart) })
         : undefined;
     const primaryType = stateAction.primary.type;
-    // For upcoming state, use "Notify me" as the primary label to
-    // make the notification intent explicit (P4-10 spec).
-    const primaryLabel = isUpcoming && primaryType === 'watchAuction'
-      ? (auction.isWatched ? t('auction.dock.actions.watching') : t('auction.dock.actions.notifyMe'))
-      : stateAction.primary.label;
+    /* This override asked the dock's own vocabulary for a "Notify me"/"Watching" primary button on a
+     * scheduled lot. The model already words those two labels — `presentation.state.watching` and
+     * `presentation.action.notifyMe` — and it puts them in the secondary slot, because on a scheduled
+     * lot the primary action is the pre-bid. No branch of the table emits a `watchAuction` primary
+     * type, so this line could only ever re-label a control the model had already worded, from a
+     * second home holding the same words. Removed rather than repointed. */
+    const primaryLabel = stateAction.primary.label;
     return (
       <CommerceDetailStateDock
         value={dockValue}
@@ -530,7 +532,7 @@ export function AuctionDetailDock({
                 // "Place bid", "Bid again", "Increase bid", "Buy
                 // now". Price stays above buttons or inside the
                 // transaction surface, not in the button label.
-                label: isBuyNowLoading ? t('auction.dock.actions.processing') : t('auction.dock.actions.buyNow'),
+                label: isBuyNowLoading ? t('auction.dock.actions.processing') : t('auction.presentation.action.buyNow'),
                 onPress: () => { haptics.press(); openBuyNowSheet(); },
                 disabled: isBuyNowLoading || isOffline,
                 loading: isBuyNowLoading,

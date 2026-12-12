@@ -1281,3 +1281,60 @@ describe('PASS 4.1: Bid activity privacy', () => {
     expect(row.bidderLabel).toBe('You');
   });
 });
+
+/* The list this function used to be written from named three closed states. Every other closed
+ * state fell through and kept a bid control the server would refuse - most visibly a lot whose
+ * buyer never paid, which is exactly the lot a seller most needs to read accurately. */
+describe('a bid is offered only where a bid can be accepted', () => {
+  it.each(['awaiting_payment', 'payment_expired', 'reserve_not_met', 'second_chance_offered'] as const)(
+    'a %s lot is over and offers no bid', (lifecycle) => {
+      expect(areBidControlsRemoved(lifecycle as AuctionEffectiveState)).toBe(true);
+    },
+  );
+
+  /* Fail-closed: a lifecycle the app cannot resolve is not a licence to offer a bid. */
+  it('an unresolvable lifecycle offers no bid', () => {
+    expect(areBidControlsRemoved('unknown' as AuctionEffectiveState)).toBe(true);
+    expect(areBidControlsRemoved('nonsense' as AuctionEffectiveState)).toBe(true);
+  });
+
+  it('only a running lot and one that has not opened accept a bid', () => {
+    expect(areBidControlsRemoved('live')).toBe(false);
+    expect(areBidControlsRemoved('upcoming')).toBe(false);
+  });
+});
+
+/* The branch that names a closed lot to a viewer who was only watching knew two of the seven closed
+ * states. A cancelled lot was not one of them, and nothing else on that screen explains a
+ * cancellation either - the post-end banners cover the four commercial outcomes, and a cancelled lot
+ * has no result module and no price. So a watcher who opened a lot that had been called off reached a
+ * detail screen with no line anywhere saying what had happened to it. */
+describe('a closed lot is explained to the viewer who was watching it', () => {
+  it('a cancelled lot says it was cancelled', () => {
+    const result = resolveViewerContextMessage(
+      'cancelled',
+      'watching',
+      makeAuction({ lifecycle: 'cancelled', terminalReason: 'cancelled', winnerBidderId: null }),
+      formatFromFiat,
+    );
+    expect(result?.title).toBe('This auction has been cancelled');
+    expect(result?.treatment).toBe('subdued');
+  });
+
+  it('a lot whose clock ran out still says it ended', () => {
+    expect(resolveViewerContextMessage('ended', 'watching', makeAuction(), formatFromFiat)?.title)
+      .toBe('This auction has ended');
+    expect(resolveViewerContextMessage('settled', 'watching', makeAuction({ lifecycle: 'settled' }), formatFromFiat)?.title)
+      .toBe('This auction has ended');
+  });
+
+  /* The four commercial outcomes are named by the post-end banner in the countdown slot. A second
+   * sentence here would restate the same fact in a different place on the same screen. */
+  it.each(['awaiting_payment', 'reserve_not_met', 'payment_expired', 'second_chance_offered'] as const)(
+    'a %s lot is left to the banner that already explains it',
+    (lifecycle) => {
+      expect(resolveViewerContextMessage(lifecycle as AuctionEffectiveState, 'watching', makeAuction({ lifecycle }), formatFromFiat))
+        .toBeNull();
+    },
+  );
+});

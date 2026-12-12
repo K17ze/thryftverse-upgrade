@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Elevation, HitSlop, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
@@ -17,9 +18,9 @@ interface Props {
   imageUrl: string | null;
   brand?: string | null;
   /** 1ZE primary text e.g. "24.60 1ZE" */
-  izeText: string;
+  primaryText: string;
   /** Local currency e.g. "£123.00" */
-  localText?: string | null;
+  equivalentText?: string | null;
   /** Value state controls prefix */
   valueState?: 'current' | 'starting' | 'final';
   bidCount: number;
@@ -45,8 +46,8 @@ function AuctionRunwayCardBase({
   title,
   imageUrl,
   brand,
-  izeText,
-  localText,
+  primaryText,
+  equivalentText,
   valueState = 'current',
   bidCount,
   countdownText,
@@ -76,7 +77,7 @@ function AuctionRunwayCardBase({
 
   // Screen readers must hear the same truth the marker shows — an outbid or
   // won state that is visual-only is a hidden transaction state.
-  const cardA11yLabel = `${title}, ${state}${personalLabel ? `, ${personalLabel}` : ''}, ${izeText}, ${countdownText}`;
+  const cardA11yLabel = `${title}, ${state}${personalLabel ? `, ${personalLabel}` : ''}, ${primaryText}, ${countdownText}`;
 
   if (metadataBelow) {
     return (
@@ -130,8 +131,8 @@ function AuctionRunwayCardBase({
           {brand && <Text style={styles.belowBrand} numberOfLines={1}>{brand}</Text>}
           {/* Value leads; the lot name is subordinate context. */}
           <AuctionValueLockup
-            izeText={izeText}
-            localText={localText}
+            primaryText={primaryText}
+            equivalentText={equivalentText}
             state={valueState}
             scale="featured"
           />
@@ -139,7 +140,7 @@ function AuctionRunwayCardBase({
           <View style={styles.belowMetaRow}>
             <AuctionCountdown text={countdownText} urgent={urgent} compact />
             {bidCount > 0 && (
-              <Text style={styles.belowBidCount}>{bidCount} {bidCount === 1 ? 'bid' : 'bids'}</Text>
+              <Text style={styles.belowBidCount}>{resolveAuctionBidCountText(bidCount)}</Text>
             )}
           </View>
           {/* Personal action — single, no duplication */}
@@ -210,8 +211,8 @@ function AuctionRunwayCardBase({
           {brand && <Text style={styles.brand} numberOfLines={1}>{brand}</Text>}
           {/* Value leads over the media scrim too. */}
           <AuctionValueLockup
-            izeText={izeText}
-            localText={localText}
+            primaryText={primaryText}
+            equivalentText={equivalentText}
             state={valueState}
             scale="featured"
             tone="onMedia"
@@ -220,7 +221,7 @@ function AuctionRunwayCardBase({
           <View style={styles.metaRow}>
             <AuctionCountdown text={countdownText} urgent={urgent} compact onMedia />
             {bidCount > 0 && (
-              <Text style={styles.bidCount}>{bidCount} {bidCount === 1 ? 'bid' : 'bids'}</Text>
+              <Text style={styles.bidCount}>{resolveAuctionBidCountText(bidCount)}</Text>
             )}
           </View>
         </View>

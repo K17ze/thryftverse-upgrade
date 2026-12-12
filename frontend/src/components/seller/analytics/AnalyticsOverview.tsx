@@ -11,9 +11,12 @@ import type { SellerAnalyticsModel } from './useSellerAnalytics';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { createAnalyticsStyles } from './analyticsStyles';
 import { groupedNumber } from '../../../utils/currency';
+import { namespaceT } from '../../../i18n/i18n';
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createAnalyticsStyles>;
+
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
 
 /**
  * Typed metric row — eBay Seller Hub traffic grammar:
@@ -57,8 +60,8 @@ function MetricDeltaLine({
     delta == null
       ? undefined
       : delta === 0
-        ? 'No change compared to prior period'
-        : `${delta > 0 ? 'Increase' : 'Decrease'} of ${Math.abs(delta).toFixed(1)} percent compared to prior period`;
+        ? tt('a11y.deltaUnchanged')
+        : tt(delta > 0 ? 'a11y.deltaUp' : 'a11y.deltaDown', { percent: Math.abs(delta).toFixed(1) });
 
   return (
     <View>
@@ -116,7 +119,10 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                       styles.heroDeltaPill,
                       { backgroundColor: revenueDelta > 0 ? colors.successSubtle : colors.dangerSubtle },
                     ]}
-                    accessibilityLabel={`${revenueDelta > 0 ? 'Increase' : 'Decrease'} of ${Math.abs(revenueDelta).toFixed(0)} percent compared to prior period`}
+                    accessibilityLabel={tt(
+                      revenueDelta > 0 ? 'a11y.deltaUp' : 'a11y.deltaDown',
+                      { percent: Math.abs(revenueDelta).toFixed(0) },
+                    )}
                   >
                     <AppIcon
                       name={revenueDelta > 0 ? 'trending-up-outline' : 'trending-down-outline'}
@@ -141,18 +147,21 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
               </View>
               <Text style={[styles.heroMetricSub, { color: colors.textMuted }]}>
                 {prevRevenueGbp != null
-                  ? `${comparisonLabel} · Prev ${formatFromFiat(prevRevenueGbp, 'GBP', { displayMode: 'fiat' })}`
-                  : `Last ${periodLabel}`}
+                  ? tt('hero.priorValue', {
+                    comparison: comparisonLabel,
+                    value: formatFromFiat(prevRevenueGbp, 'GBP', { displayMode: 'fiat' }),
+                  })
+                  : tt('hero.lastPeriod', { period: periodLabel })}
               </Text>
             </View>
 
             {/* ── Dimension selector tabs ── */}
             <View style={styles.dimensionTabRow}>
               {([
-                { key: 'sales', label: 'Sales' },
-                { key: 'orders', label: 'Orders' },
-                { key: 'views', label: 'Views' },
-                { key: 'conversion', label: 'Conversion' },
+                { key: 'sales', label: tt('tab.sales') },
+                { key: 'orders', label: tt('tab.orders') },
+                { key: 'views', label: tt('tab.views') },
+                { key: 'conversion', label: tt('tab.conversion') },
               ] as const).map((dim) => {
                 const isActive = activeDimension === dim.key;
                 return (
@@ -161,7 +170,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                     style={({ pressed }) => [styles.dimensionTab, { minHeight: Control.hit }, pressed && { opacity: 0.6 }]}
                     onPress={() => handleDimensionChange(dim.key)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Show ${dim.label} analytics`}
+                    accessibilityLabel={tt('a11y.showDimension', { label: dim.label })}
                     accessibilityState={{ selected: isActive }}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   >
@@ -188,13 +197,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
               <View style={styles.chartToolbar}>
                 <View style={styles.chartTitleBlock}>
                   <Text style={[styles.chartActiveTitle, { color: colors.textPrimary }]}>
-                    {activeDimension === 'sales'
-                      ? 'Sales Trajectory'
-                      : activeDimension === 'orders'
-                      ? 'Order Volume'
-                      : activeDimension === 'views'
-                      ? 'Store Traffic'
-                      : 'Conversion Trajectory'}
+                    {tt(`dimension.${activeDimension}`)}
                   </Text>
                   {dimensionChartData.peakText ? (
                     <Text style={[styles.chartPeakSubtitle, { color: colors.textMuted }]}>
@@ -217,7 +220,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                       setChartViewMode('bar');
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Bar Chart"
+                    accessibilityLabel={tt('chart.bar')}
                     hitSlop={HitSlop.around(Control.hit)}
                   >
                     <AppIcon
@@ -239,7 +242,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                       setChartViewMode('line');
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Line Chart"
+                    accessibilityLabel={tt('chart.line')}
                     hitSlop={HitSlop.around(Control.hit)}
                   >
                     <AppIcon
@@ -265,15 +268,19 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                     periodLabel={periodLabel}
                   />
 
-                  {chartSeries.length > 1 && chartViewMode === 'line' ? (
+                  {/* The legend names both series in BOTH modes — bar mode
+                     draws the previous period as a muted tick since wave
+                     136; a line-only legend would hide the comparison it
+                     describes. */}
+                  {chartSeries.length > 1 ? (
                     <View style={styles.chartLegend}>
                       <View style={styles.legendItem}>
                         <View style={[styles.legendDot, { backgroundColor: colors.brand }]} />
-                        <Text style={[styles.legendText, { color: colors.textMuted }]}>This {periodLabel}</Text>
+                        <Text style={[styles.legendText, { color: colors.textMuted }]}>{tt('legend.thisPeriod', { period: periodLabel })}</Text>
                       </View>
                       <View style={styles.legendItem}>
                         <View style={[styles.legendDot, { backgroundColor: colors.textMuted }]} />
-                        <Text style={[styles.legendText, { color: colors.textMuted }]}>Previous period</Text>
+                        <Text style={[styles.legendText, { color: colors.textMuted }]}>{tt('legend.previousPeriod', { period: periodLabel })}</Text>
                       </View>
                     </View>
                   ) : null}
@@ -287,12 +294,10 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                     accessible={false}
                   />
                   <Text style={[styles.chartEmptyText, { color: colors.textMuted }]}>
-                    {activeDimension === 'sales' || activeDimension === 'orders'
-                      ? 'No sales in the selected timeframe'
-                      : 'No traffic in the selected timeframe'}
+                    {tt(activeDimension === 'sales' || activeDimension === 'orders' ? 'empty.noSales' : 'empty.noTraffic')}
                   </Text>
                   <Text style={[styles.chartEmptyText, { color: colors.textMuted }]}>
-                    Try a wider date range to see activity.
+                    {tt('empty.recovery')}
                   </Text>
                 </View>
               )}
@@ -304,9 +309,9 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 <MetricDeltaLine
                   styles={styles}
                   colors={colors}
-                  label="Impressions"
+                  label={tt('metrics.impressions')}
                   value={groupedNumber(impressionsValue, 0)}
-                  subLabel="Times shown in discovery"
+                  subLabel={tt('metrics.impressionsHint')}
                   delta={null}
                   separated
                 />
@@ -315,9 +320,9 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 <MetricDeltaLine
                   styles={styles}
                   colors={colors}
-                  label="Click-through rate"
+                  label={tt('metrics.clickThrough')}
                   value={`${clickThroughRate.toFixed(1)}%`}
-                  subLabel="Views ÷ impressions"
+                  subLabel={tt('metrics.clickThroughHint')}
                   delta={null}
                   separated
                 />
@@ -325,9 +330,9 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
               <MetricDeltaLine
                 styles={styles}
                 colors={colors}
-                label="Views"
+                label={tt('metrics.views')}
                 value={totalViews != null ? groupedNumber(totalViews, 0) : '—'}
-                subLabel={totalViews != null ? `~${Math.round(totalViews / periodDays)}/day` : undefined}
+                subLabel={totalViews != null ? tt('metrics.viewsPerDay', { value: Math.round(totalViews / periodDays) }) : undefined}
                 delta={viewsDelta}
                 separated
               />
@@ -335,7 +340,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 <MetricDeltaLine
                   styles={styles}
                   colors={colors}
-                  label="Watchlist saves"
+                  label={tt('metrics.watchlistSaves')}
                   value={groupedNumber(totalSaves, 0)}
                   delta={savesDelta}
                   separated
@@ -344,18 +349,18 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
               <MetricDeltaLine
                 styles={styles}
                 colors={colors}
-                label="Orders"
+                label={tt('metrics.orders')}
                 value={itemsSold != null ? String(itemsSold) : '—'}
-                subLabel={avgOrderValue != null ? `AOV ${formatFromFiat(avgOrderValue, 'GBP', { displayMode: 'fiat' })}` : undefined}
+                subLabel={avgOrderValue != null ? tt('metrics.aov', { value: formatFromFiat(avgOrderValue, 'GBP', { displayMode: 'fiat' }) }) : undefined}
                 delta={itemsSoldDelta}
                 separated
               />
               <MetricDeltaLine
                 styles={styles}
                 colors={colors}
-                label="Conversion rate"
+                label={tt('metrics.conversionRate')}
                 value={conversionRate != null ? `${conversionRate.toFixed(1)}%` : '—'}
-                subLabel={itemsSold != null && totalViews != null ? `${itemsSold} sold ÷ ${groupedNumber(totalViews, 0)} views` : undefined}
+                subLabel={itemsSold != null && totalViews != null ? tt('basis.conversion', { sold: itemsSold, views: groupedNumber(totalViews, 0) }) : undefined}
                 delta={conversionDelta}
                 separated
               />
@@ -363,9 +368,9 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 <MetricDeltaLine
                   styles={styles}
                   colors={colors}
-                  label="Sell-through rate"
+                  label={tt('metrics.sellThrough')}
                   value={`${sellThroughRate.toFixed(1)}%`}
-                  subLabel={itemsSold != null && activeListings != null ? `${itemsSold} sold ÷ ${itemsSold + activeListings} listed` : undefined}
+                  subLabel={itemsSold != null && activeListings != null ? tt('basis.sellThrough', { sold: itemsSold, listed: itemsSold + activeListings }) : undefined}
                   delta={null}
                   separated
                 />

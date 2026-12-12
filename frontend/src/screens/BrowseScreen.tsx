@@ -60,6 +60,7 @@ export default function BrowseScreen() {
     signals: browseSignals,
     activeSignal: activeBrowseSignal,
     selectSignal: selectBrowseSignal,
+    setActiveSignalKey: setBrowseSignalKey,
   } = useDynamicAlgorithmSignals({ surface: 'browse' });
 
   const styles = useMemo(() => createBrowseStyles(colors, windowGutter), [colors, windowGutter]);
@@ -142,6 +143,11 @@ export default function BrowseScreen() {
   // Derived filter status + clear-all
   const { hasActiveFilters, hasAnyFiltering, handleClearFilters } = useBrowseFilterStatus(browseFilters, updateBrowseFilters);
   const hasSearchCriteria = liveQuery.length > 0 || hasActiveFilters;
+  const signalActive = activeBrowseSignal.filterKey !== 'all';
+  const clearAllFilters = useCallback(() => {
+    handleClearFilters();
+    setBrowseSignalKey('all');
+  }, [handleClearFilters, setBrowseSignalKey]);
 
   // Save-search pill state + action
   const { canSaveSearch, isCurrentSaved, handleSaveSearch } = useBrowseSavedSearch({
@@ -152,7 +158,7 @@ export default function BrowseScreen() {
   });
 
   // Client-side filter → sort → signal pipeline + display list selection
-  const { dataToRender, displayListings, displayCount } = useBrowseListings({
+  const { displayListings, displayCount } = useBrowseListings({
     listings,
     backendListings,
     browseFilters,
@@ -161,7 +167,7 @@ export default function BrowseScreen() {
     title: catalogTitle,
     activeSignal: activeBrowseSignal });
 
-  const showBrowseLoadingSkeleton = isSyncing && dataToRender.length === 0 && !lastError;
+  const showBrowseLoadingSkeleton = backendListings === null && isSyncing && listings.length === 0 && !lastError;
 
   // Pagination follows the active data path: when backend-filtered results
   // are displayed, pages advance the filtered cursor; otherwise the shared
@@ -202,12 +208,16 @@ export default function BrowseScreen() {
             onSaveSearch={handleSaveSearch}
           />
 
-          {sortMenuOpen ? (
-            <BrowseSortMenu styles={styles} colors={colors} categoryId={categoryId}
-              searchQuery={liveQuery} activeSort={browseFilters.sort} onSelect={handleSortSelect} />
-          ) : null}
+          <BrowseSortMenu
+            open={sortMenuOpen}
+            onDismiss={() => setSortMenuOpen(false)}
+            categoryId={categoryId}
+            searchQuery={liveQuery}
+            activeSort={browseFilters.sort}
+            onSelect={handleSortSelect}
+          />
 
-          {hasSearchCriteria ? (
+          {!backendLoading && (backendListings ?? listings).length > 0 && browseSignals.length > 1 ? (
             <BrowseSignalRail
               styles={styles}
               signals={browseSignals}
@@ -222,7 +232,7 @@ export default function BrowseScreen() {
               colors={colors}
               browseFilters={browseFilters}
               updateBrowseFilters={updateBrowseFilters}
-              onClearAll={handleClearFilters}
+              onClearAll={clearAllFilters}
               // The route-seeded query is a real filter dimension — its chip
               // removes exactly it, leaving the other applied facets in place.
               onRemoveQuery={() => updateBrowseFilters({
@@ -234,7 +244,12 @@ export default function BrowseScreen() {
             />
           ) : null}
 
-          {lastError ? (
+          {/* A failed listings sync is attributed inline only when there is a
+              grid on screen for the notice to qualify. With nothing loaded,
+              `BrowseResults` already renders the full failure state with its own
+              single Retry — and two Retry affordances on one page for one failed
+              request read as two different problems, not one. */}
+          {!gridOnCursorPath && lastError && displayListings.length > 0 ? (
             <SyncRetryBanner
               message={browseT('sync.delayed')}
               onRetry={() => void refreshListings()}
@@ -258,13 +273,14 @@ export default function BrowseScreen() {
         backendLoading={backendLoading}
         showSkeleton={showBrowseLoadingSkeleton}
         backendError={backendError}
-        lastError={lastError}
+        lastError={gridOnCursorPath ? null : lastError}
         displayListings={displayListings}
-        hasAnyFiltering={hasAnyFiltering}
+        hasAnyFiltering={hasAnyFiltering || signalActive}
+        hasLoadedSignalSource={signalActive && (backendListings ?? listings).length > 0}
         categoryId={categoryId}
         columns={gridColumns}
         pageEdge={windowGutter}
-        onClearFilters={handleClearFilters}
+        onClearFilters={clearAllFilters}
         onRetryListings={() => void refreshListings()}
         onRetryBackend={retryBackendListings}
         onItemSaveToggle={handleQuickSave}
@@ -274,7 +290,7 @@ export default function BrowseScreen() {
         isLoadingMore={gridIsLoadingMore}
         hasMore={gridHasMore}
         pageError={gridOnCursorPath ? backendPageError : (loadMoreError ? browseT('pagination.loadMoreFailed') : null)}
-        onRetryPage={gridOnCursorPath ? retryBackendListings : () => void retryLoadMoreListings()}
+        onRetryPage={gridOnCursorPath ? loadMoreBackendListings : () => void retryLoadMoreListings()}
       />
 
       {/* ── Save-to-collection picker — long-press a tile bookmark ── */}

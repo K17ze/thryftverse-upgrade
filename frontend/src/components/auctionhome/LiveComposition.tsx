@@ -48,8 +48,8 @@ export function LiveComposition({
         title={featured.title}
         imageUrl={featured.imageUrl || null}
         brand={featured.brand ?? null}
-        izeText={featuredValue.izeText}
-        localText={featuredValue.localText}
+        primaryText={featuredValue.primaryText}
+        equivalentText={featuredValue.equivalentText}
         valueState="current"
         bidCount={featured.bidCount}
         countdownText={featuredTime}
@@ -89,8 +89,8 @@ export function LiveComposition({
                   title={item.title}
                   imageUrl={item.imageUrl || null}
                   brand={item.brand}
-                  izeText={valueLockup.izeText}
-                  localText={valueLockup.localText}
+                  primaryText={valueLockup.primaryText}
+                  equivalentText={valueLockup.equivalentText}
                   valueState="current"
                   timeText={timeLabel}
                   state="live"

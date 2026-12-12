@@ -313,6 +313,9 @@ beforeEach(() => {
     drafts: 0,
     paused: 0,
     sold: 0,
+    underReview: 0,
+    scheduled: 0,
+    offers: 0,
     listedValueGbp: 0,
   });
 });

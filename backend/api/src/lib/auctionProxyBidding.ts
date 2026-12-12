@@ -10,6 +10,11 @@
 // and every derived price is rounded the same way.
 
 import { roundTo } from './workerHelpers.js';
+import {
+  priceScaledBidIncrementGbp as sharedPriceScaledBidIncrementGbp,
+  resolveEffectiveBidIncrementGbp as sharedResolveEffectiveBidIncrementGbp,
+  resolveMinimumNextBidGbp as sharedResolveMinimumNextBidGbp,
+} from '../../../../packages/domain/auctionBidIncrement.js';
 
 export type ProxyBidPlanRow = {
   bidderId: string;
@@ -190,27 +195,16 @@ export function resolveProxyBidPlan(input: {
 // so a £2,000 lot could be penny-wised at a 1p step. The seller's
 // min_increment_gbp stays the FLOOR — their choice is honoured — but the
 // enforced step can never sit below the price-scaled tier for the
-// standing price. The ladder mirrors the create-time suggestion the
-// frontend already shows sellers (AuctionBidLadderPreview.suggestedBidIncrement:
-// £2/£5/£10/£25/£50 by floor), so the preview and the enforced floor can
-// never disagree about the convention.
-
-const BID_INCREMENT_TIERS_GBP: ReadonlyArray<{ belowGbp: number; incrementGbp: number }> = [
-  { belowGbp: 50, incrementGbp: 2 },
-  { belowGbp: 200, incrementGbp: 5 },
-  { belowGbp: 500, incrementGbp: 10 },
-  { belowGbp: 2_000, incrementGbp: 25 },
-  { belowGbp: Number.POSITIVE_INFINITY, incrementGbp: 50 },
-];
+// standing price.
+//
+// The table and the rule now live in packages/domain/auctionBidIncrement.js, which the seller's
+// create-time ladder preview and the bidder's bid-terms sheet resolve through the same functions.
+// A band table kept here was a second place to be wrong about what a bid has to clear: the client
+// chose its band from a number in the reader's display currency, while this route compares against
+// the standing price in GBP — so a preview could promise £101 on a lot whose next bid is £105.
 
 /** The price-tiered increment for a standing price, before the seller floor. */
-export function priceScaledBidIncrementGbp(currentBidGbp: number): number {
-  const price = Number.isFinite(currentBidGbp) ? Math.max(0, currentBidGbp) : 0;
-  for (const tier of BID_INCREMENT_TIERS_GBP) {
-    if (price < tier.belowGbp) return tier.incrementGbp;
-  }
-  return 50;
-}
+export const priceScaledBidIncrementGbp = sharedPriceScaledBidIncrementGbp;
 
 /**
  * The increment the bid route must enforce for the NEXT bid: the larger of
@@ -219,27 +213,10 @@ export function priceScaledBidIncrementGbp(currentBidGbp: number): number {
  * home rows, outbid notifications) must resolve through this one function
  * or the surfaces disagree about the real floor.
  */
-export function resolveEffectiveBidIncrementGbp(input: {
-  currentBidGbp: number;
-  sellerMinIncrementGbp: number | null | undefined;
-}): number {
-  const sellerFloor = roundTo(Math.max(Number(input.sellerMinIncrementGbp) || 0.01, 0.01), 2);
-  return roundTo(
-    Math.max(sellerFloor, priceScaledBidIncrementGbp(input.currentBidGbp)),
-    2,
-  );
-}
+export const resolveEffectiveBidIncrementGbp = sharedResolveEffectiveBidIncrementGbp;
 
 /** Minimum amount required for the next bid at a resolved standing price. */
-export function resolveMinimumNextBidGbp(input: {
-  currentBidGbp: number;
-  sellerMinIncrementGbp: number | null | undefined;
-}): number {
-  return roundTo(
-    input.currentBidGbp + resolveEffectiveBidIncrementGbp(input),
-    2,
-  );
-}
+export const resolveMinimumNextBidGbp = sharedResolveMinimumNextBidGbp;
 
 // ── Bid retraction (eBay-parity) ─────────────────────────────────────
 //

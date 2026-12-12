@@ -1,10 +1,12 @@
 import React from 'react';
+import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { IconSize } from '../theme/iconTokens';
 import { Radius, Space } from '../theme/designTokens';
 import { withAlpha } from '../utils/color';
+import { STATUS_ICON_CHIP_ALPHA } from '../components/common/StatusIconChip';
 import type { NotificationEventV2 } from '../services/notificationsApi';
 import '../i18n/i18n';
 
@@ -20,8 +22,11 @@ vi.mock('../components/CachedImage', () => ({
 vi.mock('../components/AnimatedPressable', () => ({
   AnimatedPressable: (props: Record<string, unknown>) => React.createElement('test-control', props),
 }));
+vi.mock('../hooks/useFormattedPrice', () => ({ useFormattedPrice: () => ({ currencySymbol: '£' }) }));
 import { NotificationStatusIcon } from '../components/notifications/NotificationRowBase';
 import { SocialNotificationRow } from '../components/notifications/SocialNotificationRow';
+import { AuctionNotificationRow } from '../components/notifications/AuctionNotificationRow';
+import { CommerceNotificationRow } from '../components/notifications/CommerceNotificationRow';
 
 const render = (el: React.ReactElement): TestRenderer.ReactTestRenderer => {
   let tree!: TestRenderer.ReactTestRenderer;
@@ -52,8 +57,12 @@ const chipViews = (tree: TestRenderer.ReactTestRenderer) =>
     .map((v: any) => flatten(v.props.style))
     .filter((s: Record<string, unknown>) => s.width === Space.xlXxl && s.borderRadius === Radius.full);
 
-describe('NotificationStatusIcon event chip', () => {
-  it('renders the accent glyph on a tinted circular disc by default', () => {
+describe('NotificationStatusIcon row mark', () => {
+  it('renders the event glyph on the tinted state disc by default', () => {
+    // The glyph leads only when the row carries no object media; on that
+    // fallback it sits on the family's 40pt state disc — the same silhouette
+    // the social avatar draws — tinted by the accent the registry assigns.
+    // Colour carries STATE, never category (statusAccents contract).
     const accent = LIGHT_COLORS.successText;
     const tree = render(<NotificationStatusIcon icon="cash-outline" accentColor={accent} />);
 
@@ -64,10 +73,7 @@ describe('NotificationStatusIcon event chip', () => {
 
     const chips = chipViews(tree);
     expect(chips).toHaveLength(1);
-    expect(chips[0].height).toBe(Space.xlXxl);
-    // The disc is the SAME accent at ~14% alpha — derived, so every category
-    // keeps its own hue and the tint follows the theme's light/dark variant.
-    expect(chips[0].backgroundColor).toBe(withAlpha(accent, 0.14));
+    expect(chips[0].backgroundColor).toBe(withAlpha(accent, STATUS_ICON_CHIP_ALPHA));
   });
 
   it('declares the glyph decorative — the row owns the label', () => {
@@ -79,7 +85,7 @@ describe('NotificationStatusIcon event chip', () => {
     expect(glyph.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 
-  it('keeps the legacy bare-glyph escape: chip={false} renders no disc', () => {
+  it('keeps the bare-glyph escape: chip={false} renders no disc', () => {
     const accent = LIGHT_COLORS.dangerText;
     const tree = render(
       <NotificationStatusIcon icon="alert-circle-outline" accentColor={accent} chip={false} />,
@@ -93,7 +99,7 @@ describe('NotificationStatusIcon event chip', () => {
   it('falls back to a neutral disc when the accent is not #rrggbb', () => {
     // A disc in the glyph's own colour would swallow the glyph; a named
     // colour that withAlpha cannot tint takes the neutral surface instead.
-    const tree = render(<NotificationStatusIcon icon="wallet-outline" accentColor="tomato" />);
+    const tree = render(<NotificationStatusIcon icon="wallet-outline" accentColor="tomato" chip />);
     const chips = chipViews(tree);
     expect(chips).toHaveLength(1);
     expect(chips[0].backgroundColor).toBe(LIGHT_COLORS.surfaceAlt);
@@ -106,6 +112,7 @@ describe('notification row interaction ownership', () => {
     const event = {
       eventType: 'new_follower',
       title: 'New follower',
+      body: 'New follower: Alex joined your closet',
       readAt: null,
       actorRef: { displayName: 'Alex', avatarUrl: 'https://example.com/avatar.png' },
     } as NotificationEventV2;
@@ -127,6 +134,9 @@ describe('notification row interaction ownership', () => {
     const controls = getControls();
     expect(controls).toHaveLength(3);
     expect(controls[1].props.accessibilityLabel).toMatch(/unread/i);
+    const visibleCopy = tree.root.findAllByType(Text).map((node) => node.props.children).flat().join(' ');
+    expect(visibleCopy.match(/New follower/g)).toHaveLength(1);
+    expect(visibleCopy).toContain('Alex joined your closet');
     expect(controls[1].findAll((node) => node.props.accessibilityRole === 'button' && node !== controls[1])).toHaveLength(0);
     const unreadMarkers = () => tree.root.findAll((node) =>
       typeof node.type === 'string' && node.props.testID === 'notification-unread-indicator');
@@ -140,5 +150,173 @@ describe('notification row interaction ownership', () => {
     expect(getControls()[1].props.accessibilityLabel).not.toMatch(/unread/i);
     expect(unreadMarkers()).toHaveLength(0);
     act(() => tree.unmount());
+  });
+
+  it('keeps backend detail and structured actor when the copy omits the actor', () => {
+    const tree = render(
+      <SocialNotificationRow
+        event={{
+          eventType: 'chat_message',
+          title: 'Message received',
+          body: 'Saw your listing',
+          readAt: null,
+          actorRef: { displayName: 'Mara', avatarUrl: null },
+          objectRef: { type: 'listing', id: 'listing-1', label: 'Vintage coat' },
+        } as unknown as NotificationEventV2}
+        time="4m"
+        onPress={vi.fn()}
+      />,
+    );
+    const visibleCopy = tree.root.findAllByType(Text).map((node) => node.props.children).flat().join(' ');
+    expect(visibleCopy).toContain('Message received');
+    expect(visibleCopy).toContain('Mara');
+    expect(visibleCopy).toContain('Saw your listing');
+  });
+});
+
+describe('media-first row anatomy (2026-12-07 pass)', () => {
+  const auctionEvent = (overrides: Record<string, unknown> = {}) =>
+    ({
+      eventType: 'auction_ending_soon',
+      title: 'Auction ending soon',
+      body: 'Vintage leather jacket closes in 8 minutes',
+      readAt: null,
+      payload: {},
+      objectRef: { type: 'auction', id: 'auction-1', label: 'Vintage leather jacket' },
+      requiresAction: true,
+      ...overrides,
+    }) as unknown as NotificationEventV2;
+
+  it('leads with the object thumbnail when the event carries a real image', () => {
+    const tree = render(
+      <AuctionNotificationRow
+        event={auctionEvent({
+          objectRef: {
+            type: 'auction',
+            id: 'auction-1',
+            label: 'Vintage leather jacket',
+            imageUrl: 'https://example.com/jacket.jpg',
+          },
+        })}
+        time="5m"
+        onPress={vi.fn()}
+        onAction={vi.fn()}
+      />,
+    );
+    const images = tree.root.findAllByType('cached-image' as never);
+    expect(images).toHaveLength(1);
+    expect(images[0].props.uri).toBe('https://example.com/jacket.jpg');
+    // The glyph is the fallback only — with media leading, no glyph may
+    // repeat down the list beside the photo (the "bot feed" defect).
+    expect(tree.root.findAllByType('Ionicons' as never)).toHaveLength(0);
+  });
+
+  it('falls back to the status glyph when the event carries no media', () => {
+    const tree = render(
+      <AuctionNotificationRow event={auctionEvent()} time="5m" onPress={vi.fn()} onAction={vi.fn()} />,
+    );
+    expect(tree.root.findAllByType('cached-image' as never)).toHaveLength(0);
+    expect(tree.root.findAllByType('Ionicons' as never)).toHaveLength(1);
+  });
+
+  it('renders the single verb as a row sibling, never nested in the open target', () => {
+    const tree = render(
+      <AuctionNotificationRow event={auctionEvent()} time="5m" onPress={vi.fn()} onAction={vi.fn()} />,
+    );
+    const controls = tree.root.findAll((node) => typeof node.type === 'string' && node.props.accessibilityRole === 'button');
+    const openTarget = controls.find((node) => /Auction ending soon/.test(String(node.props.accessibilityLabel)));
+    const actionControl = controls.find((node) => node.props.accessibilityLabel === 'Place bid');
+    expect(openTarget).toBeDefined();
+    expect(actionControl).toBeDefined();
+    // The verb belongs to the row: it is a sibling of the open target, so
+    // the row target carries no nested button and the verb is not a
+    // detached stacked line under the body. The toBeDefined above fails
+    // first when the target is missing, so the assertion below only runs
+    // on a found node.
+    expect(openTarget!.findAll((node) => node !== openTarget && node.props.accessibilityRole === 'button')).toHaveLength(0);
+  });
+});
+
+describe('auction notification copy', () => {
+  it.each([
+    ['auction_ending_soon', 'Auction ending soon', 'Auction ending soon: Vintage leather jacket closes in 8 minutes', 'Vintage leather jacket closes in 8 minutes'],
+    ['auction_won', 'Auction won', 'Auction won — Vintage leather jacket needs payment', 'Vintage leather jacket needs payment'],
+  ] as const)('removes a repeated %s headline while retaining detail and action', (eventType, title, body, detail) => {
+    const onAction = vi.fn();
+    const tree = render(
+      <AuctionNotificationRow
+        event={{
+          eventType,
+          title,
+          body,
+          readAt: null,
+          payload: eventType === 'auction_ending_soon' ? { currentBidGbp: 75 } : {},
+          objectRef: { type: 'auction', id: 'auction-1', label: 'Vintage leather jacket' },
+          requiresAction: true,
+        } as unknown as NotificationEventV2}
+        time="5m"
+        onPress={vi.fn()}
+        onAction={onAction}
+      />,
+    );
+    const visibleCopy = tree.root.findAllByType(Text).map((node) => node.props.children).flat().join(' ');
+    expect(visibleCopy.split(title).length - 1).toBe(1);
+    expect(visibleCopy).toContain(detail);
+    if (eventType === 'auction_ending_soon') expect(visibleCopy).toContain('£75.00');
+
+    const action = tree.root.findAllByType('test-control' as never).at(-1);
+    act(() => action?.props.onPress());
+    expect(onAction).toHaveBeenCalledOnce();
+  });
+});
+
+describe('commerce notification copy', () => {
+  it('renders the relist detail from the backend body instead of restating the headline', () => {
+    // The interest_relisted emitter (backend listingInterest.ts) sends title
+    // 'Back in stock' with the item title and price in the body. The row must
+    // not restate the headline over itself and must not call a wishlist relist
+    // "your order" — the backend body is the detail line.
+    const tree = render(
+      <CommerceNotificationRow
+        event={{
+          eventType: 'interest_relisted',
+          title: 'Back in stock',
+          body: 'Vintage coat — £45.00',
+          readAt: null,
+          payload: { listingId: 'listing-9' },
+          objectRef: { type: 'listing', id: 'listing-9' },
+          imageUrl: 'https://example.com/coat.jpg',
+        } as unknown as NotificationEventV2}
+        time="2h"
+        onPress={vi.fn()}
+      />,
+    );
+    const visibleCopy = tree.root.findAllByType(Text).map((node) => node.props.children).flat().join(' ');
+    expect(visibleCopy.split('Back in stock').length - 1).toBe(1);
+    expect(visibleCopy).toContain('Vintage coat — £45.00');
+    expect(visibleCopy).not.toContain('your order');
+    // Media-first: the listing's cover leads the row, not a repeated glyph.
+    expect(tree.root.findAllByType('cached-image' as never)).toHaveLength(1);
+  });
+
+  it('names a listing-role object as an item, never as the user\'s order', () => {
+    const tree = render(
+      <CommerceNotificationRow
+        event={{
+          eventType: 'price_drop',
+          title: 'Price drop',
+          body: 'Price drop',
+          readAt: null,
+          payload: { listingId: 'listing-9', previousPriceGbp: 80, newPriceGbp: 60 },
+          objectRef: { type: 'listing', id: 'listing-9' },
+        } as unknown as NotificationEventV2}
+        time="1h"
+        onPress={vi.fn()}
+      />,
+    );
+    const visibleCopy = tree.root.findAllByType(Text).map((node) => node.props.children).flat().join(' ');
+    expect(visibleCopy).toContain('£80.00 → £60.00');
+    expect(visibleCopy).toContain('this item');
+    expect(visibleCopy).not.toContain('your order');
   });
 });

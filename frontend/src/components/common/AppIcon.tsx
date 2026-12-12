@@ -304,11 +304,22 @@ export const AppIcon = memo(function AppIcon({
   // unreadable. The 21 call sites that asked for 12pt or 14pt were corrected to ask
   // for IconSize.sm instead, so this bound is the backstop, not the mechanism the
   // layout is written against.
+  // A suffixed platform name (`search-outline`, `bag-outline`) still asks for
+  // the object, not the style: the house layer owns the object, and its
+  // outline/filled pair is the style. Stripping the suffix lets every
+  // `-outline` call site of a house noun render the house drawing without
+  // touching hundreds of call sites — the resolver is the source of truth for
+  // which family answers, so the answer stays one family.
+  const baseGlyphName = typeof name === 'string'
+    ? name.replace(/-(outline|filled|sharp)$/, '')
+    : name;
   const askedFor = concept
     ? ConceptAliasMap[concept]
     : isHouseGlyphName(name)
       ? (name as string)
-      : undefined;
+      : isHouseGlyphName(baseGlyphName)
+        ? (baseGlyphName as string)
+        : undefined;
   // A status claim is held to the size floor whether this product drew the glyph or the shared family
   // did. `askedFor` is only defined for a concept or a house noun, so on its own it cannot see a raw
   // platform name — which is how the 269 measured usages of state chrome (offline cloud, alert

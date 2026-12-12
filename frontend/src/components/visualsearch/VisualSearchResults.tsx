@@ -5,14 +5,13 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius, FeedLayout } from '../../theme/designTokens';
 import { DISCOVERY_GRID_PADDING } from '../../presentation/unifiedDiscoveryStyles';
 import { resolveDiscoveryFeedColumns } from '../../utils/discoveryFeedAssembly';
 import { AppButton } from '../ui/AppButton';
 import { EmptyState } from '../EmptyState';
+import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { DiscoverySectionHeader } from '../discover/DiscoverySectionHeader';
-import { PremiumSkeletonTile } from '../flagship/skeleton/PremiumSkeletonTile';
 import type { Listing } from '../../domain';
 import type { ResultStatus } from './visualSearchTypes';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
@@ -50,13 +49,6 @@ interface Props {
   isItemSaved?: (listingId: string) => boolean;
 }
 
-// Portrait-varied ladder around the 3:4 listing-media baseline — the
-// stagger the populated masonry actually produces once media geometry
-// resolves. The previous 0.8/1.2 alternation drew every other skeleton
-// tile landscape, a shape listing covers almost never take, so the
-// skeleton and the grid disagreed on silhouette, not just content.
-const SKELETON_ASPECTS = [0.75, 0.68, 0.82, 0.7, 0.63, 0.78] as const;
-
 // ── Results section ───────────────────────────────────────────────────────
 // Status machine: loading → skeleton grid (kicker "Matching colours" —
 // honest about the heuristic method, never "Analyzing image"), empty →
@@ -93,32 +85,17 @@ function VisualSearchResultsBase({
   // media a Pinterest closeup result gets — while the skeleton below drew
   // 2 columns regardless, so loading and populated never agreed.
   const numColumns = resolveDiscoveryFeedColumns(windowWidth);
-  // Tile width called from the published source (FeedLayout.tileWidth — the
-  // same formula the masonry renderer applies), so the skeleton lands on the
-  // populated grid's rail pixel-for-pixel.
-  const skeletonTileWidth = FeedLayout.tileWidth(windowWidth, numColumns);
 
-  // ── Loading skeleton grid ─────────────────────────────────────────────
-  const renderSkeletonGrid = () => (
-    <View
-      style={styles.skeletonGrid}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={t('results.loadingA11y')}
-    >
-      {Array.from({ length: numColumns * 3 }, (_, i) => (
-        <View
-          key={i}
-          style={{ width: skeletonTileWidth, aspectRatio: SKELETON_ASPECTS[i % SKELETON_ASPECTS.length] }}
-        >
-          {/* Radius.xl matches ProductDiscoveryTile's 16pt media corner —
-              the packaged `corner_radius_gs_lego` value every masonry tile
-              in this app shares. */}
-          <PremiumSkeletonTile width="100%" height="100%" borderRadius={Radius.xl} />
-        </View>
-      ))}
-    </View>
-  );
+  // ── Loading skeleton ─────────────────────────────────────────────────
+  // The canonical masonry skeleton — column-balanced placement on the same
+  // rail and gutter the populated grid below measures, with the loaded
+  // tile's title-line reservation. This replaces a hand-rolled row+wrap
+  // frame that stacked whole lines raggedly and never interleaved columns,
+  // so the loading frame and the staggered masonry that replaced it agreed
+  // on neither column rhythm nor tile pitch. Density follows the same
+  // reference ladder the browse grid uses (six placeholder pins at phone
+  // width, falling per column as the window widens).
+  const skeletonItemCount = numColumns <= 2 ? 6 : numColumns === 3 ? 9 : 8;
 
   // ── Empty / filtered-empty recovery ───────────────────────────────────
   const renderEmptyState = () => (
@@ -224,7 +201,7 @@ function VisualSearchResultsBase({
     return (
       <View style={styles.resultsSection}>
         <DiscoverySectionHeader title={t('results.title')} kicker={t('results.matchingColours')} />
-        {renderSkeletonGrid()}
+        <MasonrySkeleton numColumns={numColumns} itemCount={skeletonItemCount} />
       </View>
     );
   }

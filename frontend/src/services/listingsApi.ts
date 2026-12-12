@@ -11,6 +11,7 @@ import type { ListingMediaRecord } from '../contracts/listingMedia';
 import type { SupportedCurrencyCode } from '../constants/currencies';
 import type { ListingAttributes } from './categoryAttributes';
 import {parseSellerSustainabilityTags} from '../../../packages/contracts/sustainabilityTags';
+import type { ListingHoldSource } from '../../../packages/domain/listingHold';
 
 export interface ListingSeller {
   id: string;
@@ -27,6 +28,13 @@ export interface ListingSeller {
   completedSales?: number | null;
   responseRate?: number | null;
   memberSince?: string | null;
+  /** Seller transaction gates projected by GET /listings/:id from the same
+   * reach and effective-away rules used by commerce writes. Absent on legacy
+   * feed/search payloads; absence is unknown, never an eligible default. */
+  reachState?: 'normal' | 'limited' | 'suspended' | null;
+  holidayMode?: boolean | null;
+  holidayModeUntil?: string | null;
+  awayMessage?: string | null;
 }
 
 /** One priced delivery service inside `shippingOptions.options`
@@ -85,6 +93,19 @@ export interface ListingEngagementSummaryApi {
 export type { ListingCondition } from '../contracts/taxonomy';
 import type { ListingCondition } from '../contracts/taxonomy';
 
+/**
+ * What a payload may claim about a listing's status. The meaning of each claim belongs to
+ * packages/domain/listingStatus.js, which `services/listingMapper.ts` applies at this boundary;
+ * 'reserved' and 'removed' stay listed because they are spellings payloads have used, and the
+ * shared vocabulary resolves them (a sale pending payment belongs in the Sold bucket, 'removed' is
+ * the schema's 'deleted'). 'unknown' is this client's sentinel for a claim the schema cannot hold —
+ * it is never sent to the API.
+ *
+ * The set the `listings.status` constraint admits is seven: draft, active, paused, sold, deleted,
+ * risk_pending, scheduled (migration 395). 'scheduled' is reachable from this app's own Sell flow —
+ * `scheduledAt` is sent, the API lands `status='scheduled'` — so a client that cannot name it
+ * renders a queued listing as unknown.
+ */
 export type ListingLifecycleStatus =
   | 'draft'
   | 'active'
@@ -93,6 +114,7 @@ export type ListingLifecycleStatus =
   | 'sold'
   | 'deleted'
   | 'removed'
+  | 'scheduled'
   // Real server status: a publish/edit held by the risk or text-moderation
   // gate. Owner transitions are refused while held — surfaces must render
   // it as "under review", never collapse it into 'active'/'unknown'.
@@ -150,6 +172,14 @@ export interface Listing {
    *  drives countdown surfaces; absent on fixed-price listings. */
   auctionEndsAt?: string | null;
   status?: ListingLifecycleStatus;
+  /**
+   * Why a paused listing is paused, as the API resolved it from `listings.pause_source` through
+   * packages/domain/listingHold.js. An item another buyer has taken into checkout, an item its
+   * seller has hidden and an item a live auction is running on are all the same `status = 'paused'`
+   * row; the saved grid and the seller's shelf both need to tell them apart. Null means the row
+   * claims no hold — which includes every listing that is not paused.
+   */
+  holdSource?: ListingHoldSource | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
   engagement?: ListingEngagementSummaryApi | null;
@@ -709,6 +739,13 @@ export interface ListingApiItem {
   imageUrl: string | null;
   images: string[];
   status: string;
+  /**
+   * Why a paused row is paused, as the API resolved it from `listings.pause_source` through
+   * packages/domain/listingHold.js. The seller's shelf needs this: an item a buyer is checking
+   * out and an item the seller hid are the same `status = 'paused'` row, and they mean opposite
+   * things to the person looking at the list. Null means the row claims no hold.
+   */
+  holdSource?: ListingHoldSource | null;
   category: string | null;
   subcategory?: string | null;
   brand: string | null;
@@ -1089,6 +1126,21 @@ export async function deleteListingOnApi(listingId: string): Promise<{ ok: boole
   return fetchJson<{ ok: boolean }>(`/listings/${listingId}`, { method: 'DELETE' });
 }
 
+/**
+ * POST /listings/:id/unschedule — the only owner action a queued listing accepts
+ * (routes/listingLifecycle.ts: 'scheduled' → 'draft', clears scheduled_at; any other status 409s,
+ * because unscheduling something that was never queued is not a no-op the API pretends succeeded).
+ * The app could schedule a listing from Sell and had no way to take it back out of the queue.
+ */
+export async function unscheduleListingOnApi(
+  listingId: string,
+): Promise<{ ok: boolean; listingId?: string; status?: string }> {
+  return fetchJson<{ ok: boolean; listingId?: string; status?: string }>(
+    `/listings/${encodeURIComponent(listingId)}/unschedule`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) },
+  );
+}
+
 /* ── BE2 clone endpoints (sellflow-v2) ─────────────────────────────
  * POST /listings/:id/relist    — eBay RELIST_ITEM: clones content +
  *   attributes + media bindings into a NEW listing id (watchers/history
@@ -1129,15 +1181,49 @@ export async function duplicateListingOnApi(listingId: string): Promise<Duplicat
   });
 }
 
-export type UserListingSort = 'newest' | 'price_asc' | 'price_desc';
+/**
+ * Browse scopes the seller's own listings endpoint answers.
+ *
+ * Mirrors `userListingQuerySchema` in backend/api/src/lib/userListingQuery.ts:
+ * every status the platform can put a listing in is requestable by its owner
+ * (`scheduled` and `risk_pending` included), and every sort the sort engine
+ * implements is requestable too. A surface cannot offer a scope the server
+ * cannot answer — otherwise it is only ordering the page it already loaded.
+ */
+export type UserListingSort =
+  | 'newest'
+  | 'oldest'
+  | 'recently_updated'
+  | 'price_asc'
+  | 'price_desc'
+  | 'most_liked'
+  | 'ending_soon';
+
+export type UserListingStatusFilter =
+  | 'draft'
+  | 'active'
+  | 'paused'
+  | 'sold'
+  | 'scheduled'
+  | 'risk_pending'
+  | 'deleted';
+
 export interface UserListingBrowseOptions { q?: string; sort?: UserListingSort }
 
 export async function fetchUserListingsFromApi(
   userId: string,
-  options?: UserListingBrowseOptions & { status?: string; limit?: number; cursor?: string; signal?: AbortSignal }
+  options?: UserListingBrowseOptions & {
+    status?: UserListingStatusFilter;
+    /** Only listings with a pending offer awaiting the seller's answer. */
+    offers?: boolean;
+    limit?: number;
+    cursor?: string;
+    signal?: AbortSignal;
+  }
 ): Promise<ListingsResponse> {
   const params = new URLSearchParams();
   if (options?.status) params.set('status', options.status);
+  if (options?.offers) params.set('offers', 'true');
   if (options?.limit) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
   if (options?.q?.trim()) params.set('q', options.q.trim());

@@ -58,10 +58,12 @@ export interface AssetMarketSectionProps {
   onRetryOpenOrders?: () => void;
   /** True while the open-orders fetch is in-flight — panel shows a loading indicator. */
   yourOpenOrdersLoading?: boolean;
-  /** Cancel an open order by orderId. The parent handles auth, optimistic removal, and error toast. */
+  /** Cancel an open order by ID. The parent waits for the server receipt. */
   onCancelOrder?: (orderId: number) => void;
   /** Whether a cancel is in-flight for the given orderId. */
   cancellingOrderId?: number | null;
+  /** Reconcile a cancellation whose response did not confirm an outcome. */
+  onRetryCancellation?: () => void;
 }
 
 export function AssetMarketSection({
@@ -87,6 +89,7 @@ export function AssetMarketSection({
   yourOpenOrdersLoading = false,
   onCancelOrder,
   cancellingOrderId = null,
+  onRetryCancellation,
 }: AssetMarketSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('coOwn');
@@ -723,8 +726,33 @@ export function AssetMarketSection({
           cancel control. Loading/empty/error states are all explicit.
           Omitted entirely for anonymous viewers (yourOpenOrders = null
           with no failure and no loading → not rendered). */}
-      {yourOpenOrders != null || yourOpenOrdersFailed || yourOpenOrdersLoading ? (
+      {yourOpenOrders != null || yourOpenOrdersFailed || yourOpenOrdersLoading || onRetryCancellation ? (
         <CommerceDetailSection label={t('market.openOrdersTitle')}>
+          {onRetryCancellation ? (
+            <View>
+              <Text
+                style={[styles.offlineNoteText, { color: colors.warningText }]}
+                accessibilityLiveRegion="polite"
+              >
+                {cancellingOrderId != null
+                  ? t('market.cancelChecking', { defaultValue: 'Checking cancellation…' })
+                  : t('market.cancelUnconfirmed', { defaultValue: 'Cancellation is awaiting confirmation.' })}
+              </Text>
+              {cancellingOrderId == null ? (
+                <Pressable
+                  style={styles.retryLink}
+                  accessibilityRole="button"
+                  disabled={isOffline}
+                  accessibilityState={{ disabled: isOffline }}
+                  onPress={onRetryCancellation}
+                >
+                  <Text style={[styles.retryLinkText, { color: isOffline ? colors.textMuted : colors.brand }]}>
+                    {t('market.cancelRetry', { defaultValue: 'Retry cancellation' })}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           {yourOpenOrdersFailed ? (
             <View>
             <CommerceDetailUnavailableInline
@@ -752,7 +780,8 @@ export function AssetMarketSection({
               {yourOpenOrders.map((order, idx) => {
                 const isBuy = order.action === 'buy-units';
                 const isCancelling = cancellingOrderId != null && order.orderId != null && cancellingOrderId === order.orderId;
-                const canCancel = onCancelOrder != null && order.orderId != null && !isCancelling && !isOffline;
+                const canCancel = onCancelOrder != null && order.orderId != null && cancellingOrderId == null &&
+                  onRetryCancellation == null && !isOffline;
                 const sideColor = isBuy ? colors.coownUp : colors.coownDown;
                 const typeLabel = order.orderType
                   ? order.orderType === 'protected_market' ? 'protected' : order.orderType

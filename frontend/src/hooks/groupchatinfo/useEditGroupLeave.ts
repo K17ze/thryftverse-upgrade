@@ -21,11 +21,13 @@ import type { GroupInfoConfirmSheetSetter } from './types';
 export function useEditGroupLeave({
   conversationId,
   currentUserId,
+  hasUnsavedChanges,
   setConfirmSheet,
   navigation,
 }: {
   conversationId: string;
   currentUserId: string | undefined;
+  hasUnsavedChanges: boolean;
   setConfirmSheet: GroupInfoConfirmSheetSetter;
   navigation: NativeStackNavigationProp<RootStackParamList>;
 }) {
@@ -39,8 +41,9 @@ export function useEditGroupLeave({
     setConfirmSheet({
       visible: true,
       title: t('members.leaveTitle'),
-      message:
-        'You will be removed from this group on all devices. Other members will keep the conversation.',
+      message: hasUnsavedChanges
+        ? t('edit.unsavedChangesLeave')
+        : 'You will be removed from this group on all devices. Other members will keep the conversation.',
       confirmLabel: 'Leave group',
       variant: 'danger',
       onConfirm: async () => {

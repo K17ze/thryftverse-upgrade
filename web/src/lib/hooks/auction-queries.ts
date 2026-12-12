@@ -46,6 +46,11 @@ import * as auctionsService from '@/lib/api/services/auctions';
 import { mergeServerWatches } from '@/components/auctions/auctionWatchlist';
 import { useSession } from '@/lib/session/SessionProvider';
 import { invalidateListingSurfaces, invalidateWalletSurfaces } from '@/lib/queryFamilies';
+import {
+  AUCTION_BID_LEDGER_ROW_BOUND,
+  resolveBidLedgerCoverage,
+} from '../../../../packages/domain/auctionBidLedger';
+import type { BidLedgerCoverage } from '../../../../packages/domain/auctionBidLedger';
 
 const tick = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -891,7 +896,9 @@ export function useAuction(
         // then replaces it with the full ≤200-row history.
         if (bundle.bids) {
           detailBidLedger.set(id, bundle.bids);
-          qc.setQueryData<AuctionBid[]>(['auction-bids', id], bundle.bids);
+          // Written in the shape the ledger read owns, and as a seed: it paints the first frame and
+          // carries no answer about the rows behind it.
+          qc.setQueryData(['auction-bids', id], bidLedgerCache(bundle.bids));
         }
         return bundle.auction;
       }
@@ -915,21 +922,66 @@ export function useAuction(
   return { auction, isLoading, isError, refetch };
 }
 
+/** One page of the ledger as this hook holds it: rows, plus what the route said
+ *  about the rows behind them. */
+interface BidLedgerPage {
+  rows: AuctionBid[];
+  nextCursor: string | null;
+  /** `null` means no answer was given. The detail serve's top-20 window is
+   *  painted as a first frame and is not a reading of the ledger, so it may
+   *  not claim the ledger ends any more than it may claim it continues. */
+  hasMore: boolean | null;
+}
+
+/** The cache shape this infinite read owns. A seed written here carries
+ *  `hasMore: null` so it can paint rows without making a claim about them. */
+function bidLedgerCache(rows: AuctionBid[]): InfiniteData<BidLedgerPage, string | null> {
+  return {
+    pages: [{ rows, nextCursor: null, hasMore: null }],
+    pageParams: [null],
+  };
+}
+
+/**
+ * A lot's bid ledger, walked a page at a time.
+ *
+ * The coverage answer belongs here, not in the table that renders the rows:
+ * only the reading knows the limit it asked for and what came back against it.
+ * The surface is handed the resolved claim.
+ */
 export function useAuctionBids(auctionId: string) {
   const qc = useQueryClient();
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: ['auction-bids', auctionId],
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ pageParam, signal }): Promise<BidLedgerPage> => {
       if (DATA_MODE === 'live') {
-        // The standalone route IS the full-history read — detail's
-        // bidActivity is a top-20 window and stays in the cache only as
-        // the instant-paint seed (the query key already holds it). The
-        // route's 200-row cap is the server's own ledger bound.
-        return auctionsService.fetchAuctionBids(auctionId, { limit: 200 }, signal);
+        // One page at the server's bound. detail's bidActivity is a top-20
+        // window and stays in the cache only as the instant-paint seed (the
+        // query key already holds it). The bound is named by the shared domain
+        // module because the coverage claim below is a claim about it; the
+        // cursor is what turns the bound into a page instead of a ceiling.
+        const page = await auctionsService.fetchAuctionBids(
+          auctionId,
+          { limit: AUCTION_BID_LEDGER_ROW_BOUND, cursor: pageParam },
+          signal,
+        );
+        return { rows: page.rows, nextCursor: page.nextCursor, hasMore: page.hasMore };
       }
+      // The fixture runtime holds the whole book, so it hands back one page
+      // that says plainly there is nothing behind it — the same shape the
+      // route uses, with nothing invented.
       await tick();
-      return allBids().filter((bid) => bid.auctionId === auctionId);
+      return {
+        rows: allBids().filter((bid) => bid.auctionId === auctionId),
+        nextCursor: null,
+        hasMore: false,
+      };
     },
+    initialPageParam: null as string | null,
+    // Only follow a page when the route both says older rows exist and gives
+    // the pair that reaches them.
+    getNextPageParam: (page): string | null | undefined =>
+      page.hasMore && typeof page.nextCursor === 'string' ? page.nextCursor : undefined,
     // Same lifecycle grammar as the detail poll, keyed off the resolved
     // auction so the ledger keeps pace while live and rests once ended.
     refetchInterval: () =>
@@ -937,6 +989,44 @@ export function useAuctionBids(auctionId: string) {
         qc.getQueryData<AuctionMarketItem | null>(['auction', auctionId]),
       ),
   });
+
+  const pages = query.data?.pages ?? [];
+  const bids = useMemo(() => pages.flatMap((page) => page.rows), [pages]);
+  const lastPage = pages.length > 0 ? pages[pages.length - 1] : null;
+
+  // What this reading may claim is answered here, from the pages that actually
+  // arrived. A seed (hasMore === null) is given no `requested` either: it
+  // asked for nothing, so a table painted from it may not read as complete.
+  const coverage: BidLedgerCoverage = !lastPage
+    ? { state: 'unknown', shown: bids.length }
+    : lastPage.hasMore === null
+      ? resolveBidLedgerCoverage({ returned: bids.length })
+      : resolveBidLedgerCoverage({
+          requested: AUCTION_BID_LEDGER_ROW_BOUND,
+          returned: bids.length,
+          // The route's own answer, where it gave one: it read a row past the
+          // page it returned.
+          hasMore: lastPage.hasMore,
+        });
+
+  const canLoadOlder = query.hasNextPage === true;
+  return {
+    data: bids,
+    coverage,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
+    canLoadOlder,
+    isLoadingOlder: query.isFetchingNextPage,
+    // A continuation that did not arrive is not a failed read of the ledger —
+    // the rows already on screen are a real reading and stay claimed as one.
+    olderFailed: query.isFetchNextPageError,
+    reachedEnd: pages.length > 1 && query.hasNextPage === false,
+    loadOlder: () => {
+      if (!canLoadOlder || query.isFetchingNextPage) return;
+      void query.fetchNextPage();
+    },
+  };
 }
 
 export interface MyBidsBoard {
@@ -1099,9 +1189,12 @@ export function useMyBids(viewerId: string) {
               sellerId: b.auction.sellerId,
               title: b.auction.title,
               image: b.auction.imageUrl ?? '',
-              // The my-bids nested card carries no startsAt — the bid's
-              // own createdAt is the honest placement instant.
-              startsAt: b.createdAt,
+              // The lot's own opening instant. The my-bids card used to omit
+              // it, and this seam substituted the bid's `createdAt` — a
+              // fabricated start that made every unopened lot read the static
+              // "Opening soon" and measured its progress bar from when the
+              // viewer bid rather than when the lot opened.
+              startsAt: b.auction.startsAt,
               endsAt: b.auction.endsAt,
               startingBid: b.amountGbp,
               currentBid: b.auction.currentBidGbp,
@@ -1351,8 +1444,8 @@ export function refreshAuctionCaches(
       ? { ...found, viewerPreBid: fixtureViewerPreBid(auctionId) }
       : null;
   });
-  qc.setQueryData<AuctionBid[]>(['auction-bids', auctionId], () =>
-    allBids().filter((bid) => bid.auctionId === auctionId),
+  qc.setQueryData(['auction-bids', auctionId], () =>
+    bidLedgerCache(allBids().filter((bid) => bid.auctionId === auctionId)),
   );
   // The scoped board keys cache {pages:[{items,nextCursor}]} off the
   // same runtime — every loaded page recomputes under its own key's

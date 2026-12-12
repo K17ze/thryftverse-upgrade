@@ -12,6 +12,8 @@ import { RecoveryJournalChangedError } from '../projectStore/CrashJournal';
 import type { ProjectPackage } from '../projectStore';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import type { JournalEntry } from '../projectStore/projectTypes';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope, type AccountScope } from '../../../lib/accountScope';
+import type { CreatorDraftStorageHandle } from '../projectStore/draftStorage';
 
 export interface UseProjectStoreOptions {
   initialType: 'look' | 'poster';
@@ -27,6 +29,8 @@ export interface UseProjectStoreOptions {
   initialMedia?: CreatorInitialMedia[];
   /** Legacy single-asset acquisition — folded into the identity set. */
   initialMediaUri?: string;
+  /** Undefined retains legacy callers; null disables an invalid session. */
+  draftStorage?: CreatorDraftStorageHandle | null;
 }
 
 export interface UseProjectStore {
@@ -53,6 +57,7 @@ export function useProjectStore({
   draftId,
   initialMedia,
   initialMediaUri,
+  draftStorage,
 }: UseProjectStoreOptions): UseProjectStore {
   const projectStoreRef = useRef<ProjectStore | null>(null);
   const assetRegistryRef = useRef<AssetRegistry | null>(null);
@@ -60,6 +65,21 @@ export function useProjectStore({
   const projectIdRef = useRef<string | null>(null);
   const [hasPendingRecovery, setHasPendingRecovery] = useState(false);
   const offeredRecoveryRef = useRef<JournalEntry | null>(null);
+  const offeredScopeRef = useRef<AccountScope | null>(null);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsubscribe = subscribeAccountScope(() => {
+      offeredRecoveryRef.current = null;
+      offeredScopeRef.current = null;
+      setHasPendingRecovery(false);
+    });
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+    };
+  }, []);
 
   // Deferred readiness — the store initializes asynchronously on mount.
   // A recovery action landing before init resolves awaits this deferred
@@ -85,22 +105,26 @@ export function useProjectStore({
   // Initialize project store on mount
   useEffect(() => {
     let mounted = true;
+    const scope = getAccountScope();
+    setHasPendingRecovery(false);
     (async () => {
       try {
-        const store = new ProjectStore();
+        if (draftStorage === null) return;
+        const store = draftStorage?.projectStore ?? new ProjectStore();
         await store.init();
         const registry = new AssetRegistry(store);
-        const journal = new CrashJournal(store.getBaseDir());
-        if (!mounted) return;
+        const journal = draftStorage?.crashJournal ?? new CrashJournal(store.getBaseDir());
+        if (!mounted || !isAccountScopeCurrent(scope)) return;
         projectStoreRef.current = store;
         assetRegistryRef.current = registry;
         crashJournalRef.current = journal;
         // The store is ready — drain any recovery-model write that was
         // deferred while the journal was unwritable (scheduleWriteRetry).
-        await CreatorDraftService.flushPendingRecoveryWrites().catch(() => {});
-        if (!mounted) return;
+        if (draftStorage) await draftStorage.flushPendingRecoveryWrites().catch(() => {});
+        else await CreatorDraftService.flushPendingRecoveryWrites().catch(() => {});
+        if (!mounted || !isAccountScopeCurrent(scope)) return;
         const pending = await journal.readRecoverable();
-        if (!mounted || !pending) return;
+        if (!mounted || !isAccountScopeCurrent(scope) || !pending) return;
         // A recovery model is bound to the session it was captured in —
         // the same draft, and the same acquired media. A pending entry
         // for a different draft is left on disk (its own session may
@@ -114,6 +138,7 @@ export function useProjectStore({
           : undefined;
         if (pendingDoc && !recoveryMediaMatches(pendingDoc, incomingMediaUris)) return;
         offeredRecoveryRef.current = pending;
+        offeredScopeRef.current = scope;
         setHasPendingRecovery(true);
       } catch {
         // Project store is optional — AsyncStorage drafts remain the fallback.
@@ -121,8 +146,16 @@ export function useProjectStore({
         readyRef.current?.resolve();
       }
     })();
-    return () => { mounted = false; };
-  }, [draftId, incomingMediaUris]);
+    return () => {
+      mounted = false;
+      projectStoreRef.current = null;
+      assetRegistryRef.current = null;
+      crashJournalRef.current = null;
+      projectIdRef.current = null;
+      offeredRecoveryRef.current = null;
+      offeredScopeRef.current = null;
+    };
+  }, [draftId, draftStorage, incomingMediaUris]);
 
   // ── Crash recovery ─────────────────────────────────────────────────
   // When a pending crash journal entry is detected, the composer shows
@@ -131,7 +164,11 @@ export function useProjectStore({
   // document. If the user declines, we checkpoint the journal to clear
   // the pending state.
   const recoverCrashedProject = useCallback(async () => {
+    const scope = offeredScopeRef.current;
+    const isCurrent = () => mountedRef.current && scope !== null &&
+      offeredScopeRef.current === scope && isAccountScopeCurrent(scope);
     await readyRef.current?.promise;
+    if (!isCurrent()) return;
     const store = projectStoreRef.current;
     const journal = crashJournalRef.current;
     if (!store || !journal) {
@@ -142,6 +179,7 @@ export function useProjectStore({
       // Expired (>24h), attempt-exhausted or pristine entries are
       // already cleared by readRecoverable.
       const pending = await journal.readRecoverable();
+      if (!isCurrent()) return;
       if (!pending) {
         offeredRecoveryRef.current = null;
         setHasPendingRecovery(false);
@@ -170,11 +208,13 @@ export function useProjectStore({
           if (error instanceof RecoveryJournalChangedError) throw error;
           return pending;
         });
+      if (!isCurrent()) return;
       offeredRecoveryRef.current = stamped;
       // Recover the interrupted document, never an unrelated recent project.
       // The journal revision may be newer than the last disk checkpoint.
       const snapshot = safeValidateDocument(stamped.data);
       const pkg = snapshot.success ? null : await store.loadProject(stamped.projectId);
+      if (!isCurrent()) return;
       const recovered = snapshot.data ?? pkg?.composition;
       if (!recovered) return;
       // Media-identity validation — never graft a recovery model onto a
@@ -188,6 +228,7 @@ export function useProjectStore({
           // media copies; the package asset index maps those owned URIs
           // back to their acquisition URIs.
           const resolved = pkg ?? await store.loadProject(stamped.projectId).catch(() => null);
+          if (!isCurrent()) return;
           if (resolved) {
             const resolver = sourceUriResolver(store, resolved);
             matches = recoveryMediaMatches(recovered, incomingMediaUris, resolver);
@@ -212,6 +253,8 @@ export function useProjectStore({
       setIsDirty(true);
       // The next confirmed save checkpoints the journal, preserving retry
       // evidence if the device still cannot persist the recovered revision.
+      offeredRecoveryRef.current = null;
+      offeredScopeRef.current = null;
       setHasPendingRecovery(false);
     } catch {
       // Keep recovery available. Only explicit dismissal discards its offer.
@@ -219,12 +262,18 @@ export function useProjectStore({
   }, [setDocument, setIsDirty, draftId, incomingMediaUris]);
 
   const dismissRecovery = useCallback(async () => {
+    const scope = offeredScopeRef.current;
+    const isCurrent = () => mountedRef.current && scope !== null &&
+      offeredScopeRef.current === scope && isAccountScopeCurrent(scope);
     await readyRef.current?.promise;
+    if (!isCurrent()) return;
     const journal = crashJournalRef.current;
     const offered = offeredRecoveryRef.current;
     try {
       if (journal && offered && !(await journal.commitIfCurrent(offered))) {
+        if (!isCurrent()) return;
         const latest = await journal.readRecoverable();
+        if (!isCurrent()) return;
         const latestDoc = latest?.data ? parseCreatorDocument(latest.data).document : undefined;
         if (latest && (!draftId || latest.projectId === draftId) &&
             (!latestDoc || recoveryMediaMatches(latestDoc, incomingMediaUris))) {
@@ -236,7 +285,9 @@ export function useProjectStore({
       // Retain the prompt so the user can retry a failed disk write.
       return;
     }
+    if (!isCurrent()) return;
     offeredRecoveryRef.current = null;
+    offeredScopeRef.current = null;
     setHasPendingRecovery(false);
   }, [draftId, incomingMediaUris]);
 
@@ -250,11 +301,15 @@ export function useProjectStore({
     const registry = assetRegistryRef.current;
     const store = projectStoreRef.current;
     if (!registry || !store) return null;
+    const scope = getAccountScope();
+    const isCurrent = () => isAccountScopeCurrent(scope)
+      && assetRegistryRef.current === registry && projectStoreRef.current === store;
 
     // Ensure a project exists
     if (!projectIdRef.current) {
       try {
         const pkg = await store.createProject(initialType);
+        if (!isCurrent()) return null;
         projectIdRef.current = pkg.projectId;
       } catch {
         return null;
@@ -265,11 +320,12 @@ export function useProjectStore({
     if (!projectId) return null;
 
     try {
-      return await registry.importAsset(
+      const asset = await registry.importAsset(
         projectId,
         sourceUri,
         { type: mediaType, source: 'gallery' },
       );
+      return isCurrent() ? asset : null;
     } catch {
       return null;
     }

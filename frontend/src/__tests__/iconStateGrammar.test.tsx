@@ -167,14 +167,17 @@ describe('resolveIconName — pair table integrity', () => {
 
 describe('AppIcon — state grammar wiring', () => {
   it('semantic name + focused swaps outline ↔ filled (the toggle contract)', () => {
-    expect(glyphOf(<AppIcon name="heart" focused />)).toBe('heart');
-    expect(glyphOf(<AppIcon name="heart" focused={false} />)).toBe('heart-outline');
-    expect(glyphOf(<AppIcon name="heart" />)).toBe('heart-outline');
+    // `star` is a font glyph with a real outline/filled pair. The toggle contract is about the
+    // borrowed family's pair table; a house noun (heart, bookmark) routes to the house layer and
+    // is covered by the house-routing test below, not here.
+    expect(glyphOf(<AppIcon name="star" focused />)).toBe('star');
+    expect(glyphOf(<AppIcon name="star" focused={false} />)).toBe('star-outline');
+    expect(glyphOf(<AppIcon name="star" />)).toBe('star-outline');
   });
 
   it('raw outline name + focused resolves the filled pair member', () => {
-    expect(glyphOf(<AppIcon concept="heart" focused />)).toBe('heart');
-    expect(glyphOf(<AppIcon concept="bookmark" focused />)).toBe('bookmark');
+    expect(glyphOf(<AppIcon concept="star" focused />)).toBe('star');
+    expect(glyphOf(<AppIcon concept="eye" focused />)).toBe('eye');
   });
 
   it('raw filled name + focused={false} resolves the outline pair member', () => {
@@ -182,8 +185,8 @@ describe('AppIcon — state grammar wiring', () => {
   });
 
   it('variant="filled" resolves a raw outline name through the pair table', () => {
-    expect(glyphOf(<AppIcon name="heart-outline" variant="filled" />)).toBe('heart');
     expect(glyphOf(<AppIcon name="star-outline" variant="filled" />)).toBe('star');
+    expect(glyphOf(<AppIcon name="eye-outline" variant="filled" />)).toBe('eye');
   });
 
   it('unpaired raw names never invent a filled variant', () => {
@@ -197,12 +200,12 @@ describe('AppIcon — state grammar wiring', () => {
 
   it('filled-at-rest glyphs are untouched when no state is declared', () => {
     expect(glyphOf(<AppIcon concept="forward" />)).toBe('chevron-forward');
-    expect(glyphOf(<AppIcon concept="heart" />)).toBe('heart-outline');
+    expect(glyphOf(<AppIcon concept="star" />)).toBe('star-outline');
   });
 
   it('concept + focused resolves the same pair', () => {
-    expect(glyphOf(<AppIcon concept="heart" focused />)).toBe('heart');
-    expect(glyphOf(<AppIcon concept="save" focused={false} />)).toBe('bookmark-outline');
+    expect(glyphOf(<AppIcon concept="star" focused />)).toBe('star');
+    expect(glyphOf(<AppIcon concept="eye" focused={false} />)).toBe('eye-outline');
   });
 
   it('house-drawn nouns route to the house layer, state included', () => {

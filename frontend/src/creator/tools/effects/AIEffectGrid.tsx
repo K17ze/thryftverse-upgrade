@@ -185,6 +185,10 @@ interface TabMeta {
   icon: React.ComponentProps<typeof Ionicons>['name'];
 }
 
+/** Fixed density for the effect grid — see the `numColumns` site for why this one
+ *  is not the product-feed ladder. */
+const EFFECT_GRID_COLUMNS = 3;
+
 const TAB_META: TabMeta[] = [
   { key: 'all', labelKey: 'effects.tabs.all', icon: 'apps-outline' },
   // §11: "ML" tab removed — no ML/generative effects are registered today.
@@ -291,7 +295,10 @@ export function AIEffectGrid({
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.effect.id}
-        numColumns={3}
+        /* Effect tiles are a fixed-density utility grid: they carry a name and a
+           capability badge, and three across is what keeps both legible at any window
+           this sheet can appear in. Deliberate, so it is named rather than inlined. */
+        numColumns={EFFECT_GRID_COLUMNS}
         renderItem={({ item }) => {
           const badge = getCapabilityBadge(item.effect.capabilityClass, false);
           const badgeLabel = t(badge.labelKey);

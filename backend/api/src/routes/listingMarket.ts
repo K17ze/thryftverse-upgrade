@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { isPubliclyViewableListingStatus } from '../../../../packages/domain/listingStatus.js';
 
 // ── Public bid/ask market-data book ────────────────────────────────────
 //
@@ -39,8 +40,7 @@ type ListingMarketRouteDependencies = {
   readDb: Pool;
 };
 
-/** Public listing statuses — same posture as GET /listings/:listingId. */
-const PUBLIC_LISTING_STATUSES = new Set(['active', 'sold']);
+/** Public listing statuses — the same gate GET /listings/:listingId applies, from the same source. */
 
 /** Cap on the public bid ledger returned inline with the book. */
 const RECENT_BID_LIMIT = 10;
@@ -73,7 +73,7 @@ export const registerListingMarketRoutes = ({
     );
 
     const listing = listingResult.rows[0];
-    if (!listing || !PUBLIC_LISTING_STATUSES.has(listing.status)) {
+    if (!listing || !isPubliclyViewableListingStatus(listing.status)) {
       reply.code(404);
       return { ok: false, error: 'Listing not found' };
     }

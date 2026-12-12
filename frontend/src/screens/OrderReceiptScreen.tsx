@@ -18,6 +18,7 @@ import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { formatFullDateTime } from '../utils/dateFormat';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { getOrder, type CommerceOrder } from '../services/commerceApi';
@@ -39,15 +40,12 @@ type OrderReceiptRoute = RouteProp<{ OrderReceipt: { orderId: string } }, 'Order
  *  post-purchase beat rather than a stale celebration. */
 const CONFIRMATION_FRESHNESS_MS = 48 * 60 * 60 * 1000;
 
+// The receipt's own date line is what `formatFullDateTime` is named for: a record
+// read later, where the year is the point. Hand-rolling the same options here put
+// the date in the device's locale rather than the reader's, and left a timestamp
+// the app could not read to be shown as "Invalid Date" on a receipt.
 function formatReceiptDate(iso: string): string {
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return '';
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit' });
+  return formatFullDateTime(iso);
 }
 
 export default function OrderReceiptScreen() {

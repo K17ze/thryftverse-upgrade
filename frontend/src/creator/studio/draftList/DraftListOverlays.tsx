@@ -19,10 +19,12 @@ import { ActionSheet } from '../../../components/sheets/ActionSheet';
 import { SheetContainer } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
-export function DraftActionSheet({ draft, colors, duplicating, onDismiss, onOpen, onDuplicate, onDelete }: {
+export function DraftActionSheet({ draft, colors, duplicating, canOpen = true, canDuplicate = true, onDismiss, onOpen, onDuplicate, onDelete }: {
   draft: DraftMeta | null;
   colors: ThemeColors;
   duplicating: boolean;
+  canOpen?: boolean;
+  canDuplicate?: boolean;
   onDismiss: () => void;
   onOpen: () => void;
   onDuplicate: () => void;
@@ -35,13 +37,13 @@ export function DraftActionSheet({ draft, colors, duplicating, onDismiss, onOpen
       <View style={{ paddingHorizontal: Space.md }}>
         <Text style={{ color: colors.textPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.itemTitle.size, marginBottom: Space.sm }} numberOfLines={2}>{draft.title}</Text>
         {[
-          { label: t('draftList.actionContinue'), onPress: onOpen, destructive: false },
-          { label: duplicating ? t('draftList.actionDuplicating') : t('draftList.actionDuplicate'), onPress: onDuplicate, destructive: false },
-          { label: t('draftList.actionDelete'), onPress: onDelete, destructive: true },
+          { label: t('draftList.actionContinue'), onPress: onOpen, destructive: false, enabled: canOpen },
+          { label: duplicating ? t('draftList.actionDuplicating') : t('draftList.actionDuplicate'), onPress: onDuplicate, destructive: false, enabled: canDuplicate },
+          { label: t('draftList.actionDelete'), onPress: onDelete, destructive: true, enabled: true },
         ].map(action => (
-          <AnimatedPressable key={action.label} onPress={action.onPress} disabled={duplicating} accessibilityState={{ disabled: duplicating, busy: duplicating && action.onPress === onDuplicate }} accessibilityRole="button" accessibilityLabel={action.label}
+          <AnimatedPressable key={action.label} onPress={action.onPress} disabled={duplicating || !action.enabled} accessibilityState={{ disabled: duplicating || !action.enabled, busy: duplicating && action.onPress === onDuplicate }} accessibilityHint={!action.enabled ? t('draftList.scopedEditorUnavailable') : undefined} accessibilityRole="button" accessibilityLabel={action.label}
             style={{ minHeight: Control.row, justifyContent: 'center', paddingVertical: Space.sm, marginTop: action.destructive ? Space.sm : 0 }}>
-            <Text style={{ color: action.destructive ? colors.dangerText : colors.textPrimary, fontFamily: Typography.family.medium, fontSize: TypographyV2.body.size }}>{action.label}</Text>
+            <Text style={{ color: action.destructive ? colors.dangerText : action.enabled ? colors.textPrimary : colors.textMuted, fontFamily: Typography.family.medium, fontSize: TypographyV2.body.size }}>{action.label}</Text>
           </AnimatedPressable>
         ))}
       </View>

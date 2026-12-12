@@ -8,14 +8,9 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 
 export interface SellerPillarTilesProps {
-  /** To-ship count — surfaces on the Orders row meta. */
-  pendingOrdersCount: number;
   /** Optional formatted balance for the Wallet row meta. */
   walletBalanceLabel?: string;
   onOpenWallet: () => void;
-  onOpenOrders: () => void;
-  onOpenAnalytics: () => void;
-  onOpenCloset: () => void;
   onOpenAuctions: () => void;
 }
 
@@ -31,35 +26,27 @@ interface ManageRow {
 }
 
 /**
- * SellerPillarTiles — the hub's management links. eBay's Seller Hub ends
- * its overview with a plain list of destinations (Orders, Payments,
- * Marketing…), not a grid of equal tiles — so this is a flat hairline
- * row list on the canvas: label, right-aligned context meta,
- * chevron. Wallet and Orders carry their live context (balance, to-ship
- * count); the rest navigate clean.
+ * SellerPillarTiles — the hub's TRUE exits. eBay's Seller Hub ends its
+ * overview with a plain list of destinations, not a grid of equal tiles —
+ * so this is a flat hairline row list on the canvas: label, right-aligned
+ * context meta, chevron.
+ *
+ * Folded (2026-12-05 UI/UX wave): Orders, Analytics and Closet used to be
+ * rows here TOO, restating destinations the hub already renders as live
+ * modules above/below the list — a navigation list that re-labels what the
+ * reader just scrolled past is the label-everything disease at page scale.
+ * Only the exits with no module on this surface remain: Wallet (balance
+ * context) and Auctions.
  */
 export const SellerPillarTiles: React.FC<SellerPillarTilesProps> = ({
-  pendingOrdersCount,
   walletBalanceLabel,
   onOpenWallet,
-  onOpenOrders,
-  onOpenAnalytics,
-  onOpenCloset,
   onOpenAuctions,
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
-  const ordersMeta = pendingOrdersCount > 0 ? `${pendingOrdersCount} to ship` : 'Up to date';
-  const ordersBadge =
-    pendingOrdersCount > 0 ? (pendingOrdersCount > 99 ? '99+' : `${pendingOrdersCount}`) : null;
 
   const rows: ManageRow[] = [
-    {
-      id: 'orders', label: 'Orders',
-      meta: ordersMeta, badge: ordersBadge, onPress: onOpenOrders,
-      accessibilityLabel:
-        pendingOrdersCount > 0 ? `Orders, ${pendingOrdersCount} to ship` : 'Orders, up to date',
-    },
     {
       id: 'wallet', label: 'Wallet',
       meta: walletBalanceLabel, onPress: onOpenWallet,
@@ -68,16 +55,8 @@ export const SellerPillarTiles: React.FC<SellerPillarTilesProps> = ({
         : 'Wallet, balances and payouts',
     },
     {
-      id: 'analytics', label: 'Analytics', onPress: onOpenAnalytics,
-      accessibilityLabel: 'Analytics, store performance',
-    },
-    {
       id: 'auctions', label: 'Auctions', onPress: onOpenAuctions,
       accessibilityLabel: 'Auctions, your auction centre',
-    },
-    {
-      id: 'closet', label: 'Closet', onPress: onOpenCloset,
-      accessibilityLabel: 'Closet, saved pieces',
     },
   ];
 

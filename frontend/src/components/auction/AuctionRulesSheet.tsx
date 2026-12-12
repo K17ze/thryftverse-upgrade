@@ -5,8 +5,8 @@ import { BottomSheet } from '../BottomSheet';
 import { Headline, BodyEmphasis } from '../ui/Text';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAuctionBidTerms } from './AuctionBidTermsContext';
+import { resolveAuctionTermsSurfaceCopy, resolveAuctionWindowCopy } from '../../utils/auctionCopyResolution';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 
@@ -15,67 +15,42 @@ interface Props {
   onDismiss: () => void;
 }
 
-const RULES: Array<{ title: string; description: string }> = [
-  {
-    title: 'Place your bid',
-    description:
-      "Enter an amount equal to or above the minimum next bid shown. The system accepts your bid instantly if it's higher than the current top bid.",
-  },
-  {
-    title: 'Maximum bids',
-    description:
-      'Set a maximum bid and the system bids on your behalf, rising only as high as needed to keep you ahead — you never pay more than necessary. Your maximum stays private; other bidders only see the current bid.',
-  },
-  {
-    title: 'Outbid alerts',
-    description:
-      "If another bidder places a higher bid, you'll be notified immediately. Come back and place a new bid to reclaim the top spot.",
-  },
-  {
-    title: 'Extended bidding',
-    description:
-      'If a bid lands in the final minutes, the closing time extends so other bidders have a fair chance to respond. A last-second bid cannot win by running out the clock.',
-  },
-  {
-    title: 'Winning the auction',
-    description:
-      'When the auction ends, the highest eligible bidder wins. Payment and fulfilment actions appear only when the auction provides them.',
-  },
-  {
-    title: 'Buy Now option',
-    description:
-      'Some auctions include a Buy Now price. Confirming it records the fixed-price winning bid and ends the auction immediately.',
-  },
-  {
-    title: 'Reserve prices',
-    description:
-      'Some auctions have a hidden reserve price set by the seller. If the highest bid hasn\'t met the reserve when the auction ends, the seller isn\'t obligated to sell. The "Reserve met" badge means the current top bid has reached or exceeded this threshold.',
-  },
-  {
-    title: 'Currency & payments',
-    description:
-      'Bids are placed in GBP and automatically converted to your local currency for display. Final settlement uses the 1ZE platform value.',
-  },
-];
-
-function formatWindowSeconds(seconds: number | null | undefined): string | null {
-  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return null;
-  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
-  if (seconds % 60 === 0) return `${seconds / 60}m`;
-  return `${seconds}s`;
+/**
+ * The topics this sheet explains.
+ *
+ * They are reference topics, not steps: "Outbid alerts" does not follow "Maximum bids" in a sequence a
+ * person performs. The sheet used to number them 1–8 in filled brand circles, which claimed an order the
+ * content does not have and gave eight unrelated paragraphs equal visual weight. The words live in the
+ * auction's own `rules.topics` catalogue now, resolved here in the order they read best.
+ */
+function explainBidding(t: ReturnType<typeof useAppTranslation>['t']) {
+  return [
+    { id: 'placeBid', title: t('auction.rules.topics.placeBid.title'), body: t('auction.rules.topics.placeBid.body') },
+    { id: 'maxBid', title: t('auction.rules.topics.maxBid.title'), body: t('auction.rules.topics.maxBid.body') },
+    { id: 'outbid', title: t('auction.rules.topics.outbid.title'), body: t('auction.rules.topics.outbid.body') },
+    { id: 'extended', title: t('auction.rules.topics.extended.title'), body: t('auction.rules.topics.extended.body') },
+    { id: 'winning', title: t('auction.rules.topics.winning.title'), body: t('auction.rules.topics.winning.body') },
+    { id: 'buyNow', title: t('auction.rules.topics.buyNow.title'), body: t('auction.rules.topics.buyNow.body') },
+    { id: 'reserve', title: t('auction.rules.topics.reserve.title'), body: t('auction.rules.topics.reserve.body') },
+    { id: 'currency', title: t('auction.rules.topics.currency.title'), body: t('auction.rules.topics.currency.body') },
+  ];
 }
 
 /**
- * How bidding works bottom sheet — static educational content, followed by
- * the server-declared terms for this specific lot when the bid-terms read
- * has landed (reserve state, anti-sniping policy, retraction window). The
- * static rules explain the platform; the terms block states the facts.
+ * How bidding works bottom sheet — the platform's rules, followed by the server-declared terms for this
+ * specific lot when the bid-terms read has landed (reserve state, anti-sniping policy, retraction window).
+ * The rules explain the platform; the terms block states the facts of this lot. The sheet's title and the
+ * row that opens it are the same entry, so the control names the place it goes to.
  */
 export function AuctionRulesSheet({ visible, onDismiss }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
   const bidTerms = useAuctionBidTerms();
+  const rules = explainBidding(t);
+  // The same entry the detail's disclosure row carries: a control and the place it opens must not be
+  // spelled two different ways.
+  const rulesTitle = resolveAuctionTermsSurfaceCopy().rulesLabel;
 
   // Lot-specific terms — every line is server-derived; nothing here is
   // computed from the detail payload or assumed from defaults.
@@ -99,9 +74,11 @@ export function AuctionRulesSheet({ visible, onDismiss }: Props) {
     }
 
     const anti = bidTerms.antiSniping;
-    const windowLabel = formatWindowSeconds(anti.windowSeconds);
-    const extensionLabel = formatWindowSeconds(anti.extensionSeconds);
-    if (anti.enabled && windowLabel && extensionLabel) {
+    const windowLabel = resolveAuctionWindowCopy(anti.windowSeconds);
+    const extensionLabel = resolveAuctionWindowCopy(anti.extensionSeconds);
+    if (!anti.enabled) {
+      lines.push(t('auction.rules.antiSnipingOff'));
+    } else if (windowLabel && extensionLabel) {
       lines.push(
         anti.maxExtensions != null
           ? t('auction.rules.antiSnipingCapped', {
@@ -116,7 +93,10 @@ export function AuctionRulesSheet({ visible, onDismiss }: Props) {
             }),
       );
     } else {
-      lines.push(t('auction.rules.antiSnipingOff'));
+      // `enabled` is a required field and the two windows are nullable, so a lot can declare the policy
+      // without declaring the window it applies to. The old else-branch called that "off", which
+      // contradicts the contract. Naming the policy without inventing numbers is the truthful line.
+      lines.push(t('auction.rules.antiSnipingWindowUnstated'));
     }
 
     lines.push(
@@ -136,21 +116,16 @@ export function AuctionRulesSheet({ visible, onDismiss }: Props) {
       snapPoint={0.65}
     >
       <View style={styles.sheetHeader}>
-        <Headline style={styles.sheetTitle}>How bidding works</Headline>
+        <Headline style={styles.sheetTitle}>{rulesTitle}</Headline>
       </View>
       <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
         <View style={styles.rulesContainer}>
-          {RULES.map((rule, index) => (
-            <View key={index} style={styles.ruleItem}>
-              <View style={[styles.ruleNumber, { backgroundColor: colors.brand }]}>
-                <Text style={[styles.ruleNumberText, { color: colors.textInverse }]}>{index + 1}</Text>
-              </View>
-              <View style={styles.ruleContent}>
-                <BodyEmphasis style={styles.ruleTitle}>{rule.title}</BodyEmphasis>
-                <Text style={[styles.ruleDescription, { color: colors.textSecondary }]}>
-                  {rule.description}
-                </Text>
-              </View>
+          {rules.map((rule) => (
+            <View key={rule.id} style={styles.ruleItem}>
+              <BodyEmphasis style={styles.ruleTitle}>{rule.title}</BodyEmphasis>
+              <Text style={[styles.ruleDescription, { color: colors.textSecondary }]}>
+                {rule.body}
+              </Text>
             </View>
           ))}
 
@@ -199,27 +174,6 @@ const styles = StyleSheet.create({
     gap: Space.lg,
   },
   ruleItem: {
-    flexDirection: 'row',
-    gap: Space.md,
-    alignItems: 'flex-start',
-  },
-  ruleNumber: {
-    width: Space.xl,
-    height: Space.xl,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    marginTop: Space.xxs,
-  },
-  ruleNumberText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: FontFamily.bold,
-    fontVariant: ['tabular-nums'],
-  },
-  ruleContent: {
-    flex: 1,
     gap: Space.xs,
   },
   ruleTitle: {

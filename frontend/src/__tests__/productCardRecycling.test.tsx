@@ -9,7 +9,34 @@ import { toHomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
 import { assembleDiscoveryFeed } from '../utils/discoveryFeedAssembly';
 
 const { measureCover } = vi.hoisted(() => ({ measureCover: vi.fn() }));
-vi.mock('../utils/measuredMediaRatio', () => ({ useMeasuredMediaRatio: () => null, recordMeasuredMediaRatio: measureCover }));
+vi.mock('../utils/measuredMediaRatio', () => {
+  const measuredMediaRatioKey = (owner: string, ownerId: string, mediaId: string | null | undefined, uri: string | null | undefined) =>
+    !ownerId || !uri?.trim() ? null : JSON.stringify(['rendered-cover', owner, ownerId, mediaId ?? null, uri]);
+  const recordMeasuredMediaRatio: (key: string | null | undefined, width: unknown, height: unknown) => void =
+    (key, width, height) => { if (!key) return; measureCover(key, width, height); };
+  return {
+    useMeasuredMediaRatio: () => null,
+    recordMeasuredMediaRatio,
+    measuredMediaRatioKey,
+    // Same composition the real owner applies: no measurement key when the
+    // caller already has an authoritative ratio.
+    useMediaAspectRatio: ({ owner, ownerId, mediaId, uri, authoritative, reservation }: {
+      owner: string; ownerId: string; mediaId?: string | null; uri?: string | null;
+      authoritative?: number | null; reservation: number;
+    }) => {
+      const sourceUri = typeof uri === 'string' ? uri.trim() : '';
+      const measurementKey = authoritative == null ? measuredMediaRatioKey(owner, ownerId, mediaId, sourceUri) : null;
+      return {
+        sourceUri,
+        measurementKey,
+        ratio: authoritative ?? reservation,
+        onLoad: (event: { source: { width: number; height: number } }) => {
+          recordMeasuredMediaRatio(measurementKey, event.source.width, event.source.height);
+        },
+      };
+    },
+  };
+});
 
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
@@ -24,6 +51,7 @@ vi.mock('../store/useStore', () => ({
 }));
 vi.mock('../components/CachedImage', () => ({
   CachedImage: (props: Record<string, unknown>) => React.createElement('CardImage', props),
+  resolveCachedImageSourceUri: (uri: string) => uri,
 }));
 vi.mock('../components/ImageEmptyGraphic', () => ({
   ImageEmptyGraphic: () => React.createElement('MissingImage'),
@@ -65,7 +93,10 @@ describe('ProductCard recycled media', () => {
     expect(home.media.blurhash).toBeUndefined();
     expect(home.media.lqip).toBeUndefined();
     expect(home.media.focalPoint).not.toEqual(otherImage.focalPoint);
-    expect(home.aspectRatio).toBeCloseTo(4 / 3);
+    /* The two surfaces use opposite conventions on purpose: the feed unit's
+       `aspectRatio` is width ÷ height (0.75 = 3:4 portrait), the home card's
+       `mediaHeightRatio` is height ÷ width (900/1600 of the same image). */
+    expect(home.mediaHeightRatio).toBeCloseTo(4 / 3);
     for (const element of [
       <ProductCard key="card" item={item} onPress={onPress} />,
       <ProductDiscoveryTile key="tile" item={item} downscaleWidth={180} onPress={onPress} />,
@@ -122,8 +153,37 @@ describe('ProductCard recycled media', () => {
       mediaAspectRatio: 1600 / 900, mediaWidth: 1600, mediaHeight: 900 };
     expect(resolveServerListingMediaAspectRatio(item)).toBe(0.75);
     expect(assembleDiscoveryFeed([item], 2)[0]).toMatchObject({ mediaUri: still.uri, aspectRatio: 0.75 });
-    expect(toHomeDiscoveryItemVM(item, { isSaved: false, currency: 'GBP' }).aspectRatio).toBeCloseTo(900 / 1600);
+    expect(toHomeDiscoveryItemVM(item, { isSaved: false, currency: 'GBP' }).mediaHeightRatio).toBeCloseTo(900 / 1600);
     expect(resolveServerListingMediaAspectRatio({ ...item, media: [video, { ...still, width: null, height: null }] })).toBeNull();
+  });
+
+  it('keys measured geometry to the rendered cover across Home and Discover, not the recycled listing id', async () => {
+    const mediaRecord = (id: string, uri: string): ListingMediaRecord => ({
+      id, uri, url: uri, kind: 'image', sortOrder: 0, width: null, height: null,
+      focalPoint: null, poster: null, posterVerifiedAt: null, blurhash: null, lqip: null, derivatives: [],
+    });
+    const item = { ...listing('same-listing', 'old-cover.jpg'), media: [mediaRecord('old-media', 'old-cover.jpg')] };
+    const home = toHomeDiscoveryItemVM(item, { isSaved: false, currency: 'GBP' });
+    const firstKey = home.media.measurementKey;
+    expect(firstKey).toBe(JSON.stringify(['rendered-cover', 'listing', 'same-listing', 'old-media', 'old-cover.jpg']));
+
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<ProductDiscoveryTile item={item} downscaleWidth={180} onPress={onPress} />); });
+    const firstImage = tree.root.findByType('CardImage' as React.ElementType);
+    expect(firstImage.props.uri).toBe('old-cover.jpg');
+    const lateOldLoad = firstImage.props.onLoad;
+
+    const replacement = { ...item, images: ['new-cover.jpg'], media: [mediaRecord('new-media', 'new-cover.jpg')] };
+    await act(async () => { tree.update(<ProductDiscoveryTile item={replacement} downscaleWidth={180} onPress={onPress} />); });
+    const newImage = tree.root.findByType('CardImage' as React.ElementType);
+    expect(newImage.props.uri).toBe('new-cover.jpg');
+    const newKey = JSON.stringify(['rendered-cover', 'listing', 'same-listing', 'new-media', 'new-cover.jpg']);
+    expect(newKey).not.toBe(firstKey);
+    await act(async () => lateOldLoad({ source: { width: 800, height: 600 } }));
+    expect(measureCover).toHaveBeenLastCalledWith(firstKey, 800, 600);
+    await act(async () => newImage.props.onLoad({ source: { width: 600, height: 800 } }));
+    expect(measureCover).toHaveBeenLastCalledWith(newKey, 600, 800);
+    await act(async () => tree.unmount());
   });
 
   it('honours an explicit image kind even when the URI resembles a video', async () => {
@@ -176,6 +236,7 @@ describe('ProductCard recycled media', () => {
   it('inspects actual photos in discovery, retains open/preview and resets the recycled pager', async () => {
     const open = vi.fn(); const preview = vi.fn(); const save = vi.fn();
     const item = { ...listing('a', 'cover.jpg'), images: ['cover.jpg', 'back.jpg', 'cover.jpg', 'clip.mp4'] };
+    const homeKey = toHomeDiscoveryItemVM(item, { isSaved: false, currency: 'GBP' }).media.measurementKey;
     let tree!: TestRenderer.ReactTestRenderer;
     const render = (id: string) => <ProductDiscoveryTile item={{ ...item, id }} downscaleWidth={180}
       onPress={open} onLongPress={preview} onSaveToggle={save} />;
@@ -200,7 +261,8 @@ describe('ProductCard recycled media', () => {
     await act(async () => pager().props.onAccessibilityAction({ nativeEvent: { actionName: 'longpress' } }));
     expect(preview).toHaveBeenCalledTimes(2);
     await act(async () => photo.root.findByType('CardImage' as React.ElementType).props.onLoad({ source: { width: 800, height: 1000 } }));
-    expect(measureCover).toHaveBeenCalledWith('a', 800, 1000);
+    expect(homeKey).toBe(JSON.stringify(['rendered-cover', 'listing', 'a', null, 'cover.jpg']));
+    expect(measureCover).toHaveBeenCalledWith(homeKey, 800, 1000);
     await act(async () => tree.update(render('b')));
     expect(pager().props.accessibilityValue.now).toBe(1);
     await act(async () => { tree.unmount(); photo.unmount(); });

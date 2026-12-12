@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { FeedLayout, Space } from '../../theme/designTokens';
 import { getSlotPluralLabel, type OutfitSlot, type StyleItem } from '../../services/styleGraph';
 import { EmptyState } from '../EmptyState';
 import { T } from '../ui/Text';
@@ -15,8 +15,9 @@ export interface OutfitBuilderItemSectionProps {
   screenWidth: number;
 }
 
-/** Section header + 2-column item grid for the active slot (with its own
- *  per-slot empty state). Layout preserved verbatim from the original. */
+/** Section header + item grid for the active slot (with its own per-slot empty
+ *  state). The grid columns and tile width come from the published feed owner at
+ *  the insets this section actually applies. */
 function OutfitBuilderItemSectionImpl({
   activeSlot,
   slotItems,
@@ -25,6 +26,13 @@ function OutfitBuilderItemSectionImpl({
   screenWidth }: OutfitBuilderItemSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(), []);
+  /* `grid` insets by Space.md on both sides and gaps by the published cell gutter.
+     The thumb used to size itself `(screenWidth − Space.lg)/2` from a screen width
+     it was handed, so two of them measured `screenWidth − 24` against a
+     `screenWidth − 32` content box and the "2-column item grid" this file documents
+     could only ever lay out one column — on every phone width. */
+  const columns = FeedLayout.columnsFor(screenWidth);
+  const thumbWidth = FeedLayout.tileWidth(screenWidth, columns, Space.md);
   return (
     <>
       {/* Section Header */}
@@ -48,7 +56,7 @@ function OutfitBuilderItemSectionImpl({
                 item={item}
                 onPress={() => onToggleItem(item)}
                 isSelected={selectedItemId === item.id}
-                screenWidth={screenWidth}
+                thumbWidth={thumbWidth}
               />
             </View>
           ))}
@@ -71,6 +79,6 @@ function createStyles() {
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    gap: FeedLayout.gridGap,
     paddingHorizontal: Space.md } });
 }

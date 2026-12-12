@@ -10,23 +10,40 @@
 import React from 'react';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type {
+  ListingFilterBucket,
   ListingSortKey,
-  ListingStatus,
   ListingStatusFilter,
 } from './listingManagementModel';
+import { useLocale } from '@/lib/i18n';
 
-const FILTERS: { value: ListingStatusFilter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'sold', label: 'Sold' },
-  { value: 'draft', label: 'Drafts' },
+/**
+ * The chips a seller can ask the shelf for. The words are the shared inventory
+ * vocabulary (`inventory.tabs.*`) the native tab strip uses, so both clients name
+ * the same buckets in the reader's language.
+ *
+ * The native strip also offers `underReview`, which this surface does not: a
+ * listing held for review is reachable here only under All. That chip needs
+ * filter logic, not a label, so it is not smuggled in as a word.
+ */
+const FILTERS: { value: ListingStatusFilter; labelKey: string }[] = [
+  { value: 'all', labelKey: 'inventory.tabs.all' },
+  { value: 'active', labelKey: 'inventory.tabs.active' },
+  { value: 'paused', labelKey: 'inventory.tabs.paused' },
+  { value: 'sold', labelKey: 'inventory.tabs.sold' },
+  { value: 'draft', labelKey: 'inventory.tabs.draft' },
 ];
 
-const SORTS: { key: ListingSortKey; label: string }[] = [
-  { key: 'newest', label: 'Newest' },
+/**
+ * `newest` and `likes` resolve through the shared sort vocabulary the search and
+ * profile surfaces already use. `views` has no shared word: no surface in the
+ * catalogue offers a most-viewed option, and this client resolves a missing key
+ * by printing the key, so naming one here would put a path on a control. It
+ * stays an explicit English literal and a tracked translation gap instead.
+ */
+const SORTS: { key: ListingSortKey; label: string; labelKey?: string }[] = [
+  { key: 'newest', label: 'Newest', labelKey: 'search.sort.newest' },
   { key: 'views', label: 'Views' },
-  { key: 'likes', label: 'Likes' },
+  { key: 'likes', label: 'Likes', labelKey: 'search.sort.mostLiked' },
 ];
 
 export function ListingManagementToolbar({
@@ -43,13 +60,15 @@ export function ListingManagementToolbar({
   sort: ListingSortKey;
   onSort: (s: ListingSortKey) => void;
   /** Per-status counts for the tab badges — mirrors mobile's tab counts. */
-  counts: Record<ListingStatus, number>;
+  counts: Record<ListingFilterBucket, number>;
   visibleCount: number;
   totalCount: number;
 }) {
+  const { t } = useLocale();
   const options = FILTERS.map((f) => ({
-    ...f,
-    count: f.value === 'all' ? totalCount : counts[f.value as ListingStatus],
+    value: f.value,
+    label: t(f.labelKey),
+    count: f.value === 'all' ? totalCount : counts[f.value],
   }));
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -74,7 +93,7 @@ export function ListingManagementToolbar({
                   : 'font-medium text-text-muted hover:text-text-primary'
               }`}
             >
-              {s.label}
+              {s.labelKey ? t(s.labelKey) : s.label}
             </button>
           </React.Fragment>
         ))}

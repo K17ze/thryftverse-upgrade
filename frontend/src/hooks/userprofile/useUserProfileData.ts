@@ -19,6 +19,7 @@ import type { ListingApiItem, UserListingBrowseOptions } from '../../services/li
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem, SellerReviewSummary } from '../../services/sellerReviewsApi';
 import { fetchUserPublicMoodboards, type Moodboard } from '../../services/moodboardApi';
+import { formatMonthHeading } from '../../utils/dateFormat';
 import { moodboardsToBoardItems, type BoardItem } from '../../components/profile/boardItems';
 import type { ShopRailItem } from '../../components/profile/ShopRail';
 import type { UserProfileTab, UserProfileShopSegment } from './types';
@@ -134,7 +135,13 @@ export function useUserProfileData(
   const displayHandle = targetProfile ? `@${targetProfile.username}` : '';
   const displayAvatar = targetProfile?.avatar || undefined;
   const displayCover = targetProfile?.coverPhoto || '';
-  const memberSince = targetProfile?.createdAt ? new Date(targetProfile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long' }) : undefined;
+  // Joined-date line: a month band, named through the app's one month authority.
+  // `toLocaleDateString(undefined, …)` used the device's locale, so a reader who
+  // chose Deutsch on an English-configured phone read a stranger's joining date in
+  // a language they had not picked. An unreadable join date renders nothing.
+  const memberSince = targetProfile?.createdAt
+    ? formatMonthHeading(targetProfile.createdAt) || undefined
+    : undefined;
 
   // Tab counts - ratingAverage consumed by ProfileHero via stats
   const activeCount = stats?.activeListingCount ?? 0;

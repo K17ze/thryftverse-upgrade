@@ -21,6 +21,7 @@ import {
   toEtaLabel,
   toPostageOptionFromQuote,
   selectRefreshedShippingQuote,
+  buildShippingQuoteDestinationKey,
 } from '../../utils/checkoutFlow';
 import { useCheckoutCapabilities } from './useCheckoutCapabilities';
 import { namespaceT } from '../../i18n/i18n';
@@ -66,6 +67,9 @@ export interface UseCheckoutHydrationOptions {
   userId: string | undefined;
   savedAddressId: number | undefined;
   savedAddressPostcode: string | undefined;
+  /** After the buyer opens address edit in a resumed-order checkout, honor
+   *  the newly saved address instead of restoring the order's old address. */
+  preferSavedAddressForOrder?: boolean;
   savedPaymentMethodId: number | undefined;
   saveAddress: (address: SaveAddressInput) => void;
   clearSavedAddress: () => void;
@@ -90,6 +94,7 @@ export function useCheckoutHydration({
   userId,
   savedAddressId,
   savedAddressPostcode,
+  preferSavedAddressForOrder = false,
   savedPaymentMethodId,
   saveAddress,
   clearSavedAddress,
@@ -118,6 +123,10 @@ export function useCheckoutHydration({
   // quoteId and can be sent to POST /orders directly. The delivery selector
   // renders these; the recommended quote pre-selects postageOption.
   const [shippingQuotes, setShippingQuotes] = useState<ShippingQuoteItem[]>([]);
+  // Shipping quotes are scoped to the destination used to request them.
+  // Keep that identity alongside the data so an old quote cannot enable Pay
+  // after the buyer changes address while hydration is in flight.
+  const [shippingQuoteDestinationKey, setShippingQuoteDestinationKey] = useState<string | null>(null);
 
   const requestGeneration = useRef(0);
   const refreshGeneration = useRef(0);
@@ -141,6 +150,7 @@ export function useCheckoutHydration({
       setBackendAddresses([]);
       setBackendPaymentMethods([]);
       setShippingQuotes([]);
+      setShippingQuoteDestinationKey(null);
       setPostageOption(defaultPostageOption());
       setCheckoutCapabilities(null);
     }
@@ -151,6 +161,10 @@ export function useCheckoutHydration({
     setPaymentError(null);
     setCapabilityError(null);
     setShippingError(null);
+    // Do not let a prior destination's persisted quote survive a refresh
+    // that fails early (for example, an inaccessible resumed order).
+    setShippingQuotes([]);
+    setShippingQuoteDestinationKey(null);
 
     try {
       // Order-bound branch — fetch the authoritative order first. The listing
@@ -187,7 +201,9 @@ export function useCheckoutHydration({
       });
       // Resume fidelity: an already-bound order carries the buyer's earlier
       // address/payment selections — prefer them over store defaults.
-      const preferredAddressId = boundOrderRow?.addressId ?? savedAddressId;
+      const preferredAddressId = orderId && !preferSavedAddressForOrder
+        ? boundOrderRow?.addressId ?? savedAddressId
+        : savedAddressId;
       const preferredPaymentMethodId = boundOrderRow?.paymentMethodId ?? savedPaymentMethodId;
 
       const [
@@ -290,6 +306,7 @@ export function useCheckoutHydration({
         if (!primaryCarrier) {
           setPostageOption(unavailableRegionPostageOption());
           setShippingQuotes([]);
+          setShippingQuoteDestinationKey(null);
           setShippingError(namespaceT('commerce')('checkout.shippingNotAvailable'));
         } else {
           const fallbackOption: CheckoutPostageOption = {
@@ -303,6 +320,13 @@ export function useCheckoutHydration({
           };
 
           if (quoteListingId && quoteAddressId) {
+            const requestDestinationKey = buildShippingQuoteDestinationKey({
+              buyerId: userId,
+              listingId: quoteListingId,
+              addressId: quoteAddressId,
+              postcode: quotePostcode,
+              declaredValueGbp,
+            });
             try {
               const quoteResponse = await getShippingQuote({
                 buyerId: userId,
@@ -319,6 +343,7 @@ export function useCheckoutHydration({
               // order-ready shipping option (quoteId + carrierId).
               const quotes = quoteResponse.quotes ?? [];
               setShippingQuotes(quotes);
+              setShippingQuoteDestinationKey(requestDestinationKey);
 
               // Quote IDs rotate on refresh. Retain an unambiguous carrier
               // choice while adopting the fresh price, ETA and policy snapshot.
@@ -329,28 +354,32 @@ export function useCheckoutHydration({
             } catch {
               if (!isCurrent()) return;
               setShippingQuotes([]);
+              setShippingQuoteDestinationKey(null);
               setPostageOption(fallbackOption);
               setShippingError(namespaceT('commerce')('checkout.shippingQuoteStale'));
             }
           } else {
             setShippingQuotes([]);
+            setShippingQuoteDestinationKey(null);
             setPostageOption(fallbackOption);
           }
         }
       } else {
         setCheckoutCapabilities(null);
         setShippingQuotes([]);
+        setShippingQuoteDestinationKey(null);
         setPostageOption(defaultPostageOption());
       }
     } catch {
       if (!isCurrent()) return;
       setShippingQuotes([]);
+      setShippingQuoteDestinationKey(null);
       setPostageOption(defaultPostageOption());
       setShippingError(namespaceT('commerce')('checkout.checkoutRefreshError'));
     } finally {
       if (isCurrent()) setIsHydrating(false);
     }
-  }, [userId, orderId, itemId, item, quantity, bundleListingIds, savedAddressId, savedAddressPostcode, saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod, savedPaymentMethodId, setCheckoutCapabilities, setCapabilityError]);
+  }, [userId, orderId, itemId, item, quantity, bundleListingIds, savedAddressId, savedAddressPostcode, preferSavedAddressForOrder, saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod, savedPaymentMethodId, setCheckoutCapabilities, setCapabilityError]);
 
   // Single focus-based hydration — no duplicate mount effect
   useFocusEffect(
@@ -396,6 +425,7 @@ export function useCheckoutHydration({
     postageOption,
     setPostageOption,
     shippingQuotes,
+    shippingQuoteDestinationKey,
     hydrateCheckout,
     handleRefreshCheckout,
   };

@@ -150,3 +150,74 @@ describe('PASS 5.3: mapApiErrorToTransactionError — IDEMPOTENCY_KEY_REUSED', (
     expect(result.isAmbiguous).toBe(false);
   });
 });
+
+// ── A 409 that has not finished deciding, and a refusal that was never sent ──
+
+describe('a same-key bid still committing is “not yet”, not a closed lot', () => {
+  it('does not tell a bidder their auction ended while their own bid is landing', () => {
+    const result = mapApiErrorToTransactionError(
+      new Error('in flight'),
+      'fallback',
+      'IDEMPOTENCY_IN_PROGRESS',
+      409,
+      'A bid with this idempotency key is still in progress. Retry to fetch the result.',
+      false,
+    );
+    expect(result.kind).toBe('transaction_in_progress');
+    expect(result.isAmbiguous).toBe(true);
+    expect(result.canRetry).toBe(true);
+    expect(result.transactionPossible).toBe(true);
+    // The sheet treats it as an unknown outcome and reconciles, instead of ending the lot.
+    expect(result.kind).not.toBe('auction_ended');
+  });
+
+  it('reads the reason from the payload too, because older routes carry it only there', () => {
+    const result = mapApiErrorToTransactionError(
+      new Error('in flight'),
+      'fallback',
+      null,
+      409,
+      'IDEMPOTENCY_IN_PROGRESS',
+      false,
+    );
+    expect(result.kind).toBe('transaction_in_progress');
+    // `parseApiError` surfaces the machine token as the message, so the sheet must never render it.
+    expect(result.messageKey).toBe('serverError');
+    expect(result.message).not.toContain('IDEMPOTENCY_IN_PROGRESS');
+  });
+
+  it('still calls an unexplained 409 what it is: the lot closed', () => {
+    const result = mapApiErrorToTransactionError(
+      new Error('closed'),
+      'fallback',
+      null,
+      409,
+      'Bidding is no longer open for this auction.',
+      false,
+    );
+    expect(result.kind).toBe('auction_ended');
+    expect(result.isAmbiguous).toBe(false);
+  });
+});
+
+describe('a refusal made before the request is not an unknown outcome', () => {
+  it('keeps the copy the owner authored instead of rendering its English fallback', () => {
+    const guard = Object.assign(new Error('You are offline. Reconnect and try again.'), {
+      messageKey: 'offlineRetry',
+    });
+    const result = mapApiErrorToTransactionError(guard, 'fallback', null, undefined, guard.message, false);
+    expect(result.kind).toBe('not_dispatched');
+    expect(result.messageKey).toBe('offlineRetry');
+    expect(result.isAmbiguous).toBe(false);
+    expect(result.canRetry).toBe(true);
+  });
+
+  it('does not send the bidder to check activity for a bid that was never attempted', () => {
+    const guard = Object.assign(new Error('Bid submission is not available right now.'), {
+      messageKey: 'bidUnavailable',
+    });
+    const result = mapApiErrorToTransactionError(guard, 'fallback', null, undefined, guard.message, false);
+    expect(result.isAmbiguous).toBe(false);
+    expect(result.messageKey).toBe('bidUnavailable');
+  });
+});

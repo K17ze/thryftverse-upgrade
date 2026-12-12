@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
+import Reanimated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppRefreshControl } from '../AppRefreshControl';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,6 +14,8 @@ import { FlagshipState } from '../flagship';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { insertCollectionRailUnit } from '../../utils/discoveryFeedAssembly';
 import { createUnifiedDiscoveryStyles } from '../../presentation/unifiedDiscoveryStyles';
+import { useMotionConfig } from '../../hooks/useMotionConfig';
+import { Motion } from '../../theme/motionTokens';
 import type { DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
@@ -54,7 +57,10 @@ export function DiscoveryFeedView({
   onMoodboardPress,
   onCollectionPress,
   onRefresh,
+  onModuleRetry,
+  onRetryListings,
   staleModules,
+  loadingModules,
   listingsError,
   onEditorialPress,
   isRefreshing,
@@ -85,9 +91,15 @@ export function DiscoveryFeedView({
   onMoodboardPress: (id: string) => void;
   onCollectionPress: (id: string) => void;
   onRefresh: () => void;
+  /** Retry one failed content source without restarting its neighbours. */
+  onModuleRetry?: (module: DiscoveryModuleId) => void;
+  /** Listing sync retry is scoped to listings and its active cursor. */
+  onRetryListings?: () => void;
   /** Modules whose last refresh rejected, by identity — each renders a
    *  restrained retry row at its own position (F21/FRESH-10). */
   staleModules?: DiscoveryModuleId[];
+  /** Modules currently retrying; their retry affordance becomes busy/disabled. */
+  loadingModules?: DiscoveryModuleId[];
   /** Last listings-sync failure while the feed stays populated — rendered
    *  as an inline retry row at the feed position, not a blocking state. */
   listingsError?: string | null;
@@ -119,6 +131,29 @@ export function DiscoveryFeedView({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('discovery');
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
+
+  // Segment switch — when the category pill changes, the incoming content
+  // enters with the published segmentSwitch family (240ms, small directional
+  // travel, crisp curve): the feed reads as moving, not as a page swap. The
+  // list is never remounted — the wrapper only animates what the same grid
+  // already holds. First paint, pagination and refresh are silent; reduced
+  // motion collapses travel and duration through useMotionConfig.
+  const { transitions } = useMotionConfig();
+  const segmentEnter = useSharedValue(1);
+  const previousCategory = useRef(activeCategory);
+  useEffect(() => {
+    if (previousCategory.current === activeCategory) return;
+    previousCategory.current = activeCategory;
+    segmentEnter.value = 0;
+    segmentEnter.value = withTiming(1, {
+      duration: transitions.segmentSwitch.duration,
+      easing: Motion.easing.crisp,
+    });
+  }, [activeCategory, segmentEnter, transitions.segmentSwitch.duration]);
+  const segmentContentStyle = useAnimatedStyle(() => ({
+    opacity: segmentEnter.value,
+    transform: [{ translateX: (1 - segmentEnter.value) * transitions.segmentSwitch.translateX }],
+  }));
   // Columns resolve from the published ladder against the live window — the
   // same pure function the assembling hook ran on the same width, so the
   // spans carried in `units` and the renderer's column count always agree.
@@ -153,12 +188,14 @@ export function DiscoveryFeedView({
 
   // A failed module's inline retry — hairline row, meta copy, brand text
   // action. Reuses the active-filters row grammar; no new chrome.
-  const renderModuleRetry = (label: string) => (
+  const renderModuleRetry = (label: string, onRetry: (() => void) | undefined, isRetrying = false) => onRetry ? (
     <AnimatedPressable
       key={label}
-      onPress={onRefresh}
+      onPress={onRetry}
+      disabled={isRetrying}
       accessibilityRole="button"
       accessibilityLabel={t('feed.moduleFailedA11y', { label })}
+      accessibilityState={{ disabled: isRetrying, busy: isRetrying }}
       // Full-width hairline strip — the row declares its own 48pt box, so the clearance is
       // computed from that box instead of hand-written as a zero.
       style={[styles.activeFiltersRow, { minHeight: Control.row }]}
@@ -169,10 +206,10 @@ export function DiscoveryFeedView({
         {t('feed.moduleFailed', { label })}
       </Text>
       <Text style={styles.clearFiltersText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-        {t('common:buttons.retry')}
+        {t(isRetrying ? 'common:states.loading' : 'common:buttons.retry')}
       </Text>
     </AnimatedPressable>
-  );
+  ) : null;
 
   // Feed-positioned modules: looks/posters/moodboards are woven into the
   // masonry units, and the listings sync feeds the grid body — their retry
@@ -181,8 +218,8 @@ export function DiscoveryFeedView({
     <>
       {(['looks', 'posters', 'moodboards'] as const)
         .filter((m) => !isFiltered && staleModules?.includes(m))
-        .map((m) => renderModuleRetry(MODULE_LABELS[m]))}
-      {listingsError ? renderModuleRetry(t('feed.latestItems')) : null}
+        .map((m) => renderModuleRetry(MODULE_LABELS[m], onModuleRetry ? () => onModuleRetry(m) : undefined, loadingModules?.includes(m)))}
+      {listingsError ? renderModuleRetry(t('feed.latestItems'), onRetryListings) : null}
     </>
   ) : null;
 
@@ -323,14 +360,14 @@ export function DiscoveryFeedView({
           actionLabel={t('feed.browseAll')}
           onAction={() => onCategoryChange('All')}
         />
-        {hasMore && onEndReached && !isOffline && (
-          <AnimatedPressable onPress={onEndReached} disabled={isLoadingMore} accessibilityRole="button"
-            accessibilityLabel={t('feed.loadMoreItems')} accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
+        {hasMore && (pageError ? onRetryPage : onEndReached) && !isOffline && (
+          <AnimatedPressable onPress={pageError ? onRetryPage : onEndReached} disabled={isLoadingMore} accessibilityRole="button"
+            accessibilityLabel={t(pageError ? 'common:buttons.retry' : 'feed.loadMoreItems')} accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
             style={{ minHeight: Control.hit, alignItems: 'center', justifyContent: 'center' }}
             // No neighbouring target here, so derive the remainder from the 44pt
             // box this row draws and reach the 48pt target instead of resting at the floor.
             activeOpacity={0.6} hitSlop={HitSlop.around(Control.hit)}>
-            <Text style={styles.clearFiltersText}>{t(isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems')}</Text>
+            <Text style={styles.clearFiltersText}>{t(pageError ? 'common:buttons.retry' : isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems')}</Text>
           </AnimatedPressable>
         )}
         </View>
@@ -393,7 +430,7 @@ export function DiscoveryFeedView({
       {/* Stale editorials keep their cached hero on screen — the failure is
           still attributed at the module's position with an inline retry. */}
       {!isFiltered && !isOffline && staleModules?.includes('editorials')
-        ? renderModuleRetry(MODULE_LABELS.editorials)
+        ? renderModuleRetry(MODULE_LABELS.editorials, onModuleRetry ? () => onModuleRetry('editorials') : undefined, loadingModules?.includes('editorials'))
         : null}
 
       {/* Collections rail lives in the feed units now (a `collection_rail`
@@ -402,7 +439,7 @@ export function DiscoveryFeedView({
           degrades to the same restrained retry row at the top of the feed —
           the attribution never silently vanishes (FRESH-10). */}
       {!isFiltered && !isOffline && staleModules?.includes('collections') && collections.length === 0
-        ? renderModuleRetry(MODULE_LABELS.collections)
+        ? renderModuleRetry(MODULE_LABELS.collections, onModuleRetry ? () => onModuleRetry('collections') : undefined, loadingModules?.includes('collections'))
         : null}
 
       {feedModuleRetryRows}
@@ -430,6 +467,7 @@ export function DiscoveryFeedView({
   return (
     <View style={styles.skeletonWrap}>
     {categoryBar}
+    <Reanimated.View style={[styles.segmentContent, segmentContentStyle]}>
     <PinterestMasonryGrid
       items={gridUnits}
       onItemPress={onListingPress}
@@ -459,8 +497,9 @@ export function DiscoveryFeedView({
       onListingLongPress={onListingLongPress}
       isItemSaved={isItemSaved}
       onCollectionPress={onCollectionPress}
-      onModuleRetry={onRefresh}
+      onModuleRetry={onModuleRetry ? () => onModuleRetry('collections') : undefined}
     />
+    </Reanimated.View>
     </View>
   );
 }

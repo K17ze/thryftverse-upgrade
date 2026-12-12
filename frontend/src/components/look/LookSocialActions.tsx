@@ -145,7 +145,9 @@ export function LookSocialActions({
         onPress={handleLike}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel={liked ? t('social.unlike') : t('social.like')}
+        accessibilityLabel={likeCount > 0
+          ? t(liked ? 'social.unlikeWithCount' : 'social.likeWithCount', { likes: likeCount })
+          : (liked ? t('social.unlike') : t('social.like'))}
       >
         <AppIcon
           name="heart"
@@ -173,7 +175,9 @@ export function LookSocialActions({
         onPress={handleSave}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel={saved ? t('social.removeSaved') : t('social.save')}
+        accessibilityLabel={saveCount > 0
+          ? t(saved ? 'social.removeSavedWithCount' : 'social.saveWithCount', { saves: saveCount })
+          : (saved ? t('social.removeSaved') : t('social.save'))}
       >
         <AppIcon
           name="bookmark"

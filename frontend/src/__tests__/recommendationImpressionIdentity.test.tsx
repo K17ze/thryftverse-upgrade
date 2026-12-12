@@ -68,4 +68,32 @@ describe('recommendation viewability identity', () => {
     await act(async () => { vi.advanceTimersByTime(500); });
     expect(flush).toHaveBeenCalledOnce();
   });
+
+  it('a non-virtualized grid reports at rendered, and never claims viewability it cannot measure', async () => {
+    const tree = await mount();
+    act(() => {
+      latest.markRendered(['listing-1', 'listing-2']);
+      // The grid re-reports whenever the screen re-renders; the serve must still
+      // be confirmed once per item.
+      latest.markRendered(['listing-1']);
+      latest.markRendered(['  ', '']);
+    });
+    await act(async () => { vi.advanceTimersByTime(500); });
+    expect(flush).toHaveBeenCalledExactlyOnceWith([
+      { listingId: 'listing-1', status: 'rendered' },
+      { listingId: 'listing-2', status: 'rendered' },
+    ]);
+    await act(async () => tree.unmount());
+  });
+
+  it('viewability upgrades an item the grid already reported', async () => {
+    const tree = await mount();
+    act(() => latest.markRendered(['listing-1']));
+    await act(async () => { vi.advanceTimersByTime(500); });
+    act(() => report({ id: 'item_listing-1', routeId: 'listing-1' }));
+    await act(async () => { vi.advanceTimersByTime(500); });
+    expect(flush).toHaveBeenCalledTimes(2);
+    expect(flush.mock.calls[1]![0]).toEqual([{ listingId: 'listing-1', status: 'viewable' }]);
+    await act(async () => tree.unmount());
+  });
 });

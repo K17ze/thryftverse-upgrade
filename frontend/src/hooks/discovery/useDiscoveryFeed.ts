@@ -57,7 +57,11 @@ export function useDiscoveryFeed({
   const retryPage = filtered ? categoryFeed.retryPage : retryLoadMoreListings;
   const personalisedListings = filtered ? categoryFeed.listings : baseListings;
   const sourceLoading = filtered ? categoryFeed.loading : (isDiscoveryLoading || forYouFeed.isLoading || (isSyncing && !lastError));
-  const sourceError = filtered ? categoryFeed.error : (lastError || (discoveryFailed ? 'Discovery unavailable' : undefined));
+  // Continuation failures belong to the page footer. They deliberately share
+  // the category loader's transport error field, but must not also surface as
+  // a whole-window listings refresh action above the feed.
+  const categoryRefreshError = categoryFeed.pageError ? undefined : categoryFeed.error;
+  const sourceError = filtered ? categoryRefreshError : (lastError || (discoveryFailed ? 'Discovery unavailable' : undefined));
 
   // ── Assemble the heterogeneous discovery feed ──
   // Columns come from the published ladder against the live window width
@@ -101,7 +105,7 @@ export function useDiscoveryFeed({
     showFilteredEmpty,
     // Staleness — surfaced as a quiet retry banner when content is on
     // screen but the last listings sync failed.
-    lastError: filtered ? categoryFeed.error : lastError,
+    lastError: filtered ? categoryRefreshError : lastError,
     isSyncing: filtered ? categoryFeed.loading : isSyncing,
     feedHasMore,
     feedIsLoadingMore,

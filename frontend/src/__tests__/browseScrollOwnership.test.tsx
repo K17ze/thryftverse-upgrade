@@ -69,5 +69,34 @@ describe('browse scroll and recovery ownership', () => {
     expect(grid(tree).props.onEndReached).toBeUndefined();
     await act(async () => tree.unmount());
   });
+
+  it('lets a locally filtered empty page load or retry more items without claiming the search is complete', async () => {
+    const next = vi.fn(); const retry = vi.fn(); const clear = vi.fn();
+    const props = { ...defaults, displayListings: [], hasAnyFiltering: true, hasLoadedSignalSource: true, hasMore: true, onEndReached: next, onRetryPage: retry, onClearFilters: clear };
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<BrowseResults {...props} />); });
+    let empty = tree.root.findByType('empty-state' as never);
+    expect(empty.props.title).toBe('results.noMatchLoadedTitle');
+    expect(empty.props.ctaLabel).toBe('results.loadMore');
+    empty.props.onCtaPress();
+    expect(next).toHaveBeenCalledOnce();
+    empty.props.onSecondaryCtaPress();
+    expect(clear).toHaveBeenCalledOnce();
+
+    await act(async () => tree.update(<BrowseResults {...props} isLoadingMore />));
+    empty = tree.root.findByType('empty-state' as never);
+    expect(empty.props.subtitle).toBe('results.loadingMore');
+    expect(empty.props.onCtaPress).toBeUndefined();
+
+    await act(async () => tree.update(<BrowseResults {...props} pageError="offline" />));
+    empty = tree.root.findByType('empty-state' as never);
+    expect(empty.props.subtitle).toBe('results.moreUnavailable');
+    empty.props.onCtaPress();
+    expect(retry).toHaveBeenCalledOnce();
+
+    await act(async () => tree.update(<BrowseResults {...props} hasMore={false} />));
+    expect(tree.root.findByType('empty-state' as never).props.title).toBe('results.noMatchTitle');
+    await act(async () => tree.unmount());
+  });
 });
 

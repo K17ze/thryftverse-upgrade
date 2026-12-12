@@ -23,6 +23,7 @@ import {
   type AuctionOutcome,
   type MyBidRow,
 } from '@/lib/data/fixtures-auctions';
+import { resolveAuctionUrgencyBand } from '../../../../packages/domain/auctionStatus';
 import { listingById } from '@/lib/data/fixtures';
 import { fetchAuctionPaymentStatus } from '@/lib/api/services/auctions';
 import { DATA_MODE } from '@/lib/api/client';
@@ -51,9 +52,6 @@ const TERMINAL_WORD: Record<AuctionOutcome, string> = {
   payment_expired: 'Payment expired',
   no_bids: 'No bids',
 };
-
-const MIN = 60_000;
-const HOUR = 60 * MIN;
 
 export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
   const { auction, myBid, status } = row;
@@ -123,24 +121,26 @@ export function MyBidRow({ row, now }: { row: MyBidRow; now: number }) {
       endText = ms > 0 ? `Starts in ${formatDuration(ms)}` : 'Opening soon';
     } else {
       const ms = Date.parse(auction.endsAt) - now;
+      const band = resolveAuctionUrgencyBand(ms);
       if (ms <= 0) {
         endText = 'Ended';
-      } else if (ms < HOUR) {
-        // Under an hour the digits tick per second — the urgency ramp
-        // mirrors the hub chip (warning under the hour, danger in the
-        // final five minutes).
+      } else if (band !== 'none') {
+        // Inside a closing band the digits tick per second; outside it the
+        // horizon compresses. Which band this clock is in is the shared
+        // authority's answer, the same one the hub chip and the app read.
         endText = `Ends in ${formatClock(ms)}`;
         endTone = `tnum text-caption font-semibold ${
-          ms < 5 * MIN ? 'text-danger-text' : 'text-warning-text'
+          band === 'finalMinutes' ? 'text-danger-text' : 'text-warning-text'
         }`;
       } else {
         endText = `Ends in ${formatDuration(ms)}`;
       }
     }
   } else if (deadlineLeftMs != null && deadlineLeftMs > 0) {
+    const band = resolveAuctionUrgencyBand(deadlineLeftMs);
     endText = `Pay within ${formatClock(deadlineLeftMs)}`;
     endTone = `tnum text-caption font-semibold ${
-      deadlineLeftMs < HOUR ? 'text-danger-text' : 'text-warning-text'
+      band !== 'none' ? 'text-danger-text' : 'text-warning-text'
     }`;
   } else {
     endText = outcome ? TERMINAL_WORD[outcome] : 'Ended';

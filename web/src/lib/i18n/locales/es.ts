@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,23 @@ export const es: DeepPartial<Messages> = {
     "on": "Activado",
     "off": "Desactivado",
     "none": "Ninguno",
+    "mediaUpload": {
+      "processing": "Procesando",
+      "uploadComplete": "Subida completada",
+      "photo": "foto",
+      "video": "vídeo"
+    },
+    "listingMedia": {
+      "coverTag": "Portada"
+    },
     "accessibility": {
       "closePicker": "Cerrar selector",
       "closePickerHint": "Cierra la hoja del selector",
       "goBack": "Volver",
       "backHint": "Vuelve a la pantalla anterior"
+    },
+    "filters": {
+      "removeSellerRating": "Quitar el filtro de valoración del vendedor"
     }
   },
   "chrome": {
@@ -207,5 +220,75 @@ export const es: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Estás sin conexión. Mostrando contenido en caché."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Reservada"
+      },
+      "scheduled": {
+        "label": "Programado",
+        "explanation": "Este anuncio se publicará a la hora que indicaste. Hasta entonces no es visible para los compradores.",
+        "actionLabel": "Quitar de la programación",
+        "outcome": "Quitado de la programación. Quedará como borrador hasta que lo publiques."
+      },
+      "risk_pending": {
+        "label": "En revisión",
+        "explanation": "Este anuncio está retenido mientras se revisa. Su estado no se puede cambiar ahora."
+      },
+      "active": {
+        "label": "Activo"
+      },
+      "draft": {
+        "label": "Borrador"
+      },
+      "paused": {
+        "label": "Pausado"
+      },
+      "sold": {
+        "label": "Vendido"
+      },
+      "deleted": {
+        "label": "Eliminado"
+      },
+      "unknown": {
+        "label": "Desconocido"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Volver a publicar",
+        "success": "Anuncio publicado de nuevo",
+        "notEligible": "Este anuncio no se puede volver a publicar",
+        "failed": "No se pudo volver a publicar el anuncio"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Explorar similares",
+      "messageSeller": "Mensaje",
+      "buyNow": "Comprar ahora",
+      "makeOffer": "Hacer oferta"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Artículos",
+      "active": "Activo",
+      "paused": "Pausado",
+      "sold": "Vendido"
+    },
+    "tabs": {
+      "all": "Todo",
+      "active": "Activo",
+      "paused": "Pausado",
+      "sold": "Vendido",
+      "draft": "Borrador"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Más reciente",
+      "mostLiked": "Más gustados"
+    }
   }
 };

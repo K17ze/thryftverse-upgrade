@@ -58,6 +58,10 @@ const ALREADY_TRANSLATED: Record<string, string> = {
   'suggestedReplies.dismiss': 'Dismiss suggested replies',
   'suggestedReplies.dismissHint': 'Hides suggested replies for this conversation',
   'agentPicker.openManagement': 'Open agent management',
+  'conversation.offlineMessage': 'You are offline. Messages will be sent when you reconnect.',
+  'agentPicker.activeShortOne': '{{name}} active',
+  'agentPicker.activeShortMany': '{{count}} agents active',
+  'suggestedReplies.manage': 'Manage replies',
 };
 
 describe('the labels that were already translated are now used as keys', () => {
@@ -72,7 +76,7 @@ describe('the labels that were already translated are now used as keys', () => {
       expect(composerSource, 'still written as a literal: ' + wording).not.toContain('"' + wording + '"');
       expect(composerSource).not.toContain('>' + wording + '<');
     }
-    for (const key of ['conversation.undoMessageDeletion', 'conversation.undo', 'suggestedReplies.dismiss', 'suggestedReplies.dismissHint', 'agentPicker.openManagement', 'agentPicker.activeAgents']) {
+    for (const key of ['conversation.undoMessageDeletion', 'conversation.undo', 'suggestedReplies.dismiss', 'suggestedReplies.dismissHint', 'agentPicker.openManagement', 'agentPicker.activeAgents', 'conversation.offlineMessage', 'agentPicker.activeShortOne', 'agentPicker.activeShortMany', 'suggestedReplies.manage']) {
       expect(composerSource, 'no call for ' + key).toContain("msg('" + key + "'");
     }
   });
@@ -152,5 +156,10 @@ describe('the agent indicator uses the language runtime for its grammar', () => 
     expect(composerSource).not.toContain('agents are active. Tap to manage agents.');
     expect(composerSource).not.toContain('is active. Tap to manage agents.');
     expect(composerSource).toContain("msg('agentPicker.activeAgents', { count: deployedAgents.length })");
+    // `{count} message{count === 1 ? "" : "s"} deleted` was English grammar written in a component.
+    // The catalogue holds this key only as a plural pair, so the call must pass `count` or the
+    // banner renders the key path itself.
+    expect(composerSource).not.toContain('} deleted');
+    expect(composerSource).toContain("msg('conversation.messagesDeleted', { count: recentlyDeletedCount })");
   });
 });

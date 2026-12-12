@@ -140,10 +140,12 @@ export default function SellerAuctionCentreScreen() {
       return renderEmpty();
     }
     if (item.type !== 'item') return null;
-    const bucket = sellerAuctionBucket(
-      resolveAuctionTiming(item, secondClock).effectiveState,
-      item.bidCount,
-    );
+    const bucket = sellerAuctionBucket({
+      effectiveState: resolveAuctionTiming(item, secondClock).effectiveState,
+      bidCount: item.bidCount,
+      winnerBidderId: item.winnerBidderId,
+      terminalReason: item.terminalReason,
+    });
     const row = (
       <SellerAuctionRow
         item={item}

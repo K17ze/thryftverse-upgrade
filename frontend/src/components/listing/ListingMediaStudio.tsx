@@ -166,6 +166,7 @@ export function ListingMediaStudio({
   onTransformItem }: ListingMediaStudioProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('common');
+  const { t: tListing } = useAppTranslation('listing');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const { width: screenWidth } = useWindowDimensions();
@@ -205,6 +206,19 @@ export function ListingMediaStudio({
     haptic.selection();
     onReorder(newOrderedIds);
   }, [haptic, onReorder]);
+
+  /**
+   * "Set as cover" — moves one photo to the front of the order, which is
+   * exactly what the publish contract reads as the cover (the pipeline
+   * derives `imageUrl`/`coverFinalizationId` from the first attached
+   * image). Reorder-to-front, not a parallel cover field: there is one
+   * ordering, and the tag on the cover says which object owns it.
+   */
+  const handleSetCover = useCallback((itemId: string) => {
+    if (!onReorder) return;
+    haptic.medium();
+    onReorder([itemId, ...items.filter((m) => m.id !== itemId).map((m) => m.id)]);
+  }, [haptic, onReorder, items]);
 
   const handleRetry = useCallback((itemId: string) => {
     if (!onRetryItem) return;
@@ -339,10 +353,10 @@ export function ListingMediaStudio({
           onPress={handlePickLibrary}
           disabled={!onPickFromLibrary}
           accessibilityRole="button"
-          accessibilityLabel="Add photos from library"
+          accessibilityLabel={tListing('studio.addPhotosA11y')}
         >
           <AppIcon concept="image" size={IconSize.xl} color="textMuted" accessible={false} style={styles.emptyGlyph} />
-          <Text style={styles.emptyLabel}>Add photos</Text>
+          <Text style={styles.emptyLabel}>{tListing('studio.addPhotos')}</Text>
         </Pressable>
 
         {onPickFromCamera && (
@@ -351,10 +365,10 @@ export function ListingMediaStudio({
               style={styles.emptyCameraBtn}
               onPress={handlePickCamera}
               accessibilityRole="button"
-              accessibilityLabel="Take photo with camera"
+              accessibilityLabel={tListing('studio.takePhotoA11y')}
             >
               <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
-              <Text style={styles.emptyCameraText}>Take photo</Text>
+              <Text style={styles.emptyCameraText}>{tListing('studio.takePhoto')}</Text>
             </Pressable>
           </View>
         )}
@@ -420,6 +434,22 @@ export function ListingMediaStudio({
             <AppIcon name="close" size={IconSize.sm} color="scrimTextPrimary" accessible={false} glyphStyle={styles.mediaGlyph} />
           </Pressable>
         )}
+
+        {/* Set as cover — images only: the publish contract derives the
+            listing cover from the first attached IMAGE, so offering it on
+            a video would promise a cover the wire never sends. Depop ships
+            a dedicated cover-edit affordance (`ic_state_edit_cover_save`);
+            this is ours, in the strip's corner grammar. */}
+        {index > 0 && !isVideo && onReorder ? (
+          <Pressable
+            style={styles.thumbSetCoverBtn}
+            onPress={() => handleSetCover(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={t('listingMedia.setCoverA11y', { position: index + 1 })}
+          >
+            <AppIcon name="star-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} glyphStyle={styles.mediaGlyph} />
+          </Pressable>
+        ) : null}
       </View>
     );
   };
@@ -476,7 +506,7 @@ export function ListingMediaStudio({
             style={styles.coverEditBtn}
             onPress={() => { void handleEditItem(coverItem.id); }}
             accessibilityRole="button"
-            accessibilityLabel="Edit cover photo"
+            accessibilityLabel={tListing('studio.editCoverA11y')}
           >
             <View style={styles.editScrim}>
               <AppIcon name="edit" size={IconSize.xl} color="textInverse" accessible={false} />
@@ -531,10 +561,10 @@ export function ListingMediaStudio({
             onPress={handlePickLibrary}
             hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Add more photos from library"
+            accessibilityLabel={tListing('studio.addMoreA11y')}
           >
             <AppIcon name="images" size={IconSize.sm} color="textMuted" accessible={false} />
-            <Text style={styles.studioActionText}>Add more</Text>
+            <Text style={styles.studioActionText}>{tListing('studio.addMore')}</Text>
           </Pressable>
         )}
         {onPickFromCamera && (
@@ -543,10 +573,10 @@ export function ListingMediaStudio({
             onPress={handlePickCamera}
             hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Take photo with camera"
+            accessibilityLabel={tListing('studio.takePhotoA11y')}
           >
             <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
-            <Text style={styles.studioActionText}>Take photo</Text>
+            <Text style={styles.studioActionText}>{tListing('studio.takePhoto')}</Text>
           </Pressable>
         )}
         <View style={styles.studioActionsSpacer} />
@@ -710,6 +740,16 @@ function createStyles(colors: ThemeColors, screenWidth: number, coverHeight: num
     position: 'absolute',
     top: 0,
     right: 0,
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  /* Set-as-cover — top-left corner, same 44pt target and scrim grammar as
+     the remove button on the opposite corner. */
+  thumbSetCoverBtn: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
     width: Control.hit,
     height: Control.hit,
     alignItems: 'center',

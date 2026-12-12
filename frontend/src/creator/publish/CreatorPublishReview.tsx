@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Switch, useWindowDimensions, Keyboard } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, useWindowDimensions, Keyboard } from 'react-native';
+import { AppSwitch } from '../../components/primitives/AppSwitch';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -196,12 +197,14 @@ export function PublishReview({
           <View>
             <View style={styles.publishOptionRow}>
               <Text style={styles.publishOptionLabel}>{t('publish.review.allowReplies')}</Text>
-              <Switch value={document.metadata.allowReplies} onValueChange={(allowReplies) => { haptic.selection(); updateMetadata({ allowReplies }); }} accessibilityLabel={t('publish.review.allowReplies')}
-              accessibilityHint={t('publish.review.allowRepliesHint')} trackColor={{ false: colors.border, true: colors.brand }} thumbColor={colors.surface} />
+              {/* Canonical switch — the primitive's own haptic replaces the
+                  manual selection pulse. */}
+              <AppSwitch value={document.metadata.allowReplies} onValueChange={(allowReplies) => { updateMetadata({ allowReplies }); }} accessibilityLabel={t('publish.review.allowReplies')}
+              accessibilityHint={t('publish.review.allowRepliesHint')} />
             </View>
             <View style={styles.publishOptionRow}>
               <Text style={styles.publishOptionLabel}>{t('publish.review.allowReactions')}</Text>
-              <Switch value={document.metadata.allowReactions} onValueChange={(allowReactions) => { haptic.selection(); updateMetadata({ allowReactions }); }} accessibilityLabel={t('publish.review.allowReactions')} accessibilityHint={t('publish.review.allowReactionsHint')} trackColor={{ false: colors.border, true: colors.brand }} thumbColor={colors.surface} />
+              <AppSwitch value={document.metadata.allowReactions} onValueChange={(allowReactions) => { updateMetadata({ allowReactions }); }} accessibilityLabel={t('publish.review.allowReactions')} accessibilityHint={t('publish.review.allowReactionsHint')} />
             </View>
           </View>
         )}

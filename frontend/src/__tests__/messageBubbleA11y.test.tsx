@@ -186,6 +186,11 @@ vi.mock('../components/CachedImage', () => ({
   CachedImage: (props: any) => <>{null}</>,
 }));
 
+const openUrlSpies = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock('../hooks/useSafeOpenURL', () => ({
+  useSafeOpenURL: () => openUrlSpies.open,
+}));
+
 vi.mock('../components/chat/VoiceMessageBubble', () => ({
   VoiceMessageBubble: () => null,
 }));
@@ -496,5 +501,63 @@ describe('MessageBubble held-for-review state', () => {
     const { root } = render(<MessageBubble {...heldProps} moderationState={undefined} />);
     expect(deliveryClaims(root).length).toBeGreaterThan(0);
     expect(visibleCopy(root)).not.toContain('Only you can see this');
+  });
+});
+
+/**
+ * A message that carries a file.
+ *
+ * The row used to call `Linking.openURL(...).catch(() => undefined)`: on a device
+ * with no handler for that file type the promise rejected into nothing, the row
+ * was tapped, and the reader had no way to get the document. The bubble now goes
+ * through `useSafeOpenURL` — the app's one open-a-URL boundary, which names the
+ * file and copies its link when it cannot open it.
+ */
+describe('MessageBubble document row', () => {
+  const documentProps = {
+    id: 'm-doc',
+    conversationId: 'c1',
+    isMe: true,
+    text: 'sending the receipt',
+    timestamp: '2026-01-01T12:00:00.000Z',
+    status: 'sent' as const,
+    readStatus: 'sent' as const,
+    documentUri: 'https://cdn.example/invoice.pdf',
+    documentName: 'invoice.pdf',
+  };
+
+  const documentRow = (root: any) =>
+    root
+      .findAllByType(Pressable)
+      .find((n: any) => String(n.props?.accessibilityLabel ?? '').includes('invoice.pdf'));
+
+  it('opens the attached file through the app’s safe-open boundary, naming the file', () => {
+    const { root } = render(<MessageBubble {...documentProps} />);
+    const row = documentRow(root);
+    expect(row).toBeTruthy();
+
+    act(() => {
+      row.props.onPress();
+    });
+
+    // The file name travels with the uri: the recovery copy says which document
+    // it could not open, not "something".
+    expect(openUrlSpies.open).toHaveBeenCalledWith('https://cdn.example/invoice.pdf', 'invoice.pdf');
+  });
+
+  it('routes the screen-reader action through the same open, not a second one', () => {
+    const { root } = render(<MessageBubble {...documentProps} />);
+    const bubble = findBubble(root, 'Your message, sending the receipt');
+    expect(bubble).toBeTruthy();
+    expect(actionNames(bubble)).toContain('openDocument');
+
+    fire(bubble, 'openDocument');
+    expect(openUrlSpies.open).toHaveBeenCalledWith('https://cdn.example/invoice.pdf', 'invoice.pdf');
+  });
+
+  it('does not open anything for a message that carries no file', () => {
+    const { root } = render(<MessageBubble {...documentProps} documentUri={undefined} />);
+    expect(documentRow(root)).toBeFalsy();
+    expect(openUrlSpies.open).not.toHaveBeenCalled();
   });
 });

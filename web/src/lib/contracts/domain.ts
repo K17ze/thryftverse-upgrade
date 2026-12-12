@@ -14,6 +14,7 @@ import type {
   SaleReceiptTimelineEntry as CanonicalSaleReceiptTimelineEntry,
 } from '../../../../packages/contracts/orders';
 import type { ChatConversationType } from '../../../../packages/contracts/chat';
+import { isOfferableListing } from '../../../../packages/domain/listingCapabilities';
 
 export type ListingCondition =
   | 'New with tags'
@@ -94,7 +95,32 @@ export interface Listing {
   disclosure?: string | null;
   promotionId?: string | null;
   isSold?: boolean;
-  status?: 'draft' | 'active' | 'paused' | 'reserved' | 'sold' | 'deleted' | 'removed' | 'unknown';
+  /**
+   * What `listings.status` can hold, plus the two input aliases the shared vocabulary resolves
+   * (`reserved` → a completed sale, `removed` → deleted) and the client-side 'unknown' sentinel for a
+   * claim the schema cannot hold. The spellings are not a free choice: `packages/domain/listingStatus`
+   * declares them and pins them to the migration's CHECK constraint, and a status the schema has
+   * retired must not stay a state a surface branches on.
+   */
+  status?:
+    | 'draft'
+    | 'active'
+    | 'paused'
+    | 'sold'
+    | 'deleted'
+    | 'risk_pending'
+    | 'scheduled'
+    | 'reserved'
+    | 'removed'
+    | 'unknown';
+  /**
+   * Which of migration 305's `pause_source` provenances is holding a paused listing — the field that
+   * separates the seller's own pause from another buyer's checkout, a live auction, or a co-own asset.
+   * The detail payload emits it (backend/api/src/index.ts:18933); a listing is unpaused with it
+   * cleared. Without it a page can only say "unavailable", and the honest reading of a checkout hold
+   * becomes "paused by the seller" — a statement about the wrong person.
+   */
+  holdSource?: 'seller' | 'checkout_reservation' | 'auction' | 'coown_asset' | null;
   sellerId: string;
   seller?: ListingSeller | null;
   category: string;
@@ -111,11 +137,14 @@ export interface Listing {
    *  nothing for them). Absent means "the wire didn't say", never 0. */
   bidCount?: number | null;
   currentBid?: number | null;
-  /** Wire-carried offerability when a payload declares it. Thryftverse's
-   *  offer flow has no per-listing opt-out on the wire (no
-   *  accepts_offers column; the PDP renders "Make an offer" on every
-   *  buyable listing), so absence is the platform default — read through
-   *  `listingOpenToOffers`, never as a bare truthy check. */
+  /**
+   * The seller's own decision about offers, as the wire spells `listings.accepts_offers` (migration
+   * 378, NOT NULL DEFAULT true). The detail and search payloads emit it as `openToOffers`
+   * (backend/api/src/index.ts:18968) and the offer route answers 409 OFFERS_DISABLED on it, so a page
+   * that renders "Make an offer" without reading it is showing a control that can only produce an
+   * error. Absent means the payload did not project the column, which is not a decision: read it
+   * through `isOfferableListing`, never as a bare truthy check.
+   */
   openToOffers?: boolean | null;
   /** Seller-declared offer floor — % of list price below which offers are
    *  rejected server-side (OFFER_BELOW_FLOOR). 0/null = no floor. The
@@ -232,33 +261,23 @@ export interface DiscoveryListingSummary {
   } | null;
 }
 
-/** Listing states where a buyer's offer could not execute — the PDP's
- *  buyability gate minus seller-level states (holiday/blocked) discovery
- *  can't see. */
-const NON_OFFERABLE_STATUSES = new Set<NonNullable<Listing['status']>>([
-  'sold',
-  'paused',
-  'reserved',
-  'deleted',
-  'removed',
-  'draft',
-]);
-
 /**
- * Is this listing actually open to offers? The wire carries no per-listing
- * accepts-offers flag — offers are a platform capability on every buyable
- * listing (PdpActions renders "Make an offer" unconditionally for
- * non-owner, non-sold, non-blocked views), so the honest answer derives
- * from sale state. A wire-declared `openToOffers: false` wins over the
- * default so a future opt-out lands without a contract change.
+ * Is this listing open to offers? The same question the offer routes answer with 409 OFFERS_DISABLED
+ * and the native product page answers with `capabilities.canOffer`, resolved once in
+ * packages/domain/listingCapabilities: buyable on its own terms, and not closed to offers by the
+ * seller's own `accepts_offers` column.
+ *
+ * A facet count and a filter must use this exact predicate. Counting offerability by a list of status
+ * words held here is how a count could advertise an offer the route would refuse — the worst kind of
+ * control, one whose only possible outcome is an error.
  */
 export function listingOpenToOffers(
-  l: Pick<Listing, 'isSold' | 'status'> & { openToOffers?: boolean | null },
+  l: Pick<Listing, 'isSold' | 'status' | 'price' | 'sellerId'> & {
+    openToOffers?: boolean | null;
+    holdSource?: Listing['holdSource'];
+  },
 ): boolean {
-  if (l.isSold === true || (l.status != null && NON_OFFERABLE_STATUSES.has(l.status))) {
-    return false;
-  }
-  return l.openToOffers !== false;
+  return isOfferableListing(l);
 }
 
 export function mapListingToDiscoverySummary(source: Listing): DiscoveryListingSummary {

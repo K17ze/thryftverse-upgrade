@@ -71,6 +71,12 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
   });
   const {
     data: bids,
+    coverage: bidCoverage,
+    canLoadOlder: bidsCanLoadOlder,
+    isLoadingOlder: bidsLoadingOlder,
+    olderFailed: bidsOlderFailed,
+    reachedEnd: bidsReachedEnd,
+    loadOlder: loadOlderBids,
     isLoading: bidsLoading,
     isError: bidsError,
     refetch: refetchBids,
@@ -318,15 +324,16 @@ export function AuctionClient({ initialAuction }: { initialAuction?: AuctionMark
         {listing ? <AuctionItemEvidence listing={listing} /> : null}
 
         <section className="min-w-0 border-t border-border-subtle pt-6 lg:col-start-1 lg:row-start-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-section-title font-semibold text-text-primary">Bid history</h2>
-            <span className="tnum text-meta text-text-muted">
-              {auction.bidCount} {auction.bidCount === 1 ? 'bid' : 'bids'}
-            </span>
-          </div>
+          <h2 className="text-section-title font-semibold text-text-primary">Bid history</h2>
           <div className="mt-3">
             <BidHistory
               bids={bids ?? []}
+              coverage={bidCoverage}
+              canLoadOlder={bidsCanLoadOlder}
+              isLoadingOlder={bidsLoadingOlder}
+              olderFailed={bidsOlderFailed}
+              reachedEnd={bidsReachedEnd}
+              onLoadOlder={loadOlderBids}
               viewerId={viewerId}
               viewerIsSeller={isSeller}
               canRetract={bidTermsQuery.data?.retraction.viewer?.canRetract ?? (auction.lifecycle === 'live' && !isSeller && user != null)}

@@ -5,6 +5,7 @@
  */
 
 import { isTerminalStatus, normaliseOrderStatus } from '../../utils/orderDetailLogic';
+import { awaitsDispatch } from '../../../../packages/domain/orderStatus';
 import { formatFiatAmount, numberFormatFor } from '../../utils/currency';
 import { CURRENCIES, DEFAULT_CURRENCY_CODE, type SupportedCurrencyCode } from '../../constants/currencies';
 import type { CommerceUserOrder } from '../../services/commerceApi';
@@ -80,8 +81,12 @@ export function formatLedgerMoney(
  * bucketing sort=work applies server-side. Orders the seller can no longer
  * dispatch (dispatched, awaiting the buyer, failures mid-resolution) trail
  * the dispatch queue; settled history keeps its recency order last.
+ *
+ * The queue is the shared vocabulary's `awaitsDispatch`, not a set of status
+ * spellings kept here: this file used to hold its own {paid, processing,
+ * preparing} list, which is the same answer for any row the API can produce
+ * and a private one besides.
  */
-const DISPATCH_PENDING_STATUSES = new Set(['paid', 'processing', 'preparing']);
 
 function orderDeadlineMs(order: CommerceUserOrder): number | null {
   const ms = order.shipByDate ? Date.parse(order.shipByDate) : NaN;
@@ -108,7 +113,7 @@ export function toOrderPreviews(orders: CommerceUserOrder[]): SellerOrderPreview
   for (const order of orders) {
     const status = normaliseOrderStatus(order.status);
     if (isTerminalStatus(status)) settled.push(order);
-    else if (DISPATCH_PENDING_STATUSES.has(status)) dispatchable.push(order);
+    else if (awaitsDispatch(status)) dispatchable.push(order);
     else otherActive.push(order);
   }
   dispatchable.sort(byDeadlineThenNewest);

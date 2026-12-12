@@ -31,10 +31,9 @@ export function AuctionListingPickerSheet({ visible, listings, selectedId, onSel
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState('');
 
-  // The sheet is the eligibility boundary too: whatever the caller passes,
-  // statuses that cannot carry an auction (sold/draft/paused/risk_pending/
-  // completed/ended — see AUCTION_PICKER_EXCLUDED_STATUSES) never render
-  // as options. The screen already filters upstream; this keeps the rule
+  // The sheet is the eligibility boundary too: whatever the caller passes, statuses that cannot
+  // carry an auction never render as options. The rule is the shared listing vocabulary's
+  // (packages/domain/listingStatus.js). The screen already filters upstream; this keeps the rule
   // true for every caller.
   const filtered = useMemo(() => {
     const eligible = listings.filter((l) => isAuctionPickerEligibleStatus(l.status));

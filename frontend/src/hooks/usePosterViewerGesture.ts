@@ -21,6 +21,7 @@ import { useHaptic } from './useHaptic';
 import { HapticPatterns } from '../utils/hapticPatterns';
 import { Motion } from '../theme/motionTokens';
 import { clamp, rubberBand, isVideoUrl } from '../utils/posterPhysics';
+import { MAX_STAGE_ZOOM, zoomPanBounds } from './useCommercePhotoZoom';
 import type {
   PosterStory,
   PosterFrame,
@@ -33,8 +34,13 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 const LONG_PRESS_THRESHOLD_MS = Motion.gestures.longPressMs;
 const SWIPE_THRESHOLD = 40;
 const DOUBLE_TAP_DEBOUNCE_MS = 300;
+/* A poster viewer is a full-bleed immersive media surface, so it shares the stage
+   ceiling rather than carrying its own. It used to be capped at 4 here while the
+   full-bleed `MediaStage` allowed 5 — two viewers of the same class with different
+   limits and nothing in either file saying why. */
 const ZOOM_MIN = 1;
-const ZOOM_MAX = 4;
+const ZOOM_MAX = MAX_STAGE_ZOOM;
+/** Half-way zoom for a double-tap: legible detail without reaching the ceiling. */
 const ZOOM_DOUBLE_TAP = 2.5;
 const SPRING_SETTLE = Motion.spring.entrance;
 const DISMISS_THRESHOLD = 120; // px — 30% of typical screen height
@@ -233,8 +239,7 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
         .onUpdate((e) => {
           const zoomLevel = Math.max(zoomScale.value, zoomSavedScale.value);
           if (zoomLevel <= 1) return;
-          const maxTransX = (SCREEN_WIDTH * (zoomLevel - 1)) / 2;
-          const maxTransY = (SCREEN_HEIGHT * (zoomLevel - 1)) / 2;
+          const { maxX: maxTransX, maxY: maxTransY } = zoomPanBounds(SCREEN_WIDTH, SCREEN_HEIGHT, zoomLevel);
           const nextX = zoomSavedTranslateX.value + e.translationX;
           const nextY = zoomSavedTranslateY.value + e.translationY;
           zoomTranslateX.value = rubberBand(nextX, -maxTransX, maxTransX);
@@ -249,8 +254,7 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
             zoomTranslateY.value = reducedMotion ? 0 : withSpring(0, SPRING_SETTLE);
             return;
           }
-          const maxTransX = (SCREEN_WIDTH * (zoomLevel - 1)) / 2;
-          const maxTransY = (SCREEN_HEIGHT * (zoomLevel - 1)) / 2;
+          const { maxX: maxTransX, maxY: maxTransY } = zoomPanBounds(SCREEN_WIDTH, SCREEN_HEIGHT, zoomLevel);
           const projectedX = zoomTranslateX.value + e.velocityX * 0.08;
           const projectedY = zoomTranslateY.value + e.velocityY * 0.08;
           const targetX = clamp(projectedX, -maxTransX, maxTransX);

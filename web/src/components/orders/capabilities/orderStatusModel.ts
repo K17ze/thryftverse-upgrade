@@ -7,6 +7,7 @@ import {
   TERMINAL_STATUSES,
   IN_TRANSIT_STATUSES,
   CARRIER_FAILURE_STATUSES,
+  PRE_DISPATCH_ALIASES,
   normaliseOrderStatus as domainNormaliseOrderStatus,
   classifyOrder as domainClassifyOrder,
   isTerminalStatus as domainIsTerminalStatus,
@@ -34,6 +35,7 @@ export {
   TERMINAL_STATUSES,
   IN_TRANSIT_STATUSES,
   CARRIER_FAILURE_STATUSES,
+  PRE_DISPATCH_ALIASES,
 };
 
 // The status vocabulary itself lives in packages/domain/orderStatus — one

@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { resolveAuctionTiming, formatCountdown } from '../hooks/useServerClock';
+import { resolveDetailPriceStanding } from '../utils/auctionDetailLogic';
 import {
   isAttentionItem,
   resolvePriceLabel,
+  resolvePriceStanding,
   resolvePriceText,
   resolveTimeLabel,
   resolveUrgency,
@@ -406,7 +408,7 @@ describe('PASS 3.2: Price label resolver', () => {
     };
   }
 
-  it('shows "Starting bid" for upcoming with no bids', () => {
+  it('puts an opening lot at its starting ask', () => {
     const item = makePriceItem({
       startsAt: new Date(NOW + ONE_HOUR).toISOString(),
       endsAt: new Date(NOW + 7 * ONE_HOUR).toISOString(),
@@ -414,10 +416,10 @@ describe('PASS 3.2: Price label resolver', () => {
       currentBidGbp: 10,
     });
     const timing = resolveAuctionTiming(item, NOW);
-    expect(resolvePriceLabel(item, timing)).toBe('Starting bid');
+    expect(resolvePriceStanding(item, timing)).toBe('starting');
   });
 
-  it('shows "Starting bid" for live with no bids', () => {
+  it('puts a running lot with no bids at its starting ask', () => {
     const item = makePriceItem({
       startsAt: new Date(NOW - ONE_HOUR).toISOString(),
       endsAt: new Date(NOW + ONE_HOUR).toISOString(),
@@ -425,10 +427,10 @@ describe('PASS 3.2: Price label resolver', () => {
       currentBidGbp: 10,
     });
     const timing = resolveAuctionTiming(item, NOW);
-    expect(resolvePriceLabel(item, timing)).toBe('Starting bid');
+    expect(resolvePriceStanding(item, timing)).toBe('starting');
   });
 
-  it('shows "Current bid" for live with bids', () => {
+  it('puts a running lot with bids at its current bid', () => {
     const item = makePriceItem({
       startsAt: new Date(NOW - ONE_HOUR).toISOString(),
       endsAt: new Date(NOW + ONE_HOUR).toISOString(),
@@ -436,10 +438,10 @@ describe('PASS 3.2: Price label resolver', () => {
       currentBidGbp: 25,
     });
     const timing = resolveAuctionTiming(item, NOW);
-    expect(resolvePriceLabel(item, timing)).toBe('Current bid');
+    expect(resolvePriceStanding(item, timing)).toBe('current');
   });
 
-  it('shows "Final bid" for ended with bids', () => {
+  it('puts a lot that ended with bids at its final bid', () => {
     const item = makePriceItem({
       startsAt: new Date(NOW - 3 * ONE_HOUR).toISOString(),
       endsAt: new Date(NOW - ONE_HOUR).toISOString(),
@@ -447,10 +449,10 @@ describe('PASS 3.2: Price label resolver', () => {
       currentBidGbp: 45,
     });
     const timing = resolveAuctionTiming(item, NOW);
-    expect(resolvePriceLabel(item, timing)).toBe('Final bid');
+    expect(resolvePriceStanding(item, timing)).toBe('final');
   });
 
-  it('shows "No bids" for ended without bids', () => {
+  it('says a lot that ended without a bid has no price', () => {
     const item = makePriceItem({
       startsAt: new Date(NOW - 3 * ONE_HOUR).toISOString(),
       endsAt: new Date(NOW - ONE_HOUR).toISOString(),
@@ -458,7 +460,22 @@ describe('PASS 3.2: Price label resolver', () => {
       currentBidGbp: 10,
     });
     const timing = resolveAuctionTiming(item, NOW);
-    expect(resolvePriceLabel(item, timing)).toBe('No bids');
+    expect(resolvePriceStanding(item, timing)).toBe('no_bids');
+  });
+
+  it('names the standing with the copy the detail screen uses for the same lot', () => {
+    const item = makePriceItem({
+      startsAt: new Date(NOW - 3 * ONE_HOUR).toISOString(),
+      endsAt: new Date(NOW - ONE_HOUR).toISOString(),
+      bidCount: 5,
+      currentBidGbp: 45,
+    });
+    const timing = resolveAuctionTiming(item, NOW);
+    const standing = resolvePriceStanding(item, timing);
+    expect(resolvePriceLabel(standing)).toBe('Final bid');
+    expect(resolvePriceLabel('no_bids')).toBe('No bids');
+    expect(resolvePriceLabel('starting')).toBe('Starting bid');
+    expect(resolvePriceLabel('current')).toBe('Current bid');
   });
 });
 
@@ -807,54 +824,87 @@ describe('PASS 3.1: Search state transitions (pure unit)', () => {
   });
 });
 
-describe('PASS 3.1: Price labels for settled/cancelled/no-bids (pure unit)', () => {
+describe('PASS 3.1: price standing for the states a lot can end in (pure unit)', () => {
   const fmt = (amt: number) => `£${amt}`;
 
-  it('settled with bids → Final bid', () => {
+  it('settled with bids → final', () => {
     const item = { bidCount: 3, currentBidGbp: 50, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'settled' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('Final bid');
-    expect(resolvePriceText(item, timing, 'Final bid', fmt)).toBe('£50');
+    expect(resolvePriceStanding(item, timing)).toBe('final');
+    expect(resolvePriceText(item, timing, 'final', fmt)).toBe('£50');
   });
 
-  it('settled without bids → No bids', () => {
+  it('settled without bids → no_bids', () => {
     const item = { bidCount: 0, currentBidGbp: 10, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'settled' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('No bids');
-    expect(resolvePriceText(item, timing, 'No bids', fmt)).toBe('No bids');
+    expect(resolvePriceStanding(item, timing)).toBe('no_bids');
+    expect(resolvePriceText(item, timing, 'no_bids', fmt)).toBe('No bids');
   });
 
-  it('cancelled with bids → Final bid', () => {
+  it('cancelled with bids → final', () => {
     const item = { bidCount: 2, currentBidGbp: 30, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'cancelled' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('Final bid');
-    expect(resolvePriceText(item, timing, 'Final bid', fmt)).toBe('£30');
+    expect(resolvePriceStanding(item, timing)).toBe('final');
+    expect(resolvePriceText(item, timing, 'final', fmt)).toBe('£30');
   });
 
-  it('cancelled without bids → No bids', () => {
+  it('cancelled without bids → no_bids', () => {
     const item = { bidCount: 0, currentBidGbp: 10, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'cancelled' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('No bids');
-    expect(resolvePriceText(item, timing, 'No bids', fmt)).toBe('No bids');
+    expect(resolvePriceStanding(item, timing)).toBe('no_bids');
+    expect(resolvePriceText(item, timing, 'no_bids', fmt)).toBe('No bids');
   });
 
-  it('live with bids → Current bid', () => {
+  it('every outcome a lot can settle into is treated as over', () => {
+    for (const state of ['awaiting_payment', 'reserve_not_met', 'payment_expired', 'second_chance_offered'] as const) {
+      const item = { bidCount: 4, currentBidGbp: 60, startingBidGbp: 10 } as any;
+      expect(resolvePriceStanding(item, { effectiveState: state } as any)).toBe('final');
+      expect(resolvePriceStanding({ ...item, bidCount: 0 }, { effectiveState: state } as any)).toBe('no_bids');
+    }
+  });
+
+  it('live with bids → current', () => {
     const item = { bidCount: 5, currentBidGbp: 100, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'live' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('Current bid');
+    expect(resolvePriceStanding(item, timing)).toBe('current');
   });
 
-  it('live without bids → Starting bid', () => {
+  it('live without bids → starting', () => {
     const item = { bidCount: 0, currentBidGbp: 10, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'live' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('Starting bid');
+    expect(resolvePriceStanding(item, timing)).toBe('starting');
   });
 
-  it('upcoming → Starting bid', () => {
+  it('upcoming → starting', () => {
     const item = { bidCount: 0, currentBidGbp: 10, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'upcoming' } as any;
-    expect(resolvePriceLabel(item, timing)).toBe('Starting bid');
+    expect(resolvePriceStanding(item, timing)).toBe('starting');
   });
+
+  it('an unresolvable schedule is not evidence that a price became final', () => {
+    const item = { bidCount: 2, currentBidGbp: 40, startingBidGbp: 10 } as any;
+    expect(resolvePriceStanding(item, { effectiveState: 'unknown' } as any)).toBe('current');
+  });
+});
+
+describe('One lot, one price story: the rails and the detail agree', () => {
+  /* The defect this closes: the rails asked only about cancelled/settled/ended while the detail
+   * asked about all seven states, so a lot closed for failing its reserve read "Current bid" on
+   * the card and "Final bid" on the screen the card opened. */
+  const LIFECYCLES = [
+    'live', 'upcoming', 'ended', 'cancelled', 'settled',
+    'awaiting_payment', 'reserve_not_met', 'payment_expired', 'second_chance_offered',
+  ] as const;
+
+  for (const state of LIFECYCLES) {
+    for (const bidCount of [0, 3]) {
+      it(`${state} with ${bidCount} bids is named the same by both surfaces`, () => {
+        const row = { bidCount, currentBidGbp: 40, startingBidGbp: 10 };
+        expect(resolvePriceStanding(row as any, { effectiveState: state } as any))
+          .toBe(resolveDetailPriceStanding(row as any, state as any));
+      });
+    }
+  }
 });
 
 describe('PASS 3.1: No-bid presentation (pure unit)', () => {
@@ -867,7 +917,7 @@ describe('PASS 3.1: No-bid presentation (pure unit)', () => {
       viewerState: 'not_participating',
     } as any;
     const timing = { effectiveState: 'ended', msToStart: 0, msToEnd: -1000 } as any;
-    const label = buildAuctionAccessibilityLabel(item, timing, 'No bids', 'No bids');
+    const label = buildAuctionAccessibilityLabel(item, timing, 'no_bids', 'No bids');
     const matchCount = (label.match(/No bids/g) || []).length;
     expect(matchCount).toBe(1);
   });
@@ -879,16 +929,17 @@ describe('PASS 3.1: No-bid presentation (pure unit)', () => {
       viewerState: 'won',
     } as any;
     const timing = { effectiveState: 'settled', msToStart: 0, msToEnd: -1000 } as any;
-    const label = buildAuctionAccessibilityLabel(item, timing, 'Final bid', '£50');
+    const label = buildAuctionAccessibilityLabel(item, timing, 'final', '£50');
     expect(label).toContain('Final bid £50');
     expect(label).toContain('3 bids');
     expect(label).toContain('Won');
   });
 
-  it('cancelled auction does not show current bid label', () => {
+  it('a cancelled lot is not presented as currently bidding', () => {
     const item = { bidCount: 0, currentBidGbp: 10, startingBidGbp: 10 } as any;
     const timing = { effectiveState: 'cancelled' } as any;
-    expect(resolvePriceLabel(item, timing)).not.toBe('Current bid');
+    expect(resolvePriceStanding(item, timing)).not.toBe('current');
+    expect(resolvePriceStanding(item, timing)).toBe('no_bids');
   });
 });
 

@@ -89,16 +89,21 @@ export interface GuideMatch {
 export function matchAlignmentGuides(
   edges: LayerEdges,
   targets: GuideTargets,
-  thresholdPx: number = SMART_GUIDE_THRESHOLD_PX,
+  thresholdPx?: number,
 ): GuideMatch {
   'worklet';
+  // Default resolves in the body, not the parameter list — the UI-thread
+  // worklet runtime evaluates parameter defaults before the closure
+  // destructuring, where an imported constant is an unresolvable global
+  // (ReferenceError). See the same fix in layerTransformSnap.snapWithHysteresis.
+  const threshold = thresholdPx ?? SMART_GUIDE_THRESHOLD_PX;
   const myX = [edges.left, edges.centerX, edges.right];
   const myY = [edges.top, edges.centerY, edges.bottom];
   const vertical: number[] = [];
   const horizontal: number[] = [];
   for (let t = 0; t < targets.x.length; t++) {
     for (let m = 0; m < myX.length; m++) {
-      if (Math.abs(myX[m] - targets.x[t]) < thresholdPx) {
+      if (Math.abs(myX[m] - targets.x[t]) < threshold) {
         if (vertical.indexOf(targets.x[t]) === -1) vertical.push(targets.x[t]);
         break;
       }
@@ -106,7 +111,7 @@ export function matchAlignmentGuides(
   }
   for (let t = 0; t < targets.y.length; t++) {
     for (let m = 0; m < myY.length; m++) {
-      if (Math.abs(myY[m] - targets.y[t]) < thresholdPx) {
+      if (Math.abs(myY[m] - targets.y[t]) < threshold) {
         if (horizontal.indexOf(targets.y[t]) === -1) horizontal.push(targets.y[t]);
         break;
       }

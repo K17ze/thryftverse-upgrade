@@ -219,6 +219,10 @@ export function SupportHub() {
             key={contactTopic ?? 'blank'}
             initialTopic={contactTopic}
             onCreated={handleCreated}
+            onViewExisting={(ticketId) => {
+              show('An open request already exists for this order.', 'info');
+              router.push(`/support/${encodeURIComponent(ticketId)}`);
+            }}
             onCancel={() => {
               setContactOpen(false);
               setContactTopic(undefined);

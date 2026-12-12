@@ -815,6 +815,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "आरक्षित" },
+      "active": { "label": "सक्रिय" },
+      "draft": { "label": "ड्राफ़्ट" },
+      "paused": { "label": "रुका हुआ" },
+      "sold": { "label": "बिक गया" },
+      "deleted": { "label": "हटाया गया" },
+      "scheduled": {
+        "label": "शेड्यूल किया गया",
+        "explanation": "यह लिस्टिंग आपके निर्धारित समय पर प्रकाशित होगी। तब तक यह खरीदारों को नहीं दिखेगी।",
+        "actionLabel": "शेड्यूल हटाएँ",
+        "outcome": "शेड्यूल से हटा दिया गया। जब तक आप इसे प्रकाशित नहीं करते, यह ड्राफ़्ट रहेगी।"
+      },
+      "risk_pending": {
+        "label": "समीक्षा में",
+        "explanation": "यह लिस्टिंग समीक्षा पूरी होने तक रोकी गई है। इसकी स्थिति अभी नहीं बदली जा सकती।"
+      },
+      "unknown": { "label": "अज्ञात" }
+    },
+    "manage": {
+      "title": "आइटम प्रबंधित करें",
+      "titleAuction": "नीलामी प्रबंधित करें",
+      "titleCoOwn": "Co-Own आइटम प्रबंधित करें",
+      "listingNotFound": "आइटम नहीं मिला",
+      "listingRemoved": "हो सकता है यह आइटम हटा दिया गया हो।",
+      "couldNotLoad": "आइटम लोड नहीं हो सका",
+      "permissionDenied": "अनुमति नहीं",
+      "noPermission": "आपके पास यह आइटम प्रबंधित करने की अनुमति नहीं है।",
+      "stateChanged": "यह आइटम कहीं और बदला गया है। इसकी नवीनतम स्थिति दिखाई गई है।",
+      "editListing": "आइटम संपादित करें",
+      "preview": "पूर्वावलोकन",
+      "more": "और",
+      "moreActions": "अन्य क्रियाएँ",
+      "listingDetails": "आइटम विवरण",
+      "priceAndOffers": "कीमत और प्रस्ताव",
+      "delivery": "डिलीवरी",
+      "shippingOptions": "शिपिंग विकल्प",
+      "format": "बिक्री का तरीका",
+      "poster": "पोस्टर",
+      "wishlists": "विश-सूचियाँ",
+      "saves": "सहेजे गए",
+      "buyerActivity": "खरीदारों की गतिविधि",
+      "questions": "प्रश्न",
+      "activeOffers": "सक्रिय प्रस्ताव",
+      "noOffersYet": "अभी कोई प्रस्ताव नहीं",
+      "viewAnalytics": "एनालिटिक्स देखें",
+      "analyticsSubtitle": "आपके सभी आइटमों का प्रदर्शन",
+      "viewQuestions": "प्रश्न देखें",
+      "viewOffers": "प्रस्ताव देखें",
+      "timeOnMarket": "बाज़ार में समय",
+      "offerToLikers": "रुचि रखने वालों को प्रस्ताव भेजें",
+      "offerToLikersNone": "कोई भी रुचि रखने वाला यह प्रस्ताव नहीं ले सका",
+      "offerToLikersFailed": "प्रस्ताव भेजा नहीं जा सका — दोबारा कोशिश करें",
+      "pauseListing": "आइटम रोकें",
+      "pauseSubtitle": "खरीदारों से अस्थायी रूप से छिपाएँ",
+      "markAsSold": "बिका हुआ के रूप में चिह्नित करें",
+      "markSoldSubtitle": "खरीद के लिए उपलब्ध नहीं",
+      "reactivateListing": "आइटम दोबारा चालू करें",
+      "reactivateSubtitle": "खरीदारों को दोबारा दिखाएँ",
+      "soldRecord": "बिक्री रिकॉर्ड",
+      "soldRecordSubtitle": "बिके हुए आइटम बिक्री इतिहास में रखे जाते हैं और इन्हें दोबारा चालू या हटाया नहीं जा सकता।",
+      "deleteListing": "आइटम हटाएँ",
+      "deleteSubtitle": "यह आइटम स्थायी रूप से हटाएँ",
+      "deleteHint": "यह क्रिया पूर्ववत नहीं की जा सकती",
+      "deleteTitle": "आइटम हटाएँ",
+      "deleteMessage": "यह पूर्ववत नहीं हो सकता। यह आइटम स्थायी रूप से हटाना है?",
+      "deleted": "आइटम हटा दिया गया।",
+      "deleteFailed": "आइटम हटाया नहीं जा सका",
+      "markSoldTitle": "बिका हुआ के रूप में चिह्नित करें",
+      "markSoldMessage": "यह आइटम आगे खरीद के लिए उपलब्ध नहीं रहेगा।",
+      "markSold": "बिका हुआ चिह्नित करें",
+      "markedSold": "आइटम बिका हुआ चिह्नित किया गया।",
+      "updateFailed": "आइटम अपडेट नहीं हो सका",
+      "paused": "आइटम रोक दिया गया",
+      "reactivated": "आइटम दोबारा चालू कर दिया गया",
+      "shareFailed": "यह आइटम शेयर नहीं हो सका",
+      "shareMessage": "Thryftverse पर मेरा आइटम {{title}}, {{price}} के लिए। {{link}}",
+      "sellSimilar": "मिलता-जुलता आइटम बेचें",
+      "endListing": "आइटम समाप्त करें",
+      "relist": {
+        "action": "दोबारा पोस्ट करें",
+        "subtitle": "नए आइटम के रूप में दोबारा बेचें",
+        "success": "आइटम दोबारा पोस्ट हो गया",
+        "notEligible": "यह आइटम दोबारा पोस्ट नहीं किया जा सकता",
+        "failed": "आइटम दोबारा पोस्ट नहीं हो सका"
+      }
+    },
+    "publish": {
+      "yourListing": "आपका आइटम",
+      "pricePending": "कीमत तय नहीं",
+      "outcome": {
+        "live": "आपका आइटम Thryftverse पर लाइव है और खरीदारों को दिख रहा है।",
+        "underReview": "यह समीक्षा में है। खरीदार इसे अभी नहीं देख सकते।",
+        "paused": "यह रुका हुआ है और आपके दोबारा चालू करने तक खरीदारों से छिपा रहेगा।",
+        "sold": "यह बिका हुआ चिह्नित है और अब बिक्री के लिए नहीं है।",
+        "draft": "यह ड्राफ़्ट के रूप में सहेजा गया है। दिखाने के लिए इसे पोस्ट करें।",
+        "scheduled": "यह आपके तय समय पर लाइव होने के लिए शेड्यूल है। उससे पहले खरीदार इसे नहीं देख सकते।",
+        "checking": "हम Thryftverse के साथ इस आइटम की स्थिति की पुष्टि कर रहे हैं।",
+        "unrecognised": "हम इस आइटम की स्थिति की अभी पुष्टि नहीं कर सकते। इसकी नवीनतम स्थिति यहाँ दिखेगी।"
+      },
+      "actions": {
+        "viewListing": "आइटम देखें",
+        "manageListing": "आइटम प्रबंधित करें",
+        "shareListing": "आइटम शेयर करें",
+        "createAnother": "दूसरा आइटम पोस्ट करें",
+        "continueBrowsing": "देखना जारी रखें"
+      },
+      "share": {
+        "title": "आइटम शेयर करें",
+        "message": "{{title}} Thryftverse पर"
+      },
+      "support": "इस आइटम के लिए सहायता लें"
+    },
     "sellerPolicies": {
       "shipping": "शिपिंग",
       "returns": "रिटर्न"
@@ -876,11 +989,7 @@
       "couldNotOpenLibrary": "आपकी फ़ोटो लाइब्रेरी नहीं खोली जा सकी",
       "mediaFailedRetry": "एक फ़ोटो लोड होने में विफल रही। पुनः प्रयास करें।",
       "retry": "पुनः प्रयास करें",
-      "lockedPhotos": "संपादन के दौरान फ़ोटो लॉक हैं",
-      "statusDraft": "ड्राफ़्ट",
-      "statusActive": "सक्रिय",
-      "statusPaused": "रुका हुआ",
-      "statusSold": "बिक गया"
+      "lockedPhotos": "संपादन के दौरान फ़ोटो लॉक हैं"
     },
     "create": {
       "title": "बेचें",
@@ -1006,6 +1115,9 @@
   "messaging": {
     "compose": {
       "placeholder": "संदेश...",
+      "restrictedNotice": "इस समूह में केवल प्रशासक ही संदेश भेज सकते हैं।",
+      "permissionCheckFailed": "इस समूह के संदेश भेजने की अनुमति जाँची नहीं जा सकी।",
+      "permissionRetry": "फिर कोशिश करें",
       "send": "भेजें",
       "attach": "संलग्न करें",
       "attachPhoto": "फ़ोटो",
@@ -1054,7 +1166,12 @@
       "savedInChat": "सहेजा गया",
       "tapToRetry": "पुनः प्रयास के लिए टैप करें",
       "messageDeleted": "यह संदेश हटा दिया गया था",
-      "youDeletedMessage": "आपने यह संदेश हटा दिया"
+      "youDeletedMessage": "आपने यह संदेश हटा दिया",
+      "contextTitle": "संदेश का संदर्भ",
+      "contextLoading": "संदेश का संदर्भ लोड हो रहा है…",
+      "contextLoadError": "यह संदेश लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+      "contextUnavailable": "यह संदेश इस बातचीत में उपलब्ध नहीं है।",
+      "contextReferenced": "संदर्भित संदेश"
     },
     "inbox": {
       "primary": "प्राथमिक",
@@ -1157,7 +1274,6 @@
       "noMediaSubtitle": "इस बातचीत में साझा की गई फ़ोटो और वीडियो यहाँ दिखेंगी।",
       "videoThumbnail": "वीडियो थंबनेल",
       "deleteSelected": "चयनित मीडिया हटाएँ",
-      "summary": "{{photoCount}} फ़ोटो{{photoPlural}} · {{videoCount}} वीडियो{{videoPlural}}",
       "select": "चुनें",
       "deselect": "चयन हटाएँ",
       "photo": "फ़ोटो",
@@ -1322,6 +1438,7 @@
     "search": {
       "placeholder": "चैट में खोजें",
       "inConversation": "बातचीत में खोजें",
+      "noMatches": "कोई मिलान नहीं",
       "previousResult": "पिछला परिणाम",
       "nextResult": "अगला परिणाम",
       "closeSearch": "खोज बंद करें",
@@ -1349,6 +1466,36 @@
       "systemSender": "सिस्टम",
       "untitledGroup": "शीर्षक रहित समूह",
       "noMessages": "अभी कोई संदेश नहीं"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "एजेंट ड्राफ्ट भेजा नहीं जा सका। फिर कोशिश करने के लिए टैप करें।",
+      "mediaUploadFailed": "अपलोड नहीं हो सका। फिर कोशिश करने के लिए मीडिया पर टैप करें।",
+      "documentUploadFailed": "दस्तावेज़ अपलोड नहीं हो सका। फिर कोशिश करने के लिए टैप करें।",
+      "voiceUploadFailed": "वॉइस मैसेज अपलोड नहीं हो सका। फिर कोशिश करने के लिए टैप करें।",
+      "editExpired": "इस संदेश को अब संपादित नहीं किया जा सकता।",
+      "editFailed": "संपादन नहीं हो सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+      "saveRemoveFailed": "सेव्ड चिह्न हटाया नहीं जा सका। फिर कोशिश करें।",
+      "saveAddFailed": "यह संदेश सेव नहीं हो सका। फिर कोशिश करें।",
+      "deleteServerConfirmed": "संदेश सर्वर पर हटा दिए गए और बहाल नहीं किए जा सकते।",
+      "deletePartial": "कुछ संदेश सर्वर पर हटाए नहीं गए हो सकते हैं।",
+      "deleteEveryoneFailed": "हटाना विफल। संदेश दूसरों को अभी भी दिख सकता है।",
+      "deleteLocalOnly": "संदेश आपके डिवाइस से हटा दिया गया। यह दूसरों को अभी भी दिख सकता है।",
+      "agentConnectFailed": "एजेंट कनेक्ट नहीं हो सका। फिर कोशिश करें।",
+      "agentRemoved": "एजेंट हटा दिया गया",
+      "agentRemoveFailed": "एजेंट हटाया नहीं जा सका। फिर कोशिश करें।",
+      "offerMissingReference": "यह ऑफ़र स्वीकार नहीं किया जा सकता — ऑफ़र संदर्भ अनुपलब्ध है।",
+      "offerAcceptedOrderUnavailable": "ऑफ़र स्वीकार कर लिया गया। ऑर्डर यहाँ से नहीं खुल सका।",
+      "offerAcceptFailed": "ऑफ़र स्वीकार नहीं हो सका। फिर कोशिश करें।",
+      "offerDeclineMissingReference": "यह ऑफ़र अस्वीकार नहीं किया जा सकता — ऑफ़र संदर्भ अनुपलब्ध है।",
+      "offerDeclineFailed": "ऑफ़र अस्वीकार नहीं हो सका। फिर कोशिश करें।",
+      "offerCancelMissingReference": "यह ऑफ़र रद्द नहीं किया जा सकता — ऑफ़र संदर्भ अनुपलब्ध है।",
+      "offerCancelFailed": "ऑफ़र रद्द नहीं हो सका। फिर कोशिश करें।",
+      "offerCounterNoListing": "जुड़ी लिस्टिंग के बिना जवाबी ऑफ़र नहीं दे सकते।",
+      "cannotSend": "इस बातचीत में आप संदेश नहीं भेज सकते।",
+      "conversationClosed": "अब इस बातचीत में आप संदेश नहीं भेज सकते।",
+      "blockedByRecipient": "आप इस उपयोगकर्ता को संदेश नहीं भेज सकते।",
+      "listingShareUnconfirmed": "लिस्टिंग शेयर नहीं हुई हो सकती। अपना कनेक्शन जाँचें।",
+      "agentConnected": "{{name}} जुड़ गया"
     },
     "messageActions": {
       "dismissReply": "उत्तर खारिज करें",
@@ -1583,9 +1730,7 @@
           "secondChance": "दूसरा मौका"
         },
         "actions": {
-          "payNow": "अभी भुगतान करें",
           "more": "और",
-          "notifyMe": "मुझे सूचित करें",
           "buyNow": "अभी खरीदें"
         },
         "live": {
@@ -1985,6 +2130,8 @@
       }
     },
     "bag": {
+      "restStayInBag_one": "{{count}} और आइटम आपकी बैग में बचा है — अगला चेक करें।",
+      "restStayInBag_other": "{{count}} और आइटम आपकी बैग में बचे हैं — अगले चेक करें।",
       "sellerItems_one": "{{seller}} से {{count}} आइटम",
       "sellerItems_other": "{{seller}} से {{count}} आइटम",
       "subtotal_one": "उप-योग ({{count}} आइटम)",
@@ -2052,7 +2199,9 @@
         "selling": "बिक्री"
       },
       "contextSold": "बिक गया",
-      "deadlineBy": "{{date}} तक शिप करें"
+      "deadlineBy": "{{date}} तक शिप करें",
+      "deadlineUnavailable": "डिस्पैच की समय-सीमा उपलब्ध नहीं",
+      "deadlineSlaRecorded": "डिस्पैच की समय-सीमा चूक गई — इस ऑर्डर पर दर्ज"
     },
     "hint": {
       "etaDay_one": "{{count}} दिन",
@@ -3173,6 +3322,30 @@
         "orders": "ऑर्डर",
         "priceAlerts": "मूल्य अलर्ट"
       },
+      "status": {
+        "offering": "पेशकश चल रही है",
+        "tradingPaused": "कारोबार रोक गया",
+        "trading": "कारोबार में",
+        "allocated": "आवंटित",
+        "closed": "बंद",
+        "availableToTrade": "कारोबार के लिए उपलब्ध",
+        "fundingEnded": "फंडिंग समाप्त"
+      },
+      "labels": {
+        "lastSettled": "अंतिम निपटी कारोबार",
+        "referenceValuation": "संदर्भ मूल्यांकन",
+        "unpriced": "मूल्यांकन नहीं",
+        "valuationUnavailable": "मूल्यांकन उपलब्ध नहीं",
+        "staleMark": "पुरानी कीमत"
+      },
+      "support": {
+        "title": "सहायता",
+        "contact": "सहायता से संपर्क करें",
+        "availableNow": "अभी उपलब्ध",
+        "leaveMessage": "संदेश छोड़ें",
+        "raiseDispute": "विवाद दर्ज करें",
+        "history": "सहायता इतिहास"
+      },
       "positions": {
         "retry": "पुनः प्रयास करें"
       }
@@ -3709,6 +3882,10 @@
     }
   },
   "creator": {
+    "mediaImport": {
+      "retryNotice_one": "{{count}} चयनित आइटम तैयार नहीं हो सका। मीडिया फिर से उपलब्ध होने तक इफ़ेक्ट या एक्सपोर्ट काम नहीं कर सकता।",
+      "retryNotice_other": "{{count}} चयनित आइटम तैयार नहीं हो सके। मीडिया फिर से उपलब्ध होने तक इफ़ेक्ट या एक्सपोर्ट काम नहीं कर सकते।"
+    },
     "shortcuts": {
       "title": "टूलबार शॉर्टकट्स",
       "summary": "इस डिवाइस पर {{limit}} में से {{count}} सहेजे गए हैं",

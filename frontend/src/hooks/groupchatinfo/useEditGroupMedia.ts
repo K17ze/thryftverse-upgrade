@@ -68,6 +68,10 @@ export function useEditGroupMedia({
   const coverPhotoFinalizationId = presetCover?.finalizationId ?? groupMedia.cover.finalizationId;
   const avatarDisplayUri = presetAvatar?.previewUri ?? groupMedia.avatarDisplayUri;
   const coverDisplayUri = presetCover?.previewUri ?? groupMedia.coverDisplayUri;
+  const hasFailedUpload = Boolean(
+    presetAvatar?.status === 'failed' || presetCover?.status === 'failed' ||
+    groupMedia.avatar.status === 'failed' || groupMedia.cover.status === 'failed'
+  );
 
   const openMediaSheet = useCallback(
     (target: 'avatar' | 'cover') => setMediaSheet({ visible: true, target }),
@@ -81,13 +85,15 @@ export function useEditGroupMedia({
   const handleMediaSourceSelect = useCallback(
     (source: GroupMediaSource) => {
       const target = mediaSheet.target;
-      setPresetMedia(null);
+      const onAccepted = () => {
+        setPresetMedia(null);
+        onDraftChanged();
+      };
       if (target === 'avatar') {
-        void groupMedia.pickAvatar(source);
+        void groupMedia.pickAvatar(source, onAccepted);
       } else {
-        void groupMedia.pickCover(source);
+        void groupMedia.pickCover(source, onAccepted);
       }
-      onDraftChanged();
     },
     [mediaSheet.target, groupMedia, onDraftChanged]
   );
@@ -140,6 +146,18 @@ export function useEditGroupMedia({
     onDraftChanged();
   }, [haptic, groupMedia, presetMedia, onDraftChanged]);
 
+  const discardFailedAvatar = useCallback(() => {
+    groupMedia.revertAvatar();
+    if (presetMedia?.target === 'avatar') setPresetMedia(null);
+    onDraftChanged();
+  }, [groupMedia, presetMedia, onDraftChanged]);
+
+  const discardFailedCover = useCallback(() => {
+    groupMedia.revertCover();
+    if (presetMedia?.target === 'cover') setPresetMedia(null);
+    onDraftChanged();
+  }, [groupMedia, presetMedia, onDraftChanged]);
+
   return {
     mediaSheet,
     openMediaSheet,
@@ -150,12 +168,21 @@ export function useEditGroupMedia({
     coverPhotoFinalizationId,
     avatarDisplayUri,
     coverDisplayUri,
+    avatarUploadError: groupMedia.avatar.error,
+    coverUploadError: groupMedia.cover.error,
+    canRetryAvatar: groupMedia.canRetryAvatar,
+    canRetryCover: groupMedia.canRetryCover,
+    hasFailedUpload,
     avatarUploadStatus: groupMedia.avatar.status,
     coverUploadStatus: groupMedia.cover.status,
     isUploadingPhoto,
     isUploadingCover,
     handleMediaSourceSelect,
     handleSelectPreset,
+    retryAvatar: groupMedia.retryAvatar,
+    retryCover: groupMedia.retryCover,
+    discardFailedAvatar,
+    discardFailedCover,
     removeAvatar,
     removeCover,
   };

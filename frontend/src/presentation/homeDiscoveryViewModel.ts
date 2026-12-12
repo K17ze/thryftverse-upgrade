@@ -28,6 +28,7 @@ import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO, resolvePrimaryListingMediaAspectRat
 import { namespaceT } from '../i18n/i18n';
 import { describeListingCardPostage } from '../platform/product/listingPurchaseTerms';
 import { discoveryGallery, type DiscoveryPhoto } from './discoveryGallery';
+import { measuredMediaRatioKey } from '../utils/measuredMediaRatio';
 
 // ============================================================================
 // VIEW MODEL INTERFACE
@@ -82,7 +83,15 @@ export interface HomeDiscoveryItemVM {
   routeId: string;
   sellerId: string;
   likes: number;
-  aspectRatio: number;
+  /**
+   * Reserved media height as a multiple of the tile width (height ÷ width), for
+   * this card's explicit-height layout. NOTE the inversion relative to the
+   * `AspectRatio` tokens and `DiscoveryFeedUnit.aspectRatio`, which are width ÷
+   * height: this field is deliberately named for what it holds so a caller never
+   * applies one convention to the other. A real decoded ratio (via
+   * `media.measurementKey`) replaces this reservation at render time.
+   */
+  mediaHeightRatio: number;
   category: string;
   /** When true, this tile spans both columns as a wider editorial card. */
   featured?: boolean;
@@ -326,7 +335,9 @@ export function toHomeDiscoveryItemVM(
   }
 
   const serverRatio = resolvePrimaryListingMediaAspectRatio(listing, primaryMediaUri);
-  const aspectRatio = primaryMediaUri ? 1 / (serverRatio ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO) : 0.78;
+  /* Height ÷ width for this card's explicit-height layout. The inverse of the
+     width ÷ height `AspectRatio` tokens — hence the separate field name above. */
+  const mediaHeightRatio = primaryMediaUri ? 1 / (serverRatio ?? DEFAULT_LISTING_MEDIA_ASPECT_RATIO) : 0.78;
 
   return {
     id: `item_${listing.id}`,
@@ -336,8 +347,8 @@ export function toHomeDiscoveryItemVM(
       posterUri,
       width: primaryMedia?.width ?? (serverRatio != null ? listing.mediaWidth ?? undefined : undefined),
       height: primaryMedia?.height ?? (serverRatio != null ? listing.mediaHeight ?? undefined : undefined),
-      measurementKey: serverRatio == null && primaryMediaUri && !isVideo
-        ? JSON.stringify(['home-cover', listing.id, primaryMediaUri])
+      measurementKey: serverRatio == null && !isVideo
+        ? measuredMediaRatioKey('listing', listing.id, primaryMedia?.id, primaryMediaUri) ?? undefined
         : undefined,
       // Authored focal point from the media contract wins over the
       // category heuristic; the heuristic is the honest fallback when the
@@ -365,7 +376,7 @@ export function toHomeDiscoveryItemVM(
     routeId: listing.id,
     sellerId: listing.sellerId,
     likes: listing.likes,
-    aspectRatio,
+    mediaHeightRatio,
     category: listing.subcategory || listing.category,
     isVideo,
     sellerUsername: listing.seller?.username ?? null,

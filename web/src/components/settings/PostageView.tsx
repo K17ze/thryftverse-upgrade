@@ -33,6 +33,7 @@ import {
 } from '@/lib/api/services/users';
 import { useHydrated } from '@/lib/store/useStore';
 import { formatPrice } from '@/lib/utils/format';
+import { resolveEtaWindow } from '../../../../packages/domain/orderCapabilities';
 
 const isLive = DATA_MODE === 'live';
 
@@ -56,8 +57,11 @@ const CARRIERS: CarrierOption[] = [
 ];
 
 function formatEta(min: number, max: number): string {
-  if (min === max) return `${min} day${min === 1 ? '' : 's'}`;
-  return `${min}–${max} days`;
+  const window = resolveEtaWindow({ minDays: min, maxDays: max });
+  if (!window) return '';
+  return window.kind === 'range'
+    ? `${window.minDays}–${window.maxDays} days`
+    : `${window.days} day${window.days === 1 ? '' : 's'}`;
 }
 
 function carrierMeta(c: CarrierOption): string {

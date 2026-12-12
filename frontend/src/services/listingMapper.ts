@@ -13,6 +13,8 @@ import { CONDITION_NAMES } from '../contracts/taxonomy';
 import type { ListingMediaRecord } from '../contracts/listingMedia';
 import type { ListingAttributes } from './categoryAttributes';
 import { filterSellerSustainabilityTags } from '../../../packages/contracts/sustainabilityTags';
+import { resolveListingStatus } from '../../../packages/domain/listingStatus';
+import { listingHoldOf } from '../../../packages/domain/listingHold';
 
 /**
  * Canonical backend listing → frontend Listing view-model mapper.
@@ -43,6 +45,10 @@ export interface BackendListingRow {
   mediaWidth?: number | null;
   mediaHeight?: number | null;
   status?: string | null;
+  /** `listings.pause_source` (migration 305) as the server resolved it: why a paused row is
+   *  paused. Absent on payloads that do not project it, which means no claim, not no hold. */
+  holdSource?: string | null;
+  pauseSource?: string | null;
   category?: string | null;
   subcategory?: string | null;
   brand?: string | null;
@@ -149,23 +155,14 @@ function normalizeAttributes(value: unknown): ListingAttributes | null {
 }
 
 function normalizeStatus(value: unknown): ListingLifecycleStatus {
-  // Backend payloads occasionally arrive capitalized ('Active') or padded —
-  // a casing miss previously collapsed the row to 'unknown', which disabled
-  // every commerce action on a perfectly sellable listing.
-  if (typeof value !== 'string') return 'unknown';
-  const normalized = value.trim().toLowerCase();
-  switch (normalized) {
-    case 'draft':
-    case 'active':
-    case 'paused':
-    case 'reserved':
-    case 'sold':
-    case 'deleted':
-    case 'removed':
-      return normalized;
-    default:
-      return 'unknown';
-  }
+  // One vocabulary decides what a status claim means (packages/domain/listingStatus.js), and it is
+  // asserted against the schema and the API's own command table on every domain run. Backend
+  // payloads occasionally arrive capitalized ('Active') or padded — a casing miss must not collapse
+  // the row. And the two statuses this boundary used to collapse to 'unknown' are both real:
+  // 'risk_pending' is a hold the API returns on purpose so a seller sees "under review", and
+  // 'scheduled' is what this app's own Sell flow produces. A row that reads 'unknown' loses its
+  // badge, its affordances and its filter membership.
+  return resolveListingStatus(value);
 }
 
 function collectMedia(row: BackendListingRow): string[] {
@@ -253,6 +250,10 @@ function normalizeSeller(row: BackendListingRow): ListingSeller | null {
           ? seller.responseRate
           : null,
       memberSince: nonBlank(seller.memberSince),
+      reachState: seller.reachState ?? null,
+      holidayMode: typeof seller.holidayMode === 'boolean' ? seller.holidayMode : null,
+      holidayModeUntil: nonBlank(seller.holidayModeUntil),
+      awayMessage: nonBlank(seller.awayMessage),
     };
   }
   return null;
@@ -264,6 +265,10 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     throw new Error('Listing response is missing a stable id');
   }
   const status = normalizeStatus(row.status);
+  const holdSource = listingHoldOf({
+    status: row.status,
+    holdSource: row.holdSource ?? row.pauseSource,
+  })?.source ?? null;
 
   return {
     id,
@@ -319,6 +324,7 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     createdAt: nonBlank(row.createdAt),
     auctionEndsAt: nonBlank(row.auctionEndsAt),
     status,
+    holdSource,
     shippingMethod: row.shippingMethod ?? null,
     shippingPayer: row.shippingPayer ?? null,
     engagement: row.engagement ?? null,

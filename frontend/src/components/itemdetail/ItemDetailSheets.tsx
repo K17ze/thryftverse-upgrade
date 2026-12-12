@@ -379,7 +379,7 @@ export function ItemDetailSheets({
           accessibilityRole="button"
           accessibilityLabel={translate('detail.shareListing')}
         >
-          <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" decorative />
+          <AppIcon name="share" size={IconSize.md} color="textPrimary" decorative />
           <Text style={[styles.overflowRowText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{translate('detail.shareListing')}</Text>
         </AnimatedPressable>
         <AnimatedPressable

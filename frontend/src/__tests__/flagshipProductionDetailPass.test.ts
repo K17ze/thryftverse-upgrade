@@ -35,7 +35,13 @@ describe("neutral flagship production detail pass", () => {
     const vm = readSource("presentation/homeDiscoveryViewModel.ts");
     expect(masonry).toContain("resolveListingMediaAspectRatio(item)");
     expect(masonry).toContain("useWindowDimensions");
-    expect(masonry).toContain("useReducedMotion");
+    /* Reduced motion is no longer read here. It used to be: the grid fetched the
+       preference and passed it down so every tile could hand it to its own image
+       component, which each tile could also have ignored. The preference is now
+       enforced by the single media owner every feed unit decodes through, and the
+       behaviour is asserted in `discoveryMediaStates.test.tsx` (instant swap under
+       reduced motion, the published crossfade otherwise) rather than by the
+       presence of a call in a file that no longer needs it. */
     expect(masonry).not.toContain("charCodeAt");
     // Phase 5: aspect ratio resolution moved to the presentation view model
     expect(vm).toContain("resolvePrimaryListingMediaAspectRatio(listing, primaryMediaUri)");

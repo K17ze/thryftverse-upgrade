@@ -12,11 +12,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
-import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { Control, Radius, Space, Stroke, PressScale } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { AnimatedPressable } from '../../AnimatedPressable';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { fetchListingImpact, type ListingImpactResponse } from '../../../services/impactApi';
 
 export interface SustainabilityImpactProps {
@@ -26,6 +27,7 @@ export interface SustainabilityImpactProps {
 export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('listing');
 
   const [data, setData] = useState<ListingImpactResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,29 +57,18 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
     setExpanded((prev) => !prev);
   }, []);
 
-  if (loading) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.textMuted} />
-          <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-            Loading environmental impact…
-          </Text>
-        </View>
-      </View>
-    );
-  }
-
-  if (!data) return null;
+  // Optional enrichment self-omits while loading: a centered spinner for
+  // data that may never arrive occupies the PDP with a prototype seam. The
+  // section appears when the row exists — fail-closed, and quiet.
+  if (loading || !data) return null;
 
   const isNetPositive = data.co2eAvoidedKg > 0;
-  const summaryLine = isNetPositive
-    ? `Estimated ${data.co2eAvoidedKg} kg CO₂e avoided by buying this pre-owned item`
-    : `Shipping this item produces ${Math.abs(data.co2eAvoidedKg)} kg CO₂e more than resale avoids`;
-
-  const waterSuffix = data.waterSavedL > 0
-    ? ` · ${data.waterSavedL} L water saved`
-    : '';
+  // One catalog fact, not a sentence: "≈ 2.4 kg CO₂e avoided". The water
+  // figure is a second quiet fact line, never a '·'-joined meta string.
+  const kg = (n: number) => (Number.isFinite(n) ? String(Math.round(n * 10) / 10) : '0');
+  const summaryFact = isNetPositive
+    ? t('sustainability.avoidedFact', { kg: kg(data.co2eAvoidedKg) })
+    : t('sustainability.extraFact', { kg: kg(Math.abs(data.co2eAvoidedKg)) });
 
   return (
     <View style={styles.container}>
@@ -85,13 +76,17 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
         style={[styles.header, { color: colors.textPrimary }]}
         accessibilityRole="header"
       >
-        Environmental impact
+        {t('sustainability.header')}
       </Text>
 
       <Text style={[styles.summary, { color: colors.textPrimary }]}>
-        {summaryLine}
-        {waterSuffix}
+        {summaryFact}
       </Text>
+      {data.waterSavedL > 0 ? (
+        <Text style={[styles.waterFact, { color: colors.textSecondary }]}>
+          {t('sustainability.waterFact', { l: String(data.waterSavedL) })}
+        </Text>
+      ) : null}
 
       {/* Methodology disclosure — expandable */}
       <AnimatedPressable
@@ -100,11 +95,11 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
         activeOpacity={0.85}
         style={styles.disclosureTrigger}
         accessibilityRole="button"
-        accessibilityLabel={expanded ? 'Hide methodology' : 'Show methodology'}
+        accessibilityLabel={expanded ? t('sustainability.hideMethodologyA11y') : t('sustainability.showMethodologyA11y')}
         accessibilityState={{ expanded }}
       >
         <Text style={[styles.disclosureLabel, { color: colors.textSecondary }]}>
-          Methodology
+          {t('sustainability.methodology')}
         </Text>
         {/* Disclosure caret — IconSize.compact is the named affordance size on
             a detail row, same as every sibling disclosure on this surface. */}
@@ -125,36 +120,40 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
               borderBottomColor: colors.borderSubtle },
           ]}
         >
-          <MethodRow label="Production avoided" value={`${data.co2eProductionAvoidedKg} kg CO₂e`} colors={colors} styles={styles} />
-          <MethodRow label="End-of-life avoided" value={`${data.co2eEolAvoidedKg} kg CO₂e`} colors={colors} styles={styles} />
+          <MethodRow label={t('sustainability.productionAvoided')} value={`${data.co2eProductionAvoidedKg} kg CO₂e`} colors={colors} styles={styles} />
+          <MethodRow label={t('sustainability.eolAvoided')} value={`${data.co2eEolAvoidedKg} kg CO₂e`} colors={colors} styles={styles} />
           <MethodRow
-            label="Shipping"
-            value={`${data.co2eShippingKg} kg CO₂e (${data.distanceKm} km, ${data.carrierMode})`}
+            label={t('sustainability.shipping')}
+            value={t('sustainability.shippingBreakdown', {
+              kg: String(data.co2eShippingKg),
+              km: String(data.distanceKm),
+              carrier: data.carrierMode ?? '',
+            })}
             colors={colors}
             styles={styles}
           />
-          <MethodRow label="Packaging" value={`${data.co2ePackagingKg} kg CO₂e`} colors={colors} styles={styles} />
+          <MethodRow label={t('sustainability.packaging')} value={`${data.co2ePackagingKg} kg CO₂e`} colors={colors} styles={styles} />
           <MethodRow
-            label="Displacement rate"
+            label={t('sustainability.displacementRate')}
             value={data.displacementRate.toString()}
             colors={colors}
             styles={styles}
-            hint="applied to avoided emissions"
+            hint={t('sustainability.appliedToAvoided')}
           />
           <MethodRow
-            label="Rebound effect"
+            label={t('sustainability.reboundEffect')}
             value={data.reboundEffect.toString()}
             colors={colors}
             styles={styles}
-            hint="accounted for in net figure"
+            hint={t('sustainability.accountedInNet')}
           />
-          <MethodRow label="Methodology version" value={data.methodologyVersion} colors={colors} styles={styles} />
-          <MethodRow label="Data sources" value={data.factorSources.join(', ')} colors={colors} styles={styles} />
+          <MethodRow label={t('sustainability.methodologyVersion')} value={data.methodologyVersion} colors={colors} styles={styles} />
+          <MethodRow label={t('sustainability.dataSources')} value={data.factorSources.join(', ')} colors={colors} styles={styles} />
         </View>
       ) : null}
 
       <Text style={[styles.disclaimer, { color: colors.textMuted }]}>
-        Estimate based on material composition and verified emissions factors. Not a precise measurement.
+        {t('sustainability.disclaimer')}
       </Text>
     </View>
   );
@@ -195,15 +194,11 @@ function createStyles(colors: ThemeColors) {
       paddingTop: Space.md,
       paddingBottom: Space.sm,
       gap: Space.sm },
-    loadingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-      paddingVertical: Space.xs },
-    loadingText: {
+    waterFact: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: TypographyV2.meta.fontFamily },
+      fontFamily: TypographyV2.meta.fontFamily,
+      marginTop: Space.xxs },
     header: {
       fontSize: TypographyV2.bodyStrong.size,
       lineHeight: TypographyV2.bodyStrong.lineHeight,

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { useA11yAudit } from '../hooks/useA11yAudit';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -50,7 +50,9 @@ import { CheckoutSheets } from '../components/checkout/CheckoutSheets';
 import { isPlatformPaySupported } from '@stripe/stripe-react-native';
 import { isStripeMobileReady, subscribeStripeMobileReady } from '../platform/payments/stripeMobile';
 import {
-  checkoutStageLabel, isSelectableShippingQuote, resolveCheckoutSubtotalGbp, sellerCoveredPostageLabel,
+  buildShippingQuoteDestinationKey, checkoutStageLabel, isSelectableShippingQuote,
+  resolveCheckoutPostageFee, resolveCheckoutSubtotalGbp,
+  resolveSelectedShippingQuoteForDestination, sellerCoveredPostageLabel,
 } from '../utils/checkoutFlow';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CommerceDetailOfflineBanner } from '../components/commerce/detail';
@@ -74,6 +76,7 @@ import {
   isCheckoutCardBackedTender,
   buildPartialDataPrompts,
   resolveCheckoutCommitState,
+  resolveCheckoutBundleLedger,
   computeCheckoutRowErrors,
   computeCheckoutStepCompletion,
   getCheckoutAddressSubtitle,
@@ -150,6 +153,27 @@ export default function CheckoutScreen() {
   // backend exposes no verification price). For order-bound checkout the
   // stored order flag is the source of truth (hydrated below).
   const [verificationRequested, setVerificationRequested] = useState(false);
+  // A resumed order restores its server-bound destination on first entry.
+  // Once the buyer explicitly opens address editing, subsequent focus
+  // hydration follows the newly selected saved address instead.
+  const [preferSavedAddressForOrder, setPreferSavedAddressForOrder] = useState(false);
+  const addressBeforeEditRef = useRef<{ id: number | null; postcode: string } | null>(null);
+  useEffect(() => {
+    addressBeforeEditRef.current = null;
+    setPreferSavedAddressForOrder(false);
+  }, [orderId]);
+  useFocusEffect(useCallback(() => {
+    const before = addressBeforeEditRef.current;
+    if (!before) return;
+    addressBeforeEditRef.current = null;
+    const after = {
+      id: savedAddress?.id ?? null,
+      postcode: savedAddress?.postalCode?.replace(/\s+/g, '').toUpperCase() ?? '',
+    };
+    if (before.id !== after.id || before.postcode !== after.postcode) {
+      setPreferSavedAddressForOrder(true);
+    }
+  }, [savedAddress?.id, savedAddress?.postalCode]));
   const { showError } = useNotifications();
   const { formatFromFiat, fxRates } = useFormattedPrice();
 
@@ -174,6 +198,7 @@ export default function CheckoutScreen() {
     postageOption,
     setPostageOption,
     shippingQuotes,
+    shippingQuoteDestinationKey,
     hydrateCheckout,
     handleRefreshCheckout,
   } = useCheckoutHydration({
@@ -185,6 +210,7 @@ export default function CheckoutScreen() {
     userId: currentUser?.id,
     savedAddressId: savedAddress?.id,
     savedAddressPostcode: savedAddress?.postalCode,
+    preferSavedAddressForOrder,
     savedPaymentMethodId: savedPaymentMethod?.id,
     saveAddress,
     clearSavedAddress,
@@ -192,7 +218,24 @@ export default function CheckoutScreen() {
     clearSavedPaymentMethod,
   });
 
-  const sellerPolicyReview = resolveCheckoutSellerPolicyReview(postageOption.quoteId, shippingQuotes, boundOrder);
+  const selectedQuoteDestinationKey = buildShippingQuoteDestinationKey({
+    buyerId: currentUser?.id,
+    listingId: boundOrder?.listingId ?? item?.id ?? itemId,
+    addressId: savedAddress?.id,
+    postcode: savedAddress?.postalCode,
+    declaredValueGbp: resolveCheckoutSubtotalGbp({
+      boundOrderSubtotalGbp: boundOrder?.subtotalGbp,
+      unitPriceGbp: item?.price,
+      quantity,
+      isBundle: (bundleListingIds?.length ?? 0) > 1 || (boundOrder?.bundleListingIds?.length ?? 0) > 1,
+    }),
+  });
+  const currentDestinationQuotes = selectedQuoteDestinationKey != null
+    && shippingQuoteDestinationKey === selectedQuoteDestinationKey
+    ? shippingQuotes
+    : [];
+
+  const sellerPolicyReview = resolveCheckoutSellerPolicyReview(postageOption.quoteId, currentDestinationQuotes, boundOrder);
 
   // Returns disclosure for the trust cluster and the cost-breakdown sheet —
   // sourced from the order's frozen quote_snapshot (order-bound) or the
@@ -200,7 +243,7 @@ export default function CheckoutScreen() {
   // claim. Bundles carry per-item policies that can differ across the group,
   // so both disclosures stay off there and the seller-policy section carries
   // the per-storefront detail.
-  const checkoutReturnPolicy = resolveCheckoutReturnPolicy(postageOption.quoteId, shippingQuotes, boundOrder);
+  const checkoutReturnPolicy = resolveCheckoutReturnPolicy(postageOption.quoteId, currentDestinationQuotes, boundOrder);
   const checkoutReturnsIsBundle =
     (bundleListingIds?.length ?? 0) > 1 ||
     (boundOrder?.bundleListingIds?.length ?? 0) > 1;
@@ -293,6 +336,9 @@ export default function CheckoutScreen() {
     onezeRequiredEstimateIze: onezeRequiredEstimate,
     setHasAttemptedPay,
     applyServerOrder,
+    refreshShippingQuotes: hydrateCheckout,
+    forceBoundOrderRebind: preferSavedAddressForOrder,
+    checkoutDestinationKey: selectedQuoteDestinationKey,
   });
 
   // Order-bound checkout: hydrate the stored verification flag once the
@@ -330,8 +376,10 @@ export default function CheckoutScreen() {
     variant: 'default' | 'danger';
   }>({ visible: false, title: '', message: '', confirmLabel: checkoutT('common:buttons.confirm'), cancelLabel: checkoutT('common:buttons.cancel'), onConfirm: () => {}, variant: 'default' });
 
-  const selectedDeliveryQuote = shippingQuotes.find((quote) => quote.quoteId === postageOption.quoteId);
-  const hasCurrentDelivery = !isHydrating && !!selectedDeliveryQuote && isSelectableShippingQuote(selectedDeliveryQuote);
+  const selectedDeliveryQuote = resolveSelectedShippingQuoteForDestination(
+    currentDestinationQuotes, postageOption.quoteId, shippingQuoteDestinationKey, selectedQuoteDestinationKey,
+  );
+  const hasCurrentDelivery = !isHydrating && !!selectedDeliveryQuote;
   const quoteExpiry = selectedDeliveryQuote?.expiresAt;
   const [, setQuoteClock] = useState(Date.now);
   useEffect(() => {
@@ -340,9 +388,15 @@ export default function CheckoutScreen() {
     const timeout = setTimeout(() => setQuoteClock(Date.now()), remaining + 25);
     return () => clearTimeout(timeout);
   }, [quoteExpiry]);
-  const availableDeliveryCount = shippingQuotes.filter((quote) => isSelectableShippingQuote(quote)).length;
+  const availableDeliveryCount = currentDestinationQuotes.filter((quote) => isSelectableShippingQuote(quote)).length;
   const canChangePostage = Boolean(!isOffline && savedAddress?.id && (!hasCurrentDelivery || availableDeliveryCount > 1));
   const allowCardPayments = isPaymentMethodAllowed(checkoutCapabilities, 'card');
+  const handleAddressEditStart = useCallback(() => {
+    addressBeforeEditRef.current = {
+      id: savedAddress?.id ?? null,
+      postcode: savedAddress?.postalCode?.replace(/\s+/g, '').toUpperCase() ?? '',
+    };
+  }, [savedAddress?.id, savedAddress?.postalCode]);
 
   // Selection-change actions: each clears inline validation, cancels any
   // stale in-flight order, then navigates or opens a sheet.
@@ -357,7 +411,9 @@ export default function CheckoutScreen() {
     handleSelectDeliveryOption,
   } = useCheckoutSelectionActions({
     userId: currentUser?.id,
+    checkoutContextKey: JSON.stringify([currentUser?.id, orderId, itemId]),
     savedAddress,
+    onAddressEditStart: handleAddressEditStart,
     savedPaymentMethodId: savedPaymentMethod?.id,
     canChangePostage,
     allowCardPayments,
@@ -374,7 +430,7 @@ export default function CheckoutScreen() {
     setDeliverySelectorVisible,
     setPostageOption,
     selectedQuoteId: postageOption.quoteId,
-    shippingQuotes,
+    shippingQuotes: currentDestinationQuotes,
     interactionLocked: isInteractionLocked || isHydrating,
   });
 
@@ -732,6 +788,7 @@ export default function CheckoutScreen() {
     quantity,
     isBundle: (bundleListingIds?.length ?? 0) > 1 || (boundOrder?.bundleListingIds?.length ?? 0) > 1,
   }) ?? displayItem.price;
+  const bundleLedger = resolveCheckoutBundleLedger(boundOrder);
   const PLATFORM_CHARGE = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(orderSubtotal);
   // The client-side total remains visible in the breakdown, but only a fee stored on the
   // bound order evidences the protection claim.
@@ -740,12 +797,15 @@ export default function CheckoutScreen() {
   // wallet tender presents no card credentials at all, and a bank account settles off the
   // card rails, so neither may be described as an encrypted-card payment.
   const cardBackedTender = isCheckoutCardBackedTender(savedPaymentMethod, { walletTender: useOnezePayment });
-  // W30-A: what the buyer pays for postage — a bound order's persisted
-  // fee wins; otherwise the quote's buyerPostageGbp (0 when the listing
-  // is seller-covered), with priceFromGbp only as the pre-v2 fallback.
-  const POSTAGE_FEE = boundOrder?.postageFeeGbp
-    ?? postageOption.buyerPostageGbp
-    ?? postageOption.priceFromGbp;
+  // A current destination-scoped persisted quote previews its latest postage
+  // price immediately, including for resumed orders. If no quote is ready,
+  // retain the stored order fee as a display fallback. Pay still PATCHes a
+  // bound order and blocks intent creation if the server total differs.
+  const POSTAGE_FEE = resolveCheckoutPostageFee({
+    selectedQuote: selectedDeliveryQuote,
+    boundOrderPostageFeeGbp: boundOrder?.postageFeeGbp,
+    fallbackPostageFeeGbp: postageOption.buyerPostageGbp ?? postageOption.priceFromGbp,
+  });
   const postageSellerCovered =
     boundOrder?.postageModel === 'seller_covered' || postageOption.sellerCovered === true;
   const hasPostageAmount = hasCurrentDelivery || Number.isFinite(boundOrder?.postageFeeGbp);
@@ -1224,19 +1284,23 @@ export default function CheckoutScreen() {
         deliveryError={shippingError ?? capabilityError}
         onRefreshDelivery={handleRefreshCheckout}
         onDismissDeliverySelector={() => setDeliverySelectorVisible(false)}
-        shippingQuotes={shippingQuotes}
+        shippingQuotes={currentDestinationQuotes}
         selectedQuoteId={postageOption.quoteId}
         onSelectDeliveryOption={(quote) => void handleSelectDeliveryOption(quote)}
         breakdownSheetVisible={breakdownSheetVisible}
         onDismissBreakdown={() => setBreakdownSheetVisible(false)}
         breakdown={{
           itemTitle: displayItem.title,
-          itemLabel: formatFromFiat(orderSubtotal, 'GBP'),
+          itemLabel: formatFromFiat(bundleLedger.itemSubtotalGbp ?? orderSubtotal, 'GBP'),
           protectionLabel: formatFromFiat(PLATFORM_CHARGE, 'GBP'),
           deliveryRowLabel: `${checkoutT('checkout.delivery')}${hasCurrentDelivery && !postageOption.liveQuote ? ` (${checkoutT('checkout.estimated')})` : ''}`,
           deliveryLabel: postageDisplayLabel,
           vatIncludedLabel: VAT_INCLUDED_LABEL,
           verificationLabel: verificationRequested ? checkoutT('checkout.free') : undefined,
+          bundleSavingLabel: bundleLedger.bundleSavingGbp > 0
+            ? formatFromFiat(bundleLedger.bundleSavingGbp, 'GBP')
+            : undefined,
+          bundleSavingPct: bundleLedger.bundleSavingPct ?? undefined,
           walletAppliedLabel,
           useBalance,
           totalLabel: totalDisplayLabel,

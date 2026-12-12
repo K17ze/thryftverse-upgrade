@@ -16,6 +16,8 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { formatCount, formatPrice, timeAgo } from '@/lib/utils/format';
 import { getListingCoverUri } from '@/lib/utils/media';
+import { useLocale } from '@/lib/i18n';
+import { canRelistListing, resolveListingOwnerActions } from '../../../../../packages/domain/listingStatus';
 import {
   bumpCooldownLabel,
   bumpCooldownRemaining,
@@ -24,7 +26,12 @@ import {
   type ManagedListingRow,
 } from '../listingManagementModel';
 import { RowCheckbox } from './RowCheckbox';
-import { statusBadge, statusWord } from './ListingStatusBadge';
+import {
+  statusBadge,
+  statusExplanation,
+  statusWord,
+  statusWordTextClass,
+} from './ListingStatusBadge';
 
 interface RowCellProps {
   row: ManagedListingRow;
@@ -53,6 +60,7 @@ export function ListingSelectCell({
  *  draft-completeness and discovery-gap warnings. */
 export function ListingItemCell({ row }: RowCellProps) {
   const { listing } = row;
+  const { t } = useLocale();
   const draft = row.status === 'draft';
   const meta: string[] = [];
   if (listing.brand) meta.push(listing.brand);
@@ -98,16 +106,8 @@ export function ListingItemCell({ row }: RowCellProps) {
           </Link>
         )}
         <p className="tnum mt-0.5 text-meta text-text-muted">
-          <span
-            className={`sm:hidden ${
-              row.status === 'active'
-                ? 'text-success-text'
-                : row.status === 'draft'
-                  ? 'text-warning-text'
-                  : ''
-            }`}
-          >
-            {statusWord(row.status)} ·{' '}
+          <span className={`sm:hidden ${statusWordTextClass(row.status)}`}>
+            {statusWord(t, row.status)} ·{' '}
           </span>
           {row.imported ? <span className="sm:hidden">Imported · </span> : null}
           {/* Price leaves the meta line at lg — it has its own column. */}
@@ -166,14 +166,24 @@ export function ListingStatsCell({
   );
 }
 
-/** Status — badge(s) plus the listing age line. */
+/** Status — badge(s), the reason a row isn't live, and the listing age line. */
 export function ListingStatusCell({ row }: RowCellProps) {
+  const { t } = useLocale();
+  // Only a hold for review and a queue carry a reason in the shared vocabulary —
+  // precisely the two states this column used to hide behind one "On hold" word.
+  // The instant a queued listing goes live is not on this contract yet, and this
+  // client has no date formatter that follows the reader's language, so the
+  // reason is stated without a date rather than invented here.
+  const why = statusExplanation(t, row.status);
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="flex items-center gap-1.5">
-        {statusBadge(row.status)}
+        {statusBadge(t, row.status)}
         {row.imported ? <Badge variant="neutral">Imported</Badge> : null}
       </span>
+      {why ? (
+        <span className="clamp-2 text-meta text-text-secondary">{why}</span>
+      ) : null}
       <span className="tnum text-meta text-text-muted">
         {row.status === 'draft' ? 'Saved' : 'Listed'} {timeAgo(row.effectiveCreatedAt)}
       </span>
@@ -202,6 +212,7 @@ export function ListingActionsCell({
   onRequestDelete,
   onRelist,
   onResume,
+  onUnschedule,
   onViewStats,
 }: RowCellProps & {
   bumpedAt: string | undefined;
@@ -213,11 +224,23 @@ export function ListingActionsCell({
   /** Absent in live mode — 'sold' is a terminal status; relist can't run. */
   onRelist?: (row: ManagedListingRow) => void;
   onResume: (row: ManagedListingRow) => void;
+  onUnschedule: (row: ManagedListingRow) => void;
   onViewStats: (row: ManagedListingRow) => void;
 }) {
   const { listing } = row;
+  const { t } = useLocale();
   const draft = row.status === 'draft';
   const cooldown = bumpCooldownRemaining(bumpedAt, now);
+  // Which lifecycle verbs the row's own status accepts. These come from
+  // `resolveListingOwnerActions`, the shared table that `listingStatus.test.cjs`
+  // pins to the API's own transition rules — so the shelf cannot offer a verb the
+  // server would refuse, and cannot withhold one it grants. Relist is the one
+  // command that sits outside that table — it clones the listing instead of moving
+  // this row — so it comes from `canRelistListing`, pinned by the same test to the
+  // API's `RELISTABLE_STATUSES`. Edit, Bump and Sell similar stay explicit here:
+  // they are affordances of this page, not lifecycle commands.
+  const lifecycle = resolveListingOwnerActions(row.status);
+  const canRelist = canRelistListing(row.status);
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
@@ -251,7 +274,7 @@ export function ListingActionsCell({
         </Link>
       ) : null}
 
-      {row.status === 'active' ? (
+      {lifecycle.canMarkSold ? (
         <button
           type="button"
           onClick={() => onRequestMarkSold(row)}
@@ -262,7 +285,7 @@ export function ListingActionsCell({
         </button>
       ) : null}
 
-      {row.status === 'paused' ? (
+      {lifecycle.canResume ? (
         <button
           type="button"
           onClick={() => onResume(row)}
@@ -273,14 +296,28 @@ export function ListingActionsCell({
         </button>
       ) : null}
 
-      {row.status === 'sold' && onRelist ? (
+      {lifecycle.canUnschedule ? (
+        // A queued listing has no other owner verb. Without this control the only
+        // way out of a schedule was to wait for it, because the shelf used to
+        // resolve every non-live status to one invented word and offer nothing.
+        <button
+          type="button"
+          onClick={() => onUnschedule(row)}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`${t('listing.status.scheduled.actionLabel')} — ${listing.title}`}
+        >
+          {t('listing.status.scheduled.actionLabel')}
+        </button>
+      ) : null}
+
+      {canRelist && onRelist ? (
         <button
           type="button"
           onClick={() => onRelist(row)}
           className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
-          aria-label={`Relist ${listing.title}`}
+          aria-label={`${t('listing.manage.relist.action')} ${listing.title}`}
         >
-          Relist
+          {t('listing.manage.relist.action')}
         </button>
       ) : null}
 

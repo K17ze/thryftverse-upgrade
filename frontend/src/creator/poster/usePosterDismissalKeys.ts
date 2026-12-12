@@ -43,7 +43,7 @@ export interface UsePosterDismissalKeysInput {
   setShowTemplates: Dispatch<SetStateAction<boolean>>;
   pickerMode: AssetPickerMode | null;
   setPickerMode: Dispatch<SetStateAction<AssetPickerMode | null>>;
-  setEditingLayer: Dispatch<SetStateAction<CreatorLayer | null>>;
+  setEditingLayer: (layer: CreatorLayer | null) => void;
   selectedLayerId: string | null;
   selectLayer: (id: string | null) => void;
   removeLayer: (id: string) => void;

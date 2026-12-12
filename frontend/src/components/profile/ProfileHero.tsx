@@ -4,8 +4,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
-  Linking } from 'react-native';
+  ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated, { useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
@@ -22,6 +21,7 @@ import type { PublicProfileStats, PublicProfileViewer, PublicProfileTrader } fro
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
 
@@ -129,6 +129,10 @@ export function ProfileHero({
   onShopSegmentSelect }: ProfileHeroProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('profile');
+  // The website row promises an external destination. Opening it goes through the
+  // app's one link boundary so a device that cannot take the URL says so and
+  // hands back the address, instead of swallowing the rejection.
+  const openLink = useSafeOpenURL();
   const reducedMotionHook = useReducedMotion();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const coverParallaxStyle = useAnimatedStyle(() => {
@@ -311,7 +315,7 @@ export function ProfileHero({
           {targetProfile?.website ? (
             <Pressable
               style={({ pressed }) => [styles.websiteLink, pressed && { opacity: 0.6 }]}
-              onPress={() => openWebsite(targetProfile.website!)}
+              onPress={() => void openLink(targetProfile.website, targetProfile.website ?? undefined)}
               accessibilityRole="link"
               accessibilityLabel={t('hero.openWebsiteA11y', { url: targetProfile.website })}
             >
@@ -381,12 +385,6 @@ export function ProfileHero({
       </View>
     </View>
   );
-}
-
-function openWebsite(url: string) {
-  let normalized = url.trim();
-  if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
-  Linking.openURL(normalized).catch(() => {});
 }
 
 function createStyles(colors: ThemeColors) {

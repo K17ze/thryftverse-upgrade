@@ -167,9 +167,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       const result = await joinGroupByInviteOnApi(token);
       upsertConversation(result.conversation);
       show(t('newMessage.joinedGroup'), 'success');
-      navigation.navigate('GroupChat', {
-        groupId: result.conversation.id,
-        groupName: result.conversation.title ?? 'Group' });
+      navigation.navigate('Chat', { conversationId: result.conversation.id });
     } catch (err) {
       show(parseApiError(err, t('newMessage.joinError')).message, 'error');
     } finally {
@@ -192,7 +190,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       await deployBotToConversationOnApi(convo.id, agent.id);
       upsertConversation(convo);
       setAgentPickerVisible(false);
-      navigation.navigate('GroupChat', { groupId: convo.id, groupName: convo.title ?? agent.name });
+      navigation.navigate('Chat', { conversationId: convo.id });
     } catch (err) {
       show(parseApiError(err, t('newMessage.agentError')).message, 'error');
     } finally {

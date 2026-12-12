@@ -36,19 +36,19 @@ import {
   OrdersFilterState } from '../components/orders/OrdersFilterSheet';
 import {
   needsAction,
-  normaliseOrderStatus,
+  isInTransitStatus,
   resolveCapabilities,
   type OrderRole } from '../components/orders/orderCapabilities';
+import {
+  buildOrderLedgerEntries,
+  groupOrdersIntoMonthBands,
+  orderYearsPresent,
+  type OrderLedgerEntry,
+} from '../components/orders/orderTimeBands';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { namespaceT } from '../i18n/i18n';
 import { IconSize } from '../theme/iconTokens';
-
-interface DateGroup {
-  key: string;
-  label: string;
-  data: OrderViewModel[];
-}
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -65,35 +65,6 @@ const SEARCH_DEBOUNCE_MS = 400;
  * `contentContainerStyle` reads this constant and never a literal.
  */
 export const PURCHASE_HISTORY_LIST_BOTTOM_INSET = 80;
-
-function formatGroupLabel(date: Date): string {
-  const now = new Date();
-  const sameYear = date.getFullYear() === now.getFullYear();
-  const sameMonth = sameYear && date.getMonth() === now.getMonth();
-
-  if (sameMonth) return namespaceT('orders')('list.groupThisMonth');
-  if (sameYear) return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  return String(date.getFullYear());
-}
-
-function groupOrdersByDate(orders: OrderViewModel[]): DateGroup[] {
-  const groups: Map<string, DateGroup> = new Map();
-
-  for (const order of orders) {
-    const date = new Date(order.createdAt);
-    if (!Number.isFinite(date.getTime())) continue;
-
-    const groupKey = `${date.getFullYear()}-${date.getMonth()}`;
-    const label = formatGroupLabel(date);
-
-    if (!groups.has(groupKey)) {
-      groups.set(groupKey, { key: groupKey, label, data: [] });
-    }
-    groups.get(groupKey)!.data.push(order);
-  }
-
-  return Array.from(groups.values());
-}
 
 export default function MyOrdersScreen() {
   const navigation = useNavigation<any>();
@@ -145,6 +116,13 @@ export default function MyOrdersScreen() {
     classification: route.params?.classification ?? 'all',
     year: null });
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  // The years the ledger has actually shown, accumulated across every page it has
+  // read. Deriving them from the currently visible page lets a filter narrow
+  // itself out of existence — apply 2025 and the 2024 chip disappears, so the
+  // only way back is "all". A year is offered only when a row from it has been
+  // read, so the control can never resolve to a filtered-empty state on a year
+  // this ledger has never seen.
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFetchingRef = useRef(false);
@@ -242,6 +220,14 @@ export default function MyOrdersScreen() {
         nextCursorRef.current = result.nextCursor;
         setNextCursor(result.nextCursor);
         setLoadError(null);
+        const pageYears = orderYearsPresent(result.items);
+        if (pageYears.length > 0) {
+          setAvailableYears((prev) => {
+            const union = new Set(prev);
+            for (const year of pageYears) union.add(year);
+            return [...union].sort((a, b) => b - a);
+          });
+        }
         // A window that landed answered: no page is in the failed state.
         failedCursorRef.current = null;
       } catch (err: unknown) {
@@ -361,9 +347,7 @@ export default function MyOrdersScreen() {
         hasTracking: order.trackingNumber != null,
         fulfilmentSnapshot: order.fulfilmentSnapshot ?? null });
 
-      const statusKey = normaliseOrderStatus(order.status);
-      const isInTransit =
-        statusKey === 'shipped' || statusKey === 'in transit' || statusKey === 'out for delivery';
+      const isInTransit = isInTransitStatus(order.status);
 
       // Only surface a next-action hint when the viewer actually has a primary
       // action. Never promise tracking the carrier hasn't provided.
@@ -418,20 +402,21 @@ export default function MyOrdersScreen() {
     [serverNeedsActionCount, orderViewModels]
   );
 
-  const availableYears = useMemo(() => {
-    const years = new Set<number>();
-    const now = new Date();
-    years.add(now.getFullYear());
-    for (const order of orderViewModels) {
-      const date = new Date(order.createdAt);
-      if (Number.isFinite(date.getTime())) {
-        years.add(date.getFullYear());
-      }
-    }
-    return Array.from(years).sort((a, b) => b - a);
-  }, [orderViewModels]);
+  // The year control and the headings read the same authority. A chip for a year
+  // this ledger has never read, and a band whose year the chip refuses to offer,
+  // are the same disagreement seen from two ends — so both come from the years
+  // every page the app has read actually contained.
 
-  const groupedOrders = useMemo(() => groupOrdersByDate(orderViewModels), [orderViewModels]);
+  // The "this month" wording is catalogue copy, so the screen resolves it and
+  // hands it in; the language is a dependency so the headings follow a switch.
+  // Grouping decides where a heading belongs. The list then renders the flat
+  // sequence, because a month must not become one cell of a list.
+  const ledgerEntries = useMemo(
+    () => buildOrderLedgerEntries(
+      groupOrdersIntoMonthBands(orderViewModels, orderT('list.groupThisMonth')),
+    ),
+    [orderViewModels, orderT],
+  );
 
   const hasActiveFilter =
     filter.classification !== 'all' || filter.year !== null || debouncedQuery.trim() !== '';
@@ -443,48 +428,47 @@ export default function MyOrdersScreen() {
     [navigation]
   );
 
-  const renderItem = useCallback(
-    ({ item }: { item: OrderViewModel }) => (
-      <OrderLedgerRow
-        order={item}
-        formattedTotal={formatFromFiat(item.totalGbp, 'GBP', { displayMode: 'fiat' })}
-        onPress={() => handleOrderPress(item.id)}
-      />
-    ),
-    [formatFromFiat, handleOrderPress]
+  // One virtualized list owns the whole ledger. A band heading is a cell like any
+  // other, so the rows under it recycle individually instead of every row on the
+  // page mounting at once. A band used to carry its own `FlashList
+  // scrollEnabled={false}`: a list that is not the scroller has no viewport
+  // bounding its cells, so it virtualizes nothing, and the outer list could only
+  // recycle at month granularity — one un-recyclable cell for every order in that
+  // month. The headings were never sticky (FlashList v2 has no
+  // `stickyHeaderIndices`), so the nested lists bought no behaviour either.
+  // (LIST_RENDERING_POLICY.md §3.1; same shape as buildMediaGridEntries in
+  // utils/conversationMedia.ts, and the standard pkg09CommerceSurfaces enforces
+  // for the closet grid.)
+  const renderLedgerItem = useCallback(
+    ({ item, index }: { item: OrderLedgerEntry; index: number }) => {
+      if (item.kind === 'band') {
+        // A band heading is a landmark in a long list: it is what tells a screen
+        // reader where one month's orders end and the next one begins.
+        return (
+          <View style={styles.groupHeader} accessibilityRole="header">
+            <Text style={styles.groupHeaderText}>{item.title}</Text>
+          </View>
+        );
+      }
+
+      // The hairline divides two orders. It is not drawn before a heading, which
+      // brings its own space, nor after the last row the page has.
+      const dividesRows = ledgerEntries[index + 1]?.kind === 'order';
+      return (
+        <>
+          <OrderLedgerRow
+            order={item.order}
+            formattedTotal={formatFromFiat(item.order.totalGbp, 'GBP', { displayMode: 'fiat' })}
+            onPress={() => handleOrderPress(item.order.id)}
+          />
+          {dividesRows ? <View style={styles.separator} /> : null}
+        </>
+      );
+    },
+    [formatFromFiat, handleOrderPress, ledgerEntries]
   );
 
-  const renderGroupHeader = useCallback(
-    (label: string) => (
-      <View style={styles.groupHeader}>
-        <Text style={styles.groupHeaderText}>{label}</Text>
-      </View>
-    ),
-    []
-  );
-
-  const keyExtractor = useCallback((item: OrderViewModel) => item.id, []);
-
-  const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
-
-  // FlashList v2 performance: memoized outer renderItem prevents full re-render
-  // of all visible order groups on every parent state change.
-  // (Audit §FlashList v2 / LIST_RENDERING_POLICY.md §3.1)
-  const renderGroupItem = useCallback(
-    ({ item: group }: { item: DateGroup }) => (
-      <View>
-        {renderGroupHeader(group.label)}
-        <FlashList
-          data={group.data}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          ItemSeparatorComponent={renderSeparator}
-          scrollEnabled={false}
-        />
-      </View>
-    ),
-    [renderGroupHeader, keyExtractor, renderItem, renderSeparator]
-  );
+  const keyExtractor = useCallback((entry: OrderLedgerEntry) => entry.key, []);
 
   const renderEmpty = useCallback(() => {
     if (!viewerId) {
@@ -789,9 +773,9 @@ export default function MyOrdersScreen() {
       ) : null}
 
       <FlashList
-        data={groupedOrders}
-        keyExtractor={(group) => group.key}
-        renderItem={renderGroupItem}
+        data={ledgerEntries}
+        keyExtractor={keyExtractor}
+        renderItem={renderLedgerItem}
         ListEmptyComponent={
           loadError && orders.length === 0
             ? renderError
@@ -812,8 +796,8 @@ export default function MyOrdersScreen() {
             colors={[colors.textSecondary]}
           />
         }
-        // Performance: order history can be long; FlashList v2 handles
-        // recycling automatically.
+        // Order history is long and read backwards through time. One list owns
+        // the scroll and the recycling for every row and every heading in it.
       />
 
       <OrdersFilterSheet

@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../navigation/types';
 import {
@@ -11,12 +11,15 @@ import { useToast } from '../../context/ToastContext';
 import { useCreator } from '../core/session/CreatorContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../../lib/accountScope';
 
 import { publishCreatorDocument, publishCreatorDocumentAsync, schedulePublication } from '../../services/creatorPublicationsApi';
-import type { PublicationResult } from '../../services/creatorPublicationsApi';
+import type { PublicationResult, PublishCommand } from '../../services/creatorPublicationsApi';
 import { CreatorDocumentConflictError } from '../../services/creatorDocumentsApi';
 import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
 import {
+  PublicationAttemptPendingError,
+  getPendingAttemptForSend,
   savePublicationAttempt,
   updatePublicationAttemptState,
 } from './publicationAttemptStore';
@@ -78,7 +81,7 @@ export type { PublishState, CreatorPublishSheetProps };
 // are plain functions in publishExecution.ts; shared types and pure
 // helpers are in publishWorkflowShared.ts.
 export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSheetProps) {
-  const { document, saveDraft, setDocument, updateMetadataLive } = useCreator();
+  const { accountBinding, isPublishingAccountCurrent, document, saveDraft, setDocument, updateMetadataLive } = useCreator();
   const currentUser = useStore((s) => s.currentUser);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, resolvedTheme } = useAppTheme();
@@ -110,6 +113,15 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const serverDocMetaRef = useRef<CreatorDocumentSaveResult | null>(null);
   const publishGuardRef = useRef(new PublishGuard());
   const publishAbortRef = useRef<AbortController | null>(null);
+  const publishSessionRef = useRef({ documentId: document.id, generation: 0, mounted: true });
+  if (publishSessionRef.current.documentId !== document.id) {
+    publishSessionRef.current = { documentId: document.id, generation: publishSessionRef.current.generation + 1, mounted: true };
+  }
+  const editorGeneration = publishSessionRef.current.generation;
+  const isCurrentEditor = useCallback(() => publishSessionRef.current.mounted
+    && publishSessionRef.current.documentId === document.id
+    && publishSessionRef.current.generation === editorGeneration
+    && isPublishingAccountCurrent(), [document.id, editorGeneration, isPublishingAccountCurrent]);
   const styles = useMemo(() => createPublishStyles(colors), [colors]);
 
   // Convenience accessor — the current tag, for switch-style checks.
@@ -121,6 +133,48 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   // overall publish flow. No fake interpolation — the bar advances only
   // when actual bytes are confirmed sent by XMLHttpRequest.onprogress.
   const progressWidth = useSharedValue(0);
+
+  useEffect(() => {
+    publishSessionRef.current.mounted = true;
+    return () => {
+      publishSessionRef.current.mounted = false;
+      publishAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    publishAbortRef.current?.abort();
+    publishAbortRef.current = null;
+    publishGuardRef.current.reset();
+    serverDocMetaRef.current = null;
+    setPublicationAttemptId('');
+    setScheduleAttemptId('');
+    setPublishState(REVIEW_STATE);
+    progressWidth.value = 0;
+  }, [document.id, progressWidth]);
+
+  useEffect(() => subscribeAccountScope(() => {
+    publishAbortRef.current?.abort();
+    publishAbortRef.current = null;
+    publishGuardRef.current.reset();
+    serverDocMetaRef.current = null;
+    setPublicationAttemptId('');
+    setScheduleAttemptId('');
+    setPublishState(REVIEW_STATE);
+    progressWidth.value = 0;
+  }), [progressWidth]);
+
+  useEffect(() => {
+    if (!visible || isPublishingAccountCurrent()) return;
+    const scope = getAccountScope();
+    // An unbound guest session remains usable for draft work and may bind
+    // to the first owner after sign-in; no account transition happened yet.
+    if (!accountBinding.invalidated && accountBinding.ownerId === null && scope.ownerId === null) return;
+    showToast(accountBinding.ownerId === null
+      ? t('publish.review.signInToPublish')
+      : t('publish.accountChanged'), 'info');
+    onClose();
+  }, [visible, accountBinding, isPublishingAccountCurrent, onClose, showToast, t]);
 
   const progressAnimatedStyle = useAnimatedStyle(() => ({
     width: `${progressWidth.value * 100}%` }));
@@ -197,6 +251,19 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   }, [t]);
 
   const handlePublish = useCallback(async () => {
+    const attemptScope = getAccountScope();
+    const sessionGeneration = publishSessionRef.current.generation;
+    const isAttemptCurrent = () => isAccountScopeCurrent(attemptScope)
+      && publishSessionRef.current.mounted
+      && publishSessionRef.current.documentId === document.id
+      && publishSessionRef.current.generation === sessionGeneration
+      && isPublishingAccountCurrent()
+      && Boolean(currentUser?.id)
+      && attemptScope.ownerId === currentUser?.id;
+    if (!isAttemptCurrent()) {
+      if (attemptScope.ownerId === null) showToast(t('publish.review.signInToPublish'), 'info');
+      return;
+    }
     // ── Send-veto evaluation (send-guard parity) ──────────────────
     // Registered mid-edit tools, then the built-in upload readiness
     // guard, can veto send while their state is unresolved — Snap's
@@ -240,6 +307,11 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     setPublicationAttemptId(attemptId);
     setScheduleAttemptId('');
     try {
+      // Check before uploading or changing the server document. The attempt
+      // store also enforces this atomically when recording the new command.
+      const pending = await getPendingAttemptForSend(document.id, attemptScope);
+      if (!isAttemptCurrent()) return;
+      if (pending) throw new PublicationAttemptPendingError(pending);
       // 1. Validate document structure (allows local URIs — they will be uploaded next)
       const structureValidation = validateDocumentStructure(document);
       if (!structureValidation.valid) {
@@ -262,7 +334,9 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
           reduceMotion,
           spring,
           setPublishState,
+          canContinue: isAttemptCurrent,
         });
+        if (!isAttemptCurrent()) return;
         if (!uploadedDoc) {
           publishGuardRef.current.reset();
           return;
@@ -293,9 +367,11 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       // edited on another device — show conflict UI with reload /
       // duplicate options instead of crashing.
       try {
-        await saveWorkingDocumentToServer(workingDoc, serverDocMetaRef);
+        await saveWorkingDocumentToServer(workingDoc, serverDocMetaRef, isAttemptCurrent);
+        if (!isAttemptCurrent()) return;
       } catch (err) {
         if (err instanceof CreatorDocumentConflictError) {
+          if (!isAttemptCurrent()) return;
           // The service falls back to this literal when the server sent
           // no `error` field — that fallback is ours, so it goes through
           // i18n; a real server message passes through verbatim.
@@ -321,7 +397,11 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       // The command is built by the shared pure `buildPublishCommand`
       // function so every publish path (publish now, schedule, retry)
       // produces an identical media contract.
-      const publishCommand = buildPublishCommand(workingDoc, serverMeta, resolvedTheme);
+      // Capture the exact JSON request before persisting or awaiting. The
+      // same detached object is sent and retained for an idempotent retry.
+      const publishCommand = JSON.parse(JSON.stringify(
+        buildPublishCommand(workingDoc, serverMeta, resolvedTheme),
+      )) as PublishCommand;
 
       // ── Branch: schedule vs publish now ──
       // When scheduledFor is set, create a server-owned schedule row.
@@ -329,7 +409,6 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       // exactly once at the scheduled time. This is the honest scheduling
       // path that replaces the old "publish now + attach schedule" bug.
       if (workingDoc.metadata.scheduledFor) {
-        publicationRequestStarted = true;
         // Generate a separate schedule attempt ID so schedule
         // unknown-outcome reconciliation hits the schedule endpoint,
         // not the publication endpoint.
@@ -351,22 +430,37 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
           targetId: null,
           failureCode: null,
           commandType: 'schedule',
+          replayRequest: {
+            kind: 'schedule',
+            dueAt: workingDoc.metadata.scheduledFor,
+            timezone: 'UTC',
+            immediate: false,
+            publishCommand,
+          },
           // Genuine scheduled post — the feed indicator labels a
           // committed outcome "Scheduled", never "Published".
           scheduledFor: workingDoc.metadata.scheduledFor ?? null,
-        });
+        }, attemptScope);
+        if (!isAttemptCurrent()) return;
 
-        await schedulePublication(workingDoc.id, {
+        publicationRequestStarted = true;
+        const scheduleReceipt = await schedulePublication(workingDoc.id, {
           dueAt: workingDoc.metadata.scheduledFor,
           publishCommand,
           idempotencyKey: schedAttemptId });
+        if (!isAttemptCurrent()) return;
+        if (!scheduleReceipt.ok || scheduleReceipt.documentId !== workingDoc.id || !scheduleReceipt.scheduleId || !scheduleReceipt.dueAt) {
+          setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail: t('publish.retryUnconfirmed') });
+          return;
+        }
 
         // Update the persisted schedule attempt to committed.
         await updatePublicationAttemptState(schedAttemptId, {
           state: 'committed',
           targetId: undefined,
           lastCheckedAt: new Date().toISOString(),
-        });
+        }, attemptScope);
+        if (!isAttemptCurrent()) return;
 
         publishGuardRef.current.complete(workingDoc.id);
         progressWidth.value = reduceMotion ? 1 : withSpring(1, spring.success);
@@ -375,7 +469,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         // Clear the schedule intent from the draft — the schedule is
         // server-owned now, and leaving scheduledFor set would silently
         // re-schedule on the next publish instead of publishing now.
-        updateMetadataLive({ scheduledFor: undefined });
+        updateMetadataLive((current) => current.scheduledFor === workingDoc.metadata.scheduledFor ? { scheduledFor: undefined } : null);
       } else {
         // Publish now. Render-heavy documents (video media or multi-page
         // posters) go through the async path: the command is frozen into a
@@ -384,7 +478,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         // schedule state until the worker commits the publication.
         const useAsyncPublish = documentMayRequireRender(workingDoc);
         usedAsyncPublish = useAsyncPublish;
-        publicationRequestStarted = true;
+        const immediateDueAt = useAsyncPublish ? new Date().toISOString() : undefined;
 
         // Persist the attempt before sending so unknown-outcome recovery
         // can resolve it even if the process dies before the response.
@@ -401,20 +495,30 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
           targetId: null,
           failureCode: null,
           commandType: useAsyncPublish ? 'schedule' : 'publish',
-        });
+          replayRequest: useAsyncPublish && immediateDueAt
+            ? { kind: 'schedule', dueAt: immediateDueAt, timezone: 'UTC', immediate: true, publishCommand }
+            : { kind: 'publish', command: publishCommand },
+        }, attemptScope);
+        if (!isAttemptCurrent()) return;
 
+        publicationRequestStarted = true;
         const pubResult: PublicationResult = useAsyncPublish
           ? await publishCreatorDocumentAsync(
               workingDoc.id,
               publishCommand,
               attemptId,
-              { signal: abortController.signal },
+              { signal: abortController.signal, immediateDueAt },
             )
           : await publishCreatorDocument(
               workingDoc.id,
               publishCommand,
               attemptId,
             );
+        if (!isAttemptCurrent()) return;
+        if (!pubResult.ok || pubResult.documentId !== workingDoc.id || !pubResult.targetId) {
+          setPublishState({ tag: useAsyncPublish ? 'scheduleUnknown' : 'unknown', reason: 'publication_pending', detail: t('publish.retryUnconfirmed') });
+          return;
+        }
         const targetId = pubResult.targetId;
 
         // Update the persisted attempt to committed.
@@ -422,15 +526,28 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
           state: 'committed',
           targetId,
           lastCheckedAt: new Date().toISOString(),
-        });
+        }, attemptScope);
+        if (!isAttemptCurrent()) return;
 
         publishGuardRef.current.complete(workingDoc.id);
-        invalidateCachesAfterPublish(workingDoc.id, currentUser?.id ?? null);
+        invalidateCachesAfterPublish(currentUser?.id ?? null);
         progressWidth.value = reduceMotion ? 1 : withSpring(1, spring.success);
         setPublishState({ tag: 'success', publishedId: targetId });
         CreatorAnalytics.publishSuccess(workingDoc.type, targetId);
       }
     } catch (err: unknown) {
+      if (!isAttemptCurrent()) return;
+      if (err instanceof PublicationAttemptPendingError) {
+        const pending = err.attempt;
+        if (pending.commandType === 'schedule') {
+          setScheduleAttemptId(pending.attemptId);
+          setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail: t('publish.previousAttemptPending') });
+        } else {
+          setPublicationAttemptId(pending.attemptId);
+          setPublishState({ tag: 'unknown', reason: 'publication_pending', detail: t('publish.previousAttemptPending') });
+        }
+        return;
+      }
       publishGuardRef.current.fail();
       // All error→state mapping lives in publishExecution.ts — abort →
       // review, 409 document conflict → conflict UI, async-failed → error,
@@ -445,12 +562,13 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         usedAsyncPublish,
         attemptId,
         schedAttemptId,
+        accountScope: attemptScope,
         setPublishState,
         serverDocMetaRef,
         t: (key: string) => t(key),
       });
     }
-  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme, t]);
+  }, [isPublishingAccountCurrent, document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme, t]);
 
   const handleRetry = useCallback(() => {
     haptic.medium();
@@ -463,7 +581,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     handlePublish();
   }, [haptic, progressWidth, handlePublish]);
 
-  const { isCheckingResult, handleCheckPublishResult, handleCheckSchedule } = usePublishReconciliation({
+  const { isCheckingResult, canRetryOriginal, handleRetryOriginal, handleCheckPublishResult, handleCheckSchedule } = usePublishReconciliation({
     document,
     haptic,
     progressWidth,
@@ -471,6 +589,8 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     publicationAttemptId,
     scheduleAttemptId,
     currentUserId: currentUser?.id ?? null,
+    allowOriginalRetry: visible && stage === 'unknown',
+    isPublishingAccountCurrent,
     setPublishState,
     updateMetadataLive,
   });
@@ -486,6 +606,8 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     setScheduleAttemptId,
     updateMetadataLive,
     chromeTheme: resolvedTheme,
+    currentUserId: currentUser?.id ?? null,
+    isCurrentEditor,
   });
 
   const { handleReloadFromServer, handleDuplicateAsNewDraft } = usePublishConflictHandlers({
@@ -507,5 +629,5 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const publishedId = publishState.tag === 'success' ? publishState.publishedId : '';
   const scheduleError = publishState.tag === 'scheduleFailed' ? publishState.error : '';
 
-  return { document, navigation, colors, haptic, reduceMotion, publishState, setPublishState, isCheckingResult, serverDocMetaRef, publishGuardRef, styles, stage, progressWidth, progressAnimatedStyle, uploadManager, handleClose, handlePublish, handleSaveDraftWithState, handleCancelUpload, handleRetry, handleSaveDraftFromError, handleCheckPublishResult, handleCheckSchedule, handleRetrySchedule, handleReloadFromServer, handleDuplicateAsNewDraft, errorMessage, publishedId, scheduleError };
+  return { document, navigation, colors, haptic, reduceMotion, publishState, setPublishState, isCheckingResult, canRetryOriginal, handleRetryOriginal, serverDocMetaRef, publishGuardRef, styles, stage, progressWidth, progressAnimatedStyle, uploadManager, handleClose, handlePublish, handleSaveDraftWithState, handleCancelUpload, handleRetry, handleSaveDraftFromError, handleCheckPublishResult, handleCheckSchedule, handleRetrySchedule, handleReloadFromServer, handleDuplicateAsNewDraft, errorMessage, publishedId, scheduleError };
 }

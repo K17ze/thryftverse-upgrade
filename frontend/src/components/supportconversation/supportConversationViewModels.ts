@@ -66,12 +66,6 @@ export function authorLabel(role: MessageAuthorRole, t: SupportTranslator): stri
   }
 }
 
-export function formatMessageTime(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-}
-
 export function formatContextId(id: string): string {
   return `#${id.slice(-8).toUpperCase()}`;
 }

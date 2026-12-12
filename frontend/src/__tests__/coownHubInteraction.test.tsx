@@ -47,7 +47,14 @@ vi.mock('../components/coown', async () => {
     CoOwnCompactPositionCard: (props: Record<string, unknown>) => React.createElement('HubPosition', props, <Text>{String(props.title)}</Text>),
     CoOwnStateCanvas: ({ title, onAction, actionLabel }: { title: string; onAction?: () => void; actionLabel?: string }) =>
       React.createElement('MarketState', { onAction, actionLabel }, <Text>{title}</Text>),
-    CoOwnInstrumentCard: (props: Record<string, unknown>) => React.createElement('HubInstrument', props, <Text>{String(props.title)}</Text>), COOWN_POSITION_CARD_WIDTH: 200 };
+    CoOwnInstrumentCard: (props: Record<string, unknown>) => React.createElement('HubInstrument', props, <Text>{String(props.title)}</Text>),
+    // Stubs for the two components the hub mounts alongside the rows. These tests
+    // assert portfolio data behaviour — which positions render, which counts are
+    // truthful during a partial refresh — not these components' internals, so they
+    // only need to exist and pass their numbers through where observable.
+    CoOwnLedgerSummary: (props: Record<string, unknown>) => React.createElement('HubLedger', props),
+    CoOwnSupportCTA: () => null,
+    COOWN_POSITION_CARD_WIDTH: 200 };
 });
 
 const asset = (id: string, title: string, price = 10) => ({ id, title, listingId: id, issuerId: 'issuer',

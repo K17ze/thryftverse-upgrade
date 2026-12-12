@@ -48,6 +48,7 @@ import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/fla
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { namespaceT } from '../i18n/i18n';
 import { Control, Space, Radius, Typography } from '../theme/designTokens';
+import { resolveEtaWindow } from '../../../packages/domain/orderCapabilities';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Postage'>;
@@ -85,10 +86,16 @@ function toCarrierRow(c: CapabilityCarrier, selectedKey: string): CarrierRowData
 }
 
 /** A carrier's delivery estimate. The plural category belongs to i18next: the
- *  number is passed as `count`, so each language chooses its own form. */
+ *  number is passed as `count`, so each language chooses its own form. The
+ *  window itself comes from resolveEtaWindow — the same rule the order surfaces
+ *  use — so a carrier profile and an order can never state two different windows
+ *  for the same quoted days. */
 function formatEta(min: number, max: number): string {
-  if (min === max) return namespaceT('postage')('eta.day', { count: min });
-  return namespaceT('postage')('eta.range', { min, max });
+  const window = resolveEtaWindow({ minDays: min, maxDays: max });
+  if (!window) return '';
+  return window.kind === 'range'
+    ? namespaceT('postage')('eta.range', { min: window.minDays, max: window.maxDays })
+    : namespaceT('postage')('eta.day', { count: window.days });
 }
 
 export default function PostageScreen({ navigation }: Props) {

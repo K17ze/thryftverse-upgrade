@@ -38,6 +38,8 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
 
   const {
     moodboard,
+    canEdit,
+    isOwner,
     setMoodboard,
     setSaving,
     setSyncStatus,
@@ -58,6 +60,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
   const handlePositionCommit = useCallback(
     async (id: string, position: MoodboardItemPosition): Promise<SubmitBoardOpsOutcome> => {
       if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
       // Optimistic local update — the user sees the item move immediately.
       setMoodboard((prev) =>
         prev
@@ -86,12 +89,12 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
           rotation: position.rotation,
           scale: position.scale } }]);
     },
-    [moodboard, setMoodboard, submitBoardOps],
+    [moodboard, canEdit, setMoodboard, submitBoardOps],
   );
 
   const handleAddItem = useCallback(
     async (source: MoodboardItem): Promise<MoodboardItem | null> => {
-      if (!moodboard) return null;
+      if (!moodboard || !canEdit) return null;
       haptic.light();
       setSaving(true);
       try {
@@ -113,12 +116,12 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
         setSaving(false);
       }
     },
-    [haptic, moodboard, setSaving, setMoodboard, setSelectedItemId],
+    [haptic, moodboard, canEdit, setSaving, setMoodboard, setSelectedItemId],
   );
 
   const handleDeleteItem = useCallback(
     async (id: string): Promise<boolean> => {
-      if (!moodboard) return false;
+      if (!moodboard || !canEdit) return false;
       haptic.warning();
       setSaving(true);
       setSelectedItemId(null);
@@ -136,12 +139,12 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
         setSaving(false);
       }
     },
-    [haptic, moodboard, setSaving, setMoodboard, setSelectedItemId],
+    [haptic, moodboard, canEdit, setSaving, setMoodboard, setSelectedItemId],
   );
 
   const handleReorder = useCallback(
     async (id: string, direction: 'front' | 'back'): Promise<boolean> => {
-      if (!moodboard) return false;
+      if (!moodboard || !canEdit) return false;
       haptic.selection();
       setSaving(true);
       try {
@@ -158,7 +161,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
         setSaving(false);
       }
     },
-    [haptic, moodboard, setSaving, setMoodboard],
+    [haptic, moodboard, canEdit, setSaving, setMoodboard],
   );
 
   // Re-fetch the canonical board after a partially-applied multi-item
@@ -178,7 +181,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
 
   const handleDeleteSelected = useCallback(
     async (): Promise<boolean> => {
-      if (!moodboard || selectedItemIds.size === 0) return false;
+      if (!moodboard || !canEdit || selectedItemIds.size === 0) return false;
       haptic.warning();
       const ids = Array.from(selectedItemIds);
       setMultiSelectMode(false);
@@ -201,12 +204,12 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
         setSaving(false);
       }
     },
-    [haptic, moodboard, selectedItemIds, setMultiSelectMode, setSelectedItemIds, setSaving, setMoodboard, reconcileLocalBoard],
+    [haptic, moodboard, canEdit, selectedItemIds, setMultiSelectMode, setSelectedItemIds, setSaving, setMoodboard, reconcileLocalBoard],
   );
 
   const handleBringAllToFront = useCallback(
     async (): Promise<boolean> => {
-      if (!moodboard || selectedItemIds.size === 0) return false;
+      if (!moodboard || !canEdit || selectedItemIds.size === 0) return false;
       haptic.selection();
       // Preserve relative layer order: bring to front in back→front (array) order.
       const ids = moodboard.items
@@ -231,12 +234,13 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
         setSaving(false);
       }
     },
-    [haptic, moodboard, selectedItemIds, setSaving, setMoodboard, reconcileLocalBoard],
+    [haptic, moodboard, canEdit, selectedItemIds, setSaving, setMoodboard, reconcileLocalBoard],
   );
 
   const handleThemeChange = useCallback(
     async (themeId: string): Promise<SubmitBoardOpsOutcome> => {
       if (!moodboard) return 'failed';
+      if (!isOwner) return 'forbidden';
       haptic.selection();
       setActiveThemeId(themeId);
       // Optimistic local update — the user sees the theme change immediately.
@@ -251,7 +255,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
         operation: 'board.theme',
         payload: { theme: themeId } }]);
     },
-    [haptic, moodboard, setActiveThemeId, setMoodboard, submitBoardOps],
+    [haptic, moodboard, isOwner, setActiveThemeId, setMoodboard, submitBoardOps],
   );
 
   // ── "Keep my version" — re-apply the preserved local snapshot via ops ──
@@ -262,7 +266,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
   // the sync status machine. Nothing here fabricates persistence.
   const handleKeepLocalVersion = useCallback(
     async (snapshot: Moodboard | null) => {
-      if (!moodboard || !snapshot) {
+      if (!moodboard || !snapshot || !canEdit) {
         setSyncStatus('idle');
         setConflictDetail(null);
         return;
@@ -352,12 +356,13 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
       // above can regress boardRevisionRef.
       await submitBoardOps(ops, baseRev);
     },
-    [moodboard, haptic, submitBoardOps, setMoodboard, setActiveThemeId, setSyncStatus, setConflictDetail, boardRevisionRef],
+    [moodboard, canEdit, haptic, submitBoardOps, setMoodboard, setActiveThemeId, setSyncStatus, setConflictDetail, boardRevisionRef],
   );
 
   // ── "Keep server version" — discard queued local intent, re-fetch ──
   const handleKeepServerVersion = useCallback(
     async () => {
+      if (!canEdit) return;
       setSyncStatus('idle');
       setConflictDetail(null);
       // Drop not-yet-applied ops for this board — the user chose the server
@@ -371,7 +376,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
       }
       await loadAll();
     },
-    [moodboard, loadAll, setSyncStatus, setConflictDetail],
+    [canEdit, moodboard, loadAll, setSyncStatus, setConflictDetail],
   );
 
   // ── Publish the moodboard as a poster to the user's feed ──
@@ -379,7 +384,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     // Publish feedback comes from the `moodboard` namespace — the same catalogue
     // the editor surfaces use. Resolved per use, so it follows the active language.
     const t = namespaceT('moodboard');
-    if (!moodboard) return;
+    if (!moodboard || !canEdit) return;
     haptic.medium();
     setPublishing(true);
     try {
@@ -392,7 +397,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     } finally {
       setPublishing(false);
     }
-  }, [moodboard, haptic, show]);
+  }, [moodboard, canEdit, haptic, show]);
 
   return {
     publishing,

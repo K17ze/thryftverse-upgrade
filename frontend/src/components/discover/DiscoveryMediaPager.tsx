@@ -7,6 +7,8 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import type { DiscoveryPhoto } from '../../presentation/discoveryGallery';
 import { Radius, Space } from '../../theme/designTokens';
 import { Motion } from '../../theme/motionTokens';
+import { preloadCriticalImages } from '../../utils/imagePreloader';
+import { resolveCachedImageSourceUri } from '../CachedImage';
 
 type Media = DiscoveryPhoto;
 interface Props {
@@ -29,6 +31,22 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
     const visible = viewableItems.find((item) => item.isViewable && item.index != null);
     if (visible?.index != null) setPage(visible.index);
   }).current;
+  // Warm only the next two gallery frames, using the same sized derivative
+  // URI as CachedImage. This makes a quick horizontal swipe feel immediate
+  // without fetching an entire seller gallery or downloading full originals.
+  // The shared preloader also backs off on metered connections.
+  React.useEffect(() => {
+    const nextUris = media.slice(page + 1, page + 3).map((photo) =>
+      resolveCachedImageSourceUri(photo.uri, {
+        downscaleWidth: width,
+        derivatives: photo.derivatives,
+        mediaKind: photo.kind,
+      }),
+    );
+    if (nextUris.length) {
+      void preloadCriticalImages(nextUris, { priority: 'low', maxConcurrent: 2, cachePolicy: 'disk' });
+    }
+  }, [media, page, width]);
   const changePage = (next: number) => {
     const index = Math.max(0, Math.min(media.length - 1, next));
     if (index === page) return;

@@ -245,6 +245,10 @@ export function registerGalleriaRoutes({
     '/galleria/collections/:collectionId',
     async (request, reply) => {
       const { collectionId } = request.params;
+      // Same bounded page grammar the collection list above uses. An uncapped
+      // read is not a contract a curator-authored table can honour: a
+      // collection grows by curation, not by a schema limit.
+      const { limit, offset } = listCollectionsQuerySchema.parse(request.query);
 
       const collectionResult = await readDb.query<GalleriaCollectionRow>(
         `
@@ -265,20 +269,57 @@ export function registerGalleriaRoutes({
 
       const collection = collectionResult.rows[0];
 
-      const itemsResult = await readDb.query<GalleriaItemRow>(
-        `
-          SELECT id, collection_id, listing_id, media_url, title, caption,
-                 valuation, story, aspect_ratio, sort_order
-          FROM galleria_collection_items
-          WHERE collection_id = $1
-          ORDER BY sort_order
-        `,
-        [collectionId]
-      );
+      // Membership and media are different shapes of the same collection.
+      // `collection.itemIds` stays the complete ordered membership — an
+      // id-only read, no media columns — because membership is a set that
+      // consumers count, diff and resolve covers from. The rows that carry
+      // media, copy and valuation are the page: they are what a reader can
+      // actually render, and they are what must never arrive unbounded.
+      const [membershipResult, totalResult, pageResult] = await Promise.all([
+        readDb.query<{ id: string }>(
+          `
+            SELECT id
+            FROM galleria_collection_items
+            WHERE collection_id = $1
+            ORDER BY sort_order
+          `,
+          [collectionId]
+        ),
+        readDb.query<{ total: string }>(
+          `
+            SELECT COUNT(*)::text AS total
+            FROM galleria_collection_items
+            WHERE collection_id = $1
+          `,
+          [collectionId]
+        ),
+        readDb.query<GalleriaItemRow>(
+          `
+            SELECT id, collection_id, listing_id, media_url, title, caption,
+                   valuation, story, aspect_ratio, sort_order
+            FROM galleria_collection_items
+            WHERE collection_id = $1
+            ORDER BY sort_order
+            LIMIT $2 OFFSET $3
+          `,
+          [collectionId, limit, offset]
+        ),
+      ]);
+
+      const total = Number(totalResult.rows[0]?.total ?? 0);
+      const loaded = offset + pageResult.rows.length;
 
       return {
-        collection: mapCollection(collection, itemsResult.rows.map((r) => r.id)),
-        items: itemsResult.rows.map(mapItem),
+        collection: mapCollection(collection, membershipResult.rows.map((r) => r.id)),
+        items: pageResult.rows.map(mapItem),
+        // `nextOffset` is null on the last page, so the client never has to
+        // infer an end from a short response.
+        page: {
+          limit,
+          offset,
+          total,
+          nextOffset: loaded < total ? loaded : null,
+        },
       };
     }
   );

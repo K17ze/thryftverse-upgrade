@@ -12,7 +12,7 @@ import {
   transitionOwnerScopedPrivateState,
   type AccountPrivateState,
 } from './storePersistence';
-import { getAccountScope, isAccountScopeCurrent, setAccountScope, subscribeAccountScope } from '../lib/accountScope';
+import { getAccountScope, isAccountScopeCurrent, setAccountScope, subscribeAccountScope, type AccountScope } from '../lib/accountScope';
 import { makeStableId } from '../utils/createStableId';
 import { savedSearchFilterSignature, savedSearchIdentityKey, savedSearchQueryKey } from '../utils/savedSearchIdentity';
 import { setSentryUser } from '../platform/monitoring/sentry';
@@ -680,11 +680,13 @@ interface StoreState {
   savedProducts: string[];
   toggleSavedProduct: (id: string) => void;
   setSavedProduct: (id: string, saved: boolean) => Promise<{ persisted: boolean }>;
+  getSavedProductRevision: () => number;
+  commitSavedProductsFromHydration: (itemIds: string[], expectedRevision: number, scope: AccountScope) => boolean;
   isSavedProduct: (id: string) => boolean;
   /** Pull the server-canonical wishlist + saved id lists (post-login and
    *  Closet mount). Local-only entries for this device are preserved via a
    *  merge so an offline save never vanishes on hydrate. */
-  hydrateSavedLists: () => Promise<void>;
+  hydrateSavedLists: () => Promise<{ saved: SavedListResult; wishlist: SavedListResult } | undefined>;
   // Collections (replaces simple saved)
   collections: Collection[];
   createCollection: (name: string, description?: string, isPrivate?: boolean) => string;
@@ -1089,6 +1091,8 @@ function resetTransientPrivateState(): Pick<StoreState,
 }
 
 let savedProductWrite: Promise<void> = Promise.resolve();
+let savedProductRevision = 0;
+let savedProductWritesPending = 0;
 let collectionsRead: {
   accountId: string | undefined;
   scope: ReturnType<typeof getAccountScope>;
@@ -1419,22 +1423,31 @@ export const useStore = create<StoreState>()(
   },
   isSavedProduct: (id) => get().savedProducts.includes(id),
   setSavedProduct: (id, saved) => {
+    savedProductRevision += 1;
     if (!get().isAuthenticated) {
       set((state) => ({ savedProducts: saved
         ? [...new Set([...state.savedProducts, id])]
         : state.savedProducts.filter((savedId) => savedId !== id) }));
       return Promise.resolve({ persisted: false });
     }
+    savedProductWritesPending += 1;
     const scope = getAccountScope();
     const accountId = get().currentUser?.id;
     const write = async () => {
-      const sameAccount = () => isAccountScopeCurrent(scope) && !!accountId && get().isAuthenticated && get().currentUser?.id === accountId;
-      if (!sameAccount()) throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
-      const itemIds = await setSavedListItem('saved', id, saved ? 'add' : 'remove');
-      if (!sameAccount()) throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
-      if (itemIds.includes(id) !== saved) throw new Error(namespaceT('common')('errors.savedStateUnconfirmed'));
-      set({ savedProducts: itemIds });
-      return { persisted: true };
+      try {
+        const sameAccount = () => isAccountScopeCurrent(scope) && !!accountId && get().isAuthenticated && get().currentUser?.id === accountId;
+        if (!sameAccount()) throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
+        const itemIds = await setSavedListItem('saved', id, saved ? 'add' : 'remove');
+        if (!sameAccount()) throw new Error(namespaceT('common')('errors.sessionChangedRetry'));
+        if (itemIds.includes(id) !== saved) throw new Error(namespaceT('common')('errors.savedStateUnconfirmed'));
+        set({ savedProducts: itemIds });
+        return { persisted: true };
+      } finally {
+        // Invalidate snapshots that started while this write was pending,
+        // including on failure or an ambiguous response.
+        savedProductWritesPending = Math.max(0, savedProductWritesPending - 1);
+        savedProductRevision += 1;
+      }
     };
     // The endpoint returns the entire list. Serialize writes so an older
     // response cannot replace the results of a newer save on another item.
@@ -1442,32 +1455,60 @@ export const useStore = create<StoreState>()(
     savedProductWrite = operation.then(() => undefined, () => undefined);
     return operation;
   },
+  getSavedProductRevision: () => savedProductRevision,
+  commitSavedProductsFromHydration: (itemIds, expectedRevision, scope) => {
+    if (!isAccountScopeCurrent(scope) || savedProductWritesPending > 0 || savedProductRevision !== expectedRevision) return false;
+    set({ savedProducts: itemIds });
+    savedProductRevision += 1;
+    return true;
+  },
   hydrateSavedLists: async () => {
     const scope = getAccountScope();
-    if (!scope.ownerId || !get().isAuthenticated) return;
-    const [, savedRes] = await Promise.all([
+    if (!scope.ownerId || !get().isAuthenticated) return undefined;
+    const revision = savedProductRevision;
+    const [wishlistRes, savedRes] = await Promise.all([
       get().hydrateWishlist(),
       fetchSavedList('saved', scope),
     ]);
-    if (!isAccountScopeCurrent(scope)) return;
-    // Adopt local-only entries: saves made while logged out/offline are
-    // pushed up so the account owns them, then the union becomes state.
-    const adopt = async (serverIds: string[], localIds: string[]) => {
-      if (!isAccountScopeCurrent(scope)) return serverIds;
-      const serverSet = new Set(serverIds);
-      const orphans = localIds.filter((id) => !serverSet.has(id));
-      for (const id of orphans) {
-        if (!isAccountScopeCurrent(scope)) return serverIds;
-        await setSavedListItem('saved', id, 'add').catch(() => undefined);
+    if (!isAccountScopeCurrent(scope)) return undefined;
+    // Adopt local-only entries one at a time, but only publish the account
+    // list after every write has been confirmed by the server. A rejected or
+    // queued write is still local intent; unioning it into the canonical list
+    // here made a failed adoption look like an account-backed save. Leave the
+    // existing local list untouched so the user's data remains available for
+    // a later retry.
+    const operation = savedProductWrite.then(async () => {
+      if (!isAccountScopeCurrent(scope) || savedProductWritesPending > 0 || savedProductRevision !== revision) return false;
+      let canonical = savedRes;
+      const serverIds = new Set(savedRes.itemIds);
+      let adoptedAny = false;
+      for (const id of get().savedProducts) {
+        if (serverIds.has(id)) continue;
+        if (!isAccountScopeCurrent(scope) || savedProductWritesPending > 0 || savedProductRevision !== revision) return false;
+        const confirmedIds = await setSavedListItem('saved', id, 'add');
+        if (!isAccountScopeCurrent(scope) || savedProductWritesPending > 0 || savedProductRevision !== revision) return false;
+        if (!confirmedIds.includes(id)) {
+          throw new Error(namespaceT('common')('errors.savedStateUnconfirmed'));
+        }
+        adoptedAny = true;
+        for (const confirmedId of confirmedIds) serverIds.add(confirmedId);
       }
-      if (!isAccountScopeCurrent(scope)) return serverIds;
-      return orphans.length > 0
-        ? [...serverIds, ...orphans]
-        : serverIds;
-    };
-    const savedProducts = await adopt(savedRes.itemIds, get().savedProducts);
-    if (!isAccountScopeCurrent(scope)) return;
-    set({ savedProducts });
+      if (!isAccountScopeCurrent(scope) || savedProductWritesPending > 0 || savedProductRevision !== revision) return false;
+      // The POST confirms membership but has no hydrated listing objects.
+      // Read once after adoption so the closet gets the canonical full list,
+      // including concurrently added server items and the newly adopted item.
+      if (adoptedAny) canonical = await fetchSavedList('saved', scope);
+      if (!isAccountScopeCurrent(scope) || savedProductWritesPending > 0 || savedProductRevision !== revision) return false;
+      const localIds = get().savedProducts;
+      if (!localIds.every((id) => canonical.itemIds.includes(id))) {
+        throw new Error(namespaceT('common')('errors.savedStateUnconfirmed'));
+      }
+      const committed = get().commitSavedProductsFromHydration(canonical.itemIds, revision, scope);
+      return committed ? canonical : undefined;
+    });
+    savedProductWrite = operation.then(() => undefined, () => undefined);
+    const canonical = await operation;
+    return canonical ? { saved: canonical, wishlist: wishlistRes } : undefined;
   },
   collections: [],
   createCollection: (name, description, isPrivate) => {

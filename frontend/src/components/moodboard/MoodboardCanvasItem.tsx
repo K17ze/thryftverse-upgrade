@@ -93,6 +93,7 @@ export interface CanvasItemProps {
   canvasHeight: number;
   isSelected: boolean;
   multiSelectMode: boolean;
+  editable?: boolean;
   reducedMotion: boolean;
   onSelect: (id: string) => void;
   onPositionCommit: (id: string, position: MoodboardItemPosition) => void;
@@ -105,6 +106,7 @@ export const CanvasItem = React.memo(function CanvasItem({
   canvasHeight,
   isSelected,
   multiSelectMode,
+  editable = true,
   reducedMotion,
   onSelect,
   onPositionCommit,
@@ -360,14 +362,14 @@ export const CanvasItem = React.memo(function CanvasItem({
   // In multi-select mode items are static — only tap (toggle selection) is active.
   const composedGesture = useMemo(
     () =>
-      multiSelectMode
+      multiSelectMode || !editable
         ? tapGesture
         : Gesture.Race(
             Gesture.Simultaneous(panGesture, pinchGesture, rotationGesture),
             tapGesture,
             longPressGesture,
           ),
-    [multiSelectMode, longPressGesture, panGesture, pinchGesture, rotationGesture, tapGesture],
+    [editable, multiSelectMode, longPressGesture, panGesture, pinchGesture, rotationGesture, tapGesture],
   );
 
   const animatedStyle = useAnimatedStyle(() => {
@@ -386,7 +388,9 @@ export const CanvasItem = React.memo(function CanvasItem({
   const a11yPrice = formatFromFiat(item.price, 'GBP');
   const a11yLabel = multiSelectMode
     ? `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Multi-select mode.`
-    : `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`;
+    : editable
+      ? `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`
+      : `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. Tap to select${isVideo ? ' and play' : ''}.`;
 
   // Glyph legibility on arbitrary media — semantic media-overlay tokens, no chrome.
   const glyphShadow = {
@@ -410,7 +414,7 @@ export const CanvasItem = React.memo(function CanvasItem({
         ]}
         accessibilityLabel={a11yLabel}
         accessibilityRole="button"
-        accessibilityHint={multiSelectMode ? 'Tap to toggle selection.' : 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.'}
+        accessibilityHint={multiSelectMode ? 'Tap to toggle selection.' : editable ? 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.' : `Tap to select${isVideo ? ' and play' : ''}.`}
         accessible
       >
         {/* Outer selection ring — the `comp_choice` outer 2dp outline. Single

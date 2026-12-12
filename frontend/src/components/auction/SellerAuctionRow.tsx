@@ -4,6 +4,9 @@ import {
   StyleSheet,
   Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { resolveAuctionAmountUnavailableCopy, resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { auctionPricePrefixKey } from '../../../../packages/domain/auctionStatus';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
@@ -14,7 +17,7 @@ import { resolveAuctionTiming } from '../../hooks/useServerClock';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   resolvePriceAmount,
-  resolvePriceLabel,
+  resolvePriceStanding,
   resolvePriceText,
   resolveTimeLabel,
   resolveUrgency,
@@ -49,39 +52,52 @@ export function SellerAuctionRow({
   currencyCode: SupportedCurrencyCode;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const timing = resolveAuctionTiming(item, clockMs);
   const urgency = resolveUrgency(timing);
-  const priceLabel = resolvePriceLabel(item, timing);
-  const priceText = resolvePriceText(item, timing, priceLabel, formatFromFiat);
+  const standing = resolvePriceStanding(item, timing);
+  const priceText = resolvePriceText(item, timing, standing, formatFromFiat);
   const timeLabel = resolveTimeLabel(timing);
   const presentation = resolveStatePresentation(item, timing, urgency, timeLabel, colors);
 
-  // Headline amount is selected by the same resolver that feeds the fiat
-  // line and the accessibility label — the three can never disagree.
+  /* Headline amount, the fiat line and the accessibility label all read the same standing, so
+   * this row cannot describe its own price three different ways. */
   const amount = resolvePriceAmount(item);
   const izeText = Number.isFinite(amount)
     ? formatAuctionIze(toIze(amount, currencyCode, fxRates))
     : null;
-  const localText = priceLabel === 'No bids' ? null : priceText;
+  const localText = standing === 'no_bids' ? null : priceText;
 
-  // Value prefix depends on state
-  const valuePrefix =
-    priceLabel === 'Starting bid' ? 'Starts '
-    : priceLabel === 'Final bid' ? 'Final '
-    : priceLabel === 'Current bid' ? 'Current '
-    : '';
+  /* The value column states the standing, which is not always a number. A lot nobody bid on has no
+   * amount to report — its standing is the whole answer — so the row now says what every buyer-facing
+   * card says and what this row's own accessibility label has always said, from the same shipped entry
+   * (`presentation.price.noBids`). It used to print the starting ask here with no word beside it, which
+   * reads as what the lot achieved, while the card for the same lot said "No bids" and the row's reader
+   * heard "No bids" too. An amount the app genuinely cannot read says so about itself
+   * (`misc.amountUnavailable`, the entry the detail dock uses for exactly this) instead of claiming the
+   * lot "has no value" in English no other language has. */
+  const valueText = standing === 'no_bids'
+    ? priceText
+    : izeText ?? resolveAuctionAmountUnavailableCopy();
+
+  /* The same qualifier the buyer-facing cards use. The row used to spell it out here, and
+   * differently — "Starts " here against "Starts at " on the grid card — and added "Current "
+   * on a row that already prints the lot's state word under its title. */
+  const prefixKey = auctionPricePrefixKey(standing);
+  const valuePrefix = prefixKey === null ? '' : `${t(`auction.${prefixKey}`)} `;
 
   // One quiet wrapping metadata line: leading operational fact first (it is
   // the state-derived "most important fact" and carries the only colour
-  // signal), then conversion, brand and bid activity in muted text. Sold
-  // rows already fold the count into `leadingLabel` ("Sold · 3 bids"), so
-  // the count is only appended for non-sold states — same rule as before.
+  // signal), then conversion, brand and bid activity in muted text. Sold rows
+  // used to fold the count into a second "Sold · 7 bids" line under a state
+  // row that already said "Sold"; the tally is now one line like every other
+  // bucket's.
   const metaParts: string[] = [];
   if (localText) metaParts.push(localText);
   if (item.brand) metaParts.push(item.brand);
-  if (item.bidCount > 0 && presentation.stateLabel !== 'Sold') {
-    metaParts.push(`${item.bidCount} ${item.bidCount === 1 ? 'bid' : 'bids'}`);
+  if (item.bidCount > 0) {
+    metaParts.push(resolveAuctionBidCountText(item.bidCount));
   }
 
   return (
@@ -91,7 +107,7 @@ export function SellerAuctionRow({
       activeOpacity={0.94}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={buildAuctionAccessibilityLabel(item, timing, priceLabel, priceText)}
+      accessibilityLabel={buildAuctionAccessibilityLabel(item, timing, standing, priceText)}
     >
       {/* Media — compact inventory thumbnail, live dot preserved */}
       <View style={styles.rowImageWrap}>
@@ -125,7 +141,7 @@ export function SellerAuctionRow({
         <View style={styles.rowCommercial}>
           <Text style={styles.rowValue}>
             {valuePrefix ? <Text style={styles.rowValuePrefix}>{valuePrefix}</Text> : null}
-            {izeText ?? 'No value'}
+            {valueText}
           </Text>
           <View style={styles.rowAction}>
             <Text style={styles.rowActionLabel}>{presentation.actionLabel}</Text>
@@ -139,10 +155,14 @@ export function SellerAuctionRow({
         </View>
 
         {/* Metadata — conversion, secondary state, brand and bid count fold
-            into one quiet line that wraps instead of clipping */}
+            into one quiet line that wraps instead of clipping. The line is
+            composed from its parts so a state with no leading fact does not
+            open with a separator. */}
         <Text style={styles.rowMeta}>
           <Text style={{ color: presentation.leadingColor }}>{presentation.leadingLabel}</Text>
-          {metaParts.length > 0 ? ` · ${metaParts.join(' · ')}` : null}
+          {metaParts.length > 0
+            ? `${presentation.leadingLabel ? ' · ' : ''}${metaParts.join(' · ')}`
+            : null}
         </Text>
       </View>
     </AnimatedPressable>

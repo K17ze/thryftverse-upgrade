@@ -7,6 +7,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { useToast } from '../../context/ToastContext';
 import { useCreator } from '../core/session/CreatorContext';
+import type { CreatorDraftStorageOrigin } from '../core/projectStore/draftStorage';
 import { Control } from '../../theme/designTokens';
 import { editorDockHeightLimit, useEditorCanvasViewport } from '../shared/useEditorCanvasViewport';
 import { TOP_BAR_HEIGHT } from '../shared/safeZone';
@@ -34,6 +35,7 @@ import { usePosterCropCutout } from './composer/usePosterCropCutout';
 import { usePosterMultiSelectOps } from './composer/usePosterMultiSelectOps';
 import { usePosterComposerKeys } from './composer/usePosterComposerKeys';
 import { usePosterCanvasInteraction } from './composer/usePosterCanvasInteraction';
+import { usePosterLayerSelectionIntegrity } from './composer/usePosterLayerSelectionIntegrity';
 import { usePosterMediaDerived } from './composer/usePosterMediaDerived';
 import { usePosterTimelineZoom } from './composer/usePosterTimelineZoom';
 import { usePosterToolActions } from './composer/usePosterToolActions';
@@ -108,6 +110,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     reorderLayer,
     toggleLayerLock,
     updateLayer,
+    updateLayerOnPage,
     updateLayerLive,
     addLayer,
     addPage,
@@ -162,6 +165,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   });
 
   const page = document.pages[activePageIndex];
+  usePosterLayerSelectionIntegrity(page, selectedLayerIds, selectLayers);
 
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
@@ -247,7 +251,8 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   // preserves transform/z-order/timeRange and clears freezeFrameMs), and
   // the gated Edit handler routed via LAYER_TYPE_TO_PICKER_MODE.
   const edit = usePosterLayerEditFlow({
-    updateLayer,
+    document,
+    updateLayerOnPage,
     addLayer,
     setEditingTextLayerId,
     showToast: show,
@@ -293,15 +298,16 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
   // verb through entry, and the composer lands on the matching surface:
   // 'caption' opens the text tool, 'send' opens the publish sheet.
   const { pendingEntryAction, clearEntryAction } = entry;
+  const setPickerMode = edit.setPickerMode;
   useEffect(() => {
     if (!entry.entryComplete || !pendingEntryAction) return;
     clearEntryAction();
     if (pendingEntryAction === 'caption') {
-      edit.setPickerMode('text');
+      setPickerMode('text');
     } else if (pendingEntryAction === 'send') {
       openSheet('publish');
     }
-  }, [entry.entryComplete, pendingEntryAction, clearEntryAction, edit.setPickerMode, openSheet]);
+  }, [entry.entryComplete, pendingEntryAction, clearEntryAction, setPickerMode, openSheet]);
 
   // ── Chrome fade during manipulation ────────────────────────────────
   // Top bar and tool dock fade to a dimmed but visible opacity when the
@@ -719,6 +725,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
 // ── Screen wrapper — wraps in CreatorProvider (shared state) ──────────
 export function PosterComposerScreen(props: {
   draftId?: string;
+  draftOrigin?: CreatorDraftStorageOrigin;
   templateId?: string;
   sourceDocumentId?: string;
   initialMediaUri?: string;
@@ -738,6 +745,7 @@ export function PosterComposerScreen(props: {
 // document type. The wrapper there passes route params to this component.
 function PosterComposerScreenWithProvider(props: {
   draftId?: string;
+  draftOrigin?: CreatorDraftStorageOrigin;
   templateId?: string;
   sourceDocumentId?: string;
   initialMediaUri?: string;
@@ -751,8 +759,10 @@ function PosterComposerScreenWithProvider(props: {
   const { CreatorProvider } = require('../core/session/CreatorContext');
   return (
     <CreatorProvider
+      key={JSON.stringify([props.draftId ?? null, props.draftOrigin ?? null, props.templateId ?? null, props.sourceDocumentId ?? null])}
       initialType="poster"
       draftId={props.draftId}
+      draftOrigin={props.draftOrigin}
       templateId={props.templateId}
       sourceDocumentId={props.sourceDocumentId}
       initialMediaUri={props.initialMediaUri}

@@ -21,9 +21,10 @@ import Reanimated, {
   useSharedValue,
   Easing,
 } from 'react-native-reanimated';
-import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../../components/common/AppIcon';
-import { Control, Elevation, HitSlop, Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
+import { ScrimChrome } from '../shared/scrimChrome';
 import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -57,7 +58,7 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(0);
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(), []);
 
   React.useEffect(() => {
     if (visible) {
@@ -84,7 +85,7 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
       style={[
         styles.container,
         animatedStyle,
-        { left, top, width },
+        { left, top, width, height },
       ]}
       pointerEvents="box-none"
     >
@@ -109,7 +110,7 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
           <AppIcon
             name={action.icon}
             size="standard"
-            color={action.disabled ? 'textMuted' : action.destructive ? 'dangerText' : 'textPrimary'}
+            color={action.disabled ? colors.textMuted : action.destructive ? colors.scrimDanger : colors.scrimTextPrimary}
             decorative
           />
         </AnimatedPressable>
@@ -118,7 +119,7 @@ export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloat
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles() {
   return StyleSheet.create({
     container: {
       position: 'absolute',
@@ -128,17 +129,18 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingHorizontal: Space.xs,
       paddingVertical: Space.xs,
-      backgroundColor: colors.surfaceElevated,
+      // On-media scrim grammar (creator/shared/scrimChrome): the editor is a
+      // dark room in BOTH app themes, so a themed surface token (surfaceElevated,
+      // pure white in light mode) painted this pill as a white blob over the
+      // canvas. Scrim fill + hairline match every other floating editor chip.
+      backgroundColor: ScrimChrome.chip,
       // Compact pill: the reference grammar (M3 floating toolbar, IG/Snap
       // selection menu) is a capsule of icon buttons, so the bar takes the
       // named pill shape, not the panel radius. RN clamps the corner to
       // half the shorter side, which keeps a wrapped second row rounded.
       borderRadius: Radius.full,
-      // Same hairline edge the other floating menus draw (studio overflow).
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      ...Elevation.floating,
-      shadowColor: colors.shadow,
+      borderColor: ScrimChrome.hairline,
     },
     actionBtn: {
       width: Control.hit,

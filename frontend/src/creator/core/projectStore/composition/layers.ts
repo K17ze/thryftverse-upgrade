@@ -705,8 +705,9 @@ const MusicLayerPayloadSchema = z.object({
   trimStartMs: z.number().min(0).optional(),
   trimEndMs: z.number().min(0).optional(),
   // Mix volume for the video's original audio (0.0–1.0; 0 mutes it).
-  // Authored in the audio sheet alongside the track mix;
-  // migrateDocumentToSequence maps it onto AudioTrackRef.originalVolume.
+  // Authored in the audio sheet alongside the track mix; the export
+  // contract carries it as a mixdown parameter for the backend render
+  // (partial volume is not expressible as the contract's mute flag).
   originalVolume: z.number().min(0).max(1).optional(),
   // Audio ducking (P1) — when enabled, original/background audio is
   // lowered to `duckingLevel` while this track plays.

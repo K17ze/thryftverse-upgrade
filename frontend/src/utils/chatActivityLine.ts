@@ -14,6 +14,11 @@
  *   `${memberCount} members`                         screens/GroupChatScreen.tsx:773
  *   'typing...' inside the row's spoken label        components/chat/InboxConversationRow.tsx:199
  *
+ * (The `screens/GroupChatScreen.tsx` rows above were the group thread's own surface. That surface
+ * was retired on 2026-11-27 and a group thread is opened on `screens/ChatScreen.tsx`, which reads
+ * this owner through `hooks/chat/useChatHeaderData.ts`. The line numbers are kept as the record of
+ * what was there when this owner was written.)
+ *
  * Five hand-built English sentences for three claims the catalogue already holds in thirteen
  * languages (`messaging:conversation.typing`, `.typingIndicator`, `.onlineNow`, and the member
  * count as the plural family `groups:members.totalCount` - authored, parameterised, present in

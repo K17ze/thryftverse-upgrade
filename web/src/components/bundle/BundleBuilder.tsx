@@ -42,7 +42,12 @@ import { BUNDLE_RULE, BUNDLE_RULE_LABEL } from '@/lib/data/fixtures';
 import { bundleProgressFor } from '@/lib/data/fixtures-commerce';
 import { checkoutTotals } from '@/lib/commerce/postage';
 import { liveBundlePlan } from '@/lib/commerce/bundlePricing';
-import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
+import {
+  listingCapabilities,
+  listingStateCopyKeys,
+  resolveListingStateCopy,
+} from '@/lib/commerce/capabilities';
+import { useLocale } from '@/lib/i18n';
 import { formatCount, formatPrice } from '@/lib/utils/format';
 import { ClosetFilterControls } from '@/components/closet/ClosetFilterControls';
 import {
@@ -108,6 +113,7 @@ export function BundleBuilder({ username }: { username: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user: me } = useSession();
+  const { t } = useLocale();
   const { requireAuth, wall } = useSignupWall();
   const { show } = useToast();
   const hydrated = useHydrated();
@@ -221,8 +227,13 @@ export function BundleBuilder({ username }: { username: string }) {
     if (!first) return null;
     const caps = listingCapabilities(first, me?.id);
     if (!caps.sellerAway && !caps.sellerSuspended) return null;
-    return listingStateCopy(caps);
-  }, [sellerListings, me?.id]);
+    return {
+      // The icon follows the capability that was detected, not the words it
+      // rendered in: a reader in any language gets the same notice treatment.
+      away: caps.sellerAway,
+      copy: resolveListingStateCopy(t, listingStateCopyKeys(caps, first.seller ?? null)),
+    };
+  }, [sellerListings, me?.id, t]);
 
   if (isLoading) return <BundleBuilderSkeleton />;
   if (isError) {
@@ -361,14 +372,15 @@ export function BundleBuilder({ username }: { username: string }) {
             : `Select ${BUNDLE_MIN_ITEMS} or more items — they post together in one parcel, one postage.`}
         </p>
 
-        {sellerNotice ? (
+        {sellerNotice?.copy ? (
           <p className="mt-3 flex items-start gap-2 border-y border-border-subtle py-2.5 text-caption text-text-secondary">
             <Icon
-              name={sellerNotice.label === 'Seller away' ? 'clock' : 'warning'}
+              name={sellerNotice.away ? 'clock' : 'warning'}
               size={16}
               className="mt-px shrink-0 text-warning-text"
             />
-            {sellerNotice.label} — {sellerNotice.subtitle}
+            {sellerNotice.copy.label}
+            {sellerNotice.copy.subtitle ? <> — {sellerNotice.copy.subtitle}</> : null}
           </p>
         ) : null}
       </div>

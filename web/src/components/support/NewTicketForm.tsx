@@ -13,17 +13,18 @@
  * Fixture mode keeps the picker optional ("general question").
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { useToast } from '@/components/ui/Toast';
 import {
   SUPPORT_TOPICS,
   topicById,
   type SupportTopicId,
 } from '@/lib/contracts/support';
 import { DATA_MODE } from '@/lib/api/client';
+import { parseApiError } from '@/lib/api/http';
+import { existingOrderWriteId } from '@/lib/api/orderWriteAttempt';
 import { fetchOrders } from '@/lib/api/services/commerce';
 import { ORDERS } from '@/lib/data/fixtures';
 import {
@@ -49,20 +50,22 @@ function orderOption(o: { id: string; status: string }): OrderOption {
 
 interface NewTicketFormProps {
   onCreated: (ticketId: string) => void;
+  onViewExisting: (ticketId: string) => void;
   onCancel: () => void;
   /** Preselects the topic — the hub's shortcut row passes one through. */
   initialTopic?: SupportTopicId;
 }
 
-export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFormProps) {
-  const { createTicket } = useSupportActions();
-  const { show } = useToast();
+export function NewTicketForm({ onCreated, onViewExisting, onCancel, initialTopic }: NewTicketFormProps) {
+  const { createTicket, hasPendingTicket, resumeTicket } = useSupportActions();
   const [topicId, setTopicId] = useState<SupportTopicId | ''>(initialTopic ?? '');
   const [orderId, setOrderId] = useState('');
   const [message, setMessage] = useState('');
   const [evidence, setEvidence] = useState<EvidencePhoto[]>([]);
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
 
   // Order picker — live: the caller's own orders (buyer + seller roles,
   // the ticket route accepts either party). Fixture: the catalogue's
@@ -88,25 +91,36 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
   const uploading = evidence.some((e) => e.state === 'uploading');
   // Live tickets are order-bound — the order is required, never faked.
   const orderOk = isLive ? orderId !== '' : true;
+  const pending = orderId !== '' && hasPendingTicket(orderId);
   const canSubmit =
     topicId !== '' && orderOk && message.trim().length >= 10 && !submitting && !ordersLoading && !uploading;
 
   const submit = async () => {
     setTouched(true);
-    if (!canSubmit) return;
+    if (submittingRef.current || (!pending && !canSubmit)) return;
+    submittingRef.current = true;
     setSubmitting(true);
+    setError(null);
     try {
+      if (pending) {
+        const ticket = await resumeTicket(orderId);
+        onCreated(ticket.id);
+        return;
+      }
+      if (!topicId) return;
       const ticket = await createTicket({
         topicId,
         orderRef: orderId || null,
         message: message.trim(),
-        evidenceUris: evidence
-          .filter((e) => e.state === 'attached')
-          .map((e) => e.uri),
+        evidenceUris: evidence.filter((photo) => photo.state === 'attached').map((photo) => photo.uri),
       });
       onCreated(ticket.id);
-    } catch {
-      show("Couldn't open the case — check your connection and try again.", 'error');
+    } catch (failure) {
+      const ticketId = existingOrderWriteId('ticket', failure);
+      if (ticketId) onViewExisting(ticketId);
+      else setError(parseApiError(failure, 'The support request could not be confirmed.').message);
+    } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -131,6 +145,7 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
           <select
             id="ticket-topic"
             value={topicId}
+            disabled={submitting || pending}
             onChange={(e) => setTopicId(e.target.value as SupportTopicId | '')}
             className={`${FIELD_CLASS} h-11 appearance-none pr-9`}
           >
@@ -162,8 +177,11 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
           <select
             id="ticket-order"
             value={orderId}
-            onChange={(e) => setOrderId(e.target.value)}
-            disabled={ordersLoading || ordersEmpty}
+            onChange={(e) => {
+              setOrderId(e.target.value);
+              setError(null);
+            }}
+            disabled={ordersLoading || ordersEmpty || submitting}
             className={`${FIELD_CLASS} tnum h-11 appearance-none pr-9 disabled:opacity-60`}
           >
             <option value="" disabled={isLive}>
@@ -199,6 +217,16 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
         ) : null}
       </div>
 
+      {pending ? (
+        <div className="border-y border-border-subtle py-3" aria-busy={submitting}>
+          <h3 className="flex items-center gap-2 text-body font-semibold text-text-primary">
+            <Icon name="clock" size={16} className="shrink-0 text-warning-text" aria-hidden />
+            Request awaiting confirmation
+          </h3>
+          <p className="mt-1 text-caption text-text-secondary">Retry the original request to recover its result.</p>
+        </div>
+      ) : (
+      <>
       <div>
         <label
           htmlFor="ticket-message"
@@ -208,6 +236,7 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
         </label>
         <textarea
           id="ticket-message"
+          disabled={submitting}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           rows={4}
@@ -240,12 +269,15 @@ export function NewTicketForm({ onCreated, onCancel, initialTopic }: NewTicketFo
           {topic.outcome}
         </p>
       ) : null}
+      </>
+      )}
 
       <div className="flex flex-col gap-2">
-        <Button type="submit" variant="primary" size="lg" fullWidth disabled={!canSubmit}>
-          {submitting ? 'Opening…' : 'Open case'}
+        {error ? <p role="alert" className="text-caption text-danger-text">{error}</p> : null}
+        <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting || (!pending && !canSubmit)}>
+          {submitting ? 'Confirming…' : pending ? 'Retry original request' : 'Open case'}
         </Button>
-        <Button type="button" variant="quiet" size="md" onClick={onCancel}>
+        <Button type="button" variant="quiet" size="md" disabled={submitting} onClick={onCancel}>
           Cancel
         </Button>
       </div>

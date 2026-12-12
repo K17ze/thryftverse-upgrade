@@ -8,7 +8,6 @@ import {
 } from '../services/creatorPublicationService.js';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
 import { canonicalizeJson } from '../lib/canonicalJson.js';
-import { enqueueScheduledPublicationSweepJob } from '../lib/queues.js';
 import {
   requireDraftRole,
   type CreatorDocumentRole,
@@ -222,7 +221,7 @@ export const registerCreatorPublicationRoutes = ({
         layerId: z.string().min(1).max(120),
         finalizationId: z.string().min(2).max(160),
         assetId: z.string().min(2).max(160).optional(),
-        mediaType: z.enum(['image', 'video']).default('image'),
+        mediaType: z.enum(['image', 'video', 'audio']).default('image'),
         suppliedUrl: z.string().min(3).max(2048),
         role: z.string().min(1).max(60).default('primary'),
       })).default([]),
@@ -253,6 +252,9 @@ export const registerCreatorPublicationRoutes = ({
     // Idempotency key: header takes precedence, then derived default.
     // Stored on the schedule row so unknown-outcome reconciliation can
     // look up the schedule by key (GET /creator/documents/:id/schedule/:key).
+    // Same-key replay is safe only after every API instance has this handler
+    // and migration 403. During a rolling deployment, old instances do not
+    // persist request hashes and must not be treated as replay-safe.
     const rawHeaderKey = Array.isArray(request.headers['idempotency-key'])
       ? request.headers['idempotency-key'][0]
       : request.headers['idempotency-key'];
@@ -261,13 +263,23 @@ export const registerCreatorPublicationRoutes = ({
       : undefined;
     const idempotencyKey = headerKey ?? `sched_${documentId}_${body.publishCommand.revision}`;
 
+    // Hash the complete normalized request, including the caller's original
+    // dueAt and immediate flag. `due_at` alone cannot distinguish an immediate
+    // retry because that value is replaced with server NOW() below.
+    const requestHash = crypto
+      .createHash('sha256')
+      .update(canonicalizeJson({
+        dueAt: new Date(body.dueAt).toISOString(),
+        timezone: body.timezone,
+        immediate: body.immediate,
+        publishCommand: body.publishCommand,
+      }))
+      .digest('hex');
+
     // Due time must be in the future — unless this is an immediate
-    // (async publish-now) request, where due_at is NOW().
+    // (async publish-now) request, where due_at is NOW(). Check after
+    // idempotency lookup so a committed request still replays after its dueAt.
     const dueAt = body.immediate ? new Date() : new Date(body.dueAt);
-    if (!body.immediate && dueAt.getTime() <= Date.now()) {
-      reply.code(422);
-      return { ok: false, error: 'Scheduled time must be in the future', code: 'PAST_DUE_TIME' };
-    }
 
     // ── Atomic schedule creation ──
     // All three operations (cancel existing, insert new, update document
@@ -310,6 +322,58 @@ export const registerCreatorPublicationRoutes = ({
           reply.code(403);
           return { ok: false, error: 'Access denied — only the owner or editors can schedule' };
         }
+      }
+
+      // The document lock serializes schedule creation for this document.
+      // Fail closed on legacy duplicate rows or rows without a fingerprint:
+      // they predate the replay contract and cannot prove request identity.
+      const existingSchedules = await client.query<{
+        id: string;
+        due_at: string;
+        timezone: string;
+        request_hash: string | null;
+      }>(
+        `SELECT id, due_at::text AS due_at, timezone, request_hash
+         FROM creator_schedules
+         WHERE document_id = $1 AND idempotency_key = $2
+         LIMIT 2`,
+        [documentId, idempotencyKey],
+      );
+      if (existingSchedules.rowCount) {
+        const existing = existingSchedules.rows[0];
+        if (
+          existingSchedules.rowCount !== 1
+          || !existing.request_hash
+          || existing.request_hash !== requestHash
+        ) {
+          await client.query('ROLLBACK');
+          reply.code(409);
+          return {
+            ok: false,
+            error: existing.request_hash
+              ? 'This idempotency key was already used with a different schedule request'
+              : 'This idempotency key belongs to a legacy schedule whose request cannot be verified',
+            code: existing.request_hash ? 'IDEMPOTENCY_CONFLICT' : 'IDEMPOTENCY_REPLAY_UNVERIFIABLE',
+          };
+        }
+
+        await client.query('COMMIT');
+        return {
+          ok: true,
+          scheduleId: existing.id,
+          documentId,
+          dueAt: new Date(existing.due_at).toISOString(),
+          timezone: existing.timezone,
+          immediate: body.immediate,
+          idempotencyKey,
+          idempotentReplay: true,
+        };
+      }
+
+      if (!body.immediate && dueAt.getTime() <= Date.now()) {
+        await client.query('ROLLBACK');
+        reply.code(422);
+        return { ok: false, error: 'Scheduled time must be in the future', code: 'PAST_DUE_TIME' };
       }
 
       // 3. Validate document is not deleted.
@@ -397,9 +461,9 @@ export const registerCreatorPublicationRoutes = ({
       await client.query(
         `INSERT INTO creator_schedules (
            id, document_id, creator_id, due_at, timezone,
-           version, publish_command, state, idempotency_key
+           version, publish_command, state, idempotency_key, request_hash
          )
-         VALUES ($1, $2, $3, $4, $5, 1, $6::jsonb, 'pending', $7)`,
+         VALUES ($1, $2, $3, $4, $5, 1, $6::jsonb, 'pending', $7, $8)`,
         [
           scheduleId,
           documentId,
@@ -408,6 +472,7 @@ export const registerCreatorPublicationRoutes = ({
           body.timezone,
           JSON.stringify(body.publishCommand),
           idempotencyKey,
+          requestHash,
         ],
       );
 
@@ -456,9 +521,11 @@ export const registerCreatorPublicationRoutes = ({
     // this path exists to remove. Fire-and-forget: the interval sweep is
     // the durable fallback if the queue call fails.
     if (body.immediate) {
-      void enqueueScheduledPublicationSweepJob('manual').catch((err) => {
-        app.log.warn({ err, scheduleId }, 'Failed to trigger immediate publication sweep');
-      });
+      void import('../lib/queues.js')
+        .then(({ enqueueScheduledPublicationSweepJob }) => enqueueScheduledPublicationSweepJob('manual'))
+        .catch((err) => {
+          app.log.warn({ err, scheduleId }, 'Failed to trigger immediate publication sweep');
+        });
     }
 
     return {
@@ -469,6 +536,7 @@ export const registerCreatorPublicationRoutes = ({
       timezone: body.timezone,
       immediate: body.immediate,
       idempotencyKey,
+      idempotentReplay: false,
     };
   });
 
@@ -614,7 +682,7 @@ export const registerCreatorPublicationRoutes = ({
        FROM creator_schedules s
        LEFT JOIN creator_publications p ON p.id = s.publication_id
        WHERE s.document_id = $1 AND s.idempotency_key = $2
-       LIMIT 1`,
+       LIMIT 2`,
       [documentId, idempotencyKey],
     );
 
@@ -626,6 +694,15 @@ export const registerCreatorPublicationRoutes = ({
         ok: false,
         error: 'No schedule found for this idempotency key',
         code: 'SCHEDULE_NOT_FOUND',
+      };
+    }
+
+    if (result.rowCount > 1) {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'Multiple schedules exist for this idempotency key; the result cannot be resolved safely',
+        code: 'SCHEDULE_LOOKUP_AMBIGUOUS',
       };
     }
 

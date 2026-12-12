@@ -3,39 +3,56 @@ import { namespaceT } from '../i18n/i18n';
 import type { CommerceOrder, OrderParcelEvent } from '../services/commerceApi';
 import type { TimelineEntry } from '../components/orders/OrderTrackingTimeline';
 import { formatShortDateTime } from './dateFormat';
+import {
+  LEGACY_ORDER_STATUS_ALIASES,
+  PARCEL_DELIVERY_EVENTS,
+  PARCEL_EVENT_TYPES,
+  PARCEL_FAILURE_EVENTS,
+  PARCEL_PROGRESS_EVENTS,
+  PERSISTED_ORDER_STATUSES,
+  TERMINAL_STATUSES as SHARED_TERMINAL_STATUSES,
+  getStatusTone as sharedStatusTone,
+  normaliseOrderStatus as sharedNormaliseOrderStatus,
+  parcelEventTimestamp as sharedParcelEventTimestamp,
+  resolveParcelFailureKind,
+} from '../../../packages/domain/orderStatus';
+import type { StatusTone } from '../../../packages/domain/orderStatus';
+import { resolveEtaWindow } from '../../../packages/domain/orderCapabilities';
 
 // --- Status normalisation ---
+// The vocabulary itself — which spellings are order statuses, which are carrier
+// events, which tones a status earns — lives in packages/domain/orderStatus and
+// is shared with the web client and the API's own classification filter. What
+// this file owns is the app's projection of that vocabulary: copy keys, colours,
+// and the timeline. It does not define stages of its own.
 
 export function normaliseOrderStatus(status?: string): string {
-  return (status ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ');
+  return sharedNormaliseOrderStatus(status ?? '');
 }
 
-export const KNOWN_STATUSES = new Set([
-  'created',
-  'paid',
-  'processing',
-  'preparing',
-  'shipped',
-  'in transit',
-  'out for delivery',
-  'delivered',
-  'completed',
-  'cancelled',
-  'refunded',
-  'refunding',
-  'delivery failed',
-  'returned',
+/**
+ * Every spelling this app will label: what the order table can hold, plus the
+ * aliases it accepts on input from older rows and other feeds (documented in
+ * the shared owner). A status that appears here and not there is drift, and the
+ * domain parity gate fails on it.
+ */
+export const KNOWN_STATUSES: ReadonlySet<string> = new Set([
+  ...PERSISTED_ORDER_STATUSES,
+  ...LEGACY_ORDER_STATUS_ALIASES,
 ]);
 
 export function isKnownStatus(normalised: string): boolean {
   return KNOWN_STATUSES.has(normalised);
 }
 
-export function humaniseStatus(normalised: string): string {
+/**
+ * The label a person reads for a status. Takes the server's own spelling and
+ * normalises it here: `statusKey === normaliseOrderStatus(...)` at every call
+ * site is how two owners of this function drifted apart in the first place. Call
+ * sites that already normalised are unaffected — normalising is idempotent.
+ */
+export function humaniseStatus(status: string): string {
+  const normalised = normaliseOrderStatus(status);
   if (!normalised) {
     return namespaceT('orders')('status.unavailable');
   }
@@ -53,7 +70,8 @@ export function humaniseStatus(normalised: string): string {
     .join(' ');
 }
 
-export function getStatusExplanation(normalised: string): string {
+export function getStatusExplanation(status: string): string {
+  const normalised = normaliseOrderStatus(status);
   if (!normalised) {
     return namespaceT('orders')('status.unavailableExplanation');
   }
@@ -65,16 +83,22 @@ export function getStatusExplanation(normalised: string): string {
   return namespaceT('orders')('status.unrecognisedExplanation');
 }
 
-export type StatusTone = 'pending' | 'active' | 'success' | 'danger' | 'muted';
+export type { StatusTone };
 
+/**
+ * The tone a status earns. Until now this file kept its own table, and the two
+ * tables disagreed: this one painted 'paid' as active (brand colour) while the
+ * shared owner — which the order-capability projection, the chat strip and the
+ * web client all read — painted it 'pending', because a paid order is waiting
+ * on the seller. Same order, same state, two colours depending on which
+ * surface you happened to be looking at. The shared precedence wins: 'pending'
+ * means the trade is waiting on someone, which is what 'paid' is.
+ *
+ * Callers pass an already-normalised status; re-normalising here is idempotent
+ * and keeps the owner uncallable by accident.
+ */
 export function getStatusTone(normalised: string): StatusTone {
-  if (normalised === 'created') return 'pending';
-  if (normalised === 'paid' || normalised === 'processing' || normalised === 'preparing') return 'active';
-  if (normalised === 'shipped' || normalised === 'in transit' || normalised === 'out for delivery') return 'active';
-  if (normalised === 'delivered' || normalised === 'completed') return 'success';
-  if (normalised === 'refunding') return 'pending';
-  if (normalised === 'cancelled' || normalised === 'refunded' || normalised === 'delivery failed' || normalised === 'returned') return 'danger';
-  return 'muted';
+  return sharedStatusTone(normalised);
 }
 
 export function resolveStatusColor(tone: StatusTone, colors: ThemeColors): string {
@@ -120,43 +144,18 @@ export function formatTimelineDate(value?: string | null): string | undefined {
 
 // --- Terminal status check ---
 
-export const TERMINAL_STATUSES = new Set([
-  'delivered',
-  'completed',
-  'cancelled',
-  'refunded',
-  'returned',
-]);
+/** The same set the shared owner and the API history filter use. */
+export const TERMINAL_STATUSES: ReadonlySet<string> = SHARED_TERMINAL_STATUSES;
 
 export function isTerminalStatus(normalised: string): boolean {
-  return TERMINAL_STATUSES.has(normalised);
+  return SHARED_TERMINAL_STATUSES.has(normalised);
 }
 
 // --- Parcel event display ---
-
-/**
- * The discrete carrier-reported failure kind for a parcel event.
- * 'lost'/'damaged' are carrier facts (audit R40): rows ingested before the
- * ingestion path admitted the discrete event_type carry the truth on
- * `payload.carrierEventType` under event_type 'delivery_failed'; newer
- * writes use the dedicated event types (migration 325).
- */
-export function resolveParcelFailureKind(
-  event: Pick<OrderParcelEvent, 'eventType' | 'payload'>
-): 'lost' | 'damaged' | null {
-  if (event.eventType === 'lost' || event.eventType === 'damaged') {
-    return event.eventType;
-  }
-
-  if (event.eventType === 'delivery_failed') {
-    const carrierEventType = event.payload?.carrierEventType;
-    if (carrierEventType === 'lost' || carrierEventType === 'damaged') {
-      return carrierEventType;
-    }
-  }
-
-  return null;
-}
+// The carrier facts themselves — which event types exist, which are progress,
+// delivery or failure, where a row's timestamp comes from, and what a discrete
+// lost/damaged really means — are owned by packages/domain/orderStatus and read
+// from there. What this file owns is the copy key for a carrier fact.
 
 export function getParcelEventDisplay(
   event: Pick<OrderParcelEvent, 'eventType' | 'payload'>
@@ -164,32 +163,29 @@ export function getParcelEventDisplay(
   const t = namespaceT('orders');
   const failureKind = resolveParcelFailureKind(event);
   const eventKey = failureKind ?? event.eventType;
-  const known = PARCEL_EVENT_DISPLAY_KEYS[eventKey as keyof typeof PARCEL_EVENT_DISPLAY_KEYS];
-  const suffix = known ?? 'carrier_update';
+  // A row this app has no words for is described as what it is — a carrier
+  // update — rather than being given an invented status. Unknown copy is a
+  // translation gap, not a licence to guess.
+  const suffix = PARCEL_EVENT_TYPES.has(eventKey) ? eventKey : 'carrier_update';
   return {
     label: t(`tracking.event.${suffix}.label`),
     subtitle: t(`tracking.event.${suffix}.subtitle`),
   };
 }
 
-// Display keys per parcel event type — the same map the old switch stated in
-// prose. Unknown/future event types degrade to the honest generic carrier
-// update rather than inventing a status.
-const PARCEL_EVENT_DISPLAY_KEYS: Record<string, string> = {
-  lost: 'lost',
-  damaged: 'damaged',
-  picked_up: 'picked_up',
-  in_transit: 'in_transit',
-  out_for_delivery: 'out_for_delivery',
-  delivered: 'delivered',
-  collection_confirmed: 'collection_confirmed',
-  delivery_failed: 'delivery_failed',
-  returned: 'returned',
-  handoff_asserted: 'handoff_asserted',
-};
-
 // --- Timeline semantic keys ---
 
+/**
+ * The identity space a timeline deduplicates across, and it is deliberately not
+ * either vocabulary. A buyer's timeline interleaves two kinds of fact — what
+ * the trade did (order statuses, resolution rows) and what the carrier said
+ * (parcel events) — and a row must not be printed twice because both sources
+ * describe the same moment. So the merge keys span both: 'shipped' from the
+ * order row and 'in_transit' from a carrier row are the same event on a
+ * timeline, while 'handoff_asserted' stays its own row because a seller's claim
+ * and a carrier's confirmation are not the same fact. These keys exist only
+ * here; they are not stages anything else may branch on.
+ */
 export type TimelineSemanticKey =
   | 'created'
   | 'paid'
@@ -254,12 +250,7 @@ export function getStatusSemanticKey(normalisedStatus: string): TimelineSemantic
 // --- Parcel event timestamp ---
 
 export function parcelEventTimestamp(event: OrderParcelEvent): number {
-  const value = event.occurredAt ?? event.receivedAt;
-  const timestamp = Date.parse(value);
-
-  return Number.isFinite(timestamp)
-    ? timestamp
-    : Number.MAX_SAFE_INTEGER;
+  return sharedParcelEventTimestamp(event);
 }
 
 // --- Timeline builder ---
@@ -319,9 +310,7 @@ export function buildTimelineEntries(
     represented.add('paid');
   }
 
-  const hasShippedParcelEvent = parcelEvents.some(
-    (e) => e.eventType === 'picked_up' || e.eventType === 'in_transit'
-  );
+  const hasShippedParcelEvent = parcelEvents.some((e) => PARCEL_PROGRESS_EVENTS.has(e.eventType));
   if (order?.shippedAt && !hasShippedParcelEvent) {
     entries.push({
       id: 'shipped',
@@ -339,25 +328,20 @@ export function buildTimelineEntries(
 
   for (const event of sortedEvents) {
     const display = getParcelEventDisplay(event);
-    const isFailure =
-      event.eventType === 'delivery_failed'
-      || event.eventType === 'returned'
-      || event.eventType === 'lost'
-      || event.eventType === 'damaged';
     const semanticKey = PARCEL_EVENT_SEMANTIC_KEY[event.eventType];
     entries.push({
       id: `parcel_${event.id}`,
       label: display.label,
       subtitle: display.subtitle,
       date: formatTimelineDate(event.occurredAt ?? event.receivedAt),
-      state: isFailure ? 'failure' : 'completed',
+      // Which carrier facts are failures is the owner's answer, not this
+      // function's guess about which strings look bad.
+      state: PARCEL_FAILURE_EVENTS.has(event.eventType) ? 'failure' : 'completed',
     });
     represented.add(semanticKey);
   }
 
-  const hasDeliveredParcelEvent = parcelEvents.some(
-    (e) => e.eventType === 'delivered' || e.eventType === 'collection_confirmed'
-  );
+  const hasDeliveredParcelEvent = parcelEvents.some((e) => PARCEL_DELIVERY_EVENTS.has(e.eventType));
   if (order?.deliveredAt && !hasDeliveredParcelEvent) {
     entries.push({
       id: 'delivered',
@@ -629,24 +613,28 @@ export function computeReviewEligibleAtMs(
 // --- ETA window formatting from fulfilment snapshot ---
 
 /**
- * Formats a human-readable ETA window (e.g. "2–3 days", "1 day") from a
- * fulfilment snapshot's min/max day fields. Returns null when neither is
- * present.
+ * Formats a human-readable ETA window ("2–3 days", "1 day") from a fulfilment
+ * snapshot's min/max day fields. Returns null when neither is present.
+ *
+ * The window itself is resolved by `resolveEtaWindow` in
+ * packages/domain/orderCapabilities — the same rule the seller-fulfilment panel,
+ * the order capabilities projection and the web client use. Only the wording is
+ * local here: `orders.eta.window.*`, the ETA vocabulary every supported locale
+ * carries. This function used to decide single-vs-range on its own, which is how
+ * the app ended up with three different answers for one order.
  */
 export function formatEtaWindowFromSnapshot(
   snapshot: { etaMinDays: number | null; etaMaxDays: number | null } | null | undefined
 ): string | null {
+  const window = resolveEtaWindow({
+    minDays: snapshot?.etaMinDays,
+    maxDays: snapshot?.etaMaxDays,
+  });
+  if (!window) return null;
   const t = namespaceT('orders');
-  if (!snapshot) return null;
-  const min = snapshot.etaMinDays;
-  const max = snapshot.etaMaxDays;
-  if (min == null && max == null) return null;
-  if (min != null && max != null && min !== max) {
-    return t('eta.window.range', { min, max });
-  }
-  const single = min ?? max;
-  if (single == null) return null;
-  return t('eta.window.day', { count: single });
+  return window.kind === 'range'
+    ? t('eta.window.range', { min: window.minDays, max: window.maxDays })
+    : t('eta.window.day', { count: window.days });
 }
 
 // --- Estimated delivery date parsing ---
@@ -668,31 +656,6 @@ export function parseEstimatedDeliveryDate(
 }
 
 // --- Stale tracking detection ---
-
-/**
- * Determines whether the latest parcel event is stale (> 48h old) while the
- * order is still in a transit state. Used to surface a "tracking may be
- * delayed" warning to the buyer.
- */
-export function isStaleTrackingEvent(
-  latestParcelEvent: OrderParcelEvent | null,
-  normalisedStatus: string,
-  staleThresholdHours = 48
-): boolean {
-  if (!latestParcelEvent) return false;
-  if (
-    normalisedStatus !== 'shipped' &&
-    normalisedStatus !== 'in transit' &&
-    normalisedStatus !== 'out for delivery'
-  ) {
-    return false;
-  }
-  const lastTime = latestParcelEvent.occurredAt ?? latestParcelEvent.receivedAt;
-  const lastMs = new Date(lastTime).getTime();
-  if (Number.isNaN(lastMs)) return false;
-  const hoursSince = (Date.now() - lastMs) / (60 * 60 * 1000);
-  return hoursSince > staleThresholdHours;
-}
 
 // --- Package summary formatting ---
 

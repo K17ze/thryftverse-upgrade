@@ -6,7 +6,11 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, Control, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
-import { validateCustomRange } from './useSellerAnalytics';
+import { validateCustomRange, MAX_RANGE_DAYS } from './useSellerAnalytics';
+import { namespaceT } from '../../../i18n/i18n';
+
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
+const ct: ReturnType<typeof namespaceT> = (key) => namespaceT('common')(`buttons.${key}`);
 
 export interface AnalyticsDateRangeSheetProps {
   visible: boolean;
@@ -22,10 +26,11 @@ const ISO_TODAY = (() => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 })();
 
-const QUICK_PRESETS: { label: string; days: number }[] = [
-  { label: 'Last 7 days', days: 7 },
-  { label: 'Last 30 days', days: 30 },
-  { label: 'Last 90 days', days: 90 },
+/** Presets carry only their span; the reader's language supplies the wording. */
+const QUICK_PRESETS: { days: number }[] = [
+  { days: 7 },
+  { days: 30 },
+  { days: 90 },
 ];
 
 function toISODate(d: Date): string {
@@ -50,9 +55,9 @@ export function AnalyticsDateRangeSheet({
   // Recomputed on each sheet open — a session spanning midnight must not
   // pin "today" (maxDate) to yesterday. `visible` is the correct dep.
   const today = useMemo(() => new Date(), [visible]);
-  const oneYearAgo = useMemo(() => {
+  const earliestSelectable = useMemo(() => {
     const d = new Date();
-    d.setUTCFullYear(d.getUTCFullYear() - 1);
+    d.setUTCDate(d.getUTCDate() - MAX_RANGE_DAYS + 1);
     return d;
   }, [visible]);
 
@@ -97,12 +102,14 @@ export function AnalyticsDateRangeSheet({
     >
       <View style={styles.sheetContent}>
         <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-          Custom range
+          {tt('range.customTitle')}
         </Text>
 
         {/* Quick presets */}
         <View style={styles.quickPresetRow}>
-          {QUICK_PRESETS.map((preset) => (
+          {QUICK_PRESETS.map((preset) => {
+            const label = tt('range.lastDays', { days: preset.days });
+            return (
             <Pressable
               key={preset.days}
               style={({ pressed }) => [
@@ -112,34 +119,35 @@ export function AnalyticsDateRangeSheet({
               ]}
               onPress={() => handleQuickPreset(preset.days)}
               accessibilityRole="button"
-              accessibilityLabel={`Select ${preset.label}`}
+              accessibilityLabel={tt('a11y.selectRange', { label })}
               hitSlop={{ top: 4, bottom: 4 }}
             >
               <Text style={[styles.quickPresetText, { color: colors.textPrimary }]}>
-                {preset.label}
+                {label}
               </Text>
             </Pressable>
-          ))}
+            );
+          })}
         </View>
 
         {/* Date pickers */}
         <View style={styles.datePickerRow}>
           <View style={styles.datePickerCol}>
             <Text style={[styles.datePickerLabel, { color: colors.textSecondary }]}>
-              Start
+              {tt('range.start')}
             </Text>
             <AppDatePicker
               value={isoToDate(startDate)}
               onChange={(d) => setStartDate(toISODate(d))}
               mode="date"
-              minDate={oneYearAgo}
+              minDate={earliestSelectable}
               maxDate={isoToDate(endDate)}
               testID="analytics-range-start"
             />
           </View>
           <View style={styles.datePickerCol}>
             <Text style={[styles.datePickerLabel, { color: colors.textSecondary }]}>
-              End
+              {tt('range.end')}
             </Text>
             <AppDatePicker
               value={isoToDate(endDate)}
@@ -168,10 +176,10 @@ export function AnalyticsDateRangeSheet({
             ]}
             onPress={onDismiss}
             accessibilityRole="button"
-            accessibilityLabel="Cancel date range selection"
+            accessibilityLabel={tt('a11y.cancelRange')}
           >
             <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
-              Cancel
+              {ct('cancel')}
             </Text>
           </Pressable>
           <Pressable
@@ -183,7 +191,7 @@ export function AnalyticsDateRangeSheet({
             onPress={handleApply}
             disabled={!!validationError}
             accessibilityRole="button"
-            accessibilityLabel="Apply custom date range"
+            accessibilityLabel={tt('a11y.applyRange')}
             accessibilityState={{ disabled: !!validationError }}
           >
             <Text
@@ -192,7 +200,7 @@ export function AnalyticsDateRangeSheet({
                 { color: validationError ? colors.textMuted : colors.scrimTextPrimary },
               ]}
             >
-              Apply
+              {tt('range.apply')}
             </Text>
           </Pressable>
         </View>

@@ -922,6 +922,48 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
   };
 }
 
+/**
+ * Whether a mutation's outcome is *unknown* rather than refused.
+ *
+ * A mutation has three possible endings, and only two of them are knowable from the
+ * client's side of the wire. A 4xx is the route answering: it read the request and
+ * declined it, so nothing was committed and the message can name the reason. A 5xx is
+ * not an answer from the route either — it is the platform speaking for a request that
+ * may already have been applied. And a network failure or an offline device is the
+ * absence of any answer at all.
+ *
+ * Those last three are the same condition, and every money surface in this app needs to
+ * know it, because the honest treatment is different: a refusal is corrected and
+ * retried with a changed request, an unknown outcome is reconciled against the server's
+ * own record before anything is retried. Treating an unknown as a failure invites a
+ * retry that duplicates a committed mutation; treating it as a success claims a
+ * transaction nobody has evidence for (§11).
+ *
+ * `isNetworkError` alone is not enough, which is why each surface has been rebuilding
+ * this test by hand: a 502 arrives with a status and without an answer.
+ *
+ * Two more endings are unknowns wearing the costume of a refusal. A write the offline queue
+ * captured will still be replayed with its original idempotency key, so its outcome is
+ * pending rather than failed. And a 409 whose reason is that the same key is still committing
+ * is the server saying *not yet*, not *no* — treating it as a refusal spends the key, and the
+ * next attempt mints a new one beside a transaction that is still landing.
+ */
+export function isMutationOutcomeUnknown(
+  parsed: { isNetworkError: boolean; status?: number; code?: string | null; message?: string },
+  isOffline = false,
+): boolean {
+  if (isOffline || parsed.isNetworkError) return true;
+  if (parsed.code === OFFLINE_WRITE_QUEUED_CODE || parsed.code === 'OFFLINE_UNREACHABLE' || parsed.code === 'WRITE_RESULT_UNKNOWN') return true;
+  // `IDEMPOTENCY_IN_PROGRESS` is carried in `code` by some routes and in the payload text by
+  // others, which is why both are read here rather than trusting one field. The backend should
+  // state it as a code everywhere; until it does, the marker is matched at this boundary instead
+  // of being re-regexed by every surface that has to decide.
+  if (parsed.code === 'IDEMPOTENCY_IN_PROGRESS') return true;
+  if (parsed.status === 409 && typeof parsed.message === 'string' && parsed.message.includes('IDEMPOTENCY_IN_PROGRESS')) return true;
+  if (parsed.status === undefined) return true;
+  return parsed.status >= 500;
+}
+
 function shouldSkipTokenRefresh(path: string) {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return (

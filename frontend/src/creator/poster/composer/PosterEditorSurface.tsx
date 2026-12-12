@@ -578,6 +578,7 @@ export function PosterEditorSurface({
         handleEffectFilterSelect={effects.handleEffectFilterSelect}
         autoAdjustActive={effects.autoAdjustActive}
         handleAutoAdjust={effects.handleAutoAdjust}
+        isAutoAdjusting={effects.isAutoAdjusting}
         currentAdjustments={effects.currentAdjustments}
         handleEffectAdjustChange={effects.handleEffectAdjustChange}
         handleEffectAdjustCommit={effects.handleEffectAdjustCommit}

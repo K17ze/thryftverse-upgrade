@@ -14,6 +14,10 @@ import { useHaptic } from '../useHaptic';
 import { useStore } from '../../store/useStore';
 import { seedSellDraftFromListing } from '../../utils/sellDraftSeed';
 import { listingToDraftResult } from '../sell/listingToDraft';
+import {
+  isListingHoldRefusal,
+  isListingHoldRefusalCode,
+} from '../../../../packages/domain/listingHold';
 import type { InventoryConfirmSheetState } from './types';
 
 type InventoryNavigation = NativeStackScreenProps<RootStackParamList, 'InventoryManagement'>['navigation'];
@@ -190,6 +194,14 @@ export function useInventoryActions({
         prev.map((l) => (l.id === item.id ? { ...l, status: item.status } : l))
       );
       const parsed = parseApiError(err);
+      // A hold can open between loading this shelf and acting on a row. The API refused to put the
+      // item under two checkouts, and the listing vocabulary already says what that means in the
+      // seller's language — "update failed" would leave them guessing what they just broke.
+      if (isListingHoldRefusalCode(parsed.code)) {
+        show(namespaceT('listing')('status.reserved.explanation'), 'info');
+        void load(true);
+        return;
+      }
       show(parsed.message, 'error');
     } finally {
       setPendingActionIds((prev) => {
@@ -264,11 +276,18 @@ export function useInventoryActions({
       const applied: string[] = [];
       const rejected: string[] = [];
       const unknown: string[] = [];
+      const held: string[] = [];
       for (const result of response.results) {
         if (result.state === 'applied') applied.push(result.listingId);
-        else if (result.state === 'rejected') rejected.push(result.listingId);
-        else unknown.push(result.listingId);
+        else if (result.state === 'rejected') {
+          rejected.push(result.listingId);
+          // A refused resume is not a failed command. The server names the ones it refused because a
+          // buyer's checkout is open on that listing (lib/listingCommandService.ts); that is a state
+          // this seller is waiting on, not a mistake to retry, and it must not be counted as failure.
+          if (isListingHoldRefusal(result.reason)) held.push(result.listingId);
+        } else unknown.push(result.listingId);
       }
+      const refused = rejected.filter((id) => !held.includes(id));
       // Revert only rejected and unknown items to their original status
       if (rejected.length > 0 || unknown.length > 0) {
         setListings((prev) =>
@@ -296,9 +315,16 @@ export function useInventoryActions({
         if (applied.length > 0) parts.push(resume
           ? namespaceT('inventory')('outcome.resumed', { applied: applied.length })
           : namespaceT('inventory')('outcome.paused', { applied: applied.length }));
-        if (rejected.length > 0) parts.push(namespaceT('inventory')('outcome.failed', { rejected: rejected.length }));
+        if (refused.length > 0) parts.push(namespaceT('inventory')('outcome.failed', { rejected: refused.length }));
+        if (held.length > 0) parts.push(namespaceT('inventory')('outcome.held', { held: held.length }));
         if (unknown.length > 0) parts.push(namespaceT('inventory')('outcome.checking', { unknown: unknown.length }));
-        show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
+        // A batch where every refusal was a hold is not an error: nothing went wrong, one item was
+        // simply spoken for. The line still has to be seen, so it is shown rather than suppressed.
+        show(parts.join(' · '), applied.length > 0
+          ? 'success'
+          : held.length > 0 && refused.length === 0 && unknown.length === 0
+            ? 'info'
+            : 'error');
         if (applied.length === ids.length) exitSelectionMode();
       }
     } catch (err) {

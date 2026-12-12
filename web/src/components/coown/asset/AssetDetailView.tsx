@@ -30,6 +30,7 @@ import { DelistedPanel, PausedNotice, PreviewPanel, TradePanel } from './TradePa
 import { TABS, useAssetDetailWorkflow } from './useAssetDetailWorkflow';
 import { AssetRestingOrders } from './AssetRestingOrders';
 import { AssetMobileTradeDock } from './AssetMobileTradeDock';
+import { projectCoOwnMarket } from '../../../../../packages/domain/coownMarketProjection';
 
 // Tab panels are below-fold, click-gated islands — each chunk fetches on
 // first activation; the fallback is the panel's rough row rhythm.
@@ -117,6 +118,15 @@ export function AssetDetailView({ id }: { id: string }) {
     );
   }
 
+  const market = projectCoOwnMarket({
+    snapshot: asset.marketSnapshot,
+    legacyLastTradePriceGbp: asset.lastTradePriceGbp,
+    appraisedValueGbp: asset.dossier?.appraisalValueGbp,
+    unitPriceGbp: asset.unitPriceGbp,
+    bestBidGbp: asset.bestBidGbp,
+    bestAskGbp: asset.bestAskGbp,
+  });
+
   const tradePanel = halted ? (
     <PausedNotice exitUnderway={asset.marketStatus === 'closed'} />
   ) : preview ? (
@@ -183,7 +193,7 @@ export function AssetDetailView({ id }: { id: string }) {
           <div className="mt-10">
             <OrderBookPanel
               book={book}
-              lastPrice={ledger?.[0]?.unitPriceGbp ?? null}
+              lastPrice={market.executionPriceGbp}
               trades={ledger}
               yourBidPrices={orders.filter((order) => order.side === 'buy').map((order) => order.unitPriceGbp)}
               yourAskPrices={orders.filter((order) => order.side === 'sell').map((order) => order.unitPriceGbp)}

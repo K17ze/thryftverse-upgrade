@@ -21,9 +21,10 @@ import type { NotificationEventV2 } from '../../services/notificationsApi';
 // Shared spacing primitives for notification rows
 // ---------------------------------------------------------------------------
 // Each role-specific row presenter composes this base for consistent spacing,
-// unread indicator, timestamp, and press handling. The base provides the
-// structural skeleton; the presenter fills in the role-specific icon, image,
-// and action button.
+// unread indicator, timestamp, press handling, and action placement. The base
+// provides the structural skeleton and owns where the quiet verb renders (one
+// verb trails the row, a decision pair stacks compactly); the presenter fills
+// in the role-specific leading visual — object media first, glyph fallback.
 // ---------------------------------------------------------------------------
 
 /**
@@ -53,32 +54,32 @@ export interface NotificationRowBaseProps {
   onPress: () => void;
   /**
    * Quiet action affordance for action-required rows ("Dispatch now",
-   * "Respond"). Rendered as a text button under the body — no pill chrome.
-   * Presenters that render their own trailing action (auction, resolution)
-   * leave these undefined.
+   * "Respond"). Rendered as a trailing text button on the row itself —
+   * no pill chrome, no detached line under the body.
    */
   actionLabel?: string;
   onActionPress?: () => void;
   /**
    * Structured inline action verbs (route-contract `actions[]`). When
-   * present they replace the single quiet actionLabel affordance — up to
-   * two verbs render side by side ("Accept" / "Decline"). Presenters pass
-   * these only for verbs backed by a real endpoint or declared route
-   * param; the base never invents actions.
+   * present they replace the single quiet actionLabel affordance. One verb
+   * renders in the row's trailing slot, vertically centred; the two-verb
+   * pair ("Accept" / "Decline") keeps the compact stacked treatment under
+   * the row — two verbs do not fit one trailing column without crowding
+   * the body. Presenters pass these only for verbs backed by a real
+   * endpoint or declared route param; the base never invents actions.
    */
   inlineActions?: NotificationInlineAction[];
   /** Screen-reader actions for the row (mark read / delete) — forwarded to
    *  the row pressable so swipe gestures have non-gesture equivalents. */
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
-  /** Leading visual — avatar, status icon, or thumbnail (rendered by presenter). */
+  /** Leading visual — object media, actor avatar, or the status glyph
+   *  fallback for entity-less events (rendered by presenter). */
   leading: React.ReactNode;
   /** A profile action is a separate control from the notification destination. */
   leadingAction?: { label: string; onPress: () => void };
-  /** Main content — title + body (rendered by presenter). */
+  /** Main content — title + body + meta (rendered by presenter). */
   children: React.ReactNode;
-  /** Optional trailing element (e.g. action button). */
-  trailing?: React.ReactNode;
   /** Accessibility label for the entire row. */
   accessibilityLabel: string;
   style?: StyleProp<ViewStyle>;
@@ -98,7 +99,6 @@ export function NotificationRowBase({
   leading,
   leadingAction,
   children,
-  trailing,
   accessibilityLabel,
   style }: NotificationRowBaseProps) {
   const { colors } = useAppTheme();
@@ -113,6 +113,13 @@ export function NotificationRowBase({
   const actions = inlineActions?.length
     ? inlineActions.slice(0, 2)
     : actionLabel && onActionPress ? [{ id: 'open', label: actionLabel, onPress: onActionPress }] : [];
+  // One verb belongs to the row: it renders in the trailing slot, vertically
+  // centred beside the body, so the action reads as part of the notification
+  // instead of a detached indented line below it (the "bot feed" anatomy the
+  // 2026-12-07 device review flagged). Two verbs are a decision pair, not a
+  // row affordance — they keep the compact stacked treatment under the row.
+  const trailingAction = actions.length === 1 ? actions[0] : undefined;
+  const stackedActions = actions.length === 2 ? actions : [];
   const label = aggregatedCount && aggregatedCount > 1
     ? [accessibilityLabel, t('a11y.aggregated', { count: aggregatedCount })].join('. ')
     : accessibilityLabel;
@@ -153,12 +160,27 @@ export function NotificationRowBase({
                   the row's accessibilityLabel via `aggregatedCount` above. */}
             </View>
           </View>
-          {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
         </AnimatedPressable>
+        {trailingAction ? (
+          <AnimatedPressable
+            style={styles.trailingAction}
+            onPress={trailingAction.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={trailingAction.label}
+            hapticFeedback="light"
+          >
+            <Text
+              style={[styles.actionLabel, trailingAction.destructive && styles.actionLabelDestructive]}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            >
+              {trailingAction.label}
+            </Text>
+          </AnimatedPressable>
+        ) : null}
       </View>
-      {actions.length > 0 ? (
+      {stackedActions.length > 0 ? (
         <View style={styles.actions}>
-          {actions.map((action: NotificationInlineAction) => (
+          {stackedActions.map((action: NotificationInlineAction) => (
             <AnimatedPressable
               key={action.id}
               style={styles.actionButton}
@@ -185,10 +207,11 @@ export function NotificationRowBase({
 // Shared sub-components used by multiple row presenters
 // ---------------------------------------------------------------------------
 
-/** Rounded-square item thumbnail. Renders only for a real image: the
- *  reference feeds show images, never icon placeholders — a glyph tile in
- *  this slot duplicated the leading icon and read as list noise (2026-11-04
- *  notification-surface pass, DEP-025). */
+/** Rounded-square item thumbnail — the media-first leading visual of the
+ *  row family (2026-12-07 notification-surface pass): when the event carries
+ *  a real object image, the product photo leads the row and the status glyph
+ *  is the fallback only for entity-less events. Renders only for a real
+ *  image — never a glyph placeholder tile (DEP-025). */
 export function NotificationThumbnail({
   uri,
   size = 40,
@@ -270,7 +293,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: Space.sm,
-      paddingVertical: Space.smMd,
+      paddingVertical: Space.xs,
     },
     profileTarget: { width: Control.row, minHeight: Control.row, marginTop: Space.smMd },
     leading: {
@@ -298,14 +321,24 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.textSecondary,
     },
-    trailing: { alignItems: 'center', justifyContent: 'center' },
+    // The single-verb quiet action: a trailing slot on the row itself,
+    // vertically centred so the verb reads as part of the notification.
+    // The 48pt box is the declared target (Control.row); the visible shape
+    // is the text only — no pill, no fill (AGENTS §4: visible containment
+    // must carry meaning).
+    trailingAction: {
+      minHeight: Control.row,
+      minWidth: Control.row,
+      alignSelf: 'center',
+      justifyContent: 'center',
+      alignItems: 'flex-end',
+    },
     actions: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
       columnGap: Space.md,
       paddingStart: Control.row + Space.sm,
-      paddingBottom: Space.xs,
     },
     actionButton: {
       minHeight: Control.row,

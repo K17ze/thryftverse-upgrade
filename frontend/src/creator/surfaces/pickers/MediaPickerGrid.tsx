@@ -31,7 +31,7 @@ import {
 import {
   type ThemeColors } from '../../../theme/ThemeContext';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
-import { GRID_COLUMNS, createStyles } from './pickerShared';
+import { PICKER_GRID_COLUMNS as GRID_COLUMNS, createStyles } from './pickerShared';
 import { MediaPickerSkeleton } from './MediaPickerStates';
 import type { MediaAsset } from './mediaPickerTypes';
 import { IconSize } from '../../../theme/iconTokens';

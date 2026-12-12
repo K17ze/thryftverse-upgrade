@@ -1,8 +1,11 @@
 import React from 'react';
 import { AuctionGridCard } from '../auction';
-import { resolveAuctionTiming } from '../../hooks/useServerClock';
+import { valueStateForStanding } from '../auction/AuctionValueLockup';
+import { resolveAuctionTiming, type AuctionEffectiveState } from '../../hooks/useServerClock';
 import {
+  resolvePriceAmount,
   resolvePriceLabel,
+  resolvePriceStanding,
   resolveTimeLabel,
   resolveUrgency,
   formatFinalMinutesCountdown,
@@ -15,9 +18,9 @@ import type { FormatValueLockup } from '../../hooks/auctionhome';
  * the watching grid, the explore feed and the live continuation grid all
  * render the identical card treatment.
  *
- * `liveScope` forces the known-live presentation (`state="live"`,
- * `valueState="current"`) used inside the Live composition, where every
- * card is already scoped to live auctions.
+ * `liveScope` presents the lot as live (`state="live"`) because the Live composition has
+ * already scoped its cards to live auctions; the price standing is resolved under that
+ * presentation rather than guessed at by the card.
  */
 export function AuctionGridItem({
   item,
@@ -46,25 +49,29 @@ export function AuctionGridItem({
 }) {
   const timing = resolveAuctionTiming(item, secondClock);
   const urgency = resolveUrgency(timing);
-  const valueLockup = formatValueLockup(item.currentBidGbp || item.startingBidGbp);
+  // The state this card is presenting. The Live composition already scoped its lots to live
+  // auctions, so it says so; everywhere else the resolved state is the card's state.
+  const presentedState: AuctionEffectiveState = liveScope ? 'live' : timing.effectiveState;
+  const standing = resolvePriceStanding(item, { effectiveState: presentedState });
+  // The number is the number the standing describes. The `||` fallback that used to sit here is
+  // the exact thing resolvePriceAmount exists to forbid: a lot whose bids were retracted has a
+  // bid count and a zeroed current bid, and must not print its opening ask under a current word.
+  const valueLockup = formatValueLockup(resolvePriceAmount(item));
   const timeLabel = urgency === 'finalMinutes'
     ? formatFinalMinutesCountdown(timing.msToEnd)
     : resolveTimeLabel(timing);
   const effectiveState = liveScope
     ? 'live'
     : timing.effectiveState === 'live' ? 'live' : timing.effectiveState === 'upcoming' ? 'upcoming' : 'ended';
-  const valueState = liveScope
-    ? 'current'
-    : effectiveState === 'ended' ? 'final' : effectiveState === 'upcoming' ? 'starting' : 'current';
   return (
     <AuctionGridCard
       title={item.title}
       imageUrl={item.imageUrl || null}
       brand={item.brand ?? null}
-      izeText={valueLockup.izeText}
-      localText={valueLockup.localText}
-      valueState={valueState}
-      priceLabel={resolvePriceLabel(item, timing)}
+      primaryText={valueLockup.primaryText}
+      equivalentText={valueLockup.equivalentText}
+      valueState={valueStateForStanding(standing)}
+      priceLabel={resolvePriceLabel(standing)}
       bidCount={item.bidCount}
       watcherCount={item.watcherCount}
       countdownText={timeLabel}

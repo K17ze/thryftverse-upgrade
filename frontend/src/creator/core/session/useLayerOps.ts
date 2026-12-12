@@ -40,7 +40,12 @@ export interface UseLayerOps {
   updateLayerLive: (id: string, updates: Partial<CreatorLayer>) => void;
   commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string) => void;
   applyLayerLayout: (pageId: string, updates: Array<{ id: string; updates: LayoutTransform }>, label: string, options?: { includePositioned: boolean }) => void;
-  removeLayer: (id: string) => void;
+  /** Removes a layer from its page. `pageIndex` targets a specific page —
+      the timeline's clip delete passes the clip's OWNING page, because
+      `activePageIndex` can point elsewhere during playback-follow and a
+      wrong-page removal silently no-ops while the caller believes it
+      deleted. Omitted = the active page (canvas layer actions). */
+  removeLayer: (id: string, pageIndex?: number) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
   moveLayerInStack: (pageId: string, id: string, anchorId: string, side: 'front' | 'back') => void;
@@ -204,22 +209,26 @@ export function useLayerOps({
     });
   }, [activePageIndex, pushHistory, setDocumentState, setIsDirty]);
 
-  const removeLayer = useCallback((id: string) => {
-    const target = document.pages[activePageIndex]?.layers.find((layer) => layer.id === id);
+  const removeLayer = useCallback((id: string, pageIndex?: number) => {
+    // The caller may target a specific page (the timeline's clip delete
+    // passes the clip's owning page); otherwise the active page is the
+    // canvas context this hook was built for.
+    const targetIndex = pageIndex ?? activePageIndex;
+    const target = document.pages[targetIndex]?.layers.find((layer) => layer.id === id);
     // A locked layer is protected from destructive edits in every surface,
     // including swipe actions and automation callers.
     if (!target || target.locked) return;
     const layerType = target.type;
-    const pageId = document.pages[activePageIndex]?.id;
+    const pageId = document.pages[targetIndex]?.id;
     if (!pageId) return;
     pendingRemovals.current.set(id, { pageId, type: layerType });
     // Force the observer to run even if the document updater returns the
     // exact same state. This retires rejected intents before later edits.
     setRemovalAttemptRevision(revision => revision + 1);
     setDocumentState((prev) => {
-      const page = prev.pages[activePageIndex];
+      const page = prev.pages[targetIndex];
       if (page?.id !== pageId || !page.layers.some((layer) => layer.id === id && !layer.locked)) return prev;
-      const doc = removeLayerFromPage(prev, activePageIndex, id);
+      const doc = removeLayerFromPage(prev, targetIndex, id);
       pushHistory(doc, namespaceT('creator')('composer.history.removeLayer'), false);
       setIsDirty(true);
       return doc;

@@ -794,6 +794,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "Dicadangkan" },
+      "active": { "label": "Aktif" },
+      "draft": { "label": "Draf" },
+      "paused": { "label": "Jeda" },
+      "sold": { "label": "Terjual" },
+      "deleted": { "label": "Dihapus" },
+      "scheduled": {
+        "label": "Terjadwal",
+        "explanation": "Iklan ini akan tayang pada waktu yang Anda tentukan. Sampai saat itu, iklan ini tidak terlihat oleh pembeli.",
+        "actionLabel": "Batalkan jadwal",
+        "outcome": "Dihapus dari jadwal. Iklan ini tetap menjadi draf sampai Anda menayangkannya."
+      },
+      "risk_pending": {
+        "label": "Sedang ditinjau",
+        "explanation": "Iklan ini ditahan selama ditinjau. Statusnya tidak dapat diubah saat ini."
+      },
+      "unknown": { "label": "Tidak diketahui" }
+    },
+    "manage": {
+      "title": "Kelola listing",
+      "titleAuction": "Kelola lelang",
+      "titleCoOwn": "Kelola listing Co-Own",
+      "listingNotFound": "Listing tidak ditemukan",
+      "listingRemoved": "Listing ini mungkin telah dihapus.",
+      "couldNotLoad": "Listing tidak dapat dimuat",
+      "permissionDenied": "Izin ditolak",
+      "noPermission": "Anda tidak punya izin untuk mengelola listing ini.",
+      "stateChanged": "Listing ini berubah di tempat lain. Status terbarunya ditampilkan.",
+      "editListing": "Edit listing",
+      "preview": "Pratinjau",
+      "more": "Lainnya",
+      "moreActions": "Tindakan lain",
+      "listingDetails": "Rincian listing",
+      "priceAndOffers": "Harga dan penawaran",
+      "delivery": "Pengiriman",
+      "shippingOptions": "Opsi pengiriman",
+      "format": "Format penjualan",
+      "poster": "Poster",
+      "wishlists": "Daftar keinginan",
+      "saves": "Tersimpan",
+      "buyerActivity": "Aktivitas pembeli",
+      "questions": "Pertanyaan",
+      "activeOffers": "Penawaran aktif",
+      "noOffersYet": "Belum ada penawaran",
+      "viewAnalytics": "Lihat analitik",
+      "analyticsSubtitle": "Performa seluruh listing Anda",
+      "viewQuestions": "Lihat pertanyaan",
+      "viewOffers": "Lihat penawaran",
+      "timeOnMarket": "Lama tayang",
+      "offerToLikers": "Tawarkan ke yang tertarik",
+      "offerToLikersNone": "Tidak ada yang bisa menerima penawaran ini",
+      "offerToLikersFailed": "Penawaran tidak terkirim — coba lagi",
+      "pauseListing": "Jeda listing",
+      "pauseSubtitle": "Sembunyikan sementara dari pembeli",
+      "markAsSold": "Tandai terjual",
+      "markSoldSubtitle": "Tidak lagi tersedia untuk dibeli",
+      "reactivateListing": "Aktifkan kembali listing",
+      "reactivateSubtitle": "Tampilkan lagi ke pembeli",
+      "soldRecord": "Catatan terjual",
+      "soldRecordSubtitle": "Listing terjual disimpan untuk riwayat penjualan dan tidak dapat diaktifkan kembali atau dihapus.",
+      "deleteListing": "Hapus listing",
+      "deleteSubtitle": "Hapus listing ini secara permanen",
+      "deleteHint": "Tindakan ini tidak dapat dibatalkan",
+      "deleteTitle": "Hapus listing",
+      "deleteMessage": "Ini tidak dapat dibatalkan. Hapus listing ini secara permanen?",
+      "deleted": "Listing dihapus.",
+      "deleteFailed": "Gagal menghapus listing",
+      "markSoldTitle": "Tandai terjual",
+      "markSoldMessage": "Item ini tidak lagi tersedia untuk dibeli.",
+      "markSold": "Tandai terjual",
+      "markedSold": "Listing ditandai terjual.",
+      "updateFailed": "Gagal memperbarui listing",
+      "paused": "Listing dijeda",
+      "reactivated": "Listing diaktifkan kembali",
+      "shareFailed": "Listing ini tidak dapat dibagikan",
+      "shareMessage": "Listing saya {{title}} di Thryftverse seharga {{price}}. {{link}}",
+      "sellSimilar": "Jual barang serupa",
+      "endListing": "Akhiri listing",
+      "relist": {
+        "action": "Pasang ulang",
+        "subtitle": "Jual kembali sebagai listing baru",
+        "success": "Listing dipasang ulang",
+        "notEligible": "Listing ini tidak dapat dipasang ulang",
+        "failed": "Listing tidak dapat dipasang ulang"
+      }
+    },
+    "publish": {
+      "yourListing": "Listing Anda",
+      "pricePending": "Harga belum ditetapkan",
+      "outcome": {
+        "live": "Item Anda sudah tayang di Thryftverse dan terlihat oleh pembeli.",
+        "underReview": "Masih menunggu peninjauan. Pembeli belum bisa melihatnya.",
+        "paused": "Dijeda dan tersembunyi dari pembeli sampai Anda melanjutkannya.",
+        "sold": "Ditandai terjual dan tidak lagi dijual.",
+        "draft": "Tersimpan sebagai draf. Publikasikan agar terlihat.",
+        "scheduled": "Dijadwalkan untuk tayang pada waktu yang Anda tentukan. Pembeli belum bisa melihatnya sebelum itu.",
+        "checking": "Kami sedang mengonfirmasi status listing dengan Thryftverse.",
+        "unrecognised": "Status listing ini belum bisa kami konfirmasi. Status terbarunya akan muncul di sini."
+      },
+      "actions": {
+        "viewListing": "Lihat listing",
+        "manageListing": "Kelola listing",
+        "shareListing": "Bagikan listing",
+        "createAnother": "Pasang item lain",
+        "continueBrowsing": "Lanjut menjelajah"
+      },
+      "share": {
+        "title": "Bagikan listing",
+        "message": "{{title}} di Thryftverse"
+      },
+      "support": "Dapatkan bantuan untuk listing ini"
+    },
     "sellerPolicies": {
       "shipping": "Pengiriman",
       "returns": "Pengembalian"
@@ -854,11 +967,7 @@
       "couldNotOpenLibrary": "Tidak dapat membuka galeri foto Anda",
       "mediaFailedRetry": "Foto gagal dimuat. Coba lagi.",
       "retry": "Coba lagi",
-      "lockedPhotos": "Foto terkunci saat mengedit",
-      "statusDraft": "Draf",
-      "statusActive": "Aktif",
-      "statusPaused": "Jeda",
-      "statusSold": "Terjual"
+      "lockedPhotos": "Foto terkunci saat mengedit"
     },
     "create": {
       "title": "Jual",
@@ -980,6 +1089,9 @@
   "messaging": {
     "compose": {
       "placeholder": "Pesan...",
+      "restrictedNotice": "Hanya admin yang dapat mengirim pesan di grup ini.",
+      "permissionCheckFailed": "Izin pesan grup ini tidak dapat diperiksa.",
+      "permissionRetry": "Coba lagi",
       "send": "Kirim",
       "attach": "Lampirkan",
       "attachPhoto": "Foto",
@@ -1028,7 +1140,12 @@
       "savedInChat": "Tersimpan",
       "tapToRetry": "Ketuk untuk coba lagi",
       "messageDeleted": "Pesan ini telah dihapus",
-      "youDeletedMessage": "Anda telah menghapus pesan ini"
+      "youDeletedMessage": "Anda telah menghapus pesan ini",
+      "contextTitle": "Konteks pesan",
+      "contextLoading": "Memuat konteks pesan…",
+      "contextLoadError": "Pesan ini tidak dapat dimuat. Periksa koneksi Anda lalu coba lagi.",
+      "contextUnavailable": "Pesan ini tidak tersedia dalam percakapan ini.",
+      "contextReferenced": "Pesan yang dirujuk"
     },
     "inbox": {
       "primary": "Utama",
@@ -1131,7 +1248,6 @@
       "noMediaSubtitle": "Foto dan video yang dibagikan dalam percakapan ini akan muncul di sini.",
       "videoThumbnail": "Thumbnail video",
       "deleteSelected": "Hapus media terpilih",
-      "summary": "{{photoCount}} foto{{photoPlural}} · {{videoCount}} video{{videoPlural}}",
       "select": "Pilih",
       "deselect": "Batal pilih",
       "photo": "foto",
@@ -1291,6 +1407,7 @@
     "search": {
       "placeholder": "Cari dalam chat",
       "inConversation": "Cari dalam percakapan",
+      "noMatches": "Tidak ada yang cocok",
       "previousResult": "Hasil sebelumnya",
       "nextResult": "Hasil berikutnya",
       "closeSearch": "Tutup pencarian",
@@ -1318,6 +1435,36 @@
       "systemSender": "Sistem",
       "untitledGroup": "Grup tanpa judul",
       "noMessages": "Belum ada pesan"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "Gagal mengirim draf agen. Ketuk untuk mencoba lagi.",
+      "mediaUploadFailed": "Gagal mengunggah. Ketuk media untuk mencoba lagi.",
+      "documentUploadFailed": "Gagal mengunggah dokumen. Ketuk untuk mencoba lagi.",
+      "voiceUploadFailed": "Gagal mengunggah pesan suara. Ketuk untuk mencoba lagi.",
+      "editExpired": "Pesan ini tidak dapat diubah lagi.",
+      "editFailed": "Gagal mengubah. Periksa koneksi Anda lalu coba lagi.",
+      "saveRemoveFailed": "Tidak dapat menghapus penanda tersimpan. Coba lagi.",
+      "saveAddFailed": "Tidak dapat menyimpan pesan ini. Coba lagi.",
+      "deleteServerConfirmed": "Pesan telah dihapus di server dan tidak dapat dipulihkan.",
+      "deletePartial": "Sebagian pesan mungkin belum terhapus di server.",
+      "deleteEveryoneFailed": "Gagal menghapus. Pesan mungkin masih terlihat oleh orang lain.",
+      "deleteLocalOnly": "Pesan dihapus di perangkat Anda. Pesan mungkin masih terlihat oleh orang lain.",
+      "agentConnectFailed": "Tidak dapat menghubungkan agen. Coba lagi.",
+      "agentRemoved": "Agen dihapus",
+      "agentRemoveFailed": "Tidak dapat menghapus agen. Coba lagi.",
+      "offerMissingReference": "Tidak dapat menerima tawaran ini — referensi tawaran tidak ada.",
+      "offerAcceptedOrderUnavailable": "Tawaran diterima. Pesanan tidak dapat dibuka dari sini.",
+      "offerAcceptFailed": "Tidak dapat menerima tawaran. Coba lagi.",
+      "offerDeclineMissingReference": "Tidak dapat menolak tawaran ini — referensi tawaran tidak ada.",
+      "offerDeclineFailed": "Tidak dapat menolak tawaran. Coba lagi.",
+      "offerCancelMissingReference": "Tidak dapat membatalkan tawaran ini — referensi tawaran tidak ada.",
+      "offerCancelFailed": "Tidak dapat membatalkan tawaran. Coba lagi.",
+      "offerCounterNoListing": "Tidak dapat menawar balik tanpa iklan yang tertaut.",
+      "cannotSend": "Anda tidak dapat mengirim pesan dalam percakapan ini.",
+      "conversationClosed": "Anda tidak lagi dapat mengirim pesan dalam percakapan ini.",
+      "blockedByRecipient": "Anda tidak dapat mengirim pesan kepada pengguna ini.",
+      "listingShareUnconfirmed": "Iklan mungkin belum terbagikan. Periksa koneksi Anda.",
+      "agentConnected": "{{name}} terhubung"
     },
     "messageActions": {
       "dismissReply": "Tutup balasan",
@@ -1548,9 +1695,7 @@
           "secondChance": "Kesempatan kedua"
         },
         "actions": {
-          "payNow": "Bayar sekarang",
           "more": "Lainnya",
-          "notifyMe": "Beri tahu saya",
           "buyNow": "Beli sekarang"
         },
         "live": {
@@ -1933,6 +2078,7 @@
       }
     },
     "bag": {
+      "restStayInBag_other": "{{count}} item lain tetap di keranjangmu — periksa berikutnya.",
       "sellerItems_other": "{{count}} item dari {{seller}}",
       "subtotal_other": "Subtotal ({{count}} item)",
       "addMore_other": "Tambah {{count}} item lagi dengan diskon {{pct}}%"
@@ -1997,7 +2143,9 @@
         "selling": "Penjualan"
       },
       "contextSold": "Terjual",
-      "deadlineBy": "Kirim sebelum {{date}}"
+      "deadlineBy": "Kirim sebelum {{date}}",
+      "deadlineUnavailable": "Batas kirim tidak tersedia",
+      "deadlineSlaRecorded": "Batas kirim terlewat — tercatat pada pesanan ini"
     },
     "hint": {
       "etaDay_other": "{{count}} hari",
@@ -3089,6 +3237,30 @@
       "menu": {
         "orders": "Pesanan",
         "priceAlerts": "Peringatan harga"
+      },
+      "status": {
+        "offering": "Sedang ditawarkan",
+        "tradingPaused": "Perdagangan dijeda",
+        "trading": "Sedang diperdagangkan",
+        "allocated": "Dialokasikan",
+        "closed": "Ditutup",
+        "availableToTrade": "Tersedia untuk diperdagangkan",
+        "fundingEnded": "Pendanaan berakhir"
+      },
+      "labels": {
+        "lastSettled": "Perdagangan terakhir yang selesai",
+        "referenceValuation": "Penilaian acuan",
+        "unpriced": "Belum dinilai",
+        "valuationUnavailable": "Penilaian tidak tersedia",
+        "staleMark": "Harga sudah usang"
+      },
+      "support": {
+        "title": "Dukungan",
+        "contact": "Hubungi dukungan",
+        "availableNow": "Tersedia sekarang",
+        "leaveMessage": "Tinggalkan pesan",
+        "raiseDispute": "Ajukan sengketa",
+        "history": "Riwayat dukungan"
       },
       "positions": {
         "retry": "Coba lagi"

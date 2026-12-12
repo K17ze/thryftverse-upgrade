@@ -5,7 +5,7 @@
  */
 
 import { ApiRequestError, fetchJson } from '../http';
-import { parseCoOwnAssetDetailResponse, parseCoOwnAssetPageResponse, parseCoOwnPolicyResponse } from '../../../../../packages/contracts/coown.js';
+import { parseCoOwnAssetDetailResponse, parseCoOwnAssetPageResponse, parseCoOwnCancelResponse, parseCoOwnPolicyResponse } from '../../../../../packages/contracts/coown.js';
 import type { CoOwnPolicyContract } from '../../../../../packages/contracts/coown.js';
 import {assertCoOwnWindowCoverage,parseCoOwnWindowMetricsPage} from '../../../../../packages/contracts/coownWindow.js';
 import type {CoOwnWindowInterval,CoOwnWindowMetricsPage} from '../../../../../packages/contracts/coownWindow.js';
@@ -767,10 +767,7 @@ export async function cancelCoOwnOrder(input: {
   orderId: string;
   userId: string;
 }): Promise<{ filledUnits: number }> {
-  const payload = await fetchJson<{
-    ok: true;
-    order: { id: number; status: 'cancelled'; filledUnits: number; remainingUnits: number };
-  }>(
+  const payload = await fetchJson<unknown>(
     `/co-own/assets/${encodeURIComponent(input.assetId)}/orders/${encodeURIComponent(input.orderId)}/cancel`,
     {
       method: 'POST',
@@ -778,7 +775,11 @@ export async function cancelCoOwnOrder(input: {
       body: JSON.stringify({ userId: input.userId }),
     },
   );
-  return { filledUnits: payload.order.filledUnits };
+  try {
+    return { filledUnits: parseCoOwnCancelResponse(payload, Number(input.orderId)).order.filledUnits };
+  } catch {
+    throw new ApiRequestError('Cancellation could not be confirmed.', undefined, { code: 'WRITE_RESULT_UNKNOWN' });
+  }
 }
 
 // ── Buyout offers ────────────────────────────────────────────────────────────

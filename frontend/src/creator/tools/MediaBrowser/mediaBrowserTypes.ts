@@ -69,6 +69,10 @@ export type TabLayoutMap = Partial<Record<MediaTab, { x: number; width: number }
 
 // ── Grid geometry ───────────────────────────────────────────────────
 
+/** Media-browser thumbnails are utility tiles for a picking task, so their density
+ *  is fixed by this tool rather than following the product-feed ladder. Tile width
+ *  is not: that comes from the published FeedLayout.tileWidth, used identically by
+ *  the grid and its skeleton so the two cannot measure different tiles while loading. */
 export const GRID_COLUMNS = 3;
 
 /**

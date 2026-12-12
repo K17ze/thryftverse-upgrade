@@ -4,6 +4,7 @@ import {
   isBlankMoneyInput,
   validateAuctionDraft,
   buildAuctionPayloadAmounts,
+  resolveAuctionBidStepPreview,
   auctionDraftFingerprint,
   type AuctionDraftFields } from './auctionDraft';
 
@@ -14,7 +15,7 @@ const baseFields: AuctionDraftFields = {
   buyNowInput: '',
   minIncrementInput: '' };
 
-const opts = { maxIncrementDisplay: 1000, suggestedIncrementDisplay: 5, toGbp: (n: number) => n * 0.8 };
+const opts = { maxIncrementDisplay: 1000, toGbp: (n: number) => n * 0.8 };
 
 describe('parseMoneyInput', () => {
   it.each([
@@ -123,11 +124,14 @@ describe('buildAuctionPayloadAmounts', () => {
     expect(buildAuctionPayloadAmounts({ ...baseFields, startingBidInput: '0' }, opts)).toBeNull();
   });
 
-  it('converts display amounts to GBP and supplies the suggested step when blank', () => {
+  it('chooses the default bid step from the price the lot carries, in GBP', () => {
     const amounts = buildAuctionPayloadAmounts(baseFields, opts);
+    // A display bid of 100 converts to a GBP opening of 80, and the tier is chosen at 80 — the figure
+    // the lot is actually stored and bid at. Picking the band from 100 instead, as this module used to,
+    // sent a £4 step for an auction whose route enforces £5.
     expect(amounts).toEqual({
       startingBidGbp: 80,
-      minIncrementGbp: 4,
+      minIncrementGbp: 5,
       reservePriceGbp: undefined,
       buyNowPriceGbp: undefined });
   });
@@ -146,6 +150,44 @@ describe('buildAuctionPayloadAmounts', () => {
       { ...baseFields, minIncrementInput: '3.333' },
       { ...opts, toGbp: (n) => n });
     expect(amounts?.minIncrementGbp).toBe(3.33);
+  });
+});
+
+describe('resolveAuctionBidStepPreview', () => {
+  it('is silent when there is no opening price to resolve a step for', () => {
+    expect(resolveAuctionBidStepPreview({ ...baseFields, startingBidInput: '' }, opts)).toBeNull();
+    expect(resolveAuctionBidStepPreview({ ...baseFields, startingBidInput: 'abc' }, opts)).toBeNull();
+    expect(resolveAuctionBidStepPreview({ ...baseFields, startingBidInput: '0' }, opts)).toBeNull();
+  });
+
+  it('shows exactly the step the launched lot carries when the seller left the field alone', () => {
+    const preview = resolveAuctionBidStepPreview(baseFields, opts)!;
+    const amounts = buildAuctionPayloadAmounts(baseFields, opts)!;
+    expect(preview.sellerStepGbp).toBeNull();
+    expect(preview.stepRaisedAboveSeller).toBe(false);
+    expect(preview.enforcedStepGbp).toBe(amounts.minIncrementGbp);
+  });
+
+  it('raises a seller step that is too small for the price, and says so, without overwriting their figure', () => {
+    const fields = { ...baseFields, minIncrementInput: '1' };
+    const preview = resolveAuctionBidStepPreview(fields, opts)!;
+    const amounts = buildAuctionPayloadAmounts(fields, opts)!;
+
+    // Display 100 → £80 opening → the tier is £5. The seller asked for display 1 (£0.80), so the
+    // surface must show £5 — and the payload still records the seller's own floor, which the bid route
+    // treats as a floor rather than replacing their choice with one they never picked.
+    expect(preview.sellerStepGbp).toBe(0.8);
+    expect(preview.enforcedStepGbp).toBe(5);
+    expect(preview.stepRaisedAboveSeller).toBe(true);
+    expect(amounts.minIncrementGbp).toBe(0.8);
+  });
+
+  it('leaves a seller step above the tier alone — their choice is honoured', () => {
+    const fields = { ...baseFields, minIncrementInput: '40' };
+    const preview = resolveAuctionBidStepPreview(fields, opts)!;
+    expect(preview.sellerStepGbp).toBe(32);
+    expect(preview.enforcedStepGbp).toBe(32);
+    expect(preview.stepRaisedAboveSeller).toBe(false);
   });
 });
 

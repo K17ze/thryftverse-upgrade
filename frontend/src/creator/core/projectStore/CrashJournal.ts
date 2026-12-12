@@ -43,11 +43,13 @@ export class RecoveryJournalChangedError extends Error {
 
 export class CrashJournal {
   private journalPath: string;
+  private assertCurrent: () => void;
 
-  constructor(baseDir: string) {
+  constructor(baseDir: string, assertCurrent: () => void = () => {}) {
     // Ensure a trailing slash so the journal file resolves as a sibling.
     const dir = baseDir.endsWith('/') ? baseDir : `${baseDir}/`;
     this.journalPath = `${dir}crash_journal.json`;
+    this.assertCurrent = assertCurrent;
   }
 
   /**
@@ -56,6 +58,7 @@ export class CrashJournal {
    * this entry will be visible on next startup via `hasPending()`.
    */
   async begin(entry: JournalEntry): Promise<void> {
+    this.assertCurrent();
     this.ensureBaseDir();
     // Temp + rename, mirroring ProjectStore: a crash mid-write leaves a
     // torn temp file that `read()` ignores, never a torn journal.
@@ -74,6 +77,7 @@ export class CrashJournal {
       throw new Error('[CrashJournal] journal temp write failed verification');
     }
     tmpFile.moveSync(new File(this.journalPath), { overwrite: true });
+    this.assertCurrent();
   }
 
   /**
@@ -89,15 +93,23 @@ export class CrashJournal {
    * last `begin()` that was not followed by `commit()`.
    */
   async read(): Promise<JournalEntry | null> {
+    this.assertCurrent();
     const file = new File(this.journalPath);
     if (!file.exists) return null;
+    let raw: string;
     try {
-      const raw = await file.text();
+      raw = await file.text();
+    } catch {
+      // Malformed journal — treat as no pending entry.
+      return null;
+    }
+    // Keep scope-fence failures outside the malformed-file catch above.
+    this.assertCurrent();
+    try {
       const trimmed = raw.trim();
       if (trimmed.length === 0) return null;
       return JSON.parse(trimmed) as JournalEntry;
     } catch {
-      // Malformed journal — treat as no pending entry.
       return null;
     }
   }
@@ -108,6 +120,7 @@ export class CrashJournal {
    * complete and will not trigger recovery on next startup.
    */
   async commit(): Promise<void> {
+    this.assertCurrent();
     const file = new File(this.journalPath);
     if (!file.exists) return;
     file.write('');
@@ -116,6 +129,7 @@ export class CrashJournal {
   /** Clear only the snapshot the caller inspected; a newer write belongs to
    * another operation and must survive an old recovery action. */
   async commitIfCurrent(expected: JournalEntry): Promise<boolean> {
+    this.assertCurrent();
     const file = new File(this.journalPath);
     if (!this.matchesCurrent(file, expected)) return false;
     file.write('');
@@ -125,6 +139,7 @@ export class CrashJournal {
   /** Check synchronously so callers can apply a verified snapshot without
    * yielding to another journal write between the check and the update. */
   isCurrent(expected: JournalEntry): boolean {
+    this.assertCurrent();
     return this.matchesCurrent(new File(this.journalPath), expected);
   }
 
@@ -174,6 +189,7 @@ export class CrashJournal {
    * returned either way, so callers can treat this as a gated `read()`.
    */
   async readRecoverable(now = Date.now()): Promise<JournalEntry | null> {
+    this.assertCurrent();
     const entry = await this.read();
     if (!entry) return null;
     if (entry.hasUserEdit === false) {
@@ -202,6 +218,7 @@ export class CrashJournal {
    * lives in the model rather than in memory.
    */
   async recordRecoveryAttempt(entry: JournalEntry): Promise<JournalEntry> {
+    this.assertCurrent();
     const file = new File(this.journalPath);
     if (!this.matchesCurrent(file, entry)) {
       throw new RecoveryJournalChangedError();

@@ -243,6 +243,13 @@ interface ApiMoodboard {
 
 interface ApiMoodboardListResponse {
   items: ApiMoodboard[];
+  hasMore?: boolean;
+  nextOffset?: number | null;
+}
+
+export interface MoodboardPage {
+  items: Moodboard[];
+  nextOffset: number | null;
 }
 
 interface ApiMoodboardItemResponse {
@@ -335,6 +342,25 @@ export async function fetchMoodboards(): Promise<Moodboard[]> {
   } catch (error) {
     throw error;
   }
+}
+
+/** Fetch one window of the signed-in user's boards, preserving the server's offset cursor. */
+export async function fetchMyMoodboardsPage(limit = 24, offset = 0): Promise<MoodboardPage> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (offset > 0) params.set('offset', String(offset));
+  const data = await fetchJson<ApiMoodboardListResponse>(`/me/moodboards?${params.toString()}`);
+  const hasMetadata = typeof data.hasMore === 'boolean' || Object.prototype.hasOwnProperty.call(data, 'nextOffset');
+  let nextOffset: number | null;
+  if (hasMetadata) {
+    if (data.hasMore === false) nextOffset = null;
+    else if (typeof data.nextOffset === 'number' && data.nextOffset > offset) nextOffset = data.nextOffset;
+    else if (data.hasMore === true) throw new Error('Moodboard page returned a missing or non-advancing nextOffset');
+    else nextOffset = null;
+  } else {
+    // Legacy servers without metadata: a full page may have a successor.
+    nextOffset = data.items.length === limit ? offset + data.items.length : null;
+  }
+  return { items: data.items.map(mapApiMoodboard), nextOffset };
 }
 
 /**

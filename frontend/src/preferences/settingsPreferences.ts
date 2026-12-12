@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Ionicons } from '@expo/vector-icons';
 
 export const SETTINGS_PREF_STORAGE_KEY = 'thryftverse:settings-pref:v1';
 export const PUSH_NOTIF_PREF_STORAGE_KEY = 'thryftverse:push-notif-pref:v1';
@@ -187,20 +186,22 @@ export interface PushNotificationDefinition {
   key: string;
   label: string;
   subtitle: string;
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  // House-drawn nouns and Ionicons names both resolve through AppIcon; the
+  // union stays open so a row can name either family.
+  icon?: string;
   iconColor?: string;
   group?: 'orders' | 'social' | 'news';
 }
 
 export const PUSH_NOTIFICATION_DEFINITIONS: PushNotificationDefinition[] = [
-  { key: 'orderUpdates', label: 'Order updates', subtitle: 'Shipping and delivery status changes', icon: 'car-outline', group: 'orders' },
-  { key: 'auctionAlerts', label: 'Auction alerts', subtitle: 'Outbid, auction ending, and auction won alerts', icon: 'trophy-outline', group: 'orders' },
-  { key: 'offers', label: 'Offers received', subtitle: 'When buyers make an offer on your item', icon: 'cash-outline', group: 'orders' },
-  { key: 'priceDrops', label: 'Price drops', subtitle: 'For items on your wishlist', icon: 'cash-outline', group: 'orders' },
-  { key: 'messages', label: 'New messages', subtitle: 'When someone sends you a message', icon: 'chatbubble-outline', group: 'social' },
-  { key: 'followers', label: 'New followers', subtitle: 'When someone starts following you', icon: 'person-add-outline', group: 'social' },
-  { key: 'wishlist', label: 'Wishlist activity', subtitle: 'When someone likes your item', icon: 'heart-outline', group: 'social' },
-  { key: 'news', label: 'Thryftverse news', subtitle: 'Promotions, features and announcements', icon: 'megaphone-outline', group: 'news' },
+  { key: 'orderUpdates', label: 'Order updates', subtitle: 'Shipping and delivery status changes', icon: 'dispatch', group: 'orders' },
+  { key: 'auctionAlerts', label: 'Auction alerts', subtitle: 'Outbid, auction ending, and auction won alerts', icon: 'auction', group: 'orders' },
+  { key: 'offers', label: 'Offers received', subtitle: 'When buyers make an offer on your item', icon: 'offer', group: 'orders' },
+  { key: 'priceDrops', label: 'Price drops', subtitle: 'For items on your wishlist', icon: 'trending', group: 'orders' },
+  { key: 'messages', label: 'New messages', subtitle: 'When someone sends you a message', icon: 'message', group: 'social' },
+  { key: 'followers', label: 'New followers', subtitle: 'When someone starts following you', icon: 'follower', group: 'social' },
+  { key: 'wishlist', label: 'Wishlist activity', subtitle: 'When someone likes your item', icon: 'heart', group: 'social' },
+  { key: 'news', label: 'Thryftverse news', subtitle: 'Promotions, features and announcements', icon: 'megaphone', group: 'news' },
 ];
 
 export const PUSH_NOTIFICATION_GROUPS: { key: 'orders' | 'social' | 'news'; label: string }[] = [

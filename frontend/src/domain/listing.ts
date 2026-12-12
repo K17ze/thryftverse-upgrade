@@ -1,5 +1,6 @@
 import type { ListingCondition } from '../contracts/taxonomy';
 import type { ListingMediaRecord } from '../contracts/listingMedia';
+import type { ListingHoldSource } from '../../../packages/domain/listingHold';
 
 export interface ListingSeller {
   id: string;
@@ -52,7 +53,40 @@ export interface Listing {
    */
   promotionId?: string | null;
   isSold?: boolean;
-  status?: 'draft' | 'active' | 'paused' | 'reserved' | 'sold' | 'deleted' | 'removed' | 'risk_pending' | 'unknown';
+  /**
+   * The same lifecycle vocabulary as every other listing surface — the states the `listings.status`
+   * constraint admits plus the two spellings payloads have used and the client's 'unknown' sentinel.
+   * Meaning (which state is public, terminal, held, or queued) belongs to
+   * packages/domain/listingStatus.js; this is only the shape of what a payload may claim. 'scheduled'
+   * was missing here while the Sell flow could produce it, so a queued listing had no representation
+   * at all on the surfaces that read this type.
+   */
+  status?:
+    | 'draft'
+    | 'active'
+    | 'paused'
+    | 'reserved'
+    | 'sold'
+    | 'deleted'
+    | 'removed'
+    | 'scheduled'
+    | 'risk_pending'
+    | 'unknown';
+  /**
+   * Why this listing is unavailable, when it is unavailable for a reason the app can name.
+   * `status` answers what a listing is and cannot answer why: an item another buyer has taken into
+   * checkout, an item its seller has unpublished, an item a live auction is running on and an item
+   * held by a co-own asset are all the same `status = 'paused'` row. `listings.pause_source`
+   * (migration 305) is what separates them, and the server now reads it through
+   * packages/domain/listingHold.js rather than leaving each surface to guess.
+   *
+   * Null means the row does not claim a hold — which includes a listing that is not paused at all.
+   * A surface may render "Reserved" only for `checkout_reservation`, because that is the only hold
+   * the database states an end for (305 restores the listing when no active reservation remains).
+   * This field is why `status === 'reserved'` is no longer a thing a surface can branch on: no
+   * migration admits 'reserved' to `listings.status`, so the claim was always unreadable.
+   */
+  holdSource?: ListingHoldSource | null;
   sellerId: string;
   seller?: ListingSeller | null;
   category: string;

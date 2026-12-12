@@ -18,32 +18,42 @@ vi.mock('expo-media-library/legacy', () => ({
 // Seeding localizes imported URIs before mutating the document — an
 // async hop — so mount flushes microtasks before assertions run.
 async function mount(initialType: 'look' | 'poster', initialMedia: CreatorInitialMedia[]) {
+  const entryDocument = createEmptyDocument(initialType);
   let doc!: CreatorDocument;
   const resetHistory = vi.fn();
   const setIsDirty = vi.fn();
+  let updateDocument!: React.Dispatch<React.SetStateAction<CreatorDocument>>;
+  const commitDocument = vi.fn((next: CreatorDocument) => { updateDocument(next); });
+  let state!: ReturnType<typeof useEntryMediaSeeding>;
   function Harness() {
-    const [document, setDocumentState] = React.useState(() => createEmptyDocument(initialType));
+    const [document, setDocumentState] = React.useState(() => entryDocument);
+    updateDocument = setDocumentState;
     doc = document;
-    useEntryMediaSeeding({ initialType, initialMedia, setDocumentState, resetHistory, setIsDirty });
+    state = useEntryMediaSeeding({ initialType, initialMedia, entryDocument, currentDocument: document, setDocumentState, resetHistory, setIsDirty, commitDocument, getDocumentRevision: () => 0 });
     return null;
   }
   let tree!: TestRenderer.ReactTestRenderer;
   await act(async () => { tree = TestRenderer.create(<Harness />); });
   return {
     doc: () => doc,
+    state: () => state,
+    commitDocument,
     resetHistory,
     setIsDirty,
     unmount: () => act(() => { tree.unmount(); }),
   };
 }
 
+// App-owned = under the mocked document directory (file:///app/). Gallery
+// fixtures simulate already-localized assets so the geometry tests stay
+// hermetic — no copy I/O in the fit assertions.
 const galleryAsset = (id: string, width: number, height: number): CreatorInitialMedia =>
-  ({ id, uri: `file:///${id}.jpg`, kind: 'image', width, height, fitNatural: true });
+  ({ id, uri: `file:///app/documents/${id}.jpg`, kind: 'image', width, height, fitNatural: true });
 
 // A camera capture also carries width/height — but NOT fitNatural, so it
 // keeps authored full-bleed framing.
 const captureAsset = (id: string, width = 3024, height = 4032): CreatorInitialMedia =>
-  ({ id, uri: `file:///${id}.jpg`, kind: 'image', width, height });
+  ({ id, uri: `file:///app/documents/${id}.jpg`, kind: 'image', width, height });
 
 const mediaLayerOf = (page: { layers: CreatorLayer[] }) => {
   const layer = page.layers[0];
@@ -80,7 +90,7 @@ describe('useEntryMediaSeeding — poster natural-aspect fit', () => {
   });
 
   it('keeps dim-less assets full-bleed', async () => {
-    const seeded = await mount('poster', [{ id: 'a', uri: 'file:///a.jpg', kind: 'image', fitNatural: true }]);
+    const seeded = await mount('poster', [{ id: 'a', uri: 'file:///app/documents/a.jpg', kind: 'image', fitNatural: true }]);
     expect(mediaLayerOf(seeded.doc().pages[0])).toMatchObject({ width: 1, height: 1 });
     seeded.unmount();
   });
@@ -119,25 +129,51 @@ describe('useEntryMediaSeeding — import localization', () => {
     seeded.unmount();
   });
 
-  it('falls back to the original URI when the copy fails', async () => {
+  it('keeps the original URI accessible and offers retry when the copy fails', async () => {
     copyAsync.mockRejectedValueOnce(new Error('grant expired'));
     const seeded = await mount('poster', [{
       id: 'picked', uri: 'content://media/picker/photos/43', kind: 'image',
       width: 1600, height: 900, fitNatural: true }]);
     expect(mediaLayerOf(seeded.doc().pages[0]).payload.mediaUri)
       .toBe('content://media/picker/photos/43');
+    expect(seeded.state().failedMediaCount).toBe(1);
+
+    await act(async () => { await seeded.state().retryLocalization(); });
+    expect(seeded.state().failedMediaCount).toBe(0);
+    expect(mediaLayerOf(seeded.doc().pages[0]).payload.mediaUri)
+      .toContain('file:///app/creator_entry/');
+    expect(mediaLayerOf(seeded.doc().pages[0]).payload.mediaUri).toMatch(/\.jpg$/);
+    expect(seeded.commitDocument).toHaveBeenCalledWith(expect.any(Object), 'Restore imported media access');
     seeded.unmount();
   });
 
-  it('leaves file:// and remote URIs untouched — no copy call', async () => {
+  it('leaves app-owned file:// and remote URIs untouched — no copy call', async () => {
     copyAsync.mockClear();
     const seeded = await mount('poster', [
       captureAsset('cam'),
       { id: 'r', uri: 'https://cdn.example.com/x.jpg', kind: 'image' },
     ]);
     expect(copyAsync).not.toHaveBeenCalled();
-    expect(mediaLayerOf(seeded.doc().pages[0]).payload.mediaUri).toBe('file:///cam.jpg');
+    expect(mediaLayerOf(seeded.doc().pages[0]).payload.mediaUri).toBe('file:///app/documents/cam.jpg');
     expect(mediaLayerOf(seeded.doc().pages[1]).payload.mediaUri).toBe('https://cdn.example.com/x.jpg');
+    seeded.unmount();
+  });
+
+  it('promotes a purgeable-cache camera capture into app-owned storage before seeding', async () => {
+    // The data-loss regression this guards: VisionCamera writes captures to
+    // the cache directory. Trusting the file:// scheme let an OS-purgeable
+    // path into the persisted document — a cache eviction between seeding
+    // and the first autosave reopened the draft to blank layers.
+    copyAsync.mockClear();
+    const seeded = await mount('poster', [{
+      id: 'cam', kind: 'image', width: 3024, height: 4032,
+      uri: 'file:///data/user/0/com.thryftverse/cache/VisionCamera/capture.jpg',
+    }]);
+    expect(copyAsync).toHaveBeenCalledWith(expect.objectContaining({
+      from: 'file:///data/user/0/com.thryftverse/cache/VisionCamera/capture.jpg',
+    }));
+    expect(mediaLayerOf(seeded.doc().pages[0]).payload.mediaUri)
+      .toMatch(/^file:\/\/\/app\/creator_entry\/.+\.jpg$/);
     seeded.unmount();
   });
 });

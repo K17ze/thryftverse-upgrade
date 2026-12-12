@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError, fetchJson } from '../../../../lib/apiClient';
 import { waitForPublishableMedia } from '../../../../services/mediaUpload';
+import { setAccountScope } from '../../../../lib/accountScope';
 import { MultipartUploader, UploadContractError } from '../MultipartUploader';
 import { UploadJobStore } from '../UploadJobStore';
 import { UploadManager } from '../UploadManager';
@@ -86,12 +87,84 @@ beforeEach(() => {
 
 afterEach(() => {
   managers.splice(0).forEach((manager) => manager.dispose());
+  setAccountScope(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
 describe('upload crash recovery', () => {
+  it('preserves persisted checkpoints when a queue mutation cannot read storage', async () => {
+    const original = JSON.stringify([job('existing')]);
+    storage.set(key, original);
+    const store = new UploadJobStore(key);
+    vi.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(store.addJob(job('new'))).rejects.toThrow('storage unavailable');
+    expect(storage.get(key)).toBe(original);
+    await store.addJob(job('new'));
+    expect((await store.loadJobs()).map((entry) => entry.id)).toEqual(['existing', 'new']);
+  });
+
+  it('does not accept a new upload when its recovery row cannot be persisted', async () => {
+    const store = seed([]);
+    vi.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(store.addJob(job('not-durable')))
+      .rejects.toThrow('Upload job could not be saved for recovery.');
+    expect(await store.loadJobs()).toEqual([]);
+
+    await store.addJob(job('durable'));
+    expect((await store.loadJobs()).map((entry) => entry.id)).toEqual(['durable']);
+  });
+
+  it('keeps invalid queue data intact when a mutation cannot decode it', async () => {
+    storage.set(key, '{invalid');
+    const store = new UploadJobStore(key);
+
+    await expect(store.addJob(job('new'))).rejects.toThrow();
+    expect(storage.get(key)).toBe('{invalid');
+  });
+
+  it('retries recovery after an unavailable storage read', async () => {
+    const store = seed([job('existing', 'paused')]);
+    const manager = createManager(store);
+    vi.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(manager.reconcileOnStartup()).rejects.toThrow('storage unavailable');
+    expect((await manager.reconcileOnStartup()).resumedCount).toBe(0);
+    expect((await manager.getJobs('project-1')).map((entry) => entry.id)).toEqual(['existing']);
+  });
+
+  it('keeps ownerless legacy rows untouched and isolates durable rows by verified owner', async () => {
+    const legacy = [job('legacy')];
+    storage.set('creator_upload_jobs_v2', JSON.stringify(legacy));
+    setAccountScope(null);
+    const anonymous = new UploadJobStore();
+    expect(await anonymous.loadJobs()).toEqual([]);
+    await anonymous.removeJob('legacy');
+    expect(storage.get('creator_upload_jobs_v2')).toBe(JSON.stringify(legacy));
+
+    setAccountScope('owner-a');
+    const ownerA = new UploadJobStore();
+    await ownerA.addJob(job('a'));
+    setAccountScope('owner-b');
+    const ownerB = new UploadJobStore();
+    expect(await ownerB.loadJobs()).toEqual([]);
+    await ownerB.addJob(job('b'));
+    expect(JSON.parse(storage.get('creator_upload_jobs_v2:owner-a') ?? '[]').map((row: UploadJob) => row.id)).toEqual(['a']);
+    expect(JSON.parse(storage.get('creator_upload_jobs_v2:owner-b') ?? '[]').map((row: UploadJob) => row.id)).toEqual(['b']);
+  });
+
+  it('does not let an older generation write into the same owner store', async () => {
+    setAccountScope('same-owner');
+    const staleStore = new UploadJobStore();
+    setAccountScope(null);
+    setAccountScope('same-owner');
+    await staleStore.addJob(job('stale'));
+    expect(storage.has('creator_upload_jobs_v2:same-owner')).toBe(false);
+  });
+
   it('rehydrates confirming and stalled jobs without losing checkpoints', async () => {
     const confirming = { ...job('confirming', 'confirming'), session: session(), progress: 1 };
     const uploadedObject = {
@@ -374,6 +447,17 @@ describe('waitForProjectCompletion', () => {
     const jobs = await pending;
     expect(jobs[0].status).toBe('queued');
   });
+
+  it('rejects a publish wait promptly on disposal and hides cached private jobs', async () => {
+    const manager = createManager(seed([job('queued-job', 'queued')]));
+    manager.setOnline(false);
+    expect(await manager.getJobs('project-1')).toHaveLength(1);
+    const pending = manager.waitForProjectCompletion('project-1', 50);
+    await vi.advanceTimersByTimeAsync(0);
+    manager.dispose();
+    await expect(pending).rejects.toThrow('Upload account changed');
+    expect(await manager.getJobs('project-1')).toEqual([]);
+  });
 });
 
 describe('dead multipart session', () => {
@@ -514,6 +598,24 @@ describe('single-PUT intent checkpoint', () => {
 });
 
 describe('enqueue dedup + retention', () => {
+  it('does not retain a phantom queued job when persistence cannot read the queue', async () => {
+    const { getInfoAsync } = await import('expo-file-system/legacy');
+    vi.mocked(getInfoAsync).mockResolvedValue({ exists: true, size: 1024 } as never);
+    const store = seed([]);
+    const manager = createManager(store);
+    manager.setOnline(false);
+    const params = {
+      projectId: 'project-1', assetId: 'asset-1',
+      localPath: 'file:///video.mp4', fileName: 'video.mp4', folder: 'looks',
+    };
+    vi.spyOn(store, 'addJob').mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(manager.queueUpload(params)).rejects.toThrow('storage unavailable');
+    expect(await manager.getJobs('project-1')).toEqual([]);
+    const id = await manager.queueUpload(params);
+    expect((await manager.getJobs('project-1')).map((entry) => entry.id)).toEqual([id]);
+  });
+
   it('concurrent queueUpload calls for the same asset join into one job', async () => {
     const { getInfoAsync } = await import('expo-file-system/legacy');
     vi.mocked(getInfoAsync).mockResolvedValue({ exists: true, size: 15 * 1024 * 1024 } as never);

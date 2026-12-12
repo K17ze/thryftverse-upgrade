@@ -78,6 +78,14 @@ export interface TimelineTrackProps {
    * targets — the snap set is exactly the playhead/neighbour/edge family.
    */
   beatMarkers?: PosterBeatMarkers | null;
+  /**
+   * Music-driven beat instants in absolute timeline ms (GAP-EDT-07
+   * timeline half — see usePosterTimeline.musicBeatTimelineMs). Every
+   * clip's live trim targets gain these detents regardless of source:
+   * the instants are timeline-space, so no same-source rule binds them.
+   * Absent or empty = the snap set is exactly the pre-existing family.
+   */
+  musicBeatTimelineMs?: readonly number[] | null;
 }
 
 export const TimelineTrack = React.memo(function TimelineTrack({
@@ -95,6 +103,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
   edgeScroll,
   scrubMsSV,
   beatMarkers,
+  musicBeatTimelineMs,
 }: TimelineTrackProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
@@ -121,21 +130,31 @@ export const TimelineTrack = React.memo(function TimelineTrack({
     const map = new Map<string, TrimSnapTargets>();
     if (pxPerMs <= 0) return map;
     const hasBeats = Boolean(beatMarkers && beatMarkers.markersMs.length > 0);
+    const hasMusicBeats = Boolean(musicBeatTimelineMs && musicBeatTimelineMs.length > 0);
     clips.forEach((clip, i) => {
       // Same-source rule: a clip may only feel the beat grid of the audio
       // its own source carries — the identical boundary the neighbour
-      // snap already enforces in trimSnap.
+      // snap already enforces in trimSnap. Music beats are timeline-space
+      // and bind every clip.
       const clipBeatsMs =
         hasBeats && beatMarkers && beatMarkers.sourceUri === clip.sourceUri
           ? beatMarkers.markersMs
           : undefined;
       map.set(
         clip.id,
-        computeTrimSnapTargetsPx(clip, clips, i, playheadMs, pxPerMs, clipBeatsMs),
+        computeTrimSnapTargetsPx(
+          clip,
+          clips,
+          i,
+          playheadMs,
+          pxPerMs,
+          clipBeatsMs,
+          hasMusicBeats ? (musicBeatTimelineMs ?? undefined) : undefined,
+        ),
       );
     });
     return map;
-  }, [clips, playheadMs, pxPerMs, beatMarkers]);
+  }, [clips, playheadMs, pxPerMs, beatMarkers, musicBeatTimelineMs]);
 
   // Drawn footprint per clip: its full duration minus the leading
   // boundary window the blend consumes (xfade overlap). Segment i then

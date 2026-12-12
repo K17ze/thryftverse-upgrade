@@ -10,13 +10,19 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 export interface InventorySearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
+  /**
+   * Clears the term outright. Distinct from `onChangeText('')`: typing is
+   * debounced because a request per keystroke is not what a seller means, but a
+   * tap on the clear affordance is a deliberate act and takes effect at once.
+   */
+  onClear: () => void;
   colors: ThemeColors;
   styles: InventoryScreenStyles;
 }
 
 /** Inventory search field — eBay `seller_hub_lists_find_items` ("Find
  *  items") grammar: title/brand query with a clear affordance. */
-export function InventorySearchBar({ value, onChangeText, colors, styles }: InventorySearchBarProps) {
+export function InventorySearchBar({ value, onChangeText, onClear, colors, styles }: InventorySearchBarProps) {
   const { t } = useAppTranslation('inventory');
   return (
     <View style={styles.searchWrap}>
@@ -31,7 +37,7 @@ export function InventorySearchBar({ value, onChangeText, colors, styles }: Inve
       />
       {value.length > 0 ? (
         <Pressable
-          onPress={() => onChangeText('')}
+          onPress={onClear}
           accessibilityRole="button"
           accessibilityLabel={t('search.clear')}
           hitSlop={HitSlop.around(IconSize.sm)}

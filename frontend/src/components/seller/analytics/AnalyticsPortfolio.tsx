@@ -1,10 +1,24 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { FlagshipMetricLine } from '../../flagship';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
 import { groupedNumber } from '../../../utils/currency';
+import { namespaceT } from '../../../i18n/i18n';
 
-export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
+
+export function AnalyticsPortfolio({
+  model,
+  onSeeAttentionListings,
+}: {
+  model: SellerAnalyticsModel;
+  /** Scrolls the screen to the needs-attention rail — the insight becomes
+   *  a path to the listings it is about, not a static verdict. Absent
+   *  (e.g. a caller without the scroll owner) the card stays informational. */
+  onSeeAttentionListings?: () => void;
+}) {
   const {
     styles,
     colors,
@@ -23,15 +37,44 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
     repeatBuyerRate,
   } = model;
 
+  const renderBottleneckBody = () => (
+    <>
+      <View style={styles.bottleneckHeaderRow}>
+        <Text style={[styles.bottleneckTitle, { color: colors.textPrimary }]}>
+          {tt('portfolio.bottleneckTitle', { from: funnelBottleneck!.stageFrom, to: funnelBottleneck!.stageTo })}
+        </Text>
+        <Text style={[styles.bottleneckDrop, { color: colors.dangerText }]}>
+          {tt('portfolio.bottleneckDrop', { percent: funnelBottleneck!.dropOffPct })}
+        </Text>
+      </View>
+      <Text style={[styles.bottleneckRec, { color: colors.textSecondary }]}>
+        {funnelBottleneck!.recommendation}
+      </Text>
+      {onSeeAttentionListings ? (
+        <View style={styles.bottleneckActionRow}>
+          <Text style={[styles.bottleneckActionText, { color: colors.brand }]}>
+            {tt('portfolio.seeAttentionListings')}
+          </Text>
+          <AppIcon
+            concept="forward"
+            size={IconSize.xs}
+            color="brand"
+            accessible={false}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+
   return (
     <>
       {/* ── Conversion Funnel — flat metric rows ── */}
       {funnelPipeline && funnelPipeline.stages.some((s) => (s.value ?? 0) > 0) ? (
         <View style={styles.funnelSection}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Conversion journey</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{tt('portfolio.journey')}</Text>
             <Text style={[styles.sectionSubtitleMuted, { color: colors.textMuted }]}>
-              {periodLabel} aggregate
+              {tt('portfolio.aggregate', { period: periodLabel })}
             </Text>
           </View>
 
@@ -48,7 +91,7 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
                   label={stage.label}
                   value={
                     stage.value == null
-                      ? 'Unavailable'
+                      ? tt('portfolio.unavailable')
                       : stepConversion != null
                         ? `${groupedNumber(stage.value, 0)} · ${stepConversion}%`
                         : groupedNumber(stage.value, 0)
@@ -61,25 +104,27 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
 
           {/* ── Funnel Bottleneck Lever ── */}
           {funnelBottleneck ? (
-            <View style={[styles.bottleneckCard, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-              <View style={styles.bottleneckHeaderRow}>
-                <Text style={[styles.bottleneckTitle, { color: colors.textPrimary }]}>
-                  Conversion lever: {funnelBottleneck.stageFrom} → {funnelBottleneck.stageTo}
-                </Text>
-                <Text style={[styles.bottleneckDrop, { color: colors.dangerText }]}>
-                  {funnelBottleneck.dropOffPct}% drop
-                </Text>
+            onSeeAttentionListings ? (
+              <Pressable
+                style={[styles.bottleneckCard, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
+                onPress={onSeeAttentionListings}
+                accessibilityRole="button"
+                accessibilityLabel={tt('portfolio.seeAttentionListings')}
+                accessibilityHint={tt('portfolio.bottleneckTitle', { from: funnelBottleneck.stageFrom, to: funnelBottleneck.stageTo })}
+              >
+                {renderBottleneckBody()}
+              </Pressable>
+            ) : (
+              <View style={[styles.bottleneckCard, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
+                {renderBottleneckBody()}
               </View>
-              <Text style={[styles.bottleneckRec, { color: colors.textSecondary }]}>
-                {funnelBottleneck.recommendation}
-              </Text>
-            </View>
+            )
           ) : null}
 
           {conversionRate != null ? (
             <View style={styles.benchmarkRow}>
               <Text style={[styles.benchmarkLabel, { color: colors.textMuted }]}>
-                Store conversion: <Text style={{ color: colors.textPrimary }}>{conversionRate.toFixed(1)}%</Text>
+                {tt('portfolio.storeConversion')} <Text style={{ color: colors.textPrimary }}>{conversionRate.toFixed(1)}%</Text>
               </Text>
             </View>
           ) : null}
@@ -90,9 +135,9 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
       {categoryMix.length > 0 ? (
         <View style={styles.categorySection}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Inventory category mix</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{tt('portfolio.categoryMix')}</Text>
             <Text style={[styles.sectionSubtitleMuted, { color: colors.textMuted }]}>
-              {listings.length} pieces listed
+              {tt('portfolio.listedCount', { count: listings.length })}
             </Text>
           </View>
 
@@ -117,12 +162,12 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
                 <View style={styles.categoryLeft}>
                   <View style={[styles.categoryDot, { backgroundColor: cat.color }]} />
                   <Text style={[styles.categoryName, { color: colors.textPrimary }]} numberOfLines={1}>
-                    {cat.category}
+                    {cat.label}
                   </Text>
                 </View>
                 <View style={styles.categoryRight}>
                   <Text style={[styles.categoryCount, { color: colors.textMuted }]}>
-                    {cat.count} {cat.count === 1 ? 'piece' : 'pieces'} · {cat.pct}%
+                    {tt('portfolio.listedCount', { count: cat.count })} · {cat.pct}%
                   </Text>
                   <Text style={[styles.categoryValue, { color: colors.textPrimary }]}>
                     {formatFromFiat(cat.totalGbp, 'GBP', { displayMode: 'fiat' })}
@@ -137,14 +182,14 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
       {/* ── Key Performance Metrics (Audit & Ratings) ── */}
       <View style={styles.kpiList}>
         <View style={styles.kpiRow}>
-          <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Active listings</Text>
+          <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{tt('portfolio.activeListings')}</Text>
           <Text style={[styles.kpiValue, { color: colors.textPrimary }]}>
             {activeListings != null ? String(activeListings) : String(listings.length)}
           </Text>
         </View>
         {aovValue != null && aovValue > 0 ? (
           <View style={styles.kpiRow}>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Average order value (AOV)</Text>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{tt('portfolio.aov')}</Text>
             <Text style={[styles.kpiValue, { color: colors.textPrimary }]}>
               {formatFromFiat(aovValue, 'GBP', { displayMode: 'fiat' })}
             </Text>
@@ -152,7 +197,7 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
         ) : null}
         {repeatBuyerRate != null && repeatBuyerRate > 0 ? (
           <View style={styles.kpiRow}>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Repeat buyer orders</Text>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{tt('portfolio.repeatBuyers')}</Text>
             <Text style={[styles.kpiValue, { color: colors.textPrimary }]}>
               {`${repeatBuyerRate}%`}
             </Text>
@@ -160,15 +205,15 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
         ) : null}
         {avgRating != null ? (
           <View style={styles.kpiRow}>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Merchant rating</Text>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{tt('portfolio.merchantRating')}</Text>
             <Text style={[styles.kpiValue, { color: colors.textPrimary }]}>
-              {avgRating.toFixed(1)} ★ {reviewCount > 0 ? `(${reviewCount} reviews)` : ''}
+              {avgRating.toFixed(1)} ★ {reviewCount > 0 ? tt('portfolio.ratingCount', { count: reviewCount }) : ''}
             </Text>
           </View>
         ) : null}
         {analytics?.responseRate != null ? (
           <View style={styles.kpiRow}>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Inquiry response rate</Text>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{tt('portfolio.responseRate')}</Text>
             <Text style={[styles.kpiValue, { color: colors.textPrimary }]}>
               {`${Math.round(analytics.responseRate)}%`}
             </Text>
@@ -176,9 +221,9 @@ export function AnalyticsPortfolio({ model }: { model: SellerAnalyticsModel }) {
         ) : null}
         {analytics?.shipWithinDays != null ? (
           <View style={styles.kpiRow}>
-            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>Dispatch time</Text>
+            <Text style={[styles.kpiLabel, { color: colors.textSecondary }]}>{tt('portfolio.dispatchTime')}</Text>
             <Text style={[styles.kpiValue, { color: colors.textPrimary }]}>
-              {analytics.shipWithinDays <= 1 ? 'Within 24h' : `${analytics.shipWithinDays} days`}
+              {analytics.shipWithinDays <= 1 ? tt('portfolio.shipWithin24h') : tt('portfolio.shipDays', { days: analytics.shipWithinDays })}
             </Text>
           </View>
         ) : null}

@@ -10,6 +10,20 @@ import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
 import type { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { namespaceT } from '../i18n/i18n';
+import {
+  AUCTION_PRICE_LABEL_KEYS,
+  isAuctionBiddingOpen,
+  isAuctionPostAuctionStatus,
+  isAuctionPreBidOpen,
+  resolveAuctionPriceStanding,
+  resolveAuctionUrgencyBand,
+  type AuctionPriceStanding,
+  type AuctionUrgencyBand,
+} from '../../../packages/domain/auctionStatus';
+import {
+  resolveAuctionDeadlineUnavailableCopy,
+  resolveAuctionTimeLeftCopy,
+} from './auctionCopyResolution';
 const VIEWER_STATE_A11Y_KEYS: Record<string, string> = {
   watching: 'auction.presentation.a11y.viewer.watching',
   leading: 'auction.presentation.a11y.viewer.leading',
@@ -213,8 +227,6 @@ export interface AuctionPresentationState {
   forbidden: ForbiddenAction[];
   /** Urgency level for motion/color restraint (audit: "semantic urgency, not more drama") */
   urgency: AuctionUrgencyLevel;
-  /** Whether bid controls should be visible */
-  showBidControls: boolean;
   /** Whether a live indicator dot should pulse */
   showLiveIndicator: boolean;
   /** Accessibility hint summarising the state for screen readers */
@@ -265,7 +277,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: t('auction.presentation.hint.cancelled'),
     };
@@ -283,7 +294,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.settledResult'),
       };
@@ -298,7 +308,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.settledOutcome'),
       };
@@ -312,7 +321,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: t('auction.presentation.hint.settled'),
     };
@@ -341,7 +349,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: paid
           ? t('auction.presentation.msg.paidPendingResult')
@@ -358,7 +365,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.lostSimilar'),
       };
@@ -374,7 +380,6 @@ export function resolveAuctionPresentationState(
           secondaryAction: actionConfig.secondary,
           forbidden: actionConfig.forbidden,
           urgency: 'none',
-          showBidControls: false,
           showLiveIndicator: false,
           accessibilityHint: t('auction.presentation.hint.noBidsReview'),
         };
@@ -390,7 +395,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: paid
           ? t('auction.presentation.msg.paidPendingOutcome')
@@ -408,7 +412,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.endedNoBids'),
       };
@@ -424,7 +427,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: paid
         ? t('auction.presentation.msg.soldPaidPending')
@@ -444,7 +446,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.scheduledViewDetails'),
       };
@@ -462,7 +463,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: auction.viewerPreBid
         ? t('auction.presentation.msg.preBidQueued')
@@ -486,7 +486,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: isSeller
         ? t('auction.presentation.msg.reserveNotMetDetail')
@@ -512,7 +511,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'elevated',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.wonPayBy', { deadline: deadlineText }),
       };
@@ -527,7 +525,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.awaitingBuyerPayment'),
       };
@@ -541,7 +538,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: t('auction.presentation.hint.soldAwaiting'),
     };
@@ -559,7 +555,6 @@ export function resolveAuctionPresentationState(
         secondaryAction: actionConfig.secondary,
         forbidden: actionConfig.forbidden,
         urgency: 'none',
-        showBidControls: false,
         showLiveIndicator: false,
         accessibilityHint: t('auction.presentation.hint.secondChance'),
       };
@@ -573,7 +568,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'none',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: t('auction.presentation.hint.paymentWindowExpired'),
     };
@@ -593,7 +587,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency: 'elevated',
-      showBidControls: false,
       showLiveIndicator: false,
       accessibilityHint: t('auction.presentation.hint.secondChanceAcceptBy', { deadline: deadlineText }),
     };
@@ -612,7 +605,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency,
-      showBidControls: false,
       showLiveIndicator: true,
       accessibilityHint: t('auction.presentation.hint.auctionIsStatePerformance', { state: isFinalMinutes ? t('auction.presentation.hint.stateEndingSoon') : t('auction.presentation.hint.stateLive') }),
     };
@@ -628,7 +620,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency,
-      showBidControls: true,
       showLiveIndicator: true,
       accessibilityHint: t('auction.presentation.hint.leading', { ending: isFinalMinutes ? t('auction.presentation.hint.endingSoon') : '' }),
     };
@@ -644,7 +635,6 @@ export function resolveAuctionPresentationState(
       secondaryAction: actionConfig.secondary,
       forbidden: actionConfig.forbidden,
       urgency,
-      showBidControls: true,
       showLiveIndicator: true,
       accessibilityHint: t('auction.presentation.hint.outbid', { ending: isFinalMinutes ? t('auction.presentation.hint.endingSoon') : '' }),
     };
@@ -660,7 +650,6 @@ export function resolveAuctionPresentationState(
     secondaryAction: actionConfig.secondary,
     forbidden: actionConfig.forbidden,
     urgency,
-    showBidControls: true,
     showLiveIndicator: true,
     accessibilityHint: t('auction.presentation.hint.auctionStateBid', { state: isFinalMinutes ? t('auction.presentation.hint.stateEndingSoon') : t('auction.presentation.hint.stateLive') }),
   };
@@ -1020,30 +1009,32 @@ export function resolveExtensionState(
 
 // ── Payment deadline countdown ──
 
+/** A payment window, read once: its copy, whether it has closed, and how close it is. The caller
+ *  chooses the treatment from `urgency`; it must not read `text` to find out, because `text` is
+ *  translated and a threshold written against English stops firing in every other language. */
+export interface PaymentDeadlineReading {
+  text: string;
+  isExpired: boolean;
+  urgency: AuctionUrgencyBand;
+}
+
 export function resolvePaymentDeadlineCountdown(
   deadline: string,
   nowMs: number,
-): { text: string; isExpired: boolean } {
+): PaymentDeadlineReading {
   const t = namespaceT('commerce');
   const deadlineMs = new Date(deadline).getTime();
   const remainingMs = deadlineMs - nowMs;
-  if (Number.isNaN(deadlineMs)) {
-    return { text: t('auction.presentation.count.deadlineUnavailable'), isExpired: false };
-  }
-  if (remainingMs <= 0) {
-    return { text: t('auction.presentation.count.expired'), isExpired: true };
-  }
-  const totalSeconds = Math.floor(remainingMs / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours > 48) {
-    const days = Math.floor(hours / 24);
-    return { text: t('auction.presentation.count.daysLeft', { days }), isExpired: false };
-  }
-  if (hours > 0) {
-    return { text: t('auction.presentation.count.hoursMinutesLeft', { hours, minutes }), isExpired: false };
-  }
-  return { text: t('auction.presentation.count.minutesLeft', { minutes }), isExpired: false };
+  const urgency = resolveAuctionUrgencyBand(remainingMs);
+  if (!Number.isFinite(deadlineMs)) return { text: resolveAuctionDeadlineUnavailableCopy(), isExpired: false, urgency: 'none' };
+  /* A payment window that has passed is not a lot whose clock ran out. Two different facts, two
+   * different entries — and neither is a "0m left" reading of the other. */
+  if (remainingMs <= 0) return { text: t('auction.presentation.count.expired'), isExpired: true, urgency: 'none' };
+  /* The same band decision the rails make. This used to cut to days only past 48 hours, so a
+   * deadline 30 hours away read "30h 0m left" here while the lot's own card read "1d left". */
+  const remainingCopy = resolveAuctionTimeLeftCopy(remainingMs);
+  if (remainingCopy === null) return { text: resolveAuctionDeadlineUnavailableCopy(), isExpired: false, urgency: 'none' };
+  return { text: remainingCopy, isExpired: false, urgency };
 }
 
 // ── Seller cannot bid ──
@@ -1054,33 +1045,36 @@ export function isSellerBlocked(viewerState: AuctionViewerState): boolean {
 
 // ── Action removal for terminal states ──
 
+/**
+ * Whether the detail screen may still offer a bid.
+ *
+ * This used to be a list of three state names the author knew, which silently left every other
+ * closed state — a lot awaiting payment, one whose reserve failed, one whose payment window expired,
+ * one with a second-chance offer open — offering a bid the server would refuse. It asks the shared
+ * authority instead: a bid is accepted while bidding is open, a pre-bid while the lot has not
+ * opened, and neither for anything else, including a lifecycle that cannot be resolved.
+ */
 export function areBidControlsRemoved(effectiveState: AuctionEffectiveState): boolean {
-  return effectiveState === 'ended' || effectiveState === 'cancelled' || effectiveState === 'settled';
+  return !isAuctionBiddingOpen(effectiveState) && !isAuctionPreBidOpen(effectiveState);
 }
 
-// ── Price label for detail screen ──
+// ── Price standing for the detail screen ──
 
-export type DetailPriceLabel = 'Starting bid' | 'Current bid' | 'Final bid' | 'No bids' | 'Buy Now';
-
-export function resolveDetailPriceLabelKey(
+/**
+ * Which price this lot is showing. The same authority the home rails, the seller's row and the
+ * bid gates read.
+ *
+ * The detail screen and the rails used to decide this separately, from two different lists of
+ * the states that count as over: the detail asked about all seven, the rails about three. A lot
+ * closed for failing its reserve was therefore "Final bid" here and "Current bid" on the card
+ * that led to it. The `DetailPriceLabel` union these two functions shared was spelled in
+ * English and carried a fifth member, "Buy Now", that neither could ever produce.
+ */
+export function resolveDetailPriceStanding(
   auction: AuctionDetailInput,
   effectiveState: AuctionEffectiveState,
-): DetailPriceLabel {
-  if (
-    effectiveState === 'cancelled' ||
-    effectiveState === 'settled' ||
-    effectiveState === 'ended' ||
-    effectiveState === 'reserve_not_met' ||
-    effectiveState === 'awaiting_payment' ||
-    effectiveState === 'payment_expired' ||
-    effectiveState === 'second_chance_offered'
-  ) {
-    return auction.bidCount > 0 ? 'Final bid' : 'No bids';
-  }
-  if (effectiveState === 'upcoming') {
-    return 'Starting bid';
-  }
-  return auction.bidCount > 0 ? 'Current bid' : 'Starting bid';
+): AuctionPriceStanding {
+  return resolveAuctionPriceStanding({ effectiveState, bidCount: auction.bidCount });
 }
 
 export function resolveDetailPriceLabel(
@@ -1088,21 +1082,7 @@ export function resolveDetailPriceLabel(
   effectiveState: AuctionEffectiveState,
 ): string {
   const t = namespaceT('commerce');
-  if (
-    effectiveState === 'cancelled' ||
-    effectiveState === 'settled' ||
-    effectiveState === 'ended' ||
-    effectiveState === 'reserve_not_met' ||
-    effectiveState === 'awaiting_payment' ||
-    effectiveState === 'payment_expired' ||
-    effectiveState === 'second_chance_offered'
-  ) {
-    return auction.bidCount > 0 ? t('auction.presentation.price.final') : t('auction.presentation.price.noBids');
-  }
-  if (effectiveState === 'upcoming') {
-    return t('auction.presentation.price.starting');
-  }
-  return auction.bidCount > 0 ? t('auction.presentation.price.current') : t('auction.presentation.price.starting');
+  return t(`auction.${AUCTION_PRICE_LABEL_KEYS[resolveDetailPriceStanding(auction, effectiveState)]}`);
 }
 
 // ── Detail price amount ──
@@ -1135,13 +1115,14 @@ export function resolveDetailCountdown(
   if (timing.effectiveState === 'upcoming') {
     return { text: t('auction.dock.countdown.startsIn', { text: formatCountdown(timing.msToStart) }), isFinalMinutes: false, stage: 'upcoming' };
   }
-  // live
-  const isFinalMinutes = timing.msToEnd <= 5 * 60 * 1000;
-  if (isFinalMinutes) {
+  // live — which band this close falls in is the shared authority's answer, the same one the rails
+  // read. The stage names here are this function's own vocabulary and stay unchanged; only the
+  // thresholds stop being written out here.
+  const band = resolveAuctionUrgencyBand(timing.msToEnd);
+  if (band === 'finalMinutes') {
     return { text: formatFinalMinutesCountdown(timing.msToEnd), isFinalMinutes: true, stage: 'final' };
   }
-  // moderate: under 1 hour
-  if (timing.msToEnd <= 60 * 60 * 1000) {
+  if (band === 'endingSoon') {
     return { text: formatCountdown(timing.msToEnd), isFinalMinutes: false, stage: 'moderate' };
   }
   return { text: formatCountdown(timing.msToEnd), isFinalMinutes: false, stage: 'plenty' };
@@ -1231,9 +1212,21 @@ export function resolveViewerContextMessage(
     };
   }
 
-  if (viewerState === 'watching' && (effectiveState === 'ended' || effectiveState === 'settled')) {
+  if (viewerState === 'watching' && isAuctionPostAuctionStatus(effectiveState)) {
+    // Which closed state needs a line here is decided by what else on the screen already says it.
+    // The four commercial outcomes the API can hold open are named by the post-end banner in the
+    // countdown slot, so restating them here would be a second label for one fact. A cancellation is
+    // neither: it has no result, no price and no banner, and this branch only knew `ended` and
+    // `settled` — so a viewer who was watching a lot that got cancelled reached the screen and found
+    // nothing on it explaining why.
+    const titleKey = effectiveState === 'cancelled'
+      ? 'auction.presentation.msg.cancelled'
+      : effectiveState === 'ended' || effectiveState === 'settled'
+        ? 'auction.presentation.msg.ended'
+        : null;
+    if (titleKey === null) return null;
     return {
-      title: t('auction.presentation.msg.ended'),
+      title: t(titleKey),
       subtitle: null,
       treatment: 'subdued',
     };
@@ -1409,6 +1402,35 @@ export function formatCountdownSentence(ms: number): string {
   return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
 }
 
+// ── Shared countdown presentation helpers ──
+// Owned here because both countdown surfaces — the live-close bar
+// (components/auction/AuctionCountdownBar) and the detail screen's scheduled
+// start treatment (components/auctiondetail/AuctionDetailStatusBanners) —
+// announce and compose the same sentence. One quantisation rule and one
+// split live here instead of mirrored copies that can drift apart.
+
+/**
+ * Minute-quantised announcement value. The visible clock may tick per second,
+ * but the announced value is quantised to minute boundaries (5-second buckets
+ * inside the last minute), rounding DOWN only — announcing 1m 00s at 11s left
+ * would overstate a binding bid window. DOCUMENTED timer a11y guidance
+ * (role=timer / aria-live=polite).
+ */
+export function announcedCountdownMs(ms: number): number {
+  if (ms <= 0) return 0;
+  if (ms < 60_000) return Math.max(1_000, Math.floor(ms / 5_000) * 5_000);
+  return Math.floor(ms / 60_000) * 60_000;
+}
+
+/** Split a translated "Ends in 12m 08s" / "Starts in 3h 50m" sentence around
+ *  its time token so the digits alone carry visual weight. Falls back to the
+ *  whole string when a locale places the token differently — never drops copy. */
+export function splitSentenceAtTime(sentence: string, time: string): { lead: string; tail: string } {
+  const index = sentence.indexOf(time);
+  if (index < 0) return { lead: sentence, tail: '' };
+  return { lead: sentence.slice(0, index), tail: sentence.slice(index + time.length) };
+}
+
 // ── Canonical media array (spec 02_AUCTION §7) ──
 // Maps the backend mediaItems contract to the CommerceMediaStage shape.
 // Maintains imageUrl as a temporary compatibility fallback.
@@ -1497,16 +1519,6 @@ export function resolveTerminalAmountGbp(auction: {
     : null;
 }
 
-export function resolveTerminalAmountText(
-  auction: { bidCount: number; currentBidGbp: number },
-  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'],
-): string {
-  const t = namespaceT('commerce');
-  const amount = resolveTerminalAmountGbp(auction);
-  return amount != null
-    ? formatFromFiat(amount, DEFAULT_CURRENCY_CODE)
-    : t('auction.presentation.misc.amountUnavailable');
-}
 
 /** Public version of the private hasValidWinner for AuctionDetail shape. */
 export function auctionHasValidWinner(auction: {

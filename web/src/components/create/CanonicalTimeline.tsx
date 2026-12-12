@@ -22,6 +22,7 @@ import {
   resolveTimelineVideoSourcePosition,
 } from "@/lib/creator/compositionPreviewModel";
 import { IconButton } from "@/components/ui/IconButton";
+import { quantizeCreatorTimelineDeltaMs, resolveCreatorCanvasFps, resolveCreatorFrameDurationMs } from "../../../../packages/domain/creatorTimelineTimebase";
 
 type CreatorPage = CreatorDocument["pages"][number];
 type CreatorLayer = CreatorPage["layers"][number];
@@ -136,6 +137,7 @@ export function CanonicalTimeline({
   const dragRef = useRef<TrimDrag | null>(null);
   const playheadRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const canvasFps = resolveCreatorCanvasFps(document.canvas);
 
   const durations = useMemo(() => document.pages.map(durationOf), [document.pages]);
   const starts = useMemo(() => pageStartsFor(document.pages), [document.pages]);
@@ -348,11 +350,16 @@ export function CanonicalTimeline({
   };
 
   const updatePageDuration = (pageId: string, nextDuration: number) => {
-    const durationMs = Math.round(clamp(nextDuration, MIN_FRAME_DURATION_MS, MAX_FRAME_DURATION_MS) / 100) * 100;
     setDocument((doc) => ({
       ...doc,
       pages: reflowPageRanges(doc.pages, doc.pages.map((page) => {
         if (page.id !== pageId) return page;
+        const requestedDuration = clamp(nextDuration, MIN_FRAME_DURATION_MS, MAX_FRAME_DURATION_MS);
+        const durationMs = clamp(
+          quantizeCreatorTimelineDeltaMs(requestedDuration, canvasFps),
+          MIN_FRAME_DURATION_MS,
+          MAX_FRAME_DURATION_MS,
+        );
         const video = page.layers.find((layer) => layer.type === "media" && layer.hidden !== true && layer.payload?.mediaType === "video");
         if (!video) return { ...page, durationMs };
         const payload = video.payload ?? {};
@@ -407,11 +414,21 @@ export function CanonicalTimeline({
   const endFrameTrim = () => { dragRef.current = null; };
 
   const updateLayerRange = (pageId: string, layerId: string, range: Range) => {
+    const startMs = clamp(
+      quantizeCreatorTimelineDeltaMs(range.startMs, canvasFps),
+      0,
+      Math.max(0, totalMs - MIN_LAYER_DURATION_MS),
+    );
+    const endMs = clamp(
+      quantizeCreatorTimelineDeltaMs(range.endMs, canvasFps),
+      startMs + MIN_LAYER_DURATION_MS,
+      totalMs,
+    );
     setDocument((doc) => ({
       ...doc,
       pages: doc.pages.map((page) => page.id !== pageId ? page : {
         ...page,
-        layers: page.layers.map((layer) => layer.id === layerId ? { ...layer, timeRange: range } : layer),
+        layers: page.layers.map((layer) => layer.id === layerId ? { ...layer, timeRange: { startMs, endMs } } : layer),
       }),
     }));
   };
@@ -466,7 +483,7 @@ export function CanonicalTimeline({
             )}
           </div>
           {videoFailed ? <p role="status" className="px-3 py-2 text-meta text-warning-text">This video cannot play in the browser. Scrubbing and saved export remain available.</p> : null}
-          <p className="px-3 py-2 text-meta text-text-muted">This preview shows layer layout and timing. Media effects, keyframed motion, advanced drawing, and transitions need the rendered preview.</p>
+          <p className="px-3 py-2 text-meta text-text-muted">Unpinned layer position, scale, rotation and opacity keyframes follow the playhead. Media effects, pinned motion, advanced drawing and transitions need the rendered preview.</p>
           {musicUri ? (
             <audio
               ref={audioRef}
@@ -577,10 +594,11 @@ export function CanonicalTimeline({
                     aria-valuemin={MIN_FRAME_DURATION_MS}
                     aria-valuemax={MAX_FRAME_DURATION_MS}
                     aria-valuenow={durations[index]}
-                    aria-valuetext={`${(durations[index] / 1000).toFixed(1)} seconds`}
+                    aria-valuetext={`${(durations[index] / 1000).toFixed(3)} seconds`}
                     className="absolute inset-y-1 right-0 z-10 w-5 cursor-ew-resize rounded-r bg-brand/80 touch-none"
                     onKeyDown={(event) => {
-                      const delta = (event.shiftKey ? 500 : 100) * (event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0);
+                      const frameMs = resolveCreatorFrameDurationMs(canvasFps);
+                      const delta = frameMs * (event.shiftKey ? 10 : 1) * (event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0);
                       if (delta) { event.preventDefault(); updatePageDuration(page.id, durations[index] + delta); }
                     }}
                     onPointerDown={(event) => startFrameTrim(event, page, "end", width)}
@@ -628,8 +646,8 @@ export function CanonicalTimeline({
                         onClick={() => seek((starts[pageIndex] ?? 0) + time)}
                       />
                     ))}
-                    {layer.type !== "media" ? <LayerTrimHandle edge="start" layer={layer} page={page} range={range} totalDurationMs={totalMs} timelineXForTime={timelineXForTime} timelineTimeAtX={timelineTimeAtX} onUpdate={updateLayerRange} /> : null}
-                    {layer.type !== "media" ? <LayerTrimHandle edge="end" layer={layer} page={page} range={range} totalDurationMs={totalMs} timelineXForTime={timelineXForTime} timelineTimeAtX={timelineTimeAtX} onUpdate={updateLayerRange} /> : null}
+                    {layer.type !== "media" ? <LayerTrimHandle edge="start" layer={layer} page={page} fps={canvasFps} range={range} totalDurationMs={totalMs} timelineXForTime={timelineXForTime} timelineTimeAtX={timelineTimeAtX} onUpdate={updateLayerRange} /> : null}
+                    {layer.type !== "media" ? <LayerTrimHandle edge="end" layer={layer} page={page} fps={canvasFps} range={range} totalDurationMs={totalMs} timelineXForTime={timelineXForTime} timelineTimeAtX={timelineTimeAtX} onUpdate={updateLayerRange} /> : null}
                   </div>
                 );
               })}
@@ -654,6 +672,7 @@ function LayerTrimHandle({
   edge,
   layer,
   page,
+  fps,
   range,
   totalDurationMs,
   timelineXForTime,
@@ -663,6 +682,7 @@ function LayerTrimHandle({
   edge: "start" | "end";
   layer: CreatorLayer;
   page: CreatorPage;
+  fps?: number;
   range: Range;
   totalDurationMs: number;
   timelineXForTime: (timeMs: number) => number;
@@ -689,7 +709,8 @@ function LayerTrimHandle({
     onUpdate(page.id, layer.id, next);
   };
   const keyboard = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    const delta = (event.shiftKey ? 500 : 100) * (event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0);
+    const frameMs = resolveCreatorFrameDurationMs(fps);
+    const delta = frameMs * (event.shiftKey ? 10 : 1) * (event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0);
     if (!delta) return;
     event.preventDefault();
     const value = clamp(current + delta, 0, totalDurationMs);
@@ -706,7 +727,7 @@ function LayerTrimHandle({
       aria-valuemin={edge === "start" ? 0 : range.startMs + MIN_LAYER_DURATION_MS}
       aria-valuemax={edge === "start" ? range.endMs - MIN_LAYER_DURATION_MS : totalDurationMs}
       aria-valuenow={current}
-      aria-valuetext={`${(current / 1000).toFixed(1)} seconds`}
+      aria-valuetext={`${(current / 1000).toFixed(3)} seconds`}
       className="absolute inset-y-0 z-20 w-3 cursor-ew-resize bg-white/70 touch-none"
       style={{ left: `${offset}px` }}
       onKeyDown={keyboard}

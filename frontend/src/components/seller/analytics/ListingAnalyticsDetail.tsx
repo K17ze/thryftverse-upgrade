@@ -14,6 +14,8 @@ import { t as legacyT, getI18nLocale } from '../../../i18n';
 // when the component renders outside the app bootstrap (tests, sheets).
 import '../../../i18n/i18n';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { useTaxonomy } from '../../../context/TaxonomyContext';
+import { buildCategoryIndex, categoryDisplayName } from '../../../utils/categoryTree';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
 
 
@@ -33,6 +35,14 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
     currentUser,
   } = model;
   const { t } = useAppTranslation('analytics');
+  const { categories: taxonomyCategories } = useTaxonomy();
+  // The listing row stores the taxonomy id it was filed under. The seller picked a name, so that
+  // is what their own analytics shows them; a row the taxonomy no longer carries shows what it
+  // actually says rather than a guess.
+  const categoryLabel = React.useMemo(
+    () => categoryDisplayName(buildCategoryIndex(taxonomyCategories), listingAnalytics?.listing.category),
+    [taxonomyCategories, listingAnalytics?.listing.category],
+  );
 
   const [isAdjusting, setIsAdjusting] = React.useState(false);
   // Repricing a live listing is a real money mutation — it confirms first.
@@ -140,9 +150,9 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                   )}
                 </Text>
 
-                {listingAnalytics?.listing.brand || listingAnalytics?.listing.category ? (
+                {listingAnalytics?.listing.brand || categoryLabel ? (
                   <Text style={[styles.productHeroMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {[listingAnalytics.listing.brand, listingAnalytics.listing.category, listingAnalytics.listing.condition]
+                    {[listingAnalytics?.listing.brand, categoryLabel, listingAnalytics?.listing.condition]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
@@ -324,12 +334,12 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                       {soldWindow
                         ? legacyT('comps.verifiedSalesWindow', {
                             count: comps.sampleSize,
-                            category: listingAnalytics.listing.category ?? 'this category',
+                            category: categoryLabel ?? t('listingDetail.comparables.thisCategory'),
                             window: soldWindow,
                           })
                         : t('listingDetail.comparables.verifiedSales', {
                             count: comps.sampleSize,
-                            category: listingAnalytics.listing.category ?? t('listingDetail.comparables.thisCategory'),
+                            category: categoryLabel ?? t('listingDetail.comparables.thisCategory'),
                           })}
                     </Text>
 

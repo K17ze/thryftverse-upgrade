@@ -288,6 +288,7 @@ interface UnknownOutcomeViewProps {
   detail: string;
   isChecking: boolean;
   onCheck: () => void;
+  onRetryOriginal?: () => void;
   /** Label for the check button (e.g. "Check publication" or "Check schedule"). */
   checkLabel?: string;
 }
@@ -298,6 +299,7 @@ export function UnknownOutcomeView({
   detail,
   isChecking,
   onCheck,
+  onRetryOriginal,
   checkLabel }: UnknownOutcomeViewProps) {
   const { t } = useAppTranslation('creator');
   const checkLabelText = checkLabel ?? t('publish.checkPublication');
@@ -341,6 +343,19 @@ export function UnknownOutcomeView({
         <AppIcon concept="refresh" size="sm" color="textInverse" style={{ marginRight: Space.sm }} decorative />
         <Text style={localStyles.retryBtnText}>{isChecking ? t('publish.checking') : checkLabelText}</Text>
       </AnimatedPressable>
+      {onRetryOriginal && (
+        <AnimatedPressable
+          onPress={onRetryOriginal}
+          disabled={isChecking}
+          style={localStyles.saveDraftLink}
+          accessibilityRole="button"
+          accessibilityLabel={t('publish.retryOriginal')}
+          accessibilityHint={t('publish.retryOriginalHint')}
+          accessibilityState={{ disabled: isChecking }}
+        >
+          <Text style={localStyles.saveDraftLinkText}>{t('publish.retryOriginal')}</Text>
+        </AnimatedPressable>
+      )}
     </Reanimated.View>
   );
 }

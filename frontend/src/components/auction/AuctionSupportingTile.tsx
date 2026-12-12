@@ -13,9 +13,9 @@ interface Props {
   /** Brand name shown above the title for card hierarchy completeness */
   brand?: string | null;
   /** 1ZE primary text e.g. "24.60 1ZE" */
-  izeText: string;
+  primaryText: string;
   /** Local currency e.g. "£123.00" */
-  localText?: string | null;
+  equivalentText?: string | null;
   /** Value state controls prefix */
   valueState?: 'current' | 'starting' | 'final';
   timeText: string;
@@ -30,8 +30,8 @@ function AuctionSupportingTileBase({
   title,
   imageUrl,
   brand,
-  izeText,
-  localText,
+  primaryText,
+  equivalentText,
   valueState = 'current',
   timeText,
   state,
@@ -47,7 +47,7 @@ function AuctionSupportingTileBase({
       activeOpacity={0.95}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${brand ? brand + ', ' : ''}${title}, ${izeText}, ${timeText}`}
+      accessibilityLabel={`${brand ? brand + ', ' : ''}${title}, ${primaryText}, ${timeText}`}
     >
       <View style={styles.imageWrap}>
         <CachedImage
@@ -69,8 +69,8 @@ function AuctionSupportingTileBase({
         {brand && <Text style={styles.brand} numberOfLines={1}>{brand}</Text>}
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         <AuctionValueLockup
-          izeText={izeText}
-          localText={localText}
+          primaryText={primaryText}
+          equivalentText={equivalentText}
           state={valueState}
           scale="supporting"
         />

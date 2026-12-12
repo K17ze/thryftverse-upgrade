@@ -28,8 +28,8 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  Switch,
 } from 'react-native';
+import { AppSwitch } from '../components/primitives/AppSwitch';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../components/common/AppIcon';
@@ -176,16 +176,13 @@ function AlertRow(props: {
             <Text style={[styles.reArmLabel, { color: colors.brand }]}>{t('priceAlerts.reArm')}</Text>
           </Pressable>
         ) : (
-          /* Enable/disable toggle — the platform switch, not hand-rolled chrome. */
-          <Switch
+          /* Enable/disable toggle — the canonical switch primitive (its own
+             spring + haptic); `disabled` carries the busy state. */
+          <AppSwitch
             value={alert.active}
             onValueChange={onToggle}
             disabled={isToggling}
-            trackColor={{ false: colors.border, true: colors.brand }}
-            ios_backgroundColor={colors.border}
-            accessibilityRole="switch"
             accessibilityLabel={alert.active ? t('priceAlerts.pauseA11y') : t('priceAlerts.enableA11y')}
-            accessibilityState={{ checked: alert.active, busy: isToggling }}
           />
         )}
 

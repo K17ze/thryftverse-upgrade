@@ -128,6 +128,10 @@
     }
   },
   "feed": {
+    "moduleCollections": "Colecciones",
+    "curatedCollections": "Colecciones seleccionadas",
+    "moduleFailed": "{{label}} no se pudo cargar.",
+    "moduleFailedA11y": "{{label}} no se pudo cargar.",
     "hide": {
       "undo": "Deshacer"
     },
@@ -1380,6 +1384,36 @@
     "conversationInfo": {
       "profile": "Perfil",
       "media": "Multimedia"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "No se pudo enviar el borrador del agente. Toca para intentarlo de nuevo.",
+      "mediaUploadFailed": "Error al subir. Toca el contenido para intentarlo de nuevo.",
+      "documentUploadFailed": "Error al subir el documento. Toca para intentarlo de nuevo.",
+      "voiceUploadFailed": "Error al subir el mensaje de voz. Tócalo para intentarlo de nuevo.",
+      "editExpired": "Este mensaje ya no se puede editar.",
+      "editFailed": "No se pudo editar. Comprueba tu conexión e inténtalo de nuevo.",
+      "saveRemoveFailed": "No se pudo quitar la marca de guardado. Inténtalo de nuevo.",
+      "saveAddFailed": "No se pudo guardar este mensaje. Inténtalo de nuevo.",
+      "deleteServerConfirmed": "Los mensajes se eliminaron del servidor y no se pueden restaurar.",
+      "deletePartial": "Es posible que algunos mensajes no se hayan eliminado del servidor.",
+      "deleteEveryoneFailed": "Error al eliminar. El mensaje puede seguir visible para otras personas.",
+      "deleteLocalOnly": "Mensaje eliminado de tu dispositivo. Puede seguir visible para otras personas.",
+      "agentConnectFailed": "No se pudo conectar el agente. Inténtalo de nuevo.",
+      "agentRemoved": "Agente eliminado",
+      "agentRemoveFailed": "No se pudo eliminar el agente. Inténtalo de nuevo.",
+      "offerMissingReference": "No se puede aceptar esta oferta: falta la referencia de la oferta.",
+      "offerAcceptedOrderUnavailable": "Oferta aceptada. No se pudo abrir el pedido desde aquí.",
+      "offerAcceptFailed": "No se pudo aceptar la oferta. Inténtalo de nuevo.",
+      "offerDeclineMissingReference": "No se puede rechazar esta oferta: falta la referencia de la oferta.",
+      "offerDeclineFailed": "No se pudo rechazar la oferta. Inténtalo de nuevo.",
+      "offerCancelMissingReference": "No se puede cancelar esta oferta: falta la referencia de la oferta.",
+      "offerCancelFailed": "No se pudo cancelar la oferta. Inténtalo de nuevo.",
+      "offerCounterNoListing": "No se puede hacer una contraoferta sin un anuncio vinculado.",
+      "cannotSend": "No puedes enviar mensajes en esta conversación.",
+      "conversationClosed": "Ya no puedes enviar mensajes en esta conversación.",
+      "blockedByRecipient": "No puedes enviar mensajes a este usuario.",
+      "listingShareUnconfirmed": "Es posible que no se haya enviado el contenido del anuncio. Comprueba tu conexión.",
+      "agentConnected": "{{name}} conectado"
     }
   },
   "offers": {

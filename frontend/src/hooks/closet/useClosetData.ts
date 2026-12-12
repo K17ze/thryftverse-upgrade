@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { getAccountScope, isAccountScopeCurrent } from '../../lib/accountScope';
 import { useBackendData } from '../../context/BackendDataContext';
-import { fetchSavedList } from '../../services/savedListsApi';
+import { fetchSavedList, type SavedListResult } from '../../services/savedListsApi';
 import type { Listing } from '../../domain';
 import {
   sortClosetItems,
@@ -55,6 +55,7 @@ export function useClosetData({
   const currentUserId = useStore((state) => state.currentUser?.id ?? null);
   const isAuthenticated = useStore((state) => state.isAuthenticated);
   const hydrateWishlist = useStore((state) => state.hydrateWishlist);
+  const hydrateSavedLists = useStore((state) => state.hydrateSavedLists);
   const syncWishlistStoreChanges = useStore((state) => state.syncWishlistChanges);
   const dismissWishlistConflicts = useStore((state) => state.dismissWishlistConflicts);
   const savedProductIds = useStore((state) => state.savedProducts);
@@ -89,23 +90,36 @@ export function useClosetData({
   const loadSavedLists = useCallback(async () => {
     const scope = getAccountScope();
     const requestId = ++savedListRequestRef.current;
+    const savedProductRevision = useStore.getState().getSavedProductRevision();
     const isCurrentRequest = () => requestId === savedListRequestRef.current
       && isAccountScopeCurrent(scope)
       && scope.ownerId === (isAuthenticated ? currentUserId : null);
     if (!isCurrentRequest()) return;
     try {
-      const [wishlistRes, savedRes] = await Promise.all([
-        hydrateWishlist(),
-        fetchSavedList('saved', scope),
-      ]);
+      let wishlistRes: SavedListResult;
+      let savedRes: SavedListResult;
+      if (isAuthenticated) {
+        const reconciled = await hydrateSavedLists();
+        if (!reconciled) throw new Error('Saved-list reconciliation was superseded.');
+        wishlistRes = reconciled.wishlist;
+        savedRes = reconciled.saved;
+      } else {
+        [wishlistRes, savedRes] = await Promise.all([
+          hydrateWishlist(),
+          fetchSavedList('saved', scope),
+        ]);
+      }
       if (!isCurrentRequest()) return;
+      if (!isAuthenticated) {
+        useStore.getState().commitSavedProductsFromHydration(savedRes.itemIds, savedProductRevision, scope);
+      }
       setHydratedWishlistItems(wishlistRes.items);
       setHydratedSavedItems(savedRes.items);
       setHydratedOwnerId(scope.ownerId);
       hydratedOwnerRef.current = scope.ownerId;
-      // Wishlist IDs and local intent overlays are committed atomically by
-      // hydrateWishlist. The saved list remains owned by this hook.
-      useStore.setState({ savedProducts: savedRes.itemIds });
+      // Wishlist IDs and local intent overlays are committed by hydrateWishlist.
+      // Authenticated saved-list IDs are reconciled and committed by the shared
+      // store action; guest reads remain local-only and never rewrite account state.
       setSavedListsError(false);
     } catch {
       if (!isCurrentRequest()) return;
@@ -115,7 +129,7 @@ export function useClosetData({
     } finally {
       if (isCurrentRequest()) setSavedListsLoaded(true);
     }
-  }, [currentUserId, hydrateWishlist, isAuthenticated]);
+  }, [currentUserId, hydrateSavedLists, hydrateWishlist, isAuthenticated]);
 
   const syncWishlistChanges = useCallback(async (includeConflicts = false) => {
     if (wishlistSyncInFlight.current || wishlistIntents.length === 0) return;

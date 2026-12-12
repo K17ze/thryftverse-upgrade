@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SkeletonGeometry } from '../../theme/skeletonGeometry';
+import { useAuctionHomeLayout } from '../../hooks/auctionhome/useAuctionHomeLayout';
 
 // Static placeholders by design (same choice as CoOwnSkeletons and
 // ProductDetailSkeleton): geometry-matched `surfaceAlt` blocks, shimmer
@@ -12,20 +13,23 @@ import { SkeletonGeometry } from '../../theme/skeletonGeometry';
 export function AuctionSkeletons() {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const { width } = useWindowDimensions();
-  const contentWidth = width - Space.xl;
-  const featuredWidth = contentWidth * 0.62;
-  const supportingWidth = contentWidth - featuredWidth - Space.sm;
+  /* Reserved from the same owner the live compositions read, not re-derived here.
+   * This file used to compute its own `(window − Space.xl − Space.sm)/2` while
+   * claiming in a comment to mirror `AuctionGridCard`, and the card's own fallback
+   * was `(window − Space.lg)/2` — three private gutter models for one grid, so the
+   * boxes the person sees while loading were a different width from the cards that
+   * replaced them. `useAuctionHomeLayout` is now the single source for the
+   * columns, the tile width and the featured/supporting split. */
+  const layout = useAuctionHomeLayout();
+  const contentWidth = layout.fullWidth;
+  const featuredWidth = layout.featuredWidth;
+  const supportingWidth = layout.supportingColumnWidth;
 
-  // Reserved geometry derived the way the live cards compute it
-  // (VNT-039 pairing, wave-34 item 11): AuctionGridCard takes card width
-  // `w = (viewport − xl − sm)/2` and draws its media at `w / portrait`;
-  // the continuation hint must reserve the same derived boxes, not a fixed
-  // 200pt guess (83pt short on a 390pt phone — every row grew on load).
-  // The text block mirrors the card's title/meta line roles. A few points
-  // of the card's chrome (its progress bar) are not modelled here; the
-  // reservation is honest about that rather than pretending to the digit.
-  const gridCardWidth = (contentWidth - Space.sm) / 2;
+  // The media box is the card's published aspect rung; the text block mirrors the
+  // card's title/meta line roles. A few points of the card's chrome (its progress
+  // bar) are not modelled here — the reservation is honest about that rather than
+  // pretending to the digit.
+  const gridCardWidth = layout.gridCardWidth;
   const cardTextBlock =
     TypographyV2.body.lineHeight + TypographyV2.meta.lineHeight + Space.xs;
   const gridCardHeight = gridCardWidth / AspectRatio.portrait + cardTextBlock;

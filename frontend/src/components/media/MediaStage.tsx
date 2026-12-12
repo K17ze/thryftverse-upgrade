@@ -66,8 +66,8 @@ import Reanimated, {
   interpolate,
   Extrapolation } from 'react-native-reanimated';
 import { GestureDetector, Gesture, FlatList } from 'react-native-gesture-handler';
+import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { AppIcon } from '../common/AppIcon';
@@ -80,10 +80,11 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useCommerceMediaPager } from '../../hooks/useCommerceMediaPager';
-import { useCommercePhotoZoom } from '../../hooks/useCommercePhotoZoom';
+import { useCommercePhotoZoom, MAX_STAGE_ZOOM, zoomPanBounds } from '../../hooks/useCommercePhotoZoom';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
 import { mediaStagePageKey, type MediaStageItem, type MediaStageKind } from '../../contracts/mediaStage';
 import { clamp, rubberBand } from '../../utils/posterPhysics';
+import { preloadMediaStageWindow } from './mediaStagePrefetch';
 
 /** Page canvas for a full-bleed stage. Media is the only content on it. */
 const STAGE_CANVAS = '#111111';
@@ -160,10 +161,7 @@ function MediaStageImagePage({
   const { spring } = useMotionConfig();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createPageStyles(colors, canvas), [colors, canvas]);
-  // Failure belongs to this frame, not to the stage: retrying one photo must
-  // not re-render every other page, and the page must stay where it is.
-  const [failed, setFailed] = useState(initialFailed);
-  const [attempt, setAttempt] = useState(0);
+  const failurePending = useRef(initialFailed);
   const {
     isZoomed, pinch, updateZoomMode, scale, savedScale,
     translateX, translateY, savedTranslateX, savedTranslateY,
@@ -191,8 +189,7 @@ function MediaStageImagePage({
         runOnJS(updateZoomMode)(false);
         return;
       }
-      const maxX = (width * (zoom - 1)) / 2;
-      const maxY = (height * (zoom - 1)) / 2;
+      const { maxX, maxY } = zoomPanBounds(width, height, zoom);
       const tx = clamp(translateX.value + e.velocityX * 0.08, -maxX, maxX);
       const ty = clamp(translateY.value + e.velocityY * 0.08, -maxY, maxY);
       savedTranslateX.value = tx;
@@ -272,38 +269,19 @@ function MediaStageImagePage({
     transform: [{ translateY: dismissY.value }],
     opacity: dismissOpacity.value }));
 
-  const retry = useCallback(() => {
-    setFailed(false);
-    // Bump the attempt so the media request actually re-fires instead of
-    // re-rendering the same dead element.
-    setAttempt((value) => value + 1);
-    onMediaRecovered(pageKey);
-  }, [onMediaRecovered, pageKey]);
-
   return (
     <GestureDetector gesture={composed}>
       <Reanimated.View style={[styles.page, { width, height }, dismissStyle]}>
         <Reanimated.View style={[styles.pageMedia, zoomStyle]}>
-        {failed ? (
-          <View style={styles.pageFailure}>
-            <Text style={styles.pageFailureLabel}>{labels.photoUnavailable ?? 'Photo unavailable'}</Text>
-            <AnimatedPressable
-              style={styles.pageFailureRetry}
-              accessibilityRole="button"
-              accessibilityLabel={labels.retry ?? 'Retry photo'}
-              onPress={retry}>
-              <Text style={styles.pageFailureLabel}>{labels.retry ?? 'Retry'}</Text>
-            </AnimatedPressable>
-          </View>
-        ) : (
-          <CachedImage
-            key={attempt}
+        <CachedImage
             uri={item.uri}
+            mediaKind="image"
             mediaId={item.id ?? item.uri}
+            derivatives={item.derivatives}
             previewUri={item.blurhash ? undefined : item.lqip ?? item.posterUri ?? undefined}
             blurhash={item.blurhash ?? undefined}
             onError={() => {
-              setFailed(true);
+              failurePending.current = true;
               onMediaFailure(pageKey);
               // A failed frame is not zoomable: reset the transform so the
               // retry row is shown whole, not cropped by a held zoom.
@@ -311,6 +289,11 @@ function MediaStageImagePage({
               translateX.value = savedTranslateX.value = 0;
               translateY.value = savedTranslateY.value = 0;
               updateZoomMode(false);
+            }}
+            onLoad={() => {
+              if (!failurePending.current) return;
+              failurePending.current = false;
+              onMediaRecovered(pageKey);
             }}
             style={styles.pageMedia}
             containerStyle={{ width: '100%', height: '100%', backgroundColor: canvas }}
@@ -327,7 +310,6 @@ function MediaStageImagePage({
             accessibilityRole={item.altText ? 'image' : undefined}
             accessibilityLabel={item.altText ?? undefined}
           />
-        )}
         </Reanimated.View>
       </Reanimated.View>
     </GestureDetector>
@@ -350,13 +332,23 @@ function MediaStageVideoPage({
   onMediaRecovered,
   pageKey }: PageProps) {
   const { colors } = useAppTheme();
+  const routeIsFocused = useIsFocused();
   const styles = useMemo(() => createPageStyles(colors, canvas), [colors, canvas]);
   // Backgrounding the app must stop the audio, not just hide it.
-  const [appIsActive, setAppIsActive] = useState(true);
+  const [appIsActive, setAppIsActive] = useState(AppState.currentState === 'active');
   const [wantsPlayback, setWantsPlayback] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [failed, setFailed] = useState(initialFailed);
-  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const retryPending = useRef(false);
+  const initializedUri = useRef(item.uri);
+  const requestedSource = useRef<string | null>(null);
+  const currentUri = useRef(item.uri);
+  const pageActive = useRef(isActive && appIsActive);
+  const callbacks = useRef({ onMediaFailure, onMediaRecovered, pageKey });
+  currentUri.current = item.uri;
+  pageActive.current = isActive && appIsActive && routeIsFocused;
+  callbacks.current = { onMediaFailure, onMediaRecovered, pageKey };
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
@@ -365,12 +357,14 @@ function MediaStageVideoPage({
     return () => subscription.remove();
   }, []);
 
-  const shouldPlay = isActive && appIsActive && wantsPlayback;
+  const shouldPlay = isActive && appIsActive && routeIsFocused && wantsPlayback;
 
   // `videoMuted` is the surface's opening policy (a product-detail clip is a
   // muted ambient; a chat clip the user opened deliberately is not). After
   // that the platform player controls own volume.
-  const player = useVideoPlayer(item.uri, (instance) => {
+  // Delay opening a native decoder/network source until this page is selected.
+  // Keep the player object stable so retry and page handoff reuse its lifecycle.
+  const player = useVideoPlayer(null, (instance) => {
     try {
       instance.muted = videoMuted;
       instance.loop = false;
@@ -378,6 +372,42 @@ function MediaStageVideoPage({
       /* the source may not be loaded yet — playback effects re-apply state */
     }
   });
+
+  useEffect(() => {
+    if (initializedUri.current === item.uri) return;
+    initializedUri.current = item.uri;
+    requestedSource.current = null;
+    retryPending.current = false;
+    setFailed(initialFailed);
+    setRetrying(false);
+    setWantsPlayback(false);
+    setHasStarted(false);
+  }, [initialFailed, item.uri]);
+
+  useEffect(() => {
+    if (!player) return;
+    if (!isActive || !appIsActive || !routeIsFocused) {
+      if (retryPending.current) {
+        retryPending.current = false;
+        setRetrying(false);
+      }
+      return;
+    }
+    if (failed || requestedSource.current === item.uri) return;
+    let cancelled = false;
+    requestedSource.current = item.uri;
+    void player.replaceAsync(item.uri).catch(() => {
+      if (!cancelled && requestedSource.current === currentUri.current && pageActive.current) {
+        requestedSource.current = null;
+        setFailed(true);
+        callbacks.current.onMediaFailure(callbacks.current.pageKey);
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (requestedSource.current === item.uri) requestedSource.current = null;
+    };
+  }, [appIsActive, failed, isActive, item.uri, player, routeIsFocused]);
 
   useEffect(() => {
     if (!player) return;
@@ -400,15 +430,27 @@ function MediaStageVideoPage({
     // A clip whose source will not load must say so. The product viewer used
     // to leave a black frame with no explanation and no way out.
     const errorSub = player.addListener?.('statusChange', ({ status }: { status: string }) => {
-      if (status !== 'error') return;
-      runOnJS(setFailed)(true);
-      runOnJS(onMediaFailure)(pageKey);
+      if (status === 'error') {
+        if (!pageActive.current || requestedSource.current !== currentUri.current) return;
+        setRetrying(false);
+        retryPending.current = false;
+        runOnJS(setFailed)(true);
+        runOnJS(callbacks.current.onMediaFailure)(callbacks.current.pageKey);
+      } else if (status === 'readyToPlay') {
+        if (!pageActive.current || requestedSource.current !== currentUri.current) return;
+        setFailed(false);
+        if (retryPending.current) {
+          retryPending.current = false;
+          setRetrying(false);
+          callbacks.current.onMediaRecovered(callbacks.current.pageKey);
+        }
+      }
     });
     return () => {
       sub?.remove?.();
       errorSub?.remove?.();
     };
-  }, [onMediaFailure, pageKey, player]);
+  }, [player]);
 
   const singleTap = Gesture.Tap()
     .onEnd((_event, success) => {
@@ -429,10 +471,24 @@ function MediaStageVideoPage({
             style={styles.pageFailureRetry}
             accessibilityRole="button"
             accessibilityLabel={labels.retry ?? 'Retry video'}
+            disabled={retrying}
             onPress={() => {
-              setFailed(false);
-              setAttempt((value) => value + 1);
-              onMediaRecovered(pageKey);
+              if (!player || retrying) return;
+              retryPending.current = true;
+              requestedSource.current = item.uri;
+              setRetrying(true);
+              void player.replaceAsync(item.uri).catch(() => {
+                if (!pageActive.current || currentUri.current !== item.uri) {
+                  retryPending.current = false;
+                  setRetrying(false);
+                  return;
+                }
+                retryPending.current = false;
+                requestedSource.current = null;
+                setRetrying(false);
+                setFailed(true);
+                callbacks.current.onMediaFailure(callbacks.current.pageKey);
+              });
             }}>
             <Text style={styles.pageFailureLabel}>{labels.retry ?? 'Retry'}</Text>
           </AnimatedPressable>
@@ -445,28 +501,31 @@ function MediaStageVideoPage({
     <GestureDetector gesture={singleTap}>
       <View style={[styles.page, { width, height }]}>
         <VideoView
-          key={attempt}
           player={player}
           style={styles.pageMedia}
           contentFit={item.fit === 'cover' ? 'cover' : 'contain'}
           nativeControls
           accessibilityLabel={item.altText ?? 'Video'}
         />
-        {showPoster ? (
+        {showPoster && item.posterUri ? (
           <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            <ExpoImage
-              source={{ uri: item.posterUri ?? undefined }}
+            <CachedImage
+              uri={item.posterUri}
+              mediaKind="image"
+              retryEnabled={false}
+              accessible={false}
+              downscaleWidth={width}
               style={StyleSheet.absoluteFill}
               contentFit={item.fit === 'cover' ? 'cover' : 'contain'}
-              cachePolicy="memory-disk"
-              recyclingKey={item.id ?? item.posterUri ?? item.uri}
+              containerStyle={StyleSheet.absoluteFill}
+              focalPoint={item.focalPoint ?? undefined}
             />
             <View pointerEvents="box-none" style={styles.posterPlayArea}>
               <AnimatedPressable
                 style={styles.posterPlay}
                 accessibilityRole="button"
                 accessibilityLabel="Play video"
-                disabled={!isActive || !appIsActive}
+                disabled={!isActive || !appIsActive || !routeIsFocused}
                 onPress={() => setWantsPlayback(true)}>
                 <AppIcon name="play" variant="filled" size="lg" color="scrimTextPrimary" decorative />
               </AnimatedPressable>
@@ -557,7 +616,7 @@ export function MediaStage({
   onZoomStart,
   onMediaFailure,
   onMediaRecovered,
-  maxZoom = 5,
+  maxZoom = MAX_STAGE_ZOOM,
   videoMuted = true,
   canvasColor,
   style }: MediaStageProps) {
@@ -579,15 +638,19 @@ export function MediaStage({
   const pageLabelFor = labels?.page ?? DEFAULT_PAGE_LABEL;
 
   const filmstripRef = useRef<FlatList<MediaStageItem>>(null);
-  // Which frames have failed, remembered at stage level so a re-layout
-  // (rotation, split-change) does not silently re-request a dead URL and put
-  // the user back on a blank frame.
+  // CachedImage owns still-image failure UI and retry. This key set only
+  // preserves recovery callbacks across page recycling; video uses it to
+  // retain its terminal state because expo-video has no image retry ladder.
   const [failedPages, setFailedPages] = useState<ReadonlySet<string>>(() => new Set());
 
   const {
     activeIndex, seedIndex, listRef, onViewableItemsChanged, onScrollBeginDrag,
     jumpTo, scrollEnabled, setZoomLock,
   } = useCommerceMediaPager({ items, initialIndex, pageWidth: width, visible: true, onIndexChange: onActiveIndexChange });
+
+  useEffect(() => {
+    preloadMediaStageWindow(items, activeIndex, width * 2, width);
+  }, [items, activeIndex, width]);
 
   const markFailed = useCallback((pageKey: string) => {
     setFailedPages((previous) => (previous.has(pageKey) ? previous : new Set(previous).add(pageKey)));
@@ -648,6 +711,7 @@ export function MediaStage({
 
   const renderPage = ({ item, index }: { item: MediaStageItem; index: number }) => {
     const pageKey = mediaStagePageKey(item, index);
+    const failureKey = item.kind === 'video' ? `${pageKey}::source::${item.uri}` : pageKey;
     const shared = {
       item,
       index,
@@ -664,13 +728,13 @@ export function MediaStage({
       videoMuted,
       canvas,
       isActive: index === activeIndex,
-      initialFailed: failedPages.has(pageKey),
-      onMediaFailure: (pageKeyArg: string) => {
-        markFailed(pageKeyArg);
+      initialFailed: failedPages.has(failureKey),
+      onMediaFailure: (_pageKeyArg: string) => {
+        markFailed(failureKey);
         onMediaFailure?.(item, index);
       },
-      onMediaRecovered: (pageKeyArg: string) => {
-        markRecovered(pageKeyArg);
+      onMediaRecovered: (_pageKeyArg: string) => {
+        markRecovered(failureKey);
         onMediaRecovered?.(item, index);
       },
       sharedTransitionTag: sharedTransitionTagFor?.(item, index),

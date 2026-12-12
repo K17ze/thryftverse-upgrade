@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,23 @@ export const ru: DeepPartial<Messages> = {
     "on": "Вкл",
     "off": "Выкл",
     "none": "Нет",
+    "mediaUpload": {
+      "processing": "Обработка",
+      "uploadComplete": "Загрузка завершена",
+      "photo": "фото",
+      "video": "видео"
+    },
+    "listingMedia": {
+      "coverTag": "Обложка"
+    },
     "accessibility": {
       "closePicker": "Закрыть выбор",
       "closePickerHint": "Закрыть панель выбора",
       "goBack": "Назад",
       "backHint": "Возвращает к предыдущему экрану"
+    },
+    "filters": {
+      "removeSellerRating": "Удалить фильтр по рейтингу продавца"
     }
   },
   "chrome": {
@@ -207,5 +220,75 @@ export const ru: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Вы не в сети. Показан кэшированный контент."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Зарезервировано"
+      },
+      "scheduled": {
+        "label": "Запланировано",
+        "explanation": "Это объявление будет опубликовано в назначенное вами время. До этого оно не видно покупателям.",
+        "actionLabel": "Отменить планирование",
+        "outcome": "Убрано из расписания. Оно останется черновиком, пока вы его не опубликуете."
+      },
+      "risk_pending": {
+        "label": "На проверке",
+        "explanation": "Это объявление приостановлено до проверки. Его статус сейчас нельзя изменить."
+      },
+      "active": {
+        "label": "Активно"
+      },
+      "draft": {
+        "label": "Черновик"
+      },
+      "paused": {
+        "label": "Приостановлено"
+      },
+      "sold": {
+        "label": "Продано"
+      },
+      "deleted": {
+        "label": "Удалено"
+      },
+      "unknown": {
+        "label": "Неизвестно"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Разместить заново",
+        "success": "Объявление размещено заново",
+        "notEligible": "Это объявление нельзя разместить заново",
+        "failed": "Не удалось разместить объявление заново"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Похожие товары",
+      "messageSeller": "Сообщение",
+      "buyNow": "Купить сейчас",
+      "makeOffer": "Сделать предложение"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Товары",
+      "active": "Активно",
+      "paused": "Приостановлено",
+      "sold": "Продано"
+    },
+    "tabs": {
+      "all": "Все",
+      "active": "Активно",
+      "paused": "Приостановлено",
+      "sold": "Продано",
+      "draft": "Черновик"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Новейшие",
+      "mostLiked": "Больше всего лайков"
+    }
   }
 };

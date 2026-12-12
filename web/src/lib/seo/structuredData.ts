@@ -29,6 +29,10 @@
  */
 
 import type { Listing } from '@/lib/contracts/domain';
+import {
+  isSoldListing,
+  resolveListingCapabilityReason,
+} from '../../../../packages/domain/listingCapabilities';
 import { getMediaRecordForUri, isLocalMediaUri, isUsableUri, isVideoUri } from '@/lib/utils/media';
 import { listingIdentity } from '@/lib/utils/listingAlt';
 import { absoluteSitePath } from './siteOrigin';
@@ -43,7 +47,6 @@ export type JsonLdNode = Record<string, unknown>;
 
 const AVAILABILITY = {
   inStock: 'https://schema.org/InStock',
-  limited: 'https://schema.org/LimitedAvailability',
   soldOut: 'https://schema.org/SoldOut',
 } as const;
 
@@ -173,30 +176,29 @@ function imageNodes(listing: Listing): ImageNode[] {
 /**
  * Availability the row can actually support.
  *
- * `isSold`/`status === 'sold'` is SoldOut. `reserved` is
- * LimitedAvailability — the item is real but held by a checkout in
- * progress, which is the only thing the row states about its future.
- * `paused`, `draft`, `removed`, `deleted` and `unknown` have no offer to
- * describe at all, so the Offer is omitted.
+ * A completed sale — including a row the API still spells `reserved`, which resolves to a sale — is
+ * SoldOut. A listing the platform will not take an order for has no offer to describe, so the Offer is
+ * omitted: paused, held by another buyer's checkout, held by an auction or a co-owned unit, queued for
+ * a future date, held by a review, withdrawn, unpriced, seller-less.
  *
- * An absent `status` is treated as purchasable because that is what the PDP
- * itself does — `isSold` and `status === 'sold'` are the only unavailable
- * signals the interface acts on (see TileMetadata's sold guard). Mirroring
- * the UI here is the point: markup and page must not disagree.
+ * A claim this vocabulary cannot read is omitted rather than assumed purchasable. This module used to
+ * treat an absent `status` as purchasable "because that is what the PDP does"; the PDP no longer does
+ * — an unreadable claim answers `status_unknown` and shows no buy control. Mirroring the UI is still
+ * the point, so the mirroring follows the UI to the stricter answer.
  */
 function availabilityOf(listing: Listing): string | null {
-  if (listing.isSold || listing.status === 'sold') return AVAILABILITY.soldOut;
-  if (listing.status === 'reserved') return AVAILABILITY.limited;
-  if (
-    listing.status === 'paused' ||
-    listing.status === 'draft' ||
-    listing.status === 'removed' ||
-    listing.status === 'deleted' ||
-    listing.status === 'unknown'
-  ) {
-    return null;
-  }
-  return AVAILABILITY.inStock;
+  // One question, one answer: this is the same decision the buy dock renders
+  // (lib/commerce/capabilities), resolved in packages/domain/listingCapabilities. A page that promises
+  // Google an offer for a listing its own buy panel refuses to sell is a page whose markup and UI
+  // disagree — which is the failure this module exists to avoid.
+  //
+  // A sold listing is SoldOut, including a row the API still spells `reserved`: that spelling resolves
+  // to a completed sale, and `LimitedAvailability` was describing it as still on offer.
+  if (isSoldListing(listing)) return AVAILABILITY.soldOut;
+  // Everything else the platform will not take an order for — paused, held by someone else's
+  // checkout, queued for a future date, held by a review, withdrawn, unpriced — has no offer to
+  // describe, so the Offer is omitted rather than qualified.
+  return resolveListingCapabilityReason(listing) === null ? AVAILABILITY.inStock : null;
 }
 
 /** schema.org's two-state vocabulary is coarser than the catalogue's. The

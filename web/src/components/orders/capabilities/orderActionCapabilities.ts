@@ -10,6 +10,7 @@ import {
 import {
   resolveOrderCapabilityCore,
   resolveNextActionHintId,
+  resolveEtaWindow,
 } from '../../../../../packages/domain/orderCapabilities';
 import type { OrderAction } from '../../../../../packages/domain/orderCapabilities';
 
@@ -62,13 +63,15 @@ export interface OrderCapability {
 }
 
 export function formatEtaWindow(minDays: number | null, maxDays: number | null): string | null {
-  if (minDays == null && maxDays == null) return null;
-  if (minDays != null && maxDays != null && minDays !== maxDays) {
-    return `${minDays}–${maxDays} days`;
-  }
-  const single = minDays ?? maxDays;
-  if (single == null) return null;
-  return `${single} day${single === 1 ? '' : 's'}`;
+  // Same rule as the native app: packages/domain/orderCapabilities owns the
+  // window, this client only words it in English. The copy used to be its own
+  // template literals here, which is how "1 days" and a divergent single-bound
+  // rule reached the browser while the app said something else.
+  const window = resolveEtaWindow({ minDays, maxDays });
+  if (!window) return null;
+  return window.kind === 'range'
+    ? `${window.minDays}–${window.maxDays} days`
+    : `${window.days} day${window.days === 1 ? '' : 's'}`;
 }
 
 /**

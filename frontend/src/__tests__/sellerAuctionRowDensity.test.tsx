@@ -119,10 +119,12 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
     expect(text).toContain('Vintage denim jacket');
     expect(text).toContain('Live');
 
-    // Exactly one commercial value — the exact 1ZE amount, never clamped.
+    // Exactly one commercial value — the exact 1ZE amount, never clamped. A running lot carries
+    // no word beside its number: the row already prints the lot's state under its title, and the
+    // buyer-facing grid card shows the same standing the same way.
     const valueNodes = allTextNodes(renderer).filter((n) => textOf(n).includes('1ZE'));
     expect(valueNodes).toHaveLength(1);
-    expect(textOf(valueNodes[0])).toBe(`Current ${formatAuctionIze(toIze(57, 'GBP'))}`);
+    expect(textOf(valueNodes[0])).toBe(formatAuctionIze(toIze(57, 'GBP')));
 
     // One next task.
     expect(text).toContain('View bids');
@@ -135,7 +137,7 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
       (node) => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
     )[0];
     expect(pressable.props.accessibilityLabel).toBe(
-      buildAuctionAccessibilityLabel(item, timing, 'Current bid', '£57.00'),
+      buildAuctionAccessibilityLabel(item, timing, 'current', '£57.00'),
     );
     act(() => pressable.props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -150,7 +152,7 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
       bidCount: 234,
     });
     const { renderer } = renderRow(item);
-    const expectedValue = `Current ${formatAuctionIze(toIze(1234567.89, 'GBP'))}`;
+    const expectedValue = formatAuctionIze(toIze(1234567.89, 'GBP'));
 
     const valueNodes = allTextNodes(renderer).filter((n) => textOf(n).includes('1ZE'));
     expect(valueNodes).toHaveLength(1);
@@ -182,8 +184,11 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
 
     expect(text).toContain('Sold');
     expect(text).toContain('View sale');
-    // Bid count survives folded into the metadata line ("Sold · 7 bids").
-    expect(text).toContain('Sold · 7 bids');
+    // The count is a line of its own. It used to be printed as "Sold · 7 bids"
+    // directly under a state row that already read "Sold", which said the same
+    // word twice in one row.
+    expect(text).toContain('7 bids');
+    expect(text).not.toContain('Sold · 7 bids');
     // Exact final value with the correct state prefix.
     expect(text).toContain(`Final ${formatAuctionIze(toIze(88, 'GBP'))}`);
     act(() => renderer.unmount());
@@ -209,7 +214,7 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
 
     expect(text).toContain('Scheduled');
     expect(text).toContain('View schedule');
-    expect(text).toContain(`Starts ${formatAuctionIze(toIze(40, 'GBP'))}`);
+    expect(text).toContain(`Starts at ${formatAuctionIze(toIze(40, 'GBP'))}`);
     expect(text).toContain('Starts in 1d 2h');
     // Zero-bid inventory shows no bid-count fragment.
     expect(text).not.toContain('bids');
@@ -224,9 +229,9 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
     const { renderer } = renderRow(item);
     const text = nodeText(renderer);
 
-    // "Current bid" is what the resolvers resolve — the headline prints the
+    // The current standing is what the resolvers resolve — the headline prints the
     // same zeroed amount rather than silently falling back to the ask.
-    expect(text).toContain(`Current ${formatAuctionIze(toIze(0, 'GBP'))}`);
+    expect(text).toContain(formatAuctionIze(toIze(0, 'GBP')));
     const pressable = renderer.root.findAll(
       (node) => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
     )[0];
@@ -240,13 +245,44 @@ describe('SellerAuctionRow density (audit finding 09)', () => {
     const text = nodeText(renderer);
 
     // resolvePriceAmount picks the starting ask when no bids exist, so the
-    // headline is "Starts …" — not the orphan currentBid figure.
-    expect(text).toContain(`Starts ${formatAuctionIze(toIze(40, 'GBP'))}`);
+    // headline is qualified as the ask — not the orphan currentBid figure.
+    expect(text).toContain(`Starts at ${formatAuctionIze(toIze(40, 'GBP'))}`);
     expect(text).not.toContain(formatAuctionIze(toIze(250, 'GBP')));
     const pressable = renderer.root.findAll(
       (node) => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
     )[0];
     expect(pressable.props.accessibilityLabel).toContain('Starting bid £40.00');
+    act(() => renderer.unmount());
+  });
+
+  /* A closed lot nobody bid on has no amount to report: its standing IS the answer. This row used to
+   * print the seller's own starting ask in that slot with no word beside it — which reads as what the
+   * lot achieved — while the same row's accessibility label said "No bids" and the card for the same lot
+   * said "No bids". The ask is not an outcome, and "No value" was a claim in English that no other
+   * language had. */
+  it('states the standing, not the ask, on a closed lot nobody bid on', () => {
+    const item = makeItem({
+      lifecycle: 'ended',
+      startsAt: iso(NOW - 5 * 60 * 60_000),
+      endsAt: iso(NOW - 60_000),
+      bidCount: 0,
+      currentBidGbp: 0,
+    });
+    const { renderer } = renderRow(item);
+    const text = nodeText(renderer);
+
+    expect(text).toContain('Unsold');
+    expect(text).toContain('No bids');
+    // Once. The metadata line used to carry the same fact a second time in its own words.
+    expect(text).not.toContain('No bids received');
+    expect(text).not.toContain(formatAuctionIze(toIze(40, 'GBP')));
+    expect(text).not.toContain('No value');
+
+    // What the reader was already told is now what the page says.
+    const pressable = renderer.root.findAll(
+      (node) => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
+    )[0];
+    expect(pressable.props.accessibilityLabel).toContain('No bids');
     act(() => renderer.unmount());
   });
 

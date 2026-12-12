@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorDraftStorageOrigin } from '../core/projectStore/draftStorage';
 import { useLookComposerController } from './composer/useLookComposerController';
 import { LookComposerWorkspace } from './composer/LookComposerWorkspace';
 
@@ -62,6 +63,7 @@ function LookComposerInner({ onEntryTypeChange, openEntry }: {
 // document type. The wrapper there passes route params to this component.
 export function LookComposerScreen(props: {
   draftId?: string;
+  draftOrigin?: CreatorDraftStorageOrigin;
   templateId?: string;
   sourceDocumentId?: string;
   initialMediaUri?: string;
@@ -75,8 +77,10 @@ export function LookComposerScreen(props: {
   const { CreatorProvider } = require('../core/session/CreatorContext');
   return (
     <CreatorProvider
+      key={JSON.stringify([props.draftId ?? null, props.draftOrigin ?? null, props.templateId ?? null, props.sourceDocumentId ?? null])}
       initialType="look"
       draftId={props.draftId}
+      draftOrigin={props.draftOrigin}
       templateId={props.templateId}
       sourceDocumentId={props.sourceDocumentId}
       initialMediaUri={props.initialMediaUri}

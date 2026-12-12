@@ -22,7 +22,7 @@
  *  the colocated hooks (`useMoodboardBoard`, `useMoodboardSelection`,
  *  `useMoodboardMutations`).
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -167,6 +167,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   // uploaded item lands; offline jobs queue and auto-resume.
   const importController = useMoodboardImport({
     moodboardId: board.moodboard?.id ?? '',
+    enabled: board.canEdit,
     onItemAdded: (item) => {
       if (item) history.recordAddedItem(item);
       return board.reconcileBoard();
@@ -178,6 +179,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     themes,
     pickerItems,
     loading,
+    permissionsReady,
     error,
     saving,
     syncStatus,
@@ -186,6 +188,9 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     activeTheme,
     collaboratorsOnline,
     isOwner,
+    canEdit,
+    canComment,
+    isMember,
     loadAll,
     setSyncStatus,
     setConflictDetail } = board;
@@ -225,6 +230,25 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   const [conflictCompareVisible, setConflictCompareVisible] = useState(false);
   const [localConflictSnapshot, setLocalConflictSnapshot] = useState<Moodboard | null>(null);
 
+  useEffect(() => {
+    if (!canEdit && multiSelectMode) handleCancelMultiSelect();
+  }, [canEdit, multiSelectMode, handleCancelMultiSelect]);
+
+  useEffect(() => {
+    if (!permissionsReady) {
+      setCommentsSheetVisible(false);
+      setVersionHistoryVisible(false);
+      setCollaboratorSheetVisible(false);
+      setConflictCompareVisible(false);
+      return;
+    }
+    if (!isMember) {
+      setVersionHistoryVisible(false);
+      setCollaboratorSheetVisible(false);
+    }
+    if (!canEdit) setConflictCompareVisible(false);
+  }, [permissionsReady, isMember, canEdit]);
+
   // ── Handlers ──
   const handleGoBack = useCallback(() => {
     if (nav.canGoBack()) {
@@ -247,11 +271,11 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   // onItemAdded callback (reconcileBoard).
   const handleAddLook = useCallback(
     async (lookId: string) => {
-      if (!moodboard) return;
+      if (!moodboard || !canEdit) return;
       const added = await addItemToMoodboard(moodboard.id, { source: 'look', lookId });
       if (added) recordAddedItem(added);
     },
-    [moodboard, recordAddedItem],
+    [moodboard, canEdit, recordAddedItem],
   );
 
   // ── Derived ──
@@ -274,12 +298,12 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   // ── Header actions — transparent 44pt icon targets (AGENTS.md §4) ──
   const headerActions = (
     <View style={styles.headerActions}>
-      {collaboratorsOnline && (
+      {canEdit && collaboratorsOnline && (
         <View style={styles.liveIndicator}>
           <View style={styles.liveDot} />
         </View>
       )}
-      <AnimatedPressable
+      {canEdit && <AnimatedPressable
         style={styles.headerActionButton}
         onPress={() => void undo()}
         activeOpacity={0.7}
@@ -296,8 +320,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
           color={canUndo ? 'textPrimary' : 'textMuted'}
           accessible={false}
         />
-      </AnimatedPressable>
-      <AnimatedPressable
+      </AnimatedPressable>}
+      {canEdit && <AnimatedPressable
         style={styles.headerActionButton}
         onPress={() => void redo()}
         activeOpacity={0.7}
@@ -314,7 +338,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
           color={canRedo ? 'textPrimary' : 'textMuted'}
           accessible={false}
         />
-      </AnimatedPressable>
+      </AnimatedPressable>}
       <AnimatedPressable
         style={styles.headerActionButton}
         onPress={() => {
@@ -331,7 +355,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       >
         <AppIcon concept="chat" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
-      <AnimatedPressable
+      {isMember && <AnimatedPressable
         style={styles.headerActionButton}
         onPress={() => {
           haptic.selection();
@@ -345,8 +369,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         accessibilityHint={t('editor.versionHistoryHint')}
       >
         <AppIcon concept="clock" size={IconSize.md} color="textPrimary" accessible={false} />
-      </AnimatedPressable>
-      <AnimatedPressable
+      </AnimatedPressable>}
+      {isMember && <AnimatedPressable
         style={styles.headerActionButton}
         onPress={() => {
           haptic.selection();
@@ -360,8 +384,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         accessibilityHint={t('editor.collaboratorsHint')}
       >
         <AppIcon concept="people" size={IconSize.md} color="textPrimary" accessible={false} />
-      </AnimatedPressable>
-      <AnimatedPressable
+      </AnimatedPressable>}
+      {canEdit && <AnimatedPressable
         style={styles.headerActionButton}
         onPress={handlePublishAsPoster}
         activeOpacity={0.7}
@@ -378,12 +402,12 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
           color={publishing ? 'textMuted' : 'textPrimary'}
           accessible={false}
         />
-      </AnimatedPressable>
+      </AnimatedPressable>}
     </View>
   );
 
   // ── Loading state — skeleton mirrors final canvas + picker geometry ──
-  if (loading) {
+  if (loading || (!permissionsReady && !error)) {
     return (
       <FlagshipScreen
         testID="moodboard-editor-screen"
@@ -418,7 +442,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   }
 
   // ── Error state ──
-  if (error && !moodboard) {
+  if (error && !permissionsReady) {
     return (
       <FlagshipScreen
         scrollEnabled={false}
@@ -485,7 +509,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         />
 
         {/* Empty canvas prompt */}
-        {moodboard && moodboard.items.length === 0 && (
+        {canEdit && moodboard && moodboard.items.length === 0 && (
           <View style={styles.canvasEmpty} pointerEvents="box-none">
             <FlagshipState
               variant="empty"
@@ -507,6 +531,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             canvasHeight={canvasHeight}
             isSelected={multiSelectMode ? selectedItemIds.has(item.id) : selectedItemId === item.id}
             multiSelectMode={multiSelectMode}
+            editable={canEdit}
             reducedMotion={reducedMotion}
             onSelect={handleSelect}
             onPositionCommit={handlePositionCommit}
@@ -515,7 +540,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         ))}
 
         {/* Multi-select badge — count + cancel, overlaid at the top of the canvas */}
-        {multiSelectMode && (
+        {canEdit && multiSelectMode && (
           <MultiSelectBadge count={selectedItemIds.size} onCancel={handleCancelMultiSelect} />
         )}
 
@@ -523,6 +548,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             In multi-select mode, batch controls replace the single-item controls. */}
         <SelectionControls
           multiSelectMode={multiSelectMode}
+          canEdit={canEdit}
+          canComment={canComment}
           selectedCount={selectedItemIds.size}
           selectedItem={selectedItem}
           onBringAllToFront={handleBringAllToFront}
@@ -540,7 +567,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             conflict, or error states for position/theme operations.
             The saving boolean still drives the pill for add/delete/reorder
             (heavier operations that re-fetch the full board). */}
-        <MoodboardSyncOverlay
+        {canEdit && <MoodboardSyncOverlay
           saving={saving}
           syncStatus={syncStatus}
           conflictDetail={conflictDetail}
@@ -553,14 +580,14 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             setSyncStatus('idle');
             setConflictDetail(null);
           }}
-        />
+        />}
       </Pressable>
       </View>
 
       {/* ── Bottom panel (~30%) — picker + themes ── */}
-      <View style={[styles.bottomPanel, { paddingBottom: insets.bottom || Space.sm }]}>
+      {canEdit && <View style={[styles.bottomPanel, { paddingBottom: insets.bottom || Space.sm }]}>
         {/* Theme selector rail */}
-        {themes.length > 0 && (
+        {isOwner && themes.length > 0 && (
           <View style={styles.themeRailWrap}>
             <HorizontalRail
               contentContainerStyle={styles.themeRailContent}
@@ -590,31 +617,33 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             onItemAdded={board.reconcileBoard}
           />
         )}
-      </View>
+      </View>}
 
       {/* ── Collaboration sheets ── */}
       {moodboard && (
         <>
-          <MoodboardCollaboratorSheet
+          {isMember && <MoodboardCollaboratorSheet
             visible={collaboratorSheetVisible}
             onDismiss={() => setCollaboratorSheetVisible(false)}
             moodboardId={moodboard.id}
             isOwner={isOwner}
-          />
+          />}
           <MoodboardCommentsSheet
             visible={commentsSheetVisible}
             onDismiss={() => setCommentsSheetVisible(false)}
             moodboardId={moodboard.id}
             itemId={commentsItemId}
+            canComment={canComment}
+            canEdit={canEdit}
           />
-          <MoodboardVersionHistorySheet
+          {isMember && <MoodboardVersionHistorySheet
             visible={versionHistoryVisible}
             onDismiss={() => setVersionHistoryVisible(false)}
             moodboardId={moodboard.id}
             isOwner={isOwner}
             onRestored={() => void loadAll()}
-          />
-          <MoodboardConflictCompareSheet
+          />}
+          {canEdit && <MoodboardConflictCompareSheet
             visible={conflictCompareVisible}
             onDismiss={() => setConflictCompareVisible(false)}
             localVersion={board.conflictLocalSnapshot ?? localConflictSnapshot}
@@ -633,7 +662,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
               // Discards queued local ops for this board, then re-fetches.
               void history.handleKeepServerVersion();
             }}
-          />
+          />}
         </>
       )}
       </FlagshipScreen>

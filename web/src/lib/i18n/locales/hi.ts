@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,23 @@ export const hi: DeepPartial<Messages> = {
     "on": "चालू",
     "off": "बंद",
     "none": "कोई नहीं",
+    "mediaUpload": {
+      "processing": "प्रसंस्करण",
+      "uploadComplete": "अपलोड पूरा हुआ",
+      "photo": "फ़ोटो",
+      "video": "वीडियो"
+    },
+    "listingMedia": {
+      "coverTag": "कवर"
+    },
     "accessibility": {
       "closePicker": "पिकर बंद करें",
       "closePickerHint": "पिकर शीट बंद करें",
       "goBack": "वापस जाएँ",
       "backHint": "पिछली स्क्रीन पर वापस जाता है"
+    },
+    "filters": {
+      "removeSellerRating": "विक्रेता रेटिंग फ़िल्टर हटाएँ"
     }
   },
   "chrome": {
@@ -207,5 +220,75 @@ export const hi: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "आप ऑफ़लाइन हैं। कैश की गई सामग्री दिखाई जा रही है।"
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "आरक्षित"
+      },
+      "scheduled": {
+        "label": "शेड्यूल किया गया",
+        "explanation": "यह लिस्टिंग आपके निर्धारित समय पर प्रकाशित होगी। तब तक यह खरीदारों को नहीं दिखेगी।",
+        "actionLabel": "शेड्यूल हटाएँ",
+        "outcome": "शेड्यूल से हटा दिया गया। जब तक आप इसे प्रकाशित नहीं करते, यह ड्राफ़्ट रहेगी।"
+      },
+      "risk_pending": {
+        "label": "समीक्षा में",
+        "explanation": "यह लिस्टिंग समीक्षा पूरी होने तक रोकी गई है। इसकी स्थिति अभी नहीं बदली जा सकती।"
+      },
+      "active": {
+        "label": "सक्रिय"
+      },
+      "draft": {
+        "label": "ड्राफ़्ट"
+      },
+      "paused": {
+        "label": "रुका हुआ"
+      },
+      "sold": {
+        "label": "बिक गया"
+      },
+      "deleted": {
+        "label": "हटाया गया"
+      },
+      "unknown": {
+        "label": "अज्ञात"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "दोबारा पोस्ट करें",
+        "success": "आइटम दोबारा पोस्ट हो गया",
+        "notEligible": "यह आइटम दोबारा पोस्ट नहीं किया जा सकता",
+        "failed": "आइटम दोबारा पोस्ट नहीं हो सका"
+      }
+    },
+    "detail": {
+      "browseSimilar": "समान ब्राउज़ करें",
+      "messageSeller": "संदेश",
+      "buyNow": "अभी खरीदें",
+      "makeOffer": "ऑफ़र बनाएँ"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "आइटम",
+      "active": "सक्रिय",
+      "paused": "रुका हुआ",
+      "sold": "बिक गया"
+    },
+    "tabs": {
+      "all": "सभी",
+      "active": "सक्रिय",
+      "paused": "रुका हुआ",
+      "sold": "बिक गया",
+      "draft": "ड्राफ़्ट"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "सबसे नया",
+      "mostLiked": "सबसे अधिक पसंद किए गए"
+    }
   }
 };

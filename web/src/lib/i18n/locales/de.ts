@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -29,7 +30,6 @@ export const de: DeepPartial<Messages> = {
       "buy": "Kaufen",
       "bid": "Bieten",
       "sell": "Verkaufen",
-      "ok": "OK",
       "confirm": "Bestätigen",
       "verify": "Bestätigen"
     },
@@ -74,11 +74,20 @@ export const de: DeepPartial<Messages> = {
     "on": "Ein",
     "off": "Aus",
     "none": "Keine",
+    "mediaUpload": {
+      "processing": "Verarbeitung",
+      "uploadComplete": "Upload abgeschlossen",
+      "photo": "Foto",
+      "video": "Video"
+    },
     "accessibility": {
       "closePicker": "Auswahl schließen",
       "closePickerHint": "Das Auswahl-Sheet schließen",
       "goBack": "Zurück",
       "backHint": "Kehrt zum vorherigen Bildschirm zurück"
+    },
+    "filters": {
+      "removeSellerRating": "Verkäuferbewertungsfilter entfernen"
     }
   },
   "chrome": {
@@ -207,5 +216,75 @@ export const de: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Du bist offline. Zwischengespeicherte Inhalte werden angezeigt."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Reserviert"
+      },
+      "scheduled": {
+        "label": "Geplant",
+        "explanation": "Dieses Angebot wird zur von dir festgelegten Zeit veröffentlicht. Bis dahin ist es für Käufer nicht sichtbar.",
+        "actionLabel": "Planung aufheben",
+        "outcome": "Aus der Planung entfernt. Es bleibt ein Entwurf, bis du es veröffentlicht."
+      },
+      "risk_pending": {
+        "label": "In Prüfung",
+        "explanation": "Dieses Angebot wird bis zur Prüfung zurückgehalten. Sein Status kann gerade nicht geändert werden."
+      },
+      "active": {
+        "label": "Aktiv"
+      },
+      "draft": {
+        "label": "Entwurf"
+      },
+      "paused": {
+        "label": "Pausiert"
+      },
+      "sold": {
+        "label": "Verkauft"
+      },
+      "deleted": {
+        "label": "Gelöscht"
+      },
+      "unknown": {
+        "label": "Unbekannt"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Erneut einstellen",
+        "success": "Angebot erneut eingestellt",
+        "notEligible": "Dieses Angebot kann nicht erneut eingestellt werden",
+        "failed": "Angebot konnte nicht erneut eingestellt werden"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Ähnliches ansehen",
+      "messageSeller": "Nachricht",
+      "buyNow": "Jetzt kaufen",
+      "makeOffer": "Angebot machen"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Artikel",
+      "active": "Aktiv",
+      "paused": "Pausiert",
+      "sold": "Verkauft"
+    },
+    "tabs": {
+      "all": "Alle",
+      "active": "Aktiv",
+      "paused": "Pausiert",
+      "sold": "Verkauft",
+      "draft": "Entwurf"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Neueste",
+      "mostLiked": "Am meisten gemocht"
+    }
   }
 };

@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCurrencyContext } from '../../context/CurrencyContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { toIze, formatIzeAmount, type SupportedCurrencyCode, groupedNumber } from '../../utils/currency';
 
 // Declared tabular treatment: RN TextStyle does not type fontFeatureSettings,
@@ -16,28 +17,20 @@ const TABULAR_MONEY: TabularTextStyle = {
 };
 
 /**
- * Suggested minimum bid step for a given opening floor (display-currency
- * units). Price-band ladder matching the marketplace convention — larger
- * lots need larger steps. This is only a suggestion: the seller's chosen
- * step (or this suggestion as the submitted default) is what the auction
- * actually enforces via `min_increment_gbp`.
+ * The auction's terms as they will apply, shown while the seller is still setting them.
+ *
+ * This component renders; it does not decide money. The opening price and the step the lot will enforce
+ * are resolved by the caller through the shared bid-increment authority
+ * (packages/domain/auctionBidIncrement.js), in GBP — the currency a lot is stored and bid in. A ladder
+ * that walked its own price bands was a second answer to a question the bid route already answers, and
+ * it answered in the wrong unit: a seller bidding in another currency was shown a step the auction would
+ * not enforce.
  */
-export function suggestedBidIncrement(startingBid: number): number {
-  if (startingBid <= 0) return 5;
-  if (startingBid < 50) return 2;
-  if (startingBid < 200) return 5;
-  if (startingBid < 500) return 10;
-  if (startingBid < 2000) return 25;
-  return 50;
-}
-
 interface AuctionBidLadderPreviewProps {
+  /** The opening price the seller set, in their display currency. */
   startingBid: number;
-  /** The minimum bid step that will be enforced on the live auction
-   *  (display-currency units). When omitted the suggested increment for
-   *  the opening floor is shown — the caller submits that same value, so
-   *  the rung can never promise a step the server will not enforce. */
-  minIncrement?: number;
+  /** What every new bid must clear at that opening price, in the seller's display currency. */
+  enforcedStep: number;
   reservePrice?: number;
   buyNowPrice?: number;
   currencyCode: SupportedCurrencyCode | string;
@@ -45,23 +38,18 @@ interface AuctionBidLadderPreviewProps {
 
 export function AuctionBidLadderPreview({
   startingBid,
-  minIncrement,
+  enforcedStep,
   reservePrice,
   buyNowPrice,
   currencyCode,
 }: AuctionBidLadderPreviewProps) {
   const { colors } = useAppTheme();
   const { fxRates } = useCurrencyContext();
+  const { t } = useAppTranslation('commerce');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // The step that will actually be enforced — the seller's chosen value or
-  // the suggested default that is submitted alongside the auction.
-  const increment =
-    minIncrement != null && minIncrement > 0
-      ? minIncrement
-      : suggestedBidIncrement(startingBid);
-
-  const nextBid = startingBid > 0 ? startingBid + increment : 0;
+  // The rung the first bidder has to reach, at the step the lot actually enforces.
+  const nextBid = startingBid > 0 ? startingBid + enforcedStep : 0;
 
   const startingIze = useMemo(() => {
     if (startingBid <= 0) return null;
@@ -83,9 +71,8 @@ export function AuctionBidLadderPreview({
       <View style={styles.headerRow}>
         <View style={styles.headerTitleWrap}>
           <AppIcon name="podium-outline" size={IconSize.sm} color="brand" decorative />
-          <Text style={styles.headerTitle}>BID PROGRESSION LADDER</Text>
+          <Text style={styles.headerTitle}>{t('auction.create.ladderTitle')}</Text>
         </View>
-        <Text style={styles.headerSubtitle}>Preview</Text>
       </View>
 
       <View style={styles.ladderList}>
@@ -99,8 +86,9 @@ export function AuctionBidLadderPreview({
           </View>
           <View style={styles.rungContent}>
             <View style={styles.rungLabelRow}>
-              <Text style={styles.rungTitle}>Opening Hammer (Floor)</Text>
-              <Text style={styles.rungBadge}>Step 1</Text>
+              {/* The same word the field above uses for the same figure — the ladder is that number's
+                  consequence, not a separate concept. */}
+              <Text style={styles.rungTitle}>{t('auction.create.floorHeading')}</Text>
             </View>
             <View style={styles.rungValuesRow}>
               <Text style={[styles.rungPrimaryValue, TABULAR_MONEY]}>
@@ -121,8 +109,10 @@ export function AuctionBidLadderPreview({
           </View>
           <View style={styles.rungContent}>
             <View style={styles.rungLabelRow}>
-              <Text style={styles.rungTitle}>Min Next Valid Bid</Text>
-              <Text style={[styles.rungIncrementTag, TABULAR_MONEY]}>+{currencyCode} {groupedNumber(increment, 2)}</Text>
+              <Text style={styles.rungTitle}>{t('auction.create.ladderNextBid')}</Text>
+              {/* The step itself, not a restatement of it: the field above is labelled "Minimum bid
+                  increase", so the tag is the only place this rung needs to say it. */}
+              <Text style={[styles.rungIncrementTag, TABULAR_MONEY]}>+{currencyCode} {groupedNumber(enforcedStep, 2)}</Text>
             </View>
             <View style={styles.rungValuesRow}>
               {/* No English-only a11y override: the computed value is read as
@@ -130,7 +120,6 @@ export function AuctionBidLadderPreview({
               <Text style={[styles.rungPrimaryValue, TABULAR_MONEY]}>
                 {nextBid > 0 ? `${currencyCode} ${groupedNumber(nextBid, 2)}` : '—'}
               </Text>
-              <Text style={styles.rungNote}>Minimum bid step</Text>
             </View>
           </View>
         </View>
@@ -151,14 +140,16 @@ export function AuctionBidLadderPreview({
           </View>
           <View style={styles.rungContent}>
             <View style={styles.rungLabelRow}>
-              <Text style={styles.rungTitle}>Reserve Safeguard</Text>
+              <Text style={styles.rungTitle}>{t('auction.create.reserveEyebrow')}</Text>
               <Text style={[styles.rungBadge, reservePrice ? styles.rungBadgeConfidential : styles.rungBadgeNone]}>
-                {reservePrice ? 'Confidential' : 'No Reserve'}
+                {reservePrice ? t('auction.create.confidentialPill') : t('auction.create.ladderNoReserve')}
               </Text>
             </View>
             <View style={styles.rungValuesRow}>
+              {/* No reserve is no figure: the rung carries a dash rather than a claim about how the lot
+                  settles, which the reserve field already explains. */}
               <Text style={[styles.rungPrimaryValue, TABULAR_MONEY, !reservePrice && styles.rungValueMuted]}>
-                {reservePrice ? `${currencyCode} ${groupedNumber(reservePrice, 2)}` : 'Will sell at any bid'}
+                {reservePrice ? `${currencyCode} ${groupedNumber(reservePrice, 2)}` : '—'}
               </Text>
               {reserveIze ? <Text style={[styles.rungSecondaryValue, TABULAR_MONEY]}>{reserveIze}</Text> : null}
             </View>
@@ -175,8 +166,7 @@ export function AuctionBidLadderPreview({
             </View>
             <View style={styles.rungContent}>
               <View style={styles.rungLabelRow}>
-                <Text style={styles.rungTitle}>Instant Buyout Ceiling</Text>
-                <Text style={styles.rungBadgeBuyNow}>Instant Escrow</Text>
+                <Text style={styles.rungTitle}>{t('auction.create.buyNowHeading')}</Text>
               </View>
               <View style={styles.rungValuesRow}>
                 <Text style={[styles.rungPrimaryValueHighlight, TABULAR_MONEY]}>
@@ -220,11 +210,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: Typography.family.bold,
       color: colors.textPrimary,
-    },
-    headerSubtitle: {
-      fontSize: TypographyV2.meta.size - 1,
-      fontFamily: Typography.family.medium,
-      color: colors.textMuted,
     },
     ladderList: {
       gap: 0,
@@ -314,18 +299,6 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surface,
       color: colors.textMuted,
     },
-    rungBadgeBuyNow: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: Typography.family.bold,
-      paddingHorizontal: Space.xsSm,
-      paddingVertical: Space.xxs,
-      borderRadius: Radius.sm,
-      // warningText, not warning: this is meta-size bold text on a tinted fill, and
-      // the fill accent does not meet AA as text (F08).
-      backgroundColor: colors.warningSubtle,
-      color: colors.warningText,
-      overflow: 'hidden',
-    },
     rungIncrementTag: {
       fontSize: TypographyV2.meta.size,
       fontFamily: Typography.family.bold,
@@ -361,11 +334,6 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted,
       fontVariant: ['tabular-nums'],
-    },
-    rungNote: {
-      fontSize: TypographyV2.meta.size - 1,
-      fontFamily: TypographyV2.meta.fontFamily,
-      color: colors.textMuted,
     },
   });
 }

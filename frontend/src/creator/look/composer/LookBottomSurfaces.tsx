@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, type LayoutChangeEvent } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, type LayoutChangeEvent } from 'react-native';
+import { AppSwitch } from '../../../components/primitives/AppSwitch';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -83,6 +84,7 @@ export function LookBottomSurfaces({
   setShowAIEffects,
   autoAdjustActive,
   handleAutoAdjust,
+  isAutoAdjusting,
   currentAdjustments,
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
@@ -134,6 +136,9 @@ export function LookBottomSurfaces({
   setShowAIEffects: (show: boolean) => void;
   autoAdjustActive: React.ComponentProps<typeof AutoAdjustButton>['isActive'];
   handleAutoAdjust: React.ComponentProps<typeof AutoAdjustButton>['onApply'];
+  /** True while `computeAutoAdjust` runs its real pixel analysis — drives
+   *  the button's loading state so a press during analysis is impossible. */
+  isAutoAdjusting: React.ComponentProps<typeof AutoAdjustButton>['isLoading'];
   currentAdjustments: React.ComponentProps<typeof AdjustPanel>['values'];
   handleEffectAdjustChange: React.ComponentProps<typeof AdjustPanel>['onChange'];
   handleEffectAdjustCommit: React.ComponentProps<typeof AdjustPanel>['onCommit'];
@@ -216,7 +221,7 @@ export function LookBottomSurfaces({
                 {mediaLayers.some(layer => layer.manuallyPositioned && !layer.locked && !layer.hidden) && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: Control.row, paddingHorizontal: Space.md }}>
                     <Text style={{ color: colors.textPrimary, flexShrink: 1 }}>{t('look.layout.includePositioned')}</Text>
-                    <Switch value={includePositionedPhotos} onValueChange={setIncludePositionedPhotos}
+                    <AppSwitch value={includePositionedPhotos} onValueChange={setIncludePositionedPhotos}
                       accessibilityLabel={t('look.layout.includePositioned')}
                       accessibilityHint={t('look.layout.includePositionedHint')} />
                   </View>
@@ -379,6 +384,7 @@ export function LookBottomSurfaces({
                 <View style={styles.effectsAutoRow}>
                   <AutoAdjustButton
                     isActive={autoAdjustActive}
+                    isLoading={isAutoAdjusting}
                     onApply={handleAutoAdjust}
                   />
                 </View>

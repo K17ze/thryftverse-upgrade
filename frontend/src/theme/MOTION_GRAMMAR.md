@@ -157,6 +157,43 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
 - **Accessibility:** announce "Refreshing" on release and "Refresh complete"
   on success, via `AccessibilityInfo.announceForAccessibility`.
 
+### 11. Feed-segment content switch — `Motion.transitions.segmentSwitch`
+- **Trigger:** switching a feed's content segments (Discover pills, any
+  tabbed content zone whose segments share one list surface).
+- **Property:** the incoming segment slides in from the side of the switch
+  (16px travel, Prompt tier, crisp easing); the outgoing one exits with it.
+  Reference: Instagram ships a dedicated directional family for exactly this
+  (`newsfeed_pills_switch_left_in` / `_right_in` + their own interpolator).
+- **Family:** Prompt (240ms).
+- **Interruption:** a second switch mid-flight reverses travel; content is
+  never remounted to animate.
+- **Reduced motion:** opacity-only fade, travel zeroed
+  (`useMotionConfig().transitions.segmentSwitch`).
+- **Accessibility:** the new segment's label is the announcement target;
+  the animation never gates it.
+
+### 12. Reveal peek — `Motion.transitions.peek`
+- **Trigger:** a surface presenting itself over content (emoji/reaction peek,
+  message peek, quick-look card).
+- **Property:** scale-in only (0.96 → 1), no travel, Entrance easing.
+  Reference: Instagram `emoji_peek_in/out`, `message_peek_scale_in`.
+- **Family:** Instant (200ms — under the Prompt ceiling; a peek arrives,
+  it does not fly in).
+- **Interruption:** dismiss reverses scale to 1→0.96 and fades.
+- **Reduced motion:** settles instantly, no scale (`scaleFrom: 1`).
+
+## Rationing rule (one line per trigger class)
+
+Motion is rationed like haptics (AGENTS.md §27.9): the vast majority of
+moments are S0–S1 (silent or state-only).
+
+- **Passive scroll / section boundaries:** silent. No haptic, no animation.
+- **Shake:** blocking/destructive errors only — never a background fetch.
+- **Celebration (spring + haptic):** the rare tier only (first sale,
+  milestone). If everything celebrates, nothing does.
+- **Every animation must answer a person's action or show what changed.**
+  Non-user-triggered motion: one orchestrated moment per surface at most.
+
 ## Forbidden motion
 
 These are defects, not style choices (AGENTS.md §17, §4 anti-AI design):

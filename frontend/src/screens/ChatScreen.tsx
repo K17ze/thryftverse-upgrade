@@ -10,14 +10,14 @@ import { RootStackParamList } from "../navigation/types";
 import { openProfile } from "../navigation/openProfile";
 import { openProductDetail } from "../platform/product/openProductDetail";
 import { useAppTheme } from "../theme/ThemeContext";
+import { Space } from "../theme/designTokens";
 import { useChatPreferences } from '../hooks/useChatPreferences';
 import { chatThemeBackground } from '../services/chatPreferencesApi';
 import { useFormattedPrice } from "../hooks/useFormattedPrice";
 import { useBackendData } from "../context/BackendDataContext";
 
-import { useStore } from "../store/useStore";
+import { getAuthStoreGeneration, useStore } from "../store/useStore";
 import {
-  clearComposerStateOnApi,
   pinMessageOnApi,
   unpinMessageOnApi } from "../services/chatApi";
 import { useToast } from "../context/ToastContext";
@@ -33,7 +33,10 @@ import { ChatSafetyBanner } from "../components/chat/ChatSafetyBanner";
 import { ChatBlockedBanner } from "../components/chat/ChatBlockedBanner";
 import { ChatSelectionToolbar } from "../components/chat/ChatSelectionToolbar";
 import { ChatSheets } from "../components/chat/ChatSheets";
+import { GroupDescriptionBar } from "../components/chat/GroupDescriptionBar";
+import { MentionSuggestionPicker } from "../components/chat/MentionSuggestionPicker";
 import { PinnedMessageBar } from "../components/chat/PinnedMessageBar";
+import { ReferencedMessageContextSheet } from "../components/chat/ReferencedMessageContextSheet";
 import { useChatMessageRenderer } from "../components/chat/useChatMessageRenderer";
 import { detectChatSafetyWarning } from "../utils/chatSafetyWarnings";
 import { useVisuallyComplete } from "../performance/visuallyComplete";
@@ -50,8 +53,12 @@ import {
   useChatContextualStack,
   useChatSearchScroll,
   useNewMessageTracker,
+  useGroupSendPermission,
+  useMentionComposer,
   type Message } from "../hooks/chat";
-import { useTypingIndicator, useChatGroupIdentityEvent, setActiveChatConversation } from "../services/realtimeClient";
+import { useTypingUsers, useChatGroupIdentityEvent, useChatGroupMembershipEvent, setActiveChatConversation } from "../services/realtimeClient";
+import { TypingIndicator } from "../components/chat/TypingIndicator";
+import { useReferencedMessageContext } from "../hooks/chat/useReferencedMessageContext";
 type Props = NativeStackScreenProps<RootStackParamList, "Chat">;
 
 export default function ChatScreen({ navigation, route }: Props) {
@@ -63,13 +70,27 @@ export default function ChatScreen({ navigation, route }: Props) {
   const styles = useMemo(() => StyleSheet.create({
     screenRoot: {
       flex: 1,
-      backgroundColor: colors.background } }), [colors]);
+      backgroundColor: colors.background },
+    typingRow: {
+      paddingHorizontal: Space.md,
+      paddingBottom: Space.xxs,
+      alignItems: 'flex-start' } }), [colors]);
 
   const { conversationId, itemId: routeItemId, offerPayload: routeOfferPayload } = route.params;
   const chatPreferences = useChatPreferences(conversationId);
   const chatBackground = chatThemeBackground(chatPreferences.query.data?.theme, isDark, colors.background);
 
   const currentUser = useStore((state) => state.currentUser);
+  const composerAuthGeneration = getAuthStoreGeneration();
+  const composerScope = JSON.stringify([
+    currentUser?.id ?? null,
+    conversationId ?? null,
+    composerAuthGeneration,
+  ]);
+  const activeComposerScopeRef = useRef(composerScope);
+  // Updated during render so callbacks resolving after a route/account switch
+  // cannot commit a voice recording into whichever chat is now visible.
+  activeComposerScopeRef.current = composerScope;
 
   const conversations = useStore((state) => state.conversations);
 
@@ -116,12 +137,24 @@ export default function ChatScreen({ navigation, route }: Props) {
     conversations,
   );
 
+  // Group governance — resolved through the same owner the group members screen
+  // uses. A group's send policy is a server row, and an admin can change it
+  // from another device while this thread is open, so it is read and then kept
+  // current rather than assumed for the length of the visit. A member's right
+  // to post is never inferred from their role alone.
+  const {
+    isGroupManager,
+    canSendMessages,
+    sendPermission,
+    retrySendPermissionCheck,
+  } = useGroupSendPermission({
+    conversation,
+    currentUserId: currentUser?.id,
+    enabled: isGroup,
+  });
+
   // Pin — real endpoint, group admins/owners only (enforced server-side).
-  const currentMemberRole = currentUser?.id
-    ? conversation?.memberRoles?.[currentUser.id]
-    : undefined;
-  const canPinMessage =
-    isGroup && (currentMemberRole === "owner" || currentMemberRole === "admin");
+  const canPinMessage = isGroupManager;
 
   const handlePinMessage = useCallback(
     (msg: Message) => {
@@ -181,8 +214,11 @@ export default function ChatScreen({ navigation, route }: Props) {
     setAttachmentPickerVisible,
     isVoiceRecording,
     setIsVoiceRecording,
-    pendingAttachment,
-    setPendingAttachment,
+    pendingAttachments,
+    removePendingAttachment,
+    clearPendingAttachments,
+    pendingDocument,
+    setPendingDocument,
     reactingToMessage,
     setReactingToMessage,
     searchQuery,
@@ -191,9 +227,12 @@ export default function ChatScreen({ navigation, route }: Props) {
     setSearchMatchIndex,
     isSearchActive,
     setIsSearchActive,
+    clearComposerState,
     handleAttachmentSelect } = useConversationComposer({
     conversationId,
+    currentUserId: currentUser?.id,
     initialSearchQuery: route.params?.focusQuery,
+    initialSearch: route.params?.initialSearch,
     messagesRef,
     show,
     haptic,
@@ -227,11 +266,66 @@ export default function ChatScreen({ navigation, route }: Props) {
     setCautionWarningDismissed,
     dismissMessageWarning } = useConversationSafety({ input });
 
+  // ─── Group composer: @mention suggestions ───
+  // A group has more than one reader, so naming the person a message is
+  // addressed to is the difference between something someone acts on and
+  // something twelve people have to work out. The candidates are this
+  // conversation's own participant profiles — never a global search — so a
+  // stranger cannot be named into a room they are not in.
+  const {
+    mentionQuery,
+    mentionCandidates,
+    memberCount: groupMemberCount,
+    handleTextChange: handleComposerText,
+    handleSelectionChange,
+    handleMentionSelect,
+  } = useMentionComposer({
+    conversation,
+    currentUserId: currentUser?.id,
+    value: input,
+    onChangeValue: setTypingInput,
+    canMentionAll: isGroupManager,
+    enabled: isGroup,
+    onInsert: () => haptic.selection(),
+  });
+
+  const handleComposerSelection = useCallback(
+    (event: { nativeEvent: { selection: { start: number; end: number } } }) => {
+      handleSelectionChange(event.nativeEvent.selection.start, event.nativeEvent.selection.end);
+    },
+    [handleSelectionChange],
+  );
+
+  // The group's own setting decides whether this member may post. When it says
+  // admins only, the composer says so instead of offering a send the room has
+  // closed; when the check failed, it says that too and offers the retry.
+  const groupSendNotice = !isGroup || canSendMessages
+    ? undefined
+    : sendPermission === "restricted"
+      ? { message: chatT("compose.restrictedNotice") }
+      : {
+          message: chatT("compose.permissionCheckFailed"),
+          actionLabel: chatT("compose.permissionRetry"),
+          onAction: retrySendPermissionCheck,
+        };
+
   // Suggested replies are dismissible for the current conversation session.
   // Once dismissed they do not reappear until the conversation changes.
   const [suggestedRepliesDismissed, setSuggestedRepliesDismissed] = useState(false);
 
-  const isTyping = useTypingIndicator(conversationId);
+  // A group's description says what the room is for, so it belongs at the top
+  // of the thread rather than behind the info screen. The reader may put it away
+  // for this visit; another group starts with its own.
+  const [groupDescriptionDismissed, setGroupDescriptionDismissed] = useState(false);
+  useEffect(() => {
+    setGroupDescriptionDismissed(false);
+  }, [conversationId]);
+
+  // The receiving side of the composer's typing round-trip. `isTyping`
+  // feeds the top bar's activity line; the same signal now also renders
+  // the in-thread indicator above the composer, where a conversation's
+  // activity actually belongs.
+  const { isTyping } = useTypingUsers(conversationId);
 
   // Register this thread as the on-screen conversation so the mounted
   // inbox's realtime handler doesn't flag it unread while the user is
@@ -245,16 +339,42 @@ export default function ChatScreen({ navigation, route }: Props) {
 
   // Real-time group identity updates — when an admin changes the group name,
   // avatar, cover, or description, merge it into the local store immediately
-  // so the chat header and info screen stay current without a refetch.
+  // so the chat header and the info screen stay current without a refetch.
+  // The event carries only the fields that changed, so it is merged onto the
+  // conversation the app already holds rather than written as a partial row:
+  // `upsertConversation` reads `messages` off the object it is given, and an
+  // event payload has none.
   const upsertConversation = useStore((state) => state.upsertConversation);
+  const reconcileGroupMembershipEvent = useStore(
+    (state) => state.reconcileGroupMembershipEvent,
+  );
   useChatGroupIdentityEvent(conversationId, (payload) => {
+    if (!conversation) return;
     upsertConversation({
+      ...conversation,
       id: payload.conversationId,
-      title: payload.title ?? undefined,
-      description: payload.description ?? undefined,
-      avatar: payload.avatar ?? undefined,
-      coverPhoto: payload.coverPhoto ?? undefined,
-    } as any);
+      title: payload.title ?? conversation.title,
+      description: payload.description ?? conversation.description,
+      avatar: payload.avatar !== undefined ? (payload.avatar ?? undefined) : conversation.avatar,
+      coverPhoto: payload.coverPhoto !== undefined ? (payload.coverPhoto ?? undefined) : conversation.coverPhoto,
+    });
+  });
+
+  // Group membership is a server fact that changes while the thread is open. A
+  // member added from another device has to be nameable in the messages that
+  // already arrived; a member who was removed — the reader included — is no
+  // longer a participant of the surface they are standing in, so that reader is
+  // taken back to the inbox instead of left in a thread they cannot post in.
+  useChatGroupMembershipEvent(conversationId, (event) => {
+    const removedUserId = event.type === "chat.member.removed"
+      ? event.payload.memberUserId
+      : event.type === "chat.member.left"
+        ? event.payload.actorUserId
+        : null;
+    reconcileGroupMembershipEvent(event);
+    if (removedUserId && removedUserId === currentUser?.id) {
+      navigation.reset({ index: 0, routes: [{ name: "MainTabs", params: { screen: "Inbox" } }] });
+    }
   });
 
   const { formatFromFiat } = useFormattedPrice();
@@ -285,7 +405,8 @@ export default function ChatScreen({ navigation, route }: Props) {
     handleSendVoice,
     handleRetryUpload,
     handleRetrySendMessage,
-    handleSendPendingAttachment: hookSendPendingAttachment,
+    handleSendPendingAttachments: hookSendPendingAttachments,
+    handleSendPendingDocument: hookSendPendingDocument,
     handleUndoDelete,
     handleBulkDelete: hookBulkDelete,
     handleDeleteMessage,
@@ -306,13 +427,31 @@ export default function ChatScreen({ navigation, route }: Props) {
     show,
     haptic,
     onOfferSent: () => {},
-    clearComposerState: clearComposerStateOnApi,
+    clearComposerState,
     navigation,
     isGroup,
     conversationUnread: conversation?.unread,
     markConversationRead,
     appendConversationMessage,
     replaceConversationMessages });
+
+  const handleScopedVoiceSend = useCallback((draft: Parameters<typeof handleSendVoice>[0]) => {
+    if (
+      activeComposerScopeRef.current !== composerScope
+      || getAuthStoreGeneration() !== composerAuthGeneration
+      || (useStore.getState().currentUser?.id ?? undefined) !== currentUser?.id
+    ) return;
+    handleSendVoice(draft);
+  }, [composerAuthGeneration, composerScope, currentUser?.id, handleSendVoice]);
+
+  // One jump owner for pinned and reply references. Loaded messages scroll in
+  // place; absent messages open an isolated server-fetched context window.
+  const referencedContext = useReferencedMessageContext({
+    conversationId,
+    currentUserId: currentUser?.id,
+    messages,
+    scrollToMessage,
+  });
 
   // Update composer hydration ref with the latest messages (the ref was
   // created before useConversationComposer so the hook has a stable object;
@@ -375,8 +514,28 @@ export default function ChatScreen({ navigation, route }: Props) {
   // Adapter: bind composer state to hookSendMessage's (input, replyTo, setInput, setReplyTo) signature.
   // When a message edit is armed the composer commits via the edit API
   // instead of a new send (P2-03).
+  // Adapter: commit what the composer staged. The caption and the armed reply are
+  // read from composer state at the moment of the tap, exactly as hookSendMessage
+  // reads them for a text send, and the staged set is cleared only once the send
+  // has been dispatched.
+  const commitStagedAttachments = useCallback(() => {
+    hookSendPendingAttachments(
+      input,
+      pendingAttachments,
+      () => {
+        clearPendingAttachments();
+        setInput("");
+        setReplyTo(null);
+      },
+      replyTo?.id,
+    );
+  }, [hookSendPendingAttachments, input, pendingAttachments, clearPendingAttachments, setInput, setReplyTo, replyTo?.id]);
+
   const handleSend = useCallback(() => {
     if (isPartnerBlockedRef.current) return;
+    // A group that has closed posting to non-admins has no send control on
+    // screen; this guards the paths that reach a send without the composer.
+    if (!canSendMessages) return;
     notifyStoppedTyping();
     if (editingMessage) {
       hookEditMessage(editingMessage.id, input);
@@ -384,8 +543,15 @@ export default function ChatScreen({ navigation, route }: Props) {
       setEditingMessage(null);
       return;
     }
+    // Media the user staged is part of what they composed. Pressing send commits
+    // the staged set, with the typed text as its caption — a send that dispatched
+    // only the text would leave the photos sitting in the composer.
+    if (pendingAttachments.length) {
+      commitStagedAttachments();
+      return;
+    }
     hookSendMessage(input, replyTo, setInput, setReplyTo);
-  }, [hookSendMessage, hookEditMessage, input, replyTo, setInput, setReplyTo, editingMessage, setEditingMessage, notifyStoppedTyping]);
+  }, [hookSendMessage, hookEditMessage, input, replyTo, setInput, setReplyTo, editingMessage, setEditingMessage, notifyStoppedTyping, canSendMessages, pendingAttachments, commitStagedAttachments]);
 
   // Context-menu Edit action — prefill the composer with the existing text
   // and arm edit mode. Reply context is cleared; a send commits an edit.
@@ -465,14 +631,6 @@ export default function ChatScreen({ navigation, route }: Props) {
   const handleBulkDelete = useCallback(() => {
     hookBulkDelete(selectedMessageIds, exitSelectionMode);
   }, [hookBulkDelete, selectedMessageIds]);
-
-  // Adapter: bind pending attachment state to hookSendPendingAttachment's (caption, pendingAttachment, setPendingAttachment) signature
-  const handleSendPendingAttachment = useCallback(
-    (caption: string) => {
-      hookSendPendingAttachment(caption, pendingAttachment, setPendingAttachment);
-    },
-    [hookSendPendingAttachment, pendingAttachment, setPendingAttachment],
-  );
 
   const linkedListing = useMemo(() => {
     const itemId = routeItemId ?? conversation?.itemId;
@@ -579,7 +737,7 @@ export default function ChatScreen({ navigation, route }: Props) {
     onToggleMessageSelection: toggleMessageSelection,
     onReactionPress: setReactingToMessage,
     onSwipeReply: setReplyTo,
-    onReplyPress: scrollToMessage,
+    onReplyPress: (messageId) => { void referencedContext.open(messageId); },
     onConfirmAgentDraft: confirmAgentDraft,
     onRetryAgentDraft: retryAgentDraft,
     onRetryUpload: handleRetryUpload,
@@ -635,15 +793,22 @@ export default function ChatScreen({ navigation, route }: Props) {
           searchResultLabel={
             searchMatches.length > 0
               ? `${searchMatchIndex + 1}/${searchMatches.length}`
+              : searchQuery.trim()
+                ? chatT("search.noMatches")
+                : undefined
+          }
+          // A query that matched nothing has no previous result and no next one.
+          // The two controls are not rendered for it, rather than rendered and
+          // doing nothing (§12 — no dead chevrons).
+          onPreviousResult={
+            searchMatches.length > 0
+              ? () => setSearchMatchIndex((i) => Math.max(0, i - 1))
               : undefined
           }
-          onPreviousResult={() =>
-            setSearchMatchIndex((i) => Math.max(0, i - 1))
-          }
-          onNextResult={() =>
-            setSearchMatchIndex((i) =>
-              Math.min(searchMatches.length - 1, i + 1),
-            )
+          onNextResult={
+            searchMatches.length > 0
+              ? () => setSearchMatchIndex((i) => Math.min(searchMatches.length - 1, i + 1))
+              : undefined
           }
           onCloseSearch={() => {
             setIsSearchActive(false);
@@ -704,15 +869,24 @@ export default function ChatScreen({ navigation, route }: Props) {
           />
         ) : null}
 
+        {/* Group purpose — visible in the thread, dismissible, opens the info
+            screen when tapped. A room's description is context for the
+            conversation, not a detail filed away in its settings. */}
+        {isGroup && conversation?.description && !groupDescriptionDismissed ? (
+          <GroupDescriptionBar
+            description={conversation.description}
+            onDismiss={() => setGroupDescriptionDismissed(true)}
+            onPress={() => navigation.navigate("GroupChatInfo", {
+              conversationId: conversation.id })}
+          />
+        ) : null}
+
         {/* Pinned message bar — above the message list, below the top bar. */}
         {pinnedMessage ? (
           <PinnedMessageBar
             senderLabel={pinnedMessage.senderLabel}
             text={pinnedMessage.text}
-            onPress={() => {
-              const idx = messages.findIndex((m) => m.id === pinnedMessage.messageId);
-              if (idx >= 0) listRef.current?.scrollToIndex({ index: idx, animated: true });
-            }}
+            onPress={() => { void referencedContext.open(pinnedMessage.messageId); }}
           />
         ) : null}
 
@@ -734,13 +908,42 @@ export default function ChatScreen({ navigation, route }: Props) {
         />
 
         <ChatComposer
+          key={composerScope}
           bottomInset={insets.bottom}
           value={input}
-          onChangeText={setTypingInput}
+          onChangeText={handleComposerText}
+          onSelectionChange={handleComposerSelection}
+          aboveInput={
+            <>
+              {/* In-thread typing indicator — the peer is composing right
+                  now. Dots only: the component makes no name claim it
+                  cannot verify, and the top bar keeps the named line. */}
+              {isTyping ? (
+                <View style={styles.typingRow} accessibilityLiveRegion="polite">
+                  <TypingIndicator dotColor={colors.textSecondary} />
+                </View>
+              ) : null}
+              {isGroup ? (
+                <MentionSuggestionPicker
+                  visible={mentionQuery !== null}
+                  query={mentionQuery ?? ""}
+                  candidates={mentionCandidates}
+                  canMentionAll={isGroupManager}
+                  memberCount={groupMemberCount}
+                  onSelect={handleMentionSelect}
+                />
+              ) : null}
+            </>
+          }
           onSend={handleSend}
           onAttachmentPress={() => setAttachmentPickerVisible(true)}
           onCameraPress={() => handleAttachmentSelect("camera")}
-          onVoiceRecord={handleSendVoice}
+          attachments={pendingAttachments.map((attachment) => ({
+            uri: attachment.uri,
+            type: attachment.mediaType,
+          }))}
+          onRemoveAttachment={removePendingAttachment}
+          onVoiceRecord={handleScopedVoiceSend}
           isVoiceRecording={isVoiceRecording}
           onVoiceRecordingChange={setIsVoiceRecording}
           isSending={composerSending}
@@ -750,7 +953,7 @@ export default function ChatScreen({ navigation, route }: Props) {
                   message: chatT("blockedNotice.message"),
                   actionLabel: chatT("blockedNotice.actionLabel"),
                   onAction: handleUnblockPartner }
-              : undefined
+              : groupSendNotice
           }
           dangerWarning={composerDangerWarning?.message}
           cautionWarning={composerCautionWarning?.message}
@@ -811,9 +1014,9 @@ export default function ChatScreen({ navigation, route }: Props) {
           isSeller={quickReplyRole === 'seller'}
           onMakeOffer={handleMakeOfferFromSheet}
           onShareListing={handleShareListingFromSheet}
-          pendingAttachment={pendingAttachment}
-          onClosePendingAttachment={() => setPendingAttachment(null)}
-          onSendPendingAttachment={handleSendPendingAttachment}
+          pendingDocument={pendingDocument}
+          onClosePendingDocument={() => setPendingDocument(null)}
+          onSendPendingDocument={(caption) => hookSendPendingDocument(caption, pendingDocument, setPendingDocument)}
           chatAgentPickerVisible={chatAgentPickerVisible}
           onCloseAgentPicker={() => setChatAgentPickerVisible(false)}
           onOpenAgentPicker={() => setChatAgentPickerVisible(true)}
@@ -839,6 +1042,12 @@ export default function ChatScreen({ navigation, route }: Props) {
           conversations={conversations}
           confirmation={conversationConfirmation}
           onClearConfirmation={clearConversationConfirmation}
+        />
+        <ReferencedMessageContextSheet
+          context={referencedContext.context}
+          currentUserId={currentUser?.id}
+          onClose={referencedContext.close}
+          onRetry={referencedContext.retry}
         />
       </View>
     </SafeAreaView>

@@ -39,6 +39,14 @@ export function useItemDetailMedia(
     index: number;
     viewer: boolean;
   } | null>(null);
+
+  // Selection is a single route-scoped session, not a cache of gallery state
+  // per listing. Clear it when the route identity changes so returning to a
+  // prior listing cannot revive a fullscreen viewer that was left open there.
+  useEffect(() => {
+    setSelection((previous) => previous?.key === key ? previous : null);
+  }, [key]);
+
   const current = selection?.key === key ? selection : null;
   const entryUri = item?.media?.find((record) =>
     record.uri === initialMediaUri || record.url === initialMediaUri

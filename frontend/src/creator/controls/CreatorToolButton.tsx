@@ -161,6 +161,12 @@ export function CreatorToolButton({
       // already owns a 48pt target, and extra slop overlaps adjacent tools.
       hitSlop={HitSlop.around(targetSize)}
       style={{
+        // The drawn box IS the touch target: a fixed 48pt width + height, so
+        // `HitSlop.around(targetSize)` below resolves to 0 and adjacent tools
+        // never borrow overlap from each other (creatorTouchTargetContract).
+        // Long labels ("Effects" at 12pt tracked) render at their natural
+        // width instead of being ellipsized — the rail is a horizontal
+        // ScrollView, so the wider cell scrolls rather than truncating.
         width: targetSize,
         minHeight: targetSize,
         alignItems: 'center',
@@ -264,6 +270,7 @@ const styles = StyleSheet.create({
   content: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: Space.xs,
   },
   label: {
     fontFamily: TypographyV2.meta.fontFamily,

@@ -29,6 +29,7 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { buildPulseEvents, type PulseEvent, type PulseEventType, type PulseCopy } from '../components/pulse/buildPulseEvents';
+import { ListPrefetch } from '../constants/listPrefetch';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -135,7 +136,7 @@ export default function PulseFeedScreen() {
   const { t } = useAppTranslation('pulseFeed');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { listings, isSyncing, refreshListings } = useBackendData();
+  const { listings, isSyncing, refreshListings, hasMore, loadMoreListings } = useBackendData();
   const { isOffline } = useConnectivity();
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const customAuctions = useStore((state) => state.customAuctions);
@@ -279,11 +280,17 @@ export default function PulseFeedScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        // Pagination honesty: Pulse derives its events from the shared
+        // listings feed, so the feed's cursor is this screen's cursor.
+        // loadMoreListings already guards (hasMore/cursor/in-flight), and
+        // the "caught up" footer only renders once the cursor is spent.
+        onEndReached={() => { void loadMoreListings(); }}
+        onEndReachedThreshold={ListPrefetch.feed}
         refreshControl={
           <AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />
         }
         ListFooterComponent={
-          visibleEvents.length > 0 ? (
+          visibleEvents.length > 0 && !hasMore ? (
             <Text style={styles.caughtUp}>{t('caughtUp')}</Text>
           ) : null
         }

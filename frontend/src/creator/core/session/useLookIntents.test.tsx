@@ -8,6 +8,16 @@ import {
   type CreatorLayer,
 } from '../projectStore/composition';
 import { useLookIntents, type UseLookIntents } from './useLookIntents';
+import { localizeEntryMedia } from './entryMediaLocalize';
+
+vi.mock('./entryMediaLocalize', () => ({
+  localizeEntryMedia: vi.fn(async (media: Array<{ uri: string }>) => {
+    // Keep the async hop visible to tests that unmount before localization ends.
+    await Promise.resolve();
+    await Promise.resolve();
+    return media.map((item) => ({ uri: item.uri }));
+  }),
+}));
 
 // localizeEntryMedia reads expo-file-system / expo-media-library — mock
 // them so the module loads in the test env. file:// URIs pass straight
@@ -79,6 +89,32 @@ const swap = (h: Harness, layerId: string) =>
   h.intents().swapLookAsset(layerId, { mediaUri: 'file:///new.jpg' });
 
 describe('useLookIntents — swapLookAsset failure surface', () => {
+  it('does not let a slower earlier replacement overwrite the latest selection', async () => {
+    const { doc, layer } = docWithMediaLayer();
+    if (layer.type !== 'media') throw new Error('Expected media layer');
+    const h = await mount(doc);
+    let resolveFirst!: (value: Array<{ uri: string; kind: 'image' }>) => void;
+    let resolveSecond!: (value: Array<{ uri: string; kind: 'image' }>) => void;
+    vi.mocked(localizeEntryMedia)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve; }));
+
+    h.intents().swapLookAsset(layer.id, { mediaUri: 'content://first.jpg' });
+    h.intents().swapLookAsset(layer.id, { mediaUri: 'content://second.jpg' });
+    await act(async () => {
+      resolveSecond([{ uri: 'file:///second.jpg', kind: 'image' }]);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveFirst([{ uri: 'file:///first.jpg', kind: 'image' }]);
+      await Promise.resolve();
+    });
+
+    expect(h.updateLayer).toHaveBeenCalledTimes(1);
+    expect(h.updateLayer.mock.calls[0][1].payload?.mediaUri).toBe('file:///second.jpg');
+    await h.unmount();
+  });
+
   it('applies the swap to the live layer when nothing changed mid-copy', async () => {
     const { doc, layer } = docWithMediaLayer();
     const h = await mount(doc);
@@ -109,6 +145,31 @@ describe('useLookIntents — swapLookAsset failure surface', () => {
     const h = await mount(doc);
     swap(h, layer.id);
     h.setDoc(createEmptyDocument('poster'));
+    await act(async () => { await Promise.resolve(); });
+    expect(h.updateLayer).not.toHaveBeenCalled();
+    await h.unmount();
+  });
+
+  it('does not apply a replacement to a different look document with the same layer id', async () => {
+    const { doc, layer } = docWithMediaLayer();
+    const h = await mount(doc);
+    h.intents().swapLookAsset(layer.id, { mediaUri: 'content://new.jpg' });
+    h.setDoc((prev) => ({ ...prev, id: 'replacement-document' }));
+    await act(async () => { await Promise.resolve(); });
+    expect(h.doc().id).toBe('replacement-document');
+    expect(h.updateLayer).not.toHaveBeenCalled();
+    await h.unmount();
+  });
+
+  it('does not overwrite a newer source change made while the import is in flight', async () => {
+    const { doc, layer } = docWithMediaLayer();
+    if (layer.type !== 'media') throw new Error('Expected media layer');
+    const h = await mount(doc);
+    h.intents().swapLookAsset(layer.id, { mediaUri: 'content://stale.jpg' });
+    h.setDoc((prev) => ({
+      ...prev,
+      pages: [{ ...prev.pages[0], layers: [{ ...layer, payload: { ...layer.payload, mediaUri: 'file:///newer.jpg' } }] }],
+    }));
     await act(async () => { await Promise.resolve(); });
     expect(h.updateLayer).not.toHaveBeenCalled();
     await h.unmount();

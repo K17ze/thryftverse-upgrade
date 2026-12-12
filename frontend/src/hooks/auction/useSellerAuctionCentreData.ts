@@ -115,7 +115,12 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
     const clock = minuteClock;
     return allItems.filter((item) => {
       const timing = resolveAuctionTiming(item, clock);
-      return sellerAuctionBucket(timing.effectiveState, item.bidCount) === activeTab;
+      return sellerAuctionBucket({
+        effectiveState: timing.effectiveState,
+        bidCount: item.bidCount,
+        winnerBidderId: item.winnerBidderId,
+        terminalReason: item.terminalReason,
+      }) === activeTab;
     });
   }, [allItems, activeTab, minuteClock]);
 

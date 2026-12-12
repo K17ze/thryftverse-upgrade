@@ -13,21 +13,42 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
+import { Caption } from '../ui/Text';
 import { GroupAvatarMosaic, type MosaicMember } from '../chat/GroupAvatarMosaic';
-import {  Radius, Space, Stroke } from '../../theme/designTokens';
+import { AvatarSize, Control, ProfileLayout, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+
+/* The same identity seam the profile surfaces publish, at the edit rung: the
+   shorter cover an editor shows while the media is being changed, and the avatar
+   rung named for an edit preview. This screen used to hand-type 200 / 96 / 36 for
+   the same three objects, so its cover was taller than the profile's own hero
+   edit and its avatar matched nothing else in the app. */
+const COVER_HEIGHT = ProfileLayout.coverHeightEdit;
+const AVATAR_SIZE = AvatarSize.edit;
+/** Half the avatar sits above the cover seam and half below it, so the overlap is
+ *  derived from the avatar rung instead of being set beside it. */
+const AVATAR_OVERLAP = AVATAR_SIZE / 2;
+const CAMERA_BADGE = Control.chrome;
 
 export interface EditGroupMediaSectionProps {
   coverDisplayUri: string | null;
   isUploadingCover: boolean;
   avatarDisplayUri: string | null;
   isUploadingPhoto: boolean;
+  avatarUploadError: string | null;
+  coverUploadError: string | null;
+  canRetryAvatar: boolean;
+  canRetryCover: boolean;
   isSaving: boolean;
   mosaicMembers: MosaicMember[];
   fallbackInitials: string;
   groupId: string;
   onPickCover: () => void;
   onPickAvatar: () => void;
+  onRetryCover: () => void;
+  onRetryAvatar: () => void;
+  onDiscardFailedCover: () => void;
+  onDiscardFailedAvatar: () => void;
 }
 
 export function EditGroupMediaSection({
@@ -35,12 +56,20 @@ export function EditGroupMediaSection({
   isUploadingCover,
   avatarDisplayUri,
   isUploadingPhoto,
+  avatarUploadError,
+  coverUploadError,
+  canRetryAvatar,
+  canRetryCover,
   isSaving,
   mosaicMembers,
   fallbackInitials,
   groupId,
   onPickCover,
   onPickAvatar,
+  onRetryCover,
+  onRetryAvatar,
+  onDiscardFailedCover,
+  onDiscardFailedAvatar,
 }: EditGroupMediaSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('groups');
@@ -63,7 +92,7 @@ export function EditGroupMediaSection({
           accessibilityRole="button"
           accessibilityLabel={coverDisplayUri ? t('hero.changeCover') : t('create.addCover')}
           accessibilityHint={t('create.mediaHint')}
-          accessibilityState={{ busy: isUploadingCover, disabled: isSaving }}
+          accessibilityState={{ busy: isUploadingCover, disabled: isUploadingCover || isSaving }}
         >
           {coverDisplayUri ? (
             <CachedImage
@@ -80,13 +109,19 @@ export function EditGroupMediaSection({
               </Text>
             </View>
           )}
-          <View style={styles.coverCameraBadge}>
-            {isUploadingCover ? (
-              <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
-            ) : (
-              <AppIcon name="camera" variant="filled" size="sm" color="scrimTextPrimary" accessible={false} />
-            )}
-          </View>
+          {/* The empty state already names the action. Keep the upload state
+              on that single affordance instead of layering a second camera
+              button over the same target. Once media exists, the camera badge
+              remains a quiet edit cue. */}
+          {coverDisplayUri ? (
+            <View style={styles.coverCameraBadge}>
+              {isUploadingCover ? (
+                <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
+              ) : (
+                <AppIcon name="camera" variant="filled" size="sm" color="scrimTextPrimary" accessible={false} />
+              )}
+            </View>
+          ) : null}
         </AnimatedPressable>
       </View>
 
@@ -103,14 +138,14 @@ export function EditGroupMediaSection({
           accessibilityRole="button"
           accessibilityLabel={avatarDisplayUri ? t('hero.changePhoto') : t('hero.addPhoto')}
           accessibilityHint={t('create.mediaHint')}
-          accessibilityState={{ busy: isUploadingPhoto, disabled: isSaving }}
+          accessibilityState={{ busy: isUploadingPhoto, disabled: isUploadingPhoto || isSaving }}
         >
           <GroupAvatarMosaic
             members={mosaicMembers}
             groupPhoto={avatarDisplayUri}
             fallbackInitials={fallbackInitials}
             groupId={groupId}
-            size={96}
+            size={AVATAR_SIZE}
           />
           <View style={styles.cameraBadge}>
             {isUploadingPhoto ? (
@@ -121,6 +156,64 @@ export function EditGroupMediaSection({
           </View>
         </AnimatedPressable>
       </View>
+      {coverUploadError || avatarUploadError ? (
+        <View style={styles.mediaIssues} accessibilityLiveRegion="polite">
+          {coverUploadError ? (
+            <View style={styles.mediaIssueRow}>
+              <Caption color={colors.dangerText} style={styles.mediaIssueText}>
+                {coverUploadError}
+              </Caption>
+              <AnimatedPressable
+                onPress={canRetryCover ? onRetryCover : onPickCover}
+                style={styles.retryTarget}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                accessibilityRole="button"
+                accessibilityLabel={canRetryCover ? t('edit.retryCoverUploadA11y') : t('edit.chooseMediaA11y')}
+              >
+                <Caption color={colors.brand}>{canRetryCover ? t('edit.retryUpload') : t('edit.chooseMedia')}</Caption>
+              </AnimatedPressable>
+              <AnimatedPressable
+                onPress={onDiscardFailedCover}
+                style={styles.retryTarget}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                accessibilityRole="button"
+                accessibilityLabel={t('edit.discardCoverUploadA11y')}
+              >
+                <Caption color={colors.textMuted}>{t('edit.discardFailedUpload')}</Caption>
+              </AnimatedPressable>
+            </View>
+          ) : null}
+          {avatarUploadError ? (
+            <View style={styles.mediaIssueRow}>
+              <Caption color={colors.dangerText} style={styles.mediaIssueText}>
+                {avatarUploadError}
+              </Caption>
+              <AnimatedPressable
+                onPress={canRetryAvatar ? onRetryAvatar : onPickAvatar}
+                style={styles.retryTarget}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                accessibilityRole="button"
+                accessibilityLabel={canRetryAvatar ? t('edit.retryAvatarUploadA11y') : t('edit.chooseMediaA11y')}
+              >
+                <Caption color={colors.brand}>{canRetryAvatar ? t('edit.retryUpload') : t('edit.chooseMedia')}</Caption>
+              </AnimatedPressable>
+              <AnimatedPressable
+                onPress={onDiscardFailedAvatar}
+                style={styles.retryTarget}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                accessibilityRole="button"
+                accessibilityLabel={t('edit.discardAvatarUploadA11y')}
+              >
+                <Caption color={colors.textMuted}>{t('edit.discardFailedUpload')}</Caption>
+              </AnimatedPressable>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </>
   );
 }
@@ -132,7 +225,7 @@ function createStyles(colors: ThemeColors) {
     },
     coverTarget: {
       width: '100%',
-      height: 200,
+      height: COVER_HEIGHT,
       position: 'relative',
     },
     coverImage: {
@@ -154,8 +247,8 @@ function createStyles(colors: ThemeColors) {
       position: 'absolute',
       right: Space.md,
       bottom: Space.md,
-      width: 36,
-      height: 36,
+      width: CAMERA_BADGE,
+      height: CAMERA_BADGE,
       borderRadius: Radius.full,
       alignItems: 'center',
       justifyContent: 'center',
@@ -164,15 +257,17 @@ function createStyles(colors: ThemeColors) {
     identity: {
       alignItems: 'center',
       paddingHorizontal: Space.md,
-      // The parent content column applies `gap: Space.lg` (24) between
-      // siblings; a -64 top margin nets a 40px overlap over the cover —
-      // a deliberate avatar-on-banner stack, not a collision.
-      marginTop: -64,
+      // The parent content column applies `gap: Space.lg` between siblings, so the
+      // offset that produces a half-avatar overlap is that gap plus the overlap.
+      // Both terms come from the same rungs the block is sized from, so changing
+      // the avatar rung moves the seam with it instead of leaving a hand-tuned
+      // negative margin behind.
+      marginTop: -(AVATAR_OVERLAP + Space.lg),
       paddingBottom: Space.xs,
     },
     avatarTarget: {
-      width: 104,
-      height: 104,
+      width: AVATAR_SIZE,
+      height: AVATAR_SIZE,
       borderRadius: Radius.full,
       borderWidth: Stroke.mediaRing,
       alignItems: 'center',
@@ -182,14 +277,34 @@ function createStyles(colors: ThemeColors) {
       position: 'absolute',
       right: -2,
       bottom: 0,
-      width: 32,
-      height: 32,
+      width: Control.chromeCompact,
+      height: Control.chromeCompact,
       borderRadius: Radius.full,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.brand,
       borderWidth: Stroke.emphasis,
       borderColor: colors.background,
+    },
+    mediaIssues: {
+      paddingHorizontal: Space.md,
+      gap: Space.xs,
+      marginTop: -Space.md,
+    },
+    mediaIssueRow: {
+      minHeight: Control.hit,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+    },
+    mediaIssueText: {
+      flex: 1,
+    },
+    retryTarget: {
+      minWidth: 56,
+      minHeight: Control.hit,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });
 }

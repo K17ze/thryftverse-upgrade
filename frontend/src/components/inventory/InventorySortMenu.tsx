@@ -1,10 +1,9 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Typography } from '../../theme/designTokens';
-import type { ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { INVENTORY_SORT_OPTIONS, type InventorySortOption } from '../../hooks/inventory/types';
+import { SortOptionsMenu } from '../filters/SortOptionsMenu';
 import type { InventoryScreenStyles } from './inventoryScreenStyles';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -14,7 +13,6 @@ export interface InventorySortMenuProps {
   sortMenuOpen: boolean;
   onToggleMenu: () => void;
   onSelectOption: (option: InventorySortOption) => void;
-  colors: ThemeColors;
   styles: InventoryScreenStyles;
 }
 
@@ -25,7 +23,6 @@ export function InventorySortMenu({
   sortMenuOpen,
   onToggleMenu,
   onSelectOption,
-  colors,
   styles,
 }: InventorySortMenuProps) {
   const haptic = useHaptic();
@@ -51,35 +48,21 @@ export function InventorySortMenu({
         </Pressable>
       </View>
 
-      {/* Sort menu — inline dropdown */}
-      {sortMenuOpen ? (
-        <View style={styles.sortMenu}>
-          {INVENTORY_SORT_OPTIONS.map((opt) => {
-            const isActive = opt.key === sortOption;
-            const label = t(opt.labelKey);
-            return (
-              <Pressable
-                key={opt.key}
-                onPress={() => { haptic.selection(); onSelectOption(opt.key); }}
-                style={[styles.sortMenuItem, opt.key === INVENTORY_SORT_OPTIONS[INVENTORY_SORT_OPTIONS.length - 1].key && { borderBottomWidth: 0 }]}
-                accessibilityRole="button"
-                accessibilityLabel={t('a11y.sortBy', { option: label })}
-              >
-                <Text
-                  style={[
-                    styles.sortMenuItemText,
-                    { color: isActive ? colors.brand : colors.textPrimary },
-                    isActive && { fontFamily: Typography.family.semibold },
-                  ]}
-                >
-                  {label}
-                </Text>
-                {isActive ? <AppIcon concept="check" size={IconSize.sm} color="brand" accessible={false} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
+      {/* The option list is the shared sort control: a radiogroup with checked
+         state, presented as a sheet. This surface used to write its own inline
+         dropdown and announce each option as a plain button, so the active sort
+         was never voiced as selected. */}
+      <SortOptionsMenu<InventorySortOption>
+        options={INVENTORY_SORT_OPTIONS.map((opt) => ({
+          value: opt.key,
+          label: t(opt.labelKey),
+          accessibilityLabel: t('a11y.sortBy', { option: t(opt.labelKey) }),
+        }))}
+        activeValue={sortOption}
+        onSelect={(option) => { haptic.selection(); onSelectOption(option); }}
+        open={sortMenuOpen}
+        onDismiss={onToggleMenu}
+      />
     </>
   );
 }

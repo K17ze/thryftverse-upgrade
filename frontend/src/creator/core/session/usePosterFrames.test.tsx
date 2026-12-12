@@ -3,11 +3,21 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createEmptyDocument,
+  createMediaLayer,
   type CreatorDocument,
   type CreatorPage,
 } from '../projectStore/composition';
 import { MAX_PAGES } from './constants';
 import { usePosterFrames, type UsePosterFrames } from './usePosterFrames';
+import { localizeEntryMedia } from './entryMediaLocalize';
+
+vi.mock('./entryMediaLocalize', () => ({
+  localizeEntryMedia: vi.fn(async (media: Array<{ uri: string }>) => {
+    await Promise.resolve();
+    await Promise.resolve();
+    return media.map((item) => ({ uri: item.uri }));
+  }),
+}));
 
 // localizeEntryMedia reads expo-file-system / expo-media-library — mock
 // them so the module loads in the test env. file:// URIs pass straight
@@ -114,6 +124,64 @@ describe('usePosterFrames — addPosterFrame', () => {
 });
 
 describe('usePosterFrames — addPosterFrames / replacePosterFrameMedia', () => {
+  it('keeps the latest frame replacement when localization resolves out of order', async () => {
+    const doc = createEmptyDocument('poster');
+    const h = await mount(doc);
+    const pageId = doc.pages[0].id;
+    let resolveFirst!: (value: Array<{ uri: string; kind: 'image' }>) => void;
+    let resolveSecond!: (value: Array<{ uri: string; kind: 'image' }>) => void;
+    vi.mocked(localizeEntryMedia)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve; }));
+
+    h.frames().replacePosterFrameMedia(pageId, { id: 'first', uri: 'content://first.jpg', kind: 'image' });
+    h.frames().replacePosterFrameMedia(pageId, { id: 'second', uri: 'content://second.jpg', kind: 'image' });
+    await act(async () => {
+      resolveSecond([{ uri: 'file:///second.jpg', kind: 'image' }]);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      resolveFirst([{ uri: 'file:///first.jpg', kind: 'image' }]);
+      await Promise.resolve();
+    });
+
+    const replacedLayer = h.doc().pages[0].layers[0];
+    expect(h.doc().pages[0].layers).toHaveLength(1);
+    expect(replacedLayer.type).toBe('media');
+    if (replacedLayer.type === 'media') {
+      expect(replacedLayer.payload.mediaUri).toBe('file:///second.jpg');
+    }
+    await h.unmount();
+  });
+
+  it('does not apply an import to a different poster document with a reused page id', async () => {
+    const doc = createEmptyDocument('poster');
+    const h = await mount(doc);
+    const pageId = doc.pages[0].id;
+    h.frames().replacePosterFrameMedia(pageId, { id: 'a', uri: 'content://a.jpg', kind: 'image' });
+    h.setDoc((prev) => ({ ...prev, id: 'replacement-document' }));
+    await act(async () => { await Promise.resolve(); });
+    expect(h.doc().id).toBe('replacement-document');
+    expect(h.doc().pages[0].layers).toHaveLength(0);
+    await h.unmount();
+  });
+
+  it('does not overwrite a newer frame source while the import is in flight', async () => {
+    const doc = createEmptyDocument('poster');
+    const h = await mount(doc);
+    const pageId = doc.pages[0].id;
+    h.frames().replacePosterFrameMedia(pageId, { id: 'a', uri: 'content://stale.jpg', kind: 'image' });
+    h.setDoc((prev) => ({
+      ...prev,
+      pages: [{ ...prev.pages[0], layers: [createMediaLayer({ uri: 'file:///newer.jpg', kind: 'image' })] }],
+    }));
+    await act(async () => { await Promise.resolve(); });
+    const current = h.doc().pages[0].layers[0];
+    expect(current.type).toBe('media');
+    if (current.type === 'media') expect(current.payload.mediaUri).toBe('file:///newer.jpg');
+    await h.unmount();
+  });
+
   it('appends one page per imported asset', async () => {
     const h = await mount(createEmptyDocument('poster'));
     await act(async () => {

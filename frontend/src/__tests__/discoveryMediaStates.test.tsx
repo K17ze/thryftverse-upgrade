@@ -5,10 +5,12 @@
  *   18 (P1): non-listing media units (look / poster / moodboard covers)
  *     rendered through bare ExpoImage with no onError or placeholder, so a
  *     failed decode left the parent's neutral fill carrying the whole tile.
- *     DiscoveryMediaImage now gives every unit type the same contract a
- *     listing tile gets from CachedImage: a missing or failed source keeps
- *     the authored frame and shows a quiet media-unavailable glyph — never
- *     a blank rect, never unrelated stock imagery.
+ *     Every feed unit now decodes through the app's shared `CachedImage`, with
+ *     the feed's own authored unavailable-media state supplied through its
+ *     `fallback` slot: a missing or failed source keeps the authored frame and
+ *     shows a quiet media-unavailable glyph — never a blank rect, never
+ *     unrelated stock imagery, and never a second image component drifting out
+ *     of step with the first.
  *   19 (P2): creator verification glyphs used `colors.brand` (near-black in
  *     the light theme) over a dark scrim — unreadable over imagery. They now
  *     use the media-overlay foreground role (colors.mediaOverlayText).
@@ -26,6 +28,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { DiscoveryFeedUnit } from '../contracts/discoveryFeedUnit';
 import { LIGHT_COLORS } from '../constants/colors';
+import { Motion } from '../theme/motionTokens';
 
 // ── Shared mutable harness ──
 const h = vi.hoisted(() => ({
@@ -88,11 +91,11 @@ vi.mock('../components/ProductCard', () => {
   };
 });
 
-// Only the URI resolver is imported by the grid; CachedImage's own failure
-// contract is the reference behavior, not the unit under test.
-vi.mock('../components/CachedImage', () => ({
-  resolveCachedImageSourceUri: (uri: string) => uri,
-}));
+// The feed renders through the real CachedImage. It used to be stubbed here
+// because the tiles had their own image component; now they share the app's
+// decoder, and that shared decoder is exactly what these tests need to see
+// working (its placeholder precedence, its error state, its reset on a new
+// source).
 
 vi.mock('../components/skeletons/MasonrySkeleton', () => ({
   MasonrySkeleton: () => null,
@@ -338,10 +341,9 @@ describe('PinterestMasonryGrid — verification glyph contrast (finding 19)', ()
 // GAP (blurhash audit) — server-truth LQIP + focal forwarding
 //
 // Look/poster/moodboard units now carry optional blurhash/lqip/focalPoint,
-// sourced from the media asset behind the rendered URI. DiscoveryMediaImage
-// forwards them through the same placeholder/contentPosition contract
-// CachedImage uses — absent values mean NO placeholder, never a fabricated
-// one.
+// sourced from the media asset behind the rendered URI. The feed forwards them
+// through the shared decoder's placeholder/contentPosition contract — absent
+// values mean NO placeholder, never a fabricated one.
 // ============================================================================
 describe('PinterestMasonryGrid — placeholder + focal forwarding (blurhash audit)', () => {
   it('look cover forwards blurhash as the LQIP placeholder and focalPoint as contentPosition', async () => {
@@ -358,14 +360,25 @@ describe('PinterestMasonryGrid — placeholder + focal forwarding (blurhash audi
     await act(async () => renderer.unmount());
   });
 
-  it('falls back to the lqip data-URI placeholder when no blurhash exists', async () => {
+  it('falls back to the lqip data-URI as a preview layer when no blurhash exists', async () => {
     const renderer = await renderGrid([lookUnit({
       lqip: 'data:image/jpeg;base64,AAAA',
     })]);
 
-    const image = findImages(renderer.root)[0];
-    expect(image.props.placeholder).toEqual({ uri: 'data:image/jpeg;base64,AAAA' });
-    expect(image.props.contentPosition).toBeUndefined();
+    /* The shared decoder does not stuff an LQIP into `placeholder`: it paints
+       the LQIP as its own layer under the real image, cropped identically, so
+       the crossfade to full resolution does not shift the framing. That is the
+       contract every other media surface in this app already uses. */
+    const images = findImages(renderer.root);
+    const preview = images.find((n) => n.props.source?.uri === 'data:image/jpeg;base64,AAAA');
+    const cover = images.find((n) => n.props.source?.uri === 'https://img.test/look-1.jpg');
+    expect(preview).toBeTruthy();
+    expect(cover).toBeTruthy();
+    const previewProps = preview!.props;
+    const coverProps = cover!.props;
+    expect(coverProps.placeholder).toBeUndefined();
+    expect(previewProps.contentPosition).toBeUndefined();
+    expect(coverProps.contentPosition).toBeUndefined();
 
     await act(async () => renderer.unmount());
   });
@@ -443,13 +456,15 @@ describe('PinterestMasonryGrid — reduced motion (finding 20)', () => {
     await act(async () => renderer.unmount());
   });
 
-  it('keeps the authored 160ms transition under normal motion', async () => {
+  it('uses the published media-load crossfade under normal motion', async () => {
     const renderer = await renderGrid([lookUnit(), posterUnit()]);
 
     const images = findImages(renderer.root);
     expect(images).toHaveLength(2);
     for (const image of images) {
-      expect(image.props.transition).toBe(160);
+      // The feed no longer hand-picks its own media crossfade. It uses the same
+      // published transition every other media surface in the app uses.
+      expect(image.props.transition).toBe(Motion.transitions.mediaLoad.duration);
     }
 
     await act(async () => renderer.unmount());

@@ -16,7 +16,12 @@ import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import * as commerceService from '@/lib/api/services/commerce';
 import * as listingsService from '@/lib/api/services/listings';
 import * as priceAlertsService from '@/lib/api/services/priceAlerts';
-import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
+import {
+  listingCapabilities,
+  listingStateKeysForViewer,
+  resolveListingStateCopy,
+} from '@/lib/commerce/capabilities';
+import { useLocale } from '@/lib/i18n';
 import {
   useMyListingOffer,
   useSellerTrustSummary,
@@ -33,6 +38,7 @@ export function useBuyPanelWorkflow(listing: Listing) {
   const { user } = useSession();
   const queryClient = useQueryClient();
   const { requireAuth, wall } = useSignupWall();
+  const { t } = useLocale();
 
   const hydrated = useHydrated();
   const wishlisted = useStore((s) => s.wishlist.includes(listing.id));
@@ -71,16 +77,10 @@ export function useBuyPanelWorkflow(listing: Listing) {
   const sellerTrustPending = DATA_MODE === 'live' && sellerTrustQuery.isLoading;
 
   const caps = listingCapabilities(listing, user?.id, sellerTrust);
-  const stateCopy = listingStateCopy(caps, sellerTrust);
-  const blockedStateCopy = {
-    label: 'Blocked',
-    subtitle: 'You blocked this seller — purchases, offers and messages are off.',
-  };
-  const effectiveStateCopy = sellerBlocked
-    ? caps.unavailableReason || caps.sellerSuspended
-      ? stateCopy
-      : blockedStateCopy
-    : stateCopy;
+  const effectiveStateCopy = resolveListingStateCopy(
+    t,
+    listingStateKeysForViewer(caps, sellerTrust, sellerBlocked),
+  );
 
   const { data: activeOffer } = useMyListingOffer(
     listing.id,

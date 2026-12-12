@@ -68,6 +68,10 @@ import { pageStartMsById, pageSpanMs } from '../core/projectStore/composition/ti
 import { useClipOps } from './useClipOps';
 import { useTrackOps } from './useTrackOps';
 import { planBeatAutoCuts } from './timeline/beatAutoCut';
+import {
+  mapMusicBeatsToTimelineMs,
+  type MusicBeatPlacement,
+} from './timeline/trimSnap';
 import { useBeatGrid } from '../core/audio';
 import { derivePosterAudioUri } from './composer/posterDerived';
 import { resolvePlayheadPageSync } from './playheadPageSync';
@@ -213,6 +217,16 @@ export interface UsePosterTimelineResult {
    * applying it to a clip.
    */
   beatMarkers: PosterBeatMarkers | null;
+  /**
+   * Music-driven beat instants in ABSOLUTE timeline ms (GAP-EDT-07
+   * timeline half): `beatMarkers` mapped through the placed music layer's
+   * geometry, with beats outside the track's audible window dropped. Null
+   * when the analyzed audio is not a placed music track (the same-source
+   * path already covers a clip's own audio) or no grid exists. Consumers
+   * apply it to ANY clip — the instants are timeline-space, not source-
+   * space, so no same-source rule binds them.
+   */
+  musicBeatTimelineMs: number[] | null;
 }
 
 // ── Hook ─────────────────────────────────────────────────────────────
@@ -512,6 +526,39 @@ export function usePosterTimeline({
     };
   }, [analyzedAudioUri, beatGrid]);
 
+  // ── Music-driven beat snap (GAP-EDT-07 timeline half) ───────────────
+  // When the analyzed audio is a PLACED music layer's preview, its source-
+  // time beats map to absolute timeline ms through the layer's own
+  // geometry (timeRange start + trimStartMs source offset), so a video
+  // clip's trim can snap to the music's beat instead of only to its own
+  // audio. A music layer without a usable timeRange, or analyzed audio
+  // that is a video's own sound, yields null — the same-source path in
+  // useClipOps/TimelineTrack stays the only snap in that case.
+  const musicBeatTimelineMs = useMemo<number[] | null>(() => {
+    if (!beatMarkers || beatMarkers.markersMs.length === 0) return null;
+    let placement: MusicBeatPlacement | null = null;
+    for (const p of document.pages) {
+      for (const l of p.layers) {
+        if (l.type !== 'music' || l.payload.previewUrl !== beatMarkers.sourceUri) continue;
+        const range = l.timeRange ?? l.payload.timeRange;
+        const startTimelineMs = range?.startMs;
+        if (!Number.isFinite(startTimelineMs)) continue; // unplaced music — not a snap source
+        placement = {
+          startTimelineMs: startTimelineMs as number,
+          endTimelineMs: Number.isFinite(range?.endMs) ? (range?.endMs as number) : null,
+          sourceStartMs: Number.isFinite(l.payload.trimStartMs)
+            ? (l.payload.trimStartMs as number)
+            : 0,
+        };
+        break;
+      }
+      if (placement) break;
+    }
+    if (!placement) return null;
+    const mapped = mapMusicBeatsToTimelineMs(beatMarkers.markersMs, placement);
+    return mapped.length > 0 ? mapped : null;
+  }, [document, beatMarkers]);
+
   // ── Clip operation handlers (useClipOps) ───────────────────────────
   // Clip-mutating ops resolve the clip's owning page via clipPageIndices
   // and commit through updateLayerInPage + commitDocument. Duration-
@@ -544,6 +591,7 @@ export function usePosterTimeline({
     setPickerMode,
     selectedLayer,
     beatMarkers,
+    musicBeatTimelineMs,
     editingTextLayerId,
   });
 
@@ -673,5 +721,6 @@ export function usePosterTimeline({
     handleAutoCutBeats,
     autoCutBeatCount,
     beatMarkers,
+    musicBeatTimelineMs,
   };
 }

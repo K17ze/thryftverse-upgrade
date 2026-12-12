@@ -12,7 +12,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPreview }: CreatorPublishSheetProps) {
   const { t } = useAppTranslation('creator');
-  const { document, navigation, colors, haptic, reduceMotion, publishState, setPublishState, isCheckingResult, styles, stage, progressWidth, progressAnimatedStyle, uploadManager, handleClose, handlePublish, handleSaveDraftWithState, handleCancelUpload, handleRetry, handleSaveDraftFromError, handleCheckPublishResult, handleCheckSchedule, handleRetrySchedule, handleReloadFromServer, handleDuplicateAsNewDraft, errorMessage, publishedId, scheduleError } = useCreatorPublishWorkflow({ visible, onClose, editingLookId });
+  const { document, navigation, colors, haptic, reduceMotion, publishState, setPublishState, isCheckingResult, canRetryOriginal, handleRetryOriginal, styles, stage, progressWidth, progressAnimatedStyle, uploadManager, handleClose, handlePublish, handleSaveDraftWithState, handleCancelUpload, handleRetry, handleSaveDraftFromError, handleCheckPublishResult, handleCheckSchedule, handleRetrySchedule, handleReloadFromServer, handleDuplicateAsNewDraft, errorMessage, publishedId, scheduleError } = useCreatorPublishWorkflow({ visible, onClose, editingLookId });
   if (!visible && stage === 'review') return null;
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.85}>
@@ -141,6 +141,7 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
             detail={errorMessage}
             isChecking={isCheckingResult}
             onCheck={handleCheckPublishResult}
+            onRetryOriginal={canRetryOriginal ? handleRetryOriginal : undefined}
           />
         )}
 

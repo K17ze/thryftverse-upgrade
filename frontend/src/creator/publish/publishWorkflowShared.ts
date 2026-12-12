@@ -11,7 +11,6 @@ import { serialiseCompositionDocument } from '../core/projectStore/compositionCo
 import { walkMediaReferences, isLocalUri as isLocalUriWalker } from '../core/projectStore/mediaReferenceWalker';
 import { queryClient, queryKeys } from '../../platform/server';
 export { replaceMediaReference as replaceUriInDoc } from '../core/projectStore/mediaReferenceReplacement';
-import { CreatorDraftService } from '../core/projectStore/drafts';
 import type { PublishFailureReason } from './publishErrors';
 import { namespaceT } from '../../i18n/i18n';
 
@@ -154,14 +153,17 @@ export function generatePublicationAttemptId(): string {
  *  - Profile (user looks, profile stats)
  *  - Discovery feed
  *  - Poster AsyncStorage cache (handled by invalidatePosterCache in the API layer)
- *  - Local drafts (the published document is no longer a draft)
+ *  - Local drafts are retained until cleanup can prove the stored document
+ *    is the exact immutable snapshot that was published.
  *
  * React Query caches are invalidated (not removed) so background refetch
- * keeps the current data visible while fresh data loads. The draft is
- * deleted from AsyncStorage so the drafts list doesn't show published
- * content.
+ * keeps the current data visible while fresh data loads. Draft deletion is
+ * intentionally deferred: the publish result may belong to an older send
+ * snapshot while the local draft contains unsaved or newer edits. Removing
+ * by document ID alone can destroy that work, including on reconciliation
+ * where the original snapshot is no longer available.
  */
-export function invalidateCachesAfterPublish(documentId: string, creatorId: string | null): void {
+export function invalidateCachesAfterPublish(creatorId: string | null): void {
   // React Query — profile and discovery
   if (creatorId) {
     queryClient.invalidateQueries({ queryKey: queryKeys.user.looks(creatorId) }).catch(() => {});
@@ -169,8 +171,6 @@ export function invalidateCachesAfterPublish(documentId: string, creatorId: stri
   }
   queryClient.invalidateQueries({ queryKey: queryKeys.discover.feed }).catch(() => {});
 
-  // Local draft — the document is now published, remove it from drafts
-  void CreatorDraftService.deleteDraft(documentId);
 }
 
 // ── Shared publish-command builder ──────────────────────────────────

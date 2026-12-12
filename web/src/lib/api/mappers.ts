@@ -52,6 +52,15 @@ import type {
 } from '@/lib/contracts/coown';
 import { timeAgo } from '@/lib/utils/format';
 import { filterSellerSustainabilityTags } from '../../../../packages/contracts/sustainabilityTags';
+// The narrow projection below asks "is this shipment in flight" of the API's own
+// status value; that is the shared vocabulary's question, not a list of
+// spellings this mapper keeps.
+import { isInTransitStatus } from '../../../../packages/domain/orderStatus';
+// The listing state and hold provenance are the same shared vocabulary the native app and the API's
+// own detail gate read. A mapper that admits its own list of accepted statuses is how a status the
+// schema declares got folded into an unreadable one.
+import { resolveListingStatus } from '../../../../packages/domain/listingStatus';
+import { resolveListingHoldSource } from '../../../../packages/domain/listingHold';
 import type {
   OrderDetailPayload,
   OrderListItem,
@@ -106,11 +115,18 @@ export interface BackendListingRow {
   bidCount?: number | string | null;
   currentBid?: number | string | null;
   currentBidGbp?: number | string | null;
-  /** Offerability flag — no list/detail wire emits one today (the
-   *  platform has no per-listing opt-out; see domain.listingOpenToOffers).
-   *  Read tolerantly so a future payload lands without a contract edit. */
+  /** The seller's own offer decision — `listings.accepts_offers` (migration 378, NOT NULL DEFAULT
+   *  true), which the detail payload emits as `openToOffers` (backend/api/src/index.ts:18968) and the
+   *  offer routes enforce with 409 OFFERS_DISABLED. A payload that omits it has not projected the
+   *  column, which is not the same as the seller having declined. */
   acceptsOffers?: boolean | null;
   openToOffers?: boolean | null;
+  /** Why a paused listing is paused — `listings.pause_source` (migration 305), emitted by both detail
+   *  payload paths as `holdSource` (backend/api/src/index.ts:18933, :21190). Without it a page cannot
+   *  tell the seller's own pause from a listing another buyer is mid-checkout on. */
+  holdSource?: string | null;
+  pause_source?: string | null;
+  pauseSource?: string | null;
   /** Seller-declared offer floor (migration 362) — listings.min_offer_pct
    *  serialized camel, plus the server-computed GBP floor. */
   minOfferPct?: number | string | null;
@@ -216,21 +232,25 @@ function normalizeCondition(value: unknown): ListingCondition | null {
   return null;
 }
 
+/**
+ * The status a row is claiming, resolved through the shared listing vocabulary rather than a switch
+ * written here. A private list of accepted spellings is how `risk_pending` and `scheduled` — states the
+ * schema admits and the API returns deliberately — got folded to 'unknown' at this boundary, which left
+ * a browser reader with no way to tell a moderated listing from a corrupted one. 'unknown' stays the
+ * answer for a claim the schema cannot hold, never for a state this client had not heard of.
+ */
 function normalizeStatus(value: unknown): Listing['status'] {
-  if (typeof value !== 'string') return 'unknown';
-  const normalized = value.trim().toLowerCase();
-  switch (normalized) {
-    case 'draft':
-    case 'active':
-    case 'paused':
-    case 'reserved':
-    case 'sold':
-    case 'deleted':
-    case 'removed':
-      return normalized;
-    default:
-      return 'unknown';
-  }
+  return resolveListingStatus(value) as Listing['status'];
+}
+
+/**
+ * Which of migration 305's provenances a paused row carries, in whichever spelling that payload
+ * projects the column. A value the column cannot hold maps to null: the row does not say why it is
+ * paused, and a word invented for it would be a claim this client cannot support.
+ */
+function mappedHoldSource(row: BackendListingRow): Listing['holdSource'] {
+  const resolved = resolveListingHoldSource(row.holdSource ?? row.pause_source ?? row.pauseSource);
+  return resolved === 'unknown' ? null : resolved;
 }
 
 function collectMedia(row: BackendListingRow): string[] {
@@ -397,6 +417,10 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
         : typeof row.acceptsOffers === 'boolean'
           ? row.acceptsOffers
           : null,
+    // The detail payload carries this (backend/api/src/index.ts:18933). Reading it is what lets a page
+    // tell the seller's own pause from a listing another buyer is mid-checkout on; a provenance the
+    // column cannot hold is not a claim to render, so it maps to null rather than to a word.
+    holdSource: mappedHoldSource(row),
     status,
     shippingMethod: row.shippingMethod ?? null,
     shippingPayer: row.shippingPayer ?? null,
@@ -1439,7 +1463,7 @@ export function mapToBaseOrder(o: CommerceUserOrderApi): Order {
       ? 'delivered'
       : o.status === 'cancelled' || o.status === 'refunded' || o.status === 'returned'
         ? 'cancelled'
-        : o.status === 'shipped' || o.status === 'in transit' || o.status === 'out for delivery'
+        : isInTransitStatus(o.status)
           ? 'shipped'
           : 'pending';
   return {
@@ -1567,7 +1591,7 @@ export interface MarketCoOwnAssetApi {
     version?: number;
     asOf: string;
     sourceAsOf: string;
-    connectionStatus: 'live' | 'stale' | 'closed';
+    connectionStatus: 'live' | 'stale' | 'closed' | 'degraded';
     lastExecutionPriceGbp: number | null;
     lastExecutionAt: string | null;
     volume24hGbp: number | null;

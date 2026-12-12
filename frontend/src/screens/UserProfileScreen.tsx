@@ -117,7 +117,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
     handleRefresh,
     refetchProfile,
     refetchReviews,
-  } = useUserProfileData(targetUserId, activeTab, shopSegment, { q: shopSearch.query, sort: shopSearch.sort });
+  } = useUserProfileData(targetUserId, activeTab, shopSegment, { q: shopSearch.query, sort: shopSearch.sortParameter });
 
   const currentDestination: string = activeTab === 'Listings' ? `${activeTab}-${shopSegment}` : activeTab;
 

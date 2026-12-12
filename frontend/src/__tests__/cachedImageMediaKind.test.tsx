@@ -68,4 +68,5 @@ describe('CachedImage media kind', () => {
     expect(tree.root.findAllByType('ExpoImage' as React.ElementType)).toHaveLength(0);
     await act(async () => tree.unmount());
   });
+
 });

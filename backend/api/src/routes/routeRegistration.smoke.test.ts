@@ -110,8 +110,19 @@ function extractRouteLiterals(source: string): Array<{ method: string; path: str
 
 const AUCTION_LIFETIME_ROUTES = [
   "GET /users/me/auction-bids/lookup-by-key/:idempotencyKey",
+  // A seller's launch reconciles the same way. Without it the only way to learn
+  // whether a lost response created a lot is to launch again.
+  "GET /users/me/auctions/lookup-by-key/:idempotencyKey",
+  // A buyer's Buy Now reconciles the same way. It is the app's one-click
+  // purchase, and until now the sheet told bidders to check the result of a
+  // purchase the app had no way to check.
+  "GET /users/me/auction-purchases/lookup-by-key/:idempotencyKey",
   "GET /auctions/:auctionId/payment-status",
   "POST /auctions/:auctionId/cancel",
+  // The seller's end-early is a lifecycle action: it closes the lot and settles
+  // to the high bidder. It was defined in the registrar without being named here,
+  // which made this guard fail against committed code.
+  "POST /auctions/:auctionId/end-early",
   "POST /auctions/:auctionId/payment",
   "POST /auctions/:auctionId/second-chance/accept",
   "POST /auctions/:auctionId/second-chance/decline",
@@ -228,7 +239,7 @@ test("PUT /chat/conversations/:id/preferences reaches the handler", async () => 
 
 // ── Auction lifecycle (static guards) ───────────────────────────────
 
-test("registerAuctionLifecycleRoutes defines exactly the seven expected routes", () => {
+test("registerAuctionLifecycleRoutes defines exactly the lifecycle routes it names", () => {
   const source = readFileSync(path.join(here, "auctions.ts"), "utf-8");
   const start = source.indexOf("export const registerAuctionLifecycleRoutes");
   assert.ok(start > -1, "registerAuctionLifecycleRoutes export is missing from auctions.ts");
@@ -241,7 +252,7 @@ test("registerAuctionLifecycleRoutes defines exactly the seven expected routes",
   assert.deepEqual(
     [...defined].sort(),
     [...AUCTION_LIFETIME_ROUTES].sort(),
-    "lifecycle registrar must not define routes beyond the seven lifecycle endpoints",
+    "lifecycle registrar must not define routes beyond the lifecycle endpoints it names",
   );
 });
 

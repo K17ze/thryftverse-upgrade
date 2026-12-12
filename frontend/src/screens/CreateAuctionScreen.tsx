@@ -30,14 +30,20 @@ import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Stroke, Typo
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
-import { createAuction } from '../services/marketApi';
-import { parseApiError } from '../lib/apiClient';
+import {
+  createAuction,
+  lookupAuctionLaunchByIdempotencyKey,
+  type AuctionLaunchLookupValue,
+} from '../services/marketApi';
+import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import { useUnknownOutcomeReconciliation } from '../hooks/useUnknownOutcomeReconciliation';
 import { createStableId } from '../utils/createStableId';
+import { formatShortDate, formatTime } from '../utils/dateFormat';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { EmptyState } from '../components/EmptyState';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { queryKeys } from '../platform/server/queryKeys';
-import { AuctionBidLadderPreview, suggestedBidIncrement } from '../components/auction/AuctionBidLadderPreview';
+import { AuctionBidLadderPreview } from '../components/auction/AuctionBidLadderPreview';
 import { AuctionListingPickerSheet } from '../components/auction/create/AuctionListingPickerSheet';
 import {
   buildAuctionPayloadAmounts,
@@ -45,9 +51,11 @@ import {
   auctionDraftFingerprint,
   isAuctionPickerEligibleStatus,
   buildAuctionPrefillSeed,
+  resolveAuctionBidStepPreview,
   type AuctionDraftField,
   type AuctionDraftErrorKey,
 } from '../components/auction/create/auctionDraft';
+import { MAX_SELLER_BID_INCREMENT_GBP } from '../../../packages/domain/auctionBidIncrement';
 import { haptics } from '../utils/haptics';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -164,6 +172,19 @@ export default function CreateAuctionScreen() {
   // auctions.
   const idempotencyKeyRef = useRef(createStableId());
   const fingerprintRef = useRef('');
+  /* A launch has three endings, and this screen used to know two of them: the route
+   * created a lot, or the route said no. The third — the request left and no answer
+   * came back — was reported as a failure, which is the one reading that is certainly
+   * wrong. The lot may already be live. The seller is then told to retry a launch that
+   * may already have happened, and the only thing standing between them and two live
+   * auctions is a key they never see. */
+  const [launchUncertain, setLaunchUncertain] = useState(false);
+  const mountedRef = useRef(true);
+  const { reconcile } = useUnknownOutcomeReconciliation();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const [resultData, setResultData] = useState<{
     auctionId: string;
@@ -266,8 +287,7 @@ export default function CreateAuctionScreen() {
     setLaunchAttempted(true);
     const amounts = buildAuctionPayloadAmounts(draftFields, {
       toGbp: fromDisplayToGbp,
-      maxIncrementDisplay: fromGbpToDisplay(1000),
-      suggestedIncrementDisplay: suggestedBidIncrement(startingBidNum),
+      maxIncrementDisplay: fromGbpToDisplay(MAX_SELLER_BID_INCREMENT_GBP),
     });
     if (!amounts) {
       show(draftErrorText(draftCheck.firstError?.key ?? 'invalidStartingBid'), 'error');
@@ -294,19 +314,13 @@ export default function CreateAuctionScreen() {
 
     haptics.press();
     setIsSubmitting(true);
-    try {
-      const result = await createAuction({
-        listingId: selectedListing.id,
-        startsAt: new Date(startsAtMs).toISOString(),
-        endsAt: new Date(endsAtMs).toISOString(),
-        startingBidGbp: amounts.startingBidGbp,
-        idempotencyKey,
-        ...(amounts.minIncrementGbp ? { minIncrementGbp: amounts.minIncrementGbp } : {}),
-        ...(amounts.reservePriceGbp ? { reservePriceGbp: amounts.reservePriceGbp } : {}),
-        ...(amounts.buyNowPriceGbp ? { buyNowPriceGbp: amounts.buyNowPriceGbp } : {}),
-        antiSniping: ANTI_SNIPING_PRESETS[antiSnipingMode],
-      });
+    setLaunchUncertain(false);
 
+    /** The result moment, built from the draft the seller just submitted. Used by the
+     *  reconciled path as well: a confirmed launch is the same lot, described the same
+     *  way, and the seller should not get a lesser confirmation because their response
+     *  was lost on the way back. */
+    const completeLaunch = (auctionId: string) => {
       const startLabel =
         startInMinutes === 0
           ? t('auction.create.liveImmediately')
@@ -317,7 +331,7 @@ export default function CreateAuctionScreen() {
         : t('auction.create.durationFallback', { hours: durationHours });
 
       setResultData({
-        auctionId: result.id,
+        auctionId,
         title: selectedListing.title,
         imageUrl: getListingCoverUri(selectedListing.images, ''),
         scheduled: startInMinutes > 0,
@@ -331,9 +345,58 @@ export default function CreateAuctionScreen() {
       show(startInMinutes > 0 ? t('auction.create.scheduled') : t('auction.create.live'), 'success');
       void refreshListings();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(selectedListing.id) });
-      void queryClient.invalidateQueries({ queryKey: ['auctions', 'home'] });
+      // No auction-home invalidation here: no query owns that key. The auction surfaces read through their
+      // own focus refresh, which is what actually re-fetches the board when the seller lands on it.
+    };
+
+    try {
+      const result = await createAuction({
+        listingId: selectedListing.id,
+        startsAt: new Date(startsAtMs).toISOString(),
+        endsAt: new Date(endsAtMs).toISOString(),
+        startingBidGbp: amounts.startingBidGbp,
+        idempotencyKey,
+        // The step is always stated: a blank field means the tier for this lot's opening price, which
+        // is what the preview showed and what the ladder promised.
+        minIncrementGbp: amounts.minIncrementGbp,
+        ...(amounts.reservePriceGbp ? { reservePriceGbp: amounts.reservePriceGbp } : {}),
+        ...(amounts.buyNowPriceGbp ? { buyNowPriceGbp: amounts.buyNowPriceGbp } : {}),
+        antiSniping: ANTI_SNIPING_PRESETS[antiSnipingMode],
+      });
+      completeLaunch(result.id);
     } catch (err) {
-      show(parseApiError(err, t('auction.create.launchFailed')).message, 'error');
+      const parsed = parseApiError(err, t('auction.create.launchFailed'));
+
+      if (!isMutationOutcomeUnknown(parsed)) {
+        // The route read the request and declined it. Nothing was created, the reason is
+        // known, and the seller can fix it and try again.
+        show(parsed.message, 'error');
+      } else {
+        /* No answer came back. The key is unchanged for an unchanged draft, and the route
+         * replays a same-key launch against `auctions.idempotency_key` under a partial
+         * unique index, so a retry cannot create a second lot. That makes retrying safe —
+         * it does not make the answer known. Ask for the answer first. */
+        setLaunchUncertain(true);
+        const outcome = await reconcile<AuctionLaunchLookupValue>({
+          lookup: () => lookupAuctionLaunchByIdempotencyKey(idempotencyKey),
+          onAcknowledged: (auction) => {
+            // The server's own row proves the lot exists. Nothing else about this outcome
+            // is uncertain.
+            setLaunchUncertain(false);
+            completeLaunch(auction.id);
+          },
+          onSafeToRetry: () => {
+            setLaunchUncertain(false);
+            show(t('auction.create.launchNotCreated'), 'error');
+          },
+          shouldContinue: () => mountedRef.current,
+        });
+        if (outcome.outcome === 'unresolved') {
+          // Still unknown after the reconciliation window. The honest state is left on
+          // screen: the seller can look, and the draft is intact so launching again stays safe.
+          haptics.error();
+        }
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -343,25 +406,18 @@ export default function CreateAuctionScreen() {
   const startingBidNum = Number(startingBidInput) || 0;
   const reservePriceNum = reservePriceInput ? Number(reservePriceInput) : undefined;
   const buyNowPriceNum = buyNowEnabled && buyNowInput ? Number(buyNowInput) : undefined;
-  // Displayed/enforced bid step: the seller's entry when valid, else the
-  // suggested increment for this floor — the same value submitted at launch.
-  const minIncrementNum = useMemo(() => {
-    const parsed = Number(minIncrementInput);
-    return minIncrementInput.trim() && Number.isFinite(parsed) && parsed > 0
-      ? parsed
-      : undefined;
-  }, [minIncrementInput]);
-  const effectiveIncrement = minIncrementNum ?? suggestedBidIncrement(startingBidNum);
 
   // Absolute scheduled start (eBay: "Scheduled start %1$s at %2$s") — a
-  // relative "In 180m" forces the seller to do clock arithmetic; print the
-  // actual wall-clock moment the auction goes live.
+  // relative "In 180m" forces the seller to do clock arithmetic; print the actual wall-clock moment the
+  // auction goes live. Both halves come from the app's date authority: named formats chosen for a moment
+  // that is later today or in the next few days, read in the reader's language, rather than Intl options
+  // assembled at the call site from the phone's locale.
   const scheduledStartLabel = useMemo(() => {
     if (startInMinutes === 0) return null;
     const start = new Date(Date.now() + startInMinutes * 60 * 1000);
     return t('auction.create.scheduledStart', {
-      date: start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
-      time: start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+      date: formatShortDate(start),
+      time: formatTime(start),
     });
   }, [startInMinutes, t]);
 
@@ -377,13 +433,22 @@ export default function CreateAuctionScreen() {
     }),
     [startingBidInput, reservePriceInput, buyNowEnabled, buyNowInput, minIncrementInput],
   );
+  // What the bid step will really be. Resolved through the shared bid-increment authority in GBP —
+  // the currency a lot is stored and bid in — because the price tiers are GBP-denominated and the
+  // seller's own step is a FLOOR: the app never lets a lot be outbid by less than the tier for its
+  // price. The preview and the launched auction take the answer from this one call, so the ladder
+  // cannot promise a bid the route would reject.
+  const bidStep = useMemo(
+    () => resolveAuctionBidStepPreview(draftFields, { toGbp: fromDisplayToGbp }),
+    [draftFields, fromDisplayToGbp],
+  );
+  const enforcedStepDisplay = bidStep ? fromGbpToDisplay(bidStep.enforcedStepGbp) : 0;
   const draftCheck = useMemo(
     () =>
       validateAuctionDraft(draftFields, {
-        maxIncrementDisplay: fromGbpToDisplay(1000),
-        suggestedIncrementDisplay: suggestedBidIncrement(startingBidNum),
+        maxIncrementDisplay: fromGbpToDisplay(MAX_SELLER_BID_INCREMENT_GBP),
       }),
-    [draftFields, fromGbpToDisplay, startingBidNum],
+    [draftFields, fromGbpToDisplay],
   );
   // Error keys resolve to literal t() calls — the copy tests require the
   // keys this screen asks for to be statically visible in source.
@@ -737,8 +802,11 @@ export default function CreateAuctionScreen() {
                     </Pressable>
                   </View>
 
-                  {/* Minimum bid step — optional override; the ladder below
-                      previews the exact step that will be enforced. */}
+                  {/* Minimum bid step — optional override. The placeholder carries the step that
+                      applies if the field is left alone, and the note below appears when the seller's
+                      own figure is below the tier for this price: their number is a floor, and the app
+                      says which figure it will enforce rather than accepting theirs and quietly using
+                      another. */}
                   <View style={styles.bidStepRow}>
                     <View style={styles.bidStepMeta}>
                       <Text style={styles.bidStepLabel}>{t('auction.create.minBidStep')}</Text>
@@ -752,7 +820,7 @@ export default function CreateAuctionScreen() {
                         value={minIncrementInput}
                         onChangeText={setMinIncrementInput}
                         onBlur={() => touchField('increment')}
-                        placeholder={effectiveIncrement.toFixed(2)}
+                        placeholder={enforcedStepDisplay.toFixed(2)}
                         accessibilityLabel={t('auction.create.minBidStepA11y')}
                       />
                     </View>
@@ -760,6 +828,12 @@ export default function CreateAuctionScreen() {
                   {fieldError('increment') ? (
                     <Text style={styles.fieldError} accessibilityLiveRegion="polite">
                       {fieldError('increment')}
+                    </Text>
+                  ) : bidStep?.stepRaisedAboveSeller ? (
+                    <Text style={styles.bidStepNote} accessibilityLiveRegion="polite">
+                      {t('auction.create.minStepRaisedToTier', {
+                        amount: formatFromFiat(bidStep.enforcedStepGbp, 'GBP'),
+                      })}
                     </Text>
                   ) : null}
                 </View>
@@ -893,11 +967,10 @@ export default function CreateAuctionScreen() {
                   )}
                 </View>
 
-                {/* 4. Interactive Bid Progression Ladder — previews the
-                    enforced step, never a simulated one */}
+                {/* 4. Bid progression — every figure here is the one the launched lot will carry. */}
                 <AuctionBidLadderPreview
                   startingBid={startingBidNum}
-                  minIncrement={effectiveIncrement}
+                  enforcedStep={enforcedStepDisplay}
                   reservePrice={reservePriceNum}
                   buyNowPrice={buyNowPriceNum}
                   currencyCode={currencyCode}
@@ -999,6 +1072,26 @@ export default function CreateAuctionScreen() {
                 <Text style={styles.dockBlockReason} accessibilityLiveRegion="polite">
                   {draftErrorText(draftCheck.firstError.key)}
                 </Text>
+              ) : null}
+              {/* The one outcome the app cannot state as a fact, stated as what it is. A toast
+                  would be gone before the seller had finished reading it, and this state outlives
+                  the attempt — the lot may already be live. */}
+              {launchUncertain ? (
+                <View style={styles.dockUncertain} accessibilityLiveRegion="polite">
+                  <Text style={styles.dockUncertainTitle}>{t('auction.create.outcomeUnknownTitle')}</Text>
+                  <Text style={styles.dockUncertainBody}>{t('auction.create.outcomeUnknownBody')}</Text>
+                  <Pressable
+                    style={styles.dockUncertainAction}
+                    hitSlop={HitSlop.around(TypographyV2.meta.lineHeight)}
+                    onPress={() => {
+                      haptics.tap();
+                      navigation.navigate('SellerAuctionCentre');
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('auction.create.outcomeUnknownActionA11y')}>
+                    <Text style={styles.dockUncertainActionText}>{t('auction.create.outcomeUnknownAction')}</Text>
+                  </Pressable>
+                </View>
               ) : null}
               <View style={styles.dockActionRow}>
                 <Pressable
@@ -1509,6 +1602,14 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       width: Space.xxl * 3,
       flexShrink: 0,
     },
+    bidStepNote: {
+      // Not an error. The seller's figure stands as a floor and the app raises it to the tier for this
+      // price, so this is a correction in secondary text — never the field-error treatment.
+      marginTop: Space.xs,
+      fontSize: TypographyV2.meta.size - 1,
+      fontFamily: Typography.family.medium,
+      color: colors.textSecondary,
+    },
     izeConversionPill: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1787,6 +1888,38 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       fontFamily: Typography.family.semibold,
       color: colors.dangerText,
       textAlign: 'center',
+    },
+    /* The unconfirmed launch reads as text in the dock, not as a panel inside it: the
+       dock is one column of reading, and a bordered box would give a warning more
+       weight than the action it is standing next to. Same type scale as the block
+       reason, warning tone because the fact at stake is a lot that may be live. */
+    dockUncertain: {
+      flexDirection: 'column',
+      gap: Space.xxs,
+    },
+    dockUncertainTitle: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.warningText,
+      textAlign: 'center',
+    },
+    dockUncertainBody: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: Typography.family.regular,
+      color: colors.textSecondary,
+      lineHeight: TypographyV2.meta.lineHeight,
+      textAlign: 'center',
+    },
+    /* The visible shape stays a line of text and the hit area is derived from it,
+       which is what the token table asks for: a text action declares no box of its
+       own, so declaring one would only be a number with a name attached. */
+    dockUncertainAction: {
+      alignSelf: 'center',
+    },
+    dockUncertainActionText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.textPrimary,
     },
   });
 }

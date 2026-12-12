@@ -4,26 +4,27 @@ import { View,
   Text,
   StyleSheet,
   ScrollView,
-  StatusBar } from 'react-native';
+  StatusBar,
+  useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
 import { useTaxonomy } from '../context/TaxonomyContext';
-import { useBackendData } from '../context/BackendDataContext';
 import { type TaxonomyNode } from '../contracts/taxonomy';
 import { buildCategoryIndex,
   childrenOf,
   findRowByToken,
-  parentOf,
-  rootOf,
-  rowForListing } from '../utils/categoryTree';
-import { ChromeGeometry, Space, Radius, Control, LetterSpacing } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
-import { VisualCategoryTile } from '../components/discover/VisualCategoryTile';
+  rootOf } from '../utils/categoryTree';
+import { ChromeGeometry, FeedLayout, Space, Radius, Control } from '../theme/designTokens';
+import { MAX_FONT_SCALE, typographyV2Style } from '../theme/typography.v2';
+import {
+  VisualCategoryTile,
+  VisualCategoryTileSkeleton } from '../components/discover/VisualCategoryTile';
 import '../i18n/i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { categoryGridLayout } from '../utils/categoryGridLayout';
 
 type RouteT = RouteProp<RootStackParamList, 'CategoryTree'>;
 
@@ -42,21 +43,29 @@ type RouteT = RouteProp<RootStackParamList, 'CategoryTree'>;
  */
 const MAX_TREE_DEPTH = 3;
 
+/** Loading draws this many placeholder rows under the header. */
+const SKELETON_ROWS = 3;
+
 type CategoryTreeParams = {
   categoryPrefix?: string;
   depth?: number;
 };
 
+/** The two counts the index may honestly state: how many rows sit beneath a tile. */
+type SectionCountKey = 'category.sectionCount' | 'category.subcategoryCount';
+
 /**
  * The category index.
  *
  * This page answers one question — "which category do I want?" — so it is an
- * index of categories and nothing else. Every tile carries the category's own
- * photography where the app already has it, because a wall of grey panels with
- * a grid glyph on each is a scaffold, not a marketplace. The count under a tile
- * is the number of sections the taxonomy actually has, which is knowable; the
- * number of items inside a category is not knowable from this page, so it is
- * not shown.
+ * index of categories and nothing else. Every row is the same authored,
+ * typography-led entry: a bare monochrome mark, the category's own name, and
+ * the number of sections the taxonomy really has beneath it, all on the flat
+ * canvas — no plate, no fill, no hairline around a cell. No photography is
+ * drawn here and no label is composited over an image; a category is a
+ * destination, not media. That is what closes the old failure where a borrowed
+ * listing cover carried a baked-in label under our own title ("Women" over
+ * "WOMEN").
  *
  * Drilling into a section opens that section's listings page. It used to open
  * the parent category instead, which meant a tile named "Clothing" and a tile
@@ -69,9 +78,6 @@ export default function CategoryTreeScreen() {
   const route = useRoute<RouteT>();
   const { colors, isDark } = useAppTheme();
   const { categories, isLoading } = useTaxonomy();
-  // The listings the app already holds. Read, never re-requested: this is the
-  // same pool the feed, Browse and the category pages share.
-  const { listings } = useBackendData();
   const { t } = useAppTranslation('browse');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -104,34 +110,15 @@ export default function CategoryTreeScreen() {
   const sections = prefixNode ? childrenOf(categoryIndex, prefixNode) : [];
 
   /**
-   * A category tile's photograph, taken from the listings that belong to it.
-   *
-   * One pass over the pool the app already has: a listing speaks for its own
-   * row and for every category above it, because that is what a category tile
-   * represents. A row with no image in its branch gets nothing and keeps the
-   * tile's placeholder — no invented artwork, no reused stock cover for
-   * eleven different categories.
+   * Grid geometry from the published feed owner, at the width this page actually
+   * uses. The page insets its content by `FeedLayout.gridEdgeMargin`, and the
+   * tiles must fill what is left after the real gutters — deriving the tile
+   * width from the raw window with a different inset assumption is what made two
+   * columns impossible and left the whole right half of the viewport empty.
    */
-  const coverByRow = useMemo(() => {
-    const covers = new Map<string, string>();
-    if (categories.length === 0) return covers;
-    for (const listing of listings) {
-      // The same cover preference the feed cards use: the sized media record
-      // when the row carries one, the plain image list otherwise.
-      const uri = listing.media?.[0]?.uri ?? listing.images?.[0];
-      if (!uri) continue;
-      const row = rowForListing(categoryIndex, listing.category, listing.subcategory ?? undefined);
-      if (!row) continue;
-      const visited = new Set<string>();
-      let cursor: TaxonomyNode | undefined = row;
-      while (cursor && !visited.has(cursor.id)) {
-        visited.add(cursor.id);
-        if (!covers.has(cursor.id)) covers.set(cursor.id, uri);
-        cursor = parentOf(categoryIndex, cursor);
-      }
-    }
-    return covers;
-  }, [categoryIndex, categories.length, listings]);
+  const { width: windowWidth } = useWindowDimensions();
+  const gridLayout = categoryGridLayout(windowWidth);
+  const { columns, tileWidthAt } = gridLayout;
 
   const openCategoryDetail = (category: TaxonomyNode, subcategoryId?: string) => {
     // Section selections push CategoryDetail instead of navigating to Browse:
@@ -143,15 +130,97 @@ export default function CategoryTreeScreen() {
       subcategoryId });
   };
 
+  /**
+   * A top-level tile either opens the next level of the index or, at the depth
+   * cap, the category's listings. A row with no children skips the push: its
+   * index page could only ever show the "View all" action, so the tile goes
+   * where that action goes instead of making the buyer tap twice for nothing.
+   */
+  const openRootCategory = (row: TaxonomyNode) => {
+    if (canPushTree && childrenOf(categoryIndex, row).length > 0) {
+      navigation.push('CategoryTree', {
+        categoryPrefix: row.id,
+        depth: depth + 1 });
+      return;
+    }
+    openCategoryDetail(row);
+  };
+
   // The count a tile may honestly carry: how many rows the taxonomy actually
   // has under this one. A section-less category is not "0 sections" — the
-  // title is the label. Item counts are not knowable from this page, so no
-  // tile carries one.
-  const countChildren = (row: TaxonomyNode, labelKey: 'category.sectionCount' | 'category.subcategoryCount') => {
+  // title is the label, and the count line is simply absent (fail-closed).
+  const countChildren = (row: TaxonomyNode, labelKey: SectionCountKey) => {
     const count = childrenOf(categoryIndex, row).length;
     if (count === 0) return undefined;
     return t(labelKey, { count });
   };
+
+  /**
+   * One grid for every level of the index. The placeholder rows the loading
+   * state draws use the same columns and the same cell width, so the silhouette
+   * that resolves into categories is the one that was reserved.
+   */
+  const renderGrid = (
+    rows: TaxonomyNode[],
+    countKey: SectionCountKey,
+    select: (row: TaxonomyNode) => void,
+  ) => (
+    <View style={styles.gridWrap}>
+      <View style={styles.grid}>
+        {rows.map((row, index) => (
+          <VisualCategoryTile
+            key={row.id}
+            categoryId={row.id}
+            title={row.name}
+            width={tileWidthAt(index)}
+            subtitle={countChildren(row, countKey)}
+            accessibilityLabel={t('category.tileA11y', { category: row.name })}
+            onPress={() => select(row)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+
+  const renderLoadingGrid = () => (
+    <View
+      style={styles.gridWrap}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('category.loading')}
+      accessibilityLiveRegion="polite"
+    >
+      <View style={styles.grid}>
+        {Array.from({ length: columns * SKELETON_ROWS }, (_, index) => (
+          <VisualCategoryTileSkeleton key={index} width={tileWidthAt(index)} />
+        ))}
+      </View>
+    </View>
+  );
+
+  const renderSectionChips = (category: TaxonomyNode, rows: TaxonomyNode[]) => (
+    <View style={styles.sectionChipWrap}>
+      {rows.map((row) => (
+        <AnimatedPressable
+          key={row.id}
+          style={styles.sectionChip}
+          onPress={() => openCategoryDetail(category, row.id)}
+          activeOpacity={0.85}
+          scaleValue={0.97}
+          accessibilityRole="button"
+          accessibilityLabel={t('category.tileA11y', { category: row.name })}
+          accessibilityHint={t('category.railNarrowHint', { subcategory: row.name })}
+        >
+          <Text
+            style={styles.sectionChipText}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {row.name}
+          </Text>
+        </AnimatedPressable>
+      ))}
+    </View>
+  );
 
   const browseMarketplaceCta = (
     <AnimatedPressable
@@ -175,6 +244,7 @@ export default function CategoryTreeScreen() {
             <AnimatedPressable
               style={styles.backBtn}
               onPress={() => navigation.goBack()}
+              activeOpacity={0.92}
               accessibilityRole="button"
               accessibilityLabel={t('category.backA11y')}
             >
@@ -185,42 +255,16 @@ export default function CategoryTreeScreen() {
             </Text>
           </View>
 
-          {topLevel.length > 0 ? (
-            <View style={styles.gridWrap}>
-              <View style={styles.grid}>
-                {topLevel.map((row) => (
-                  <VisualCategoryTile
-                    key={row.id}
-                    title={row.name}
-                    imageUri={coverByRow.get(row.id)}
-                    subtitle={countChildren(row, 'category.sectionCount')}
-                    accessibilityLabel={t('category.tileA11y', { category: row.name })}
-                    onPress={() => {
-                      if (canPushTree) {
-                        navigation.push('CategoryTree', {
-                          categoryPrefix: row.id,
-                          depth: depth + 1 });
-                        return;
-                      }
-                      // Depth cap reached: open the category's listings rather
-                      // than stacking another copy of the index.
-                      openCategoryDetail(row);
-                    }}
-                    size="medium"
-                  />
-                ))}
-              </View>
-            </View>
-          ) : isLoading ? (
-            <View style={styles.errorWrap} accessibilityLiveRegion="polite">
-              <Text style={styles.errorText}>{t('category.loading')}</Text>
-            </View>
-          ) : (
-            <View style={styles.errorWrap}>
-              <Text style={styles.errorText}>{t('category.loadFailedBody')}</Text>
-              {browseMarketplaceCta}
-            </View>
-          )}
+          {topLevel.length > 0
+            ? renderGrid(topLevel, 'category.sectionCount', openRootCategory)
+            : isLoading
+              ? renderLoadingGrid()
+              : (
+                <View style={styles.errorWrap}>
+                  <Text style={styles.errorText}>{t('category.loadFailedBody')}</Text>
+                  {browseMarketplaceCta}
+                </View>
+              )}
         </ScrollView>
       </SafeAreaView>
     );
@@ -234,12 +278,13 @@ export default function CategoryTreeScreen() {
           <AnimatedPressable
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
+            activeOpacity={0.92}
             accessibilityRole="button"
             accessibilityLabel={t('category.backA11y')}
           >
             <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
-          <Text style={styles.editorialTitle}>{t('category.unavailableTitle')}</Text>
+          <Text style={styles.editorialTitle} accessibilityRole="header">{t('category.unavailableTitle')}</Text>
         </View>
         <View style={styles.errorWrap}>
           <Text style={styles.errorText}>{t('category.unavailableBody')}</Text>
@@ -259,47 +304,30 @@ export default function CategoryTreeScreen() {
           <AnimatedPressable
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
+            activeOpacity={0.92}
             accessibilityRole="button"
             accessibilityLabel={t('category.backA11y')}
           >
             <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
           </AnimatedPressable>
-          <Text style={styles.editorialTitle}>{prefixNode.name}</Text>
+          <Text style={styles.editorialTitle} accessibilityRole="header">{prefixNode.name}</Text>
         </View>
 
         {/* The whole category, which no section tile can show */}
-        <View>
-          <AnimatedPressable
-            style={styles.viewAllRow}
-            onPress={() => openCategoryDetail(prefixNode)}
-            activeOpacity={0.92}
-            accessibilityRole="button"
-            accessibilityLabel={t('category.viewAll', { category: prefixNode.name })}
-          >
-            <Text style={styles.viewAllText}>{t('category.viewAll', { category: prefixNode.name })}</Text>
-            <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
-          </AnimatedPressable>
-        </View>
+        <AnimatedPressable
+          style={styles.viewAllRow}
+          onPress={() => openCategoryDetail(prefixNode)}
+          activeOpacity={0.92}
+          accessibilityRole="button"
+          accessibilityLabel={t('category.viewAll', { category: prefixNode.name })}
+        >
+          <Text style={styles.viewAllText} numberOfLines={2}>
+            {t('category.viewAll', { category: prefixNode.name })}
+          </Text>
+          <AppIcon concept="forward" variant="filled" size="md" color="background" decorative />
+        </AnimatedPressable>
 
-        {sections.length > 0 ? (
-          <View style={styles.gridWrap}>
-            <View style={styles.grid}>
-              {sections.map((row) => (
-                <VisualCategoryTile
-                  key={row.id}
-                  title={row.name}
-                  imageUri={coverByRow.get(row.id)}
-                  subtitle={countChildren(row, 'category.subcategoryCount')}
-                  accessibilityLabel={t('category.tileA11y', { category: row.name })}
-                  onPress={() => openCategoryDetail(prefixNode, row.id)}
-                  size="medium"
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        <View style={{ height: 60 }} />
+        {sections.length > 0 ? renderSectionChips(prefixNode, sections) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -309,8 +337,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
 
+    /* Back control, then the page title. The back box is a 44pt target with no
+       visible container — the title keyline, not a chrome plate, aligns it. */
     editorialHeader: {
-      paddingHorizontal: Space.md,
+      paddingHorizontal: FeedLayout.gridEdgeMargin,
       paddingTop: Space.sm,
       paddingBottom: Space.lg },
     backBtn: {
@@ -320,35 +350,60 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'flex-start',
       marginBottom: Space.sm },
     editorialTitle: {
-      fontSize: TypographyV2.display.size,
-      fontFamily: TypographyV2.display.fontFamily,
-      color: colors.textPrimary,
-      letterSpacing: TypographyV2.display.letterSpacing - 0.3,
-      lineHeight: TypographyV2.display.lineHeight + 2 },
+      ...typographyV2Style('screenTitle'),
+      color: colors.textPrimary },
 
+    /* The whole category. One filled action above the index: the section tiles
+       all lead into the same page, so the shortcut stays the dominant control. */
     viewAllRow: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: Space.lg,
-      paddingHorizontal: Space.lg,
+      gap: Space.sm,
+      paddingVertical: Space.mdLg,
+      paddingHorizontal: Space.md,
       backgroundColor: colors.brand,
-      marginHorizontal: Space.md,
+      marginHorizontal: FeedLayout.gridEdgeMargin,
       marginBottom: Space.lg,
-      borderRadius: Radius.xl },
+      borderRadius: Radius.lg },
     viewAllText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      color: colors.background,
-      letterSpacing: LetterSpacing.wide + 0.18 },
+      ...typographyV2Style('bodyStrong'),
+      flexShrink: 1,
+      color: colors.background },
 
     gridWrap: {
-      marginHorizontal: Space.md,
+      marginHorizontal: FeedLayout.gridEdgeMargin,
       marginBottom: Space.lg },
+    /* The column gutter is the feed's own 8pt; rows take a 24pt break because a
+       plate-free cell ends in a meta line on the flat canvas — nothing but the
+       gap separates it from the mark below, so the feed's 8pt vertical gutter
+       would read the meta line as part of the next tile. */
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: Space.sm },
+      columnGap: FeedLayout.gridGap,
+      rowGap: Space.lg },
+    sectionChipWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'flex-start',
+      gap: Space.sm,
+      marginHorizontal: FeedLayout.gridEdgeMargin,
+      marginBottom: Space.lg },
+    sectionChip: {
+      minHeight: Control.chrome,
+      maxWidth: '100%',
+      paddingHorizontal: Space.smMd,
+      paddingVertical: Space.xs,
+      borderWidth: 1,
+      borderColor: colors.borderInteractive,
+      borderRadius: Radius.lg,
+      backgroundColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center' },
+    sectionChipText: {
+      ...typographyV2Style('body'),
+      color: colors.textPrimary,
+      flexShrink: 1 },
 
     // Explore-tab nested: the tab bar floats over this page (scroll-bottom
     // contract, ChromeGeometry docs).
@@ -356,28 +411,25 @@ function createStyles(colors: ThemeColors) {
 
     errorWrap: {
       flex: 1,
-      paddingHorizontal: Space.md,
+      paddingHorizontal: FeedLayout.gridEdgeMargin,
       paddingTop: Space.xl,
       alignItems: 'center' },
     errorText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
+      ...typographyV2Style('body'),
       color: colors.textSecondary,
       textAlign: 'center',
-      lineHeight: TypographyV2.body.lineHeight + 4,
       marginBottom: Space.lg },
     errorCta: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: Space.lg,
-      paddingHorizontal: Space.lg,
+      gap: Space.sm,
+      paddingVertical: Space.mdLg,
+      paddingHorizontal: Space.md,
       backgroundColor: colors.brand,
-      borderRadius: Radius.xl,
+      borderRadius: Radius.lg,
       minWidth: 220 },
     errorCtaText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      color: colors.background,
-      letterSpacing: LetterSpacing.wide + 0.18 } });
+      ...typographyV2Style('bodyStrong'),
+      color: colors.background } });
 }

@@ -494,6 +494,32 @@ export const registerListingLifecycleRoutes = ({
             sellerId: source.seller_id,
             request,
           });
+          // Buyers who asked about the SOURCE listing are the only audience
+          // for a relist — they requested exactly this event. Fire-and-forget
+          // like the activation fan-out: the clone write is durable, and a
+          // notification failure is logged, never thrown.
+          void (async () => {
+            const [{ notifyInterestedBuyersOfRelist }, { queueUserNotification }] =
+              await Promise.all([
+                import('./listingInterest.js'),
+                import('../lib/workerRuntime.js'),
+              ]);
+            await notifyInterestedBuyersOfRelist({
+              db,
+              sourceListingId: listingId,
+              cloneListingId: clone.listingId,
+              title: preflight.title,
+              priceGbp: Number(preflight.price_gbp ?? 0),
+              imageUrl: preflight.image_url,
+              sellerId: source.seller_id,
+              queueNotification: queueUserNotification,
+            });
+          })().catch((interestError) => {
+            request.log.error(
+              { err: interestError, listingId, cloneId: clone.listingId },
+              'Failed to notify interested buyers after relist',
+            );
+          });
         }
         await recordPublishExecution(db, publishDecision, clone.listingId);
 

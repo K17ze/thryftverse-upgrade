@@ -5,34 +5,35 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { auctionCopyKey } from '../../utils/auctionCopyResolution';
 import { type ReserveStatus } from '../../utils/auctionDetailLogic';
 
-interface Props {
-  status: ReserveStatus;
-  compact?: boolean;
-  /** Show a short explanation below the badge (for detail screens) */
-  showExplanation?: boolean;
-}
-
-export function ReserveStatusBadge({ status, compact, showExplanation }: Props) {
+/**
+ * The reserve posture as a status mark, on the surface where a bid is being placed.
+ *
+ * `hidden` is not a posture, it is the absence of one: a lot with no reserve shows nothing, and the
+ * app never says "no reserve" to a bidder because the seller's floor was never their fact to learn.
+ *
+ * Both words come from the copy catalogue. `presentation.state.reserveNotMet` is the entry the auction
+ * status vocabulary already resolves for the same claim and the same words the bidder's own bid ledger
+ * now carries; its pair sits beside it. A component that spells the phrase out is invisible to every
+ * translation, and it is free to drift from the row that states the same fact about the same lot.
+ */
+export function ReserveStatusBadge({ status }: { status: ReserveStatus }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   if (status === 'hidden') return null;
 
   const isMet = status === 'met';
+  const label = t(auctionCopyKey(
+    isMet ? 'presentation.state.reserveMet' : 'presentation.state.reserveNotMet',
+  ));
   const iconName = isMet ? 'checkmark-circle-outline' : 'alert-circle-outline';
   const color = isMet ? colors.successText : colors.warningText;
   const surface = isMet
     ? { backgroundColor: colors.successSubtle, borderColor: colors.successBorder }
     : { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder };
-  const label = isMet ? 'Reserve met' : 'Reserve not met';
-  const explanation = isMet
-    ? 'The seller\u2019s minimum price has been reached.'
-    : 'The seller may decline the winning bid if the reserve is not met.';
-
-  const iconSize = compact ? IconSize.micro : IconSize.xs;
-  const fontSize = TypographyV2.meta.size;
-  const pillPaddingH = compact ? 6 : Space.xs;
-  const pillPaddingV = compact ? 2 : 3;
 
   return (
     <View
@@ -44,22 +45,14 @@ export function ReserveStatusBadge({ status, compact, showExplanation }: Props) 
       <View
         style={[
           styles.pill,
-          {
-            ...surface,
-            paddingHorizontal: pillPaddingH,
-            paddingVertical: pillPaddingV },
+          surface,
         ]}
       >
-        <AppIcon name={iconName} size={iconSize} color={color} decorative />
-        <Text style={[styles.label, { color, fontSize }]} numberOfLines={1}>
+        <AppIcon name={iconName} size={IconSize.xs} color={color} decorative />
+        <Text style={[styles.label, { color }]} numberOfLines={1}>
           {label}
         </Text>
       </View>
-      {showExplanation && !compact ? (
-        <Text style={[styles.explanation, { color: colors.textMuted }]} numberOfLines={2}>
-          {explanation}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -71,14 +64,13 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: Space.xs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    alignSelf: 'flex-start' },
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxsXs },
   label: {
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing },
-  explanation: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    lineHeight: TypographyV2.meta.lineHeight } });
+    letterSpacing: TypographyV2.meta.letterSpacing } });

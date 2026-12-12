@@ -11,7 +11,8 @@
  * colour carrying meaning only. 44px hit target on the toggle row.
  */
 import React from 'react';
-import { View, Text, StyleSheet, Switch } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { AppSwitch } from '../primitives/AppSwitch';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -61,13 +62,14 @@ export function CoOwnDripToggle({
             Reinvest distributions into additional units automatically
           </Text>
         </View>
-        <Switch
+        {/* Canonical switch — the co-own growth accent keeps its meaning
+            through the primitive's activeTrackColor seam. */}
+        <AppSwitch
           value={enrolled}
           onValueChange={onToggle}
           disabled={pending}
-          trackColor={{ false: colors.surfaceAlt, true: colors.coownUp }}
-          thumbColor={colors.background}
-          ios_backgroundColor={colors.surfaceAlt}
+          activeTrackColor={colors.coownUp}
+          accessibilityLabel="Auto-reinvest"
         />
       </View>
 

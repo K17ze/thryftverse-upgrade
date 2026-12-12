@@ -13,12 +13,18 @@ import { DraftSaveFailure } from '../../shared/DraftSaveFailure';
 export function LookRecoveryBanner({
   autosaveStatus,
   retryAutosave,
+  accountChanged,
+  isDirty,
+  saveDeviceRecoveryCopy,
   hasPendingRecovery,
   recoverCrashedProject,
   dismissRecovery,
   colors }: {
   autosaveStatus: CreatorContextValue['autosaveStatus'];
   retryAutosave: CreatorContextValue['retryAutosave'];
+  accountChanged: boolean;
+  isDirty: boolean;
+  saveDeviceRecoveryCopy: CreatorContextValue['saveDeviceRecoveryCopy'];
   hasPendingRecovery: boolean;
   recoverCrashedProject: CreatorContextValue['recoverCrashedProject'];
   dismissRecovery: CreatorContextValue['dismissRecovery'];
@@ -27,8 +33,8 @@ export function LookRecoveryBanner({
   const { t } = useAppTranslation('creator');
   return (
     <>
-      {autosaveStatus === 'failed' && (
-        <DraftSaveFailure onRetry={retryAutosave} />
+      {(autosaveStatus === 'failed' || (accountChanged && isDirty)) && (
+        <DraftSaveFailure onRetry={retryAutosave} accountChanged={accountChanged} onSaveDeviceCopy={saveDeviceRecoveryCopy} />
       )}
       {/* ── Crash recovery banner ──────────────────────────────────── */}
       {/* When a pending crash journal entry is detected, show a recovery

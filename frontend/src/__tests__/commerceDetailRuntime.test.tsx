@@ -403,6 +403,7 @@ describe('CommerceActionDock — blocked seller gate', () => {
   };
   const item = { id: 'l1', sellerId: 's1', images: [] } as unknown as Listing;
   const noop = () => {};
+  const eligibleSeller = { id: 's1', username: 'shop', reachState: 'normal' as const, holidayMode: false };
 
   const renderDock = (isSellerBlocked: boolean) =>
     renderTree(
@@ -410,7 +411,7 @@ describe('CommerceActionDock — blocked seller gate', () => {
         item={item}
         capabilities={buyableCapabilities}
         commerce={commerce}
-        seller={null}
+        seller={isSellerBlocked ? null : eligibleSeller}
         isSellerBlocked={isSellerBlocked}
         formattedPrice="£120"
         formattedOriginal={null}
@@ -421,6 +422,7 @@ describe('CommerceActionDock — blocked seller gate', () => {
         onMakeOffer={noop}
         onEnquire={noop}
         onRequestViewing={noop}
+        onRetrySellerEligibility={noop}
       />
     );
 

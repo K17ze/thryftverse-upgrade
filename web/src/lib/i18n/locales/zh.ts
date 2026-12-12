@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -74,11 +75,23 @@ export const zh: DeepPartial<Messages> = {
     "on": "开",
     "off": "关",
     "none": "无",
+    "mediaUpload": {
+      "processing": "处理中",
+      "uploadComplete": "上传完成",
+      "photo": "照片",
+      "video": "视频"
+    },
+    "listingMedia": {
+      "coverTag": "封面"
+    },
     "accessibility": {
       "closePicker": "关闭选择器",
       "closePickerHint": "关闭选择器面板",
       "goBack": "返回",
       "backHint": "返回上一个屏幕"
+    },
+    "filters": {
+      "removeSellerRating": "移除卖家评分筛选条件"
     }
   },
   "chrome": {
@@ -207,5 +220,75 @@ export const zh: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "您当前处于离线状态。正在显示缓存内容。"
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "已预留"
+      },
+      "scheduled": {
+        "label": "已排期",
+        "explanation": "此商品将在你设定的时间上架。在此之前买家看不到它。",
+        "actionLabel": "取消排期",
+        "outcome": "已从排期中移除。在你发布之前，它保持为草稿。"
+      },
+      "risk_pending": {
+        "label": "审核中",
+        "explanation": "此商品正在等待审核。目前无法更改其状态。"
+      },
+      "active": {
+        "label": "上架中"
+      },
+      "draft": {
+        "label": "草稿"
+      },
+      "paused": {
+        "label": "已暂停"
+      },
+      "sold": {
+        "label": "已售出"
+      },
+      "deleted": {
+        "label": "已删除"
+      },
+      "unknown": {
+        "label": "未知"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "重新发布",
+        "success": "商品已重新发布",
+        "notEligible": "该商品不能重新发布",
+        "failed": "重新发布失败"
+      }
+    },
+    "detail": {
+      "browseSimilar": "浏览相似商品",
+      "messageSeller": "消息",
+      "buyNow": "立即购买",
+      "makeOffer": "出价"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "商品",
+      "active": "上架中",
+      "paused": "已暂停",
+      "sold": "已售出"
+    },
+    "tabs": {
+      "all": "全部",
+      "active": "上架中",
+      "paused": "已暂停",
+      "sold": "已售出",
+      "draft": "草稿"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "最新",
+      "mostLiked": "最多点赞"
+    }
   }
 };

@@ -10,14 +10,11 @@
 import { Icon } from '@/components/ui/Icon';
 import { MediaBadge } from '@/components/ui/MediaBadge';
 import type { AuctionLifecycle, CountdownUrgency } from '@/lib/contracts/auction';
+import { resolveAuctionUrgencyBand } from '../../../../packages/domain/auctionStatus';
 
-/** Under an hour to the hammer — the native countdown bar's danger
- *  threshold (AuctionCountdownBar.tsx:26). Hub tiles reuse it as the
- *  per-second escalation window. */
-export const URGENT_MS = 60 * 60_000;
-/** Final-five escalation — matches countdownUrgency's 'final' window in
- *  fixtures-auctions.ts so the rail and the board read the same heat. */
-const FINAL_MS = 5 * 60_000;
+/** The escalation windows are the shared clock authority's (`packages/domain/auctionStatus.js`) — the
+ *  same bands the app's rails, its countdown bar and the auction cards read. They used to be restated
+ *  here with a comment promising they matched the other files; a promise is not a shared value. */
 
 const CHIP_TONE: Record<CountdownUrgency, string> = {
   normal: 'text-scrim-text-primary',
@@ -107,8 +104,9 @@ export function AuctionCountdownClock({
 }) {
   const ended = lifecycle === 'ended';
   const live = lifecycle === 'live';
-  const final = live && ms > 0 && ms < FINAL_MS;
-  const soon = live && !final && ms < URGENT_MS;
+  const band = resolveAuctionUrgencyBand(ms);
+  const final = live && band === 'finalMinutes';
+  const soon = live && band === 'endingSoon';
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
 
   const at = absoluteLabel(lifecycle === 'upcoming' ? startsAt : endsAt);

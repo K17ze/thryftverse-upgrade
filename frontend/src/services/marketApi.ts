@@ -5,6 +5,7 @@ import { warnIfMockSuppressed } from '../utils/mockGate';
 import {
   parseCoOwnAssetDetailResponse,
   parseCoOwnAssetPageResponse,
+  parseCoOwnCancelResponse,
   parseCoOwnIssuanceResponse,
   parseCoOwnPolicyResponse,
   parseCoOwnSyndicateExecutionsResponse,
@@ -13,6 +14,7 @@ import {
 } from '../../../packages/contracts/coown.js';
 import type {
   CoOwnPolicyContract,
+  CoOwnCancelResponse,
   CoOwnSyndicateExecutionContract,
   CoOwnSyndicateMemberContract,
   CoOwnSyndicateReadContract,
@@ -28,6 +30,10 @@ import type {
   AuctionAwaitingPaymentEchoContract,
   AuctionBidActivityContract,
   AuctionBidLookupAcknowledgedContract,
+  AuctionLaunchLookupAcknowledgedContract,
+  AuctionLaunchLookupResponseContract,
+  AuctionBuyNowLookupAcknowledgedContract,
+  AuctionBuyNowLookupResponseContract,
   AuctionBidPageContract,
   AuctionBidPlacedResponseContract,
   AuctionBidRetractionReasonContract,
@@ -797,7 +803,12 @@ export type AuctionScope = 'live' | 'upcoming' | 'results' | 'watching';
 export type AuctionFacets = AuctionFacetsContract['facets'];
 
 interface ListAuctionBidsOptions {
+  /** Page size. The route's own default is smaller than its maximum, so a caller that intends to
+   *  measure completeness against the server's bound has to ask for it explicitly — that is the ledger
+   *  hook, which names `AUCTION_BID_LEDGER_ROW_BOUND` because its coverage claim is a claim about it. */
   limit?: number;
+  /** Opaque keyset cursor from the previous page's `nextCursor`. Absent means the newest page. */
+  cursor?: string | null;
 }
 
 interface ListCoOwnAssetsOptions {
@@ -1292,6 +1303,62 @@ export async function lookupAuctionBidByIdempotencyKey(
   }
 }
 
+/** A launch whose response never arrived. `POST /auctions` replays a same-key
+ *  launch against `auctions.idempotency_key`, so launching the unchanged draft
+ *  again is already safe — but that only tells the seller the truth by making
+ *  them launch again. This asks the same question without a write, and the
+ *  answer is conclusive in both directions: the key is stored only on a lot that
+ *  was created, so 404 proves nothing exists. */
+export type AuctionLaunchLookupValue = AuctionLaunchLookupAcknowledgedContract['auction'];
+
+export async function lookupAuctionLaunchByIdempotencyKey(
+  idempotencyKey: string,
+): Promise<LookupResult<AuctionLaunchLookupValue>> {
+  try {
+    const payload = await fetchJson<AuctionLaunchLookupResponseContract>(
+      `/users/me/auctions/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
+    );
+    if (payload.status === 'acknowledged') {
+      return { status: 'acknowledged', value: payload.auction };
+    }
+    return { status: 'safe_to_retry' };
+  } catch (error: unknown) {
+    const status = (error as { status?: number }).status;
+    if (status === 404) {
+      return { status: 'safe_to_retry' };
+    }
+    return { status: 'processing' };
+  }
+}
+
+/** A Buy Now whose response never arrived. The route claims `buy_now:<key>` and
+ *  stores its 201 body inside the same transaction that creates the order, and
+ *  the claim INSERT is inside that transaction — so a rolled-back or still
+ *  running purchase is invisible to any reader, and 404 proves nothing was
+ *  bought. The claim is filtered to `operation_type = 'buy_now'`, so the same
+ *  client key used for a bid can never be answered as a purchase. */
+export type AuctionBuyNowLookupValue = AuctionBuyNowLookupAcknowledgedContract['purchase'];
+
+export async function lookupAuctionBuyNowByIdempotencyKey(
+  idempotencyKey: string,
+): Promise<LookupResult<AuctionBuyNowLookupValue>> {
+  try {
+    const payload = await fetchJson<AuctionBuyNowLookupResponseContract>(
+      `/users/me/auction-purchases/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
+    );
+    if (payload.status === 'acknowledged') {
+      return { status: 'acknowledged', value: payload.purchase };
+    }
+    return { status: 'safe_to_retry' };
+  } catch (error: unknown) {
+    const status = (error as { status?: number }).status;
+    if (status === 404) {
+      return { status: 'safe_to_retry' };
+    }
+    return { status: 'processing' };
+  }
+}
+
 export async function placeAuctionBid(
   auctionId: string,
   input: PlaceAuctionBidInput
@@ -1607,19 +1674,34 @@ export async function endAuctionEarly(
   return payload.auction;
 }
 
+/** One page of a lot's bid ledger, and what that page says about the rows behind it.
+ *
+ *  `items` is a page, not the ledger. A lot whose history is longer than the page continues through
+ *  `nextCursor`; the route states `hasMore` because it read one row further than it returned. */
+export interface AuctionBidPage {
+  items: AuctionBidActivityContract[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
 export async function listAuctionBids(
   auctionId: string,
   options: ListAuctionBidsOptions = {}
-): Promise<AuctionBidActivityContract[]> {
+): Promise<AuctionBidPage> {
   const query = toQuery({
     limit: options.limit,
+    cursor: options.cursor ?? undefined,
   });
 
   const payload = await fetchJson<ListAuctionBidsResponse>(
     `/auctions/${encodeURIComponent(auctionId)}/bids${query}`
   );
 
-  return payload.items;
+  return {
+    items: payload.items,
+    nextCursor: typeof payload.nextCursor === 'string' ? payload.nextCursor : null,
+    hasMore: payload.hasMore === true,
+  };
 }
 
 // ── Bid retraction — POST /auctions/:auctionId/bids/:bidId/retract ────
@@ -2485,18 +2567,21 @@ export async function cancelCoOwnOrder(
   assetId: string,
   orderId: number,
   userId: string
-): Promise<{
-  ok: true;
-  order: { id: number; status: 'cancelled'; filledUnits: number; remainingUnits: 0 };
-}> {
-  return fetchJson(
+): Promise<CoOwnCancelResponse> {
+  const response = await fetchJson<unknown>(
     `/co-own/assets/${encodeURIComponent(assetId)}/orders/${orderId}/cancel`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId }),
-    }
+    },
+    { immediateWrite: true },
   );
+  try {
+    return parseCoOwnCancelResponse(response, orderId);
+  } catch {
+    throw new ApiRequestError('Cancellation could not be confirmed.', undefined, { code: 'WRITE_RESULT_UNKNOWN' });
+  }
 }
 
 // ── Settlement status ──

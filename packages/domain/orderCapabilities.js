@@ -349,7 +349,64 @@ function resolveEtaWindow(args) {
 function usableDayBound(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   const whole = Math.ceil(value);
-  return whole < 0 ? null : whole;
+  // Rejecting negative bounds needs Object.is: -0.5 rounds to -0, and -0 is not
+  // less than zero, so `< 0` would let a "−0 day" window through as if it were
+  // the same as a stated 0-day (same-day) window.
+  if (whole < 0 || Object.is(whole, -0)) return null;
+  return whole;
+}
+
+/**
+ * How much time a seller has left before a dispatch deadline, and how that should
+ * read. Server truth only: no deadline stated means no deadline rendered — the
+ * client does not invent one (the same rule `getShipByDate` already keeps).
+ *
+ * Three surfaces each computed this with their own
+ * `Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)`, which is a
+ * rolling 24-hour clock, not a date. A deadline at 09:00 read as "1 day left"
+ * at 09:01 and as "0 days" eleven hours later, so the same order flipped from
+ * "Ship tomorrow" to "Dispatch today" while the seller was looking at it, and the
+ * orders list, the chat strip and the fulfilment panel could disagree because each
+ * measured at its own render time.
+ *
+ * A deadline is a calendar date, so it is counted in whole days between dates:
+ * 0 today means the deadline is today, 1 means tomorrow, negative means passed.
+ * That is stable across a screen's lifetime and identical on every surface.
+ *
+ * `now` is injectable because this is a rule, not a clock reading; callers pass
+ * their own current time so a test can pin what a given moment means.
+ */
+function resolveDispatchDeadline(args) {
+  const shipBy = args && args.shipByDate;
+  if (typeof shipBy !== 'string' || shipBy.length === 0) return null;
+  const target = Date.parse(shipBy);
+  if (!Number.isFinite(target)) return null;
+
+  const nowValue = args.now;
+  const now = typeof nowValue === 'number' && Number.isFinite(nowValue)
+    ? nowValue
+    : (nowValue instanceof Date ? nowValue.getTime() : Date.now());
+  if (!Number.isFinite(now)) return null;
+
+  const daysLeft = dayDifference(target, now);
+  return {
+    daysLeft,
+    isOverdue: daysLeft < 0,
+    // Today and tomorrow are the two states a seller still has time to act on
+    // but must not plan for later — the same threshold all three surfaces use.
+    isUrgent: daysLeft === 0 || daysLeft === 1,
+  };
+}
+
+/** Whole calendar days from `from` to `to`, ignoring the time of day. */
+function dayDifference(toMs, fromMs) {
+  const to = new Date(toMs);
+  const from = new Date(fromMs);
+  // Local dates, not UTC instants: "today" is today in the seller's timezone,
+  // and a deadline that says 2026-12-03 belongs to that calendar day.
+  const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  return Math.round((toDay - fromDay) / 86_400_000);
 }
 
 module.exports = {
@@ -358,5 +415,6 @@ module.exports = {
   resolveNextActionHintId,
   resolveExplanationId,
   resolveEtaWindow,
+  resolveDispatchDeadline,
   resolveOrderCapabilityCore,
 };

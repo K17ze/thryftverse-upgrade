@@ -811,7 +811,10 @@ describe('an alert list shows each alert in the currency the alert is stored in'
     // Three near-identical copies of the same markup is how this surface ended up stating its basis
     // three times and its currency nowhere. One renderer now owns all three groups.
     expect((alertsScreen.match(/styles\.alertPrice/g) ?? []).length).toBe(1);
-    expect((alertsScreen.match(/accessibilityRole="switch"/g) ?? []).length).toBe(1);
+    // One switch declaration = one row renderer. The screen now uses the
+    // canonical AppSwitch primitive (2026-12-05 primitive unification), which
+    // declares its own role internally, so the count keys on the element.
+    expect((alertsScreen.match(/<AppSwitch/g) ?? []).length).toBe(1);
     expect((alertsScreen.match(/accessibilityLabel="Delete alert"/g) ?? []).length).toBe(1);
     expect((alertsScreen.match(/alertBasisNote\(\)/g) ?? []).length).toBe(1);
     expect((alertsScreen.match(/alertDenominationNote\(nativePriceText\)/g) ?? []).length).toBe(1);

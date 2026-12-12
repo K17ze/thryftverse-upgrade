@@ -136,6 +136,18 @@ export const lookComposerStyles = StyleSheet.create({
     gap: Space.sm },
   overflowGroupGap: {
     marginTop: Space.md },
+  overflowStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: Control.row,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.xs,
+    gap: Space.sm },
+  overflowStatusText: {
+    flexShrink: 1,
+    fontFamily: TypographyV2.body.fontFamily,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight },
   // Determinate track under the running save's Stop row — inset to the
   // row's own horizontal padding so the bar reads as belonging to that
   // action, not as a separate element.
@@ -157,7 +169,8 @@ export const lookComposerStyles = StyleSheet.create({
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.body.size },
   effectsSheetDone: {
-    minWidth: 44,
+    // 44 was a hand-typed Control.hit; named here so the floor follows the token.
+    minWidth: Control.hit,
     minHeight: Control.row,
     justifyContent: 'center',
     alignItems: 'flex-end' },

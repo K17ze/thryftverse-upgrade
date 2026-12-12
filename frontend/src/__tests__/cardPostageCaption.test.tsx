@@ -22,8 +22,10 @@ import { toHomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
 import { englishCopy } from './helpers/englishCopy';
 import '../i18n/i18n';
 
-const { measureCover } = vi.hoisted(() => ({ measureCover: vi.fn() }));
-vi.mock('../utils/measuredMediaRatio', () => ({ useMeasuredMediaRatio: () => null, recordMeasuredMediaRatio: measureCover }));
+/* No mock of `../utils/measuredMediaRatio` here: this file asserts on the
+   postage caption, and the measurement owner works unmocked in this harness.
+   It used to be stubbed defensively, which meant the stub had to be kept in
+   step with the owner's API for no test benefit. */
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../hooks/useHaptic', () => ({ useHaptic: () => ({ light: vi.fn(), success: vi.fn(), selection: vi.fn(), patterns: { like: vi.fn() } }) }));

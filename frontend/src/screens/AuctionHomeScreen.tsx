@@ -305,6 +305,7 @@ export default function AuctionHomeScreen() {
         onRefresh={handleRefresh}
         onCreateAuction={() => navigation.navigate('CreateAuction')}
         recentlyClosed={homeData.recentlyClosed}
+        secondClock={secondClock}
         onPressItem={navigateToDetail}
         formatValueLockup={formatValueLockup}
         filterSheet={filterSheet}

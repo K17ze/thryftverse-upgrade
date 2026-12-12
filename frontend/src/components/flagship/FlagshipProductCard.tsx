@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, StyleSheet, useWindowDimensions, Pressable } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
-import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, AspectRatio } from '../../theme/designTokens';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { Space, Radius, FontFamily, Control, AspectRatio, FeedLayout } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
@@ -10,9 +10,6 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-
-const GAP = Space.sm;
-const COLUMNS = 2;
 
 interface FlagshipProductCardProps {
   imageUri: string;
@@ -43,7 +40,13 @@ export function FlagshipProductCard({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
-  const cardW = (screenWidth - Space.xl - GAP) / COLUMNS;
+  /* Card width from the published grid owner. This component previously carried its
+   * own `COLUMNS`/`GAP` and an edge inset of Space.xl — twice the published edge
+   * margin — so a card placed in any real grid measured wider than the tiles around
+   * it. Nothing mounts this card today; that is precisely why keeping a second,
+   * different geometry here is a liability rather than a convenience. */
+  const columns = FeedLayout.columnsFor(screenWidth);
+  const cardW = FeedLayout.tileWidth(screenWidth, columns);
   const cardH = cardW / AspectRatio.marketplace; // 4:5 ratio
   const hasVideo = isVideoUri(imageUri);
   const reducedMotion = useReducedMotion();
@@ -140,7 +143,7 @@ export function FlagshipProductCard({
   );
 }
 
-const createStyles = (colors: any) => StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   root: {
     marginBottom: Space.md },
   imageWrap: {

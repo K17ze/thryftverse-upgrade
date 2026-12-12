@@ -100,25 +100,6 @@ export const closetStyles = StyleSheet.create({
     marginBottom: Space.sm },
   scrollContent: {
     paddingTop: Space.xs },
-  sortMenu: {
-    marginHorizontal: Space.md,
-    marginBottom: Space.sm,
-    borderRadius: Radius.none,
-    borderWidth: 0,
-    overflow: 'visible' },
-  sortOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.smMd,
-    borderBottomWidth: Stroke.hairline },
-  sortOptionActive: {},
-  sortOptionText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily },
-  sortOptionTextActive: {
-    fontFamily: Typography.family.bold },
   filterChipRow: {
     flexDirection: 'row',
     paddingHorizontal: Space.md,
@@ -208,11 +189,6 @@ export function useClosetThemedStyles() {
     tabIndicator: { backgroundColor: colors.textPrimary },
     countPill: { backgroundColor: 'transparent', borderColor: colors.border },
     countBadge: { color: colors.textMuted },
-    sortMenu: { backgroundColor: 'transparent', borderColor: 'transparent' },
-    sortOption: { borderBottomColor: colors.border },
-    sortOptionActive: { backgroundColor: 'transparent' },
-    sortOptionText: { color: colors.textPrimary },
-    sortOptionTextActive: { color: colors.brand },
     filterChip: { backgroundColor: 'transparent', borderColor: colors.border },
     filterChipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
     filterChipText: { color: colors.brand },

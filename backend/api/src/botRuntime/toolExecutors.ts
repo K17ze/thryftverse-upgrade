@@ -14,6 +14,7 @@ import type { BotRuntimeContext } from './types.js';
 import type { ToolRegistryDb } from './toolRegistry.js';
 import { withActorContext } from '../db/pool.js';
 import { resolveMessageBody } from '../lib/messageEncryption.js';
+import { buyerVisibleStatusSql } from '../lib/listingPredicates.js';
 import { logger } from '../lib/logger.js';
 import {
   getAgentMemorySettings,
@@ -95,7 +96,7 @@ const execGetListingDetails: Executor = async (db, _ctx, args) => {
             u.username AS seller_username
      FROM listings l
      JOIN users u ON u.id = l.seller_id
-     WHERE l.id = $1 AND l.status IN ('active', 'sold')
+     WHERE l.id = $1 AND ${buyerVisibleStatusSql('l', true)}
      LIMIT 1`,
     [listingId],
   );

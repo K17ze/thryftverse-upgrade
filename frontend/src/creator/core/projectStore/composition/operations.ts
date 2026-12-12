@@ -1,5 +1,6 @@
 import { authorTextTypography } from '../../../../../modules/thryft-media-export/src/textTypography';
 import { makeStableId } from '../../../../utils/createStableId';
+import { projectedPageSpanMs } from '../../playback/TimelineProjector';
 import type { CreatorDocument } from './document';
 import type { CreatorLayer } from './layers';
 import type { CreatorBackground, CreatorPage } from './pages';
@@ -208,6 +209,21 @@ export function updateLayerInPage(
       ? { ...updated, payload: authorTextTypography(updated.payload) } : updated;
   });
   pages[pageIndex] = page;
+  // Invariant (declared in timelineDocOps' header): page.durationMs tracks
+  // the clip's speed-adjusted wall-clock length. A layer write can change
+  // that length — trim, speed, speed curve, or a replaced clip — and the
+  // denormalized copy is read directly by FrameTray labels, the keyframe
+  // interpolation base, the pin resolver, and beat auto-cut. Refresh it
+  // from the projector's own span at the single write funnel so the copy
+  // and the playback truth can never diverge, whichever op wrote the
+  // payload. Media-less pages derive their span FROM durationMs, and a
+  // zero/absent span is not a refresh candidate — the guard makes those
+  // pages (and unchanged spans) exact no-ops.
+  const updatedPage = pages[pageIndex];
+  const span = projectedPageSpanMs(updatedPage);
+  if (Number.isFinite(span) && span > 0 && updatedPage.durationMs !== span) {
+    pages[pageIndex] = { ...updatedPage, durationMs: span };
+  }
   return { ...doc, pages, updatedAt: new Date().toISOString() };
 }
 

@@ -225,6 +225,11 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     // padding, so the wrapper adds no band of its own.
     skeletonWrap: {
       flex: 1 },
+    // The segment-switch content wrapper — fills exactly the space the grid
+    // occupied as a direct child, so the animated opacity/travel changes
+    // nothing about the resting layout.
+    segmentContent: {
+      flex: 1 },
     // Search results
     searchResultsWrap: {
       flex: 1 },
@@ -293,11 +298,6 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     },
     resultsCount: { flexGrow: 1, flexShrink: 1 },
     searchControlPressed: { opacity: 0.65 },
-    searchSortTitle: {
-      fontSize: TypographyV2.sectionTitle.size,
-      fontFamily: TypographyV2.sectionTitle.fontFamily,
-      color: colors.textPrimary,
-    },
     filterTrigger: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -93,6 +93,8 @@ const FLOOR_REGISTER = [
   { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'cancelUploadBtn', reason: 'upload-cancel pill in the publish sheet; minHeight: Control.hit is the complete 44pt box' },
   { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'saveDraftLink', reason: 'draft-save inline text action; 44pt box, the sheet rows own the line height' },
   { file: 'creator/publish/CreatorPublishStyles.ts', styleKey: 'viewLink', reason: 'link-view inline text action; same 44pt inline family as saveDraftLink' },
+  { file: 'creator/shared/EntryMediaLocalizationBanner.tsx', styleKey: 'action', reason: 'inline retry text action in the import-failure banner; 44pt Control.hit box, the banner row owns the line height' },
+  { file: 'creator/poster/sheetStack/CaptionsSheet.tsx', styleKey: 'autoEditInput', reason: 'single-line transcript-segment text input in the auto-caption review; 44pt Control.hit is the inline-control floor, the sheet rows own the line height' },
   // Not a control, and the only entry here that is not one. `minHeight: 0` on a
   // flex child is the overflow guard that lets that child shrink below its own
   // content instead of pushing the sheet open; it claims no touch target and

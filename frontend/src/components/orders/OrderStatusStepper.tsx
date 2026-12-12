@@ -1,3 +1,15 @@
+/**
+ * ORDER STATUS LADDER — deliberately retained, currently orphaned.
+ *
+ * The in-chat commerce card was re-authored to stop rendering this stepper
+ * (a point-in-time chat announcement has no observed progress to ladder),
+ * which left this component with zero production consumers. It is kept, not
+ * deleted: it is the full five-stage ladder the ORDER surfaces own — the
+ * order-detail receipt is the legitimate future home for a progress ladder,
+ * and commerceChatCardStateTruth.test.tsx imports `OrderStepperStage` as the
+ * reference type for its zero-ladders regression guard. If no order surface
+ * adopts it, delete this file and that import together.
+ */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

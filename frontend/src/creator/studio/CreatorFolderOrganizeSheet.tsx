@@ -6,7 +6,8 @@
  * (CreatorDraftListScreen) are unaffected.
  */
 import React, { useMemo } from 'react';
-import { CreatorDraftService, type Folder, type DraftMeta } from '../core/projectStore/drafts';
+import type { DraftLibraryFolder, DraftLibraryItem } from './draftList/useDraftLibrary';
+import type { CreatorDraftStorageHandle } from '../core/projectStore/draftStorage';
 import {
   FolderOrganizeSheet,
   type FolderOrganizeAdapter,
@@ -18,8 +19,10 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 interface CreatorFolderOrganizeSheetProps {
   visible: boolean;
   onClose: () => void;
-  drafts: DraftMeta[];
-  folders: Folder[];
+  drafts: DraftLibraryItem[];
+  folders: DraftLibraryFolder[];
+  storages: CreatorDraftStorageHandle[];
+  originKey: string;
   onFoldersChanged: () => void;
   onDraftsChanged: () => void;
 }
@@ -29,6 +32,8 @@ export function CreatorFolderOrganizeSheet({
   onClose,
   drafts,
   folders,
+  storages,
+  originKey,
   onFoldersChanged,
   onDraftsChanged,
 }: CreatorFolderOrganizeSheetProps) {
@@ -36,50 +41,61 @@ export function CreatorFolderOrganizeSheet({
   // ── Map domain models to generic organize models ──
   const organizeFolders: OrganizeFolder[] = useMemo(
     () =>
-      folders.map((f) => ({
+      folders.filter(f => f.originKey === originKey).map((f) => ({
         id: f.id,
         name: f.name,
         itemCount: f.draftCount ?? 0,
       })),
-    [folders],
+    [folders, originKey],
   );
 
   const organizeItems: OrganizeItem[] = useMemo(
     () =>
-      drafts.map((d) => ({
-        id: d.id,
+      drafts.filter(d => d.originKey === originKey).map((d) => ({
+        id: d.identity,
         title: d.title,
         type: d.type,
         folderId: d.folderId ?? null,
         updatedAt: d.updatedAt,
       })),
-    [drafts],
+    [drafts, originKey],
   );
+  const storage = storages.find(candidate => {
+    const candidateKey = candidate.origin.kind === 'account'
+      ? `account:${candidate.origin.ownerId}`
+      : candidate.origin.kind;
+    return candidateKey === originKey;
+  });
 
-  // ── Adapter: delegates to CreatorDraftService and notifies callers ──
+  // ── Adapter: every operation stays in the selected local namespace ──
   const adapter: FolderOrganizeAdapter = useMemo(
     () => ({
       folders: organizeFolders,
       items: organizeItems,
       async createFolder(name: string) {
-        await CreatorDraftService.createFolder(name);
+        if (!storage) throw new Error('Draft storage unavailable');
+        await storage.createFolder(name);
         onFoldersChanged();
       },
       async renameFolder(id: string, name: string) {
-        await CreatorDraftService.renameFolder(id, name);
+        if (!storage) throw new Error('Draft storage unavailable');
+        await storage.renameFolder(id, name);
         onFoldersChanged();
       },
       async deleteFolder(id: string) {
-        await CreatorDraftService.deleteFolder(id);
+        if (!storage) throw new Error('Draft storage unavailable');
+        await storage.deleteFolder(id);
         onFoldersChanged();
         onDraftsChanged();
       },
       async moveItem(itemId: string, folderId: string | null) {
-        await CreatorDraftService.moveDraftToFolder(itemId, folderId);
+        const item = drafts.find(draft => draft.identity === itemId);
+        if (!item) throw new Error('Draft not found');
+        await item.storage.moveDraftToFolder(item.id, folderId);
         onDraftsChanged();
       },
     }),
-    [organizeFolders, organizeItems, onFoldersChanged, onDraftsChanged],
+    [organizeFolders, organizeItems, folders, drafts, storage, onFoldersChanged, onDraftsChanged],
   );
 
   return (

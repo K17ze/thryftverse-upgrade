@@ -2,10 +2,52 @@ import { useCallback, useEffect, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue } from 'react-native-reanimated';
 
+/**
+ * The two zoom ceilings this app uses, named because they are two different
+ * decisions rather than one value copied around.
+ *
+ * `MAX_INLINE_ZOOM` bounds a photo shown inside a page — a product-page gallery, a
+ * look carousel — where the image shares the screen with price, seller and actions
+ * and a heavily zoomed frame is unusable. `MAX_STAGE_ZOOM` is higher because a
+ * full-bleed stage is the whole screen and nothing else competes for it.
+ *
+ * Three surfaces each declared their own `MAX_ZOOM = 4` beside their own copy of
+ * the pan bound, the full-bleed stage carried a bare `5` as a default parameter,
+ * and the poster viewer declared a fourth pair (`ZOOM_MIN`/`ZOOM_MAX`). The
+ * distinction between inline and stage was written in a comment in one file and
+ * nowhere else, which is how two limits that are meant to differ end up drifting
+ * apart by accident.
+ */
+export const MAX_INLINE_ZOOM = 4;
+/** Full-bleed media stage: the frame is the whole screen, so more zoom is usable. */
+export const MAX_STAGE_ZOOM = 5;
+
+/**
+ * How far a zoomed image may travel before there is nothing left to bring to
+ * centre: at zoom `z` an image of width `w` overhangs `(z − 1) · w`, half of it
+ * past each edge.
+ *
+ * This is the same arithmetic that was written eight times across four surfaces.
+ * Those surfaces legitimately differ in what they do with the bound — the poster
+ * viewer passes it to `rubberBand` so an overshoot springs back, the commerce
+ * stages pass it to `clamp` — but the bound itself is one physical fact about a
+ * scaled image, and each copy computing it from its own locals meant a change to
+ * one (say, allowing a half-step more travel on a tall photo) silently made the
+ * four viewers disagree about how far the same photo can be dragged.
+ */
+export function zoomPanBounds(
+  width: number,
+  height: number,
+  zoom: number,
+): { maxX: number; maxY: number } {
+  const factor = (Math.max(zoom, 1) - 1) / 2;
+  return { maxX: width * factor, maxY: height * factor };
+}
+
 /** A pinch or a zoomed image owns horizontal travel until the image returns to 1×. */
 export function useCommercePhotoZoom(
   mediaKey: string,
-  maxZoom: number,
+  maxZoom: number = MAX_INLINE_ZOOM,
   setZoomLock: (key: string, locked: boolean) => void,
   onZoomStart?: () => void,
 ) {
@@ -17,6 +59,7 @@ export function useCommercePhotoZoom(
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
   const isPinching = useSharedValue(false);
+  const handedOffPager = useSharedValue(false);
   const updateZoomMode = useCallback((zoomed: boolean) => {
     setIsZoomed(zoomed);
     setZoomLock(mediaKey, zoomed);
@@ -25,9 +68,16 @@ export function useCommercePhotoZoom(
 
   const pinch = Gesture.Pinch()
     .onTouchesDown(({ numberOfTouches }) => {
-      if (numberOfTouches < 2) return;
+      if (numberOfTouches < 2 || handedOffPager.value) return;
+      handedOffPager.value = true;
       isPinching.value = true;
       runOnJS(setZoomLock)(mediaKey, true);
+    })
+    .onTouchesUp(({ numberOfTouches }) => {
+      if (numberOfTouches < 2) handedOffPager.value = false;
+    })
+    .onTouchesCancelled(() => {
+      handedOffPager.value = false;
     })
     .onStart(() => {
       isPinching.value = true;

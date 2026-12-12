@@ -18,7 +18,6 @@ import type {
 } from '@/lib/contracts/auction';
 import { AppImage } from '@/components/ui/AppImage';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO } from '@/lib/utils/media';
-import { URGENT_MS } from '@/components/auctions/AuctionCountdown';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
 import { LiveBadge } from '@/components/live/LiveBadge';
 import {
@@ -28,6 +27,7 @@ import {
   formatDuration,
 } from '@/lib/data/fixtures-auctions';
 import { formatPrice } from '@/lib/utils/format';
+import { resolveAuctionUrgencyBand } from '../../../../packages/domain/auctionStatus';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -65,11 +65,11 @@ export function auctionChipLabel(auction: AuctionViewModel): string {
     return 'Ended';
   }
   if (auction.lifecycle === 'upcoming') {
-    return auction.msToStart < URGENT_MS
+    return resolveAuctionUrgencyBand(auction.msToStart) !== 'none'
       ? `Starts in ${formatClock(auction.msToStart)}`
       : `Starts ${startTime(auction.startsAt, auction.msToStart > DAY_MS)}`;
   }
-  return auction.msToEnd < URGENT_MS
+  return resolveAuctionUrgencyBand(auction.msToEnd) !== 'none'
     ? `Ends in ${formatClock(auction.msToEnd)}`
     : `Ends in ${formatDuration(auction.msToEnd)}`;
 }

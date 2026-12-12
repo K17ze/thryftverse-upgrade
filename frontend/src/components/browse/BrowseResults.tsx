@@ -44,6 +44,8 @@ interface BrowseResultsProps {
   lastError: string | null;
   displayListings: Listing[];
   hasAnyFiltering: boolean;
+  /** A style signal filters loaded pages locally; further pages may still match. */
+  hasLoadedSignalSource?: boolean;
   /** Route category — 'all'/'search' are unscoped modes, so the regular
    *  empty state's "Explore all" CTA must not re-navigate to this same
    *  (already-unscoped) screen; it degrades to a refresh instead. */
@@ -93,6 +95,7 @@ export function BrowseResults({
   lastError,
   displayListings,
   hasAnyFiltering,
+  hasLoadedSignalSource,
   categoryId,
   columns,
   pageEdge = GRID_PAGE_EDGE,
@@ -118,10 +121,14 @@ export function BrowseResults({
     // padded/wrap container here would double-inset the loading frame.
     <View style={{ flex: 1 }}>
       {/* Skeleton mirrors the live grid's column count AND gutter so the
-          loading → populated transition has no geometry shift. */}
+          loading → populated transition has no geometry shift. Density
+          follows the reference ladder (Pinterest 14.43: 6 placeholder pins at
+          phone width, ~8-9 once the window widens) — rows per column fall as
+          columns rise. `columns * 3` always reserved three full rows, which
+          filled a five-column window with fifteen shimmer blocks. */}
       <MasonrySkeleton
         numColumns={columns}
-        itemCount={columns * 3}
+        itemCount={columns <= 2 ? 6 : columns === 3 ? 9 : 8}
         horizontalPadding={pageEdge}
         gap={GRID_CELL_GAP}
       />
@@ -152,6 +159,19 @@ export function BrowseResults({
           ctaLabel={t('common:buttons.retry')}
           onCtaPress={onRetryListings}
         />
+      ) : hasLoadedSignalSource && (hasMore || isLoadingMore || pageError) ? (
+        <View accessibilityLiveRegion="polite">
+          <EmptyState
+            density="compact"
+            icon="filter-outline"
+            title={t('results.noMatchLoadedTitle')}
+            subtitle={isLoadingMore ? t('results.loadingMore') : pageError ? t('results.moreUnavailable') : t('results.noMatchLoadedHint')}
+            ctaLabel={isLoadingMore ? undefined : pageError ? t('common:buttons.retry') : t('results.loadMore')}
+            onCtaPress={isLoadingMore ? undefined : pageError ? onRetryPage : onEndReached}
+            secondaryCtaLabel={t('common:buttons.clearFilters')}
+            onSecondaryCtaPress={onClearFilters}
+          />
+        </View>
       ) : hasAnyFiltering ? (
         // Filtered-empty — filters returned no results. Friendly, not an
         // error: the user can adjust or clear filters to recover.

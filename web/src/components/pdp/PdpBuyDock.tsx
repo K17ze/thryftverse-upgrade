@@ -23,7 +23,12 @@ import { DATA_MODE } from '@/lib/api/client';
 import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 import { parseApiError } from '@/lib/api/http';
 import * as commerceService from '@/lib/api/services/commerce';
-import { listingCapabilities, listingStateCopy } from '@/lib/commerce/capabilities';
+import {
+  listingCapabilities,
+  listingStateKeysForViewer,
+  resolveListingStateCopy,
+} from '@/lib/commerce/capabilities';
+import { useLocale } from '@/lib/i18n';
 import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 import { recordSentOffer } from '@/lib/data/fixtures-commerce';
 import { useMyListingOffer, useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
@@ -50,6 +55,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
   const router = useRouter();
   const { show } = useToast();
   const { requireAuth, wall } = useSignupWall();
+  const { t } = useLocale();
   const { user } = useSession();
   const queryClient = useQueryClient();
   const [offerOpen, setOfferOpen] = useState(false);
@@ -79,11 +85,13 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
   const blockedById = useIsBlockedUser(listing.sellerId);
   const blockedBySellerObj = useIsBlockedUser(listing.seller?.id ?? null);
   const sellerBlocked = blockedById || blockedBySellerObj;
-  const stateCopy = isOwner || isSold ? null : listingStateCopy(caps);
-  const dockCopy =
-    sellerBlocked && !caps.unavailableReason && !caps.sellerSuspended
-      ? { label: 'Blocked', subtitle: 'You blocked this seller' }
-      : stateCopy;
+  // A sold item is rendered by this dock's own sold treatment below, which carries the
+  // sale price and the sale-aware actions. The state-copy lane would only restate it.
+  const stateKeys =
+    isOwner || isSold
+      ? null
+      : listingStateKeysForViewer(caps, sellerTrust, sellerBlocked);
+  const dockCopy = resolveListingStateCopy(t, stateKeys);
 
   // One active offer per listing — the same guard BuyPanel applies; the
   // dock swaps "Offer" for a route into the standing offer instead of
@@ -230,7 +238,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
             size="md"
             onClick={() => router.push(similarHref)}
           >
-            Browse similar
+            {t('listing.detail.browseSimilar')}
           </Button>
         ) : sellerTrustPending ? (
           /* Availability unresolved — inert control, not a live CTA. */
@@ -249,7 +257,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
               size="md"
               onClick={() => router.push(similarHref)}
             >
-              Browse similar
+              {t('listing.detail.browseSimilar')}
             </Button>
           </div>
         ) : (
@@ -292,7 +300,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
                 router.push(`/checkout?item=${listing.id}`);
               }}
             >
-              Buy now
+              {t('listing.detail.buyNow')}
             </Button>
           </>
         )}

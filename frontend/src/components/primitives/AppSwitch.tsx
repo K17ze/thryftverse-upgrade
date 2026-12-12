@@ -25,7 +25,17 @@ export interface AppSwitchProps {
   value: boolean;
   onValueChange: (v: boolean) => void;
   disabled?: boolean;
+  /** In-row label — rendered by the switch. Omit for sites whose label is a
+   *  rich sibling (title + description); pass `accessibilityLabel` there so
+   *  the control stays announced. */
   label?: string;
+  /** Explicit screen-reader label — defaults to `label`. */
+  accessibilityLabel?: string;
+  /** Explicit screen-reader hint — defaults to the built-in turn off/on hint. */
+  accessibilityHint?: string;
+  /** Track colour when on — defaults to `colors.brand`. Surfaces with a
+   *  domain accent (e.g. co-own growth green) keep their semantics. */
+  activeTrackColor?: string;
   testID?: string;
 }
 
@@ -47,6 +57,9 @@ export function AppSwitch({
   onValueChange,
   disabled = false,
   label,
+  accessibilityLabel,
+  accessibilityHint,
+  activeTrackColor,
   testID }: AppSwitchProps) {
   const { colors } = useAppTheme();
   const { spring } = useMotionConfig();
@@ -68,7 +81,7 @@ export function AppSwitch({
     backgroundColor: interpolateColor(
       progress.value,
       [0, 1],
-      [colors.border, colors.brand],
+      [colors.border, activeTrackColor ?? colors.brand],
     ) }));
 
   const thumbStyle = useAnimatedStyle(() => ({
@@ -87,8 +100,8 @@ export function AppSwitch({
       testID={testID}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
-      accessibilityLabel={label}
-      accessibilityHint={value ? 'Double tap to turn off' : 'Double tap to turn on'}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint ?? (value ? 'Double tap to turn off' : 'Double tap to turn on')}
       style={[styles.row, disabled && styles.disabled]}
     >
       {label ? <Text style={styles.label}>{label}</Text> : null}

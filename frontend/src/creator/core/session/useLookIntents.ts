@@ -50,6 +50,10 @@ export function useLookIntents({
   // The localize hop is async — an unmount mid-copy must not land a
   // state update on a dead provider.
   const mountedRef = useRef(true);
+  // Replacing the same object can require an async copy from a picker URI.
+  // Keep only the latest replacement intent per layer so a slower earlier
+  // copy cannot overwrite the asset the user selected most recently.
+  const replacementRevisionRef = useRef(new Map<string, number>());
   useEffect(() => () => { mountedRef.current = false; }, []);
 
   const addLookCutout = useCallback((params: {
@@ -125,6 +129,10 @@ export function useLookIntents({
     const page0 = document.pages[0];
     const layer = page0?.layers.find((l) => l.id === layerId);
     if (!layer || layer.type !== 'media') return;
+    const sourceUri = layer.payload.mediaUri;
+    const intentKey = JSON.stringify([document.id, page0.id, layerId]);
+    const revision = (replacementRevisionRef.current.get(intentKey) ?? 0) + 1;
+    replacementRevisionRef.current.set(intentKey, revision);
     // Localize the incoming URI before it enters the document — a swapped
     // asset picked from the library carries a transient content:// grant
     // that Skia effects and reopened drafts cannot decode.
@@ -132,14 +140,14 @@ export function useLookIntents({
       uri: replacement.mediaUri,
       kind: replacement.mediaType ?? layer.payload.mediaType,
     }]).then(([asset]) => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || replacementRevisionRef.current.get(intentKey) !== revision) return;
       // Re-resolve the document and the layer — either may be gone or
       // re-edited while the copy ran. Committing from the stale snapshot
       // would resurrect a deleted layer or clobber newer edits.
       const live = documentRef.current;
-      if (live.type !== 'look') return;
+      if (live.type !== 'look' || live.id !== document.id || live.pages[0]?.id !== page0.id) return;
       const liveLayer = live.pages[0]?.layers.find((l) => l.id === layerId);
-      if (!liveLayer || liveLayer.type !== 'media') return;
+      if (!liveLayer || liveLayer.type !== 'media' || liveLayer.payload.mediaUri !== sourceUri) return;
       const incoming: CreatorLayer = {
         ...liveLayer,
         payload: {
@@ -161,7 +169,7 @@ export function useLookIntents({
       // See addLookCutout — a throw inside the commit path must not
       // surface as an unhandled rejection on a background hop.
     });
-  }, [document.type, document.pages, documentRef, updateLayer]);
+  }, [document.type, document.id, document.pages, documentRef, updateLayer]);
 
   return {
     addLookCutout,

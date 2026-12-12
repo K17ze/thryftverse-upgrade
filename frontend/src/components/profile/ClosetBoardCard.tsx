@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -19,6 +19,8 @@ interface ClosetBoardCardProps {
   isPrivate?: boolean;
   onPress: () => void;
   index?: number;
+  /** Resolved by `MoodboardCollectionGrid` through `FeedLayout`. */
+  width: number;
 }
 
 /**
@@ -51,11 +53,14 @@ export function ClosetBoardCard({
   isPrivate,
   onPress,
   index = 0,
+  width,
 }: ClosetBoardCardProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('collection');
-  const { width: SCREEN_W } = useWindowDimensions();
-  const cardW = (SCREEN_W - Space.lg) / 2;
+  /* The grid resolves the column count and this card's width through the published
+     feed owner. Deriving it again here from the window was the same private rule
+     twice, and the two copies disagreed with the box they were laid out in. */
+  const cardW = width;
   const styles = React.useMemo(() => createStyles(colors, cardW), [colors, cardW]);
   const hasCovers = covers.length > 0;
 

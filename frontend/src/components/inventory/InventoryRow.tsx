@@ -12,37 +12,41 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { evaluateListingCompleteness } from '../../contracts/listingCategoryPolicy';
+import { LISTING_FIELD_LABEL_KEYS } from '../../hooks/sell/listingValidation';
 import { formatShortDate, parseServerDate } from '../../utils/dateFormat';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerPromotion } from '../../services/promotionsApi';
 import { inventorySharedStyles, type InventoryScreenStyles } from './inventoryScreenStyles';
 import { AppIcon, type AppIconProps } from '../../components/common/AppIcon';
+import { AppCheckbox } from '../primitives/AppCheckbox';
 import { IconSize } from '../../theme/iconTokens';
 import { HitSlop } from '../../theme/designTokens';
+import {
+  getListingStatusTone,
+  listingStatusLabelKey,
+} from '../../../../packages/domain/listingStatus';
+import {
+  getListingHoldTone,
+  listingHoldLabelKey,
+  listingHoldOf,
+} from '../../../../packages/domain/listingHold';
 
-// ── Status config ──
-// Localized, truthful labels — 'risk_pending' is a real seller-visible hold
-// (risk/moderation gate) rendered as "Under review", never collapsed into
-// Active or dropped to the raw enum.
-// One spelling per status word: these resolve through the same inventory
-// namespace the tab bar uses, so a status cannot read differently in two places.
-type InventoryStatusLabelKey =
-  | 'tabs.active'
-  | 'tabs.sold'
-  | 'tabs.paused'
-  | 'tabs.draft'
-  | 'tabs.underReview'
-  | 'status.reserved'
-  | 'status.unknown';
-
-const STATUS_CONFIG: Record<string, { labelKey: InventoryStatusLabelKey; accent: 'success' | 'muted' | 'warning' | 'brand' | 'default' }> = {
-  active: { labelKey: 'tabs.active', accent: 'success' },
-  sold: { labelKey: 'tabs.sold', accent: 'muted' },
-  paused: { labelKey: 'tabs.paused', accent: 'warning' },
-  draft: { labelKey: 'tabs.draft', accent: 'brand' },
-  reserved: { labelKey: 'status.reserved', accent: 'warning' },
-  risk_pending: { labelKey: 'tabs.underReview', accent: 'warning' },
-  unknown: { labelKey: 'status.unknown', accent: 'default' } };
+// ── Status badge ──
+// What a status means, and the word for it, come from the shared listing vocabulary
+// (packages/domain/listingStatus.js) — the same answers the Manage surface, the publish-success
+// surface and the row's own affordances use, so one listing cannot read differently in two places.
+// What a tone looks like here is this surface's own palette: a dot and a word, never colour alone
+// (§13). 'deleted' and an unrecognised claim both recede to the muted colour they always had.
+const STATUS_ACCENT_BY_TONE: Record<
+  ReturnType<typeof getListingStatusTone>,
+  'success' | 'muted' | 'warning' | 'brand'
+> = {
+  active: 'success',
+  pending: 'brand',
+  warning: 'warning',
+  muted: 'muted',
+};
 
 /**
  * eBay seller-listing row grammar (REA, seller_hub_lists / seller_listings_impl):
@@ -108,14 +112,26 @@ export function InventoryRow({
   onManagePromotions,
   onToggleSelect }: InventoryRowProps) {
   const { t: ti } = useAppTranslation('inventory');
+  const { t: tl } = useAppTranslation('listing');
+  const { t: tSell } = useAppTranslation('sell');
   const { currencySymbol, formatFromFiat } = useFormattedPrice();
-  const statusConfig = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.unknown;
+  // A hold is read from its provenance, never from the status word. An item another buyer has
+  // taken into checkout and an item this seller hid are the same `status = 'paused'` row, and they
+  // mean opposite things to the person scanning this shelf — one is a sale in progress, the other
+  // is the seller's own decision. The word and the tone both come from the shared hold vocabulary,
+  // in the same badge the row already uses for every other unavailability. A held row is not offered
+  // the Resume verb: the command layer refuses to return a listing to `active` while a checkout is
+  // open on it (backend lib/listingCommandService.ts), and a control that can only come back
+  // rejected is the dead control §11 forbids.
+  const hold = listingHoldOf(item);
+  const statusTone = hold ? getListingHoldTone(hold.source) : getListingStatusTone(item.status);
+  const statusAccent = STATUS_ACCENT_BY_TONE[statusTone];
+  const statusLabel = tl(listingHoldLabelKey(hold?.source) ?? listingStatusLabelKey(item.status));
   const statusColor =
-    statusConfig.accent === 'success' ? colors.successText
-    : statusConfig.accent === 'muted' ? colors.textMuted
-    : statusConfig.accent === 'warning' ? colors.warningText
-    : statusConfig.accent === 'brand' ? colors.brand
-    : colors.textMuted;
+    statusAccent === 'success' ? colors.successText
+    : statusAccent === 'muted' ? colors.textMuted
+    : statusAccent === 'warning' ? colors.warningText
+    : colors.brand;
 
   // Real engagement signals only (see contract note above).
   const watchers = item.engagement?.wishlistCount ?? 0;
@@ -126,6 +142,33 @@ export function InventoryRow({
   const updatedLabel = item.status === 'draft' && item.updatedAt
     ? ti('row.updated', { date: formatShortDate(item.updatedAt) })
     : null;
+  // Depop's draft signal: an incomplete draft names exactly what it is
+  // missing ("Needs: brand, photos"), computed by the SAME completeness
+  // evaluator the Sell composer uses — one source of truth, so the row
+  // and the composer can never disagree. A complete draft renders nothing:
+  // no invented urgency.
+  const draftNeedsLabel = React.useMemo(() => {
+    if (item.status !== 'draft') return null;
+    const completeness = evaluateListingCompleteness({
+      title: item.title,
+      description: item.description,
+      price: item.priceGbp,
+      category: item.category,
+      subcategory: item.subcategory,
+      brand: item.brand,
+      size: item.size,
+      condition: item.condition,
+      images: item.images,
+      shippingMethod: item.shippingMethod,
+      shippingPayer: item.shippingPayer,
+    });
+    if (completeness.missingRequired.length === 0) return null;
+    return ti('row.draftNeeds', {
+      fields: completeness.missingRequired
+        .map((field) => tSell(LISTING_FIELD_LABEL_KEYS[field]))
+        .join(', '),
+    });
+  }, [item, ti, tSell]);
   const hasMetrics = watchers > 0 || saves > 0 || pendingOffers > 0 || bidCount > 0;
 
   return (
@@ -136,24 +179,21 @@ export function InventoryRow({
         onLongPress={onLongPress}
         delayLongPress={400}
         activeOpacity={0.88}
-        accessibilityLabel={`${item.title}, ${currencySymbol}${item.priceGbp.toFixed(2)}, status: ${item.status}`}
+        accessibilityLabel={`${item.title}, ${currencySymbol}${item.priceGbp.toFixed(2)}, ${statusLabel}`}
         accessibilityRole="button"
         accessibilityHint={selectionMode
           ? ti('a11y.rowToggleSelection')
           : ti('a11y.rowOpenDetails')}
       >
-        {/* Selection checkbox */}
+        {/* Selection checkbox — the canonical primitive (24pt box, 8pt radius,
+            spring-in check, selection haptic) replaces the hand-rolled one;
+            it derives its own 48pt touch target from the box it draws. */}
         {selectionMode ? (
-          <Pressable
-            onPress={onToggleSelect}
-            style={[styles.selectCheckbox, isSelected && { backgroundColor: colors.brand, borderColor: colors.brand }]}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: isSelected }}
-            accessibilityLabel={isSelected ? ti('a11y.deselectListing') : ti('a11y.selectListing')}
-            hitSlop={HitSlop.around(IconSize.xs)}
-          >
-            {isSelected ? <AppIcon concept="check" size={IconSize.xs} color="textInverse" accessible={false} /> : null}
-          </Pressable>
+          <AppCheckbox
+            checked={isSelected}
+            onCheckedChange={onToggleSelect}
+            label={isSelected ? ti('a11y.deselectListing') : ti('a11y.selectListing')}
+          />
         ) : null}
 
         {/* Thumbnail */}
@@ -189,7 +229,7 @@ export function InventoryRow({
             {/* Status badge */}
             <View style={styles.statusBadge}>
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-              <Text style={[styles.statusText, { color: statusColor }]}>{ti(statusConfig.labelKey)}</Text>
+              <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
             </View>
             {/* Lifecycle context — eBay shows "Updated: %s" on drafts and
                 time-left on live auctions. */}
@@ -234,6 +274,14 @@ export function InventoryRow({
               </Pressable>
             ) : null}
           </View>
+          {/* Draft completeness — what the seller still needs to add before
+              this draft can go live. Quiet lifecycle context, same grammar
+              as the "Updated" line. */}
+          {draftNeedsLabel ? (
+            <Text style={[styles.statusText, { color: colors.textMuted }]} numberOfLines={1}>
+              {draftNeedsLabel}
+            </Text>
+          ) : null}
           {/* Real engagement signals — watchers (wishlist adds), collection
               saves, pending offers. All emitted by the list endpoint;
               nothing here is fabricated. */}

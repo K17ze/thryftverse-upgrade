@@ -1,10 +1,11 @@
 import React from 'react';
-import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import type { PublicProfileUser, PublicProfileStorefrontSummary } from '../../services/profileApi';
 import type { SellerTrustSummary } from '../../platform/product';
 
@@ -23,6 +24,10 @@ interface UserProfileAboutTabProps {
 export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTrust }: UserProfileAboutTabProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('profile');
+  // The row's "open" glyph promises an external destination, so this is where it
+  // is delivered — through the app's one link boundary, which names the failure
+  // and hands the address back rather than dropping it.
+  const openLink = useSafeOpenURL();
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
   const BORDER = colors.border;
@@ -64,11 +69,7 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
               external destination, so the row must deliver it). */}
           <Pressable
             style={({ pressed }) => [styles.aboutRow, { borderBottomColor: BORDER }, styles.aboutRowLast, pressed && { opacity: 0.6 }]}
-            onPress={() => {
-              let normalized = website;
-              if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
-              Linking.openURL(normalized).catch(() => {});
-            }}
+            onPress={() => void openLink(website, website)}
             accessibilityRole="link"
             accessibilityLabel={t('hero.openWebsiteA11y', { url: website })}
           >

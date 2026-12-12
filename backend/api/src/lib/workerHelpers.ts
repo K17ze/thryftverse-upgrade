@@ -147,6 +147,10 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
   // Saved-search matches ride the `wishlist` preference — a user who opted
   // into alerts on a saved search is asking for item-interest pushes.
   if (eventType === 'saved_search_match') return 'wishlist';
+  // A relisted item a buyer asked about is the same class of push: explicit
+  // item interest, opted into via the wishlist category. Keep in sync with
+  // the index.ts copy of this mapper.
+  if (eventType === 'interest_relisted') return 'wishlist';
 
   // Auction alerts — the full auction_* family (outbid, won, ending soon,
   // bid received, cancelled, reserve not met, sold, payment expired).

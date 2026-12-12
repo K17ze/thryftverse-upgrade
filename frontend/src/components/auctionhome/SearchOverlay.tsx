@@ -18,6 +18,7 @@ import { AppIcon } from '../common/AppIcon';
 import { EmptyState } from '../EmptyState';
 import { AuctionSkeletons } from '../auction';
 import { AuctionGridItem } from './AuctionGridItem';
+import { useAuctionHomeLayout } from '../../hooks/auctionhome/useAuctionHomeLayout';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { ListPaginationFooter } from '../ListPaginationFooter';
 import type { AuctionScope, CategoryWorld } from '../../services/marketApi';
@@ -79,6 +80,9 @@ export function SearchOverlay({
   onRetryPage?: () => void;
 }) {
   const { colors } = useAppTheme();
+  // Search results are the same grid as the browse list behind this overlay, so
+  // they take their density from the same owner rather than a literal of their own.
+  const layout = useAuctionHomeLayout();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('commerce');
 
@@ -156,7 +160,7 @@ export function SearchOverlay({
           data={searchState.items}
           keyExtractor={(item) => item.id}
           renderItem={renderSearchItem}
-          numColumns={2}
+          numColumns={layout.gridColumns}
           ListEmptyComponent={
             searchState.status === 'loading' ? <AuctionSkeletons /> : (
               searchState.status === 'error' ? (

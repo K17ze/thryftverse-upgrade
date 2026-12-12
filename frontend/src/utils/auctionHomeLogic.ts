@@ -3,6 +3,30 @@ import type { AuctionScope, AuctionSortMode, MarketAuction, AttentionReason, Cat
 import type { AuctionViewerStateContract } from '../../../packages/contracts/auctions.js';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
 import type { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { namespaceT } from '../i18n/i18n';
+import {
+  auctionCopyKey,
+  resolveAuctionClockEndedCopy,
+  resolveAuctionDeadlineUnavailableCopy,
+  resolveAuctionDurationCopy,
+  resolveAuctionTimeLeftCopy,
+} from './auctionCopyResolution';
+import {
+  AUCTION_EXPIRING_STATUSES,
+  AUCTION_NO_BID_OUTCOME_LABEL_KEY,
+  AUCTION_PRICE_LABEL_KEYS,
+  AUCTION_SALE_OUTCOME_LABEL_KEYS,
+  AUCTION_SALE_PENDING_LABEL_KEY,
+  AUCTION_TIME_LABEL_KEYS,
+  AUCTION_VIEWER_LABEL_KEYS,
+  auctionStatusLabelKey,
+  normaliseAuctionStatus,
+  resolveAuctionPriceStanding,
+  resolveAuctionSaleFact,
+  resolveAuctionUrgencyBand,
+  type AuctionPriceStanding,
+  type AuctionUrgencyBand,
+} from '../../../packages/domain/auctionStatus';
 
 /** Per-viewer standing on the run — canonical wire vocabulary
  *  (packages/contracts/auctions.d.ts), re-exported under the name the
@@ -90,35 +114,56 @@ export interface AuctionHomeItem {
   category?: string | null;
 }
 
-// ── Urgency thresholds (defined once) ──
+// ── Urgency bands ──
+//
+// The rails used to own these thresholds here, and the detail surfaces each kept their own copy:
+// the countdown bar compared with `<`, the countdown line with `<=`, and the payment banner decided
+// by looking for `m left` in the formatted text. A lot could therefore be "ending soon" on a rail
+// and ordinary on its own detail page, and in any language but English the banner's urgency
+// treatment did not fire at all. The bands are the shared authority's now, and this keeps only the
+// rule that belongs to the rails: a band describes a live lot's remaining time, so a lot that is
+// not live has none.
 
-const URGENCY_FINAL_MINUTES_MS = 5 * 60 * 1000;
-const URGENCY_ENDING_SOON_MS = 60 * 60 * 1000;
-
-export type UrgencyLevel = 'none' | 'endingSoon' | 'finalMinutes';
+export type UrgencyLevel = AuctionUrgencyBand;
 
 export function resolveUrgency(timing: { effectiveState: AuctionEffectiveState; msToEnd: number }): UrgencyLevel {
   if (timing.effectiveState !== 'live') return 'none';
-  if (timing.msToEnd <= URGENCY_FINAL_MINUTES_MS) return 'finalMinutes';
-  if (timing.msToEnd <= URGENCY_ENDING_SOON_MS) return 'endingSoon';
-  return 'none';
+  return resolveAuctionUrgencyBand(timing.msToEnd);
 }
 
-// ── Price label resolver ──
+// ── Price standing resolver ──
 
-export type PriceLabel = 'Starting bid' | 'Current bid' | 'Final bid' | 'No bids';
+/**
+ * The auction department's copy lives under `auction.` inside the `commerce` namespace. The
+ * shared module names the entry below that prefix, because the prefix is this app's file
+ * layout rather than part of the vocabulary — the same split the listing shelf uses with
+ * `listing.status.*`. The qualification is declared once, in `auctionCopyResolution`, because
+ * the rails and the detail screen both need it.
+ */
 
-export function resolvePriceLabel(item: AuctionHomeItem, timing: { effectiveState: AuctionEffectiveState }): PriceLabel {
-  if (timing.effectiveState === 'cancelled') {
-    return item.bidCount > 0 ? 'Final bid' : 'No bids';
-  }
-  if (timing.effectiveState === 'settled' || timing.effectiveState === 'ended') {
-    return item.bidCount > 0 ? 'Final bid' : 'No bids';
-  }
-  if (timing.effectiveState === 'upcoming') {
-    return 'Starting bid';
-  }
-  return item.bidCount > 0 ? 'Current bid' : 'Starting bid';
+/**
+ * Which price this card is showing. The answer comes from the shared auction authority, which
+ * decides it from the post-auction classification every state word and every bid gate already
+ * use. It used to be decided here, from a list of states that was shorter than the API's, so a
+ * lot closed for failing its reserve read "Current bid" on the card and "Final bid" on the
+ * screen it opened — the same disagreement on money that `resolvePriceAmount` exists to prevent
+ * for amounts.
+ */
+export function resolvePriceStanding(
+  item: AuctionHomeItem,
+  timing: { effectiveState: AuctionEffectiveState }
+): AuctionPriceStanding {
+  return resolveAuctionPriceStanding({ effectiveState: timing.effectiveState, bidCount: item.bidCount });
+}
+
+/**
+ * The word for a standing. The four words are the ones the detail screen already resolves —
+ * `auction.price.starting|current|final|noBids` — so a lot cannot be labelled one thing by its
+ * card and another by its own detail.
+ */
+export function resolvePriceLabel(standing: AuctionPriceStanding): string {
+  const t = namespaceT('commerce');
+  return t(auctionCopyKey(AUCTION_PRICE_LABEL_KEYS[standing]));
 }
 
 /**
@@ -126,8 +171,8 @@ export function resolvePriceLabel(item: AuctionHomeItem, timing: { effectiveStat
  * else the starting ask. Every surface that prints or announces a price
  * (fiat text, 1ZE headline, accessibility label) must select through this
  * resolver so they can never disagree — e.g. `bidCount > 0` with a zeroed
- * `currentBidGbp` (retracted bids) announces "Current bid" and must print
- * the same amount, not silently fall back to the starting ask.
+ * `currentBidGbp` (retracted bids) announces the current standing and must
+ * print the same amount, not silently fall back to the starting ask.
  */
 export function resolvePriceAmount(item: AuctionHomeItem): number {
   return item.bidCount > 0 ? item.currentBidGbp : item.startingBidGbp;
@@ -136,69 +181,163 @@ export function resolvePriceAmount(item: AuctionHomeItem): number {
 export function resolvePriceText(
   item: AuctionHomeItem,
   timing: { effectiveState: AuctionEffectiveState },
-  priceLabel: PriceLabel,
+  standing: AuctionPriceStanding,
   formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat']
 ): string {
-  if (priceLabel === 'No bids') return 'No bids';
+  if (standing === 'no_bids') return resolvePriceLabel('no_bids');
   const amount = resolvePriceAmount(item);
   return formatFromFiat(amount, DEFAULT_CURRENCY_CODE);
 }
 
+/**
+ * The three things a price surface needs, decided once: which standing the lot is at, the word
+ * for it, and the amount or absence to print beside it. A card that took the standing from one
+ * resolver and the number from another is where the disagreement started.
+ */
 export function resolvePriceDisplay(
   item: AuctionHomeItem,
   timing: { effectiveState: AuctionEffectiveState },
   formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat']
-): { label: PriceLabel; text: string } {
-  const label = resolvePriceLabel(item, timing);
-  const text = resolvePriceText(item, timing, label, formatFromFiat);
-  return { label, text };
+): { standing: AuctionPriceStanding; label: string; text: string } {
+  const standing = resolvePriceStanding(item, timing);
+  const text = resolvePriceText(item, timing, standing, formatFromFiat);
+  return { standing, label: resolvePriceLabel(standing), text };
 }
 
 // ── Time label resolver ──
 
+/**
+ * The one line an auction card says about time.
+ *
+ * Every word in it comes from the auction entries the app already ships — the same
+ * `presentation.state.*`, `presentation.count.*` and `dock.countdown.*` entries the detail
+ * screen and the detail dock resolve. This resolver used to re-bake all nine of them in
+ * English here, which had two costs: the rails showed English state words in every language
+ * the app ships, and one lot could be called one thing by the card and something else by the
+ * screen it opens.
+ *
+ * The order is the product's order. A lot in progress gets a countdown rather than the word
+ * for its state, because "3h 42m left" is what a card on the home rails is for;
+ * `presentation.state.live` and `presentation.state.scheduled` exist for surfaces that name
+ * the state instead of the time. A lot that is over gets its state word. A lot the app
+ * cannot describe says so: `count.deadlineUnavailable` is the honest line for a schedule whose
+ * instants cannot answer — the same condition the API replies to with `AUCTION_SCHEDULE_INVALID`
+ * — where the rails previously rendered an empty string.
+ *
+ * The frames take the numbers (`{{days}}`, `{{hours}}/{{minutes}}`, `{{minutes}}`) rather than
+ * a sentence assembled here, because a language that puts the duration after the words cannot
+ * be served by a formatter. The day band drops the hours for the same reason the payment
+ * deadline does: the frame the catalogue carries is `{{days}}d left`, and a frame that only
+ * exists in English would put this card back to half-translated. `formatCountdown`'s
+ * seconds-precision is the detail screen's ticking clock and a deliberately different thing;
+ * a card should not show seconds it cannot keep up with.
+ */
 export function resolveTimeLabel(timing: { effectiveState: AuctionEffectiveState; msToStart: number; msToEnd: number }): string {
-  switch (timing.effectiveState) {
-    case 'cancelled':
-      return 'Cancelled';
-    case 'settled':
-      return 'Settled';
-    case 'ended':
-      return 'Ended';
-    case 'reserve_not_met':
-      return 'Reserve not met';
-    case 'awaiting_payment':
-      return 'Awaiting payment';
-    case 'payment_expired':
-      return 'Payment expired';
-    case 'second_chance_offered':
-      return 'Second chance';
-    case 'upcoming':
-      return `Starts in ${formatDurationShort(timing.msToStart)}`;
-    case 'live':
-      return `${formatDurationShort(timing.msToEnd)} left`;
-    default:
-      return '';
+  const t = namespaceT('commerce');
+
+  if (timing.effectiveState === 'upcoming') {
+    return t(auctionCopyKey(AUCTION_TIME_LABEL_KEYS.startsIn), { text: resolveAuctionDurationCopy(timing.msToStart) });
   }
+
+  if (timing.effectiveState === 'live') {
+    // A lot whose clock has run out is ended, whatever the payload still calls it. The card
+    // and the countdown agree instead of writing "0m left".
+    if (timing.msToEnd <= 0) return resolveAuctionClockEndedCopy();
+    return resolveAuctionTimeLeftCopy(timing.msToEnd) ?? resolveAuctionDeadlineUnavailableCopy();
+  }
+
+  const stateCopy = auctionStatusLabelKey(timing.effectiveState);
+  if (stateCopy !== null) return t(auctionCopyKey(stateCopy));
+
+  return resolveAuctionDeadlineUnavailableCopy();
 }
 
-function formatDurationShort(ms: number): string {
-  if (ms <= 0) return '0m';
-  const totalMinutes = Math.floor(ms / 60000);
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
-}
-
+/**
+ * The final-minutes readout: MM:SS, ticking. This is a different information design from a coarse
+ * "3h 42m left" line, not a more precise version of it, so it keeps its own precision. What it
+ * must not do is spell the word for having finished: a clock that ran out prints the same entry
+ * the card prints.
+ */
 export function formatFinalMinutesCountdown(ms: number): string {
-  if (ms <= 0) return 'Ended';
+  if (ms <= 0) return resolveAuctionClockEndedCopy();
   const totalSeconds = Math.floor(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
   const seconds = (totalSeconds % 60).toString().padStart(2, '0');
   return `${minutes}:${seconds}`;
+}
+
+// ── Result outcome for a closed lot ──
+
+/**
+ * What a result reads as, commercially. Not a colour: the row owns its palette, this names the
+ * kind of news it is.
+ */
+export type ResultOutcomeTone = 'acquired' | 'missed' | 'completed' | 'not_completed';
+
+export interface ResultOutcome {
+  /** Qualified entry under `auction.` in the `commerce` namespace. */
+  key: string;
+  tone: ResultOutcomeTone;
+}
+
+/**
+ * The word that names a closed lot for someone reading a results ledger.
+ *
+ * The ledger decided this inside itself, from three payload fields and five words it authored:
+ * Won, Lost, Cancelled, No bids, and Sold for everything else. `Sold` was the default, so a lot
+ * that closed for failing its reserve, and a lot whose payment window expired, were both reported
+ * as completed sales. A cancelled lot with bids in it was reported by whichever of the two
+ * happened to be checked first.
+ *
+ * The order now is the order of what is actually true. A cancelled lot never happened, so no
+ * standing in it means anything. A lot nobody bid on is described by the absence of bids, which
+ * is also why the row prints no value for it. Where the reader was a bidder, the result they are
+ * reading for is their own standing — the same word the rails and the detail screen use for it.
+ * Only after that does the lot's own commercial outcome speak, and each of those has its own
+ * entry: a settled sale, a sale awaiting payment, an ended sale whose settlement is unconfirmed,
+ * a reserve that was not met, a payment that expired, a second chance on offer.
+ *
+ * A lot that is still running has no result to name, and the row says nothing rather than
+ * guessing — the same fail-closed rule that leaves an unresolvable schedule unlabelled.
+ */
+export function resolveResultOutcome(
+  item: AuctionHomeItem,
+  timing: { effectiveState: AuctionEffectiveState },
+): ResultOutcome | null {
+  const state = normaliseAuctionStatus(timing.effectiveState);
+  const fact = resolveAuctionSaleFact({
+    effectiveState: state,
+    bidCount: item.bidCount,
+    winnerBidderId: item.winnerBidderId,
+    terminalReason: item.terminalReason,
+  });
+  if (state === 'unknown' || AUCTION_EXPIRING_STATUSES.has(state) || fact === null) return null;
+
+  if (state === 'cancelled') return { key: AUCTION_SALE_OUTCOME_LABEL_KEYS.cancelled, tone: 'not_completed' };
+
+  const standing = resolveAuctionPriceStanding({ effectiveState: state, bidCount: item.bidCount });
+  if (standing === 'no_bids') return { key: AUCTION_NO_BID_OUTCOME_LABEL_KEY, tone: 'not_completed' };
+
+  switch (item.viewerState) {
+    case 'won':
+      return { key: AUCTION_VIEWER_LABEL_KEYS.won, tone: 'acquired' };
+    case 'lost':
+      return { key: AUCTION_VIEWER_LABEL_KEYS.lost, tone: 'missed' };
+    default:
+      break;
+  }
+
+  const tone: ResultOutcomeTone = fact === 'completed' || fact === 'in_flight' ? 'completed' : 'not_completed';
+  if (state === 'ended') return { key: AUCTION_SALE_PENDING_LABEL_KEY, tone };
+  const outcomeKey = AUCTION_SALE_OUTCOME_LABEL_KEYS[state as keyof typeof AUCTION_SALE_OUTCOME_LABEL_KEYS];
+  if (!outcomeKey) return null;
+  return { key: outcomeKey, tone };
+}
+
+/** The words the result line is made of. The ledger authored its own copies of all five. */
+export function resolveResultOutcomeLabel(outcome: ResultOutcome): string {
+  const t = namespaceT('commerce');
+  return t(auctionCopyKey(outcome.key));
 }
 
 // ── Viewer state presentation ──
@@ -210,20 +349,28 @@ export interface ViewerStatePresentation {
   priority: number;
 }
 
+/**
+ * How a lot is standing for the person looking at it.
+ *
+ * The words are the ones the detail screen already uses for the same states — the rails and
+ * the detail of one lot cannot call "outbid" something else — and the icons and priorities
+ * are the ordering the rails need, which is presentation, not copy.
+ */
 export function resolveViewerStatePresentation(state: AuctionViewerState): ViewerStatePresentation | null {
+  const t = namespaceT('commerce');
   switch (state) {
     case 'outbid':
-      return { text: 'Outbid', colorKey: 'danger', icon: 'trending-up-outline', priority: 1 };
+      return { text: t(auctionCopyKey(AUCTION_VIEWER_LABEL_KEYS.outbid)), colorKey: 'danger', icon: 'trending-up-outline', priority: 1 };
     case 'leading':
-      return { text: 'Leading', colorKey: 'success', icon: 'trophy-outline', priority: 2 };
+      return { text: t(auctionCopyKey(AUCTION_VIEWER_LABEL_KEYS.leading)), colorKey: 'success', icon: 'trophy-outline', priority: 2 };
     case 'won':
-      return { text: 'Won', colorKey: 'success', icon: 'trophy', priority: 3 };
+      return { text: t(auctionCopyKey(AUCTION_VIEWER_LABEL_KEYS.won)), colorKey: 'success', icon: 'trophy', priority: 3 };
     case 'lost':
-      return { text: 'Lost', colorKey: 'textMuted', icon: 'close-circle-outline', priority: 5 };
+      return { text: t(auctionCopyKey(AUCTION_VIEWER_LABEL_KEYS.lost)), colorKey: 'textMuted', icon: 'close-circle-outline', priority: 5 };
     case 'watching':
-      return { text: 'Watching', colorKey: 'textSecondary', icon: 'eye-outline', priority: 6 };
+      return { text: t(auctionCopyKey(AUCTION_VIEWER_LABEL_KEYS.watching)), colorKey: 'textSecondary', icon: 'eye-outline', priority: 6 };
     case 'seller':
-      return { text: 'Your auction', colorKey: 'brand', icon: 'storefront-outline', priority: 4 };
+      return { text: t(auctionCopyKey(AUCTION_VIEWER_LABEL_KEYS.seller)), colorKey: 'brand', icon: 'storefront-outline', priority: 4 };
     case 'not_participating':
       return null;
   }
@@ -243,10 +390,13 @@ export function isAttentionItem(item: AuctionHomeItem, nowMs: number): boolean {
   return false;
 }
 
+/** Whether this lot belongs in an "ending soonest" view: a live lot whose close falls in a closing
+ *  band. The band is the shared authority's, so the lots a rail sorts to the top are the same lots
+ *  the surfaces beside it treat as closing. */
 export function isEndingSoon(item: AuctionHomeItem, nowMs: number): boolean {
   const timing = resolveAuctionTiming(item as AuctionTimingInput, nowMs);
   if (timing.effectiveState !== 'live') return false;
-  return timing.msToEnd > 0 && timing.msToEnd <= URGENCY_ENDING_SOON_MS;
+  return resolveAuctionUrgencyBand(timing.msToEnd) !== 'none';
 }
 
 // ── Deduplication: canonical unique map before attention filtering ──
@@ -278,17 +428,21 @@ export function getSellerInitials(displayName: string | null, username: string):
 export function buildAuctionAccessibilityLabel(
   item: AuctionHomeItem,
   timing: { effectiveState: AuctionEffectiveState; msToStart: number; msToEnd: number },
-  priceLabel: PriceLabel,
+  standing: AuctionPriceStanding,
   priceText: string
 ): string {
   const timeLabel = resolveTimeLabel(timing);
   const viewerPresentation = resolveViewerStatePresentation(item.viewerState);
   const viewerText = viewerPresentation ? `, ${viewerPresentation.text}` : '';
-  const bidText = item.bidCount > 0 ? `, ${item.bidCount} bids` : '';
-  if (priceLabel === 'No bids') {
-    return `${item.title}, No bids${viewerText}, ${timeLabel}`;
+  /* The shipped frame already carries the comma, because this label is a sentence and the count
+   * is appended to it. It used to be baked here in English while all thirteen locales already
+   * had the same phrase. */
+  const t = namespaceT('commerce');
+  const bidText = item.bidCount > 0 ? t(auctionCopyKey('presentation.a11y.bids'), { count: item.bidCount }) : '';
+  if (standing === 'no_bids') {
+    return `${item.title}, ${resolvePriceLabel('no_bids')}${viewerText}, ${timeLabel}`;
   }
-  return `${item.title}, ${priceLabel} ${priceText}${viewerText}, ${timeLabel}${bidText}`;
+  return `${item.title}, ${resolvePriceLabel(standing)} ${priceText}${viewerText}, ${timeLabel}${bidText}`;
 }
 
 // ── PASS 2: Server-time fallback selection ──

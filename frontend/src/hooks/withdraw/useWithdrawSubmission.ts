@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { parseApiError } from '../../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../../lib/apiClient';
 import {
   createPayoutRequest,
   getIzeFxQuote,
@@ -74,6 +74,11 @@ export function useWithdrawSubmission({
   const [successData, setSuccessData] = useState<WithdrawSuccessData | null>(null);
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+  // Which key a payout request was actually put on the wire for. Whether a payout is unresolved is a
+  // property of the key, not of the attempt that is currently failing: a retry with the same amount
+  // reuses this key and inherits its dispatch, while a changed amount mints a fresh key and cannot.
+  // Holding it as a pair means nothing has to be un-set at each point the key is spent.
+  const payoutDispatchedForRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
 
   // A changed amount or payout account is a different request — the stored
@@ -182,6 +187,11 @@ export function useWithdrawSubmission({
 
       track('withdrawal_initiated', { amount: amountGbp, currency: payoutCurrency });
 
+      // From this line the request exists on the wire, so a lost answer is genuinely an unknown
+      // outcome. Before it, a failure is a failure: the payout account read and the FX quote are
+      // not payouts, and calling them unconfirmed withdrawals would describe an attempt the app
+      // never made.
+      payoutDispatchedForRef.current = idempotencyKey;
       const payoutResponse = await createPayoutRequest(withdrawUserId, payoutRequestInput);
 
       // Ledger truth, not the client's optimistic guess: for non-GBP payouts
@@ -212,9 +222,19 @@ export function useWithdrawSubmission({
       void loadWithdrawals(withdrawUserId);
       void reloadBalance?.();
     } catch (error) {
-      const isNetworkError = isOffline || (error instanceof Error && /network|fetch|timeout/i.test(error.message));
+      // One classification, the same one every money mutation uses. The offline copy is chosen from
+      // what the device actually says, not from a guess about a message: this branch only shows text
+      // for a request that never got out, where "unable to submit" is the accurate statement.
+      const parsed = parseApiError(
+        error,
+        isOffline
+          ? 'You appear to be offline. Check your connection and try again.'
+          : 'Unable to submit withdrawal right now.',
+      );
+      const outcomeUnknown =
+        payoutDispatchedForRef.current === idempotencyKey && isMutationOutcomeUnknown(parsed, isOffline);
 
-      if (isNetworkError && idempotencyKey) {
+      if (outcomeUnknown && idempotencyKey) {
         // Lost response during payout submission — the server may have
         // committed. Show unknown_outcome and poll for the authoritative
         // status instead of telling the user the payout failed (which
@@ -254,13 +274,11 @@ export function useWithdrawSubmission({
         }
       }
 
-      // Deterministic failure — the request was rejected, not lost in
-      // flight, so the recorded key is spent. Clear it so a retry (or an
-      // edited payload) mints a fresh key instead of replaying/mismatching
-      // the old one. Network/unknown outcomes keep the key (handled above).
+      // Deterministic failure — the request was rejected, not lost in flight, so the recorded key is
+      // spent. Clear it so a retry (or an edited payload) mints a fresh key instead of replaying or
+      // mismatching the old one. Unknown outcomes keep the key (handled above).
       idempotencyKeyRef.current = null;
 
-      const parsed = parseApiError(error, isNetworkError ? 'You appear to be offline. Check your connection and try again.' : 'Unable to submit withdrawal right now.');
       show(parsed.message, 'error');
       setStep('form');
     } finally {

@@ -171,6 +171,7 @@ export function LookComposerWorkspace({
     handleLutRemove,
     autoAdjustActive,
     handleAutoAdjust,
+    isAutoAdjusting,
     handleAIEffectApply,
     handleAIEffectRemove,
     handleMultiDragStart,
@@ -388,6 +389,7 @@ export function LookComposerWorkspace({
         setShowAIEffects={setShowAIEffects}
         autoAdjustActive={autoAdjustActive}
         handleAutoAdjust={handleAutoAdjust}
+        isAutoAdjusting={isAutoAdjusting}
         currentAdjustments={currentAdjustments}
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}

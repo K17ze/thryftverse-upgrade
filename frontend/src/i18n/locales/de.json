@@ -121,6 +121,10 @@
     }
   },
   "feed": {
+    "moduleCollections": "Sammlungen",
+    "curatedCollections": "Kuratierte Sammlungen",
+    "moduleFailed": "{{label}} konnte nicht geladen werden.",
+    "moduleFailedA11y": "{{label}} konnte nicht geladen werden.",
     "hide": {
       "undo": "Rückgängig"
     },
@@ -1352,6 +1356,36 @@
     "conversationInfo": {
       "profile": "Profil",
       "media": "Medien"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "Der Agent-Entwurf konnte nicht gesendet werden. Zum erneuten Senden tippen.",
+      "mediaUploadFailed": "Upload fehlgeschlagen. Tippe auf die Mediendatei, um es erneut zu versuchen.",
+      "documentUploadFailed": "Dokument-Upload fehlgeschlagen. Zum erneuten Versuch tippen.",
+      "voiceUploadFailed": "Upload der Sprachnachricht fehlgeschlagen. Tippe darauf, um es erneut zu versuchen.",
+      "editExpired": "Diese Nachricht kann nicht mehr bearbeitet werden.",
+      "editFailed": "Bearbeiten fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
+      "saveRemoveFailed": "Gespeichert-Markierung konnte nicht entfernt werden. Versuche es erneut.",
+      "saveAddFailed": "Diese Nachricht konnte nicht gespeichert werden. Versuche es erneut.",
+      "deleteServerConfirmed": "Die Nachrichten wurden auf dem Server gelöscht und können nicht wiederhergestellt werden.",
+      "deletePartial": "Einige Nachrichten wurden möglicherweise nicht auf dem Server gelöscht.",
+      "deleteEveryoneFailed": "Löschen fehlgeschlagen. Die Nachricht ist möglicherweise noch für andere sichtbar.",
+      "deleteLocalOnly": "Nachricht auf deinem Gerät gelöscht. Sie ist möglicherweise noch für andere sichtbar.",
+      "agentConnectFailed": "Agent konnte nicht verbunden werden. Versuche es erneut.",
+      "agentRemoved": "Agent entfernt",
+      "agentRemoveFailed": "Agent konnte nicht entfernt werden. Versuche es erneut.",
+      "offerMissingReference": "Dieses Angebot kann nicht angenommen werden — die Angebotsreferenz fehlt.",
+      "offerAcceptedOrderUnavailable": "Angebot angenommen. Die Bestellung konnte von hier aus nicht geöffnet werden.",
+      "offerAcceptFailed": "Angebot konnte nicht angenommen werden. Versuche es erneut.",
+      "offerDeclineMissingReference": "Dieses Angebot kann nicht abgelehnt werden — die Angebotsreferenz fehlt.",
+      "offerDeclineFailed": "Angebot konnte nicht abgelehnt werden. Versuche es erneut.",
+      "offerCancelMissingReference": "Dieses Angebot kann nicht storniert werden — die Angebotsreferenz fehlt.",
+      "offerCancelFailed": "Angebot konnte nicht storniert werden. Versuche es erneut.",
+      "offerCounterNoListing": "Ohne verknüpftes Inserat kann kein Gegenangebot gemacht werden.",
+      "cannotSend": "In dieser Unterhaltung können keine Nachrichten gesendet werden.",
+      "conversationClosed": "In dieser Unterhaltung können keine Nachrichten mehr gesendet werden.",
+      "blockedByRecipient": "Du kannst diesem Nutzer keine Nachrichten senden.",
+      "listingShareUnconfirmed": "Das Inserat-Teilen wurde möglicherweise nicht gesendet. Prüfe deine Verbindung.",
+      "agentConnected": "{{name}} verbunden"
     }
   },
   "offers": {

@@ -52,6 +52,17 @@ interface CachedImageProps {
    * owns the real re-request; this is for analytics only.
    */
   onRetry?: () => void;
+  /** Hide Retry when a decorative image has another recovery owner. */
+  retryEnabled?: boolean;
+  /**
+   * Authored presentation for media that cannot be shown, replacing this
+   * component's shared failure frame. The decode state machine — candidate
+   * fallback, error detection, reset on a new source, retry — stays owned here;
+   * only the drawing is delegated, so a surface that needs a quiet,
+   * shape-preserving fallback (a feed tile that must keep its title context)
+   * does not have to grow a second, weaker image component.
+   */
+  fallback?: React.ReactNode;
   onLoad?: (event: { source: { width: number; height: number } }) => void;
   /**
    * Phase 6: Focal point for art-directed crops.
@@ -301,6 +312,8 @@ function CachedImageComponent({
   onError,
   mediaId,
   onRetry,
+  retryEnabled = true,
+  fallback,
   onLoad,
   focalPoint,
   shouldPlay = false,
@@ -325,6 +338,11 @@ function CachedImageComponent({
   const imageOpacity = useSharedValue(0);
   const previewOpacity = useSharedValue(previewUri ? 1 : 0);
 
+  /* Reset only when the media itself changes. The shared values are stable
+     objects in Reanimated and are written here, not read, so they must not be
+     dependency-array members: including them makes this effect re-run after every
+     render under any harness where the shared-value identity is not stable, which
+     silently wipes the decode state (a failed image would never stay failed). */
   React.useEffect(() => {
     setLoaded(false);
     setFailed(false);
@@ -332,7 +350,7 @@ function CachedImageComponent({
     setRetryNonce(0);
     imageOpacity.value = 0;
     previewOpacity.value = previewUri ? 1 : 0;
-  }, [imageOpacity, previewOpacity, previewUri, uri, mediaId]);
+  }, [uri, mediaId, previewUri]);
 
   React.useEffect(() => {
     if (loaded || reducedMotionEnabled) {
@@ -490,11 +508,13 @@ function CachedImageComponent({
         accessibilityElementsHidden={accessibilityElementsHidden}
         accessible={accessible}
       >
-        <ImageEmptyGraphic
-          label={emptyLabel}
-          icon={emptyIcon}
-          style={[styles.image, style]}
-        />
+        {fallback ?? (
+          <ImageEmptyGraphic
+            label={emptyLabel}
+            icon={emptyIcon}
+            style={[styles.image, style]}
+          />
+        )}
       </View>
     );
   }
@@ -510,14 +530,19 @@ function CachedImageComponent({
       {/* Premium fallback for failed loads (404, network error, etc.) —
           never leaves a broken/blank image rectangle. */}
       {failed ? (
-        <ImageFailureState
-          mediaId={mediaIdentity}
-          caption={emptyLabel}
-          icon={emptyIcon}
-          onRetry={handleRetry}
-          style={[styles.image, style]}
-          accessibilityElementsHidden={accessibilityElementsHidden}
-        />
+        /* A surface that authors its own unavailable-media drawing keeps using
+           this component's decode and recovery state machine instead of
+           duplicating the image component. */
+        fallback ?? (
+          <ImageFailureState
+            mediaId={mediaIdentity}
+            caption={emptyLabel}
+            icon={emptyIcon}
+            onRetry={retryEnabled ? handleRetry : undefined}
+            style={[styles.image, style]}
+            accessibilityElementsHidden={accessibilityElementsHidden}
+          />
+        )
       ) : (
       <>
       {/* Shimmer placeholder */}
@@ -645,6 +670,13 @@ function cachedImagePropsEqual(prev: CachedImageProps, next: CachedImageProps): 
     prev.onError !== next.onError ||
     prev.mediaId !== next.mediaId ||
     prev.onRetry !== next.onRetry ||
+    prev.retryEnabled !== next.retryEnabled ||
+    /* A fallback is JSX, so its object identity changes on every parent render —
+       comparing it by identity would undo this memo everywhere it is used. Only
+       switching a surface between "uses the shared failure frame" and "authors
+       its own" is a real render change; the drawing itself is static per
+       surface, and anything it depends on is already compared above. */
+    Boolean(prev.fallback) !== Boolean(next.fallback) ||
     prev.onLoad !== next.onLoad
   ) {
     return false;

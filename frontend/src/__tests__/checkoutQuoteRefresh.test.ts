@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ShippingQuoteItem } from '../services/commerceApi';
-import { selectRefreshedShippingQuote, toPostageOptionFromQuote } from '../utils/checkoutFlow';
+import {
+  buildShippingQuoteDestinationKey,
+  resolveCheckoutPostageFee,
+  resolveSelectedShippingQuoteForDestination,
+  selectRefreshedShippingQuote,
+  toPostageOptionFromQuote,
+} from '../utils/checkoutFlow';
 
 function quote(overrides: Partial<ShippingQuoteItem> = {}): ShippingQuoteItem {
   return {
@@ -108,6 +114,60 @@ describe('selectRefreshedShippingQuote', () => {
     expect(selectRefreshedShippingQuote(
       { quoteId: 'expired', carrierId: 'carrier-a' }, [expired, invalid, valid], expired
     )).toBe(valid);
+  });
+});
+
+describe('resolveSelectedShippingQuoteForDestination', () => {
+  it('never enables payment with a quote requested for a different address', () => {
+    const oldDestination = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 12, postcode: 'SW1A 1AA', declaredValueGbp: 45 });
+    const newDestination = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 99, postcode: 'E1 6AN', declaredValueGbp: 45 });
+    expect(resolveSelectedShippingQuoteForDestination(
+      [quote({ quoteId: 'old-address-quote' })], 'old-address-quote', oldDestination, newDestination,
+    )).toBeNull();
+  });
+
+  it('rejects an expired quote even when the address still matches', () => {
+    const destination = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 12, postcode: 'sw1a1aa', declaredValueGbp: 45 });
+    expect(resolveSelectedShippingQuoteForDestination(
+      [quote({ quoteId: 'expired', expiresAt: '2025-01-01T00:00:00.000Z' })], 'expired', destination, destination,
+    )).toBeNull();
+  });
+
+  it('returns the persisted live quote for the selected address', () => {
+    const current = quote({ quoteId: 'current' });
+    const destination = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 12, postcode: 'SW1A1AA', declaredValueGbp: 45 });
+    expect(resolveSelectedShippingQuoteForDestination([current], 'current', destination, destination)).toBe(current);
+  });
+
+  it('normalizes postcode formatting but binds to the submitted declared value', () => {
+    const spaced = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 12, postcode: 'sw1a 1aa', declaredValueGbp: 45 });
+    const normalized = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 12, postcode: 'SW1A1AA', declaredValueGbp: 45 });
+    const repriced = buildShippingQuoteDestinationKey({ buyerId: 'buyer', listingId: 'listing', addressId: 12, postcode: 'SW1A1AA', declaredValueGbp: 46 });
+    expect(spaced).toBe(normalized);
+    expect(repriced).not.toBe(normalized);
+  });
+});
+
+describe('resolveCheckoutPostageFee', () => {
+  it('previews the selected server quote before a bound order is rebound', () => {
+    expect(resolveCheckoutPostageFee({
+      selectedQuote: quote({ buyerPostageGbp: 7.1, priceFromGbp: 9.2 }),
+      boundOrderPostageFeeGbp: 4.5,
+      fallbackPostageFeeGbp: 4.5,
+    })).toBe(7.1);
+  });
+
+  it('keeps seller-covered postage at zero and retains stored order fee without a current quote', () => {
+    expect(resolveCheckoutPostageFee({
+      selectedQuote: quote({ shippingPayer: 'seller', buyerPostageGbp: undefined, priceFromGbp: 9.2 }),
+      boundOrderPostageFeeGbp: 4.5,
+      fallbackPostageFeeGbp: 4.5,
+    })).toBe(0);
+    expect(resolveCheckoutPostageFee({
+      selectedQuote: null,
+      boundOrderPostageFeeGbp: 4.5,
+      fallbackPostageFeeGbp: 3.2,
+    })).toBe(4.5);
   });
 });
 

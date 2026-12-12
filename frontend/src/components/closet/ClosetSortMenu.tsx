@@ -1,47 +1,31 @@
 import React from 'react';
-import { View, Text } from 'react-native';
-import { useAppTheme } from '../../theme/ThemeContext';
-import { AppIcon } from '../common/AppIcon';
-import { AnimatedPressable } from '../AnimatedPressable';
+import { SortOptionsMenu } from '../filters/SortOptionsMenu';
 import { CLOSET_SORT_OPTIONS, type ClosetSortOption } from '../../domain/closet';
-import { closetStyles, useClosetThemedStyles } from './closetStyles';
 
 interface ClosetSortMenuProps {
   sortBy: ClosetSortOption;
   onSelect: (option: ClosetSortOption) => void;
+  open: boolean;
+  onDismiss: () => void;
 }
 
-/** Compact sort dropdown — Saved/Wishlist only (visibility owned by parent). */
-export function ClosetSortMenu({ sortBy, onSelect }: ClosetSortMenuProps) {
-  const { colors } = useAppTheme();
-  const t = useClosetThemedStyles();
+/**
+ * Saved/Wishlist sort options, rendered through the shared sort control. This used
+ * to be its own inline dropdown with no selection semantics at all — the active
+ * option was only distinguishable by colour, which §18 forbids.
+ */
+export function ClosetSortMenu({ sortBy, onSelect, open, onDismiss }: ClosetSortMenuProps) {
   return (
-    <View style={[closetStyles.sortMenu, t.sortMenu]}>
-      {CLOSET_SORT_OPTIONS.map((opt) => (
-        <AnimatedPressable
-          key={opt}
-          style={[
-            closetStyles.sortOption,
-            t.sortOption,
-            sortBy === opt && closetStyles.sortOptionActive,
-            sortBy === opt && t.sortOptionActive,
-          ]}
-          onPress={() => onSelect(opt)}
-          activeOpacity={0.85}
-        >
-          <Text
-            style={[
-              closetStyles.sortOptionText,
-              t.sortOptionText,
-              sortBy === opt && closetStyles.sortOptionTextActive,
-              sortBy === opt && t.sortOptionTextActive,
-            ]}
-          >
-            {opt}
-          </Text>
-          {sortBy === opt && <AppIcon concept="check" size="sm" color="brand" decorative />}
-        </AnimatedPressable>
-      ))}
-    </View>
+    <SortOptionsMenu<ClosetSortOption>
+      options={CLOSET_SORT_OPTIONS.map((option) => ({
+        value: option,
+        label: option,
+        accessibilityLabel: option,
+      }))}
+      activeValue={sortBy}
+      onSelect={onSelect}
+      open={open}
+      onDismiss={onDismiss}
+    />
   );
 }

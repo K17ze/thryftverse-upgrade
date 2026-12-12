@@ -27,12 +27,16 @@ import {
   useListingStatusPatch,
 } from '@/lib/hooks/seller-queries';
 import { ApiRequestError, isRecord } from '@/lib/api/http';
+import { DATA_MODE } from '@/lib/api/client';
+import { relistListing, unscheduleListing } from '@/lib/api/services/listings';
+import { useLocale } from '@/lib/i18n';
 import { formatPrice } from '@/lib/utils/format';
 import { ListingManageMediaRail } from '@/components/seller/detail/ListingManageMediaRail';
 import { ListingManageIdentity } from '@/components/seller/detail/ListingManageIdentity';
 import { ListingManageActivityMetrics } from '@/components/seller/detail/ListingManageActivityMetrics';
 import {
   ListingManageActionMenu,
+  type ListingLifecycleCommand,
   type ListingPendingAction,
 } from '@/components/seller/detail/ListingManageActionMenu';
 import { ListingManageSheets } from '@/components/seller/detail/ListingManageSheets';
@@ -46,6 +50,7 @@ export default function ManageListingPage({
   const { id } = use(params);
   const router = useRouter();
   const { show } = useToast();
+  const { t } = useLocale();
   const counts = useFulfilmentCounts();
   const batch = useListingBatchCommand();
   const statusPatch = useListingStatusPatch();
@@ -86,18 +91,13 @@ export default function ManageListingPage({
   const act = () => {
     if (!listing || !pending) return;
     const done = pending;
-    if (done.kind === 'mark-sold' || done.kind === 'relist') {
+    if (done.kind === 'mark-sold') {
       statusPatch.mutate(
-        { listingId: listing.id, status: done.kind === 'mark-sold' ? 'sold' : 'active' },
+        { listingId: listing.id, status: 'sold' },
         {
           onSuccess: () => {
             setPending(null);
-            show(
-              done.kind === 'mark-sold'
-                ? `“${listing.title}” marked as sold`
-                : `“${listing.title}” is live again`,
-              'success',
-            );
+            show(`“${listing.title}” marked as sold`, 'success');
           },
           onError: () => show("Couldn't update that listing — try again", 'error'),
         },
@@ -130,6 +130,62 @@ export default function ManageListingPage({
         onError: () => show('Something went wrong — try again', 'error'),
       },
     );
+  };
+
+  /**
+   * The two commands the API runs as its own operations rather than as a status
+   * transition, so neither goes through a confirm sheet — the same shape the
+   * native inventory uses (ManageListingScreen).
+   *
+   * `relist` answers with a NEW listing id and the status that listing actually
+   * landed in: the category checks and the publish-risk gate decide between live,
+   * draft and held. So the destination follows the answer, never the expectation —
+   * a draft clone opens the editor, anything else opens that row's manage page.
+   * A 404 means the endpoint isn't deployed here, and the honest fallback is the
+   * app's existing local seed path.
+   */
+  const runCommand = async (command: ListingLifecycleCommand) => {
+    if (!listing) return;
+    if (!DATA_MODE || DATA_MODE !== 'live') {
+      // Fixtures hold no clone or queue to operate on. `Sell similar` is the
+      // app's local equivalent of a relist; a fixture queue entry is simply
+      // returned to the draft state the command reports.
+      if (command.kind === 'relist') {
+        router.push(`/sell?similar=${listing.id}`);
+        return;
+      }
+      show('Not available in the sample data.', 'info');
+      return;
+    }
+    if (command.kind === 'unschedule') {
+      try {
+        await unscheduleListing(listing.id);
+        show(t('listing.status.scheduled.outcome'), 'success');
+        router.refresh();
+      } catch {
+        show(t('stateCopy.variants.inventory.errorRecovery'), 'error');
+      }
+      return;
+    }
+    try {
+      const res = await relistListing(listing.id);
+      show(t('listing.manage.relist.success'), 'success');
+      router.replace(
+        (res.status ?? 'draft') === 'draft'
+          ? `/sell?draft=${res.listingId}`
+          : `/seller-hub/listings/${res.listingId}`,
+      );
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 404) {
+        router.push(`/sell?similar=${listing.id}`);
+        return;
+      }
+      if (e instanceof ApiRequestError && e.status === 409) {
+        show(t('listing.manage.relist.notEligible'), 'error');
+        return;
+      }
+      show(t('listing.manage.relist.failed'), 'error');
+    }
   };
 
   const parsedPrice = Number(priceDraft);
@@ -229,6 +285,7 @@ export default function ManageListingPage({
                 setPriceOpen(true);
               }}
               onSelectAction={setPending}
+              onRunCommand={runCommand}
             />
 
             {/* Smart Sell policy — real listing ids only; the card reads the

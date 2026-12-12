@@ -76,7 +76,7 @@ export function useConversationInfoWorkflow(conversationId: string) {
     counterpartyProfile?.username ?? conversation?.participantName ?? '';
   const blocked = hydrated && !!counterpartyId && blockedUserIds.includes(counterpartyId);
 
-  const mediaItems = useSharedMedia(conversation);
+  const mediaItems = useSharedMedia(conversation, viewerId);
   const messages = conversation?.messages ?? [];
   const mediaCount = mediaItems.length;
   const linkCount = messages.filter((m) => m.text && LINK_RE.test(m.text)).length;

@@ -86,6 +86,15 @@ const LEGACY_ORDER_STATUS_ALIASES = new Set([
 ]);
 
 /**
+ * The two aliases that describe a parcel not yet handed to the carrier. They
+ * split the alias set in two: 'processing'/'preparing' sit before the handoff,
+ * 'in transit'/'out for delivery' describe one already with the carrier. A
+ * seller-facing queue has to tell those apart or it will ask someone to dispatch
+ * a parcel that has gone.
+ */
+const PRE_DISPATCH_ALIASES = new Set(['processing', 'preparing']);
+
+/**
  * What a carrier can report. The authoritative list is the
  * `order_parcel_events.event_type` CHECK constraint (migration 325), which
  * admits 'handoff_asserted' (added by migration 171) that the API's own
@@ -147,6 +156,18 @@ function needsSellerAction(status) {
 
 function needsAction(status, role) {
   return role === 'buyer' ? needsBuyerAction(status) : needsSellerAction(status);
+}
+
+/**
+ * Whether the seller still owes the handoff. 'paid' is the only state this API
+ * persists that means it; the pre-dispatch aliases are accepted so an older row
+ * is not filed into the wrong queue. Once the parcel is with the carrier, or the
+ * trade settled or cancelled, the dispatch work is over.
+ */
+function awaitsDispatch(status) {
+  const key = normaliseOrderStatus(status);
+  if (isTerminalStatus(key) || isCancelledStatus(key) || isInTransitStatus(key)) return false;
+  return key === 'paid' || PRE_DISPATCH_ALIASES.has(key);
 }
 
 // --- Parcel facts ---
@@ -273,6 +294,7 @@ module.exports = {
   CARRIER_FAILURE_STATUSES,
   PERSISTED_ORDER_STATUSES,
   LEGACY_ORDER_STATUS_ALIASES,
+  PRE_DISPATCH_ALIASES,
   PARCEL_EVENT_TYPES,
   PARCEL_PROGRESS_EVENTS,
   PARCEL_DELIVERY_EVENTS,
@@ -287,6 +309,7 @@ module.exports = {
   needsBuyerAction,
   needsSellerAction,
   needsAction,
+  awaitsDispatch,
   getStatusTone,
   parcelEventTimestamp,
   resolveParcelFailureKind,

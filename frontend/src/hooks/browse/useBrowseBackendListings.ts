@@ -6,6 +6,7 @@ import { useStore } from '../../store/useStore';
 import { fetchFilteredListings } from '../../services/listingsApi';
 import { friendlyBackendError } from '../../services/listingMapper';
 import { getSubcategoryToken } from '../../utils/subcategoryToken';
+import { browseSortParameterFor } from '../../components/filters/filterTypes';
 
 interface UseBrowseBackendListingsOptions {
   categoryId: string;
@@ -27,17 +28,11 @@ interface UseBrowseBackendListingsOptions {
   refreshTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
 }
 
-// Filter-sheet sort labels → GET /listings sort enum (backend
-// lib/listingSort.ts). 'Recommended' maps to the real `recommended` sort
-// (like_count DESC — the same semantic the client-side fallback applies),
-// not a silent 'newest' fallback.
-const SORT_MAP: Record<string, 'newest' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon' | 'recommended'> = {
-  Recommended: 'recommended',
-  Newest: 'newest',
-  'Price: Low to High': 'price_asc',
-  'Price: High to Low': 'price_desc',
-  'Most liked': 'most_liked',
-  'Ending soon': 'ending_soon' };
+// Filter-sheet sort values → GET /listings sort enum (backend lib/listingSort.ts).
+// 'Recommended' maps to the real `recommended` sort (like_count DESC — the same semantic the
+// client-side fallback applies), not a silent 'newest' fallback. The table lives in
+// components/filters/filterTypes.ts beside the values themselves, because the values and the
+// orders they request are one vocabulary, and this is the second place that had guessed at it.
 
 /**
  * Applies a route's search seed once, then fetches backend-filtered listings
@@ -142,7 +137,7 @@ export function useBrowseBackendListings({
       // Same wire key as /search/listings. The floor is strict server-side:
       // unrated sellers never pass it, even at 0.
       minSellerRating: browseFilters.minSellerRating ?? undefined,
-      sort: SORT_MAP[browseFilters.sort] || 'newest' };
+      sort: browseSortParameterFor(browseFilters.sort) };
     requestParamsRef.current = requestParams;
 
     let cancelled = false;

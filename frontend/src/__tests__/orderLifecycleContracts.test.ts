@@ -20,6 +20,7 @@ import {
   classifyOrder,
   getStatusTone,
   needsAction,
+  normaliseOrderStatus,
   returnCaseActionLine,
   type OrderCapabilityContext,
 } from '../components/orders/orderCapabilities';
@@ -149,6 +150,59 @@ describe('carrier-failure orders (delivery failed / returned)', () => {
         englishCopy('orders', `status.${status.toLowerCase().replace(/[_-]+/g, ' ')}.label`),
       );
     }
+  });
+});
+
+// ─── One boundary for the order-status vocabulary ────────────────────────────
+// What the order surfaces receive is the API's persisted status list. This is the
+// acceptance test for naming that vocabulary once, in one place: every status the
+// API can send, sent the way the API sends it, comes out of the projection with
+// the catalogue's own label and a tone a surface knows what to do with. Nothing
+// downstream repairs a spelling, and no persisted status is allowed to land on the
+// treatment reserved for a status nothing recognises.
+
+describe('the projection resolves every status the API can persist', () => {
+  const serverSource = fs.readFileSync(
+    path.resolve(__dirname, '../../../backend/api/src/index.ts'),
+    'utf8',
+  );
+  const declaration = serverSource.match(/const COMMERCE_ORDER_STATUSES = \[[\s\S]*?\] as const;/);
+  // The API documents each status in prose next to the entries, so the prose is
+  // stripped before the members are read: a gate that mistakes a comment for a
+  // status fails for a reason that has nothing to do with the client.
+  const serverStatuses = declaration
+    ? [...declaration[0].replace(/\/\/[^\n]*/g, '').matchAll(/'([^']+)'/g)].map((match) => match[1])
+    : [];
+
+  it('the gate has a real input — the API declares what it can persist', () => {
+    expect(serverStatuses.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it.each(serverStatuses)("'%s' — the app can name it, and gives it a tone", (status) => {
+    const normalised = normaliseOrderStatus(status);
+    const cap = resolveCapabilities({ ...base, status });
+    const copyKey = `status.${normalised}.label`;
+
+    // A status the catalogue cannot name comes back as its own key. That is not
+    // a translation detail: it is a buyer reading 'status.refunding.label' where
+    // a word should be.
+    expect(englishCopy('orders', copyKey)).not.toBe(copyKey);
+    expect(cap.statusLabel).toBe(englishCopy('orders', copyKey));
+
+    // 'muted' is the treatment for a status nothing recognises — grey text, no
+    // colour grammar. A persisted status may never land there.
+    expect(cap.statusTone).not.toBe('muted');
+  });
+
+  it('the spelling the API stores and the spelling the client reads agree', () => {
+    // `delivery_failed` is a column value; `delivery failed` is the vocabulary
+    // the labels and tones are written against. The projection is the one place
+    // that bridges them, so both spellings must land on the same answer.
+    const stored = resolveCapabilities({ ...base, status: 'delivery_failed' });
+    const read = resolveCapabilities({ ...base, status: 'delivery failed' });
+    expect(stored.statusLabel).toBe(read.statusLabel);
+    expect(stored.statusTone).toBe(read.statusTone);
+    expect(stored.statusLabel).toBe(englishCopy('orders', 'status.delivery failed.label'));
   });
 });
 

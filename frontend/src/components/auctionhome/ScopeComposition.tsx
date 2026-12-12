@@ -366,6 +366,7 @@ export function ScopeComposition({
           <View style={[styles.scopeRowInset, index === 0 && styles.scopeRowFirst]}>
             <ResultRow
               item={item.item}
+              secondClock={secondClock}
               onPress={() => onPressItem(item.item.id)}
               formatValueLockup={formatValueLockup}
             />
@@ -438,7 +439,7 @@ export function ScopeComposition({
         data={browseResult.status === 'ready' ? browseResult.items : []}
         keyExtractor={browseKeyExtractor}
         renderItem={renderBrowseItem}
-        numColumns={2}
+        numColumns={layout.gridColumns}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
         refreshControl={refreshControl}

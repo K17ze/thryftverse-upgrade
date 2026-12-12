@@ -7,9 +7,13 @@
  *    render only when the field is
  *    present AND still in the future. Absent data stays absent: no
  *    fabricated scarcity, no inferred watchers, no guessed price history.
- *  - `status` lifecycle values ('reserved' | 'paused') come straight from
- *    the backend row — they are the only availability signal the saved
- *    payload ships besides 'sold'.
+ *  - `status` lifecycle values come straight from the backend row. A *hold* is not a status: an
+ *    item another buyer is checking out, an item its seller has hidden and an item a live auction
+ *    is running on are all the same `status = 'paused'` row, and what separates them is
+ *    `listings.pause_source` (migration 305), which the API now serves as `holdSource` through
+ *    packages/domain/listingHold.js. Reading `status === 'reserved'` here was a claim the database
+ *    can never answer — no migration admits 'reserved' to `listings.status` — so the branch that
+ *    existed for exactly this case could not fire.
  *  - There is NO stock/quantity field anywhere in the contract, so
  *    "Almost gone" / "Last one" scarcity pills are impossible to render
  *    honestly and are deliberately not derived here.
@@ -17,9 +21,14 @@
  *    "lowest price in 30 days" claim has no backing field.
  */
 import type { Listing } from '../../domain';
+import { isCheckoutHeldListing } from '../../../../packages/domain/listingHold';
 
 type EndsAtCarrier = { auctionEndsAt?: string | null };
-type StatusCarrier = { status?: Listing['status']; isSold?: boolean };
+type StatusCarrier = {
+  status?: Listing['status'];
+  holdSource?: Listing['holdSource'];
+  isSold?: boolean;
+};
 
 /**
  * Milliseconds until the live auction ends, or null when the listing has
@@ -84,8 +93,14 @@ export type SavedSignalKind = 'endingSoon' | 'reserved' | 'paused';
 /**
  * Pick the ONE honest signal line for a saved tile, or null.
  * Priority: a live auction clock always wins (it is time-critical and
- * actionable); lifecycle states follow. Sold is handled separately by the
- * tile's existing scrim — it is never returned here.
+ * actionable); holds follow. Sold is handled separately by the tile's existing
+ * scrim — it is never returned here.
+ *
+ * "Reserved" is claimed from the hold provenance, never from the status: `checkout_reservation` is
+ * the only reason the database states an end for, which is what makes the word safe to put in
+ * front of someone who is waiting for that item. A pause whose provenance is missing, unknown, or
+ * belongs to a seller / an auction / a co-own asset stays the generic "Paused" — the app may say
+ * the item is not on sale, but it may not invent why.
  */
 export function resolveSavedSignalKind(
   item: EndsAtCarrier & StatusCarrier,
@@ -93,7 +108,7 @@ export function resolveSavedSignalKind(
 ): SavedSignalKind | null {
   if (item.isSold === true || item.status === 'sold') return null;
   if (liveAuctionMsRemaining(item, nowMs) !== null) return 'endingSoon';
-  if (item.status === 'reserved') return 'reserved';
+  if (isCheckoutHeldListing(item)) return 'reserved';
   if (item.status === 'paused') return 'paused';
   return null;
 }

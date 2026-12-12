@@ -1,4 +1,4 @@
-export type DraftSearchFilter = 'all' | 'unfiled' | { folderId: string };
+export type DraftSearchFilter = 'all' | 'unfiled' | { folderId: string; originKey?: string };
 
 /** Title matching used by the creator draft library's inline search. */
 export function matchesDraftTitle(title: string, query: string): boolean {
@@ -14,7 +14,8 @@ export function filterDraftsByTitleAndFolder<T extends { title: string; folderId
 ): T[] {
   return drafts.filter((draft) => {
     const inFolder = folder === 'all'
-      || (folder === 'unfiled' ? !draft.folderId : draft.folderId === folder.folderId);
+      || (folder === 'unfiled' ? !draft.folderId : draft.folderId === folder.folderId
+        && (!folder.originKey || ('originKey' in draft && draft.originKey === folder.originKey)));
     return inFolder && matchesDraftTitle(draft.title, query);
   });
 }

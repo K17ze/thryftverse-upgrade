@@ -79,7 +79,7 @@ export function ChatComposerBar({
   onAttachmentPress,
   onCameraPress,
   onRemoveAttachment,
-  placeholder = 'Message...',
+  placeholder,
   isSending = false,
   disabled = false,
   attachments = [],
@@ -96,6 +96,10 @@ export function ChatComposerBar({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // The field's own hint is part of the messaging catalogue: a reader in any of
+  // the thirteen languages gets the composer in the language they are reading.
+  // A caller may still name the room it belongs to; nothing here says it in English.
+  const resolvedPlaceholder = placeholder ?? t('compose.placeholder');
   const inputRef = useRef<TextInput>(null);
   const hasText = value.trim().length > 0;
   const canSend = (hasText || attachments.length > 0) && !isSending && !disabled;
@@ -242,7 +246,7 @@ export function ChatComposerBar({
               value={value}
               onChangeText={onChangeText}
               onSelectionChange={onSelectionChange}
-              placeholder={placeholder}
+              placeholder={resolvedPlaceholder}
               placeholderTextColor={colors.textMuted}
               multiline
               maxLength={MAX_CHARS}
@@ -264,7 +268,7 @@ export function ChatComposerBar({
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="medium"
-            accessibilityLabel={isSending ? 'Sending message' : 'Send message'}
+            accessibilityLabel={isSending ? t('compose.sendingA11y') : t('compose.sendA11y')}
             accessibilityRole="button"
             accessibilityState={{ disabled: !canSend, busy: isSending }}
             disabled={!canSend}

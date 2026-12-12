@@ -2,6 +2,11 @@ import type { ThemeColors } from '../../theme/ThemeContext';
 import { RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES, sellerReturnAction } from '../../utils/returnCase';
 import type { ReturnCaseStatus } from '../../services/returnsApi';
 import { namespaceT } from '../../i18n/i18n';
+// One copy owner for the status label: utils/orderDetailLogic resolves it against
+// the orders catalogue. This file used to carry a second implementation with its
+// own twelve-line list of the statuses the catalogue has labels for, and the two
+// drifted only when someone added a status and remembered one of them.
+import { humaniseStatus } from '../../utils/orderDetailLogic';
 import {
   TERMINAL_STATUSES,
   IN_TRANSIT_STATUSES,
@@ -9,6 +14,7 @@ import {
   classifyOrder,
   isTerminalStatus,
   isCancelledStatus,
+  isInTransitStatus,
   needsBuyerAction,
   needsSellerAction,
   getStatusTone,
@@ -22,6 +28,7 @@ import {
   resolveOrderCapabilityCore,
   resolveNextActionHintId,
   resolveExplanationId,
+  resolveEtaWindow,
 } from '../../../../packages/domain/orderCapabilities';
 import type {
   FulfilmentSnapshot,
@@ -42,9 +49,11 @@ export {
   classifyOrder,
   isTerminalStatus,
   isCancelledStatus,
+  isInTransitStatus,
   needsBuyerAction,
   needsSellerAction,
   getStatusTone,
+  humaniseStatus,
 };
 
 /** Who an open return case on the order is waiting on (server-derived). */
@@ -134,36 +143,10 @@ export function returnCaseActionLine(input: {
   return { text: tt('returnCase.actionLine.byDate', { verb, date: input.formatDate(input.respondBy) }), overdue: false };
 }
 
-// The statuses the orders catalogue carries a label for; anything else
-// degrades to a title-cased form of the server's own word.
-const ORDER_STATUS_I18N_KEYS: ReadonlySet<string> = new Set([
-  'created',
-  'paid',
-  'processing',
-  'preparing',
-  'shipped',
-  'in transit',
-  'out for delivery',
-  'delivered',
-  'completed',
-  'cancelled',
-  'refunded',
-  'refunding',
-  'delivery failed',
-  'returned',
-]);
-
-export function humaniseStatus(status: string): string {
-  const normalised = normaliseOrderStatus(status);
-  if (!normalised) return namespaceT('orders')('status.unavailable');
-  if (ORDER_STATUS_I18N_KEYS.has(normalised)) {
-    return namespaceT('orders')(`status.${normalised}.label`);
-  }
-  return normalised
-    .split(' ')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
+// The statuses the orders catalogue carries a label for, and the resolution of a
+// status into the label a person reads, live in utils/orderDetailLogic — the
+// copy owner the receipt, detail, fulfilment and success surfaces already read.
+// Re-exported above so every order surface resolves the same words.
 
 /**
  * `getStatusColor` was removed on 2026-11-13, and `getStatusBadgeColors` below is what replaced it.
@@ -212,7 +195,7 @@ export function getStatusBadgeColors(
     case 'pending':
       return { background: colors.warningSubtle, foreground: colors.warningText };
     case 'active':
-      if (key === 'shipped' || key === 'in transit' || key === 'out for delivery') {
+      if (IN_TRANSIT_STATUSES.has(key)) {
         return { background: colors.discoverySubtle, foreground: colors.social };
       }
       return { background: colors.commerceTrustSubtle, foreground: colors.commerceTrust };
@@ -350,14 +333,17 @@ export function resolveCapabilities(ctx: OrderCapabilityContext): OrderCapabilit
 }
 
 function formatEtaWindow(minDays: number | null, maxDays: number | null): string | null {
+  // The window rule lives in packages/domain/orderCapabilities with the action
+  // rules. This projection only words it — and words it with `eta.window.*`,
+  // the ETA vocabulary every supported locale carries. It used to word it with
+  // `hint.etaDay*`, a second copy of the same sentence inside the same
+  // namespace, so an order's list row and its detail header could disagree.
+  const window = resolveEtaWindow({ minDays, maxDays });
+  if (!window) return null;
   const t = namespaceT('orders');
-  if (minDays == null && maxDays == null) return null;
-  if (minDays != null && maxDays != null && minDays !== maxDays) {
-    return t('hint.etaDaysRange', { min: minDays, max: maxDays });
-  }
-  const single = minDays ?? maxDays;
-  if (single == null) return null;
-  return t('hint.etaDay', { count: single });
+  return window.kind === 'range'
+    ? t('eta.window.range', { min: window.minDays, max: window.maxDays })
+    : t('eta.window.day', { count: window.days });
 }
 
 function getNextActionHintInternal(

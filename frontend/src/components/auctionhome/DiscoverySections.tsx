@@ -209,6 +209,7 @@ export const DiscoveryRowView = memo(function DiscoveryRowView({
         <View style={styles.resultRowInset}>
           <ResultRow
             item={row.item}
+            secondClock={secondClock}
             onPress={() => onPressItem(row.item.id)}
             formatValueLockup={formatValueLockup}
           />

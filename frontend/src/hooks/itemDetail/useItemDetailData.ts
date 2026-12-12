@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import type {
   Listing,
   ListingCommerceServerContext,
@@ -24,9 +24,13 @@ import {
   ProductAnalytics,
 } from '../../platform/product';
 import { trackListingView } from '../../services/listingsApi';
+import { buildPdpRecommendationServe, type PdpRecommendationServe } from '../../platform/product/usePdpRecommendationImpressions';
 import { recordRecentlyViewed } from '../useRecentlyViewed';
 import { trackTelemetryEvent } from '../../lib/telemetry';
 import { track } from '../../analytics/track';
+
+/** Stable "no recommendations yet" value. See `recommendationSections` below. */
+const NO_RECOMMENDATION_SECTIONS: RecommendationSection[] = [];
 
 /**
  * Route params forwarded from the screen so the hook can wire analytics
@@ -52,6 +56,9 @@ export interface ItemDetailDataResult {
   sellerFollow: ReturnType<typeof useSellerFollow>;
   /** Recommendation sections (more_from_seller, seen_in_looks, etc). */
   recommendationSections: RecommendationSection[];
+  /** The serve that produced those sections, and which listing came from it.
+   *  Impression confirmation and attributed hide/feedback both need it. */
+  recommendationServe: PdpRecommendationServe;
   /** True when the recommendations query errored. */
   recommendationsError: boolean;
   /** True while the recommendations query is fetching with no cached data —
@@ -65,6 +72,7 @@ export interface ItemDetailDataResult {
   qaSummary: ListingQaSummary | null;
   /** True on the first load with no cached listing. */
   isLoading: boolean;
+  isFetching: boolean;
   /** True when the listing query errored with no cached listing. */
   isError: boolean;
   /** The listing query error — carries an HTTP `status` (e.g. 403 for
@@ -72,6 +80,9 @@ export interface ItemDetailDataResult {
   error: unknown;
   /** Refetch the listing query. */
   refetch: ReturnType<typeof useListingDetail>['refetch'];
+  /** Rechecks authoritative seller reach/away gates for legacy cached rows. */
+  refetchSellerTrust: ReturnType<typeof useSellerTrust>['refetch'];
+  isSellerTrustFetching: boolean;
 }
 
 /**
@@ -89,6 +100,7 @@ export function useItemDetailData(
   const {
     data: queryData,
     isLoading: queryLoading,
+    isFetching: queryFetching,
     isError: queryError,
     error: queryFailure,
     refetch: refetchListing,
@@ -106,7 +118,11 @@ export function useItemDetailData(
   const item = queryData?.listing ?? null;
   const serverCommerce = queryData?.commerce ?? null;
 
-  const { data: sellerTrustData } = useSellerTrust(item?.sellerId ?? undefined);
+  const {
+    data: sellerTrustData,
+    refetch: refetchSellerTrust,
+    isFetching: isSellerTrustFetching,
+  } = useSellerTrust(item?.sellerId ?? undefined);
   const sellerFollowMutation = useSellerFollow(item?.sellerId ?? undefined);
 
   // ── Product analytics session ──
@@ -161,13 +177,45 @@ export function useItemDetailData(
 
   // Seller trust summary — prefer the backend-backed trust data, fall
   // back to a summary built from the listing's embedded seller.
+  const embeddedSeller = item ? buildSellerTrustSummary(item.seller) : null;
+  // The PDP response owns current transaction eligibility. Keep the richer
+  // seller query for display fields, while its cached values cannot override
+  // the reach/away facts returned with this listing.
   const seller: SellerTrustSummary | null = sellerTrustData
-    ? sellerTrustData
-    : item
-      ? buildSellerTrustSummary(item.seller)
-      : null;
+    ? {
+        ...embeddedSeller,
+        ...sellerTrustData,
+        reachState: embeddedSeller?.reachState ?? sellerTrustData.reachState,
+        holidayMode: embeddedSeller?.holidayMode ?? sellerTrustData.holidayMode,
+        holidayModeUntil: typeof embeddedSeller?.holidayMode === 'boolean'
+          ? embeddedSeller.holidayModeUntil
+          : sellerTrustData.holidayModeUntil,
+        awayMessage: typeof embeddedSeller?.holidayMode === 'boolean'
+          ? embeddedSeller.awayMessage
+          : sellerTrustData.awayMessage,
+      }
+    : embeddedSeller;
 
-  const recommendationSections: RecommendationSection[] = recommendationsData?.sections ?? [];
+  /* A shared empty array, not a fresh `[]` per render. When the recommendations
+     query has no data yet this value feeds a `useMemo` dependency list, so a new
+     empty array on every render re-derived the serve and re-ran downstream
+     effects for a state that had not actually changed. */
+  const recommendationSections: RecommendationSection[] = recommendationsData?.sections ?? NO_RECOMMENDATION_SECTIONS;
+
+  // The serve that produced these sections. Every recommendation surface on this
+  // screen is filled by this one response, so the impression rows the backend
+  // wrote for it can be confirmed and hidden items can be attributed to it.
+  const recommendationServe = useMemo(
+    () => buildPdpRecommendationServe(
+      recommendationsData?.decision,
+      // continue_exploring is excluded: that rail keyset-pages, and every swipe is
+      // a new serve with its own impression rows. It confirms its own items against
+      // the serve that produced them; attributing them to the listing request would
+      // name the wrong serve for anything past page one.
+      recommendationSections.filter((s) => s.key !== 'continue_exploring'),
+    ),
+    [recommendationsData?.decision, recommendationSections],
+  );
 
   return {
     listing: item,
@@ -175,14 +223,18 @@ export function useItemDetailData(
     seller,
     sellerFollow: sellerFollowMutation,
     recommendationSections,
+    recommendationServe,
     recommendationsError: recsError,
     recommendationsLoading: recsLoading,
     soldComparables: soldComps ?? null,
     priceHistory,
     qaSummary: qaSummary ?? null,
     isLoading: queryLoading,
+    isFetching: queryFetching,
     isError: queryError,
     error: queryFailure,
     refetch: refetchListing,
+    refetchSellerTrust,
+    isSellerTrustFetching,
   };
 }

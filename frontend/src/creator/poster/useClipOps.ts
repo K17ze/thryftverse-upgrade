@@ -23,6 +23,7 @@ import { updateLayerInPage } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ToastType } from '../../context/ToastContext';
 import type { PlaybackState } from '../core/playback';
+import type { HistoryCoalescing } from '../core/projectStore/history';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { AssetPickerMode } from '../shared/assetPickerModes';
 import type { PosterBeatMarkers, PosterClip, TimelineOperation } from './timeline';
@@ -42,8 +43,9 @@ import {
   reflowOverlayTimeRanges,
   retimePageOverlays,
 } from '../core/projectStore/composition/timelineDocOps';
-import { nearestBeatSourceMs } from './timeline/trimSnap';
+import { nearestBeatSourceMs, nearestTimelineBeatMs } from './timeline/trimSnap';
 import { planBeatAutoCuts } from './timeline/beatAutoCut';
+import { quantizeCreatorTimelineDeltaMs } from '../../../../packages/domain/creatorTimelineTimebase';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -59,8 +61,10 @@ type ShowToast = (message: string, type?: ToastType) => void;
 
 /**
  * The commit signature from CreatorContext.commitDocument (history-pushing).
+ * `coalesce` scopes a continuous adjustment (slider drag) into one undo
+ * step — omitted means a discrete action.
  */
-type CommitDocumentFn = (doc: CreatorDocument, label: string) => void;
+type CommitDocumentFn = (doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing) => void;
 
 type TrimOp = Extract<TimelineOperation, { type: 'trim' }>;
 type SlipOp = Extract<TimelineOperation, { type: 'slip' }>;
@@ -87,8 +91,9 @@ export interface UseClipOpsInput {
   playbackState: PlaybackState;
   /** Commits a document snapshot through the history stack. */
   commitDocument: CommitDocumentFn;
-  /** Removes a layer. From CreatorContext. */
-  removeLayer: (id: string) => void;
+  /** Removes a layer. From CreatorContext. `pageIndex` targets the clip's
+   *  owning page — the timeline delete must not rely on activePageIndex. */
+  removeLayer: (id: string, pageIndex?: number) => void;
   /** Haptic engine. */
   haptic: Haptic;
   /** Toast show function. */
@@ -112,6 +117,15 @@ export interface UseClipOpsInput {
    * radius before the commit. Absent/null = today's snap behaviour exactly.
    */
   beatMarkers?: PosterBeatMarkers | null;
+  /**
+   * Music-driven beat instants in ABSOLUTE timeline ms (GAP-EDT-07
+   * timeline half — see usePosterTimeline.musicBeatTimelineMs). A trim
+   * edge joins the same snap family in timeline space: the edge's current
+   * timeline position is compared against the mapped beats within the
+   * same SNAP_MS radius. Runs after the same-source beat snap so a
+   * clip's own audio keeps priority. Absent/null = unchanged behaviour.
+   */
+  musicBeatTimelineMs?: readonly number[] | null;
   /** Active inline text edits block clip deletion because it can change pages. */
   editingTextLayerId?: string | null;
 }
@@ -151,6 +165,7 @@ export function useClipOps({
   setPickerMode,
   selectedLayer,
   beatMarkers,
+  musicBeatTimelineMs,
   editingTextLayerId = null,
 }: UseClipOpsInput): UseClipOpsResult {
   const { t } = useAppTranslation('creator');
@@ -172,7 +187,6 @@ export function useClipOps({
     // in timeline space. (Speed-curve clips use the average speed
     // stored on clip.speed — the same approximation the projector
     // uses for duration.)
-    const frameMs = 1000 / (document.canvas.fps ?? 30);
     const speed = clip.speed > 0 ? clip.speed : 1;
     const clipIdx = timelineClips.findIndex((c) => c.id === op.clipId);
     // Read the projected start directly — summing clip durations
@@ -181,7 +195,7 @@ export function useClipOps({
     const clipStartMs = clip.timelineStartMs ?? 0;
     const edgeStartMs = op.edge === 'end' ? clipStartMs + clip.durationMs : clipStartMs;
     // Frame-quantize the requested drag on the project fps grid.
-    let timelineDeltaMs = Math.round(op.deltaMs / frameMs) * frameMs;
+    let timelineDeltaMs = quantizeCreatorTimelineDeltaMs(op.deltaMs, document.canvas.fps);
     const SNAP_MS = 150;
     const playheadMs = playbackState.currentTimeMs;
     // Snap the edge's timeline position to the playhead.
@@ -226,6 +240,22 @@ export function useClipOps({
         sourceDeltaMs = beatMs - edgeSourceBaseMs;
       }
     }
+    // Music-driven beat snap (GAP-EDT-07 timeline half) — beats belonging
+    // to a PLACED music track rather than this clip's own audio. The
+    // comparison happens in timeline space, where the finger moves: the
+    // edge's current timeline position is edgeStartMs + sourceDelta/speed.
+    // It runs after the same-source snap so the clip's own audio keeps
+    // priority when both grids are in range, and cut continuity (the two
+    // snaps above) still outranks both musical snaps.
+    if (musicBeatTimelineMs && musicBeatTimelineMs.length > 0) {
+      const edgeTimelineMs = edgeStartMs + sourceDeltaMs / speed;
+      const beatTimelineMs = nearestTimelineBeatMs(
+        musicBeatTimelineMs, edgeTimelineMs, SNAP_MS,
+      );
+      if (beatTimelineMs != null) {
+        sourceDeltaMs = (beatTimelineMs - edgeStartMs) * speed;
+      }
+    }
     // Route through the pure timeline operation so bounds are
     // validated (MIN_TRIM floor, no negative duration) and
     // durationMs is recomputed consistently.
@@ -250,7 +280,10 @@ export function useClipOps({
     });
     // Reflow shifts overlays on pages whose start moved; retime fits this
     // page's own overlays into the window the trim left behind so ranges
-    // past the cut stay visible instead of falling outside the page.
+    // past the cut stay visible instead of falling outside the page. The
+    // denormalized page.durationMs follows the new span automatically —
+    // updateLayerInPage refreshes it at the write funnel (both merges
+    // below are based on the updated doc, so the refresh survives them).
     const trimPageId = document.pages[trimPageIndex]?.id;
     commitDocument(
       {
@@ -262,7 +295,7 @@ export function useClipOps({
       },
       t('composer.history.trimClip'),
     );
-  }, [timelineClips, document, clipPageIndices, playbackState.currentTimeMs, beatMarkers, commitDocument, t]);
+  }, [timelineClips, document, clipPageIndices, playbackState.currentTimeMs, beatMarkers, musicBeatTimelineMs, commitDocument, t]);
 
   const handleSlip = useCallback((op: SlipOp) => {
     // Slip: shift the source window without changing the clip's
@@ -322,7 +355,8 @@ export function useClipOps({
     // Reflow shifts later pages' overlays with the moved starts; retime
     // re-scales THIS page's overlay windows against the new span so a
     // 2× speed-up doesn't strand a range authored for 10s inside a 5s
-    // page.
+    // page. page.durationMs follows the new wall-clock length
+    // automatically — updateLayerInPage refreshes it at the write funnel.
     const speedPageId = document.pages[speedPageIndex]?.id;
     commitDocument(
       {
@@ -333,6 +367,10 @@ export function useClipOps({
         updatedAt: new Date().toISOString(),
       },
       t('composer.history.changeSpeed'),
+      // A slider drag is ONE edit: consecutive steps coalesce into a
+      // single undo entry (the canvas gesture grammar — one drag, one
+      // undo — instead of one undo per 0.25× step).
+      `speed:${op.clipId}`,
     );
     haptic.light();
   }, [document, timelineClips, clipPageIndices, commitDocument, haptic, t]);
@@ -355,7 +393,12 @@ export function useClipOps({
       type: 'media',
       payload: { ...layer.payload, volume: volumeClip.volume },
     });
-    commitDocument({ ...volDoc, updatedAt: new Date().toISOString() }, t('composer.history.changeVolume'));
+    commitDocument(
+      { ...volDoc, updatedAt: new Date().toISOString() },
+      t('composer.history.changeVolume'),
+      // One drag = one undo step (same grammar as the speed slider).
+      `volume:${op.clipId}`,
+    );
     haptic.light();
   }, [document, timelineClips, clipPageIndices, commitDocument, haptic, t]);
 
@@ -499,7 +542,11 @@ export function useClipOps({
         setActivePageIndex(Math.max(0, deletedDoc.pages.length - 1));
       }
     } else {
-      removeLayer(op.clipId);
+      // Layer-only fallback (last page, or a non-media layer). Target the
+      // clip's OWNING page — removeLayer defaults to activePageIndex, which
+      // can point elsewhere during playback-follow, and a wrong-page removal
+      // silently no-ops while selection is cleared below.
+      removeLayer(op.clipId, owningPageIndex);
     }
     setSelectedClipId(null);
   }, [timelineClips, clipPageIndices, document, commitDocument, activePageIndex, setActivePageIndex, removeLayer, setSelectedClipId, editingTextLayerId, show, t]);
@@ -535,6 +582,8 @@ export function useClipOps({
     });
     // Same two passes as a constant speed change — the curve changes the
     // page's wall-clock span, so its overlays scale and later pages shift.
+    // page.durationMs follows the curve's average speed automatically —
+    // updateLayerInPage refreshes it at the write funnel.
     const curvePageId = document.pages[curvePageIndex]?.id;
     commitDocument(
       {

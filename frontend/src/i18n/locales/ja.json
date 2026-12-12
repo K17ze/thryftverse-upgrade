@@ -805,6 +805,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "予約済み" },
+      "active": { "label": "公開中" },
+      "draft": { "label": "下書き" },
+      "paused": { "label": "一時停止" },
+      "sold": { "label": "売却済み" },
+      "deleted": { "label": "削除済み" },
+      "scheduled": {
+        "label": "公開予定",
+        "explanation": "このリスティングは設定した時間に公開されます。それまで購入者には表示されません。",
+        "actionLabel": "公開予定を取り消す",
+        "outcome": "公開予定から外しました。公開するまで下書きのままです。"
+      },
+      "risk_pending": {
+        "label": "審査中",
+        "explanation": "このリスティングは審査が終わるまで保留されています。現在、状態を変更することはできません。"
+      },
+      "unknown": { "label": "不明" }
+    },
+    "manage": {
+      "title": "出品を管理",
+      "titleAuction": "オークションを管理",
+      "titleCoOwn": "Co-Own 出品を管理",
+      "listingNotFound": "出品が見つかりません",
+      "listingRemoved": "この出品は削除された可能性があります。",
+      "couldNotLoad": "出品を読み込めません",
+      "permissionDenied": "権限がありません",
+      "noPermission": "この出品を管理する権限がありません。",
+      "stateChanged": "この出品は他の場所で変更されました。最新の状態を表示しています。",
+      "editListing": "出品を編集",
+      "preview": "プレビュー",
+      "more": "その他",
+      "moreActions": "その他の操作",
+      "listingDetails": "出品の詳細",
+      "priceAndOffers": "価格とオファー",
+      "delivery": "配送",
+      "shippingOptions": "配送方法",
+      "format": "販売方式",
+      "poster": "ポスター",
+      "wishlists": "ウィッシュリスト",
+      "saves": "保存済み",
+      "buyerActivity": "購入者の反応",
+      "questions": "質問",
+      "activeOffers": "有効なオファー",
+      "noOffersYet": "まだオファーはありません",
+      "viewAnalytics": "分析を見る",
+      "analyticsSubtitle": "すべての出品の状況",
+      "viewQuestions": "質問を見る",
+      "viewOffers": "オファーを見る",
+      "timeOnMarket": "出品期間",
+      "offerToLikers": "興味を持った人にオファー",
+      "offerToLikersNone": "このオファーを送れる相手はいませんでした",
+      "offerToLikersFailed": "オファーを送信できません——もう一度お試しください",
+      "pauseListing": "出品を一時停止",
+      "pauseSubtitle": "一時的に購入者に表示しない",
+      "markAsSold": "売却済みにする",
+      "markSoldSubtitle": "購入できなくなります",
+      "reactivateListing": "出品を再開",
+      "reactivateSubtitle": "購入者にもう一度表示する",
+      "soldRecord": "売却記録",
+      "soldRecordSubtitle": "売却済みの出品は販売記録として保持され、再開または削除はできません。",
+      "deleteListing": "出品を削除",
+      "deleteSubtitle": "この出品を完全に取り除く",
+      "deleteHint": "この操作は元に戻せません",
+      "deleteTitle": "出品を削除",
+      "deleteMessage": "この操作は元に戻せません。この出品を完全に削除しますか？",
+      "deleted": "出品を削除しました。",
+      "deleteFailed": "出品を削除できませんでした",
+      "markSoldTitle": "売却済みにする",
+      "markSoldMessage": "この商品は購入できなくなります。",
+      "markSold": "売却済み",
+      "markedSold": "売却済みとして記録しました。",
+      "updateFailed": "出品を更新できませんでした",
+      "paused": "出品を一時停止しました",
+      "reactivated": "出品を再開しました",
+      "shareFailed": "この出品を共有できませんでした",
+      "shareMessage": "Thryftverse の私の出品 {{title}}、{{price}}。{{link}}",
+      "sellSimilar": "似た商品を販売",
+      "endListing": "出品を終了",
+      "relist": {
+        "action": "再出品",
+        "subtitle": "新しい出品として再び販売",
+        "success": "再出品しました",
+        "notEligible": "この出品は再出品できません",
+        "failed": "再出品できませんでした"
+      }
+    },
+    "publish": {
+      "yourListing": "あなたの出品",
+      "pricePending": "価格未設定",
+      "outcome": {
+        "live": "あなたの出品は Thryftverse で公開中です。購入者に表示されています。",
+        "underReview": "審査を待っています。購入者にはまだ表示されません。",
+        "paused": "一時停止中のため、再開するまで購入者には表示されません。",
+        "sold": "売却済みとして記録され、販売は終了しました。",
+        "draft": "下書きとして保存しました。公開すると表示されます。",
+        "scheduled": "設定した時刻に公開されるよう登録済みです。それまで購入者には表示されません。",
+        "checking": "Thryftverse とこの出品の状態を確認しています。",
+        "unrecognised": "この出品の状態はまだ確認できません。最新の状態がここに表示されます。"
+      },
+      "actions": {
+        "viewListing": "出品を見る",
+        "manageListing": "出品を管理",
+        "shareListing": "出品を共有",
+        "createAnother": "他の商品を出品",
+        "continueBrowsing": "ブラウズを続ける"
+      },
+      "share": {
+        "title": "出品を共有",
+        "message": "{{title}}（Thryftverse）"
+      },
+      "support": "この出品についてサポートを受ける"
+    },
     "sellerPolicies": {
       "shipping": "配送",
       "returns": "返品"
@@ -866,11 +979,7 @@
       "couldNotOpenLibrary": "写真ライブラリを開けませんでした",
       "mediaFailedRetry": "写真の読み込みに失敗しました。再試行してください。",
       "retry": "再試行",
-      "lockedPhotos": "編集中は写真がロックされています",
-      "statusDraft": "下書き",
-      "statusActive": "公開中",
-      "statusPaused": "一時停止",
-      "statusSold": "売却済み"
+      "lockedPhotos": "編集中は写真がロックされています"
     },
     "create": {
       "title": "出品",
@@ -993,6 +1102,9 @@
   "messaging": {
     "compose": {
       "placeholder": "メッセージ...",
+      "restrictedNotice": "このグループでは管理者のみメッセージを送信できます。",
+      "permissionCheckFailed": "このグループのメッセージ送信権限を確認できませんでした。",
+      "permissionRetry": "再試行",
       "send": "送信",
       "attach": "添付",
       "attachPhoto": "写真",
@@ -1041,7 +1153,12 @@
       "savedInChat": "保存済み",
       "tapToRetry": "タップして再試行",
       "messageDeleted": "このメッセージは削除されました",
-      "youDeletedMessage": "あなたはこのメッセージを削除しました"
+      "youDeletedMessage": "あなたはこのメッセージを削除しました",
+      "contextTitle": "メッセージのコンテキスト",
+      "contextLoading": "メッセージのコンテキストを読み込み中…",
+      "contextLoadError": "このメッセージを読み込めませんでした。接続を確認して、もう一度お試しください。",
+      "contextUnavailable": "このメッセージはこの会話では利用できません。",
+      "contextReferenced": "参照先のメッセージ"
     },
     "inbox": {
       "primary": "メイン",
@@ -1144,7 +1261,6 @@
       "noMediaSubtitle": "この会話で共有された写真や動画がここに表示されます。",
       "videoThumbnail": "動画のサムネイル",
       "deleteSelected": "選択したメディアを削除",
-      "summary": "写真 {{photoCount}} 件{{photoPlural}} · 動画 {{videoCount}} 件{{videoPlural}}",
       "select": "選択",
       "deselect": "選択解除",
       "photo": "写真",
@@ -1306,6 +1422,7 @@
     "search": {
       "placeholder": "チャット内を検索",
       "inConversation": "会話内を検索",
+      "noMatches": "一致するものはありません",
       "previousResult": "前の結果",
       "nextResult": "次の結果",
       "closeSearch": "検索を閉じる",
@@ -1333,6 +1450,36 @@
       "systemSender": "システム",
       "untitledGroup": "無題のグループ",
       "noMessages": "まだメッセージはありません"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "エージェントの下書きを送信できませんでした。タップして再試行してください。",
+      "mediaUploadFailed": "アップロードに失敗しました。メディアをタップして再試行してください。",
+      "documentUploadFailed": "ドキュメントのアップロードに失敗しました。タップして再試行してください。",
+      "voiceUploadFailed": "音声メッセージのアップロードに失敗しました。タップして再試行してください。",
+      "editExpired": "このメッセージはこれ以上編集できません。",
+      "editFailed": "編集に失敗しました。接続を確認して再試行してください。",
+      "saveRemoveFailed": "保存マークを解除できませんでした。もう一度お試しください。",
+      "saveAddFailed": "このメッセージを保存できませんでした。もう一度お試しください。",
+      "deleteServerConfirmed": "メッセージはサーバーで削除されたため復元できません。",
+      "deletePartial": "一部のメッセージはサーバーで削除されていない可能性があります。",
+      "deleteEveryoneFailed": "削除に失敗しました。他の人にはまだ表示されている可能性があります。",
+      "deleteLocalOnly": "端末上で削除しました。他の人にはまだ表示されている可能性があります。",
+      "agentConnectFailed": "エージェントを接続できませんでした。もう一度お試しください。",
+      "agentRemoved": "エージェントを削除しました",
+      "agentRemoveFailed": "エージェントを削除できませんでした。もう一度お試しください。",
+      "offerMissingReference": "このオファーは承認できません — オファー参照がありません。",
+      "offerAcceptedOrderUnavailable": "オファーを承認しました。ここから注文を開けませんでした。",
+      "offerAcceptFailed": "オファーを承認できませんでした。もう一度お試しください。",
+      "offerDeclineMissingReference": "このオファーは拒否できません — オファー参照がありません。",
+      "offerDeclineFailed": "オファーを拒否できませんでした。もう一度お試しください。",
+      "offerCancelMissingReference": "このオファーは取り消せません — オファー参照がありません。",
+      "offerCancelFailed": "オファーを取り消せませんでした。もう一度お試しください。",
+      "offerCounterNoListing": "関連する出品がないため対抗オファーを出せません。",
+      "cannotSend": "この会話にはメッセージを送信できません。",
+      "conversationClosed": "この会話にはこれ以上メッセージを送信できません。",
+      "blockedByRecipient": "このユーザーにメッセージを送信できません。",
+      "listingShareUnconfirmed": "出品の共有が送信されていない可能性があります。接続を確認してください。",
+      "agentConnected": "{{name}} を接続しました"
     },
     "messageActions": {
       "dismissReply": "返信を閉じる",
@@ -1567,9 +1714,7 @@
           "secondChance": "セカンドチャンス"
         },
         "actions": {
-          "payNow": "今すぐ支払う",
           "more": "その他",
-          "notifyMe": "通知を受け取る",
           "buyNow": "今すぐ購入"
         },
         "live": {
@@ -1964,6 +2109,7 @@
       }
     },
     "bag": {
+      "restStayInBag_other": "かごにあと{{count}}点あります — 次を続けてチェックアウトしてください。",
       "sellerItems_other": "{{seller}}の{{count}}点の商品",
       "subtotal_other": "小計（{{count}}点）",
       "addMore_other": "{{pct}}%オフでもう{{count}}点追加"
@@ -2028,7 +2174,9 @@
         "selling": "出品・販売"
       },
       "contextSold": "売却済み",
-      "deadlineBy": "{{date}} までに発送"
+      "deadlineBy": "{{date}} までに発送",
+      "deadlineUnavailable": "発送期限は設定されていません",
+      "deadlineSlaRecorded": "発送期限に遅延 — この注文に記録済み"
     },
     "hint": {
       "etaDay_other": "{{count}}日",
@@ -3135,6 +3283,30 @@
       "menu": {
         "orders": "注文",
         "priceAlerts": "価格アラート"
+      },
+      "status": {
+        "offering": "募集中",
+        "tradingPaused": "取引停止中",
+        "trading": "取引中",
+        "allocated": "割当済み",
+        "closed": "終了",
+        "availableToTrade": "取引可能",
+        "fundingEnded": "資金調達終了"
+      },
+      "labels": {
+        "lastSettled": "直近の約定",
+        "referenceValuation": "参照評価額",
+        "unpriced": "評価なし",
+        "valuationUnavailable": "評価額はありません",
+        "staleMark": "古い価格"
+      },
+      "support": {
+        "title": "サポート",
+        "contact": "サポートに連絡",
+        "availableNow": "現在対応中",
+        "leaveMessage": "メッセージを残す",
+        "raiseDispute": "異議申し立てをする",
+        "history": "サポート履歴"
       },
       "positions": {
         "retry": "再試行"

@@ -101,8 +101,10 @@ export function useEditListingDerived({
   );
 
   /* ── listing status label ── */
+  // The whole row goes to the resolver, not just its status: a hold is known from its provenance,
+  // and an item another buyer's checkout is holding is not a listing this seller paused.
   const listingStatusLabel = useMemo(
-    () => resolveListingStatusLabel(listing?.status),
+    () => resolveListingStatusLabel(listing),
     [listing],
   );
 

@@ -221,6 +221,8 @@ describe('CheckoutBreakdownSheet VAT disclosure', () => {
           deliveryRowLabel="Delivery"
           deliveryLabel="£3.49"
           vatIncludedLabel="£7.00"
+          bundleSavingLabel="£10.00"
+          bundleSavingPct={10}
           walletAppliedLabel="£10.00"
           useBalance
           totalLabel="£98.49"
@@ -232,13 +234,17 @@ describe('CheckoutBreakdownSheet VAT disclosure', () => {
     const delivery = texts.indexOf('Delivery');
     const vat = texts.indexOf('VAT included');
     const vatValue = texts.indexOf('£7.00');
+    const saving = texts.indexOf('Bundle saving (10% off)');
+    const savingValue = texts.indexOf('−£10.00');
     const wallet = texts.indexOf('Wallet balance applied');
     const total = texts.indexOf('Total');
 
     expect(delivery).toBeGreaterThanOrEqual(0);
     expect(vat).toBeGreaterThan(delivery);
     expect(vatValue).toBe(vat + 1);
-    expect(wallet).toBeGreaterThan(vatValue);
+    expect(saving).toBeGreaterThan(vatValue);
+    expect(savingValue).toBe(saving + 1);
+    expect(wallet).toBeGreaterThan(savingValue);
     expect(total).toBeGreaterThan(wallet);
     // The payable figure is untouched by the disclosure row.
     expect(texts).toContain('£98.49');

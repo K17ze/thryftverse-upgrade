@@ -233,6 +233,31 @@ describe('a save that finishes', () => {
       expect(render.state).toEqual({ status: 'idle', progress: 0 });
     }
   });
+
+  it('shows the Photos handoff while a verified output is being saved', async () => {
+    const finish = encodeThatReports(0.8);
+    let finishPhotos: () => void = () => {};
+    saveToLibraryMock.mockImplementation(() => new Promise<void>((resolve) => { finishPhotos = resolve; }));
+    const { view, show } = setup();
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    await act(async () => {
+      finish();
+      await nextTick();
+    });
+    expect(view.result.current.state).toEqual({ status: 'savingToPhotos', progress: 1 });
+    expect(show).not.toHaveBeenCalled();
+    await act(async () => {
+      view.result.current.stop();
+      finishPhotos();
+      await inFlight;
+    });
+    expect(saveToLibraryMock).toHaveBeenCalledOnce();
+    expect(show).toHaveBeenCalledWith('Saved to camera roll', 'success');
+  });
 });
 
 describe('a save that is stopped', () => {
@@ -288,6 +313,31 @@ describe('a save that is stopped', () => {
 
     expect(cancel).toHaveBeenCalled();
     expect(saveToLibraryMock).not.toHaveBeenCalled();
+  });
+
+  it('does not add a verified file to Photos when Stop beats the encoder response', async () => {
+    let finishEncode: (file: unknown) => void = () => {};
+    const cancel = vi.fn();
+    startSaveMock.mockImplementation(() => ({
+      promise: new Promise((resolve) => { finishEncode = resolve; }),
+      cancel,
+      jobId: 'job',
+    }));
+    const { view, show } = setup();
+    let inFlight: Promise<void> = Promise.resolve();
+    await act(async () => {
+      inFlight = view.result.current.start();
+      await nextTick();
+    });
+    act(() => { view.result.current.stop(); });
+    expect(view.result.current.state.status).toBe('stopping');
+    await act(async () => {
+      finishEncode({ uri: 'file:///late.mp4', width: 1080, height: 1920, sizeBytes: 2048 });
+      await inFlight;
+    });
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(saveToLibraryMock).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith('Video save stopped', 'info');
   });
 });
 

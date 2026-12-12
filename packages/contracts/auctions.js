@@ -10,32 +10,17 @@
 // GBP amounts are major-unit decimal numbers; times are ISO-8601 strings;
 // null is a stated absence.
 
-// Closed backend vocabularies — mirrors of the unions the serializers
-// compute (backend/api/src/lib/auctionClock.ts, lib/auctionProxyBidding.ts,
-// routes/auctionBidTerms.ts, routes/auctions.ts). A drifted value fails
-// loudly here instead of passing through silently.
-const AUCTION_LIFECYCLES = new Set([
-  'cancelled',
-  'settled',
-  'ended',
-  'live',
-  'upcoming',
-  'awaiting_payment',
-  'reserve_not_met',
-  'payment_expired',
-  'second_chance_offered',
-]);
-
-const AUCTION_TERMINAL_REASONS = new Set([
-  'cancelled',
-  'settled',
-  'buy_now',
-  'scheduled_end',
-  'awaiting_payment',
-  'reserve_not_met',
-  'payment_expired',
-  'second_chance_offered',
-]);
+// Closed backend vocabularies. These were hand-copied mirrors of the unions the
+// serializers compute (backend/api/src/lib/auctionClock.ts and friends), and a copied
+// vocabulary is exactly what drifted: the native app's own copy of
+// AUCTION_TERMINAL_REASONS carried three members the resolver never produces. They are
+// now the ones packages/domain/auctionStatus.js owns, which auctionStatus.test.cjs
+// asserts member-for-member against resolveCanonicalLifecycle. A drifted value fails
+// loudly here instead of passing through silently, and cannot be written here at all.
+const {
+  CANONICAL_AUCTION_STATUSES: AUCTION_LIFECYCLES,
+  AUCTION_TERMINAL_REASONS,
+} = require('../domain/auctionStatus.js');
 
 const AUCTION_VIEWER_STATES = new Set([
   'not_participating',
@@ -330,7 +315,10 @@ function assertAuctionBidActivity(value, label = 'auction bid activity') {
 }
 
 /** GET /users/me/auction-bids row — own bid plus the nested auction
- *  card (slimmer than the board row; no startsAt on the wire). */
+ *  card (slimmer than the board row; no seller block, no watch fields).
+ *  `startsAt` is required because the lifecycle the row reports was
+ *  computed from it: a client handed only the close cannot tell an open
+ *  lot from one that has not started. */
 function assertAuctionMyBid(value, label = 'auction my bid') {
   const bid = record(value, label);
   requiredNumber(bid, 'id', label, { positive: true, integer: true });
@@ -339,12 +327,16 @@ function assertAuctionMyBid(value, label = 'auction my bid') {
   requiredText(bid, 'createdAt', label);
   memberOf(bid, 'bidState', AUCTION_BID_STATES, label);
   const auction = record(bid.auction, `${label} auction`);
-  for (const key of ['id', 'title', 'sellerId', 'sellerUsername', 'listingId', 'endsAt']) {
+  for (const key of ['id', 'title', 'sellerId', 'sellerUsername', 'listingId', 'startsAt', 'endsAt']) {
     requiredText(auction, key, `${label} auction`);
   }
   nullableText(auction, 'imageUrl', `${label} auction`);
   requiredNumber(auction, 'currentBidGbp', `${label} auction`, { nonNegative: true });
   requiredNumber(auction, 'bidCount', `${label} auction`, { nonNegative: true, integer: true });
+  // Required because the producing route derives it from the row it already joined. A bidder's board
+  // without it reports a standing whose consequence is unknown.
+  memberOf(auction, 'reserveStatus', AUCTION_RESERVE_STATUSES, `${label} auction`);
+  requiredBoolean(auction, 'reserveMet', `${label} auction`);
   memberOf(auction, 'lifecycle', AUCTION_LIFECYCLES, `${label} auction`);
   nullableMemberOf(auction, 'terminalReason', AUCTION_TERMINAL_REASONS, `${label} auction`);
   nullableText(auction, 'winnerBidderId', `${label} auction`);
@@ -480,7 +472,11 @@ function parseAuctionBidPageResponse(value) {
     throw new TypeError('Invalid auction bid page response items');
   }
   response.items.forEach((bid) => assertAuctionBidActivity(bid, 'auction bid activity'));
-  return response;
+  // Nullability is explicit: an exhausted ledger says so with a null, and a
+  // reader is not left to infer "no more" from a key the producer omitted.
+  nullableText(response, 'nextCursor', 'auction bid page response');
+  requiredBoolean(response, 'hasMore', 'auction bid page response');
+  return { ...response, nextCursor: response.nextCursor ?? null };
 }
 
 function parseAuctionMyBidsPageResponse(value) {
@@ -774,6 +770,56 @@ function parseAuctionBidLookupResponse(value) {
   return response;
 }
 
+/** A seller's launch reconciliation. `safe_to_retry` is a complete answer: the
+ *  key exists in `auctions.idempotency_key` only on a row that was created, so
+ *  its absence proves nothing was created — it is not a timeout in disguise. */
+function parseAuctionLaunchLookupResponse(value) {
+  const response = record(value, 'auction launch lookup response');
+  if (response.ok === false && response.status === 'safe_to_retry') {
+    return response;
+  }
+  assertOkEnvelope(response, 'auction launch lookup response');
+  if (response.status !== 'acknowledged') {
+    throw new TypeError('Invalid auction launch lookup response status');
+  }
+  const auction = record(response.auction, 'auction launch lookup response auction');
+  requiredText(auction, 'id', 'auction launch lookup response auction');
+  requiredText(auction, 'listingId', 'auction launch lookup response auction');
+  requiredText(auction, 'startsAt', 'auction launch lookup response auction');
+  requiredText(auction, 'endsAt', 'auction launch lookup response auction');
+  requiredText(auction, 'status', 'auction launch lookup response auction');
+  requiredText(auction, 'createdAt', 'auction launch lookup response auction');
+  return response;
+}
+
+/** A buyer's Buy Now reconciliation. `safe_to_retry` is a complete answer: the
+ *  claim row is inserted inside the transaction that creates the order, so its
+ *  absence proves nothing was bought. `orderId`/`amountGbp` are nullable because
+ *  a ledger row predating order provisioning still proves the purchase committed. */
+function parseAuctionBuyNowLookupResponse(value) {
+  const response = record(value, 'auction buy-now lookup response');
+  if (response.ok === false && response.status === 'safe_to_retry') {
+    return response;
+  }
+  assertOkEnvelope(response, 'auction buy-now lookup response');
+  if (response.status !== 'acknowledged') {
+    throw new TypeError('Invalid auction buy-now lookup response status');
+  }
+  const purchase = record(response.purchase, 'auction buy-now lookup response purchase');
+  requiredText(purchase, 'auctionId', 'auction buy-now lookup response purchase');
+  nullableText(purchase, 'orderId', 'auction buy-now lookup response purchase');
+  nullableText(purchase, 'orderStatus', 'auction buy-now lookup response purchase');
+  nullableNumber(purchase, 'amountGbp', 'auction buy-now lookup response purchase', { nonNegative: true });
+  requiredText(purchase, 'committedAt', 'auction buy-now lookup response purchase');
+  const auction = record(response.auction, 'auction buy-now lookup response auction');
+  requiredNumber(auction, 'currentBidGbp', 'auction buy-now lookup response auction', { nonNegative: true });
+  requiredNumber(auction, 'bidCount', 'auction buy-now lookup response auction', { nonNegative: true, integer: true });
+  requiredText(auction, 'endsAt', 'auction buy-now lookup response auction');
+  nullableText(auction, 'settledAt', 'auction buy-now lookup response auction');
+  nullableText(auction, 'winnerBidderId', 'auction buy-now lookup response auction');
+  return response;
+}
+
 function assertAuctionPaymentIntent(value, label = 'auction payment intent') {
   const intent = record(value, label);
   requiredText(intent, 'id', label);
@@ -881,5 +927,7 @@ exports.parseAuctionAwaitingPaymentResponse = parseAuctionAwaitingPaymentRespons
 exports.parseAuctionSecondChanceDeclineResponse = parseAuctionSecondChanceDeclineResponse;
 exports.parseAuctionCancelResponse = parseAuctionCancelResponse;
 exports.parseAuctionBidLookupResponse = parseAuctionBidLookupResponse;
+exports.parseAuctionLaunchLookupResponse = parseAuctionLaunchLookupResponse;
+exports.parseAuctionBuyNowLookupResponse = parseAuctionBuyNowLookupResponse;
 exports.parseAuctionPaymentResponse = parseAuctionPaymentResponse;
 exports.parseAuctionErrorResponse = parseAuctionErrorResponse;

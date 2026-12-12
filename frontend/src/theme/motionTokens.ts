@@ -571,6 +571,25 @@ export const Motion = {
       duration: 180,
       easing: 'smooth' as const,
     },
+    /** Feed-segment content switch — directional, answers the person's tap
+     *  (Instagram ships a dedicated family for this: `newsfeed_pills_switch_
+     *  left_in` / `_right_in` + their own interpolator). The incoming
+     *  segment slides in from the side of the switch; travel stays small so
+     *  a feed reads as moving, not sliding pages. Reduced motion collapses
+     *  travel to a fade. */
+    segmentSwitch: {
+      duration: 240,
+      translateX: 16,
+      easing: 'crisp' as const,
+    },
+    /** Reveal-peek scale-in — a surface presenting itself over content
+     *  (Instagram `emoji_peek_in/out`, `message_peek_scale_in`). Scale only,
+     *  under 240ms, no travel: the peek arrives, it does not fly in. */
+    peek: {
+      duration: 200,
+      scaleFrom: 0.96,
+      easing: 'entrance' as const,
+    },
     /** Media load crossfade — opacity only, never pop (Design.md §Component A). */
     mediaLoad: {
       duration: 250,

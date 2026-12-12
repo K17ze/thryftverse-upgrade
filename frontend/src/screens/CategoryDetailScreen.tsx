@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
-  ScrollView,
   StyleSheet,
   Text,
   View,
-  Pressable,
   useWindowDimensions } from 'react-native';
-// Note: ScrollView is retained for the horizontal subcategory rail only.
-// The vertical scroll surface is owned by the FlashList inside PinterestMasonryGrid.
+// Note: both horizontal rails on this screen are `HorizontalRail`s, which use
+// the gesture-handler ScrollView so a drag across a pressable chip starts a
+// scroll instead of a tap. The vertical scroll surface is owned by the FlashList
+// inside PinterestMasonryGrid.
 import { RouteProp, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useTaxonomy } from '../context/TaxonomyContext';
@@ -26,11 +26,14 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { HorizontalRail } from '../components/HorizontalRail';
 import { PinterestMasonryGrid } from '../components/discover/PinterestMasonryGrid';
 import { DISCOVERY_GRID_PADDING } from '../presentation/unifiedDiscoveryStyles';
 import { MasonrySkeleton } from '../components/skeletons/MasonrySkeleton';
 import { FilterAppliedRail, type AppliedFilterChip } from '../components/filters/FilterAppliedRail';
 import type { SortOption } from '../components/filters/filterTypes';
+import { SortOptionsMenu } from '../components/filters/SortOptionsMenu';
+import { passesBrowseFilters, sortBrowseListings } from '../hooks/browse/browseListingFilter';
 import { useContextualSortOptions } from '../components/filters/useContextualSortOptions';
 import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
@@ -38,11 +41,11 @@ import { ChromeGeometry, Space, Typography, Control, Stroke, Radius, HitSlop, Fe
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { useStore } from '../store/useStore';
-import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
 import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 import { IconSize } from '../theme/iconTokens';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import '../i18n/i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
@@ -71,7 +74,6 @@ export default function CategoryDetailScreen() {
   const isFocused = useIsFocused();
   const browseFilters = useStore((state) => state.browseFilters);
   const updateBrowseFilters = useStore((state) => state.updateBrowseFilters);
-  const haptic = useHaptic();
   const isSavedProduct = useStore((state) => state.isSavedProduct);
   // Two-tier save: tap = quick-save, long-press = file to a collection.
   // The hook also owns the one-shot "Add to a list" teaching toast.
@@ -174,19 +176,26 @@ export default function CategoryDetailScreen() {
     [category, categoryIndex, requestedSection],
   );
 
-  // The rows the rail offers next. A narrowed row drills deeper when it has
-  // children of its own; a leaf offers nothing and the rail is not rendered.
-  const railRows = useMemo(
-    () => (activeNode ? childrenOf(categoryIndex, activeNode) : []),
-    [activeNode, categoryIndex],
-  );
-
-  // The row one step up: named on the rail so the buyer can see which whole
-  // category the current section came from.
+  // The row one step up: names the whole category the current section came from.
   const parentRow = useMemo(() => {
     if (!activeNode || !category || activeNode.id === category.id) return undefined;
     return parentOf(categoryIndex, activeNode);
   }, [activeNode, category, categoryIndex]);
+
+  // The rows the rail offers, which are the sibling set at the level this page
+  // is showing: the category's own subcategories at the root, and a section's
+  // siblings once a section is narrowed. That is what lets the rail state the
+  // current selection as a chip (the section itself) instead of only naming the
+  // branch above it, while still offering the way back out to "All {category}".
+  // A leaf category at the root has no siblings to offer and renders no rail.
+  const railScope = parentRow ?? category;
+  const railRows = useMemo(
+    () => (railScope ? childrenOf(categoryIndex, railScope) : []),
+    [railScope, categoryIndex],
+  );
+  const railScopeLabel = railScope
+    ? browseT('category.railAll', { category: railScope.name })
+    : '';
 
   // Only a real narrowing travels to the filter sheet. The un-narrowed page's
   // active node IS the category, and sending that id as a subcategory would
@@ -213,176 +222,129 @@ export default function CategoryDetailScreen() {
     if (!category) return [];
     const categoryTokens = activeTokens;
 
-    const selectedBrands = new Set(browseFilters.brands.map((brand) => brand.toLowerCase()));
-    const selectedSizes = new Set(browseFilters.sizes.map((size) => size.toLowerCase()));
-
+    /* Facets and ordering come from the shared browse filter owner. This page's
+       sort control was already scoped to `browseFilters.query`, but the grid here
+       applied every facet except that query — so carrying a search into a category
+       made the sort options describe a search while the results silently ignored
+       it. The dependency list likewise named each facet individually and omitted
+       the query, so the grid could not have reacted to one. */
     const filtered = listings.filter((listing) => {
       const categoryToken = normalize(listing.category);
       const subcategoryToken = normalize(listing.subcategory ?? undefined);
       if (!(categoryTokens.has(categoryToken) || categoryTokens.has(subcategoryToken))) {
         return false;
       }
-
-      // Apply browse filters
-      if (selectedBrands.size > 0 && !selectedBrands.has(listing.brand?.toLowerCase() ?? '')) {
-        return false;
-      }
-      if (selectedSizes.size > 0 && !selectedSizes.has(listing.size?.toLowerCase() ?? '')) {
-        return false;
-      }
-      if (browseFilters.condition !== 'Any' && listing.condition !== browseFilters.condition) {
-        return false;
-      }
-      if (browseFilters.priceMin != null && listing.price < browseFilters.priceMin) return false;
-      if (browseFilters.priceMax != null && listing.price > browseFilters.priceMax) return false;
-
-      // "Open to offers" — same predicate as the server and the filter
-      // sheet's count: only an explicit false excludes (absent = accepting).
-      if (browseFilters.openToOffers && listing.acceptsOffers === false) return false;
-
-      // Seller-rating floor — strict, same as the server: unrated sellers
-      // never pass a floor, even 0.
-      if (browseFilters.minSellerRating != null) {
-        const sellerRating = listing.seller?.rating;
-        if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < browseFilters.minSellerRating) return false;
-      }
-
-      return true;
+      return passesBrowseFilters(listing, browseFilters);
     });
 
-    // Apply sort
-    const sorted = [...filtered];
-    switch (browseFilters.sort) {
-      case 'Price: Low to High':
-        sorted.sort((a, b) => a.price - b.price);
-        break;
-      case 'Price: High to Low':
-        sorted.sort((a, b) => b.price - a.price);
-        break;
-      case 'Newest':
-        sorted.sort((a, b) => {
-          const aDate = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const bDate = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-          return bDate - aDate;
-        });
-        break;
-      case 'Ending soon':
-        // Auction end-time ascending; listings without an end time sink to
-        // the tail rather than pretending to be ending.
-        sorted.sort((a, b) => {
-          const aEnd = a.auctionEndsAt ? new Date(a.auctionEndsAt).getTime() : Number.POSITIVE_INFINITY;
-          const bEnd = b.auctionEndsAt ? new Date(b.auctionEndsAt).getTime() : Number.POSITIVE_INFINITY;
-          return aEnd - bEnd;
-        });
-        break;
-      case 'Most liked':
-      case 'Recommended':
-      default:
-        sorted.sort((a, b) => b.likes - a.likes);
-        break;
-    }
-
-    return sorted;
-  }, [category, activeTokens, listings, browseFilters.brands, browseFilters.sizes, browseFilters.condition, browseFilters.sort, browseFilters.priceMin, browseFilters.priceMax, browseFilters.openToOffers, browseFilters.minSellerRating]);
+    return sortBrowseListings([...filtered], browseFilters.sort);
+  }, [category, activeTokens, listings, browseFilters]);
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         content: {
           flex: 1 },
-        summary: {
-          paddingHorizontal: DISCOVERY_GRID_PADDING,
-          paddingTop: Space.xs,
-          paddingBottom: Space.sm,
-          gap: Space.xs },
-        count: {
-          color: colors.textPrimary,
-          fontFamily: Typography.family.semibold,
-          fontSize: TypographyV2.body.size,
-          lineHeight: TypographyV2.body.lineHeight },
+        // ── Subcategory rail ──────────────────────────────────────────────
+        // The rail is a scroll strip whose box is its content: pinning
+        // flexGrow/flexShrink to 0 stops the ScrollView's own `flexGrow: 1`
+        // base style from claiming a share of the page height (it used to,
+        // which stretched the rail and took that height from the grid).
+        categoryRailScroll: {
+          flexGrow: 0,
+          flexShrink: 0 },
+        // 48pt band: 8pt above the chips and 4pt below them. The chips draw
+        // 36pt (Control.chrome); their 6pt derived hit slop reaches the 48pt
+        // target (HitSlop.around(Control.chrome)) without the visible chip
+        // growing — the 44pt floor is cleared by the box plus its derivation,
+        // never by a taller chip.
         categoryRail: {
           paddingHorizontal: DISCOVERY_GRID_PADDING,
-          // Grids need the full scroll-bottom clearance (bar + safe-area) or
-          // the last product row sits under the floating tab bar.
-          paddingBottom: ChromeGeometry.scrollBottomInset,
-          gap: Space.sm },
+          paddingTop: Space.sm,
+          paddingBottom: Space.xs,
+          gap: Space.sm,
+          alignItems: 'center' },
         categoryChip: {
-          paddingHorizontal: Space.smPlus,
-          paddingVertical: Space.sm,
-          borderRadius: Radius.full,
-          backgroundColor: colors.surface,
+          height: Control.chrome,
+          paddingHorizontal: Space.smMd,
+          borderRadius: Radius.lg,
           borderWidth: Stroke.hairline,
           borderColor: colors.border,
-          minHeight: Control.chrome,
+          backgroundColor: 'transparent',
           alignItems: 'center',
           justifyContent: 'center' },
+        // Selected = ink fill + inverse label + semibold. The fill alone is not
+        // the state: the weight change carries it in greyscale and to screen
+        // readers via `accessibilityState.selected`.
+        categoryChipActive: {
+          backgroundColor: colors.textPrimary,
+          borderColor: colors.textPrimary },
         categoryChipText: {
           color: colors.textPrimary,
           fontFamily: Typography.family.medium,
-          fontSize: TypographyV2.meta.size },
-        // The row the page is currently inside is filled — the same active
-        // language the sort and filter pills use two rows below it. One
-        // selection grammar per surface, not a second one.
-        categoryChipActive: {
-          backgroundColor: colors.surfaceAlt },
+          fontSize: TypographyV2.body.size,
+          lineHeight: TypographyV2.body.lineHeight,
+          letterSpacing: TypographyV2.body.letterSpacing },
         categoryChipTextActive: {
+          color: colors.textInverse,
           fontFamily: Typography.family.semibold },
-        filterBar: {
-          paddingBottom: Space.sm },
-        filterRow: {
+        // ── Refinement band ───────────────────────────────────────────────
+        // One chip grammar shared with Browse's refinement rail: 36pt tall,
+        // 12pt radius, hairline stroke, transparent fill, 16pt leading icon,
+        // 14sp label. State is stroke + weight, never a second shape.
+        refineBar: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: Space.md,
           paddingHorizontal: DISCOVERY_GRID_PADDING,
-          gap: Space.sm,
+          paddingTop: Space.xs,
+          paddingBottom: Space.sm },
+        refineRow: {
+          gap: Space.xsSm,
           alignItems: 'center' },
         filterPill: {
           flexDirection: 'row',
           alignItems: 'center',
           gap: Space.xsSm,
-          paddingHorizontal: Space.smPlus,
-          paddingVertical: Space.sm,
-          borderRadius: Radius.full,
-          backgroundColor: 'transparent',
-          minHeight: Control.chrome },
+          paddingHorizontal: Space.sm,
+          height: Control.chrome,
+          borderRadius: Radius.lg,
+          borderWidth: Stroke.hairline,
+          borderColor: colors.border,
+          backgroundColor: 'transparent' },
         filterPillActive: {
-          backgroundColor: colors.surfaceAlt },
+          borderColor: colors.textPrimary },
         filterPillText: {
-          color: colors.textMuted,
-          fontSize: TypographyV2.meta.size,
+          color: colors.textSecondary,
+          fontSize: TypographyV2.body.size,
+          lineHeight: TypographyV2.body.lineHeight,
           fontFamily: TypographyV2.meta.fontFamily },
         filterPillTextActive: {
           color: colors.textPrimary,
           fontFamily: Typography.family.semibold },
-        sortMenu: {
-          marginHorizontal: DISCOVERY_GRID_PADDING,
-          marginBottom: Space.sm,
-          borderRadius: Radius.md,
-          overflow: 'hidden',
-          backgroundColor: colors.surface,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors.border },
-        sortMenuItem: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingVertical: Space.smPlus,
-          paddingHorizontal: Space.md,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.border },
-        sortMenuItemText: {
-          fontSize: TypographyV2.body.size,
-          fontFamily: TypographyV2.body.fontFamily,
-          color: colors.textPrimary },
-        sortMenuItemTextActive: {
-          color: colors.brand,
-          fontFamily: Typography.family.semibold },
+        // Result count — the honest "N shown" that used to be the header's
+        // second subtitle, pinned to the band's trailing edge as meta text.
+        countText: {
+          flexShrink: 0,
+          color: colors.textMuted,
+          fontSize: TypographyV2.meta.size,
+          lineHeight: TypographyV2.meta.lineHeight,
+          fontFamily: TypographyV2.meta.fontFamily,
+          fontVariant: ['tabular-nums'] },
         grid: {
-          flex: 1,
-          paddingTop: Space.xs },
+          flex: 1 },
+        // The FlashList owns the vertical scroll, so its bottom clearance is a
+        // footer inside that list (below), not padding on any chrome above it.
+        gridBottomClearance: {
+          height: ChromeGeometry.scrollBottomInset },
+        syncRetryBanner: {
+          paddingHorizontal: DISCOVERY_GRID_PADDING,
+          marginBottom: Space.smPlus },
         loadingWrap: {
+          paddingHorizontal: DISCOVERY_GRID_PADDING,
           flex: 1 },
         emptyWrap: {
-          flex: 1,
-          minHeight: Space.xxl * 7 + Space.lg,
-          justifyContent: 'center' } }),
+          flex: 1 } }),
     [colors]
   );
 
@@ -453,7 +415,7 @@ export default function CategoryDetailScreen() {
       <FlagshipScreen
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
-        header={<FlagshipHeader title={browseT('category.title')} onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader variant="large" title={browseT('category.title')} onBack={() => navigation.goBack()} />}
       >
         <EmptyState
           icon="grid-outline"
@@ -468,11 +430,26 @@ export default function CategoryDetailScreen() {
     );
   }
 
-  const listingCountText = browseT('header.shown', { count: gridData.length });
+  // What this page is showing, used as the page title and to name the empty
+  // state's own category ("No designer listings yet").
+  const categoryDisplayName = activeNode?.name ?? category.name;
+  // The count is only said when there is something to count, and it is stated
+  // in the refinement band next to the controls rather than under the title —
+  // a "0 shown" line under a heading is a second subtitle restating what the
+  // empty state already explains. It travels with the controls because both
+  // describe the same result set.
+  const listingCountText = gridData.length > 0
+    ? browseT('header.shown', { count: gridData.length })
+    : undefined;
   // Canonical sort label — the same words the sort menu and the filter
   // sheet show for the persisted value.
   const displaySort: string =
     sortOptions.find((opt) => opt.value === browseFilters.sort)?.label ?? browseFilters.sort;
+  // Filter/sort only render while they can act on something: a populated wall,
+  // an in-flight first load, or an applied refinement that is itself the
+  // recovery path out of a filtered-empty wall. A plain empty or failed
+  // category leaves the state block alone in the viewport.
+  const showRefinementChrome = gridData.length > 0 || hasAnyFiltering || isSyncing;
 
   return (
     <FlagshipScreen
@@ -480,8 +457,12 @@ export default function CategoryDetailScreen() {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title={activeNode?.name ?? category.name}
-          subtitle={listingCountText}
+          // `large` is the screenTitle role (24/32): this page's own identity
+          // sits at the size a results page carries, one step above the chips
+          // and the meta line beneath it. The count no longer rides here as a
+          // second, lower subtitle.
+          variant="large"
+          title={categoryDisplayName}
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
@@ -499,142 +480,191 @@ export default function CategoryDetailScreen() {
       }
     >
       <View style={styles.content}>
-        {/* Section rail — this page's own drill-down. A section narrows the
-            category in place (pushed, so Back walks back out one section at a
-            time and the sort, filters and filter bucket survive the trip)
-            instead of handing the buyer to another surface. When narrowed, the
-            row that came before it is named first so the page never loses the
-            category it belongs to. A leaf category shows no rail at all. */}
+        {/* Subcategory rail — the only selector band on this page. The chips
+            are the sibling set at the level on screen: the category's own
+            subcategories at the root, and a section's siblings once a section
+            is narrowed, so the selected chip is always the page the buyer is
+            looking at. A section chip re-addresses this page in place (pushed,
+            so Back walks back out one section at a time and the sort, filters
+            and filter bucket survive the trip); "All {category}" walks back out
+            to the whole branch. A leaf category at the root offers nothing and
+            renders no rail at all. */}
         {railRows.length > 0 || parentRow ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
+          <HorizontalRail
+            style={styles.categoryRailScroll}
             contentContainerStyle={styles.categoryRail}
+            showsHorizontalScrollIndicator={false}
           >
-            {parentRow ? (
-              <AnimatedPressable
-                key={`all:${parentRow.id}`}
-                style={[styles.categoryChip, styles.categoryChipActive]}
-                // Up one row of the tree, whatever brought the buyer here. If
-                // that page is already in the stack this walks back to it; if
-                // it is not, this page re-addresses itself. Either way the row
-                // shows the category it names.
-                onPress={() => navigation.navigate('CategoryDetail', { categoryId: parentRow.id })}
-                activeOpacity={0.7}
-                scaleValue={0.97}
-                accessibilityRole="button"
-                accessibilityLabel={browseT('category.railAll', { category: parentRow.name })}
-                accessibilityHint={browseT('category.railAllHint', { category: parentRow.name })}
+            <AnimatedPressable
+              style={[styles.categoryChip, !parentRow && styles.categoryChipActive]}
+              // 36pt chip box + derived slop = 48pt target; visible chrome does
+              // not grow to satisfy the floor.
+              hitSlop={HitSlop.around(Control.chrome)}
+              // At the root this chip is the state (the whole category is
+              // already on screen), so pressing it is a no-op like the selected
+              // segment of any rail. Narrowed, it walks one section back out;
+              // `navigate` reuses the page that is already in the stack.
+              onPress={() => {
+                if (!parentRow) return;
+                navigation.navigate('CategoryDetail', { categoryId: parentRow.id });
+              }}
+              activeOpacity={0.85}
+              scaleValue={0.97}
+              accessibilityRole="button"
+              accessibilityLabel={railScopeLabel}
+              accessibilityHint={parentRow ? browseT('category.railAllHint', { category: railScope?.name ?? categoryDisplayName }) : undefined}
+              accessibilityState={{ selected: !parentRow }}
+            >
+              <Text
+                style={[styles.categoryChipText, !parentRow && styles.categoryChipTextActive]}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+                numberOfLines={1}
               >
-                <Text style={[styles.categoryChipText, styles.categoryChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  {browseT('category.railAll', { category: parentRow.name })}
-                </Text>
-              </AnimatedPressable>
-            ) : null}
-            {railRows.map((row) => (
-              <AnimatedPressable
-                key={row.id}
-                style={styles.categoryChip}
-                onPress={() =>
-                  navigation.push('CategoryDetail', {
-                    categoryId: category.id,
-                    subcategoryId: row.id })
-                }
-                activeOpacity={0.7}
-                scaleValue={0.97}
-                accessibilityRole="button"
-                accessibilityLabel={row.name}
-                accessibilityHint={browseT('category.railNarrowHint', { subcategory: row.name })}
-              >
-                <Text style={styles.categoryChipText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{row.name}</Text>
-              </AnimatedPressable>
-            ))}
-          </ScrollView>
+                {railScopeLabel}
+              </Text>
+            </AnimatedPressable>
+            {railRows.map((row) => {
+              const isCurrent = row.id === activeNode?.id;
+              return (
+                <AnimatedPressable
+                  key={row.id}
+                  style={[styles.categoryChip, isCurrent && styles.categoryChipActive]}
+                  hitSlop={HitSlop.around(Control.chrome)}
+                  onPress={() => {
+                    // The selected chip is the page itself.
+                    if (isCurrent) return;
+                    navigation.push('CategoryDetail', {
+                      categoryId: category.id,
+                      subcategoryId: row.id });
+                  }}
+                  activeOpacity={0.85}
+                  scaleValue={0.97}
+                  accessibilityRole="button"
+                  accessibilityLabel={row.name}
+                  accessibilityHint={isCurrent ? undefined : browseT('category.railNarrowHint', { subcategory: row.name })}
+                  accessibilityState={{ selected: isCurrent }}
+                >
+                  <Text
+                    style={[styles.categoryChipText, isCurrent && styles.categoryChipTextActive]}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+                    numberOfLines={1}
+                  >
+                    {row.name}
+                  </Text>
+                </AnimatedPressable>
+              );
+            })}
+          </HorizontalRail>
         ) : null}
 
-        {/* Sort/filter bar — pill-style matching discovery category bar */}
-        <View style={styles.filterBar}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            <AnimatedPressable
-              style={[styles.filterPill, hasActiveFilters && styles.filterPillActive]}
-              onPress={() =>
-                navigation.navigate('Filter', {
-                  categoryId: category.id,
-                  subcategoryId: narrowedSectionId,
-                  title: activeNode?.name ?? category.name })}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={browseT('filterBar.openFiltersA11y')}
-              accessibilityState={{ selected: hasActiveFilters }}
-              accessibilityHint={hasActiveFilters ? browseT('filterBar.filtersAppliedHint') : browseT('filterBar.openFilterHint')}
-            >
-              <AppIcon name="options" size="xs" color={hasActiveFilters ? 'textPrimary' : 'textMuted'} decorative />
-              <Text style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {hasActiveFilters ? browseT('filterBar.filterOn') : browseT('filterBar.filter')}
-              </Text>
-            </AnimatedPressable>
-            <AnimatedPressable
-              style={[styles.filterPill, browseFilters.sort !== 'Recommended' && styles.filterPillActive]}
-              onPress={() => setSortMenuOpen((v) => !v)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={t('sortOptions.currentA11y', { label: displaySort })}
-              accessibilityHint={t('sortOptions.openA11y')}
-              accessibilityState={{ expanded: sortMenuOpen }}
-            >
-              <AppIcon concept="sort" variant="filled" size="xs" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
-              <Text style={[styles.filterPillText, browseFilters.sort !== 'Recommended' && styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {displaySort}
-              </Text>
-              <AppIcon concept={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size="micro" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
-            </AnimatedPressable>
-            {browseFilters.condition !== 'Any' && (
+        {/* Refinement band — the filter and sort triggers, with the honest
+            "N shown" count at the trailing edge. Both describe the same result
+            set, so they share one line instead of the count riding under the
+            title as a second subtitle. The band is absent when it has nothing
+            to act on (a plain empty or failed category), so the state block is
+            the only thing in that viewport rather than competing with controls. */}
+        {showRefinementChrome ? (
+          <View style={styles.refineBar}>
+            <HorizontalRail contentContainerStyle={styles.refineRow} showsHorizontalScrollIndicator={false}>
               <AnimatedPressable
-                style={[styles.filterPill, styles.filterPillActive]}
+                style={[styles.filterPill, hasActiveFilters && styles.filterPillActive]}
+                // The filter pills sit in the same 36pt chip family as the
+                // rail, so they take the same derived slop: a 48pt target with
+                // no visible growth and no second hit-area grammar.
+                hitSlop={HitSlop.around(Control.chrome)}
                 onPress={() =>
                   navigation.navigate('Filter', {
                     categoryId: category.id,
                     subcategoryId: narrowedSectionId,
-                    title: activeNode?.name ?? category.name })}
+                    title: categoryDisplayName })}
                 activeOpacity={0.85}
+                scaleValue={0.97}
                 accessibilityRole="button"
-                accessibilityLabel={browseT('filterBar.conditionA11y')}
-                accessibilityHint={browseT('filterBar.conditionSelectedHint', { condition: browseFilters.condition })}
+                accessibilityLabel={browseT('filterBar.openFiltersA11y')}
+                accessibilityState={{ selected: hasActiveFilters }}
+                accessibilityHint={hasActiveFilters ? browseT('filterBar.filtersAppliedHint') : browseT('filterBar.openFilterHint')}
               >
-                <Text style={[styles.filterPillText, styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{browseFilters.condition}</Text>
+                <AppIcon name="options" size="sm" color={hasActiveFilters ? 'textPrimary' : 'textSecondary'} decorative />
+                <Text style={[styles.filterPillText, hasActiveFilters && styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} numberOfLines={1}>
+                  {hasActiveFilters ? browseT('filterBar.filterOn') : browseT('filterBar.filter')}
+                </Text>
               </AnimatedPressable>
-            )}
-          </ScrollView>
-        </View>
+              <AnimatedPressable
+                style={[styles.filterPill, browseFilters.sort !== 'Recommended' && styles.filterPillActive]}
+                hitSlop={HitSlop.around(Control.chrome)}
+                onPress={() => setSortMenuOpen((v) => !v)}
+                activeOpacity={0.85}
+                scaleValue={0.97}
+                accessibilityRole="button"
+                accessibilityLabel={t('sortOptions.currentA11y', { label: displaySort })}
+                accessibilityHint={t('sortOptions.openA11y')}
+                accessibilityState={{ expanded: sortMenuOpen }}
+              >
+                <AppIcon concept="sort" variant="filled" size="sm" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textSecondary'} decorative />
+                <Text style={[styles.filterPillText, browseFilters.sort !== 'Recommended' && styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} numberOfLines={1}>
+                  {displaySort}
+                </Text>
+                <AppIcon concept={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size="xs" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
+              </AnimatedPressable>
+              {browseFilters.condition !== 'Any' && (
+                <AnimatedPressable
+                  style={[styles.filterPill, styles.filterPillActive]}
+                  hitSlop={HitSlop.around(Control.chrome)}
+                  onPress={() =>
+                    navigation.navigate('Filter', {
+                      categoryId: category.id,
+                      subcategoryId: narrowedSectionId,
+                      title: categoryDisplayName })}
+                  activeOpacity={0.85}
+                  scaleValue={0.97}
+                  accessibilityRole="button"
+                  accessibilityLabel={browseT('filterBar.conditionA11y')}
+                  accessibilityHint={browseT('filterBar.conditionSelectedHint', { condition: browseFilters.condition })}
+                >
+                  <Text style={[styles.filterPillText, styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} numberOfLines={1}>{browseFilters.condition}</Text>
+                </AnimatedPressable>
+              )}
+            </HorizontalRail>
+            {listingCountText ? (
+              <Text
+                style={styles.countText}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+                numberOfLines={1}
+                accessibilityLiveRegion="polite"
+              >
+                {listingCountText}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Committed-filter chips — same rail grammar as the filter sheet's
             draft rail; self-hides when no facet is applied. */}
         <FilterAppliedRail chips={appliedChips} onClearAll={handleClearFilters} />
 
         {sortMenuOpen ? (
-          <View style={styles.sortMenu}>
-            {sortOptions.map((opt, idx) => {
-              const isActive = browseFilters.sort === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => handleSortSelect(opt.value)}
-                  style={[styles.sortMenuItem, idx === sortOptions.length - 1 && { borderBottomWidth: 0 }]}
-                  // Sort options are a single-select list: radio + checked,
-                  // matching BrowseSortMenu. A button's `selected` state is
-                  // not voiced for this pattern, so the active sort was silent.
-                  accessibilityRole="radio"
-                  accessibilityLabel={opt.accessibilityLabel}
-                  accessibilityState={{ checked: isActive }}
-                >
-                  <Text style={[styles.sortMenuItemText, isActive && styles.sortMenuItemTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                    {opt.label}
-                  </Text>
-                  {isActive ? <AppIcon concept="check" size="sm" color="brand" decorative /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
+          <SortOptionsMenu
+            options={sortOptions}
+            activeValue={browseFilters.sort}
+            onSelect={handleSortSelect}
+            open={sortMenuOpen}
+            onDismiss={() => setSortMenuOpen(false)}
+          />
+        ) : null}
+
+        {/* The same attribution Browse applies to the same state: a listings sync
+            that failed while a grid is on screen is stated inline, so a person
+            reading possibly-stale results knows it is possibly-stale and has one
+            way to fix it. With nothing loaded, the empty state above already
+            carries the failure and its single Retry. */}
+        {lastError && gridData.length > 0 ? (
+          <SyncRetryBanner
+            message={browseT('sync.delayed')}
+            onRetry={() => void refreshListings()}
+            isRetrying={isSyncing}
+            telemetryContext="category_detail_sync"
+            containerStyle={styles.syncRetryBanner}
+          />
         ) : null}
 
         {isSyncing && gridData.length === 0 ? (
@@ -660,10 +690,33 @@ export default function CategoryDetailScreen() {
               onEndReached={handleLoadMore}
               pageError={loadMoreError}
               onRetryPage={() => void retryLoadMoreListings()}
+              // The masonry list is the vertical scroll owner, so the tab bar
+              // clearance belongs inside its content (after the end-of-list
+              // marker), where the last row can scroll clear of the dock. It
+              // used to be padding on the horizontal rail above, where it did
+              // nothing but enlarge that rail.
+              listFooterAccessory={<View style={styles.gridBottomClearance} />}
               enableImagePrefetch
             />
           </Reanimated.View>
+        ) : lastError ? (
+          // A failed read is its own state, not "nothing matched": the copy and
+          // the single Retry come from the listings-failure pair, never from
+          // the empty state, and the refinement band is above only when an
+          // applied filter is itself a recovery path.
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="cloud-offline-outline"
+              iconColor={colors.dangerText}
+              title={browseT('category.listingsLoadFailedTitle')}
+              subtitle={browseT('category.listingsLoadFailedBody')}
+              ctaLabel={browseT('results.tryAgain')}
+              onCtaPress={() => void refreshListings()}
+            />
+          </View>
         ) : hasAnyFiltering ? (
+          // Filtered-empty — friendly, not an error: the applied facets explain
+          // the absence and clearing them is the way back to the wall.
           <View style={styles.emptyWrap}>
             <EmptyState
               icon="filter-outline"
@@ -674,23 +727,21 @@ export default function CategoryDetailScreen() {
             />
           </View>
         ) : (
+          // Plain empty — one composed block that names the category it is
+          // about, says why it is empty in a line, and offers the one useful
+          // action. No count, no controls, no second status card.
           <View style={styles.emptyWrap}>
             <EmptyState
-              icon={lastError ? 'cloud-offline-outline' : 'shirt-outline'}
-              title={lastError ? browseT('category.loadFailedTitle') : browseT('results.emptyTitle')}
-              subtitle={
-                lastError
-                  ? browseT('category.loadFailedBody')
-                  : browseT('results.emptyHint')
-              }
-              ctaLabel={lastError ? browseT('results.tryAgain') : browseT('results.exploreAll')}
-              onCtaPress={
-                lastError
-                  ? refreshListings
-                  : () =>
-                      navigation.navigate('Browse', {
-                        categoryId: 'all',
-                        title: 'Browse' })
+              icon="bag-handle-outline"
+              title={browseT('category.emptyTitle', { category: categoryDisplayName })}
+              subtitle={browseT('results.emptyHint')}
+              // "Browse all" is shared button copy, already translated in the
+              // common namespace — the empty state's one action, not new copy.
+              ctaLabel={browseT('common:buttons.browseAll')}
+              onCtaPress={() =>
+                navigation.navigate('Browse', {
+                  categoryId: 'all',
+                  title: 'Browse' })
               }
             />
           </View>

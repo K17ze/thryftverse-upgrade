@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -29,7 +30,6 @@ export const ja: DeepPartial<Messages> = {
       "buy": "購入",
       "bid": "入札",
       "sell": "出品",
-      "ok": "OK",
       "confirm": "確認",
       "verify": "確認"
     },
@@ -74,11 +74,23 @@ export const ja: DeepPartial<Messages> = {
     "on": "オン",
     "off": "オフ",
     "none": "なし",
+    "mediaUpload": {
+      "processing": "処理中",
+      "uploadComplete": "アップロード完了",
+      "photo": "写真",
+      "video": "動画"
+    },
+    "listingMedia": {
+      "coverTag": "カバー"
+    },
     "accessibility": {
       "closePicker": "ピッカーを閉じる",
       "closePickerHint": "ピッカーシートを閉じる",
       "goBack": "戻る",
       "backHint": "前の画面に戻ります"
+    },
+    "filters": {
+      "removeSellerRating": "出品者評価のフィルターを解除"
     }
   },
   "chrome": {
@@ -207,5 +219,75 @@ export const ja: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "オフラインです。キャッシュ済みのコンテンツを表示しています。"
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "予約済み"
+      },
+      "scheduled": {
+        "label": "公開予定",
+        "explanation": "このリスティングは設定した時間に公開されます。それまで購入者には表示されません。",
+        "actionLabel": "公開予定を取り消す",
+        "outcome": "公開予定から外しました。公開するまで下書きのままです。"
+      },
+      "risk_pending": {
+        "label": "審査中",
+        "explanation": "このリスティングは審査が終わるまで保留されています。現在、状態を変更することはできません。"
+      },
+      "active": {
+        "label": "公開中"
+      },
+      "draft": {
+        "label": "下書き"
+      },
+      "paused": {
+        "label": "一時停止"
+      },
+      "sold": {
+        "label": "売却済み"
+      },
+      "deleted": {
+        "label": "削除済み"
+      },
+      "unknown": {
+        "label": "不明"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "再出品",
+        "success": "再出品しました",
+        "notEligible": "この出品は再出品できません",
+        "failed": "再出品できませんでした"
+      }
+    },
+    "detail": {
+      "browseSimilar": "類似品を見る",
+      "messageSeller": "メッセージ",
+      "buyNow": "今すぐ購入",
+      "makeOffer": "オファーを作成"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "アイテム",
+      "active": "公開中",
+      "paused": "一時停止",
+      "sold": "売却済み"
+    },
+    "tabs": {
+      "all": "すべて",
+      "active": "公開中",
+      "paused": "一時停止",
+      "sold": "売却済み",
+      "draft": "下書き"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "新着順",
+      "mostLiked": "いいねが多い順"
+    }
   }
 };

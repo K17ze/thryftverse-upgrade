@@ -113,6 +113,19 @@ const AWAITING_THEIR_SCREEN = [
   // the surface that owns it — naming them here keeps the register true
   // until that pass lands.
   'commerce.auction.activity.bids',
+  // The rest of the bid-activity line, taken out of the component that used to write it and given
+  // plural frames: the pre-bid tally a scheduled lot shows, the public watcher count appended beside a
+  // tally, and the count in the disclosure that opens the bid history. They are English-only with the
+  // bid-count frame they compose against, and their forms arrive with the auction detail's translation
+  // pass — three isolated pairs translated inside a screen still full of English would read as none
+  // had happened.
+  'commerce.auction.activity.preBidsCount',
+  'commerce.auction.activity.watchingCount',
+  'commerce.auction.activity.viewAllBids',
+  // The line a bid ledger states when its read reached the server's bound. It counts the rows on
+  // screen, so it is a plural frame, and it is English-only with the bid-count frame in the same
+  // sheet's header — the same translation pass reaches both.
+  'commerce.auction.bidHistory.coverage.bounded',
   'commerce.checkout.postage.workingDay',
   'commerce.checkout.sellerRating',
   'orders.list.needsAction',
@@ -141,6 +154,11 @@ const AWAITING_THEIR_SCREEN = [
   // The on-device export refusal counter ("+N more") shipped English-only with the
   // creator export surface; its plural pair arrives with that surface's translation pass.
   'creator.export.imageSave.kindsMore',
+  // The creator media-import failure banner (retryNotice) shipped English-only with the
+  // creator media pipeline: the creator.mediaImport namespace is absent in eight of the
+  // twelve other catalogues, so its plural pair arrives with the translation pass that
+  // localises that surface as a unit, not as one pair inside eight English files.
+  'creator.mediaImport.retryNotice',
   'inventory.bulkEdit.apply',
   'inventory.bulkEdit.resultFailed',
   'inventory.bulkEdit.resultSkipped',
@@ -180,6 +198,14 @@ const AWAITING_THEIR_SCREEN = [
   'groups.hero.members',
   'groups.invite.seeAllMembers',
   'messaging.conversation.messagesDeleted',
+  // The shared-media library header. It used to build its own sentence and hand
+  // it to the catalogue as `photoPlural: length === 1 ? '' : 's'`, and every one
+  // of the thirteen translations carried a `{{photoPlural}}` slot for that
+  // English suffix to be poured into — Russian readers got "2 фотоs". The
+  // component now passes only `count`; the English pair is what those languages
+  // fall back to until the messaging surfaces get their translation pass.
+  'messaging.sharedMedia.summaryPhotos',
+  'messaging.sharedMedia.summaryVideos',
   // The returns-ledger summary counts, the saved-address count, and the
   // write-review star/photo counters arrived with this pass's screen
   // localisation (personalisation, withdraw, addBank, returns, addresses,
@@ -310,6 +336,22 @@ const AWAITING_THEIR_SCREEN = [
   // text inside the money path.
   'commerce.checkout.returns.windowDays',
   'commerce.checkout.returns.windowDaysFreePostage',
+  // The seller-analytics surface moved onto the namespaced catalogue this pass: its period
+  // readouts, portfolio counters and scope labels are English plural pairs because the
+  // components pass `count`. The whole analytics.seller namespace is new English-only copy in
+  // all twelve other catalogues, so these forms arrive with the translation pass that
+  // localises the seller-analytics surface as one surface — not as four isolated pairs inside
+  // twelve files that still read English everywhere else on it.
+  'analytics.seller.listings.attentionSubtitle',
+  'analytics.seller.portfolio.listedCount',
+  'analytics.seller.portfolio.ratingCount',
+  'analytics.seller.scope.all',
+  // The bundle-bag "N more items stay in your bag" note. Nine of the twelve catalogues already
+  // carry this plural pair (ar/hi/zh/pt/ja/ru/tr/ko/id); es/fr/de never did, and English held no
+  // base at all after the 2026-12-08 catalogue overwrite dropped it. The English pair is restored
+  // from the BundleBag screen's own count semantics (selectedItems.length - 1) and the Milestone-6
+  // copy record; es/fr/de await the bag surface's translation pass.
+  'commerce.bag.restStayInBag',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>

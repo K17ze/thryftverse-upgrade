@@ -8,31 +8,33 @@
  * routes each interactive sticker type to its dedicated picker in edit
  * mode via LAYER_TYPE_TO_PICKER_MODE.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { CreatorLayer } from '../../core/projectStore/composition';
+import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
 import type { AssetPickerMode } from '../../shared/assetPickerModes';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import type { ToastOptions, ToastType } from '../../../context/ToastContext';
 import { LAYER_TYPE_TO_PICKER_MODE } from '../../shared/layerEditModes';
 import { buildReplacedMediaLayer } from './replaceMediaLayer';
 import { subscribePosterMediaIntake } from './posterMediaIntake';
+import { localizeEntryMedia } from '../../core/session/entryMediaLocalize';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
-/**
- * The mutation signature from CreatorContext.updateLayer (history-pushing).
- */
-type UpdateLayerFn = (
+/** Page-scoped history mutation from CreatorContext.updateLayerOnPage. */
+type UpdateLayerOnPageFn = (
+  pageIndex: number,
   id: string,
   updates: Partial<CreatorLayer>,
   label?: string,
 ) => void;
 
 export interface UsePosterLayerEditFlowInput {
-  /** Updates a layer (history-pushing). From CreatorContext. */
-  updateLayer: UpdateLayerFn;
+  /** Current document, used to resolve the picker target after modal edits or page changes. */
+  document: CreatorDocument;
+  /** Updates a specific page, independent of the currently selected frame. */
+  updateLayerOnPage: UpdateLayerOnPageFn;
   /** Adds a layer. From CreatorContext. Returns false when the add was
    *  rejected (a second media layer on the poster page). */
   addLayer: (layer: CreatorLayer) => boolean;
@@ -47,15 +49,42 @@ export interface UsePosterLayerEditFlowInput {
 // ── Hook ─────────────────────────────────────────────────────────────
 
 export function usePosterLayerEditFlow({
-  updateLayer,
+  document,
+  updateLayerOnPage,
   addLayer,
   setEditingTextLayerId,
   showToast,
   addPosterFrames,
 }: UsePosterLayerEditFlowInput) {
   const { t } = useAppTranslation('creator');
+  const documentRef = useRef(document);
+  documentRef.current = document;
+  const replacementRevisionRef = useRef(new Map<string, number>());
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const [pickerMode, setPickerMode] = useState<AssetPickerMode | null>(null);
-  const [editingLayer, setEditingLayer] = useState<CreatorLayer | null>(null);
+  const [editingLayer, setEditingLayerState] = useState<CreatorLayer | null>(null);
+  const [editingTarget, setEditingTarget] = useState<{ documentId: string; pageId: string; layerId: string; sourceUri?: string } | null>(null);
+  // Shared entry point for toolbar, timeline replace, and external picker
+  // callers: always bind an edit to its owning page and current source.
+  const setEditingLayer = useCallback((layer: CreatorLayer | null) => {
+    if (!layer) {
+      setEditingLayerState(null);
+      setEditingTarget(null);
+      return;
+    }
+    const currentDocument = documentRef.current;
+    const page = currentDocument.pages.find((candidate) => candidate.layers.some((item) => item.id === layer.id));
+    const liveLayer = page?.layers.find((item) => item.id === layer.id);
+    if (!page || !liveLayer) return;
+    setEditingLayerState(liveLayer);
+    setEditingTarget({
+      documentId: currentDocument.id,
+      pageId: page.id,
+      layerId: liveLayer.id,
+      ...(liveLayer.type === 'media' ? { sourceUri: liveLayer.payload.mediaUri } : {}),
+    });
+  }, []);
 
   // Canvas empty-state CTA → media picker. The request arrives through
   // posterMediaIntake because PosterCanvasStage cannot reach setPickerMode
@@ -65,7 +94,7 @@ export function usePosterLayerEditFlow({
   useEffect(() => subscribePosterMediaIntake(() => {
     setEditingLayer(null);
     setPickerMode('media');
-  }), []);
+  }), [setEditingLayer]);
 
   // Memoized asset picker callbacks (audit item-29 §5.5). These were
   // inline arrows in the JSX, creating new function references on every
@@ -74,32 +103,72 @@ export function usePosterLayerEditFlow({
   const handlePickerClose = useCallback(() => {
     setPickerMode(null);
     setEditingLayer(null);
-  }, []);
+  }, [setEditingLayer]);
 
-  const handlePickerAddLayer = useCallback((layer: CreatorLayer) => {
-    if (editingLayer) {
-      if (editingLayer.type === 'media' && layer.type === 'media') {
-        updateLayer(editingLayer.id, buildReplacedMediaLayer(editingLayer, layer), t('composer.history.replaceClipMedia'));
+  const handlePickerAddLayer = useCallback(async (layer: CreatorLayer) => {
+    if (editingLayer || editingTarget) {
+      if (!editingLayer || !editingTarget) return;
+      // The picker can stay open while the draft/page changes. Resolve the
+      // target from the current composition so edits made since opening the
+      // picker survive, and never redirect a stale edit to the new active page.
+      const liveDocument = documentRef.current;
+      if (liveDocument.id !== editingTarget.documentId) return;
+      const pageIndex = liveDocument.pages.findIndex((page) => page.id === editingTarget.pageId);
+      const currentLayer = pageIndex < 0
+        ? undefined
+        : liveDocument.pages[pageIndex].layers.find((candidate) => candidate.id === editingTarget.layerId);
+      if (!currentLayer || currentLayer.type !== editingLayer.type) return;
+      if (currentLayer.type === 'media') {
+        if (layer.type !== 'media') return;
+        if (currentLayer.payload.mediaUri !== editingTarget.sourceUri) return;
+        const intentKey = JSON.stringify([editingTarget.documentId, editingTarget.pageId, editingTarget.layerId]);
+        const revision = (replacementRevisionRef.current.get(intentKey) ?? 0) + 1;
+        replacementRevisionRef.current.set(intentKey, revision);
+        const [localized] = await localizeEntryMedia([{
+          ...layer.payload,
+          id: layer.id,
+          uri: layer.payload.mediaUri,
+          kind: layer.payload.mediaType,
+          durationMs: layer.payload.videoDurationMs ?? undefined,
+        }]);
+        if (!mountedRef.current || replacementRevisionRef.current.get(intentKey) !== revision) return;
+        const currentDocument = documentRef.current;
+        if (currentDocument.id !== editingTarget.documentId) return;
+        const currentPageIndex = currentDocument.pages.findIndex((page) => page.id === editingTarget.pageId);
+        const currentPage = currentDocument.pages[currentPageIndex];
+        const currentMedia = currentPage?.layers.find((candidate) => candidate.id === editingTarget.layerId);
+        if (currentPageIndex < 0 || !currentMedia || currentMedia.type !== 'media'
+          || currentMedia.payload.mediaUri !== editingTarget.sourceUri) return;
+        updateLayerOnPage(currentPageIndex, currentMedia.id,
+          buildReplacedMediaLayer(currentMedia, { ...layer, payload: { ...layer.payload, mediaUri: localized.uri } }),
+          t('composer.history.replaceClipMedia'));
       } else {
+        if (layer.type !== currentLayer.type) return;
+        const currentDocument = documentRef.current;
+        if (currentDocument.id !== editingTarget.documentId) return;
+        const currentPageIndex = currentDocument.pages.findIndex((page) => page.id === editingTarget.pageId);
+        const currentPage = currentDocument.pages[currentPageIndex];
+        const currentEditableLayer = currentPage?.layers.find((candidate) => candidate.id === editingTarget.layerId);
+        if (currentPageIndex < 0 || !currentEditableLayer || currentEditableLayer.type !== editingLayer.type) return;
         // Sticker edit — swap the payload, keep the authored placement.
         // The picker returns a fresh layer at default transform; replacing
         // wholesale would reset the user's position/scale/rotation/z-order/
         // timeRange every time they edit a sticker's content.
-        updateLayer(editingLayer.id, {
+        updateLayerOnPage(currentPageIndex, currentEditableLayer.id, {
           ...layer,
-          id: editingLayer.id,
-          x: editingLayer.x,
-          y: editingLayer.y,
-          width: editingLayer.width,
-          height: editingLayer.height,
-          scale: editingLayer.scale,
-          rotation: editingLayer.rotation,
-          zIndex: editingLayer.zIndex,
-          hidden: editingLayer.hidden,
-          locked: editingLayer.locked,
-          manuallyPositioned: editingLayer.manuallyPositioned,
-          timeRange: editingLayer.timeRange,
-          keyframes: editingLayer.keyframes,
+          id: currentEditableLayer.id,
+          x: currentEditableLayer.x,
+          y: currentEditableLayer.y,
+          width: currentEditableLayer.width,
+          height: currentEditableLayer.height,
+          scale: currentEditableLayer.scale,
+          rotation: currentEditableLayer.rotation,
+          zIndex: currentEditableLayer.zIndex,
+          hidden: currentEditableLayer.hidden,
+          locked: currentEditableLayer.locked,
+          manuallyPositioned: currentEditableLayer.manuallyPositioned,
+          timeRange: currentEditableLayer.timeRange,
+          keyframes: currentEditableLayer.keyframes,
         }, t('composer.history.editLayer'));
       }
     } else {
@@ -129,7 +198,7 @@ export function usePosterLayerEditFlow({
         );
       }
     }
-  }, [editingLayer, updateLayer, addLayer, showToast, addPosterFrames, t]);
+  }, [editingLayer, editingTarget, updateLayerOnPage, addLayer, showToast, addPosterFrames, t]);
 
   const handleEditLayer = useCallback((layer: CreatorLayer) => {
     if (layer.type === 'text') {
@@ -145,7 +214,7 @@ export function usePosterLayerEditFlow({
     if (!mode) return;
     setEditingLayer(layer);
     setPickerMode(mode);
-  }, [setEditingTextLayerId]);
+  }, [setEditingLayer, setEditingTextLayerId]);
 
   return {
     pickerMode,

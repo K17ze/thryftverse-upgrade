@@ -25,6 +25,8 @@ interface BreakdownLabels {
   deliveryLabel: string;
   /** Formatted VAT component included in the prices — disclosure only. */
   vatIncludedLabel?: string;
+  bundleSavingLabel?: string;
+  bundleSavingPct?: number;
   verificationLabel?: string;
   walletAppliedLabel?: string;
   useBalance: boolean;
@@ -136,6 +138,8 @@ export function CheckoutSheets({
         deliveryRowLabel={breakdown.deliveryRowLabel}
         deliveryLabel={breakdown.deliveryLabel}
         vatIncludedLabel={breakdown.vatIncludedLabel}
+        bundleSavingLabel={breakdown.bundleSavingLabel}
+        bundleSavingPct={breakdown.bundleSavingPct}
         verificationLabel={breakdown.verificationLabel}
         walletAppliedLabel={breakdown.walletAppliedLabel}
         useBalance={breakdown.useBalance}

@@ -14,9 +14,15 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
-import { formatRelativeTime, formatDayLabel } from '../../utils/dateFormat';
+import { formatRelativeTime } from '../../utils/dateFormat';
 import { formatCoOwnIze } from '../../utils/currency';
-import { getLedgerKindMeta, isSupportedLedgerCurrency } from './ledgerViewModels';
+import {
+  getLedgerKindMeta,
+  groupLedgerByDay,
+  isSupportedLedgerCurrency,
+  UNDATED_LEDGER_GROUP,
+  type LedgerTimeGroup,
+} from './ledgerViewModels';
 import { WALLET_TRANSACTION_ROW_HEIGHT } from './walletViewModels';
 import { useStore } from '../../store/useStore';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -38,32 +44,26 @@ interface WalletTransactionHistoryProps {
 // the single map that also feeds LedgerRow, month rails and the CSV export.
 // Unknown kinds fail closed there (humanized raw kind, neutral row), so a
 // backend kind the UI has not mapped yet is still rendered truthfully.
-function groupByDate(items: WalletLedgerItem[]): { title: string; data: WalletLedgerItem[] }[] {
-  const groups: Record<string, WalletLedgerItem[]> = {};
-
-  for (const item of items) {
-    const key = formatDayLabel(item.createdAt);
-
-    if (!groups[key]) groups[key] = [];
-    groups[key].push(item);
-  }
-
-  return Object.entries(groups).map(([title, data]) => ({ title, data }));
-}
 
 // Flattened discriminated-union item type for FlashList.
-// Each section becomes a 'header' entry followed by its 'item' entries.
+// Each day group becomes a 'header' entry followed by its 'item' entries, in the
+// order groupLedgerByDay returns them. The header is keyed by the day, not by the
+// words the heading renders in: a heading is a display string, and the group it
+// names is what a stable list key has to be. A group with no day to name — a row
+// whose clock the app could not read — gets no header. Its rows still render.
 type FlattenedListItem =
-  | { type: 'header'; sectionTitle: string }
+  | { type: 'header'; dayKey: string; sectionTitle: string }
   | { type: 'item' } & WalletLedgerItem;
 
 function flattenSections(
-  sections: { title: string; data: WalletLedgerItem[] }[]
+  sections: LedgerTimeGroup[]
 ): FlattenedListItem[] {
   const result: FlattenedListItem[] = [];
   for (const section of sections) {
-    result.push({ type: 'header', sectionTitle: section.title });
-    for (const item of section.data) {
+    if (section.key !== UNDATED_LEDGER_GROUP) {
+      result.push({ type: 'header', dayKey: section.key, sectionTitle: section.title });
+    }
+    for (const item of section.items) {
       result.push({ type: 'item', ...item });
     }
   }
@@ -78,7 +78,7 @@ export function WalletTransactionHistory({
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat } = useFormattedPrice();
   const { isOffline } = useConnectivity();
-  const { t } = useAppTranslation('commerce');
+  const { t, i18n } = useAppTranslation('commerce');
   const haptic = useHaptic();
   const [selectedItem, setSelectedItem] = useState<WalletLedgerItem | null>(null);
 
@@ -222,7 +222,7 @@ export function WalletTransactionHistory({
 
   const keyExtractor = useCallback((item: FlattenedListItem): string => {
     if (item.type === 'header') {
-      return `header-${item.sectionTitle}`;
+      return `header-${item.dayKey}`;
     }
     return String(item.id);
   }, []);
@@ -232,9 +232,13 @@ export function WalletTransactionHistory({
   // Day grouping is pure derivation from the rows in hand, and it walks the whole
   // ledger. Derived on every render, it re-ran on each pagination toggle — a
   // ledger is exactly the list long enough for that to show up while scrolling.
+  // The language is a dependency because the headings are derived from the day
+  // keys: switching the app's language re-derives the bands instead of leaving
+  // someone reading an old language's month names. (Same rule as
+  // hooks/auctiondetail/useAuctionDetailPresentation.ts.)
   const flattenedData = useMemo<FlattenedListItem[]>(
-    () => flattenSections(groupByDate(items)),
-    [items],
+    () => flattenSections(groupLedgerByDay(items)),
+    [items, i18n.language],
   );
 
   // What the last row may truthfully say. `end` is a claim about the ledger and

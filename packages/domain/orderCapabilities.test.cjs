@@ -222,3 +222,119 @@ test('domain core status sets stay aligned with orderStatus vocabulary', () => {
     assert.ok(status[name] !== undefined, `orderStatus.js no longer exports ${name}`);
   }
 });
+
+// ─── ETA window rule ──────────────────────────────────────────────────────────
+// Ten call sites used to convert the same two day bounds by hand. These pin the
+// one rule those call sites now share.
+
+test('eta window: both bounds, different → range', () => {
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 2, maxDays: 4 }), { kind: 'range', minDays: 2, maxDays: 4 });
+});
+
+test('eta window: equal bounds → single, not a degenerate range', () => {
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 3, maxDays: 3 }), { kind: 'single', days: 3 });
+});
+
+test('eta window: one bound stated is still an answer', () => {
+  // The seller-fulfilment copy required BOTH bounds, so a seller who quoted a
+  // single number got no ETA on their own dispatch panel, and the web receipt
+  // showed none either. A stated bound states a window.
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 5, maxDays: null }), { kind: 'single', days: 5 });
+  assert.deepEqual(m.resolveEtaWindow({ minDays: null, maxDays: 5 }), { kind: 'single', days: 5 });
+  assert.deepEqual(m.resolveEtaWindow({}), null);
+  assert.equal(m.resolveEtaWindow(null), null);
+});
+
+test('eta window: inverted bounds read as the window the seller meant', () => {
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 6, maxDays: 2 }), { kind: 'range', minDays: 2, maxDays: 6 });
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 4, maxDays: 4 }), { kind: 'single', days: 4 });
+});
+
+test('eta window: a fractional quote never promises an earlier delivery', () => {
+  // 2.5 quoted days must not render as "2 days".
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 2.1, maxDays: 3.4 }), { kind: 'range', minDays: 3, maxDays: 4 });
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 2.5, maxDays: 2.5 }), { kind: 'single', days: 3 });
+});
+
+test('eta window: unstated is unstated — no invented zero, no coercion of junk', () => {
+  for (const junk of [undefined, null, NaN, Infinity, -1, -0.5, '3', '', {}, true]) {
+    assert.equal(m.resolveEtaWindow({ minDays: junk, maxDays: junk }), null, `${String(junk)} is not a day bound`);
+  }
+  // Zero is a stated same-day window, not an absence.
+  assert.deepEqual(m.resolveEtaWindow({ minDays: 0, maxDays: 0 }), { kind: 'single', days: 0 });
+});
+
+// ─── Dispatch deadline rule ───────────────────────────────────────────────────
+// Three surfaces each measured days-left with their own rolling 24-hour clock,
+// so one order could read as "Ship tomorrow" on one screen and "Dispatch today"
+// on another while the seller was looking at both.
+
+const AT_NOON = Date.UTC(2026, 11, 3, 12, 0, 0); // 2026-12-03T12:00Z
+
+test('dispatch deadline: a date is counted in dates, not in rolling hours', () => {
+  // A deadline at 09:00 on the same calendar day is today's business even at 09:01 —
+  // the old Math.ceil over an instant difference called that "1 day left".
+  assert.equal(m.resolveDispatchDeadline({ shipByDate: '2026-12-03T09:00:00Z', now: Date.UTC(2026, 11, 3, 9, 1, 0) }).daysLeft, 0);
+  assert.equal(m.resolveDispatchDeadline({ shipByDate: '2026-12-03T09:00:00Z', now: Date.UTC(2026, 11, 3, 23, 59, 0) }).daysLeft, 0);
+  // Stable across the whole of the deadline day, so a screen cannot flip its own answer.
+  assert.equal(m.resolveDispatchDeadline({ shipByDate: '2026-12-04T00:30:00Z', now: Date.UTC(2026, 11, 3, 12, 0, 0) }).daysLeft, 1);
+});
+
+test('dispatch deadline: overdue is a past calendar day', () => {
+  const r = m.resolveDispatchDeadline({ shipByDate: '2026-12-01T23:00:00Z', now: AT_NOON });
+  assert.equal(r.daysLeft, -2);
+  assert.equal(r.isOverdue, true);
+  assert.equal(r.isUrgent, false, 'past due is not "urgent" — it is already missed');
+});
+
+test('dispatch deadline: urgent means today or tomorrow only', () => {
+  for (const [iso, expected] of [['2026-12-03T00:00:00Z', true], ['2026-12-04T00:00:00Z', true], ['2026-12-05T00:00:00Z', false]]) {
+    const r = m.resolveDispatchDeadline({ shipByDate: iso, now: AT_NOON });
+    assert.equal(r.isUrgent, expected, `${iso} urgent=${expected}`);
+  }
+});
+
+test('dispatch deadline: unstated is null — the client does not invent a deadline', () => {
+  for (const junk of [undefined, null, '', 'not a date', 1732348800000]) {
+    assert.equal(m.resolveDispatchDeadline({ shipByDate: junk }), null, `${String(junk)} is not a stated deadline`);
+  }
+});
+
+test('dispatch deadline: no surface re-derives it', () => {
+  const surfaces = [
+    'frontend/src/components/orders/OrderLedgerRow.tsx',
+    'frontend/src/components/chat/ChatTransactionStrip.tsx',
+    'frontend/src/hooks/sellerfulfilment/useSellerFulfilmentViewModel.ts',
+    'frontend/src/components/sellerfulfilment/fulfilmentViewModels.ts',
+  ];
+  for (const rel of surfaces) {
+    const src = read(rel);
+    assert.ok(src.includes('resolveDispatchDeadline'), `${rel} must resolve the deadline through the domain rule`);
+    assert.ok(
+      !/Math\.ceil\(\s*\(?new Date/.test(src),
+      `${rel} must not measure a deadline with its own clock arithmetic`,
+    );
+  }
+});
+
+test('eta window: no client re-derives the rule', () => {  const clients = [
+    'frontend/src/components/orders/orderCapabilities.ts',
+    'frontend/src/utils/orderDetailLogic.ts',
+    'frontend/src/components/sellerfulfilment/fulfilmentViewModels.ts',
+    'frontend/src/utils/checkoutFlow.ts',
+    'frontend/src/screens/PostageScreen.tsx',
+    'web/src/components/orders/capabilities/orderActionCapabilities.ts',
+    'web/src/components/orders/OrderReceipt.tsx',
+    'web/src/components/settings/PostageView.tsx',
+    'web/src/lib/data/fixtures-checkout.ts',
+  ];
+  for (const rel of clients) {
+    const src = read(rel);
+    assert.ok(src.includes('resolveEtaWindow'), `${rel} must resolve the window through the domain rule`);
+    // Wording may differ per client; deciding single-vs-range may not.
+    assert.ok(
+      !/etaMinDays\s*===\s*(?:snapshot\.)?etaMaxDays|etaMinDays\s*!==\s*etaMaxDays|minDays\s*===\s*maxDays|min !== max|minDays !== maxDays/.test(src),
+      `${rel} must not compare the day bounds itself`,
+    );
+  }
+});

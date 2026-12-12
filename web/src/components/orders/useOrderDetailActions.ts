@@ -190,22 +190,13 @@ export function useOrderDetailActions({
     note: string,
     evidenceUris: string[],
   ) => {
-    try {
-      const ticket = await createTicket({
-        topicId: category.id === 'counterfeit' ? 'verification' : 'order_issue',
-        orderRef: order.id,
-        message: `${category.label}${note ? ` — ${note}` : ''} (order ${order.id})`,
-        evidenceUris: evidenceUris.length ? evidenceUris : undefined,
-      });
-      setIssueOpen(false);
-      show('Support request opened', 'success');
-      router.push(`/support/${ticket.id}`);
-    } catch (error) {
-      show(
-        parseApiError(error, 'Could not open the support request — try again.').message,
-        'error',
-      );
-    }
+    const ticket = await createTicket({
+      topicId: category.id === 'counterfeit' ? 'verification' : 'order_issue',
+      orderRef: order.id,
+      message: `${category.label}${note ? ` — ${note}` : ''} (order ${order.id})`,
+      evidenceUris: evidenceUris.length ? evidenceUris : undefined,
+    });
+    return ticket.id;
   };
 
   const submitProtectionClaim = async (input: { reason: string; description: string }) => {

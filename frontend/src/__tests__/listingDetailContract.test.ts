@@ -4,6 +4,7 @@ import {
   buildCommerceContext,
   buildEngagementSummary,
   buildCapabilities,
+  canTransactWithSeller,
   buildListingDetail,
   detectCommerceTier,
 } from '../platform/product/listingDetailContract';
@@ -47,6 +48,15 @@ describe('listingDetailContract', () => {
 
     it('returns null for undefined seller', () => {
       expect(buildSellerTrustSummary(undefined)).toBeNull();
+    });
+
+    it('requires authoritative reach and away facts before enabling transactions', () => {
+      expect(canTransactWithSeller(null)).toBe(false);
+      expect(canTransactWithSeller({ id: 's', username: 'seller' })).toBe(false);
+      expect(canTransactWithSeller({ id: 's', username: 'seller', reachState: 'normal', holidayMode: false })).toBe(true);
+      expect(canTransactWithSeller({ id: 's', username: 'seller', reachState: 'limited', holidayMode: false })).toBe(true);
+      expect(canTransactWithSeller({ id: 's', username: 'seller', reachState: 'suspended', holidayMode: false })).toBe(false);
+      expect(canTransactWithSeller({ id: 's', username: 'seller', reachState: 'normal', holidayMode: true })).toBe(false);
     });
 
     it('maps basic seller fields', () => {
@@ -191,6 +201,29 @@ describe('listingDetailContract', () => {
       expect(caps.isAvailable).toBe(false);
       expect(caps.canBuy).toBe(false);
       expect(caps.canOffer).toBe(false);
+    });
+
+    it('names a checkout hold as a hold rather than as the pause the seller chose', () => {
+      const held = buildCapabilities(
+        makeListing({ status: 'paused', holdSource: 'checkout_reservation' }),
+        'user-1',
+      );
+      expect(held.unavailableReason).toBe('on_hold');
+      expect(held.holdSource).toBe('checkout_reservation');
+      expect(held.canBuy).toBe(false);
+
+      // A pause with no provenance is still the seller's pause; nothing is invented for it.
+      const paused = buildCapabilities(makeListing({ status: 'paused' }), 'user-1');
+      expect(paused.unavailableReason).toBe('paused');
+      expect(paused.holdSource).toBe(null);
+
+      // Provenance left on a row that is on sale is not a claim this app may make.
+      const active = buildCapabilities(
+        makeListing({ status: 'active', holdSource: 'checkout_reservation' }),
+        'user-1',
+      );
+      expect(active.unavailableReason).toBe(null);
+      expect(active.holdSource).toBe(null);
     });
 
     it('handles missing currentUserId', () => {

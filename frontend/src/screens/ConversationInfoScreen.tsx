@@ -9,6 +9,7 @@ import { ChatInfoRow, ChatInfoSection } from '../components/chat/ChatInfoSection
 import { FlagshipHeader, FlagshipScreen } from '../components/flagship';
 import { Caption } from '../components/ui/Text';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { formatMonthHeading } from '../utils/dateFormat';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useBackendData } from '../context/BackendDataContext';
 import { useToast } from '../context/ToastContext';
@@ -155,8 +156,10 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
   // matching the profile hero's honest-segment rule.
   const counterpartyRating = counterpartyTrust?.rating ?? null;
   const counterpartyReviewCount = counterpartyTrust?.reviewCount ?? 0;
+  // Same rule as the profile hero's joining date: the month authority names it,
+  // in the reader's language, and nothing renders when the date cannot be read.
   const counterpartyJoined = counterpartyTrust?.memberSince
-    ? new Date(counterpartyTrust.memberSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })
+    ? formatMonthHeading(counterpartyTrust.memberSince) || null
     : null;
   const counterpartyVerified =
     counterpartyProfile?.identityVerified === true || counterpartyTrust?.verified === true;

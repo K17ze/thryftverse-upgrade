@@ -88,6 +88,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   const [themes, setThemes] = useState<MoodboardTheme[]>([]);
   const [pickerItems, setPickerItems] = useState<MoodboardItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadedScope, setLoadedScope] = useState<{ boardId: string; userId: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
@@ -103,15 +104,31 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   // ── Current user (for filtering out our own realtime events) ──
   const currentUserId = useStore((state) => state.currentUser?.id ?? '');
 
+  // A public board can be opened by a different account without unmounting
+  // this screen. Keep permission state tied to both the fetched board and the
+  // identity used for that fetch; stale roles never authorize the next render.
+  const currentUserIdRef = useRef(currentUserId);
+  const requestedMoodboardIdRef = useRef(moodboardId);
+  const loadGenerationRef = useRef(0);
+  currentUserIdRef.current = currentUserId;
+  requestedMoodboardIdRef.current = moodboardId;
+
   // Whether the current user may perform owner-level actions — the DTO now
   // carries creatorId and the viewer's membership role from the backend.
-  const isOwner = useMemo(() => {
-    if (!moodboard) return false;
-    return (
-      moodboard.creatorId === currentUserId ||
-      moodboard.viewerRole === 'owner'
-    );
-  }, [moodboard, currentUserId]);
+  const permissionsReady = Boolean(
+    !loading && moodboard && loadedScope &&
+    loadedScope.boardId === moodboard.id &&
+    loadedScope.userId === currentUserId &&
+    (!moodboardId || moodboard.id === moodboardId),
+  );
+  const viewerRole = permissionsReady ? moodboard?.viewerRole : null;
+  const isOwner = Boolean(permissionsReady && moodboard && (
+    moodboard.creatorId === currentUserId || viewerRole === 'owner'
+  ));
+  const canEdit = Boolean(isOwner || (permissionsReady && viewerRole === 'editor'));
+  const canComment = Boolean(canEdit || (permissionsReady && viewerRole === 'commenter'));
+  const isMember = Boolean(permissionsReady && (isOwner ||
+    viewerRole === 'editor' || viewerRole === 'commenter' || viewerRole === 'viewer'));
 
   const activeTheme = useMemo(
     () => themes.find((t) => t.id === activeThemeId) ?? getThemeById(activeThemeId),
@@ -141,24 +158,34 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
     // Resolved where the copy is used, not at module scope, so it follows the
     // active language rather than the order modules happened to be imported in.
     const t = namespaceT('moodboard');
+    const requestId = ++loadGenerationRef.current;
+    const userIdAtStart = currentUserId;
+    const isCurrentRequest = () =>
+      requestId === loadGenerationRef.current &&
+      currentUserIdRef.current === userIdAtStart &&
+      requestedMoodboardIdRef.current === moodboardId;
+    setLoadedScope(null);
     setLoading(true);
     setError(null);
     try {
-      const [themeList, picker] = await Promise.all([
-        fetchMoodboardThemes(),
-        fetchPickerItems(),
-      ]);
+      const themeList = await fetchMoodboardThemes();
+      if (!isCurrentRequest()) return;
       setThemes(themeList);
-      setPickerItems(picker);
 
       if (moodboardId) {
         const mb = await fetchMoodboardDetail(moodboardId);
+        if (!isCurrentRequest()) return;
         if (!mb) {
           setError(t('hooks.notFound'));
           return;
         }
+        const mayEdit = mb.creatorId === currentUserId || mb.viewerRole === 'owner' || mb.viewerRole === 'editor';
+        const picker = mayEdit ? await fetchPickerItems() : [];
+        if (!isCurrentRequest()) return;
+        setPickerItems(picker);
         setMoodboard(mb);
         setActiveThemeId(mb.theme);
+        setLoadedScope({ boardId: mb.id, userId: currentUserId });
       } else {
         // New moodboard — create immediately so the editor has a real
         // entity. Authoring-session identity (R4): the persisted creation
@@ -174,12 +201,17 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
           // identity (sign-in/out mid-session), surface not-found honestly
           // rather than silently minting a second board.
           const existing = await fetchMoodboardDetail(createdMoodboardIdRef.current);
+          if (!isCurrentRequest()) return;
           if (!existing) {
             setError(t('hooks.notFound'));
             return;
           }
+          const picker = await fetchPickerItems();
+          if (!isCurrentRequest()) return;
+          setPickerItems(picker);
           setMoodboard(existing);
           setActiveThemeId(existing.theme);
+          setLoadedScope({ boardId: existing.id, userId: currentUserId });
           return;
         }
         const creationKey = await beginMoodboardCreation(currentUserId || undefined);
@@ -196,19 +228,25 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
           // reporting failure.
           mb = await fetchMoodboardByCreationKey(creationKey).catch(() => null);
         }
+        if (!isCurrentRequest()) return;
         if (!mb) {
           throw new Error('moodboard creation unresolved');
         }
         await markMoodboardCreationResolved(currentUserId || undefined, creationKey, mb.id);
+        if (!isCurrentRequest()) return;
+        const picker = await fetchPickerItems();
+        if (!isCurrentRequest()) return;
+        setPickerItems(picker);
         createdMoodboardIdRef.current = mb.id;
         setMoodboard(mb);
         setActiveThemeId(mb.theme);
+        setLoadedScope({ boardId: mb.id, userId: currentUserId });
         track('moodboard_created', { moodboard_id: mb.id });
       }
     } catch {
-      setError(t('hooks.loadError'));
+      if (isCurrentRequest()) setError(t('hooks.loadError'));
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [moodboardId, currentUserId]);
 
@@ -290,6 +328,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   const drainingRef = useRef(false);
   const flushOutbox = useCallback(async (): Promise<SubmitBoardOpsOutcome> => {
     const t = namespaceT('moodboard');
+    if (!canEdit || !moodboard) return 'forbidden';
     if (!isDbAvailable()) return 'failed';
     // Rows already enqueued are durable intent — whether we are offline or
     // another drain owns the queue right now, they will be retried.
@@ -374,24 +413,24 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
     } finally {
       drainingRef.current = false;
     }
-  }, [isOffline, reconcileBoard, haptic]);
+  }, [canEdit, moodboard, isOffline, reconcileBoard, haptic]);
 
   // Drain once a board load settles — pending rows from a previous session
   // flush without user action.
   useEffect(() => {
-    if (!loading) {
+    if (!loading && canEdit) {
       void flushOutbox();
     }
-  }, [loading, flushOutbox]);
+  }, [loading, canEdit, flushOutbox]);
 
   // Drain again when connectivity is restored after being offline.
   const wasOfflineRef = useRef(isOffline);
   useEffect(() => {
-    if (wasOfflineRef.current && !isOffline) {
+    if (wasOfflineRef.current && !isOffline && canEdit) {
       void flushOutbox();
     }
     wasOfflineRef.current = isOffline;
-  }, [isOffline, flushOutbox]);
+  }, [isOffline, canEdit, flushOutbox]);
 
   // ── Handle an operation response from the server ──
   // Centralised handling for all operation outcomes. Updates the board
@@ -446,6 +485,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
   const submitBoardOps = useCallback(
     async (ops: MoodboardQueuedOp[], baseRev?: number): Promise<SubmitBoardOpsOutcome> => {
       if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
       if (ops.length === 0) {
         setSyncStatus('idle');
         return 'applied';
@@ -500,7 +540,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
       }
       return 'applied';
     },
-    [moodboard, haptic, flushOutbox, handleOperationResponse],
+    [moodboard, canEdit, haptic, flushOutbox, handleOperationResponse],
   );
 
   return {
@@ -509,6 +549,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
     themes,
     pickerItems,
     loading,
+    permissionsReady,
     error,
     saving,
     setSaving,
@@ -522,6 +563,9 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
     activeTheme,
     collaboratorsOnline,
     isOwner,
+    canEdit,
+    canComment,
+    isMember,
     boardRevisionRef,
     loadAll,
     reconcileBoard,

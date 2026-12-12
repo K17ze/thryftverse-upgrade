@@ -165,6 +165,13 @@ vi.mock('react-native', async () => {
     useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
     Appearance: { getColorScheme: () => 'light', addChangeListener: () => ({ remove: () => {} }) },
     I18nManager: { isRTL: false },
+    // The feed now reads the OS reduce-motion preference (the segment-switch
+    // content transition collapses through useMotionConfig), so the local
+    // surface must carry AccessibilityInfo like the global one does.
+    AccessibilityInfo: {
+      isReduceMotionEnabled: async () => false,
+      addEventListener: () => ({ remove: () => {} }),
+    },
   };
 });
 
@@ -704,6 +711,26 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
     act(() => renderer.unmount());
   });
 
+  it('routes an empty filtered window’s failed continuation only to page retry', async () => {
+    const onEndReached = vi.fn();
+    const onRetryPage = vi.fn();
+    const onRetryListings = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoveryFeedView {...feedViewProps({
+        units: [], activeCategory: 'Shoes', showFilteredEmpty: true, hasMore: true, pageError: true,
+        listingsError: 'page request failed', onEndReached, onRetryPage, onRetryListings,
+      })} />);
+    });
+    const retry = findByA11yLabel(renderer.root, 'Retry');
+    expect(retry).toHaveLength(1);
+    act(() => retry[0].props.onPress());
+    expect(onRetryPage).toHaveBeenCalledOnce();
+    expect(onEndReached).not.toHaveBeenCalled();
+    expect(onRetryListings).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+  });
+
   it('removes unrelated editorial and collection modules while a category is selected', async () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => {
@@ -717,12 +744,12 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
   });
 
   it('renders an inline retry at a failed module’s position', async () => {
-    const onRefresh = vi.fn();
+    const onModuleRetry = vi.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => {
       renderer = TestRenderer.create(
         <DiscoveryFeedView
-          {...feedViewProps({ staleModules: ['collections'], collections: [], onRefresh })}
+          {...feedViewProps({ staleModules: ['collections'], collections: [], onModuleRetry })}
         />,
       );
     });
@@ -730,7 +757,8 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
     const retry = findByA11yLabel(renderer.root, "Collections couldn't load. Tap to retry.");
     expect(retry).toHaveLength(1);
     act(() => { retry[0].props.onPress(); });
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(onModuleRetry).toHaveBeenCalledTimes(1);
+    expect(onModuleRetry).toHaveBeenCalledWith('collections');
 
     act(() => renderer.unmount());
   });
@@ -740,7 +768,7 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
     await act(async () => {
       renderer = TestRenderer.create(
         <DiscoveryFeedView
-          {...feedViewProps({ staleModules: ['collections'], collections: [collection] })}
+          {...feedViewProps({ staleModules: ['collections'], collections: [collection], onModuleRetry: vi.fn() })}
         />,
       );
     });
@@ -756,6 +784,8 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
   });
 
   it('attributes feed-woven module failures and the listings sync error', async () => {
+    const onModuleRetry = vi.fn();
+    const onRetryListings = vi.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => {
       renderer = TestRenderer.create(
@@ -763,6 +793,8 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
           {...feedViewProps({
             staleModules: ['looks', 'posters', 'moodboards', 'editorials'],
             listingsError: 'Listings sync failed',
+            onModuleRetry,
+            onRetryListings,
           })}
         />,
       );
@@ -781,6 +813,10 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
       "Latest items couldn't load. Tap to retry.",
     ]));
     expect(labels).toHaveLength(5);
+    const listingsRetry = findByA11yLabel(renderer.root, "Latest items couldn't load. Tap to retry.");
+    act(() => listingsRetry[0].props.onPress());
+    expect(onRetryListings).toHaveBeenCalledOnce();
+    expect(onModuleRetry).not.toHaveBeenCalled();
 
     act(() => renderer.unmount());
   });
@@ -797,6 +833,22 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
     expect(
       findByA11yLabel(renderer.root, "Collections couldn't load. Tap to retry."),
     ).toHaveLength(0);
+    act(() => renderer.unmount());
+  });
+
+  it('shows retry-in-progress as a disabled busy action for that module', async () => {
+    const onModuleRetry = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(<DiscoveryFeedView {...feedViewProps({
+        staleModules: ['collections'], loadingModules: ['collections'], collections: [], onModuleRetry,
+      })} />);
+    });
+    const retry = findByA11yLabel(renderer.root, "Collections couldn't load. Tap to retry.");
+    expect(retry).toHaveLength(1);
+    expect(retry[0].props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(retry[0].props.disabled).toBe(true);
+    expect(onModuleRetry).not.toHaveBeenCalled();
     act(() => renderer.unmount());
   });
 });

@@ -9,6 +9,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { isSelectableShippingQuote, sellerCoveredPostageLabel, toEtaLabelFromRange } from '../../utils/checkoutFlow';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatTime } from '../../utils/dateFormat';
 import type { ShippingQuoteItem } from '../../services/commerceApi';
 
 interface Props {
@@ -52,6 +53,16 @@ export function CheckoutDeliverySelector({
   const locked = busy || applying;
   const canConfirm = !locked && !!selected;
 
+  // eBay delivery-disclosure pattern: the quote's server-issued validity
+  // window is stated beside the commit action, so the buyer knows the price
+  // they are confirming is held only until then (quotes are minted with a
+  // short TTL; the screen re-fetches at expiry). Fail-closed: a quote with
+  // no expiresAt, or a seller-covered tender with no buyer price to hold,
+  // renders nothing rather than a validity claim it cannot evidence.
+  const priceHeldLabel = selected && selected.expiresAt && selected.shippingPayer !== 'seller'
+    ? t('deliverySelector.priceHeldUntil', { time: formatTime(selected.expiresAt) })
+    : null;
+
   const header = (
     <View style={styles.heading}>
       <View style={styles.headingText}>
@@ -77,6 +88,11 @@ export function CheckoutDeliverySelector({
 
   const footer = available.length > 0 ? (
     <View style={styles.footer}>
+      {priceHeldLabel ? (
+        <Text style={styles.priceHeld} accessibilityLiveRegion="polite" maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+          {priceHeldLabel}
+        </Text>
+      ) : null}
       <AppButton
         title={t('deliverySelector.apply')}
         disabled={!canConfirm}
@@ -212,5 +228,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle,
     paddingHorizontal: Space.lg, paddingVertical: Space.sm,
+  },
+  // One quiet meta line above the commit action — the quote's real validity
+  // window, tabular so the clock reads as a fact, not decoration.
+  priceHeld: {
+    fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily, fontVariant: ['tabular-nums'],
+    color: colors.textSecondary, paddingBottom: Space.xs,
   },
 });

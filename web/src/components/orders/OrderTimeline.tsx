@@ -14,7 +14,15 @@ import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import type { OrderDetailInfo } from '@/lib/data/fixtures-commerce';
 import { formatDate } from '@/lib/utils/format';
-import { isCarrierFailureStatus, isCancelledStatus, normaliseOrderStatus } from './orderCapabilities';
+import {
+  isCarrierFailureStatus,
+  isCancelledStatus,
+  normaliseOrderStatus,
+  CARRIER_FAILURE_STATUSES,
+  COMPLETED_STATUSES,
+  IN_TRANSIT_STATUSES,
+  PRE_DISPATCH_ALIASES,
+} from './orderCapabilities';
 
 const STEPS = ['ordered', 'paid', 'shipped', 'delivered'] as const;
 type StepKey = (typeof STEPS)[number];
@@ -33,17 +41,25 @@ const PENDING_CAPTION: Record<StepKey, string> = {
   delivered: 'After dispatch',
 };
 
-/** Statuses where each milestone is genuinely reached. */
+/**
+ * Statuses where each milestone is genuinely reached. The membership comes from
+ * the shared order vocabulary rather than a list of spellings kept here: this
+ * file used to write 'shipped'/'in transit'/'out for delivery' out twice, which
+ * is exactly where a vocabulary change would land on one side only.
+ */
 const PAID_REACHED = new Set([
-  'paid', 'processing', 'preparing',
-  'shipped', 'in transit', 'out for delivery',
-  'delivered', 'completed', 'delivery failed', 'returned',
+  'paid',
+  ...PRE_DISPATCH_ALIASES,
+  ...IN_TRANSIT_STATUSES,
+  ...COMPLETED_STATUSES,
+  ...CARRIER_FAILURE_STATUSES,
 ]);
 const SHIPPED_REACHED = new Set([
-  'shipped', 'in transit', 'out for delivery',
-  'delivered', 'completed', 'delivery failed', 'returned',
+  ...IN_TRANSIT_STATUSES,
+  ...COMPLETED_STATUSES,
+  ...CARRIER_FAILURE_STATUSES,
 ]);
-const DELIVERED_REACHED = new Set(['delivered', 'completed']);
+const DELIVERED_REACHED = new Set([...COMPLETED_STATUSES]);
 
 export function OrderTimeline({ order, detail }: { order: CommerceOrder; detail: OrderDetailInfo }) {
   if (isCancelledStatus(order.status)) {

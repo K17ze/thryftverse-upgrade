@@ -5,6 +5,25 @@ import type { SellerAnalytics, DailyBreakdownPoint, TopPerformerListing, NeedsAt
 import type { ChartPoint, ChartSeries } from '../../charts';
 import type { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import type { MetricDimension, Period } from './useSellerAnalytics';
+import { namespaceT } from '../../../i18n/i18n';
+import { readerLocale } from '../../../utils/readerLocale';
+import { useTaxonomy } from '../../../context/TaxonomyContext';
+import { buildCategoryIndex, categoryDisplayName } from '../../../utils/categoryTree';
+
+/**
+ * Every sentence this hook produces comes from the `analytics` catalogue, and every date is written in
+ * the locale the reader is reading in. Both were previously hardcoded here: `en-GB` for the axis labels
+ * and period ranges (while the screen that consumes them formatted its own dates from `readerLocale()`),
+ * and `£` for the chart peak and average (while the same screen formatted its money through
+ * `formatFromFiat`). A seller in another language or another currency was reading two different
+ * conventions inside one screen.
+ */
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
+
+/** A calendar day as the reader would read it — the same convention the screen's own header uses. */
+function formatDay(date: Date): string {
+  return date.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
 
 interface Input {
  listings: ListingApiItem[]; selectedListingId: string | null; analytics: SellerAnalytics | null; period: Period; activeDimension: MetricDimension;
@@ -12,6 +31,9 @@ interface Input {
  formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
 }
 export function useAnalyticsInsights({ listings, selectedListingId, analytics, period, activeDimension, dailyBreakdown, topPerformersData, needsAttentionData, colors, formatFromFiat }: Input) {
+  // The taxonomy the seller filed their items in. It is app-wide context, not a second fetch.
+  const { categories: taxonomyCategories } = useTaxonomy();
+
   // ── Selected listing meta ──
   const currentListingItem = useMemo(() => {
     if (!selectedListingId) return null;
@@ -20,11 +42,11 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
 
   // ── Metric Calculations ──
   const heroLabel = useMemo(() => {
-    if (!analytics) return 'Revenue';
+    if (!analytics) return tt('hero.revenue');
     if (analytics.netSalesGbpMinor != null && analytics.completeness === 'complete') {
-      return 'Net sales';
+      return tt('hero.netSales');
     }
-    return 'Revenue';
+    return tt('hero.revenue');
   }, [analytics]);
 
   const heroValue = useMemo<number | null>(() => {
@@ -134,32 +156,32 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
 
   const periodLabel = useMemo(() => {
     if (typeof period === 'string') {
-      return period === '7d' ? '7 days' : period === '30d' ? '30 days' : '90 days';
+      return tt('period.days', { days: periodDays });
     }
     const start = new Date(period.startDate + 'T00:00:00.000Z');
     const end = new Date(period.endDate + 'T00:00:00.000Z');
-    const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    return `${fmt(start)} – ${fmt(end)}`;
-  }, [period]);
+    return tt('range.between', { start: formatDay(start), end: formatDay(end) });
+  }, [period, periodDays]);
 
   // Comparison basis label — eBay's "vs. prior N days" grammar. Presets name
   // the window; custom ranges shift back by their own length, matching the
   // API contract that `comparison` is the previous equal-length period.
   const comparisonLabel = useMemo(() => {
     if (typeof period === 'string') {
-      return `vs. prior ${periodLabel}`;
+      return tt('comparison.priorPeriod', { period: periodLabel });
     }
-    const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const priorEnd = new Date(period.startDate + 'T00:00:00.000Z');
     priorEnd.setUTCDate(priorEnd.getUTCDate() - 1);
     const priorStart = new Date(priorEnd);
     priorStart.setUTCDate(priorStart.getUTCDate() - (periodDays - 1));
-    return `vs. ${fmt(priorStart)} – ${fmt(priorEnd)}`;
+    return tt('comparison.priorRange', {
+      range: tt('range.between', { start: formatDay(priorStart), end: formatDay(priorEnd) }),
+    });
   }, [period, periodLabel, periodDays]);
 
   const formatDayLabel = (date: string): string => {
     const d = new Date(`${date}T00:00:00`);
-    return isNaN(d.getTime()) ? date : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    return isNaN(d.getTime()) ? date : formatDay(d);
   };
 
   // ── Multi-Dimension Chart Data ──
@@ -186,14 +208,21 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
         x: formatDayLabel(d.date),
         y: Math.max(0, Math.round(d.value / 100)),
       }));
-      valueFormat = (v) => `£${Math.round(v)}`;
+      valueFormat = (v) => formatFromFiat(Math.round(v), 'GBP', { displayMode: 'fiat' });
 
       const maxPoint = currentPoints.reduce((max, p) => (p.y > max.y ? p : max), { x: '', y: 0 });
       if (maxPoint.y > 0) {
-        peakText = `Peak: £${maxPoint.y} (${maxPoint.x})`;
+        // The unit comes from the chart's own title, so this annotation carries no count noun — the
+        // peak of a money series is a money amount, formatted as this reader reads money.
+        peakText = tt('chart.peak', {
+          value: formatFromFiat(maxPoint.y, 'GBP', { displayMode: 'fiat' }),
+          date: maxPoint.x,
+        });
       }
       if (heroValue != null && heroValue > 0) {
-        avgText = `Avg: £${Math.round(heroValue / periodDays)}/day`;
+        avgText = tt('chart.avgPerDay', {
+          value: formatFromFiat(Math.round(heroValue / periodDays), 'GBP', { displayMode: 'fiat' }),
+        });
       }
     } else if (activeDimension === 'orders') {
       if (!hasDaily) {
@@ -206,10 +235,10 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
       valueFormat = (v) => `${Math.round(v)}`;
       const maxPoint = currentPoints.reduce((max, p) => (p.y > max.y ? p : max), { x: '', y: 0 });
       if (maxPoint.y > 0) {
-        peakText = `Peak: ${Math.round(maxPoint.y)} ${maxPoint.y === 1 ? 'order' : 'orders'} (${maxPoint.x})`;
+        peakText = tt('chart.peak', { value: Math.round(maxPoint.y), date: maxPoint.x });
       }
       if (itemsSold != null && itemsSold > 0) {
-        avgText = `Avg: ${(itemsSold / periodDays).toFixed(1)}/day`;
+        avgText = tt('chart.avgPerDay', { value: (itemsSold / periodDays).toFixed(1) });
       }
     } else if (activeDimension === 'views') {
       if (!hasDaily) {
@@ -222,10 +251,10 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
       valueFormat = (v) => `${Math.round(v)}`;
       const maxPoint = currentPoints.reduce((max, p) => (p.y > max.y ? p : max), { x: '', y: 0 });
       if (maxPoint.y > 0) {
-        peakText = `Peak: ${Math.round(maxPoint.y)} views (${maxPoint.x})`;
+        peakText = tt('chart.peak', { value: Math.round(maxPoint.y), date: maxPoint.x });
       }
       if (totalViews != null && totalViews > 0) {
-        avgText = `Avg: ${Math.round(totalViews / periodDays)} views/day`;
+        avgText = tt('chart.avgPerDay', { value: Math.round(totalViews / periodDays) });
       }
     } else if (activeDimension === 'conversion') {
       if (!hasDaily) {
@@ -244,20 +273,20 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
       });
       valueFormat = (v) => `${v.toFixed(1)}%`;
       if (conversionRate != null) {
-        peakText = `Store Avg: ${conversionRate.toFixed(1)}%`;
-        avgText = `${itemsSold ?? 0} orders / ${totalViews ?? 0} views`;
+        peakText = tt('chart.storeAverage', { value: `${conversionRate.toFixed(1)}%` });
+        avgText = tt('basis.conversion', { sold: itemsSold ?? 0, views: totalViews ?? 0 });
       }
     }
 
     return { currentPoints, prevPoints, peakText, avgText, valueFormat };
-  }, [analytics, dailyBreakdown, activeDimension, periodDays, heroValue, itemsSold, totalViews, conversionRate]);
+  }, [analytics, dailyBreakdown, activeDimension, periodDays, heroValue, itemsSold, totalViews, conversionRate, formatFromFiat]);
 
   const chartSeries = useMemo<ChartSeries[]>(() => {
     if (dimensionChartData.currentPoints.length === 0) return [];
     return [
-      { label: `This ${periodLabel}`, color: colors.brand, data: dimensionChartData.currentPoints },
+      { label: tt('legend.thisPeriod', { period: periodLabel }), color: colors.brand, data: dimensionChartData.currentPoints },
       ...(dimensionChartData.prevPoints.length > 0
-        ? [{ label: `Previous ${periodLabel}`, color: colors.textMuted, data: dimensionChartData.prevPoints }]
+        ? [{ label: tt('legend.previousPeriod', { period: periodLabel }), color: colors.textMuted, data: dimensionChartData.prevPoints }]
         : []),
     ];
   }, [dimensionChartData, periodLabel, colors]);
@@ -271,39 +300,55 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
   }, [analytics]);
 
   // ── Category & Portfolio Mix ──
+  const categoryIndex = useMemo(() => buildCategoryIndex(taxonomyCategories), [taxonomyCategories]);
   const categoryMix = useMemo(() => {
     if (listings.length === 0) return [];
+    // Grouping stays on the value the listing actually stores. Two filings that happen to display
+    // the same word are still two filings, and merging their totals would make the mix disagree
+    // with the seller's own listings.
     const map = new Map<string, { count: number; totalGbp: number }>();
     let totalStoreValue = 0;
     for (const item of listings) {
-      const cat = item.category || 'Uncategorized';
+      const token = item.category?.trim() ?? '';
       const price = item.priceGbp || 0;
       totalStoreValue += price;
-      const existing = map.get(cat) || { count: 0, totalGbp: 0 };
-      map.set(cat, { count: existing.count + 1, totalGbp: existing.totalGbp + price });
+      const existing = map.get(token) || { count: 0, totalGbp: 0 };
+      map.set(token, { count: existing.count + 1, totalGbp: existing.totalGbp + price });
     }
+    // A listing's category is a taxonomy row the seller chose. Reading `women-shoes` back to them
+    // is reading a seller their own database, so the mix is labelled with the name they filed the
+    // item under — qualified by its parent where that name is shared, so two slices of one
+    // seller's store never print the same word. A token the taxonomy does not carry is shown
+    // exactly as it was stored, and a listing with no category is labelled rather than left blank.
+    const grouped = Array.from(map.entries()).map(([token, stats]) => ({
+      token,
+      label: categoryDisplayName(categoryIndex, token) ?? tt('portfolio.uncategorized'),
+      count: stats.count,
+      totalGbp: stats.totalGbp,
+    }));
     const colorPalette = [colors.brand, colors.textSecondary, colors.textMuted, colors.successText];
-    return Array.from(map.entries())
-      .map(([category, stats], i) => ({
-        category,
+    return grouped
+      .map(({ token, label, ...stats }, i) => ({
+        category: token,
+        label,
         count: stats.count,
         totalGbp: stats.totalGbp,
         pct: totalStoreValue > 0 ? Math.round((stats.totalGbp / totalStoreValue) * 100) : 0,
         color: colorPalette[i % colorPalette.length],
       }))
       .sort((a, b) => b.totalGbp - a.totalGbp);
-  }, [listings, colors]);
+  }, [listings, colors, categoryIndex]);
 
   // ── Conversion Funnel Pipeline ──
   const funnelPipeline = useMemo(() => {
     if (!analytics?.funnel) return null;
     const f = analytics.funnel;
     const stages: { id: string; label: string; value: number | null }[] = [
-      { id: 'impressions', label: 'Discovery Impressions', value: f.impressions },
-      { id: 'views', label: 'Qualified Detail Views', value: f.views },
-      { id: 'saves', label: 'Vault Saves', value: f.saves },
-      { id: 'offers', label: 'Direct Offers & Inquiries', value: f.offers },
-      { id: 'purchases', label: 'Settled Sales', value: f.purchases },
+      { id: 'impressions', label: tt('funnel.impressions'), value: f.impressions },
+      { id: 'views', label: tt('funnel.views'), value: f.views },
+      { id: 'saves', label: tt('funnel.saves'), value: f.saves },
+      { id: 'offers', label: tt('funnel.offers'), value: f.offers },
+      { id: 'purchases', label: tt('funnel.purchases'), value: f.purchases },
     ];
     return { stages };
   }, [analytics]);
@@ -365,16 +410,16 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
         if (dropPct > maxDrop && dropPct > 30) {
           maxDrop = dropPct;
           const recs: Record<string, string> = {
-            views: 'Optimize cover photos and titles to lift discovery click-through',
-            saves: 'Benchmark asking price against market median to drive vault saves',
-            offers: 'Promote to likers or set an offer floor to encourage inquiries',
-            purchases: 'Accelerate dispatch SLAs to convert offers into settled sales',
+            views: tt('lever.views'),
+            saves: tt('lever.saves'),
+            offers: tt('lever.offers'),
+            purchases: tt('lever.purchases'),
           };
           result = {
             stageFrom: funnelPipeline.stages[i - 1].label,
             stageTo: funnelPipeline.stages[i].label,
             dropOffPct: dropPct,
-            recommendation: recs[funnelPipeline.stages[i].id] ?? 'Optimize listing details and pricing',
+            recommendation: recs[funnelPipeline.stages[i].id] ?? tt('lever.general'),
           };
         }
       }

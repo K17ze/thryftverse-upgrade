@@ -267,6 +267,11 @@ export interface CoOwnSyndicateExecutionsResponse {
 }
 
 export const COOWN_ORDER_PRICE_SCALE: 4;
+export interface CoOwnCancelResponse {
+  ok: true;
+  order: { id: number; status: 'cancelled'; filledUnits: number; remainingUnits: 0 };
+}
+export function parseCoOwnCancelResponse(value: unknown, orderId: number): CoOwnCancelResponse;
 export const COOWN_DEFAULT_TIME_IN_FORCE: 'GTC90';
 export function parseCoOwnIssuanceResponse(value: unknown): { ok: true; asset: CoOwnIssuanceAssetContract };
 export function parseCoOwnPolicyResponse(value: unknown): CoOwnPolicyContract;

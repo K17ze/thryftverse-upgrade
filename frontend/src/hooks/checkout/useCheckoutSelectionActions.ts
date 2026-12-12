@@ -33,8 +33,13 @@ type SavePaymentMethodInput = {
 
 export interface UseCheckoutSelectionActionsOptions {
   userId: string | undefined;
+  /** Changes when the mounted checkout screen is reused for another target. */
+  checkoutContextKey?: string;
   /** Presence of a saved address decides the AddressForm mode. */
   savedAddress: SavedAddressInput | null;
+  /** Called only when address navigation will proceed, after any stale-order
+   * cancellation succeeds. */
+  onAddressEditStart?: () => void;
   savedPaymentMethodId: number | undefined;
   canChangePostage: boolean;
   allowCardPayments: boolean;
@@ -69,7 +74,9 @@ export interface UseCheckoutSelectionActionsOptions {
  */
 export function useCheckoutSelectionActions({
   userId,
+  checkoutContextKey,
   savedAddress,
+  onAddressEditStart,
   savedPaymentMethodId,
   canChangePostage,
   allowCardPayments,
@@ -93,9 +100,28 @@ export function useCheckoutSelectionActions({
   const { showError, showInfo } = useNotifications();
   const [isSelectingPayment, setIsSelectingPayment] = useState(false);
   const [isSelectingDelivery, setIsSelectingDelivery] = useState(false);
+  const paymentPendingRef = useRef(false);
+  const pendingPaymentSelectionRef = useRef<{
+    method: CommercePaymentMethod;
+    context: string | undefined;
+  } | null>(null);
   const deliveryPendingRef = useRef(false);
   const latestQuotesRef = useRef(shippingQuotes);
   const mountedRef = useRef(true);
+  const checkoutContextRef = useRef(checkoutContextKey);
+  checkoutContextRef.current = checkoutContextKey;
+  const currentActionsRef = useRef({
+    savedPaymentMethodId,
+    cancelStaleOrder,
+    savePaymentMethod,
+    setPaymentSelectorVisible,
+  });
+  currentActionsRef.current = {
+    savedPaymentMethodId,
+    cancelStaleOrder,
+    savePaymentMethod,
+    setPaymentSelectorVisible,
+  };
   useEffect(() => { latestQuotesRef.current = shippingQuotes; }, [shippingQuotes]);
   useEffect(() => {
     mountedRef.current = true;
@@ -104,51 +130,104 @@ export function useCheckoutSelectionActions({
 
   // --- Address selection change ---
   const handleAddressPress = useCallback(async () => {
+    const selectionContext = checkoutContextKey;
     haptics.tap();
     setHasAttemptedPay(false);
 
     if (createdOrderIdRef.current) {
       const cancelled = await cancelStaleOrder();
-      if (!cancelled) {
+      if (!cancelled || !mountedRef.current || checkoutContextRef.current !== selectionContext) {
         return;
       }
     }
+    if (!mountedRef.current || checkoutContextRef.current !== selectionContext) return;
 
+    onAddressEditStart?.();
     navigation.navigate('AddressForm', {
       mode: savedAddress ? 'edit' : 'add',
       source: 'checkout',
     });
-  }, [cancelStaleOrder, navigation, savedAddress, setHasAttemptedPay]);
+  }, [checkoutContextKey, createdOrderIdRef, cancelStaleOrder, navigation, savedAddress, setHasAttemptedPay, onAddressEditStart]);
 
   // --- Payment selection change ---
   const handleSelectPaymentMethod = useCallback(async (
     method: CommercePaymentMethod
   ) => {
+    const selectionContext = checkoutContextKey;
+    // A payment-method sheet can deliver another tap before React commits
+    // the disabled state. Serialize the cancellations and keep the latest
+    // choice, including when React reuses this screen for another checkout.
+    if (paymentPendingRef.current) {
+      pendingPaymentSelectionRef.current = { method, context: selectionContext };
+      return;
+    }
+
     if (method.id === savedPaymentMethodId) {
       setPaymentSelectorVisible(false);
       return;
     }
 
-    if (createdOrderIdRef.current) {
-      setIsSelectingPayment(true);
-      const cancelled = await cancelStaleOrder();
-      setIsSelectingPayment(false);
+    paymentPendingRef.current = true;
+    pendingPaymentSelectionRef.current = { method, context: selectionContext };
+    if (createdOrderIdRef.current) setIsSelectingPayment(true);
+    try {
+      let selection: { method: CommercePaymentMethod; context: string | undefined } | null =
+        pendingPaymentSelectionRef.current;
+      while (selection && mountedRef.current) {
+        pendingPaymentSelectionRef.current = null;
+        if (checkoutContextRef.current !== selection.context) {
+          selection = pendingPaymentSelectionRef.current;
+          continue;
+        }
 
-      if (!cancelled) {
-        return;
+        if (createdOrderIdRef.current) {
+          let cancelled = false;
+          try {
+            cancelled = await currentActionsRef.current.cancelStaleOrder();
+          } catch {
+            // An old checkout's cancellation can fail while a newer checkout
+            // is queued. Keep the old choice blocked, then process the newer
+            // context independently below.
+          }
+          if (!cancelled || !mountedRef.current) {
+            selection = pendingPaymentSelectionRef.current;
+            continue;
+          }
+        }
+
+        if (checkoutContextRef.current !== selection.context) {
+          selection = pendingPaymentSelectionRef.current;
+          continue;
+        }
+
+        const newerSelection = pendingPaymentSelectionRef.current;
+        if (newerSelection) {
+          selection = newerSelection;
+          continue;
+        }
+
+        const selected = selection.method;
+        const actions = currentActionsRef.current;
+        if (selected.id === actions.savedPaymentMethodId) {
+          actions.setPaymentSelectorVisible(false);
+        } else {
+          actions.savePaymentMethod({
+            id: selected.id,
+            type: selected.type,
+            label: selected.label,
+            details: selected.details ?? undefined,
+            isDefault: selected.isDefault,
+          });
+          actions.setPaymentSelectorVisible(false);
+        }
+        selection = null;
       }
+    } finally {
+      paymentPendingRef.current = false;
+      pendingPaymentSelectionRef.current = null;
+      if (mountedRef.current) setIsSelectingPayment(false);
     }
-
-    savePaymentMethod({
-      id: method.id,
-      type: method.type,
-      label: method.label,
-      details: method.details ?? undefined,
-      isDefault: method.isDefault,
-    });
-
-    setPaymentSelectorVisible(false);
-  }, [savedPaymentMethodId, cancelStaleOrder, savePaymentMethod, setPaymentSelectorVisible]);
+  }, [checkoutContextKey, savedPaymentMethodId, createdOrderIdRef, setPaymentSelectorVisible]);
 
   // --- Add-card success handler ---
   const handleAddCardSuccess = useCallback(async () => {
@@ -185,7 +264,7 @@ export function useCheckoutSelectionActions({
     } catch {
       setPaymentError(namespaceT('commerce')('checkout.paymentRefreshAfterAddError'));
     }
-  }, [userId, savedPaymentMethodId, cancelStaleOrder, savePaymentMethod, setBackendPaymentMethods, setPaymentError, showInfo]);
+  }, [userId, savedPaymentMethodId, createdOrderIdRef, cancelStaleOrder, savePaymentMethod, setBackendPaymentMethods, setPaymentError, showInfo]);
 
   // --- Payment method change press ---
   const handlePaymentPress = useCallback(() => {
@@ -228,6 +307,8 @@ export function useCheckoutSelectionActions({
   // it up at pay time (the signature changes and any stale order is
   // re-created by the payment flow).
   const handleSelectDeliveryOption = useCallback(async (quote: ShippingQuoteItem) => {
+    const selectionContext = checkoutContextKey;
+    const isSameCheckout = () => checkoutContextRef.current === selectionContext;
     if (interactionLocked || deliveryPendingRef.current || !quote.quoteId?.trim()) return;
     const available = latestQuotesRef.current.find(candidate =>
       candidate.quoteId === quote.quoteId && isSelectableShippingQuote(candidate));
@@ -250,8 +331,9 @@ export function useCheckoutSelectionActions({
     try {
       if (createdOrderIdRef.current) {
         const cancelled = await cancelStaleOrder();
-        if (!cancelled || !mountedRef.current) return;
+        if (!cancelled || !mountedRef.current || !isSameCheckout()) return;
       }
+      if (!mountedRef.current || !isSameCheckout()) return;
       const currentQuote = latestQuotesRef.current.find(candidate =>
         candidate.quoteId === quote.quoteId && isSelectableShippingQuote(candidate));
       if (!currentQuote) {
@@ -264,7 +346,7 @@ export function useCheckoutSelectionActions({
       setPostageOption(toPostageOptionFromQuote(currentQuote));
       setDeliverySelectorVisible(false);
     } catch {
-      if (mountedRef.current) {
+      if (mountedRef.current && isSameCheckout()) {
         showError(
           namespaceT('commerce')('checkout.error.deliveryChangeFailedTitle'),
           namespaceT('commerce')('checkout.error.deliveryChangeFailedBody')
@@ -274,7 +356,7 @@ export function useCheckoutSelectionActions({
       deliveryPendingRef.current = false;
       if (mountedRef.current) setIsSelectingDelivery(false);
     }
-  }, [interactionLocked, selectedQuoteId, createdOrderIdRef, cancelStaleOrder, setHasAttemptedPay, setPostageOption, setDeliverySelectorVisible, showError, showInfo]);
+  }, [checkoutContextKey, interactionLocked, selectedQuoteId, createdOrderIdRef, cancelStaleOrder, setHasAttemptedPay, setPostageOption, setDeliverySelectorVisible, showError, showInfo]);
 
   return {
     isSelectingPayment,

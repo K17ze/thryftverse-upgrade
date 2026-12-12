@@ -6,6 +6,9 @@ import { CachedImage } from '../../CachedImage';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
+import { namespaceT } from '../../../i18n/i18n';
+
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
 
 export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
  const { styles, colors, topPerformers, handleListingSelect, formatFromFiat, needsAttention, navigation } = model;
@@ -13,9 +16,9 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
             {/* ── Top Performing Pieces ── */}
             <View style={{ marginTop: Space.xl }}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Top performing pieces</Text>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{tt('listings.topPerformers')}</Text>
                 <Text style={[styles.sectionSubtitleMuted, { color: colors.textMuted }]}>
-                  Last {model.periodLabel}
+                  {tt('range.lastPeriod', { period: model.periodLabel })}
                 </Text>
               </View>
 
@@ -31,8 +34,8 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
                       ]}
                       onPress={() => handleListingSelect(item.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={`View analytics for ${item.title}`}
-                      accessibilityHint="Opens detailed analytics for this piece"
+                      accessibilityLabel={tt('a11y.viewListingAnalytics', { title: item.title })}
+                      accessibilityHint={tt('a11y.openListingAnalyticsHint')}
                     >
                       <View style={styles.topListingRankBadge}>
                         <Text style={[styles.topListingRankText, { color: colors.textMuted }]}>
@@ -53,7 +56,9 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
                           {item.title}
                         </Text>
                         <Text style={[styles.topListingRowMeta, { color: colors.textMuted }]}>
-                          {item.views} views{item.likes > 0 ? ` · ${item.likes} saves` : ''}
+                          {item.likes > 0
+                            ? tt('listings.rowMeta', { views: item.views, saves: item.likes })
+                            : tt('listings.rowMetaViewsOnly', { views: item.views })}
                         </Text>
                       </View>
 
@@ -69,8 +74,8 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
               ) : (
                 <EmptyState
                   icon="analytics"
-                  title="No views recorded yet"
-                  subtitle="Pieces with customer traffic and wishlist saves will rank here."
+                  title={tt('listings.emptyTitle')}
+                  subtitle={tt('listings.emptyBody')}
                 />
               )}
             </View>
@@ -79,9 +84,9 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
             {needsAttention.length > 0 ? (
               <View style={{ marginTop: Space.xl }}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Velocity opportunities</Text>
+                  <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{tt('listings.velocity')}</Text>
                   <Text style={[styles.sectionSubtitleMuted, { color: colors.textMuted }]}>
-                    {needsAttention.reduce((sum, i) => sum + i.offers, 0)} offers
+                    {tt('listings.attentionSubtitle', { count: needsAttention.reduce((sum, i) => sum + i.offers, 0) })}
                   </Text>
                 </View>
 
@@ -95,7 +100,7 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
                         style={styles.attentionContentPressable}
                         onPress={() => handleListingSelect(item.id)}
                         accessibilityRole="button"
-                        accessibilityLabel={`View analytics for ${item.title}`}
+                        accessibilityLabel={tt('a11y.viewListingAnalytics', { title: item.title })}
                       >
                         <View style={[styles.attentionImageWrap, { backgroundColor: colors.surfaceAlt }]}>
                           {item.imageUrl ? (
@@ -110,7 +115,7 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
                             {item.title}
                           </Text>
                           <Text style={[styles.attentionIssue, { color: colors.warningText }]}>
-                            {item.views} views · {item.likes} saves
+                            {tt('listings.rowMeta', { views: item.views, saves: item.likes })}
                           </Text>
                         </View>
                       </Pressable>
@@ -123,9 +128,9 @@ export function AnalyticsListings({ model }: { model: SellerAnalyticsModel }) {
                         ]}
                         onPress={() => navigation.navigate('EditListing', { itemId: item.id, focus: 'price' })}
                         accessibilityRole="button"
-                        accessibilityLabel={`Adjust price for ${item.title}`}
+                        accessibilityLabel={tt('a11y.adjustPrice', { title: item.title })}
                       >
-                        <Text style={[styles.adjustPriceButtonText, { color: colors.brand }]}>Adjust</Text>
+                        <Text style={[styles.adjustPriceButtonText, { color: colors.brand }]}>{tt('actions.adjustPrice')}</Text>
                       </Pressable>
                     </View>
                   ))}

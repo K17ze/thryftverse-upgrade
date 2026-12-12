@@ -62,6 +62,7 @@ import {
 } from 'react-icons/io5';
 import type { IconType } from 'react-icons';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '@/lib/creator';
+import { resolveTimelineKeyframedPose } from '@/components/create/timelineKeyframePreview';
 import {
   TEXT_BOX_DEFAULTS,
   backgroundImageUri,
@@ -176,6 +177,7 @@ export function PosterCompositionCanvas({
               onVideoEnded={layer.id === primaryVideoLayerId ? onVideoEnded : undefined}
               onMediaError={layer.id === primaryVideoLayerId ? onMediaError : undefined}
               timelinePreview={layer.id === primaryVideoLayerId ? timelinePreview : undefined}
+              keyframeTimeMs={timelinePreview ? Math.max(0, timelinePreview.playheadMs - timelinePreview.pageStartMs) : undefined}
               onTimelineVideoElement={layer.id === primaryVideoLayerId ? onTimelineVideoElement : undefined}
               renderTextLayer={renderTextLayer}
             />
@@ -246,6 +248,7 @@ interface LayerViewProps {
   onVideoEnded?: () => void;
   onMediaError?: () => void;
   timelinePreview?: CompositionTimelinePreview;
+  keyframeTimeMs?: number;
   onTimelineVideoElement?: (element: HTMLVideoElement | null) => void;
   renderTextLayer?: (layer: Extract<CreatorLayer, { type: 'text' }>) => ReactNode;
 }
@@ -261,12 +264,19 @@ function LayerView({
   onVideoEnded,
   onMediaError,
   timelinePreview,
+  keyframeTimeMs,
   onTimelineVideoElement,
   renderTextLayer,
 }: LayerViewProps) {
   const scalesContent = layerScalesContent(layer);
-  const w = layer.width * canvasWidth * (scalesContent ? 1 : layer.scale);
-  const h = layer.height * canvasHeight * (scalesContent ? 1 : layer.scale);
+  const keyframed = keyframeTimeMs === undefined ? {} : resolveTimelineKeyframedPose(layer, keyframeTimeMs);
+  const scale = keyframed.scale ?? layer.scale;
+  const rotation = keyframed.rotation ?? layer.rotation;
+  const opacity = keyframed.opacity ?? layer.opacity;
+  const x = keyframed.x ?? layer.x;
+  const y = keyframed.y ?? layer.y;
+  const w = layer.width * canvasWidth * (scalesContent ? 1 : scale);
+  const h = layer.height * canvasHeight * (scalesContent ? 1 : scale);
 
   const content = renderLayerContent(layer, canvasWidth, {
     muted,
@@ -285,12 +295,12 @@ function LayerView({
     <div
       className="absolute"
       style={{
-        left: layer.x * canvasWidth - w / 2,
-        top: layer.y * canvasHeight - h / 2,
+        left: x * canvasWidth - w / 2,
+        top: y * canvasHeight - h / 2,
         width: w,
         height: h,
-        transform: `rotate(${layer.rotation}deg)${scalesContent ? ` scale(${layer.scale})` : ''}`,
-        opacity: layer.opacity,
+        transform: `rotate(${rotation}deg)${scalesContent ? ` scale(${scale})` : ''}`,
+        opacity,
         zIndex: layer.zIndex,
       }}
       aria-hidden="true"

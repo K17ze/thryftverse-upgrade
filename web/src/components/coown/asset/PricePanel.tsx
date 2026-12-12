@@ -24,7 +24,7 @@ import type {
   OrderBookSnapshot,
   PriceWindow,
 } from '@/lib/contracts/coown';
-import { coOwnMarkGbp } from '@/lib/contracts/coown';
+import { projectCoOwnMarket } from '../../../../../packages/domain/coownMarketProjection';
 import { gbp, gbpCompact, signedPct } from '../format';
 
 // Candles are a toggle-away island — the OHLC chart's chunk fetches on
@@ -114,8 +114,16 @@ export function PricePanel({
   const moveUp = move != null && move >= 0;
   // The headline quote is the market mark — the last settled secondary
   // print where one exists, the issuance price before the market opens.
-  const mark = coOwnMarkGbp(asset);
-  const hasPrinted = asset.lastTradePriceGbp != null && asset.lastTradePriceGbp > 0;
+  const market = projectCoOwnMarket({
+    snapshot: asset.marketSnapshot,
+    legacyLastTradePriceGbp: asset.lastTradePriceGbp,
+    appraisedValueGbp: asset.dossier?.appraisalValueGbp,
+    unitPriceGbp: asset.unitPriceGbp,
+    bestBidGbp: asset.bestBidGbp,
+    bestAskGbp: asset.bestAskGbp,
+  });
+  const mark = market.executionPriceGbp ?? market.referencePriceGbp ?? asset.unitPriceGbp;
+  const hasPrinted = market.executionPriceGbp != null;
 
   const hasDetails =
     bestBid != null ||
@@ -134,6 +142,21 @@ export function PricePanel({
           per unit{hasPrinted ? ' · last trade' : ' · issue price'}
         </p>
       </div>
+      {market.executionPriceGbp != null ? (
+        <p className="mt-1 text-caption tnum text-text-muted">
+          Last execution {gbp(market.executionPriceGbp)}
+          {market.executionAt ? (
+            <>
+              {' · '}
+              <time dateTime={market.executionAt}>
+                {new Date(market.executionAt).toLocaleString('en-GB', {
+                  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+                })}
+              </time>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {move != null ? (
         <p
           className={`mt-1.5 text-body font-medium tnum ${
@@ -183,18 +206,18 @@ export function PricePanel({
           A stale or closed mark says so rather than reading as live. */}
       {asset.marketSnapshot ? (
         <p className="mt-1 text-caption tnum text-text-muted">
-          {asset.marketSnapshot.connectionStatus === 'live'
+          {market.connectionStatus === 'live'
             ? 'Live pricing'
-            : asset.marketSnapshot.connectionStatus === 'stale'
+            : market.connectionStatus === 'stale' || market.connectionStatus === 'degraded'
               ? 'Pricing may be stale'
-              : 'Market closed'}
+              : market.connectionStatus === 'closed' ? 'Market closed' : 'Pricing status unavailable'}
           {' · figures as of '}
-          <time dateTime={asset.marketSnapshot.sourceAsOf}>
-            {new Date(asset.marketSnapshot.sourceAsOf).toLocaleTimeString('en-GB', {
+          {market.sourceAsOf ? <time dateTime={market.sourceAsOf}>
+            {new Date(market.sourceAsOf).toLocaleTimeString('en-GB', {
               hour: '2-digit',
               minute: '2-digit',
             })}
-          </time>
+          </time> : 'time unavailable'}
         </p>
       ) : null}
 

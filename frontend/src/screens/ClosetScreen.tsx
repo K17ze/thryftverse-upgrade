@@ -267,17 +267,17 @@ export default function ClosetScreen() {
         brandFilterActive={activeBrand != null}
       />
 
-      {/* Sort menu — compact dropdown */}
-      {showSortMenu && isItemTab ? (
-        <ClosetSortMenu
-          sortBy={sortBy}
-          onSelect={(opt) => {
-            haptic.light();
-            setSortBy(opt);
-            setShowSortMenu(false);
-          }}
-        />
-      ) : null}
+      {/* Sort options render through the shared sheet control, so changing the
+          order never reflows the wardrobe grid below it. */}
+      <ClosetSortMenu
+        sortBy={sortBy}
+        onSelect={(opt) => {
+          haptic.light();
+          setSortBy(opt);
+        }}
+        open={showSortMenu && isItemTab}
+        onDismiss={() => setShowSortMenu(false)}
+      />
 
       {/* Brand filter panel — only visible when filter icon is tapped */}
       {showFilters && isItemTab && availableBrands.length > 1 ? (

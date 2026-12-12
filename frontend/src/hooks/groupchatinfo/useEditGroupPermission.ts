@@ -6,11 +6,11 @@
  * Extracted verbatim from EditGroupScreen.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchGroupSettingsFromApi } from '../../services/chatApi';
 import type { Conversation } from '../../domain/conversation';
 
-export type EditGroupPermission = 'loading' | 'allowed' | 'restricted';
+export type EditGroupPermission = 'loading' | 'allowed' | 'restricted' | 'error';
 
 export function useEditGroupPermission(
   conversation: Conversation | undefined,
@@ -25,6 +25,12 @@ export function useEditGroupPermission(
   const [editPermission, setEditPermission] = useState<EditGroupPermission>(
     isGroupManager ? 'allowed' : 'loading'
   );
+  const [retryVersion, setRetryVersion] = useState(0);
+
+  const retryPermissionCheck = useCallback(() => {
+    setEditPermission('loading');
+    setRetryVersion((version) => version + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -40,12 +46,16 @@ export function useEditGroupPermission(
         if (active) setEditPermission(snapshot.capabilities.canEditGroupInfo ? 'allowed' : 'restricted');
       })
       .catch(() => {
-        if (active) setEditPermission('restricted');
+        if (active) setEditPermission('error');
       });
     return () => {
       active = false;
     };
-  }, [conversationId, isGroupManager]);
+  }, [conversationId, isGroupManager, retryVersion]);
 
-  return { editPermission, canEditGroup: editPermission === 'allowed' };
+  return {
+    editPermission,
+    canEditGroup: editPermission === 'allowed',
+    retryPermissionCheck,
+  };
 }

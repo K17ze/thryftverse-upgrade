@@ -13,18 +13,42 @@ import type { Listing } from '@/lib/contracts/domain';
 import { MY_LISTING_STATS } from '@/lib/data/fixtures';
 import { LISTING_BUMP_COOLDOWN_MS } from '@/lib/data/fixtures-commerce';
 import { DESCRIPTION_MIN } from '@/components/sell/constants';
+import { isSoldListing } from '../../../../packages/domain/listingCapabilities';
+import {
+  resolveListingStatus,
+  type ResolvedListingStatus,
+} from '../../../../packages/domain/listingStatus';
 
-export type ListingStatus = 'active' | 'paused' | 'sold' | 'draft' | 'held';
-// 'held' rows (risk review, reserved, unknown backend states) surface under
-// All but get no filter chip — they aren't a working bucket, they're an
-// exception state the seller can only view.
-export type ListingStatusFilter = 'all' | Exclude<ListingStatus, 'held'>;
+/**
+ * The state a row is in, as the platform states it.
+ *
+ * Every value here is a status the API can return. The API's own mapper already
+ * resolves rows through `packages/domain/listingStatus.js` (`api/mappers.ts`);
+ * this used to collapse those resolved rows into a local `held` bucket that
+ * swallowed `scheduled`, `risk_pending`, `deleted` and any unrecognised spelling
+ * into one word — "On hold". A seller's own shelf is precisely where a queued
+ * listing and a listing under review must not read as the same thing: they have
+ * different reasons, different recoveries and different owner verbs. The native
+ * inventory row names each one; now this does too.
+ */
+export type ManagedListingStatus = ResolvedListingStatus;
+
+/**
+ * The buckets a seller can ask the shelf for. A filter is an interface, not a
+ * domain state: the chips offer the states a seller can act on, and
+ * `resolveListingOwnerActions` answers whether a given row accepts a command.
+ * Keeping the two separate is what stops a display state from becoming a
+ * permission rule by accident.
+ */
+export const LISTING_STATUS_FILTERS = ['all', 'active', 'paused', 'sold', 'draft'] as const;
+export type ListingStatusFilter = (typeof LISTING_STATUS_FILTERS)[number];
+export type ListingFilterBucket = Exclude<ListingStatusFilter, 'all'>;
 export type ListingSortKey = 'newest' | 'views' | 'likes';
 export type BulkCommand = 'pause' | 'resume' | 'delete';
 
 export interface ManagedListingRow {
   listing: Listing;
-  status: ListingStatus;
+  status: ManagedListingStatus;
   /** True for catalog-import drafts — session-scoped, "Imported" badge. */
   imported: boolean;
   views: number;
@@ -34,17 +58,17 @@ export interface ManagedListingRow {
   effectiveCreatedAt: string;
 }
 
-export function listingStatusOf(listing: Listing): ListingStatus {
-  if (listing.isSold || listing.status === 'sold') return 'sold';
-  if (listing.status === 'draft') return 'draft';
-  // Paused is a real Listing.status — the row keeps its own badge and
-  // eligibility rules instead of masquerading as active.
-  if (listing.status === 'paused') return 'paused';
-  // Non-owner-actionable backend states (risk_pending holds, reserved,
-  // deleted, removed, unrecognised) must not render as "active" — every
-  // lifecycle transition out of them is rejected server-side.
-  if (listing.status && listing.status !== 'active') return 'held';
-  return 'active';
+/**
+ * The row's state, read through the shared status vocabulary. The sold test is the
+ * shared one too (`isSoldListing`): the status is what is read, and the `isSold`
+ * flag answers only for a payload that carries no status at all — a row that states
+ * `active` and sets the flag is a contradiction the status wins, not a choice this
+ * surface gets to make. `reserved`, a sale awaiting payment, resolves to `sold` in
+ * the alias table rather than becoming a second bucket here.
+ */
+export function listingStatusOf(listing: Listing): ManagedListingStatus {
+  if (isSoldListing(listing)) return 'sold';
+  return resolveListingStatus(listing.status);
 }
 
 /** Stats the seller dashboard reports — fixture-backed, zero for fresh listings. */

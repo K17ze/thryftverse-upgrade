@@ -1,48 +1,75 @@
 import React, { memo, useMemo } from 'react';
+import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
 import {
   View,
   StyleSheet,
   Pressable,
   Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import type { AuctionHomeItem } from '../../utils/auctionHomeLogic';
-import { AuctionValueLockup } from './AuctionValueLockup';
+import { resolveAuctionTiming } from '../../hooks/useServerClock';
+import {
+  resolvePriceAmount,
+  resolvePriceStanding,
+  resolveResultOutcome,
+  resolveResultOutcomeLabel,
+  type AuctionHomeItem,
+  type ResultOutcomeTone } from '../../utils/auctionHomeLogic';
+import { AuctionValueLockup, valueStateForStanding } from './AuctionValueLockup';
 
 // ════════════════════════════════════════════════════════════════
 // RESULT ROW — compact results ledger
 // ════════════════════════════════════════════════════════════════
+
+/** What a result reads as, in this row's own palette. The words and their meaning come from the
+ *  shared auction vocabulary; the colour is this surface's business. Named colours, not an index:
+ *  a theme type has more than colours in it and an indexed lookup would accept a non-colour. */
+function toneInk(tone: ResultOutcomeTone, colors: ThemeColors): string {
+  switch (tone) {
+    case 'acquired':
+      return colors.successText;
+    case 'missed':
+      return colors.dangerText;
+    case 'completed':
+      return colors.textSecondary;
+    default:
+      return colors.textMuted;
+  }
+}
+
 export const ResultRow = memo(function ResultRow({
   item,
+  secondClock,
   onPress,
   formatValueLockup }: {
   item: AuctionHomeItem;
+  secondClock: number;
   onPress: () => void;
-  formatValueLockup: (amountGbp: number) => { izeText: string; localText: string | null };
+  formatValueLockup: (amountGbp: number) => { primaryText: string; equivalentText: string | null };
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const valueLockup = formatValueLockup(item.currentBidGbp || item.startingBidGbp);
-  const resultText = item.viewerState === 'won' ? 'Won'
-    : item.viewerState === 'lost' ? 'Lost'
-    : item.terminalReason === 'cancelled' ? 'Cancelled'
-    : item.bidCount === 0 ? 'No bids'
-    : 'Sold';
-  const resultColor = item.viewerState === 'won' ? colors.successText
-    : item.viewerState === 'lost' ? colors.dangerText
-    : item.terminalReason === 'cancelled' ? colors.textMuted
-    : item.bidCount === 0 ? colors.textMuted
-    : colors.textSecondary;
-  // Truthful continuation action
-  const continuationLabel = item.viewerState === 'won' ? 'Continue'
-    : item.viewerState === 'lost' ? 'View'
-    : null;
-  const bidCountText = `${item.bidCount} ${item.bidCount === 1 ? 'bid' : 'bids'}`;
-  const a11yLabel = `${item.title}. ${resultText}. ${item.bidCount > 0 ? bidCountText : 'No bids'}. ${valueLockup.izeText}`;
+  const timing = resolveAuctionTiming(item, secondClock);
+  const standing = resolvePriceStanding(item, timing);
+  const outcome = resolveResultOutcome(item, timing);
+  const outcomeLabel = outcome === null ? null : resolveResultOutcomeLabel(outcome);
+  const valueLockup = formatValueLockup(resolvePriceAmount(item));
+  /* The same tally the buyer's own bid ledger reads out. It used to be spelled here by hand, which
+   * is English grammar imposed on thirteen languages. */
+  const bidCountText = resolveAuctionBidCountText(item.bidCount);
+  /* One sentence, each fact once. The old label printed "No bids" twice for a lot nobody bid
+   * on — once from the chain and once from its own fallback. The amount stays in the sentence:
+   * a results row is read for what a lot closed at, and the row label is what the parent
+   * Pressable exposes in front of the lockup's own. */
+  const a11yLabel = [item.title, outcomeLabel, item.bidCount > 0 ? bidCountText : null, valueLockup.primaryText]
+    .filter(Boolean)
+    .join('. ');
 
   return (
     <Pressable
@@ -66,22 +93,28 @@ export const ResultRow = memo(function ResultRow({
       </View>
       <View style={styles.resultBody}>
         <Text style={styles.resultTitle} numberOfLines={1}>{item.title}</Text>
-        <Text style={[styles.resultOutcome, { color: resultColor }]}>{resultText}{item.bidCount > 0 ? ` · ${bidCountText}` : ''}</Text>
+        {outcome === null || outcomeLabel === null ? null : (
+          <Text style={[styles.resultOutcome, { color: toneInk(outcome.tone, colors) }]}>
+            {outcomeLabel}{item.bidCount > 0 ? ` · ${bidCountText}` : ''}
+          </Text>
+        )}
         {item.bidCount > 0 ? (
           <AuctionValueLockup
-            izeText={valueLockup.izeText}
-            localText={valueLockup.localText}
-            state="final"
+            primaryText={valueLockup.primaryText}
+            equivalentText={valueLockup.equivalentText}
+            state={valueStateForStanding(standing)}
             scale="compact"
           />
         ) : null}
       </View>
-      {continuationLabel && (
+      {/* Only where there is a result the reader is here to see. The label says what this row
+          actually does — it opens the lot — rather than promising a payment it cannot make. */}
+      {outcome !== null && (outcome.tone === 'acquired' || outcome.tone === 'missed') ? (
         <View style={styles.resultActionWrap}>
-          <Text style={styles.resultActionLabel}>{continuationLabel}</Text>
+          <Text style={styles.resultActionLabel}>{t('auction.presentation.action.viewResult')}</Text>
           <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
         </View>
-      )}
+      ) : null}
     </Pressable>
   );
 });

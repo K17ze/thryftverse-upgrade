@@ -1,4 +1,5 @@
 export { useConversationMessages } from "./useConversationMessages";
+export { useReferencedMessageContext } from "./useReferencedMessageContext";
 export { useConversationComposer } from "./useConversationComposer";
 export { useConversationCommerce } from "./useConversationCommerce";
 export { useConversationAgents } from "./useConversationAgents";
@@ -11,6 +12,9 @@ export { useChatContextualStack } from "./useChatContextualStack";
 export { useChatSearchScroll } from "./useChatSearchScroll";
 export { useNewMessageTracker } from "./useNewMessageTracker";
 export { useUnreadDividerAnchor } from "./useUnreadDividerAnchor";
+export { useGroupSendPermission } from "./useGroupSendPermission";
+export type { GroupSendPermission } from "./useGroupSendPermission";
+export { useMentionComposer } from "./useMentionComposer";
 export type { Message } from "./types";
 export {
   INITIAL_MESSAGES,

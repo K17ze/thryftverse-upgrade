@@ -44,6 +44,7 @@ import { resetAuctionWatchlist } from '@/components/auctions/auctionWatchlist';
 import { resetLiveReminders } from '@/components/live/liveReminders';
 import { resetPostagePrefs } from '@/components/settings/usePostagePrefs';
 import { SELL_DRAFT_STORAGE_KEY } from '@/lib/hooks/sell/useSellDraftPersistence';
+import { clearOrderWriteAttempts } from '@/lib/api/orderWriteAttempt';
 
 /**
  * Wipe every persisted account-owned slice back to its empty state.
@@ -51,6 +52,7 @@ import { SELL_DRAFT_STORAGE_KEY } from '@/lib/hooks/sell/useSellDraftPersistence
  * identity writes them.
  */
 export function resetAccountSlices(): void {
+  clearOrderWriteAttempts();
   // Saved lists / engagement — the sync flags reset too; the new
   // session's hydrate re-arms them.
   useStore.setState({

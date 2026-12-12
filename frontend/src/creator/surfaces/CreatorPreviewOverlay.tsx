@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, Component, ErrorInfo, ReactNode } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, Component, ErrorInfo, ReactNode } from 'react';
 import {
   View,
   Text,
@@ -24,6 +24,7 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useCreatorSelector, type CreatorContextValue } from '../core/session/CreatorContext';
 import { CreatorCanvas } from '../canvas/CreatorCanvas';
 import { PreviewGhostLoading } from './PreviewGhostLoading';
+import { resolveCreatorPreviewFrame } from './previewFrame';
 import { ScrimChrome } from '../shared/scrimChrome';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
@@ -140,6 +141,10 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
 
   const pageCount = document.pages.length;
   const page = document.pages[pageIndex];
+  const previewFrame = useMemo(
+    () => resolveCreatorPreviewFrame(document, pageIndex),
+    [document, pageIndex],
+  );
   // No pages yet means the composition document is still hydrating — the
   // ghost skeleton below fills the canvas region for that window.
   const isPreparing = pageCount === 0;
@@ -340,6 +345,8 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
                     canvasWidth={canvasW}
                     canvasHeight={canvasH}
                     mode="view"
+                    currentTimeMs={previewFrame.currentTimeMs}
+                    activeClip={previewFrame.activeClip}
                   />
                 </PreviewCanvasBoundary>
               </Reanimated.View>

@@ -43,6 +43,11 @@ interface EffectsSheetsProps {
   handleEffectIntensityCommit: (value: number) => void;
   autoAdjustActive: boolean;
   handleAutoAdjust: () => void;
+  /** True while `computeAutoAdjust` runs its real pixel analysis — drives
+   *  the button's loading state so a press during analysis is impossible
+   *  (required, not optional: a forgotten busy flag is the exact defect
+   *  this prop exists to prevent). */
+  isAutoAdjusting: boolean;
   currentAdjustments: Partial<Omit<AdjustNode, 'type'>>;
   handleEffectAdjustChange: (parameter: string, value: number) => void;
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
@@ -75,6 +80,7 @@ export function EffectsSheets({
   handleEffectIntensityCommit,
   autoAdjustActive,
   handleAutoAdjust,
+  isAutoAdjusting,
   currentAdjustments,
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
@@ -186,6 +192,7 @@ export function EffectsSheets({
               <View style={styles.effectsAutoRow}>
                 <AutoAdjustButton
                   isActive={autoAdjustActive}
+                  isLoading={isAutoAdjusting}
                   onApply={handleAutoAdjust}
                 />
               </View>

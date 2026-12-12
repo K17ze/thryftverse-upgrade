@@ -84,6 +84,26 @@ describe('mapBackendListingToListing — truthful detail contract', () => {
     expect(sparse.status).toBe('unknown');
   });
 
+  it('maps seller commerce gates from the canonical listing detail payload', () => {
+    const mapped = mapBackendListingToListing({
+      id: 'seller-gates',
+      sellerId: 'seller-1',
+      seller: {
+        id: 'seller-1', username: 'shop', avatar: null,
+        reachState: 'normal', holidayMode: false,
+      },
+    });
+    expect(mapped.seller?.reachState).toBe('normal');
+    expect(mapped.seller?.holidayMode).toBe(false);
+
+    const legacy = mapBackendListingToListing({
+      id: 'legacy-seller-gates', sellerId: 'seller-1',
+      seller: { id: 'seller-1', username: 'shop', avatar: null },
+    });
+    expect(legacy.seller?.reachState).toBeNull();
+    expect(legacy.seller?.holidayMode).toBeNull();
+  });
+
   it('rejects a row without a stable id instead of inventing one', () => {
     expect(() => mapBackendListingToListing({ id: '   ' })).toThrow(/stable id/i);
   });

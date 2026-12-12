@@ -1,10 +1,9 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily, PressScale } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Space } from '../../theme/designTokens';
 import { CommerceDetailSellerRow } from '../commerce/detail';
 import { RootStackParamList } from '../../navigation/types';
 import { openProfile } from '../../navigation/openProfile';
@@ -21,31 +20,24 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 interface Props {
   auction: AuctionDetail;
   isSeller: boolean;
-  isLive: boolean;
-  isUpcoming: boolean;
-  isCancelLoading: boolean;
-  onCancelAuction: () => void;
 }
 
 /**
- * Seller identity extension + seller cancel action.
+ * Seller identity extension.
  *
  * The rich seller row near identity is the primary seller presentation —
  * avatar, name, verification, stats, location, Follow and Message
  * actions. Tapping the row navigates to the full profile.
  *
- * The cancel action is restrained: a muted text link in a secondary
- * position, not a prominent CTA. Only shown to the seller when the
- * auction is still live or upcoming (cancellable states). Destructive
- * intent is signalled by the text, not by a red button.
+ * Seller management (cancel, end early) has ONE home: the seller actions
+ * sheet the dock's "More" opens, where the destructive rows already carry
+ * danger treatment and the confirmation flow. A mid-page "Cancel auction"
+ * text link used to duplicate that capability in a weaker, ambiguous
+ * placement — removed rather than kept beside its proper home.
  */
 export function AuctionDetailSellerSection({
   auction,
   isSeller,
-  isLive,
-  isUpcoming,
-  isCancelLoading,
-  onCancelAuction,
 }: Props) {
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
@@ -145,22 +137,6 @@ export function AuctionDetailSellerSection({
           }
         />
       </View>
-
-      {isSeller && (isLive || isUpcoming) && (
-        <View style={styles.sellerCancelRow}>
-          <Pressable
-            onPress={onCancelAuction}
-            disabled={isCancelLoading}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel this auction"
-            style={({ pressed }) => pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }}
-          >
-            <Text style={[styles.sellerCancelText, { color: colors.textMuted }]}>
-              {isCancelLoading ? 'Cancelling…' : 'Cancel auction'}
-            </Text>
-          </Pressable>
-        </View>
-      )}
     </>
   );
 }
@@ -176,19 +152,5 @@ const styles = StyleSheet.create({
     paddingVertical: Space.smMd,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'transparent', // overridden inline with theme color
-  },
-  // ── Seller cancel action ──
-  // Restrained: a muted text link centered in a secondary position.
-  // Not a prominent CTA — destructive intent is communicated by the
-  // text itself, not by a red button or card container.
-  sellerCancelRow: {
-    alignItems: 'center',
-    paddingVertical: Space.sm,
-    paddingHorizontal: Space.md,
-  },
-  sellerCancelText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: FontFamily.regular,
   },
 });

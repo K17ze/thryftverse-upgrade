@@ -19,7 +19,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useModalFocusManagement } from '../hooks/useModalFocusManagement';
 import { Motion } from '../theme/motionTokens';
-import { SheetChrome, sheetContentWidthFor, sheetFrameFor } from '../theme/sheetChrome';
+import { SheetChrome, sheetFrameFor } from '../theme/sheetChrome';
 import { useAppTheme } from '../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { LiquidGlassBackdrop } from './LiquidGlassBackdrop';
@@ -150,10 +150,9 @@ export function BottomSheet({
   const baseConfig = VARIANT_CONFIGS[variant];
   const variantConfig = baseConfig;
   const sheetFrame = sheetFrameFor(windowWidth);
-  const sheetContentWidth = sheetContentWidthFor(windowWidth);
   const styles = React.useMemo(
-    () => createStyles(colors, variantConfig, sheetContentWidth),
-    [colors, variantConfig, sheetContentWidth],
+    () => createStyles(colors, variantConfig),
+    [colors, variantConfig],
   );
   const sheetHeight = screenHeight * snapPoint;
   const translateY = useSharedValue(sheetHeight);
@@ -259,7 +258,9 @@ export function BottomSheet({
     };
   });
 
-  if (!visible) return null;
+  // A zero-width frame means window dimensions have not synced yet; skipping the
+  // frame is invisible to the user, a collapsed sliver sheet is not.
+  if (!visible || sheetFrame.width <= 0) return null;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal={true}>
@@ -330,7 +331,6 @@ export function BottomSheet({
 const createStyles = (
   colors: ReturnType<typeof useAppTheme>['colors'],
   config: SheetVariantConfig,
-  contentWidth: number,
 ) =>
   StyleSheet.create({
     backdrop: {
@@ -378,7 +378,9 @@ const createStyles = (
     },
     contentWrap: {
       flex: 1,
-      width: contentWidth,
+      // Stretch to the sheet frame instead of a captured width number: the
+      // frame is the single source of truth for the body width.
+      alignSelf: 'stretch',
       paddingHorizontal: Space.md,
     },
   });

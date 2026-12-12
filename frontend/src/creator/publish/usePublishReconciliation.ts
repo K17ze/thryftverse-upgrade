@@ -4,14 +4,17 @@
 //   handleCheckSchedule      — schedule-row lookup by idempotency key
 // Extracted verbatim from useCreatorPublishWorkflow.ts, including the
 // persisted-attempt fallback for recovery after unmount/process death.
-import { useCallback, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { SharedValue } from 'react-native-reanimated';
 import {
   lookupPublicationByKey,
+  publishCreatorDocument,
   lookupScheduleByKey } from '../../services/creatorPublicationsApi';
 import {
   updatePublicationAttemptState,
   getPendingAttemptForDocument,
+  getReplayablePublishAttempt,
+  subscribePublicationAttempts,
 } from './publicationAttemptStore';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import { toPublishFlowError } from './publishErrors';
@@ -20,6 +23,7 @@ import type { PublishGuard } from '../core/projectStore/compositionContract';
 import type { useHaptic } from '../../hooks/useHaptic';
 import { invalidateCachesAfterPublish, type PublishState } from './publishWorkflowShared';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../../lib/accountScope';
 
 export interface PublishReconciliationParams {
   document: CreatorDocument;
@@ -31,8 +35,11 @@ export interface PublishReconciliationParams {
   /** In-memory schedule attempt ID; falls back to the persisted store. */
   scheduleAttemptId: string;
   currentUserId: string | null;
+  /** Retry is available only on the visible unknown-result screen. */
+  allowOriginalRetry?: boolean;
+  isPublishingAccountCurrent?: () => boolean;
   setPublishState: (state: PublishState) => void;
-  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
+  updateMetadataLive: (updates: Partial<CreatorDocument['metadata']> | ((current: CreatorDocument['metadata']) => Partial<CreatorDocument['metadata']> | null)) => void;
 }
 
 export function usePublishReconciliation({
@@ -43,12 +50,115 @@ export function usePublishReconciliation({
   publicationAttemptId,
   scheduleAttemptId,
   currentUserId,
+  allowOriginalRetry = false,
+  isPublishingAccountCurrent,
   setPublishState,
   updateMetadataLive }: PublishReconciliationParams) {
   const { t } = useAppTranslation('creator');
   const [isCheckingResult, setIsCheckingResult] = useState(false);
+  const [canRetryOriginal, setCanRetryOriginal] = useState(false);
+  const checkGeneration = useRef(0);
+  const operationBusy = useRef(false);
+  const currentDocumentId = useRef(document.id);
+  const mounted = useRef(true);
+  currentDocumentId.current = document.id;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    checkGeneration.current += 1;
+    operationBusy.current = false;
+    setIsCheckingResult(false);
+    setCanRetryOriginal(false);
+  }, [document.id]);
+
+  useEffect(() => subscribeAccountScope(() => {
+    checkGeneration.current += 1;
+    operationBusy.current = false;
+    setIsCheckingResult(false);
+    setCanRetryOriginal(false);
+  }), []);
+
+  const isCurrentOwner = useCallback((scope: ReturnType<typeof getAccountScope>) =>
+    mounted.current && currentDocumentId.current === document.id
+      && isAccountScopeCurrent(scope) && scope.ownerId === currentUserId && !!currentUserId
+      && (!isPublishingAccountCurrent || isPublishingAccountCurrent()),
+  [currentUserId, document.id, isPublishingAccountCurrent]);
+
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    const refresh = () => {
+      const request = ++generation;
+      const scope = getAccountScope();
+      if (!allowOriginalRetry || !isCurrentOwner(scope) || (isPublishingAccountCurrent && !isPublishingAccountCurrent())) {
+        setCanRetryOriginal(false);
+        return;
+      }
+      void getReplayablePublishAttempt(document.id, scope).then((attempt) => {
+        if (!active || request !== generation || !isCurrentOwner(scope)) return;
+        setCanRetryOriginal(Boolean(attempt && (!publicationAttemptId || attempt.attemptId === publicationAttemptId)));
+      }).catch(() => { if (active && request === generation) setCanRetryOriginal(false); });
+    };
+    refresh();
+    const unsubscribe = subscribePublicationAttempts(refresh);
+    return () => { active = false; unsubscribe(); };
+  }, [allowOriginalRetry, currentUserId, document.id, isCurrentOwner, isPublishingAccountCurrent, publicationAttemptId]);
+
+  const handleRetryOriginal = useCallback(async () => {
+    const scope = getAccountScope();
+    if (!allowOriginalRetry || operationBusy.current || !isCurrentOwner(scope) || (isPublishingAccountCurrent && !isPublishingAccountCurrent())) return;
+    const operation = ++checkGeneration.current;
+    const isCurrentOperation = () => checkGeneration.current === operation && isCurrentOwner(scope);
+    operationBusy.current = true;
+    setIsCheckingResult(true);
+    haptic.medium();
+    try {
+      const attempt = await getReplayablePublishAttempt(document.id, scope);
+      if (!isCurrentOperation()) return;
+      if (!attempt || (publicationAttemptId && attempt.attemptId !== publicationAttemptId)
+        || attempt.replayRequest?.kind !== 'publish') {
+        setCanRetryOriginal(false);
+        setPublishState({ tag: 'unknown', reason: 'attempt_unavailable', detail: t('publish.attemptUnavailable') });
+        return;
+      }
+      // Replay the original request, never a reconstructed current document.
+      const receipt = await publishCreatorDocument(document.id, attempt.replayRequest.command, attempt.attemptId);
+      if (!isCurrentOperation()) return;
+      if (!receipt.ok || receipt.documentId !== document.id || !receipt.targetId) {
+        setPublishState({ tag: 'unknown', reason: 'publication_pending', detail: t('publish.retryUnconfirmed') });
+        return;
+      }
+      await updatePublicationAttemptState(attempt.attemptId, {
+        state: 'committed', targetId: receipt.targetId, lastCheckedAt: new Date().toISOString(),
+      }, scope);
+      if (!isCurrentOperation()) return;
+      publishGuardRef.current.complete(document.id);
+      invalidateCachesAfterPublish(currentUserId);
+      progressWidth.value = 1;
+      setPublishState({ tag: 'success', publishedId: receipt.targetId });
+      CreatorAnalytics.publishSuccess(document.type, receipt.targetId);
+    } catch {
+      if (isCurrentOperation()) {
+        setPublishState({ tag: 'unknown', reason: 'publication_pending', detail: t('publish.retryUnconfirmed') });
+      }
+    } finally {
+      if (checkGeneration.current === operation) {
+        operationBusy.current = false;
+        if (isCurrentOwner(scope)) setIsCheckingResult(false);
+      }
+    }
+  }, [allowOriginalRetry, currentUserId, document.id, document.type, haptic, isCurrentOwner, isPublishingAccountCurrent, progressWidth, publicationAttemptId, publishGuardRef, setPublishState, t]);
 
   const handleCheckPublishResult = useCallback(async () => {
+    const scope = getAccountScope();
+    if (operationBusy.current || !isCurrentOwner(scope)) return;
+    const operation = ++checkGeneration.current;
+    const isCurrentOperation = () => checkGeneration.current === operation && isCurrentOwner(scope);
+    operationBusy.current = true;
     haptic.medium();
     setIsCheckingResult(true);
     try {
@@ -56,85 +166,97 @@ export function usePublishReconciliation({
       // The orchestrator's creator_publications row is the source of truth —
       // if it exists, the publish committed, regardless of whether the public
       // projection has propagated to the read model yet.
-      // Use the in-memory attempt ID, or fall back to the persisted store
-      // (for recovery after unmount/process death), then the legacy key.
+      // Use the in-memory attempt ID, or the persisted store after remount.
       let attemptId = publicationAttemptId;
       if (!attemptId) {
-        const pending = await getPendingAttemptForDocument(document.id);
-        attemptId = pending?.attemptId ?? `pub_${document.id}_0`;
+        const pending = await getPendingAttemptForDocument(document.id, 'publish', scope);
+        if (!isCurrentOperation()) return;
+        if (!pending) {
+          setPublishState({ tag: 'unknown', reason: 'attempt_unavailable', detail: t('publish.attemptUnavailable') });
+          return;
+        }
+        attemptId = pending.attemptId;
       }
       const publication = await lookupPublicationByKey(document.id, attemptId);
-      if (publication && publication.ok) {
-        publishGuardRef.current.complete(publication.targetId);
-        invalidateCachesAfterPublish(publication.targetId, currentUserId);
+      if (!isCurrentOperation()) return;
+      if (publication && publication.ok && publication.documentId === document.id && publication.targetId) {
+        publishGuardRef.current.complete(document.id);
+        invalidateCachesAfterPublish(currentUserId);
         // Update the persisted attempt to committed.
         void updatePublicationAttemptState(attemptId, {
           state: 'committed',
           targetId: publication.targetId,
           lastCheckedAt: new Date().toISOString(),
-        });
+        }, scope);
         progressWidth.value = 1;
         setPublishState({ tag: 'success', publishedId: publication.targetId });
         CreatorAnalytics.publishSuccess(document.type, publication.targetId);
         return;
       }
 
-      // The keyed lookup is authoritative. A 404 means the publish did
-      // not commit under this attempt's idempotency key — mark it failed
-      // so the user can retry. Do NOT fall back to fetching the public
-      // projection by document id: projection ids equal document ids, so
-      // any earlier successful publication of this document would
-      // satisfy that check and falsely report a stale artifact as the
-      // result of this attempt.
+      // No visible receipt does not rule out an in-flight transaction.
+      // Keep the same key pending until a terminal result is confirmed.
       void updatePublicationAttemptState(attemptId, {
-        state: 'failed',
+        state: 'unknown',
         failureCode: 'NOT_FOUND',
         lastCheckedAt: new Date().toISOString(),
-      });
+      }, scope);
       setPublishState({ tag: 'unknown', reason: 'publication_not_found', detail: t('publish.noResultYet') });
     } catch (checkErr) {
+      if (!isCurrentOperation()) return;
       setPublishState({ tag: 'unknown', reason: toPublishFlowError(checkErr).reason, detail: t('publish.noResultYet') });
     } finally {
-      setIsCheckingResult(false);
+      if (checkGeneration.current === operation) {
+        operationBusy.current = false;
+        if (isCurrentOwner(scope)) setIsCheckingResult(false);
+      }
     }
-  }, [document.id, document.type, haptic, progressWidth, currentUserId, publicationAttemptId, publishGuardRef, setPublishState, t]);
+  }, [document.id, document.type, haptic, progressWidth, currentUserId, publicationAttemptId, publishGuardRef, setPublishState, t, isCurrentOwner]);
 
   // Check schedule result — resolves an unknown schedule outcome by
   // looking up the schedule row by idempotency key. This is separate
   // from `handleCheckPublishResult` because schedule commands hit a
   // different server endpoint (GET /schedule/:key, not GET /publications/:key).
   const handleCheckSchedule = useCallback(async () => {
+    const scope = getAccountScope();
+    if (operationBusy.current || !isCurrentOwner(scope)) return;
+    const operation = ++checkGeneration.current;
+    const isCurrentOperation = () => checkGeneration.current === operation && isCurrentOwner(scope);
+    operationBusy.current = true;
     haptic.medium();
     setIsCheckingResult(true);
     try {
-      // Use the in-memory schedule attempt ID, or fall back to the
-      // persisted store (for recovery after unmount/process death).
-      let attemptId = scheduleAttemptId;
+      // The saved attempt records whether this was a scheduled publication;
+      // the current editor may have changed since the request was sent.
+      const pending = await getPendingAttemptForDocument(document.id, 'schedule', scope);
+      if (!isCurrentOperation()) return;
+      const attemptId = scheduleAttemptId || pending?.attemptId;
       if (!attemptId) {
-        const pending = await getPendingAttemptForDocument(document.id);
-        // Only consider schedule-type attempts for schedule reconciliation.
-        if (pending?.commandType !== 'schedule') {
-          setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: t('publish.checkConnectionFailed') });
-          return;
-        }
-        attemptId = pending.attemptId;
+        setPublishState({ tag: 'scheduleUnknown', reason: 'attempt_unavailable', detail: t('publish.attemptUnavailable') });
+        return;
       }
+      const scheduledFor = pending?.attemptId === attemptId ? pending.scheduledFor : null;
       const schedule = await lookupScheduleByKey(document.id, attemptId);
-      if (schedule && schedule.ok) {
+      if (!isCurrentOperation()) return;
+      if (schedule && schedule.ok && schedule.documentId === document.id) {
         // Async publish-now completed on the server — the schedule reached
         // a terminal state. 'published' resolves to the success state with
         // the real targetId; 'failed' surfaces the worker's reason.
         if (schedule.state === 'published') {
+          if (!schedule.targetId) {
+            setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail: t('publish.retryUnconfirmed') });
+            return;
+          }
           publishGuardRef.current.complete(document.id);
           void updatePublicationAttemptState(attemptId, {
             state: 'committed',
-            targetId: schedule.targetId ?? schedule.publicationId ?? undefined,
+            targetId: schedule.targetId,
             lastCheckedAt: new Date().toISOString(),
-          });
-          invalidateCachesAfterPublish(document.id, currentUserId);
+          }, scope);
+          invalidateCachesAfterPublish(currentUserId);
           progressWidth.value = 1;
-          setPublishState({ tag: 'success', publishedId: schedule.targetId ?? '' });
-          CreatorAnalytics.publishSuccess(document.type, schedule.targetId ?? document.id);
+          setPublishState({ tag: 'success', publishedId: schedule.targetId });
+          CreatorAnalytics.publishSuccess(document.type, schedule.targetId);
           return;
         }
         if (schedule.state === 'failed') {
@@ -142,7 +264,7 @@ export function usePublishReconciliation({
             state: 'failed',
             failureCode: 'PUBLISH_FAILED',
             lastCheckedAt: new Date().toISOString(),
-          });
+          }, scope);
           setPublishState({
             tag: 'error',
             reason: 'publication_failed',
@@ -160,7 +282,7 @@ export function usePublishReconciliation({
             state: 'failed',
             failureCode: 'CANCELLED',
             lastCheckedAt: new Date().toISOString(),
-          });
+          }, scope);
           setPublishState({
             tag: 'error',
             reason: 'publication_superseded',
@@ -173,7 +295,7 @@ export function usePublishReconciliation({
         // Still processing. For an immediate publish (no scheduledFor)
         // this is an in-flight render — stay on the unknown state so the
         // user can check again, not the "Scheduled for…" confirmation.
-        if (!document.metadata.scheduledFor) {
+        if (!scheduledFor || !schedule.dueAt || !schedule.scheduleId) {
           setPublishState({
             tag: 'scheduleUnknown',
             reason: 'publication_pending',
@@ -188,28 +310,31 @@ export function usePublishReconciliation({
           state: 'committed',
           targetId: schedule.scheduleId,
           lastCheckedAt: new Date().toISOString(),
-        });
+        }, scope);
         progressWidth.value = 1;
-        setPublishState({ tag: 'scheduled', dueAt: document.metadata.scheduledFor ?? '' });
+        setPublishState({ tag: 'scheduled', dueAt: schedule.dueAt });
         CreatorAnalytics.publishSuccess(document.type, `scheduled:${document.id}`);
-        updateMetadataLive({ scheduledFor: undefined });
+        updateMetadataLive((current) => current.scheduledFor === scheduledFor ? { scheduledFor: undefined } : null);
         return;
       }
 
-      // 404 — the schedule command didn't reach the server. Mark as
-      // failed so the user can safely retry with a new attempt ID.
+      // A schedule insert may still be in flight even when this read sees no row.
       void updatePublicationAttemptState(attemptId, {
-        state: 'failed',
+        state: 'unknown',
         failureCode: 'NOT_FOUND',
         lastCheckedAt: new Date().toISOString(),
-      });
-      setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: t('publish.noScheduleYet') });
+      }, scope);
+      setPublishState({ tag: 'scheduleUnknown', reason: 'publication_not_found', detail: t('publish.noScheduleYet') });
     } catch (checkErr) {
+      if (!isCurrentOperation()) return;
       setPublishState({ tag: 'scheduleUnknown', reason: toPublishFlowError(checkErr).reason, detail: t('publish.checkConnectionFailed') });
     } finally {
-      setIsCheckingResult(false);
+      if (checkGeneration.current === operation) {
+        operationBusy.current = false;
+        if (isCurrentOwner(scope)) setIsCheckingResult(false);
+      }
     }
-  }, [document.id, document.type, haptic, progressWidth, scheduleAttemptId, document.metadata.scheduledFor, currentUserId, updateMetadataLive, publishGuardRef, setPublishState, t]);
+  }, [document.id, document.type, haptic, progressWidth, scheduleAttemptId, currentUserId, updateMetadataLive, publishGuardRef, setPublishState, t, isCurrentOwner]);
 
-  return { isCheckingResult, handleCheckPublishResult, handleCheckSchedule };
+  return { isCheckingResult, canRetryOriginal, handleRetryOriginal, handleCheckPublishResult, handleCheckSchedule };
 }

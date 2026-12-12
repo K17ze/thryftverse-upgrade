@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { appendDomainEvent } from './domainOutbox.js';
 import { logger } from './logger.js';
+import { LISTING_HOLD_REFUSED_REASON } from '../../../../packages/domain/listingHold.js';
 
 // ── Command + result types ──────────────────────────────────────────────
 //
@@ -179,13 +180,41 @@ interface ListingLockRow {
 }
 
 /**
+ * Is this listing held by a buyer's open checkout?
+ *
+ * The reservation table is the authority, not the listing's `pause_source` column: the column records
+ * why a row was paused, while this question is about a claim that is live right now. A reservation
+ * whose `expires_at` has passed holds nothing — that is the same test migration 067:49 applies to the
+ * row before it treats a reservation as binding, and the expiry restore in migration 305 releases the
+ * listing itself.
+ *
+ * Why a resume must not walk past it: `listing_checkout_one_active_listing_idx` (migration 067)
+ * guarantees one active reservation per listing, not that the listing stays unsellable. A row put
+ * back on 'active' under an open reservation is buyable by someone else while the first buyer is
+ * still checking out, and the expiry restore no longer fires because the row is already active. The
+ * hold is released by that checkout completing or expiring, never by a seller command.
+ */
+export async function isListingOnCheckoutHold(client: PoolClient, listingId: string): Promise<boolean> {
+  const held = await client.query<{ listing_id: string }>(
+    `SELECT listing_id
+       FROM listing_checkout_reservations
+      WHERE listing_id = $1
+        AND status = 'active'
+        AND expires_at > NOW()
+      LIMIT 1`,
+    [listingId],
+  );
+  return (held.rowCount ?? 0) > 0;
+}
+
+/**
  * Execute a single canonical listing lifecycle command inside a transaction.
  *
  * Guarantees:
  *  1. Row-level `FOR UPDATE` lock so concurrent commands serialize.
  *  2. Optimistic concurrency precondition when `expectedVersion` is given.
- *  3. Transition validation against `LISTING_STATUS_TRANSITIONS`, plus the
- *     publish-risk gate for any transition targeting 'active'.
+ *  3. Transition validation against `LISTING_STATUS_TRANSITIONS`, the checkout-hold gate for any
+ *     transition targeting 'active', plus the publish-risk gate for the same transitions.
  *  4. Status mutation + version bump committed atomically.
  *  5. Side effects fired after commit:
  *     - search index removal (delete/sold) or re-sync (pause/resume)
@@ -250,6 +279,19 @@ export async function executeListingCommand(
         status: 'rejected',
         listingId,
         reason: `transition ${current.status} -> ${targetStatus} is not allowed`,
+        currentStatus: current.status,
+      };
+    }
+
+    // 3a. Checkout-hold gate — runs before the publish-risk gate, so a command that this table
+    // already refuses costs nothing to answer. Every bulk and single-row resume the API offers routes
+    // through here; the same helper guards the direct listing PATCH.
+    if (targetStatus === 'active' && await isListingOnCheckoutHold(client, listingId)) {
+      await client.query('ROLLBACK');
+      return {
+        status: 'rejected',
+        listingId,
+        reason: LISTING_HOLD_REFUSED_REASON,
         currentStatus: current.status,
       };
     }

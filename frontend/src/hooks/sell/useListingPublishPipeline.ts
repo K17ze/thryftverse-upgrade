@@ -421,7 +421,11 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     }
 
     if (isOffline) {
-      setErrorMsg('You appear to be offline. Your listing will publish when you reconnect.');
+      // Truthful copy (§11): nothing is queued here — the media upload
+      // and the publication POST both need a connection, so the promise
+      // is only what is true: the draft autosaves locally and publish
+      // runs when the seller is back online.
+      setErrorMsg(tListing('create.publishOffline'));
       haptics.warning();
       return;
     }

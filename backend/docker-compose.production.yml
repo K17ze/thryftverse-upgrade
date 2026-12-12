@@ -75,6 +75,7 @@ services:
         limits:
           memory: 256M
           cpus: "0.5"
+          pids: 256
     logging: *default-logging
     networks:
       - frontend
@@ -118,6 +119,7 @@ services:
         limits:
           memory: 1G
           cpus: "2.0"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -147,6 +149,7 @@ services:
         limits:
           memory: 512M
           cpus: "1.0"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -176,6 +179,7 @@ services:
         limits:
           memory: 512M
           cpus: "1.0"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -219,6 +223,7 @@ services:
         limits:
           memory: 256M
           cpus: "0.5"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -253,6 +258,7 @@ services:
         limits:
           memory: 256M
           cpus: "0.5"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -431,6 +437,7 @@ services:
         limits:
           memory: 1G
           cpus: "2.0"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -605,6 +612,7 @@ services:
         limits:
           memory: 1G
           cpus: "1.5"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -639,6 +647,7 @@ services:
         limits:
           memory: 2G
           cpus: "2.0"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:
@@ -750,6 +759,7 @@ services:
         limits:
           memory: 512M
           cpus: "0.5"
+          pids: 256
     restart: unless-stopped
     logging: *default-logging
     networks:

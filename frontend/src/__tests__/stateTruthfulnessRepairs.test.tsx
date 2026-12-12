@@ -769,6 +769,11 @@ const mutationsBoard = {
   get moodboard() {
     return boardState;
   },
+  // The mutation hook gates every write on these two. A fixture that leaves them
+  // undefined fails the guard before reaching the API, so the test would be
+  // asserting a reconcile that never had a chance to happen.
+  canEdit: true,
+  isOwner: true,
   setMoodboard: (mb: Moodboard | null) => setMoodboardSpy(mb),
   setSaving: vi.fn(),
   setSyncStatus: vi.fn(),

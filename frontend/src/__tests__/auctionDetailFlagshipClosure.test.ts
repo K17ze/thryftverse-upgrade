@@ -62,11 +62,14 @@ describe('auction-detail flagship closure (spec 02_AUCTION)', () => {
     });
 
     it('transaction surface owns the current bid', () => {
-      // Owner layer: AuctionBidPanel composes the transaction surface.
-      const surfaceMatch = bidPanel.match(/<CommerceDetailTransactionSurface[\s\S]*?\/>/);
-      expect(surfaceMatch).toBeTruthy();
-      expect(surfaceMatch![0]).toContain('family="auction"');
-      expect(surfaceMatch![0]).toContain('primaryValue={priceText}');
+      // Owner layer: AuctionBidPanel composes the transaction surface. The
+      // live/post-end lockup rides the surface's primary slot; a scheduled
+      // lot's price recedes to list scale inside the panel (the status
+      // banner owns that state's hero moment), so the prop is handed to
+      // the surface state-conditionally rather than unconditionally.
+      expect(bidPanel).toContain('<CommerceDetailTransactionSurface');
+      expect(bidPanel).toContain('family="auction"');
+      expect(bidPanel).toMatch(/primaryValue=\{isScheduled \? undefined : priceText\}/);
     });
 
     it('dock owns minimum next bid or action state', () => {
@@ -99,9 +102,10 @@ describe('auction-detail flagship closure (spec 02_AUCTION)', () => {
 
   // ── §3 Consolidate bid history ──
   describe('bid history', () => {
-    it('uses one presentation pattern (Bid activity)', () => {
-      // Owner layer: AuctionDetailInfoSections owns the bid-activity rows.
-      expect(infoSections).toContain('Bid activity');
+    it('uses one presentation pattern (bid activity)', () => {
+      // Owner layer: AuctionDetailInfoSections owns the bid-activity rows, and the words for them
+      // come from the shared record copy rather than being written in the section.
+      expect(infoSections).toContain('resolveAuctionBidRecordCopy');
       expect(infoSections).toContain('bidActivityRow');
     });
 
@@ -147,32 +151,37 @@ describe('auction-detail flagship closure (spec 02_AUCTION)', () => {
 
   // ── §5 Coherent Item Details section ──
   describe('item details section', () => {
-    it('wraps description and evidence in one Item details section', () => {
-      // Owner layer: AuctionDetailInfoSections owns the section.
-      expect(infoSections).toContain('label="Item details"');
+    it('wraps description and evidence in one item-details section', () => {
+      // Owner layer: AuctionDetailInfoSections owns the section. The heading is resolved copy — the
+      // listing's own entry, because an auction lot is a listing — so the guard names the owner and the
+      // section variant rather than the English the heading used to be written in.
+      expect(infoSections).toContain('label={itemCopy.sectionLabel}');
       expect(infoSections).toContain('variant="editorial"');
     });
 
-    it('includes condition row inside Item details', () => {
+    it('includes the condition row inside the item-details section', () => {
       // Owner layer: AuctionDetailInfoSections owns the rows. The
       // condition fact now rides the shared eBay-grammar spec row
       // (two-column label/value with hairlines) instead of a bespoke
-      // itemDetailRow layout.
+      // itemDetailRow layout, and its label is the listing detail's own
+      // maintained entry rather than a second spelling of "Condition".
       expect(infoSections).toContain('CommerceSpecRow');
-      expect(infoSections).toContain('Condition');
+      expect(infoSections).toContain('label={itemCopy.conditionLabel}');
     });
   });
 
   // ── §6 Compact dock geometry ──
   describe('compact dock geometry', () => {
-    it('Buy Now button label does not include price', () => {
+    it('Buy now button label does not include price', () => {
       // The old label was `Buy Now · £X`. The new label is just "Buy now".
-      // Owner layer: AuctionDetailDock owns the dock actions.
+      // Owner layer: the detail model owns auction control words, in one place — the dock renders
+      // them, and `dock.actions` no longer holds a second copy of the same control.
       // Copy is localized — assert the i18n wiring and the en.json value.
       const en = JSON.parse(readFileSync(resolve(__dirname, '../i18n/locales/en.json'), 'utf-8'));
       expect(dock).not.toContain('Buy Now ·');
-      expect(dock).toMatch(/actions\.buyNow/);
-      expect(en.commerce.auction.dock.actions.buyNow).toBe('Buy now');
+      expect(dock).toMatch(/presentation\.action\.buyNow/);
+      expect(en.commerce.auction.presentation.action.buyNow).toBe('Buy now');
+      expect(en.commerce.auction.dock.actions.buyNow).toBeUndefined();
     });
 
     it('uses compact button labels', () => {

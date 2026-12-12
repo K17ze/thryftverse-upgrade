@@ -146,8 +146,6 @@ export interface UseAuctionDetailResult {
   loading: boolean;
   refreshing: boolean;
   error: string | null;
-  bidActivityError: boolean;
-  setBidActivityError: React.Dispatch<React.SetStateAction<boolean>>;
   relatedAuctions: MarketAuction[];
   relatedLoading: boolean;
   lastFetchAt: number | null;
@@ -245,7 +243,6 @@ export function useAuctionDetail(
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [bidActivityError, setBidActivityError] = React.useState(false);
 
   const [bidSheetVisible, setBidSheetVisible] = React.useState(false);
   const [preBidSheetVisible, setPreBidSheetVisible] = React.useState(false);
@@ -362,7 +359,6 @@ export function useAuctionDetail(
       serverNowRef.current = res.serverNow;
       setAuction(res.auction);
       setBidActivity(res.bidActivity);
-      setBidActivityError(false);
       setError(null);
       setLastFetchAt(Date.now());
       resync(res.serverNow);
@@ -1166,8 +1162,6 @@ export function useAuctionDetail(
     loading,
     refreshing,
     error,
-    bidActivityError,
-    setBidActivityError,
     relatedAuctions,
     relatedLoading,
     lastFetchAt,

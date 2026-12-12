@@ -106,6 +106,18 @@ describe('discovery to detail photo continuity', () => {
     await hook.close();
   });
 
+  it('does not resurrect a fullscreen viewer when returning to an earlier route identity', async () => {
+    const hook = await mount({ listing: item, listingId: 'jacket' });
+    await act(async () => hook.current.openViewer(1));
+    expect(hook.current.isViewerVisible).toBe(true);
+
+    await hook.update({ listing: item, listingId: 'shoes' });
+    expect(hook.current.isViewerVisible).toBe(false);
+    await hook.update({ listing: item, listingId: 'jacket' });
+    expect(hook.current.isViewerVisible).toBe(false);
+    await hook.close();
+  });
+
   it('supports legacy galleries and clamps selections without accepting non-finite indices', async () => {
     const hook = await mount({ listing: { ...item, media: [], images: ['', 'cover.jpg', 'detail.jpg'] }, initialMediaUri: 'detail.jpg' });
     expect(hook.current.activeIndex).toBe(1);

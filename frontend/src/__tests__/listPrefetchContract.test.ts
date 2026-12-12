@@ -86,6 +86,7 @@ interface PassThroughEntry {
 const PASS_THROUGH: PassThroughEntry[] = [
   { file: 'screens/HomeScreen.tsx', leaf: 'components/home/HomeMasonryFeed.tsx' },
   { file: 'components/browse/BrowseResults.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx' },
+  { file: 'screens/ExploreCollectionScreen.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx' },
   { file: 'screens/BrowseScreen.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx', via: 'components/browse/BrowseResults.tsx' },
   { file: 'components/discovery/DiscoveryFeedView.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx' },
   { file: 'components/discovery/DiscoverySearchResultsView.tsx', leaf: 'components/discover/PinterestMasonryGrid.tsx' },

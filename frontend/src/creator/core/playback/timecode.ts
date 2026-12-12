@@ -11,8 +11,8 @@
  * that turns timeline positions into media time (`TimelineProjector.ts`, `PlaybackClock.ts`).
  *
  * Two things this file deliberately does *not* own:
- * - `computeTotalDuration` and the clip/sequence records stay with the timeline feature that
- *   computes them; this module formats a number it is given.
+ * - the clip records and the timeline total stay with the timeline feature that computes them
+ *   (`TimelineProjector`); this module formats a number it is given.
  * - the UI-thread copy of the format inside `creator/poster/timeline/Playhead.tsx`. That one is
  *   a Reanimated **worklet**: worklets run on the UI thread and cannot import a plain function,
  *   so it must stay a local implementation. It is written to produce the same string for every

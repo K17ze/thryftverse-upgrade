@@ -3,17 +3,18 @@ import { useFormattedPrice } from '../useFormattedPrice';
 import { toIze, formatIzeAmount, formatFiatAmount } from '../../utils/currency';
 
 export interface AuctionValueLockup {
-  izeText: string;
-  localText: string | null;
+  primaryText: string;
+  equivalentText: string | null;
 }
 
 export type FormatValueLockup = (amountGbp: number) => AuctionValueLockup;
 
 /**
- * Separate 1ZE + local text for the value lockup primitive.
- * Always returns the canonical 1ZE text as izeText and local as localText.
- * In fiat-only display mode, izeText holds the local value and localText is null,
- * preserving the user's display preference.
+ * Value lockup for auction surfaces. The currency the bidder operates in leads:
+ * fiat headlines in 'fiat' and dual ('both') modes, with the 1ZE investment-unit
+ * conversion as a labelled subordinate line. Only the explicit 'ize' mode —
+ * a deliberate user preference — headlines the investment unit, because an
+ * unlabeled unit must never headline a bid amount (eBay/StockX convention).
  */
 export function useAuctionValueLockup(): {
   formatValueLockup: FormatValueLockup;
@@ -23,12 +24,12 @@ export function useAuctionValueLockup(): {
 
   const formatValueLockup = useCallback((amountGbp: number): AuctionValueLockup => {
     const izeAmount = toIze(amountGbp, 'GBP', fxRates);
-    const izeText = formatIzeAmount(izeAmount, 2);
+    const izePart = formatIzeAmount(izeAmount, 2);
     const fiatValue = izeAmount * (fxRates?.[currencyCode] ?? 1);
-    const fiatText = formatFiatAmount(fiatValue, currencyCode, 2);
-    if (displayMode === 'ize') return { izeText, localText: null };
-    if (displayMode === 'fiat') return { izeText: fiatText, localText: null };
-    return { izeText, localText: fiatText };
+    const fiatPart = formatFiatAmount(fiatValue, currencyCode, 2);
+    if (displayMode === 'ize') return { primaryText: izePart, equivalentText: null };
+    if (displayMode === 'fiat') return { primaryText: fiatPart, equivalentText: null };
+    return { primaryText: fiatPart, equivalentText: `≈ ${izePart}` };
   }, [fxRates, currencyCode, displayMode]);
 
   return { formatValueLockup, currencySymbol };

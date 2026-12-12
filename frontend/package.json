@@ -70,7 +70,7 @@
     "i18n:extract": "i18next --config i18next-parser.config.js",
     "i18n:check": "node scripts/check-i18n-usage.mjs",
     "i18n:parity": "node scripts/validate-locales.mjs",
-    "deploy:prod:validate": "node scripts/validate-production-env.mjs .env.production",
+    "deploy:prod:validate": "npm --prefix ../backend/api run check:env -- --production-file ../../.env.production",
     "docker:up:prod": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build",
     "docker:down:prod": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml down",
     "docker:logs:prod": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml logs -f api ml-service key-service",

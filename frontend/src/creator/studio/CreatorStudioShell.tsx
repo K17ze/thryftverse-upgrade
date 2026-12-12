@@ -1,6 +1,7 @@
 import React from 'react';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorDraftStorageOrigin } from '../core/projectStore/draftStorage';
 
 // ───────────────────────────────────────────────────────────────────────────
 // Creator Studio Shell — dispatch wrapper
@@ -16,6 +17,7 @@ import type { CreatorInitialMedia } from '../../navigation/types';
 interface CreatorStudioRouteParams {
   type?: 'look' | 'poster' | 'moodboard';
   draftId?: string;
+  draftOrigin?: CreatorDraftStorageOrigin;
   templateId?: string;
   sourceDocumentId?: string;
   initialMediaUri?: string;
@@ -38,6 +40,7 @@ export function CreatorStudioScreen() {
       : 'look';
   const [activeType, setActiveType] = React.useState<'look' | 'poster' | 'moodboard'>(initialType);
   const draftId = route.params?.draftId;
+  const draftOrigin = route.params?.draftOrigin;
   const templateId = route.params?.templateId;
   const sourceDocumentId = route.params?.sourceDocumentId;
   const initialMediaUri = route.params?.initialMediaUri;
@@ -63,6 +66,7 @@ export function CreatorStudioScreen() {
     return (
       <LookComposerScreen
         draftId={draftId}
+        draftOrigin={draftOrigin}
         templateId={templateId}
         sourceDocumentId={sourceDocumentId}
         initialMediaUri={initialMediaUri}
@@ -85,6 +89,7 @@ export function CreatorStudioScreen() {
     return (
       <PosterComposerScreen
         draftId={draftId}
+        draftOrigin={draftOrigin}
         templateId={templateId}
         sourceDocumentId={sourceDocumentId}
         initialMediaUri={initialMediaUri}

@@ -45,12 +45,17 @@ export function useCommerceMediaPager({
   const [selection, setSelection] = useState(initial);
   const [zoomLocks, setZoomLocks] = useState<ReadonlySet<string>>(() => new Set());
   const selected = useRef(initial);
+  // A pinch can begin before a native FlatList swipe has settled. Remember
+  // the page whose image received the second pointer, stop the in-flight
+  // scroll there, and ignore stale viewability reports until that page owns
+  // the viewport again.
+  const zoomOwner = useRef<{ key: string; mediaKey: string; index: number } | null>(null);
   const lastLayout = useRef<{ width: number; order: string; seedIndex: number; hasMedia: boolean } | null>(null);
   const waitingFor = useRef<number | undefined>(undefined);
   const openingSeed = useRef(initialIndex);
   const alignmentFrame = useRef<number | null>(null);
-  const latest = useRef({ keys, visible, onIndexChange });
-  latest.current = { keys, visible, onIndexChange };
+  const latest = useRef({ keys, items, visible, onIndexChange });
+  latest.current = { keys, items, visible, onIndexChange };
 
   const select = useCallback((index: number, report: boolean) => {
     const { keys: currentKeys, visible: isVisible, onIndexChange: onChange } = latest.current;
@@ -86,9 +91,17 @@ export function useCommerceMediaPager({
     if (!prior) openingSeed.current = initialIndex;
     lastLayout.current = { width: pageWidth, order, seedIndex, hasMedia: keys.length > 0 };
     if (!keys.length) {
+      zoomOwner.current = null;
       waitingFor.current = undefined;
       cancelAlignment();
       return;
+    }
+    if (zoomOwner.current) {
+      const ownerIndex = keys.indexOf(zoomOwner.current.mediaKey);
+      if (ownerIndex >= 0) zoomOwner.current = { ...zoomOwner.current, index: ownerIndex };
+      else {
+        zoomOwner.current = null;
+      }
     }
     const opening = !prior?.hasMedia;
     const externalChange = followIndex && prior?.seedIndex !== seedIndex && selected.current.index !== seedIndex;
@@ -113,6 +126,7 @@ export function useCommerceMediaPager({
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const { keys: currentKeys, visible: isVisible } = latest.current;
     if (!isVisible) return;
+    if (zoomOwner.current) return;
     for (const token of viewableItems) {
       if (token.isViewable === false || token.index == null) continue;
       const key = currentKeys[token.index];
@@ -125,6 +139,11 @@ export function useCommerceMediaPager({
   }, [select]);
 
   const onScrollBeginDrag = useCallback(() => {
+    if (zoomOwner.current) {
+      const index = zoomOwner.current.index;
+      if (index != null) listRef.current?.scrollToIndex({ index, animated: false });
+      return;
+    }
     waitingFor.current = undefined;
     cancelAlignment();
   }, [cancelAlignment]);
@@ -132,6 +151,7 @@ export function useCommerceMediaPager({
     if (latest.current.keys[index] == null) return;
     // Only the chosen thumbnail is an intentional change. Intermediate pages
     // crossed during a long animated jump must not move the parent selection.
+    zoomOwner.current = null;
     waitingFor.current = index;
     cancelAlignment();
     select(index, true);
@@ -139,6 +159,30 @@ export function useCommerceMediaPager({
   }, [select, cancelAlignment]);
 
   const setZoomLock = useCallback((key: string, locked: boolean) => {
+    if (locked) {
+      const { items: currentItems, keys: currentKeys } = latest.current;
+      const index = currentItems.findIndex((item, itemIndex) => mediaStagePageKey(item, itemIndex) === key);
+      if (index >= 0) {
+        const isNewOwner = zoomOwner.current?.key !== key || zoomOwner.current.index !== index;
+        zoomOwner.current = { key, mediaKey: currentKeys[index], index };
+        if (isNewOwner) {
+          waitingFor.current = index;
+          cancelAlignment();
+          select(index, true);
+          // Correct the viewport to the page that received the second pointer.
+          // scrollEnabled blocks later drags; this command asks the list to
+          // settle an already-started drag on the zoom owner.
+          listRef.current?.scrollToIndex({ index, animated: false });
+        }
+      }
+    } else if (zoomOwner.current?.key === key) {
+      const index = zoomOwner.current.index;
+      zoomOwner.current = null;
+      if (latest.current.keys[index] != null) {
+        waitingFor.current = index;
+        listRef.current?.scrollToIndex({ index, animated: false });
+      }
+    }
     setZoomLocks((previous) => {
       if (previous.has(key) === locked) return previous;
       const next = new Set(previous);
@@ -146,7 +190,7 @@ export function useCommerceMediaPager({
       else next.delete(key);
       return next;
     });
-  }, []);
+  }, [cancelAlignment, select]);
 
   const indexOfSelection = selectedKeyIndex(keys, selection);
   const activeIndex = indexOfSelection >= 0 ? indexOfSelection : boundIndex(selection.index, keys.length);

@@ -1,5 +1,9 @@
 import React from 'react';
+import type { ViewToken } from 'react-native';
 import { fetchRecommendations } from '../../platform/product/recommendationService';
+import { confirmRecommendationImpressions } from '../../platform/product/recommendationImpressions';
+import { useRecommendationImpressions } from '../useRecommendationImpressions';
+import type { ImpressionEntry } from '../../domain';
 import type {
   RecommendationItem,
   RecommendationSection,
@@ -36,6 +40,13 @@ export interface ContinueExploringFeed {
   loadMore: () => Promise<void>;
   /** Deliberate retry of the page that failed, from the rail's footer. */
   retryPage: () => Promise<void>;
+  /** Which serve emitted each item in the accumulated feed. This rail is the one
+   *  section the backend keyset-pages, so its items come from several different
+   *  serves; an impression has to be confirmed by the one that produced it or the
+   *  backend finds no row to update and nothing is recorded. */
+  serveByListing: ReadonlyMap<string, string>;
+  /** Wire to the rail's list. Receives the items this person actually reached. */
+  onViewableItemsChanged: (info: { changed: ViewToken[]; viewableItems: ViewToken[] }) => void;
 }
 
 /** Append a page's items without ever showing the same id twice. The backend
@@ -54,6 +65,9 @@ export function mergeSectionItems(
 export function useContinueExploringFeed(
   initialSection: RecommendationSection | undefined,
   listingId: string,
+  /** The serve that produced `initialSection`, or null when the response carried
+   *  none. Null means impressions from page one stay unconfirmed. */
+  initialRequestId?: string | null,
 ): ContinueExploringFeed | null {
   // Seed key is stable for a given first page and changes only when the
   // listing changes or a genuine new first page arrives — the two cases where
@@ -67,6 +81,10 @@ export function useContinueExploringFeed(
   const [items, setItems] = React.useState<RecommendationItem[]>(
     () => (initialSection ? initialSection.items : []),
   );
+  // Serve identity per item, accumulated alongside the items. First write for a
+  // listing wins: an item that reappears in a later page was already served to
+  // this person by the earlier one, and that is the serve its impression row belongs to.
+  const serveByListingRef = React.useRef<Map<string, string>>(new Map());
   const [cursor, setCursor] = React.useState<string | undefined>(
     () => initialSection?.nextCursor,
   );
@@ -84,6 +102,15 @@ export function useContinueExploringFeed(
     if (seedRef.current === seedKey) return;
     seedRef.current = seedKey;
     setItems(initialSection ? initialSection.items : []);
+    // The first page belongs to the serve that answered the listing request; later
+    // pages record their own. Resetting here is what keeps a new listing from
+    // inheriting the previous one's attribution.
+    serveByListingRef.current = new Map();
+    if (initialRequestId && initialSection) {
+      for (const item of initialSection.items) {
+        serveByListingRef.current.set(item.id, initialRequestId);
+      }
+    }
     setCursor(initialSection?.nextCursor);
     setHasMore(!!initialSection?.nextCursor);
     setIsPaginating(false);
@@ -111,6 +138,19 @@ export function useContinueExploringFeed(
         setHasMore(false);
         return;
       }
+      // Record the serve that produced this page before merging it in. Each
+      // continuation is its own request with its own impression rows, so an item
+      // from page three cannot be confirmed against page one's serve.
+      const pageRequestId = typeof res.decision?.requestId === 'string' && res.decision.requestId.trim().length > 0
+        ? res.decision.requestId.trim()
+        : null;
+      if (pageRequestId) {
+        for (const item of next.items) {
+          if (!serveByListingRef.current.has(item.id)) {
+            serveByListingRef.current.set(item.id, pageRequestId);
+          }
+        }
+      }
       setItems((prev) => mergeSectionItems(prev, next.items));
       setCursor(next.nextCursor);
       setHasMore(!!next.nextCursor);
@@ -136,6 +176,20 @@ export function useContinueExploringFeed(
     [requestMore],
   );
 
+  /* This is the only recommendation surface on product detail that spans several
+     serves — every continuation is a new request with its own impression rows.
+     Confirming through `serveByListing` rather than the first page's serve is what
+     lets an item from page three be attributed to the serve that produced it;
+     otherwise the backend finds no row to update and nothing is recorded. */
+  const onViewableItemsChanged = useRecommendationImpressions(
+    React.useCallback((entries: ImpressionEntry[]) => {
+      void confirmRecommendationImpressions(entries, (listingId) => {
+        const requestId = serveByListingRef.current.get(listingId);
+        return requestId ? { requestId } : null;
+      });
+    }, []),
+  ).onViewableItemsChanged;
+
   if (!initialSection) return null;
 
   return {
@@ -145,5 +199,7 @@ export function useContinueExploringFeed(
     error,
     loadMore,
     retryPage,
+    serveByListing: serveByListingRef.current,
+    onViewableItemsChanged,
   };
 }

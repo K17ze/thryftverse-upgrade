@@ -23,6 +23,9 @@ import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 import { normaliseOrderStatus, isTerminalStatus, humaniseStatus } from '../../utils/orderDetailLogic';
+// "Is this shipment in flight" is the shared vocabulary's answer, not a list of
+// status spellings this module keeps.
+import { isInTransitStatus } from '../../../../packages/domain/orderStatus';
 import { formatShortDate } from '../../utils/dateFormat';
 import type { SellerHubTask } from '../../services/sellerHubApi';
 
@@ -69,7 +72,7 @@ interface OrderSla {
 function orderSla(order: Pick<SellerOrderPreview, 'status' | 'shipByDate'>): OrderSla | null {
   const status = normaliseOrderStatus(order.status);
   if (status === 'created') return { label: 'Awaiting payment', tone: 'pending' };
-  if (isTerminalStatus(status) || status === 'shipped' || status === 'in transit' || status === 'out for delivery') {
+  if (isTerminalStatus(status) || isInTransitStatus(status)) {
     return null;
   }
   if (!order.shipByDate) return null;

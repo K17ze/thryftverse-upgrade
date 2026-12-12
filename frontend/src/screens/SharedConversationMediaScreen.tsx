@@ -13,8 +13,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { ChromeGeometry, Space, Radius, Control, Stroke } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Space, Radius, Control, Stroke, FeedLayout } from '../theme/designTokens';
+import { TypographyV2, numericNumericMetaStyle, typographyV2Style } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
@@ -25,17 +25,34 @@ import { useToast } from '../context/ToastContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { deleteConversationMessageOnApi, fetchConversationMediaFromApi } from '../services/chatApi';
 import {
+  buildMediaGridEntries,
   mergeMediaItems,
   toLocalMediaItem,
   toRemoteMediaItem,
+  type MediaGridEntry,
   type SharedMediaItem,
 } from '../utils/conversationMedia';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SharedConversationMedia'>;
 
-const GAP = 2;
-const COLS = 3;
-const FILTER_THRESHOLD = 6;
+/**
+ * A shared-media library is a three-up grid on every phone: the density a
+ * person scans thumbnails with, and the density this app already ships for its
+ * other personal media library (ClosetMediaGrid). It is deliberately NOT the
+ * browse-feed column ladder, which exists to show product cards with title and
+ * price chrome at two columns on a phone.
+ *
+ * The density is this surface's decision. The geometry is not: the gutter, the
+ * content inset and the tile width come from the published FeedLayout contract,
+ * so the tiles land on the same 16pt keyline as every other grid in the app.
+ * Half the gutter lives in each cell, the rest in the content inset —
+ * `FeedLayout.gridContentInset` plus `CELL_PAD` equals `FeedLayout.gridEdgeMargin`,
+ * and `FeedLayout.tileWidth` is the tile width that arithmetic produces.
+ */
+const GRID_COLUMNS = 3;
+const GRID_GAP = FeedLayout.gridGap;
+const CELL_PAD = GRID_GAP / 2;
+const CONTENT_INSET = FeedLayout.gridContentInset;
 const CHECK_SIZE = 22;
 const VIDEO_PLAY_BADGE = 40;
 const VIDEO_PLAY_ICON = 22;
@@ -50,7 +67,8 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
   const { t } = useAppTranslation('messaging');
-  const thumbSize = (width - Space.xl - GAP * (COLS - 1)) / COLS;
+  // Tile width from the published grid contract, not local arithmetic.
+  const tileEdge = FeedLayout.tileWidth(width, GRID_COLUMNS);
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -71,9 +89,18 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
 
   // Sender attribution labels — resolved through participantProfiles so the
   // preview sheet names the real sender, never a guessed one.
+  //
+  // The memo is keyed on the strings themselves, not on `t`. These labels feed
+  // the media fetch, and that fetch is what the mount effect runs: keyed on the
+  // translator's identity, a re-created `t` — a language change, a provider
+  // re-render — would change the callback identity, re-fire the mount effect,
+  // set state, and loop. Keyed on the words, the fetch only re-runs when the
+  // words actually change.
+  const youLabel = t('sharedMedia.you');
+  const unknownSenderLabel = t('common.thryftUser');
   const senderLabels = useMemo(
-    () => ({ you: t('sharedMedia.you'), unknown: t('common.thryftUser') }),
-    [t],
+    () => ({ you: youLabel, unknown: unknownSenderLabel }),
+    [youLabel, unknownSenderLabel],
   );
 
   const allMedia = useMemo<MediaItem[]>(() => {
@@ -147,14 +174,33 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
   const photos = useMemo(() => mergedMedia.filter((m) => !m.isVideo), [mergedMedia]);
   const videos = useMemo(() => mergedMedia.filter((m) => m.isVideo), [mergedMedia]);
 
-  const showFilter =
-    photos.length >= FILTER_THRESHOLD && videos.length >= FILTER_THRESHOLD;
+  // A filter is offered when it can actually change what the grid shows.
+  // The rule here used to be "six or more of BOTH types", which left a
+  // conversation with thirty photos and one video with no way to see the
+  // photos on their own — while finding that one video is exactly the task a
+  // media library is opened for. Both types must exist for a type filter to
+  // mean anything: with photos only, a "Photos" chip is just "All" again.
+  const showFilter = photos.length > 0 && videos.length > 0;
+  const filterCounts: Record<Filter, number> = {
+    all: mergedMedia.length,
+    photos: photos.length,
+    videos: videos.length,
+  };
 
   const filteredMedia = useMemo(() => {
     if (filter === 'photos') return photos;
     if (filter === 'videos') return videos;
     return mergedMedia;
   }, [mergedMedia, photos, videos, filter]);
+
+  // A library is read in day sections: the question is "the photo from last
+  // month", and a flat grid of a hundred thumbnails answers it only by
+  // scrolling. The sections exist because mergeMediaItems gave both sources
+  // one ordering.
+  const gridEntries = useMemo<MediaGridEntry[]>(
+    () => buildMediaGridEntries(filteredMedia),
+    [filteredMedia],
+  );
 
   const handlePress = (item: MediaItem) => {
     haptic.light();
@@ -239,92 +285,123 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
     return unsubscribe;
   }, [navigation, selectionMode, exitSelectionMode]);
 
-  const subtitle =
-    mergedMedia.length > 0
-      ? t('sharedMedia.summary', { photoCount: photos.length, photoPlural: photos.length === 1 ? '' : 's', videoCount: videos.length, videoPlural: videos.length === 1 ? '' : 's' })
-      : undefined;
+  // The header states what the library holds. This sentence used to be built
+  // by the component — `photoPlural: photos.length === 1 ? '' : 's'` — and
+  // handed to the catalogue as a parameter, which meant all thirteen
+  // translations, every one of which carries its own `{{photoPlural}}` slot,
+  // were being filled with English grammar: a Russian reader saw
+  // "2 фотоs". Only the count crosses the boundary now, and each language
+  // selects its own form. A part is stated only when it exists, so a
+  // photo-only library no longer reports "0 videos".
+  const summaryParts: string[] = [];
+  if (photos.length > 0) {
+    summaryParts.push(t('sharedMedia.summaryPhotos', { count: photos.length }));
+  }
+  if (videos.length > 0) {
+    summaryParts.push(t('sharedMedia.summaryVideos', { count: videos.length }));
+  }
+  // The join is punctuation, not copy — the separator already sat inside the
+  // translated strings this replaces.
+  const subtitle = summaryParts.length > 0 ? summaryParts.join(' · ') : undefined;
 
-  const renderItem = ({ item }: { item: MediaItem }) => {
-    const selected = selectedIds.has(item.id);
+  // The grid renders two entry kinds from one list: a day heading that spans
+  // the full row, and a media cell that keeps the default single-column span.
+  // Keeping it one list keeps one virtualiser and one scroll — the headings are
+  // part of the grid's own structure, not a second scroller bolted above it.
+  const renderEntry = ({ item }: { item: MediaGridEntry }) => {
+    if (item.kind === 'heading') {
+      // A section heading is not a card. Flat canvas, one line of bold small
+      // type, no container and no stroke: the tiles below it are the content.
+      return (
+        <View style={styles.dayHeading} accessibilityRole="header">
+          <Text style={styles.dayHeadingText}>{item.label}</Text>
+        </View>
+      );
+    }
+
+    const media = item.item;
+    const selected = selectedIds.has(media.id);
     return (
-      <AnimatedPressable
-        style={[
-          styles.thumbWrap,
-          { width: thumbSize, height: thumbSize },
-          selectionMode && selected && styles.thumbSelected,
-        ]}
-        onPress={() =>
-          selectionMode ? toggleSelection(item) : handlePress(item)
-        }
-        onLongPress={() =>
-          selectionMode ? undefined : enterSelectionMode(item)
-        }
-        activeOpacity={0.85}
-        scaleValue={0.97}
-        hapticFeedback="light"
-        accessibilityLabel={
-          selectionMode
-            ? t('sharedMedia.selectItem', {
-                action: selected ? t('sharedMedia.deselect') : t('sharedMedia.select'),
-                type: item.isVideo ? t('sharedMedia.video') : t('sharedMedia.photo'),
-              })
-            : item.isVideo
-              ? t('sharedMedia.viewSharedVideo')
-              : t('sharedMedia.viewSharedPhoto')
-        }
-        accessibilityHint={
-          selectionMode ? t('sharedMedia.selectHint') : undefined
-        }
-        accessibilityRole="button"
-        accessibilityState={selectionMode ? { selected } : undefined}
-      >
-        {item.isVideo ? (
-          <View style={[styles.thumb, styles.videoTile, { width: thumbSize, height: thumbSize }]}>
-            {item.thumbnailUri ? (
-              <ExpoImage
-                source={{ uri: item.thumbnailUri }}
-                style={[styles.thumb, { width: thumbSize, height: thumbSize }]}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                recyclingKey={item.thumbnailUri}
-                accessibilityLabel={t('sharedMedia.videoThumbnail')}
-              />
-            ) : null}
-          </View>
-        ) : (
-          <CachedImage
-            uri={item.mediaUri}
-            style={[styles.thumb, { width: thumbSize, height: thumbSize }]}
-            contentFit="cover"
-          />
-        )}
-        {item.isVideo && !selectionMode && (
-          <View style={styles.videoBadge}>
-            <AppIcon concept="play" variant="filled" size="standard" color="scrimTextPrimary" decorative />
-          </View>
-        )}
-        {selectionMode && (
-          <View style={styles.checkOverlay}>
-            <View
-              style={[
-                styles.checkCircle,
-                selected
-                  ? styles.checkCircleFilled
-                  : styles.checkCircleEmpty,
-              ]}
-            >
-              {selected && (
-                <AppIcon
-                  concept="check"
-                  size="xs"
-                  color="textInverse"
-                  decorative
+      <View style={styles.cell}>
+        <AnimatedPressable
+          style={[
+            styles.thumbWrap,
+            { width: tileEdge, height: tileEdge },
+            selectionMode && selected && styles.thumbSelected,
+          ]}
+          onPress={() =>
+            selectionMode ? toggleSelection(media) : handlePress(media)
+          }
+          onLongPress={() =>
+            selectionMode ? undefined : enterSelectionMode(media)
+          }
+          activeOpacity={0.85}
+          scaleValue={0.97}
+          hapticFeedback="light"
+          accessibilityLabel={
+            selectionMode
+              ? t('sharedMedia.selectItem', {
+                  action: selected ? t('sharedMedia.deselect') : t('sharedMedia.select'),
+                  type: media.isVideo ? t('sharedMedia.video') : t('sharedMedia.photo'),
+                })
+              : media.isVideo
+                ? t('sharedMedia.viewSharedVideo')
+                : t('sharedMedia.viewSharedPhoto')
+          }
+          accessibilityHint={
+            selectionMode ? t('sharedMedia.selectHint') : undefined
+          }
+          accessibilityRole="button"
+          accessibilityState={selectionMode ? { selected } : undefined}
+        >
+          {media.isVideo ? (
+            <View style={[styles.thumb, styles.videoTile, { width: tileEdge, height: tileEdge }]}>
+              {media.thumbnailUri ? (
+                <ExpoImage
+                  source={{ uri: media.thumbnailUri }}
+                  style={[styles.thumb, { width: tileEdge, height: tileEdge }]}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  recyclingKey={media.thumbnailUri}
+                  accessibilityLabel={t('sharedMedia.videoThumbnail')}
                 />
-              )}
+              ) : null}
             </View>
-          </View>
-        )}
-      </AnimatedPressable>
+          ) : (
+            <CachedImage
+              uri={media.mediaUri}
+              style={[styles.thumb, { width: tileEdge, height: tileEdge }]}
+              contentFit="cover"
+            />
+          )}
+          {media.isVideo && !selectionMode && (
+            <View style={styles.videoBadge}>
+              <AppIcon concept="play" variant="filled" size="standard" color="scrimTextPrimary" decorative />
+            </View>
+          )}
+          {selectionMode && (
+            <View style={styles.checkOverlay}>
+              <View
+                style={[
+                  styles.checkCircle,
+                  selected
+                    ? styles.checkCircleFilled
+                    : styles.checkCircleEmpty,
+                ]}
+              >
+                {selected && (
+                  <AppIcon
+                    concept="check"
+                    size="xs"
+                    color="textInverse"
+                    decorative
+                  />
+                )}
+              </View>
+            </View>
+          )}
+        </AnimatedPressable>
+      </View>
     );
   };
 
@@ -399,10 +476,17 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
                 hapticFeedback="selection"
                 accessibilityRole="tab"
                 accessibilityLabel={t('sharedMedia.filter', { label })}
+                // The count the chip yields is visible, so it has to be
+                // announced too. It is a number, not a sentence: no language
+                // has to agree on how to phrase it.
+                accessibilityValue={{ text: String(filterCounts[f]) }}
                 accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.filterText, active && styles.filterTextActive]}>
                   {label}
+                </Text>
+                <Text style={[styles.filterCount, active && styles.filterCountActive]}>
+                  {filterCounts[f]}
                 </Text>
               </AnimatedPressable>
             );
@@ -431,12 +515,20 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
         )
       ) : (
         <FlashList
-          data={filteredMedia}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          numColumns={COLS}
+          data={gridEntries}
+          keyExtractor={(entry) => entry.key}
+          renderItem={renderEntry}
+          numColumns={GRID_COLUMNS}
+          getItemType={(entry) => entry.kind}
+          overrideItemLayout={(layout, entry, _index, maxColumns) => {
+            // A day heading occupies the whole row. The span is clamped to the
+            // column count the list is actually rendering — the same guard every
+            // other spanned row in this app applies.
+            if (entry.kind === 'heading') {
+              layout.span = Math.max(1, Math.min(GRID_COLUMNS, maxColumns));
+            }
+          }}
           contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={{ height: GAP }} />}
           showsVerticalScrollIndicator={false}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={ListPrefetch.feed}
@@ -482,9 +574,32 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     listContent: {
-      paddingHorizontal: Space.md,
+      // The grid's published inset, not a screen-local padding. `gridContentInset`
+      // plus the half-gutter every cell carries is exactly what lands a tile's
+      // visible edge on `FeedLayout.gridEdgeMargin` — the 16pt keyline every
+      // other media grid in this app uses. The filter row above already sits on
+      // that keyline, so chips and tiles align.
+      paddingHorizontal: CONTENT_INSET,
       paddingTop: Space.sm,
       paddingBottom: ChromeGeometry.screenBottomInset },
+    cell: {
+      // The gutter belongs to the cell, not the tile: the list sizes cells from
+      // its own content box, so a per-tile margin would only shrink the media
+      // and leave the gutter wherever the layout manager pleased.
+      paddingHorizontal: CELL_PAD,
+      paddingBottom: GRID_GAP },
+    dayHeading: {
+      // Same horizontal padding as a cell, so the heading starts on the same
+      // keyline as the tiles under it rather than sitting inside the gutter.
+      paddingHorizontal: CELL_PAD,
+      paddingTop: Space.lg,
+      paddingBottom: Space.sm },
+    dayHeadingText: {
+      // The one role this design system permits capitals for, used for the
+      // reason it exists: a section heading has to read as a heading and not as
+      // prose. Colour, not a container, is what separates it from the grid.
+      ...typographyV2Style('label'),
+      color: colors.textPrimary },
     footerLoading: {
       paddingVertical: Space.lg,
       alignItems: 'center' },
@@ -506,6 +621,8 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceAlt,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
+      flexDirection: 'row',
+      gap: Space.smPlus,
       alignItems: 'center',
       justifyContent: 'center' },
     filterChipActive: {
@@ -517,11 +634,19 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary },
     filterTextActive: {
       color: colors.textInverse },
+    filterCount: {
+      // A count is a number, so it gets the number treatment: tabular figures,
+      // so 9 and 11 occupy the same width and the chips do not shuffle when a
+      // page loads. It is the quietest thing inside the chip.
+      ...numericNumericMetaStyle,
+      color: colors.textMuted },
+    filterCountActive: {
+      color: colors.textInverse,
+      opacity: 0.72 },
     thumbWrap: {
       borderRadius: Radius.sm,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt,
-      marginRight: GAP,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },
     thumbSelected: {

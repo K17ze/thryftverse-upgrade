@@ -19,6 +19,14 @@ import {
 import { CreatorDocumentConflictError } from '../../services/creatorDocumentsApi';
 import { isNetworkError } from './publishWorkflowShared';
 
+/** Whether a response proves that the publication request was rejected. */
+export function isDefinitivePublishRejection(error: unknown): boolean {
+  if (!(error instanceof ApiRequestError) || typeof error.status !== 'number') return false;
+  if (error.status < 400 || error.status >= 500 || error.status === 408 || error.status === 429) return false;
+  const code = readServerCode(error.details);
+  return code !== 'IDEMPOTENCY_CONFLICT' && code !== 'IDEMPOTENCY_REPLAY_UNVERIFIABLE';
+}
+
 /**
  * The closed union of publish failure reasons. 'raw' is the honest
  * fallback for errors with no typed classification — Snap's
@@ -36,7 +44,8 @@ export type PublishFailureReason =
   | 'publication_failed'       // server worker reported a terminal failure
   | 'publication_timeout'      // async wait budget exhausted (unknown outcome)
   | 'publication_pending'      // schedule lookup: still processing server-side
-  | 'publication_not_found'    // keyed lookup 404 — the command never landed
+  | 'attempt_unavailable'      // no local idempotency key is available to check
+  | 'publication_not_found'    // no receipt visible yet; outcome remains unknown
   | 'publication_superseded'   // schedule row cancelled by a newer attempt
   | 'unauthorized'             // 401
   | 'forbidden'                // 403

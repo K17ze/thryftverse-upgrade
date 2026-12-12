@@ -60,6 +60,7 @@ export function usePosterFrames({
   // The localize hop is async — an unmount mid-copy must not land a
   // state update on a dead provider.
   const mountedRef = useRef(true);
+  const replacementRevisionRef = useRef(new Map<string, number>());
   useEffect(() => () => { mountedRef.current = false; }, []);
 
   const addPosterFrame = useCallback((media?: CreatorInitialMedia) => {
@@ -172,17 +173,29 @@ export function usePosterFrames({
 
   const replacePosterFrameMedia = useCallback((pageId: string, media: CreatorInitialMedia) => {
     if (document.type !== 'poster') return;
+    const documentId = document.id;
+    const intentKey = JSON.stringify([documentId, pageId]);
+    const revision = (replacementRevisionRef.current.get(intentKey) ?? 0) + 1;
+    replacementRevisionRef.current.set(intentKey, revision);
+    const initialPage = document.pages.find((page) => page.id === pageId);
+    if (!initialPage) return;
+    const initialMedia = initialPage.layers.find((layer) => layer.type === 'media');
+    const sourceUri = initialMedia?.type === 'media' ? initialMedia.payload.mediaUri : null;
     void localizeEntryMedia([media]).then(([localized]) => {
-      if (!mountedRef.current) return;
-      if (documentRef.current.type !== 'poster') return;
+      if (!mountedRef.current || replacementRevisionRef.current.get(intentKey) !== revision) return;
+      const live = documentRef.current;
+      if (live.type !== 'poster' || live.id !== documentId || !live.pages.some((page) => page.id === pageId)) return;
       setDocumentState((prev) => {
-        if (prev.type !== 'poster') return prev;
+        if (prev.type !== 'poster' || prev.id !== documentId) return prev;
         const pageIndex = prev.pages.findIndex((p) => p.id === pageId);
         if (pageIndex === -1) return prev;
         const pages = [...prev.pages];
         const page = { ...pages[pageIndex] };
         // Find existing media layer or create a new one
         const existingMediaIdx = page.layers.findIndex((l) => l.type === 'media');
+        const liveMedia = existingMediaIdx >= 0 ? page.layers[existingMediaIdx] : null;
+        if ((sourceUri === null && liveMedia !== null)
+          || (sourceUri !== null && (liveMedia?.type !== 'media' || liveMedia.payload.mediaUri !== sourceUri))) return prev;
         if (existingMediaIdx >= 0) {
           const existing = page.layers[existingMediaIdx];
           if (existing.type !== 'media') return prev;
@@ -203,7 +216,7 @@ export function usePosterFrames({
       // Same fail-closed grammar as addPosterFrames — a background-hop
       // throw must not surface as an unhandled rejection.
     });
-  }, [document.type, documentRef, pushHistory, setDocumentState, setIsDirty]);
+  }, [document.type, document.id, document.pages, documentRef, pushHistory, setDocumentState, setIsDirty]);
 
   const reorderPosterFrames = useCallback((from: number, to: number) => {
     if (document.type !== 'poster') return;

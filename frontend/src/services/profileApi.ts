@@ -1,4 +1,5 @@
 import { ApiRequestError, fetchJson } from '../lib/apiClient';
+import type { AccountScope } from '../lib/accountScope';
 import type {
   BlockedUserEntry,
   FollowListUser,
@@ -103,18 +104,20 @@ export async function fetchPublicProfileAggregate(userId: string): Promise<Publi
 
 // ── Follow ───────────────────────────────────────────────────────────
 
-export async function followUser(userId: string): Promise<{ isFollowing: boolean }> {
+export async function followUser(userId: string, accountScope?: AccountScope): Promise<{ isFollowing: boolean }> {
   const response = await fetchJson<{ ok: boolean; isFollowing: boolean }>(
     `/users/${encodeURIComponent(userId)}/follow`,
-    { method: 'POST' }
+    { method: 'POST' },
+    { accountScope, immediateWrite: true },
   );
   return { isFollowing: response.isFollowing };
 }
 
-export async function unfollowUser(userId: string): Promise<{ isFollowing: boolean }> {
+export async function unfollowUser(userId: string, accountScope?: AccountScope): Promise<{ isFollowing: boolean }> {
   const response = await fetchJson<{ ok: boolean; isFollowing: boolean }>(
     `/users/${encodeURIComponent(userId)}/follow`,
-    { method: 'DELETE' }
+    { method: 'DELETE' },
+    { accountScope, immediateWrite: true },
   );
   return { isFollowing: response.isFollowing };
 }

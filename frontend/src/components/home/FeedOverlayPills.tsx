@@ -1,14 +1,14 @@
 /**
- * FeedOverlayPills — the floating "Refresh feed" / "Tune your feed" pills.
+ * FeedOverlayPills — the deep-scroll "Refresh feed" prompt.
  *
- * Pinterest parity (evidence doc 116, E12): both entry points float over
- * the grid instead of living inside the feed flow — the refresh prompt is
- * top-centre and lazily inflated, the tune pill is the persistent
- * personalisation entry anchored above the tab bar.
+ * Chrome rule: nothing floats over the resting grid. The tune entry used to
+ * live here as a permanent centred pill anchored above the tab bar; it now
+ * sits in the feed signal sheet (one tap from the tab rail), so this file
+ * owns exactly one affordance that appears only after the reader has
+ * scrolled deep enough that a refresh is a plausible next action.
  *
- * Chrome budget: one hairline-bordered pill per affordance. The visible
- * pill is the control; the 44pt target is completed with hitSlop rather
- * than inflating the chrome (AGENTS.md §4 hit-area/visible-shape split).
+ * The visible pill is the control; the 44pt target is completed with hitSlop
+ * rather than inflating the chrome (AGENTS.md §4 hit-area/visible-shape split).
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -39,29 +39,13 @@ export interface FeedOverlayPillsProps {
   scrollY: SharedValue<number>;
   /** Top clearance (collapsed header + breathing room). */
   topOffset: number;
-  /** Bottom clearance (tab bar + safe area). */
-  bottomOffset: number;
-  /** Whether the tune pill is offered (e.g. hidden while the toast sits). */
-  tuneVisible: boolean;
   onRefresh: () => void;
-  onTune: () => void;
-}
-
-interface PillProps {
-  icon: 'refresh' | 'options';
-  label: string;
-  hint: string;
-  onPress: () => void;
-  hapticFeedback?: React.ComponentProps<typeof AnimatedPressable>['hapticFeedback'];
 }
 
 export function FeedOverlayPills({
   scrollY,
   topOffset,
-  bottomOffset,
-  tuneVisible,
   onRefresh,
-  onTune,
 }: FeedOverlayPillsProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -70,7 +54,6 @@ export function FeedOverlayPills({
 
   const [refreshVisible, setRefreshVisible] = React.useState(false);
   const refreshOpacity = useSharedValue(0);
-  const tuneOpacity = useSharedValue(0);
 
   // Scroll depth drives the lazily-inflated refresh prompt — the worklet
   // flips a JS state only on edge transitions so renders stay rare.
@@ -87,30 +70,7 @@ export function FeedOverlayPills({
       duration: reducedMotion ? 0 : Motion.duration.normal });
   }, [refreshVisible, reducedMotion, refreshOpacity]);
 
-  React.useEffect(() => {
-    tuneOpacity.value = withTiming(tuneVisible ? 1 : 0, {
-      duration: reducedMotion ? 0 : Motion.duration.normal });
-  }, [tuneVisible, reducedMotion, tuneOpacity]);
-
   const refreshStyle = useAnimatedStyle(() => ({ opacity: refreshOpacity.value }));
-  const tuneStyle = useAnimatedStyle(() => ({ opacity: tuneOpacity.value }));
-
-  const Pill = ({ icon, label, hint, onPress, hapticFeedback = 'none' }: PillProps) => (
-    <AnimatedPressable
-      style={styles.pill}
-      onPress={onPress}
-      hitSlop={PILL_HIT_PADDING}
-      hapticFeedback={hapticFeedback}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-    >
-      <AppIcon name={icon} size="sm" color="textSecondary" decorative />
-      <Text style={styles.pillText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-        {label}
-      </Text>
-    </AnimatedPressable>
-  );
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -119,27 +79,20 @@ export function FeedOverlayPills({
         style={[styles.refreshWrap, { top: topOffset }, refreshStyle]}
       >
         {refreshVisible ? (
-          <Pill
-            icon="refresh"
-            label={t('pills.refresh')}
-            hint={t('pills.refreshHint')}
+          <AnimatedPressable
+            style={styles.pill}
             onPress={onRefresh}
+            hitSlop={PILL_HIT_PADDING}
             hapticFeedback="selection"
-          />
-        ) : null}
-      </Reanimated.View>
-
-      <Reanimated.View
-        pointerEvents="box-none"
-        style={[styles.tuneWrap, { bottom: bottomOffset }, tuneStyle]}
-      >
-        {tuneVisible ? (
-          <Pill
-            icon="options"
-            label={t('pills.tune')}
-            hint={t('pills.tuneHint')}
-            onPress={onTune}
-          />
+            accessibilityRole="button"
+            accessibilityLabel={t('pills.refresh')}
+            accessibilityHint={t('pills.refreshHint')}
+          >
+            <AppIcon name="refresh" size="sm" color="textSecondary" decorative />
+            <Text style={styles.pillText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+              {t('pills.refresh')}
+            </Text>
+          </AnimatedPressable>
         ) : null}
       </Reanimated.View>
     </View>
@@ -148,11 +101,6 @@ export function FeedOverlayPills({
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   refreshWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center' },
-  tuneWrap: {
     position: 'absolute',
     left: 0,
     right: 0,

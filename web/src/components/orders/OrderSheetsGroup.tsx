@@ -7,6 +7,9 @@
  */
 
 import type { CommerceOrder } from '@/lib/contracts/domain';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/components/ui/Toast';
+import { useSupportActions } from '@/components/support/useSupportTickets';
 import type { OrderActionItem } from './OrderActionsSheet';
 import { OrderActionsSheet } from './OrderActionsSheet';
 import { IssueReportSheet, type IssueCategory } from './IssueReportSheet';
@@ -17,6 +20,7 @@ import { ConfirmSheet, type ConfirmSheetState } from './ConfirmSheet';
 import type { OrderRole } from './orderCapabilities';
 import type { useOrderActions } from '@/lib/hooks/queries';
 import { DATA_MODE } from '@/lib/api/client';
+import { existingOrderWriteId } from '@/lib/api/orderWriteAttempt';
 import * as commerceService from '@/lib/api/services/commerce';
 
 interface OrderSheetsGroupProps {
@@ -28,7 +32,7 @@ interface OrderSheetsGroupProps {
   issueOpen: boolean;
   setIssueOpen: (open: boolean) => void;
   contextualIssues: IssueCategory[];
-  onSelectIssue: (category: IssueCategory, note: string, evidenceUris: string[]) => void;
+  onSelectIssue: (category: IssueCategory, note: string, evidenceUris: string[]) => Promise<string>;
   returnOpen: boolean;
   setReturnOpen: (open: boolean) => void;
   itemTitle?: string;
@@ -80,6 +84,34 @@ export function OrderSheetsGroup({
   actions,
   run,
 }: OrderSheetsGroupProps) {
+  const router = useRouter();
+  const { show } = useToast();
+  const { hasPendingTicket, resumeTicket } = useSupportActions();
+  const openReturn = async (submit: () => Promise<{ returnCaseId: string } | null>) => {
+    let returnCaseId: string | null;
+    try {
+      returnCaseId = (await submit())?.returnCaseId ?? null;
+    } catch (error) {
+      returnCaseId = existingOrderWriteId('return', error);
+      if (!returnCaseId) throw error;
+      show('An open return already exists for this order.', 'info');
+    }
+    setReturnOpen(false);
+    if (returnCaseId) router.push(`/returns/${encodeURIComponent(returnCaseId)}`);
+    else show('Return requested', 'success');
+  };
+  const openIssue = async (submit: () => Promise<string>) => {
+    let ticketId: string | null;
+    try {
+      ticketId = await submit();
+    } catch (error) {
+      ticketId = existingOrderWriteId('ticket', error);
+      if (!ticketId) throw error;
+      show('An open request already exists for this order.', 'info');
+    }
+    setIssueOpen(false);
+    router.push(`/support/${encodeURIComponent(ticketId)}`);
+  };
   return (
     <>
       <OrderActionsSheet
@@ -94,7 +126,9 @@ export function OrderSheetsGroup({
       <IssueReportSheet
         open={issueOpen}
         contextualIssues={contextualIssues}
-        onSelect={onSelectIssue}
+        onSelect={(category, note, evidence) => openIssue(() => onSelectIssue(category, note, evidence))}
+        hasPending={() => hasPendingTicket(order.id)}
+        onResume={() => openIssue(async () => (await resumeTicket(order.id)).id)}
         onClose={() => setIssueOpen(false)}
       />
 
@@ -102,13 +136,9 @@ export function OrderSheetsGroup({
         open={returnOpen}
         orderTotalGbp={order.totalPrice}
         itemTitle={itemTitle}
-        onSubmit={(input) => {
-          setReturnOpen(false);
-          run(
-            () => actions.requestReturn(input),
-            'Return requested — the seller has been notified.',
-          );
-        }}
+        onSubmit={(input) => openReturn(() => actions.requestReturn(input))}
+        hasPending={actions.hasPendingReturn}
+        onResume={() => openReturn(actions.resumeReturn)}
         onClose={() => setReturnOpen(false)}
       />
 

@@ -123,10 +123,23 @@ export interface GalleriaFeaturedAsset {
   referenceKind: 'co_own';
 }
 
-/** Full collection detail — collection metadata + resolved item summaries. */
+/** One page of a collection's media stream, plus the server's own count of
+ *  the whole collection. `total` is what the collection's item count prints;
+ *  `items` is only what this response carries. `nextOffset` is null when the
+ *  server says there is nothing further — the client never infers an end from
+ *  a short page. */
+export interface GalleriaCollectionPage {
+  limit: number;
+  offset: number;
+  total: number;
+  nextOffset: number | null;
+}
+
+/** Full collection detail — collection metadata + one page of item summaries. */
 export interface GalleriaCollectionDetail {
   collection: GalleriaCollection;
   items: GalleriaFeaturedAsset[];
+  page: GalleriaCollectionPage;
 }
 
 // ---------------------------------------------------------------------------
@@ -414,6 +427,52 @@ interface ApiCollectionDetailResponse {
     aspectRatio: number;
     listingId?: string;
   }>;
+  /** Absent on a deployment that does not page this route. */
+  page?: {
+    limit?: unknown;
+    offset?: unknown;
+    total?: unknown;
+    nextOffset?: unknown;
+  };
+}
+
+const COLLECTION_ITEM_PAGE_SIZE = 24;
+
+/**
+ * Read the paging the server chose to declare. A response without `page` is an
+ * unpaged contract — the whole membership arrived — so it is read as one
+ * complete page with no continuation, not as a truncated one. Nothing here is
+ * inferred from a short list.
+ */
+function readCollectionPage(
+  raw: ApiCollectionDetailResponse['page'],
+  arrived: number,
+  requestedOffset: number,
+): GalleriaCollectionPage {
+  const limit = Number(raw?.limit);
+  const offset = Number(raw?.offset);
+  const total = Number(raw?.total);
+  const paged =
+    Number.isFinite(limit) && limit > 0 &&
+    Number.isFinite(offset) && offset >= 0 &&
+    Number.isFinite(total) && total >= 0;
+
+  if (!paged) {
+    return {
+      limit: Math.max(arrived, 1),
+      offset: requestedOffset,
+      total: requestedOffset + arrived,
+      nextOffset: null,
+    };
+  }
+
+  const next = Number(raw?.nextOffset);
+  return {
+    limit,
+    offset,
+    total,
+    nextOffset: Number.isFinite(next) && next > offset ? next : null,
+  };
 }
 
 function mapApiCollection(raw: ApiCollectionResponse['items'][number]): GalleriaCollection {
@@ -787,21 +846,34 @@ export async function deleteEditorial(id: string): Promise<void> {
  * In integration-truth / production, re-throws the error so the UI can show
  * an honest error/retry state.
  */
-export async function fetchCollectionDetail(id: string): Promise<GalleriaCollectionDetail | null> {
+export async function fetchCollectionDetail(
+  id: string,
+  offset = 0,
+): Promise<GalleriaCollectionDetail | null> {
   try {
-    const data = await fetchJson<ApiCollectionDetailResponse>(`/galleria/collections/${id}`);
+    const data = await fetchJson<ApiCollectionDetailResponse>(
+      `/galleria/collections/${encodeURIComponent(id)}?limit=${COLLECTION_ITEM_PAGE_SIZE}&offset=${offset}`,
+    );
     GALLERIA_DEMO_MODE = false;
+    const items = data.items.map(mapApiAsset);
     return {
       collection: mapApiCollection(data.collection),
-      items: data.items.map(mapApiAsset),
+      items,
+      page: readCollectionPage(data.page, items.length, offset),
     };
   } catch (err) {
     if (ENABLE_RUNTIME_MOCKS) {
       GALLERIA_DEMO_MODE = true;
       const collection = MOCK_COLLECTIONS.find((c) => c.id === id) ?? null;
       if (!collection) return null;
+      // The fixture set is finite and already complete, so it is one page with
+      // no continuation — not a collection the reader can page through.
       const items = MOCK_FEATURED_ASSETS.filter((a) => collection.itemIds.includes(a.id));
-      return { collection, items };
+      return {
+        collection,
+        items,
+        page: { limit: items.length, offset: 0, total: items.length, nextOffset: null },
+      };
     }
     GALLERIA_DEMO_MODE = false;
     throw err;

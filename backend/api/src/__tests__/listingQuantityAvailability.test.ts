@@ -148,3 +148,19 @@ test('GET /listings/:listingId detail projection selects and emits quantityAvail
   );
   assert.match(detail, /quantity_available: number;/);
 });
+
+test('GET /listings/:listingId projects authoritative seller reach and effective-away gates', () => {
+  const detail = routeBlock(
+    readSrc('index.ts'),
+    "app.get('/listings/:listingId', async",
+    'registerPoliciesRoutes(',
+  );
+
+  assert.match(detail, /u\.reach_state AS seller_reach_state/);
+  assert.match(detail, /u\.holiday_mode_until::text AS holiday_mode_until/);
+  assert.match(detail, /reachState: row\.seller_reach_state/);
+  assert.match(detail, /const sellerAway = isEffectivelyAway\(row\.holiday_mode, row\.holiday_mode_until\)/);
+  assert.match(detail, /holidayMode: sellerAway/);
+  assert.match(detail, /holidayModeUntil: sellerAway && Number\.isFinite\(parsedAwayUntil\)/);
+  assert.match(detail, /awayMessage: sellerAway \? row\.away_message/);
+});

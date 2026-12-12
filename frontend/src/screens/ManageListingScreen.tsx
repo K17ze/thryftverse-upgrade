@@ -1,11 +1,19 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
 import {
+  createSmartSellPolicy,
+  listSmartSellPolicies,
+  pauseSmartSellPolicy,
+  resumeSmartSellPolicy,
+  type ServerSmartSellPolicy } from '../services/smartSellApi';
+import { getListingInterest } from '../services/listingInterestApi';
+import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   StatusBar,
+  TextInput,
   useWindowDimensions,
   Share } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect, RouteProp } from '@react-navigation/native';
@@ -32,7 +40,22 @@ import {
   MediaTile,
   FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, relistListingOnApi, type ListingApiItem } from '../services/listingsApi';
+import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, relistListingOnApi, unscheduleListingOnApi, fetchListingSoldComparables, type ListingApiItem, type ListingSoldComparables } from '../services/listingsApi';
+import {
+  isOwnerHeldStatus,
+  isScheduledStatus,
+  isSoldBucketStatus,
+  listingStatusExplanationKey,
+  listingStatusLabelKey,
+  resolveListingStatus,
+} from '../../../packages/domain/listingStatus';
+import {
+  isListingHoldRefusalCode,
+  listingHoldExplanationKey,
+  listingHoldLabelKey,
+  listingHoldOf,
+} from '../../../packages/domain/listingHold';
+import { listingRowActions } from '../hooks/inventory/types';
 import { sendOfferToLikersOnApi } from '../services/listingOffersApi';
 import { OfferToLikersSheet } from '../components/product/OfferToLikersSheet';
 import { PromoteListingSheet } from '../components/promotions';
@@ -48,7 +71,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import { ActionSheet } from '../components/sheets';
+import { ActionSheet, BottomSheet } from '../components/sheets';
 import { AppIcon } from '../components/common/AppIcon';
 import { AppIconButton } from '../components/common/AppIconButton';
 import { IconSize } from '../theme/iconTokens';
@@ -78,6 +101,119 @@ export default function ManageListingScreen() {
 
   const [item, setItem] = React.useState<ListingApiItem | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+
+  // ── Offer automation (Smart Sell) — the listing's policy, if any ──
+  // Depop surfaces auto-response on the seller's listing page; the policy
+  // machinery (floor, counter rounds, decision audit) already lives in
+  // smartSellApi. The row renders ONLY when a policy exists — no policy,
+  // nothing to manage, nothing shown (fail-closed, no dead chevron).
+  const [smartSellPolicy, setSmartSellPolicy] = React.useState<ServerSmartSellPolicy | null>(null);
+  const [smartSellBusy, setSmartSellBusy] = React.useState(false);
+
+  // ── Buyer interest on a sold listing (ask-to-buy demand) ──
+  // The rows the sold PDP's "Show interest" taps wrote, read back for the
+  // seller: the demand count behind the relist decision. Fail-closed —
+  // no rows, no metric; the count is the row, never an estimate.
+  const [soldInterestCount, setSoldInterestCount] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    listSmartSellPolicies()
+      .then((policies) => {
+        if (cancelled) return;
+        setSmartSellPolicy(
+          policies.find((p) => p.listingId === itemId && p.status !== 'cancelled') ?? null,
+        );
+      })
+      .catch(() => { /* fail-closed: no policy row, no section */ });
+    return () => { cancelled = true; };
+  }, [itemId]);
+
+  // The interest read runs only for a sold listing — the one state where
+  // the ask-to-buy rows exist. A failed read leaves the count at zero
+  // (no metric), never a guessed demand. Optional-chained: this block
+  // renders before the loading early-return, when `item` may still be null.
+  const isSoldListing = resolveListingStatus(item?.status) === 'sold';
+  React.useEffect(() => {
+    if (!isSoldListing) return;
+    let cancelled = false;
+    getListingInterest(itemId)
+      .then((state) => { if (!cancelled) setSoldInterestCount(state.interestCount); })
+      .catch(() => { /* fail-closed */ });
+    return () => { cancelled = true; };
+  }, [isSoldListing, itemId]);
+
+  // ── Sold comparables (the cockpit's price tier) ──
+  // GET /listings/:id/sold-comparables — real completed-sale rows for this
+  // listing's category/brand. Server path ONLY: the client-derived fallback
+  // in useSoldComps is approximate guidance for the sell form, and an
+  // approximate number must never drive a prompt on a money-adjacent
+  // surface. Fail-closed: a failed read leaves no comps, no tier.
+  const [soldComps, setSoldComps] = React.useState<ListingSoldComparables | null>(null);
+  const isActiveListing = resolveListingStatus(item?.status) === 'active';
+  React.useEffect(() => {
+    if (!isActiveListing) return;
+    let cancelled = false;
+    fetchListingSoldComparables(itemId)
+      .then((comps) => { if (!cancelled) setSoldComps(comps); })
+      .catch(() => { /* fail-closed: no comps, no price tier */ });
+    return () => { cancelled = true; };
+  }, [isActiveListing, itemId]);
+
+  const handleSmartSellToggle = React.useCallback(async () => {
+    const policy = smartSellPolicy;
+    if (!policy || smartSellBusy) return;
+    setSmartSellBusy(true);
+    try {
+      const next = policy.status === 'active'
+        ? await pauseSmartSellPolicy(policy.id)
+        : await resumeSmartSellPolicy(policy.id);
+      // The server's echoed policy is the state — never a client guess.
+      setSmartSellPolicy(next);
+    } catch {
+      show(tl('manage.smartSellFailed'), 'error');
+    } finally {
+      setSmartSellBusy(false);
+    }
+  }, [smartSellPolicy, smartSellBusy, show, tl]);
+
+  // ── Smart Sell setup — the floor this listing will never go below ──
+  // Depop puts auto-response on the listing page with a visible ceiling;
+  // ours is a floor, set once and pausable forever. The write carries an
+  // idempotency key, so a replayed tap cannot mint a second policy.
+  const [smartSellSheetVisible, setSmartSellSheetVisible] = React.useState(false);
+  const [smartSellFloorInput, setSmartSellFloorInput] = React.useState('');
+  const [smartSellFloorError, setSmartSellFloorError] = React.useState<string | null>(null);
+  const [smartSellSetupBusy, setSmartSellSetupBusy] = React.useState(false);
+
+  const handleCreateSmartSell = React.useCallback(async () => {
+    if (smartSellSetupBusy) return;
+    const floor = Number(smartSellFloorInput.trim());
+    const listingPrice = item?.priceGbp;
+    if (!Number.isFinite(floor) || floor <= 0
+      || (listingPrice != null && floor > listingPrice)) {
+      setSmartSellFloorError(tl('manage.smartSellFloorInvalid'));
+      haptics.error();
+      return;
+    }
+    setSmartSellFloorError(null);
+    setSmartSellSetupBusy(true);
+    try {
+      const { policy } = await createSmartSellPolicy({
+        listingId: itemId,
+        floorPriceGbp: floor,
+        idempotencyKey: createStableId(),
+      });
+      setSmartSellPolicy(policy);
+      setSmartSellSheetVisible(false);
+      haptics.medium();
+      show(tl('manage.smartSellEnabled'), 'success');
+    } catch {
+      show(tl('manage.smartSellFailed'), 'error');
+    } finally {
+      setSmartSellSetupBusy(false);
+    }
+  }, [smartSellFloorInput, smartSellSetupBusy, item?.priceGbp, itemId, show, tl]);
   const [isNotFound, setIsNotFound] = React.useState(false);
   const [hasError, setHasError] = React.useState(false);
   const [imgIndex, setImgIndex] = React.useState(0);
@@ -328,9 +464,96 @@ export default function ManageListingScreen() {
       variant: 'danger' });
   };
 
-  const status = item.status ?? 'active';
-  const isSold = status === 'sold';
+  // The status this seller is looking at, resolved once by the shared vocabulary. An absent claim
+  // resolves to 'unknown' and earns no verb and no colour — it used to default to 'active', which
+  // showed a listing this app could not read as live, with Pause / Mark sold / Delete offered for it.
+  const status = resolveListingStatus(item.status);
+  // The lifecycle answer for this listing, asked once. Which verbs the overflow sheet offers and
+  // which terminal row appears are the same decision, so they read the same answer
+  // (packages/domain/listingStatus.js).
+  const lifecycle = listingRowActions(status);
+  const isSold = isSoldBucketStatus(status);
   const isPaused = status === 'paused';
+
+  // ── Real engagement data (from backend engagement summary) ──
+  // GET /listings/:id emits exactly: likes (wishlist adds), wishlistCount,
+  // collectionSaveCount, activeOfferCount, questionCount. There is no `views`
+  // or `saves` key — those were fabricated in a prior build.
+  const wishlistCount = engagement?.wishlistCount ?? engagement?.likes ?? 0;
+  const savesCount = engagement?.collectionSaveCount ?? 0;
+  const questionCount = engagement?.questionCount ?? 0;
+
+  // ── Next best action (the cockpit) ──
+  // ONE prioritized prompt, derived only from real rows: pending offers
+  // outrank unanswered questions, which outrank likers, which outrank the
+  // price tier — live engagement beats advisory pricing. The price tier
+  // needs ≥3 real completed-sale comps (the established minimum sample)
+  // AND an ask more than 25% over their median: a meaningful spread, not
+  // noise, and every number is a backend row (fail-closed). Nothing
+  // genuinely warranted renders nothing — no invented urgency, no dead
+  // chevron. The candidates this card does not take stay reachable in the
+  // overflow sheet, so prioritizing never deletes an affordance (§8).
+  // Counts ride the subtitle (existing plural keys); the title is the verb.
+  const priceAboveComps =
+    soldComps != null
+    && soldComps.sampleSize >= 3
+    && soldComps.medianPrice != null
+    && soldComps.medianPrice > 0
+    && item?.priceGbp != null
+    && item.priceGbp > soldComps.medianPrice * 1.25;
+  const nextBestAction = activeOfferCount > 0
+    ? {
+        key: 'offers' as const,
+        title: tl('manage.cockpitReviewOffers'),
+        subtitle: tl('manage.viewOffersActive', { count: activeOfferCount }),
+        icon: 'pricetag' as const,
+        a11y: tl('manage.viewOffers'),
+        hint: tl('manage.a11y.viewOffersHint'),
+        onPress: () => navigation.navigate('Offers', { listingId: itemId }),
+      }
+    : questionCount > 0
+      ? {
+          key: 'questions' as const,
+          title: tl('manage.cockpitAnswerQuestions'),
+          subtitle: tl('manage.questionsToReview', { count: questionCount }),
+          icon: 'chat' as const,
+          a11y: tl('manage.viewQuestions'),
+          hint: tl('manage.a11y.viewQuestionsHint'),
+          onPress: () => navigation.navigate('Inbox', { listingId: itemId }),
+        }
+      : status === 'active' && wishlistCount > 0
+        ? {
+            key: 'likers' as const,
+            title: tl('manage.cockpitSendOffers'),
+            subtitle: tl('manage.offerToLikersSubtitle', { count: wishlistCount }),
+            icon: 'heart' as const,
+            a11y: tl('manage.offerToLikers'),
+            hint: tl('manage.a11y.offerToLikersHint'),
+            onPress: () => setOfferSheetVisible(true),
+          }
+        : status === 'active' && priceAboveComps && soldComps?.medianPrice != null
+          ? {
+              key: 'price' as const,
+              title: tl('manage.cockpitReviewPrice'),
+              subtitle: tl('manage.cockpitPriceSubtitle', {
+                price: formatFromFiat(soldComps.medianPrice, soldComps.currency ?? 'GBP', { displayMode: 'fiat' }),
+              }),
+              icon: 'trending' as const,
+              a11y: tl('manage.cockpitReviewPrice'),
+              hint: tl('manage.a11y.reviewPriceHint'),
+              onPress: () => navigation.navigate('EditListing', { itemId }),
+            }
+          : null;
+  const isDraft = status === 'draft';
+  const isRiskPending = isOwnerHeldStatus(status);
+  const isQueued = isScheduledStatus(status);
+  // A hold is read from its provenance, never from the status word. An item a buyer's checkout is
+  // holding and an item this seller hid are the same `paused` row and mean opposite things here: one
+  // is a sale in progress this seller is waiting on, the other is their own decision. Everything
+  // below — the word, the sentence, the colour and which verbs this surface offers — reads this one
+  // answer (packages/domain/listingHold.js).
+  const hold = listingHoldOf(item);
+  const isCheckoutHeld = hold?.source === 'checkout_reservation';
 
   const handleMarkSold = () => {
     setConfirmSheet({
@@ -384,6 +607,36 @@ export default function ManageListingScreen() {
         landed === 'active' ? tl('manage.reactivated') : tl('manage.stateChanged'),
         landed === 'active' ? 'success' : 'info',
       );
+      void refreshListings();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
+      if (currentUser?.id) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
+      }
+    } catch (error: unknown) {
+      // A hold can open between loading this screen and acting on it. The server refuses the resume
+      // rather than letting the item go back on sale under an open checkout, and names the refusal;
+      // that is not "update failed", it is a state this seller is waiting on.
+      const code = (error as { details?: { code?: unknown } })?.details?.code;
+      if (isListingHoldRefusalCode(code)) {
+        show(tl('status.reserved.explanation'), 'info');
+        // Re-read the row: whatever the server knows about the hold is the truth this screen should
+        // now show.
+        void refreshListings();
+        void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
+        return;
+      }
+      show(tl('manage.updateFailed'), 'error');
+    }
+  };
+
+  const handleUnschedule = async () => {
+    try {
+      const res = await unscheduleListingOnApi(itemId);
+      // The route returns the listing it unscheduled; the status it lands on is 'draft'. Trust the
+      // server's answer over the expectation, same as every other lifecycle verb here.
+      const landed = res.status ?? 'draft';
+      setItem((prev) => (prev ? { ...prev, status: landed } : null));
+      show(tl('status.scheduled.outcome'), 'info');
       void refreshListings();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
       if (currentUser?.id) {
@@ -447,9 +700,11 @@ export default function ManageListingScreen() {
     }
   };
 
-  // Overflow verb list — mirrors LISTING_STATUS_TRANSITIONS so no offered
-  // action can dead-end in a rejected lifecycle change. `risk_pending`
-  // exposes only non-lifecycle verbs; `sold` is terminal.
+  // Overflow verb list. Which verbs exist is the shared listing vocabulary's answer
+  // (packages/domain/listingStatus.js), asserted against the API's own LISTING_STATUS_TRANSITIONS
+  // table on every domain run — so no offered action can dead-end in a rejected lifecycle change.
+  // `risk_pending` exposes only non-lifecycle verbs; `sold` is terminal; a queued listing exposes
+  // exactly one lifecycle verb, the one its schedule route accepts.
   const overflowActions = (() => {
     const acts: { key: string; label: string; icon: string; danger?: boolean; onPress: () => void }[] = [];
     const close = (fn: () => void) => () => { setOverflowOpen(false); fn(); };
@@ -458,19 +713,54 @@ export default function ManageListingScreen() {
       label: tl('manage.editListing'),
       icon: 'create-outline',
       onPress: close(() => navigation.navigate('EditListing', { itemId })) });
-    if (status === 'active') {
+    // Cockpit preservation — the prioritized card takes ONE action; the
+    // candidates it did not take stay reachable here, so surfacing the
+    // best action never deletes a working affordance (§8).
+    if (questionCount > 0 && nextBestAction?.key !== 'questions') {
+      acts.push({
+        key: 'questions',
+        label: tl('manage.viewQuestions'),
+        icon: 'chat-outline',
+        onPress: close(() => navigation.navigate('Inbox', { listingId: itemId })) });
+    }
+    if (activeOfferCount > 0 && nextBestAction?.key !== 'offers') {
+      acts.push({
+        key: 'offers',
+        label: tl('manage.viewOffers'),
+        icon: 'pricetag-outline',
+        onPress: close(() => navigation.navigate('Offers', { listingId: itemId })) });
+    }
+    if (status === 'active' && wishlistCount > 0 && nextBestAction?.key !== 'likers') {
+      acts.push({
+        key: 'offerToLikers',
+        label: tl('manage.offerToLikers'),
+        icon: 'heart-outline',
+        onPress: close(() => setOfferSheetVisible(true)) });
+    }
+    if (lifecycle.canPause) {
       acts.push({
         key: 'pause',
         label: tl('manage.pauseListing'),
         icon: 'pause-outline',
         onPress: close(handlePause) });
     }
-    if (status === 'paused') {
+    // A checkout hold is not this seller's pause to lift. The API refuses to put a listing back on
+    // sale while a buyer's checkout is open on it (two buyers, one item), so the verb is not offered
+    // — an action that can only come back rejected is the dead control §11 forbids. The hold ends
+    // with the checkout or its expiry, and the explanation above says that.
+    if (lifecycle.canResume && !isCheckoutHeld) {
       acts.push({
         key: 'reactivate',
         label: tl('manage.reactivateListing'),
         icon: 'play-outline',
         onPress: close(handleReactivate) });
+    }
+    if (lifecycle.canUnschedule) {
+      acts.push({
+        key: 'unschedule',
+        label: tl('status.scheduled.actionLabel'),
+        icon: 'calendar-clear-outline',
+        onPress: close(handleUnschedule) });
     }
     acts.push({
       key: 'share',
@@ -491,23 +781,24 @@ export default function ManageListingScreen() {
         icon: 'megaphone-outline',
         onPress: close(() => setPromoteOpen(true)) });
     }
-    // Relist — the clone verb for terminal (sold/ended) rows; the server
-    // mints a new listing id so history never masquerades as demand.
-    if (status === 'sold' || status === 'ended') {
+    // Relist — the clone verb for a sold row; the server mints a new listing id so history never
+    // masquerades as demand. It is the same Sold-bucket answer the terminal row below uses, and it
+    // no longer tests for 'ended', a spelling this vocabulary resolves to 'unknown' and no row holds.
+    if (isSold) {
       acts.push({
         key: 'relist',
         label: tl('manage.relist.action'),
         icon: 'refresh-outline',
         onPress: close(() => { void handleRelist(); }) });
     }
-    if (status === 'active' || status === 'paused') {
+    if (lifecycle.canMarkSold) {
       acts.push({
         key: 'markSold',
         label: tl('manage.markAsSold'),
         icon: 'checkmark-circle-outline',
         onPress: close(handleMarkSold) });
     }
-    if (status !== 'sold' && status !== 'risk_pending' && status !== 'deleted') {
+    if (lifecycle.canDelete) {
       acts.push({
         key: 'delete',
         label: status === 'draft' ? tl('manage.deleteListing') : tl('manage.endListing'),
@@ -518,47 +809,54 @@ export default function ManageListingScreen() {
     return acts;
   })();
 
-  // Status metadata for the flat identity block. 'risk_pending' is a real
-  // seller-visible hold — render it honestly, never as "Active".
-  const isRiskPending = status === 'risk_pending';
-  const isDraft = status === 'draft';
-  const statusLabel = isSold
-    ? tl('manage.statusSold')
-    : isPaused
-      ? tl('manage.statusPaused')
-      : isRiskPending
-        ? tl('manage.statusUnderReview')
-        : isDraft
-          ? tl('manage.statusDraft')
-          : status === 'active'
-            ? tl('manage.statusActive')
-            : status;
-  // Per 2026 best practices: Active (success), Paused (warning), Sold (brand).
+  // Status metadata for the flat identity block. The word and its meaning come from the shared
+  // listing vocabulary, which this surface used to hand-copy: five keys that existed in en.json and
+  // in no other locale, so twelve of the thirteen languages this app ships were shown English
+  // status words on their own seller surface — and a status the copy did not name fell through to
+  // the raw enum, which is what a scheduled listing would have read as.
+  // The word and the sentence both come from the shared hold vocabulary, in the same
+  // `status.<x>.*` shape every other unavailability uses.
+  const statusLabel = tl(listingHoldLabelKey(hold?.source) ?? listingStatusLabelKey(status));
+  const explanationKey = listingHoldExplanationKey(hold?.source) ?? listingStatusExplanationKey(status);
+  // This surface's own colour register, kept as designed: live reads as success, a completed sale
+  // carries the brand, a hold warns, an unpublished listing is quiet. A queued listing is an
+  // unpublished listing with a time on it, so it takes the draft's register and the explanation
+  // carries the difference. A checkout hold takes the quiet register on purpose: it is neither a
+  // problem to fix nor a sale completed, and warning ink would tell the seller something is wrong
+  // when the item is simply spoken for. The word "Reserved" carries the meaning; colour is never
+  // the only signal. The inventory row maps the same tones to a different palette; that divergence
+  // is recorded rather than papered over here.
+  const isQuietState = isDraft || isQueued || status === 'unknown';
   const statusColor = isSold
     ? colors.brand
-    : isPaused || isRiskPending
-      ? colors.warningText
-      : isDraft
-        ? colors.textMuted
-        : colors.successText;
+    : isCheckoutHeld
+      ? colors.textMuted
+      : isPaused || isRiskPending
+        ? colors.warningText
+        : isQuietState
+          ? colors.textMuted
+          : colors.successText;
   // Pill fill is the `*Subtle` partner of the status ink — the token
   // contract that replaced `${statusColor}1A` hex-alpha. The neutral draft
   // ink takes `surfaceAlt`, the quiet-chip fill.
   const statusPillColor = isSold
     ? colors.brandSubtle
-    : isPaused || isRiskPending
-      ? colors.warningSubtle
-      : isDraft
-        ? colors.surfaceAlt
-        : colors.successSubtle;
+    : isCheckoutHeld
+      ? colors.surfaceAlt
+      : isPaused || isRiskPending
+        ? colors.warningSubtle
+        : isQuietState
+          ? colors.surfaceAlt
+          : colors.successSubtle;
 
-  // ── Real engagement data (from backend engagement summary) ──
-  // GET /listings/:id emits exactly: likes (wishlist adds), wishlistCount,
-  // collectionSaveCount, activeOfferCount, questionCount. There is no `views`
-  // or `saves` key — those were fabricated in a prior build.
-  const wishlistCount = engagement?.wishlistCount ?? engagement?.likes ?? 0;
-  const savesCount = engagement?.collectionSaveCount ?? 0;
-  const questionCount = engagement?.questionCount ?? 0;
+  // Whether this listing's state earns a control in the terminal section at all. Mirrors the section
+  // below exactly: a live listing, a pause this seller chose, a completed sale, a queued listing, or a
+  // status whose transitions the vocabulary admits a deletion for. A moderated hold admits none.
+  const hasStateControls = status === 'active'
+    || (isPaused && !isCheckoutHeld)
+    || isSold
+    || isQueued
+    || lifecycle.canDelete;
 
   return (
     <View style={styles.container}>
@@ -637,6 +935,12 @@ export default function ManageListingScreen() {
               {questionCount > 0 ? ` · ${tl('manage.questionCount', { count: questionCount })}` : ''}
             </Text>
           </View>
+
+          {/* A state that needs explaining gets explained where it is named, not further down the
+              screen. Only the two states that carry one say anything. */}
+          {explanationKey ? (
+            <Text style={styles.statusNote}>{tl(explanationKey)}</Text>
+          ) : null}
         </View>
 
         </View>
@@ -695,12 +999,33 @@ export default function ManageListingScreen() {
           </AnimatedPressable>
         </View>
 
+        {/* ── Next best action — the cockpit ──
+            ONE prioritized prompt from the real engagement rows, placed
+            above the metrics it is derived from: the seller's eye lands on
+            the one thing that needs them, not a stack of parallel
+            affordances. Nothing warranted renders nothing. The candidates
+            it did not take live in the overflow sheet. */}
+        {nextBestAction ? (
+          <View style={styles.cockpitRow}>
+            <FlagshipNavigationRow
+              title={nextBestAction.title}
+              subtitle={nextBestAction.subtitle}
+              icon={nextBestAction.icon}
+              onPress={nextBestAction.onPress}
+              accessibilityLabel={nextBestAction.a11y}
+              accessibilityHint={nextBestAction.hint}
+            />
+          </View>
+        ) : null}
+
         {/* ── Buyer activity / performance (real metrics only) ──
             Views intentionally omitted — not returned by the backend
             engagement query (was fabricated in a prior build). Wishlists,
             saves, questions and offers are all real and sourced from
             engagement. Flat composition: FlagshipFormSection variant="flat"
-            + metric lines + disclosure rows. No cards, no borders. */}
+            + metric lines + disclosure rows. No cards, no borders.
+            The per-state question/offers/likers rows moved into the
+            cockpit above (prioritized) and the overflow sheet (preserved). */}
         <FlagshipFormSection
           variant="flat"
           title={tl('manage.buyerActivity')}
@@ -715,6 +1040,11 @@ export default function ManageListingScreen() {
             separated
           />
           <FlagshipMetricLine label={tl('manage.activeOffers')} value={String(activeOfferCount)} separated />
+          {/* Ask-to-buy demand — only on a sold listing with real rows.
+              The count IS the demand; zero rows render no metric. */}
+          {isSoldListing && soldInterestCount > 0 ? (
+            <FlagshipMetricLine label={tl('manage.buyerInterest')} value={String(soldInterestCount)} separated />
+          ) : null}
           <FlagshipNavigationRow
             title={tl('manage.viewAnalytics')}
             subtitle={tl('manage.analyticsSubtitle')}
@@ -727,41 +1057,6 @@ export default function ManageListingScreen() {
             accessibilityLabel={tl('manage.viewAnalytics')}
             accessibilityHint={tl('manage.a11y.viewAnalyticsHint')}
           />
-          {questionCount > 0 ? (
-            <FlagshipNavigationRow
-              title={tl('manage.viewQuestions')}
-              subtitle={tl('manage.questionsToReview', { count: questionCount })}
-              icon="chat"
-              onPress={() => navigation.navigate('Inbox', { listingId: item.id })}
-              accessibilityLabel={tl('manage.viewQuestions')}
-              accessibilityHint={tl('manage.a11y.viewQuestionsHint')}
-            />
-          ) : null}
-          {/* Offers affordance — only rendered when the backend engagement
-              metric reports at least one active offer. Never fabricated. */}
-          {activeOfferCount > 0 ? (
-            <FlagshipNavigationRow
-              title={tl('manage.viewOffers')}
-              subtitle={tl('manage.viewOffersActive', { count: activeOfferCount })}
-              icon="pricetag"
-              onPress={() => navigation.navigate('Offers', { listingId: item.id })}
-              accessibilityLabel={tl('manage.viewOffers')}
-              accessibilityHint={tl('manage.a11y.viewOffersHint')}
-            />
-          ) : null}
-          {/* Offer-to-likers — only when the listing is sellable and the
-              backend engagement metric reports real wishlist likers. Never
-              fabricated. */}
-          {status === 'active' && wishlistCount > 0 ? (
-            <FlagshipNavigationRow
-              title={tl('manage.offerToLikers')}
-              subtitle={tl('manage.offerToLikersSubtitle', { count: wishlistCount })}
-              icon="heart"
-              onPress={() => setOfferSheetVisible(true)}
-              accessibilityLabel={tl('manage.offerToLikers')}
-              accessibilityHint={tl('manage.a11y.offerToLikersHint')}
-            />
-          ) : null}
         </FlagshipFormSection>
 
         {/* ── Progressive disclosure rows ── */}
@@ -793,6 +1088,10 @@ export default function ManageListingScreen() {
         </View>
 
         {/* ── Terminal / overflow section: destructive & state controls ── */}
+        {/* A section heading with nothing under it is chrome, not a section. A moderated hold earns
+            no owner control at all (`risk_pending` admits no transition), so this one renders only
+            when the listing's state actually earns a row here. */}
+        {hasStateControls && (
         <View style={styles.moreSection}>
           <Text style={styles.sectionLabel}>{tl('manage.more')}</Text>
           {status === 'active' && (
@@ -816,7 +1115,7 @@ export default function ManageListingScreen() {
               />
             </>
           )}
-          {status === 'paused' && (
+          {isPaused && !isCheckoutHeld && (
             <>
               <FlagshipNavigationRow
                 title={tl('manage.reactivateListing')}
@@ -840,7 +1139,7 @@ export default function ManageListingScreen() {
           {/* Sold is terminal for THIS row (listingCommandService:
               sold → []) — but the relist verb mints a clone, which is how
               eBay puts a terminal item back on the market honestly. */}
-          {(status === 'sold' || status === 'ended') && (
+          {isSold && (
             <FlagshipNavigationRow
               title={tl('manage.relist.action')}
               subtitle={tl('manage.relist.subtitle')}
@@ -849,7 +1148,7 @@ export default function ManageListingScreen() {
               accessibilityLabel={tl('manage.relist.action')}
             />
           )}
-          {status === 'sold' && (
+          {isSold && (
             <FlagshipNavigationRow
               title={tl('manage.soldRecord')}
               subtitle={tl('manage.soldRecordSubtitle')}
@@ -858,19 +1157,23 @@ export default function ManageListingScreen() {
               accessibilityLabel={tl('manage.soldRecord')}
             />
           )}
-          {/* risk_pending has no owner transitions — the hold is released by
-              risk review, not by the seller. Show the hold note; hide every
-              status/destructive control that would dead-end in a 409. */}
-          {isRiskPending ? (
+          {/* A held listing has no owner transition at all — the hold is released by risk review,
+              not by the seller — and its reason is already read under the badge. A row that only
+              restates it is chrome, so a hold earns no control here. A queued listing earns exactly
+              one, and it is a recovery rather than a deletion: take it out of the queue. */}
+          {isQueued ? (
             <FlagshipNavigationRow
-              title={tl('manage.statusUnderReview')}
-              subtitle={tl('manage.statusHeldNote')}
-              icon="warning"
-              onPress={() => show(tl('manage.statusHeldNote'), 'info')}
-              accessibilityLabel={tl('manage.statusUnderReview')}
+              title={tl('status.scheduled.actionLabel')}
+              icon="calendar-clear"
+              separator={false}
+              onPress={handleUnschedule}
+              accessibilityLabel={tl('status.scheduled.actionLabel')}
+              accessibilityHint={tl('status.scheduled.explanation')}
             />
-          ) : (
-            /* Delete — clearly separated as the terminal action */
+          ) : lifecycle.canDelete ? (
+            /* Delete — clearly separated as the terminal action, and offered only where the API
+               accepts the transition. A sold record is terminal; a held listing has no owner
+               transition; a status nobody recognises is not a licence to guess. */
             <FlagshipNavigationRow
               title={tl('manage.deleteListing')}
               subtitle={tl('manage.deleteSubtitle')}
@@ -881,9 +1184,105 @@ export default function ManageListingScreen() {
               accessibilityLabel={tl('manage.deleteListing')}
               accessibilityHint={tl('manage.deleteHint')}
             />
-          )}
+          ) : null}
         </View>
+        )}
+
+        {/* Offer automation — only a listing that actually has a policy
+            earns this section: the row states the honest status (active /
+            paused, floor) and carries the one control the seller needs
+            here — pause / resume. Setup lives in the policy surface that
+            owns it; this row never dead-ends to a screen that cannot
+            manage the listing's policy. */}
+        {smartSellPolicy && !isSold ? (
+          <View style={styles.moreSection}>
+            <Text style={styles.sectionLabel}>{tl('manage.smartSellTitle')}</Text>
+            <FlagshipNavigationRow
+              title={smartSellPolicy.status === 'active'
+                ? tl('manage.smartSellPauseAction')
+                : tl('manage.smartSellResumeAction')}
+              subtitle={smartSellPolicy.status === 'active'
+                ? tl('manage.smartSellActive', {
+                    floor: formatFromFiat(smartSellPolicy.floorPriceGbp, 'GBP', { displayMode: 'fiat' }),
+                  })
+                : tl('manage.smartSellPaused', {
+                    floor: formatFromFiat(smartSellPolicy.floorPriceGbp, 'GBP', { displayMode: 'fiat' }),
+                  })}
+              icon={smartSellPolicy.status === 'active' ? 'pause' : 'play'}
+              onPress={() => { void handleSmartSellToggle(); }}
+              accessibilityLabel={smartSellPolicy.status === 'active'
+                ? tl('manage.smartSellPauseAction')
+                : tl('manage.smartSellResumeAction')}
+              accessibilityHint={tl('manage.smartSellHint')}
+            />
+          </View>
+        ) : status === 'active' && !isSold ? (
+          /* No policy on a live listing — the setup entry Depop puts on the
+             seller's listing page. A paused/sold listing earns no setup
+             row: there is nothing for automation to govern yet. */
+          <View style={styles.moreSection}>
+            <Text style={styles.sectionLabel}>{tl('manage.smartSellTitle')}</Text>
+            <FlagshipNavigationRow
+              title={tl('manage.smartSellSetupAction')}
+              subtitle={tl('manage.smartSellSetupSubtitle')}
+              icon="flash-outline"
+              onPress={() => {
+                setSmartSellFloorError(null);
+                setSmartSellSheetVisible(true);
+              }}
+              accessibilityLabel={tl('manage.smartSellSetupAction')}
+              accessibilityHint={tl('manage.smartSellHint')}
+            />
+          </View>
+        ) : null}
       </ScrollView>
+
+      {/* ── Smart Sell setup sheet — the floor, stated plainly ── */}
+      <BottomSheet
+        visible={smartSellSheetVisible}
+        onDismiss={() => setSmartSellSheetVisible(false)}
+        snapPoint={0.42}
+      >
+        <View style={styles.setupSheetBody}>
+          <Text style={[styles.setupSheetTitle, { color: colors.textPrimary }]}>
+            {tl('manage.smartSellSheetTitle')}
+          </Text>
+          <Text style={[styles.setupSheetText, { color: colors.textSecondary }]}>
+            {tl('manage.smartSellSheetBody')}
+          </Text>
+          <Text style={[styles.setupSheetLabel, { color: colors.textMuted }]}>
+            {tl('manage.smartSellFloorLabel')}
+          </Text>
+          <TextInput
+            value={smartSellFloorInput}
+            onChangeText={(v) => { setSmartSellFloorInput(v); setSmartSellFloorError(null); }}
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            placeholder={item?.priceGbp != null
+              ? formatFromFiat(item.priceGbp, 'GBP', { displayMode: 'fiat' })
+              : '0.00'}
+            placeholderTextColor={colors.textMuted}
+            style={[styles.setupSheetInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
+            accessibilityLabel={tl('manage.smartSellFloorLabel')}
+            accessibilityHint={tl('manage.smartSellHint')}
+          />
+          {smartSellFloorError ? (
+            <Text style={[styles.setupSheetError, { color: colors.dangerText }]} accessibilityLiveRegion="polite">
+              {smartSellFloorError}
+            </Text>
+          ) : null}
+          <AppButton
+            title={tl('manage.smartSellEnable')}
+            onPress={() => { void handleCreateSmartSell(); }}
+            variant="primary"
+            size="lg"
+            style={styles.setupSheetEnable}
+            disabled={smartSellSetupBusy}
+            loading={smartSellSetupBusy}
+            accessibilityLabel={tl('manage.smartSellEnable')}
+          />
+        </View>
+      </BottomSheet>
 
       {/* ── Overflow menu — real verb sheet, not a one-action confirm ── */}
       <ActionSheet
@@ -1065,6 +1464,14 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
       flexShrink: 1 },
+    // Why a state is what it is, read directly under the badge that names it. Plain secondary
+    // copy: the badge already carries the state's colour, the sentence carries the reason.
+    statusNote: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
+      marginTop: Space.xs },
 
     // ── Primary CTA ──
     editBtn: {
@@ -1113,11 +1520,48 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     metricsSection: {
       marginTop: Space.sm },
 
+    // ── Cockpit ──
+    cockpitRow: {
+      marginTop: Space.sm },
+
     // ── Disclosure group ──
     disclosureGroup: {
       marginTop: Space.sm },
 
     // ── More / terminal section ──
     moreSection: {
-      marginTop: Space.lg } });
+      marginTop: Space.lg },
+
+    // ── Smart Sell setup sheet ──
+    setupSheetBody: {
+      paddingHorizontal: Space.lg,
+      paddingBottom: Space.lg,
+      gap: Space.sm },
+    setupSheetTitle: {
+      fontSize: TypographyV2.bodyStrong.size,
+      lineHeight: TypographyV2.bodyStrong.lineHeight,
+      fontFamily: TypographyV2.bodyStrong.fontFamily },
+    setupSheetText: {
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.body.fontFamily },
+    setupSheetLabel: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      textTransform: 'uppercase',
+      marginTop: Space.xs },
+    setupSheetInput: {
+      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: Radius.md,
+      paddingHorizontal: Space.md,
+      height: Control.row,
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      fontVariant: ['tabular-nums'] },
+    setupSheetError: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily },
+    setupSheetEnable: {
+      marginTop: Space.xs } });
 }

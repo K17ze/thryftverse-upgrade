@@ -1,14 +1,19 @@
 import React from 'react';
+import { FlashList } from '@shopify/flash-list';
+import {
+  resolveAuctionBidLedgerCopy,
+  resolveBidLedgerCoverageCopy,
+  resolveBidRetractionCopy,
+} from '../../utils/auctionCopyResolution';
 import {
   View,
   Text,
   Pressable,
-  ScrollView,
   StyleSheet,
 } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
-import { Headline, Meta } from '../ui/Text';
+import { Headline } from '../ui/Text';
 import { Space, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -21,56 +26,71 @@ import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAuctionBidTerms } from './AuctionBidTermsContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { IconSize } from '../../theme/iconTokens';
-
-/** Wire retraction reasons → the quiet label the bidder reads back on
- *  their own withdrawn rows. Never rendered to other viewers — they
- *  get the bare "Retracted". */
-const RETRACTION_REASON_LABEL: Record<string, string> = {
-  wrong_amount: 'wrong amount',
-  description_changed: 'description changed',
-  seller_unreachable: 'couldn’t reach the seller',
-};
+import { isAuctionBiddingOpen } from '../../../../packages/domain/auctionStatus';
+import type { ResolvedAuctionStatus } from '../../../../packages/domain/auctionStatus';
+import { resolveBidRetractionRecord, topStandingBidRow } from '../../../../packages/domain/auctionBidLedger';
+import type { AuctionBidLedgerState } from '../../hooks/auctiondetail/useAuctionBidLedger';
 
 interface Props {
   visible: boolean;
   onDismiss: () => void;
-  bidActivity: AuctionBidActivity[];
-  bidActivityError: boolean;
-  bidCount: number;
+  /** The ledger this sheet reads, with what the read can claim about itself. */
+  ledger: AuctionBidLedgerState;
   serverNow: string | null;
   formatFromFiat: ReturnType<typeof useFormattedPrice>['formatFromFiat'];
-  onRetry: () => void;
-  /** The auction is still live — the bidder's own rows can retract. */
-  isLive?: boolean;
+  /** The lot's resolved state. The retract affordance is only offered while bidding is open, and the
+   *  surface asks the shared gate for that rather than taking a boolean that means whatever a caller
+   *  last computed. */
+  status: ResolvedAuctionStatus;
+  /** The server projects a retraction reason to the bid's owner *and* to the auction's seller; a
+   *  surface that renders one for the seller has to know it is reading as the seller. */
+  viewerIsSeller: boolean;
   onRetractBid?: (bid: AuctionBidActivity) => void;
 }
 
 /**
- * Bid history bottom sheet — compact flat rows per 2026 Apple HIG.
- * No card container; hairline-separated rows on the sheet surface.
- * The top bid gets a subtle tint.
+ * Bid history — the ledger of a lot's bids, compact flat rows per 2026 Apple HIG.
+ * No card container; hairline-separated rows on the sheet surface. The standing leader gets a subtle
+ * tint.
+ *
+ * This is a ledger, not a preview. It reads the endpoint the ledger has (`GET /auctions/:id/bids`,
+ * bounded by the server at its own maximum) instead of reusing the auction detail's 20-row window, and
+ * whatever it can say about its own completeness it says at the end of the rows.
+ *
+ * Its header carries no total. `bid_count` counts standing bids and this list also holds the withdrawn
+ * ones, so the auction's number is not the number of records below it — a lot with four standing bids
+ * and two withdrawn ones would be headed "4 bids" over six rows. What this surface can prove it holds,
+ * it states where the rows end.
  */
 export function AuctionBidHistorySheet({
   visible,
   onDismiss,
-  bidActivity,
-  bidActivityError,
-  bidCount,
+  ledger,
   serverNow,
   formatFromFiat,
-  onRetry,
-  isLive = false,
+  status,
+  viewerIsSeller,
   onRetractBid,
 }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
+  const copy = resolveAuctionBidLedgerCopy();
+  const coverageCopy = resolveBidLedgerCoverageCopy(ledger.coverage);
+  // The footer is a statement about the reading, so it exists only when there is one to make. A
+  // hairline above nothing is chrome standing in for a claim.
+  const statesLedgerEnd =
+    coverageCopy !== null ||
+    ledger.olderReadFailed ||
+    ledger.canLoadOlder ||
+    ledger.reachedEnd;
+  const biddingOpen = isAuctionBiddingOpen(status);
 
   // Server-projected retraction eligibility (GET …/bid-terms). When the
   // terms read has landed, `viewer.canRetract` is the only truthful gate —
   // a bidder inside the final close window with an aged bid sees no
   // affordance instead of a refusal after the fact. While the terms are
-  // absent (read in flight / endpoint unreachable) the previous isLive
-  // gate stands; the retract route re-derives the window regardless.
+  // absent (read in flight / endpoint unreachable) the open-bidding gate
+  // stands; the retract route re-derives the window regardless.
   const bidTerms = useAuctionBidTerms();
   const viewerRetraction = bidTerms?.retraction.viewer ?? null;
   const serverCanRetract =
@@ -88,8 +108,136 @@ export function AuctionBidHistorySheet({
         })
       : null;
 
-  // "Top bid" means the standing leader — a withdrawn row can't hold it.
-  const topIndex = bidActivity.findIndex((bid) => bid.retractedAt == null);
+  // "Top bid" means the standing leader — a withdrawn row can't hold it. The same ordering the engine
+  // uses and the record section uses, so the two surfaces cannot name different leaders for one lot.
+  const topRow = topStandingBidRow(ledger.rows);
+  const topIndex = topRow ? ledger.rows.indexOf(topRow) : -1;
+
+  const renderRow = React.useCallback(
+    ({ item: bid, index }: { item: AuctionBidActivity; index: number }) => {
+      const row: BidActivityDisplayRow = formatBidActivityRow(bid, index, formatFromFiat, serverNow);
+      const isTopBid = !row.isRetracted && index === topIndex;
+      const canRetract =
+        biddingOpen &&
+        row.isViewer &&
+        !row.isRetracted &&
+        !!onRetractBid &&
+        serverCanRetract !== false;
+      // What a struck row may say — who the evidence says acted, and whether there is a reason to
+      // state — is decided by the ledger authority from the row's own value, not by a local label map.
+      const retraction = row.isRetracted
+        ? resolveBidRetractionCopy(resolveBidRetractionRecord(bid.retractedReason))
+        : null;
+      return (
+        <View
+          testID={`bid-history-row-${bid.id}`}
+          style={[
+            styles.bidRow,
+            { borderBottomColor: colors.border },
+            isTopBid && { backgroundColor: colors.successSubtle },
+          ]}
+        >
+          {/* eBay's two-column ledger row: the money is the first
+              datum (top-left, primary), the masked handle sits
+              beneath it (secondary), and the timestamp owns the
+              right column. Withdrawal evidence stacks under the
+              timestamp rather than beside the handle. */}
+          <View style={styles.bidRowLeft}>
+            <Text
+              testID={`bid-history-row-${bid.id}-amount`}
+              style={[
+                styles.bidAmount,
+                { color: row.isRetracted ? colors.textMuted : colors.textPrimary },
+                row.isRetracted && styles.retractedAmount,
+              ]}
+            >
+              {row.amountText}
+            </Text>
+            <View style={styles.bidRowNameLine}>
+              {row.isViewer && (
+                <View style={[styles.viewerBadge, { backgroundColor: colors.brand }]}>
+                  <Text style={[styles.viewerBadgeText, { color: colors.textInverse }]}>
+                    {copy.viewerBadge}
+                  </Text>
+                </View>
+              )}
+              <Text
+                testID={`bid-history-row-${bid.id}-handle`}
+                style={[styles.bidderName, { color: colors.textSecondary }]}
+                numberOfLines={1}
+              >
+                {row.bidderLabel}
+              </Text>
+              {isTopBid && (
+                <Text style={[styles.topBidLabel, { color: colors.successText }]}>
+                  {copy.topBid}
+                </Text>
+              )}
+              {/* G-11: proxy defence rows carry the leader's id at
+                  a higher amount — unmarked they read as the same
+                  person bidding repeatedly. eBay marks automatic
+                  bids distinctly; we do the same. */}
+              {row.isAuto && (
+                <Text
+                  testID={`bid-history-row-${bid.id}-auto`}
+                  style={[styles.autoBidLabel, { color: colors.textMuted }]}
+                >
+                  {copy.automatic}
+                </Text>
+              )}
+            </View>
+          </View>
+          <View style={styles.bidRowRight}>
+            {row.relativeTime && (
+              <Text
+                testID={`bid-history-row-${bid.id}-time`}
+                style={[styles.bidRelativeTime, { color: colors.textMuted }]}
+              >
+                {row.relativeTime}
+              </Text>
+            )}
+            {retraction && (
+              <Text
+                testID={`bid-history-row-${bid.id}-retraction`}
+                style={[styles.retractedLabel, { color: colors.textMuted }]}
+              >
+                {retraction.label}
+                {/* The reason sits beside the record in the surface's punctuation, and only where there
+                    is one to state and the reader is someone the server projected it to. */}
+                {retraction.reason && (row.isViewer || viewerIsSeller)
+                  ? ` (${retraction.reason})`
+                  : ''}
+              </Text>
+            )}
+            {canRetract && (
+              <Pressable
+                onPress={() => onRetractBid?.(bid)}
+                hitSlop={HitSlop.around(IconSize.sm)}
+                style={({ pressed }) => pressed && { opacity: 0.5 }}
+                accessibilityRole="button"
+                accessibilityLabel={copy.retractAccessibilityLabel(row.amountText)}
+              >
+                <Text style={[styles.retractLabel, { color: colors.textSecondary }]}>
+                  {copy.retractLabel}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      );
+    },
+    [
+      biddingOpen,
+      colors,
+      copy,
+      formatFromFiat,
+      onRetractBid,
+      serverCanRetract,
+      serverNow,
+      topIndex,
+      viewerIsSeller,
+    ],
+  );
 
   return (
     <BottomSheet
@@ -98,139 +246,105 @@ export function AuctionBidHistorySheet({
       snapPoint={0.6}
     >
       <View style={styles.sheetHeader}>
-        <Headline style={styles.sheetTitle}>Bid history</Headline>
-        {bidCount > 0 && (
-          <Meta style={[styles.sheetSubtitle, { color: colors.textMuted }]}>
-            {bidCount} {bidCount === 1 ? 'bid' : 'bids'}
-          </Meta>
-        )}
+        <Headline style={styles.sheetTitle}>{copy.title}</Headline>
       </View>
 
-      {bidActivityError && (
+      {/* The read failing is stated here, at the list, and the rows that did arrive stay beneath it —
+          a partial ledger the reader can still read is worth more than a screen that replaced it. */}
+      {ledger.isError && (
         <View style={[styles.subSectionError, { backgroundColor: colors.surfaceAlt }]}>
-          <Text style={[styles.subSectionErrorText, { color: colors.textMuted }]}>Couldn't load bid history</Text>
+          <Text style={[styles.subSectionErrorText, { color: colors.textMuted }]}>{copy.unavailable}</Text>
           <Pressable
-            onPress={onRetry}
+            onPress={ledger.retry}
             hitSlop={HitSlop.around(IconSize.md)}
             style={({ pressed }) => pressed && { opacity: 0.5 }}
             accessibilityRole="button"
-            accessibilityLabel="Retry loading bid history"
+            accessibilityLabel={copy.retryUnavailable}
           >
             <Text style={[styles.retryText, { color: colors.brand }]}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </View>
       )}
 
-      {!bidActivityError && bidActivity.length === 0 && (
-        <Text style={[styles.noBidsText, { color: colors.textMuted }]}>No bids placed yet.</Text>
+      {!ledger.isError && ledger.rows.length === 0 && ledger.isReading && (
+        <Text style={[styles.noBidsText, { color: colors.textMuted }]}>{copy.loading}</Text>
       )}
 
-      {!bidActivityError && bidActivity.length > 0 && (
-        <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.bidList}>
-            {bidActivity.map((bid, index) => {
-              const row: BidActivityDisplayRow = formatBidActivityRow(bid, index, formatFromFiat, serverNow);
-              const isTopBid = !row.isRetracted && index === topIndex;
-              const canRetract =
-                isLive &&
-                row.isViewer &&
-                !row.isRetracted &&
-                !!onRetractBid &&
-                serverCanRetract !== false;
-              return (
-                <View
-                  key={bid.id}
-                  testID={`bid-history-row-${bid.id}`}
-                  style={[styles.bidRow, { borderBottomColor: colors.border }, isTopBid && { backgroundColor: colors.successSubtle }]}
-                >
-                  {/* eBay’s two-column ledger row: the money is the first
-                      datum (top-left, primary), the masked handle sits
-                      beneath it (secondary), and the timestamp owns the
-                      right column. Withdrawal evidence stacks under the
-                      timestamp rather than beside the handle. */}
-                  <View style={styles.bidRowLeft}>
-                    <Text
-                      testID={`bid-history-row-${bid.id}-amount`}
-                      style={[
-                        styles.bidAmount,
-                        { color: row.isRetracted ? colors.textMuted : colors.textPrimary },
-                        row.isRetracted && styles.retractedAmount,
-                      ]}
-                    >
-                      {row.amountText}
-                    </Text>
-                    <View style={styles.bidRowNameLine}>
-                      {row.isViewer && (
-                        <View style={[styles.viewerBadge, { backgroundColor: colors.brand }]}>
-                          <Text style={[styles.viewerBadgeText, { color: colors.textInverse }]}>YOU</Text>
-                        </View>
-                      )}
-                      <Text
-                        testID={`bid-history-row-${bid.id}-handle`}
-                        style={[styles.bidderName, { color: colors.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        {row.bidderLabel}
-                      </Text>
-                      {isTopBid && (
-                        <Text style={[styles.topBidLabel, { color: colors.successText }]}>Top bid</Text>
-                      )}
-                      {/* G-11: proxy defence rows carry the leader's id at
-                          a higher amount — unmarked they read as the same
-                          person bidding repeatedly. eBay marks automatic
-                          bids distinctly; we do the same. */}
-                      {row.isAuto && (
-                        <Text
-                          testID={`bid-history-row-${bid.id}-auto`}
-                          style={[styles.autoBidLabel, { color: colors.textMuted }]}
-                        >
-                          Automatic
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                  <View style={styles.bidRowRight}>
-                    {row.relativeTime && (
-                      <Text
-                        testID={`bid-history-row-${bid.id}-time`}
-                        style={[styles.bidRelativeTime, { color: colors.textMuted }]}
-                      >
-                        {row.relativeTime}
-                      </Text>
-                    )}
-                    {row.isRetracted && (
-                      <Text
-                        testID={`bid-history-row-${bid.id}-retraction`}
-                        style={[styles.retractedLabel, { color: colors.textMuted }]}
-                      >
-                        Retracted
-                        {row.isViewer && bid.retractedReason
-                          ? ` (${RETRACTION_REASON_LABEL[bid.retractedReason] ?? 'bid withdrawn'})`
-                          : ''}
-                      </Text>
-                    )}
-                    {canRetract && (
-                      <Pressable
-                        onPress={() => onRetractBid?.(bid)}
-                        hitSlop={HitSlop.around(IconSize.sm)}
-                        style={({ pressed }) => pressed && { opacity: 0.5 }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Retract your bid of ${row.amountText}`}
-                      >
-                        <Text style={[styles.retractLabel, { color: colors.textSecondary }]}>Retract</Text>
-                      </Pressable>
-                    )}
-                  </View>
+      {!ledger.isError && ledger.rows.length === 0 && !ledger.isReading && (
+        <Text style={[styles.noBidsText, { color: colors.textMuted }]}>{copy.empty}</Text>
+      )}
+
+      {ledger.rows.length > 0 && (
+        <FlashList<AuctionBidActivity>
+          testID="bid-history-ledger"
+          data={ledger.rows}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={renderRow}
+          // What this reading reaches, and what comes next, belongs at the end of the rows it
+          // describes — where the reader has just scrolled to.
+          ListFooterComponent={
+            statesLedgerEnd ? (
+            <View style={[styles.ledgerEnd, { borderTopColor: colors.border }]}>
+              {coverageCopy ? (
+                <Text style={[styles.coverageNote, { color: colors.textMuted }]}>
+                  {coverageCopy}
+                </Text>
+              ) : null}
+
+              {/* A continuation that failed is not a failed read: the rows above still stand, and the
+                  reader is told only that the next page did not come. */}
+              {ledger.olderReadFailed ? (
+                <View style={styles.olderError}>
+                  <Text style={[styles.olderErrorText, { color: colors.textMuted }]}>
+                    {copy.loadMoreFailed}
+                  </Text>
+                  <Pressable
+                    onPress={ledger.loadOlder}
+                    hitSlop={HitSlop.around(IconSize.md)}
+                    style={({ pressed }) => pressed && { opacity: 0.5 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={copy.retryMore}
+                  >
+                    <Text style={[styles.retryText, { color: colors.brand }]}>{copy.retryMore}</Text>
+                  </Pressable>
                 </View>
-              );
-            })}
-          </View>
-        </ScrollView>
+              ) : null}
+
+              {ledger.canLoadOlder ? (
+                <Pressable
+                  testID="bid-history-load-older"
+                  // A control that will not answer is a control the surface has to explain: the read
+                  // already on screen is in flight, and a second page asked for now would race it.
+                  disabled={ledger.isReadingOlder}
+                  onPress={ledger.loadOlder}
+                  hitSlop={HitSlop.around(IconSize.md)}
+                  style={({ pressed }) => ({
+                    opacity: pressed || ledger.isReadingOlder ? 0.5 : 1,
+                  })}
+                  accessibilityRole="button"
+                  accessibilityLabel={copy.loadMore}
+                  accessibilityHint={copy.loadMoreHint}
+                >
+                  <Text style={[styles.loadOlderText, { color: colors.brand }]}>
+                    {ledger.isReadingOlder ? copy.loadMoreLoading : copy.loadMore}
+                  </Text>
+                </Pressable>
+              ) : ledger.reachedEnd ? (
+                /* The closing line only appears after the reader asked for more — it answers a question
+                   that control raised, instead of announcing an ending nobody was looking for. */
+                <Text style={[styles.coverageNote, { color: colors.textMuted }]}>
+                  {copy.endOfList}
+                </Text>
+              ) : null}
+            </View>
+            ) : null
+          }
+        />
       )}
 
       {/* Honest eligibility note — a participating bidder whose window has
           closed reads why the affordance is gone instead of guessing. */}
-      {retractionClosedNote && !bidActivityError && bidActivity.length > 0 ? (
+      {retractionClosedNote && ledger.rows.length > 0 ? (
         <Text style={[styles.retractionNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
           {retractionClosedNote}
         </Text>
@@ -252,11 +366,6 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.bold,
     letterSpacing: TypographyV2.sectionTitle.letterSpacing,
   },
-  sheetSubtitle: {},
-  sheetScroll: {
-    flex: 1,
-  },
-  bidList: {},
   bidRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -362,6 +471,36 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     paddingTop: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  // The coverage line is the same class of statement as the eligibility note: a fact about the reading,
+  // set apart from the rows by a hairline rather than by a surface. The hairline belongs to the footer
+  // as a whole — three statements about one reading must not each draw their own rule.
+  ledgerEnd: {
+    gap: Space.sm,
+    paddingTop: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  coverageNote: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+  },
+  olderError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm,
+  },
+  olderErrorText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    flex: 1,
+  },
+  loadOlderText: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: FontFamily.semibold,
   },
   retryText: {
     fontSize: TypographyV2.body.size,

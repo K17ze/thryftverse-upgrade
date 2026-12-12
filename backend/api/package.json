@@ -27,7 +27,7 @@
     "smoke:coown": "node scripts/smoke-coown-flow.mjs",
     "smoke:profile": "node scripts/smoke-profile-flow.mjs",
     "chaos:smoke": "node scripts/chaos-smoke.mjs",
-    "check:env": "node scripts/check-env.mjs",
+    "check:env": "node --import tsx scripts/check-env.mjs",
     "check:recommendations": "node scripts/recommendation-health.mjs",
     "audit:idempotency": "node scripts/mutation-idempotency-catalog.mjs",
     "eval:suite": "tsx scripts/run-eval-suite.ts",

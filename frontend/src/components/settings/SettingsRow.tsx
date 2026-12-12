@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily, PressScale } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { PremiumToggle } from '../PremiumToggle';
+import { AppSwitch } from '../primitives';
 import { AppIcon } from '../common/AppIcon';
 import { AppGlyph, type AppGlyphName } from '../common/AppGlyph';
 import { IconSize } from '../../theme/iconTokens';
@@ -223,11 +223,10 @@ export function SettingsRow({
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <PremiumToggle
+                <AppSwitch
                   value={!!toggleValue}
                   onValueChange={onToggle}
                   disabled={toggleDisabled}
-                  accessibilityLabel={toggleA11yLabel}
                 />
               </View>
             </>

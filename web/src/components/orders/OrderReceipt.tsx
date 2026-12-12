@@ -35,6 +35,7 @@ import type {
 } from '@/lib/contracts/domain';
 import type { OrderDetailInfo } from '@/lib/data/fixtures-commerce';
 import { formatDate, formatPrice } from '@/lib/utils/format';
+import { resolveEtaWindow } from '../../../../packages/domain/orderCapabilities';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
@@ -78,12 +79,15 @@ export function OrderReceipt({
   const isSuccess = isFinal && normalised !== 'cancelled' && normalised !== 'refunded';
 
   const paidAt = detail.timeline.find((s) => s.key === 'paid' && s.at)?.at ?? null;
-  const etaLabel =
-    fulfilment?.etaMinDays != null && fulfilment?.etaMaxDays != null
-      ? fulfilment.etaMinDays === fulfilment.etaMaxDays
-        ? `${fulfilment.etaMinDays} day${fulfilment.etaMinDays === 1 ? '' : 's'}`
-        : `${fulfilment.etaMinDays}–${fulfilment.etaMaxDays} days`
-      : null;
+  const etaWindow = resolveEtaWindow({
+    minDays: fulfilment?.etaMinDays,
+    maxDays: fulfilment?.etaMaxDays,
+  });
+  const etaLabel = !etaWindow
+    ? null
+    : etaWindow.kind === 'range'
+      ? `${etaWindow.minDays}–${etaWindow.maxDays} days`
+      : `${etaWindow.days} day${etaWindow.days === 1 ? '' : 's'}`;
   const destination =
     fulfilment?.destinationSummary ??
     (isBuyer && deliveryAddress

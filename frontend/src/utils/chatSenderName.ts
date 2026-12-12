@@ -5,7 +5,8 @@
  * differently: `components/chat/hydrateConversationMessages.ts` said `"System"` for a row the
  * server authored and reached the flat English table for anyone it could not name;
  * `components/chat/ChatMessageItem.tsx` and `components/chat/ChatComposer.tsx` reached the same
- * flat table for the name in a reply preview; `screens/GroupChatScreen.tsx` said `'Member'`; and
+ * flat table for the name in a reply preview; `screens/GroupChatScreen.tsx` (the group thread's own
+ * surface, retired on 2026-11-27) said `'Member'`; and
  * `hooks/chat/useConversationMessages.ts` fell back to lowercase `"you"`. In twelve of the
  * thirteen languages this app ships, every one of those words was English, sitting inside
  * screens the reader had already chosen a language for.

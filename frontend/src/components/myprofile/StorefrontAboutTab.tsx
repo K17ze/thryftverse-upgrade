@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Pressable,
-  Linking,
   StyleSheet } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -15,6 +14,7 @@ import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import type { SellerTrustSummary } from '../../platform/product';
 import type { StorefrontPolicies } from '../../services/storefrontApi';
 
@@ -56,6 +56,10 @@ export function StorefrontAboutTab({
   onEditShop }: StorefrontAboutTabProps) {
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('myProfile');
+  // The same action the public profile's hero and About tab offer, asked with the
+  // same vocabulary (`profile:hero.*`) rather than a copy written here, and
+  // opened through the app's one link boundary.
+  const openLink = useSafeOpenURL();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -119,13 +123,9 @@ export function StorefrontAboutTab({
               external destination, so the row must deliver it). */}
           <Pressable
             style={({ pressed }) => [styles.aboutRow, styles.aboutRowLast, pressed && { opacity: 0.6 }]}
-            onPress={() => {
-              let normalized = website.trim();
-              if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
-              Linking.openURL(normalized).catch(() => {});
-            }}
+            onPress={() => void openLink(website, website)}
             accessibilityRole="link"
-            accessibilityLabel={`Open website ${website}`}
+            accessibilityLabel={tt('profile:hero.openWebsiteA11y', { url: website })}
           >
             <Text style={styles.aboutLabel}>{tt('about.website')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>

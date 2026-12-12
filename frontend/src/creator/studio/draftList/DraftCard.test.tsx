@@ -29,7 +29,10 @@ vi.mock('../../../theme/ThemeContext', async (importOriginal) => {
 });
 let tree: TestRenderer.ReactTestRenderer;
 afterEach(() => { act(() => tree?.unmount()); });
-const item = { id: 'draft', title: 'My composition', type: 'look' as const, updatedAt: '2026-10-25T00:00:00Z' };
+const item = {
+  id: 'draft', title: 'My composition', type: 'look' as const, updatedAt: '2026-10-25T00:00:00Z',
+  origin: { kind: 'legacy-device' as const }, originKey: 'legacy-device', identity: 'legacy-device:draft', storage: {} as never,
+};
 const colors = LIGHT_COLORS;
 const CARD_WIDTH = 160;
 
@@ -106,4 +109,13 @@ it('exposes edit, duplicate and delete and disables actions during duplication',
   act(() => { tree.update(render(true)); });
   expect(controls().every(node => node.props.disabled)).toBe(true);
   expect(controls()[1].props.accessibilityState.busy).toBe(true);
+});
+
+it('disables editor actions when the caller marks them unavailable', () => {
+  act(() => { tree = TestRenderer.create(
+    <DraftActionSheet draft={item} colors={colors} duplicating={false} canOpen={false} canDuplicate={false}
+      onDismiss={vi.fn()} onOpen={vi.fn()} onDuplicate={vi.fn()} onDelete={vi.fn()} />,
+  ); });
+  const controls = tree.root.findAll(node => typeof node.type === 'string' && node.props.accessibilityRole === 'button');
+  expect(controls.map(node => node.props.disabled)).toEqual([true, true, false]);
 });

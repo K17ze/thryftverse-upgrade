@@ -6,7 +6,18 @@
  * in buildAuctionPayload, at the same call sites the screen already used.
  * Monotonic conversion means display-space comparisons are equivalent to the
  * GBP-space checks the launch path always enforced.
+ *
+ * One comparison is not display-space: which bid-step band an auction falls into. The tiers are
+ * denominated in GBP — the currency a lot is stored and bid in — so the band is chosen from the
+ * converted opening price, not from the number sitting in the field. Choosing it in display currency
+ * sends a step the bid route then raises at bid time, and the ladder the seller was shown becomes a
+ * promise the auction does not keep.
  */
+
+import {
+  defaultSellerBidIncrementGbp,
+  resolveEffectiveBidIncrementGbp,
+} from '../../../../../packages/domain/auctionBidIncrement';
 
 export interface AuctionDraftFields {
   startingBidInput: string;
@@ -36,7 +47,8 @@ export interface AuctionDraftCheck {
 
 export interface AuctionPayloadAmounts {
   startingBidGbp: number;
-  minIncrementGbp?: number;
+  /** Always resolved: the seller's step, or the tier for the opening price when they left it blank. */
+  minIncrementGbp: number;
   reservePriceGbp?: number;
   buyNowPriceGbp?: number;
 }
@@ -62,8 +74,6 @@ export function isBlankMoneyInput(text: string): boolean {
 export interface ValidateAuctionDraftOptions {
   /** Effective increment cap expressed in display currency. */
   maxIncrementDisplay: number;
-  /** Suggested increment (display currency) used when the field is blank. */
-  suggestedIncrementDisplay: number;
 }
 
 /**
@@ -129,6 +139,68 @@ export interface BuildAuctionPayloadOptions extends ValidateAuctionDraftOptions 
   toGbp: (amountDisplay: number) => number;
 }
 
+function roundToPennies(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * The two figures a bid step depends on, in GBP: the opening price the lot will carry and the step the
+ * seller typed (null when the field was left blank). Both the payload and the on-screen preview take
+ * them from here, so a rung cannot promise a step the launch does not send.
+ */
+function draftBidMoneyGbp(
+  fields: AuctionDraftFields,
+  toGbp: (amountDisplay: number) => number,
+): { startingBidGbp: number; sellerStepGbp: number | null } | null {
+  const startingBid = parseMoneyInput(fields.startingBidInput);
+  if (startingBid === null || startingBid <= 0) return null;
+
+  const incrementText = fields.minIncrementInput.trim();
+  const sellerAmount = incrementText ? parseMoneyInput(incrementText) : null;
+
+  return {
+    startingBidGbp: toGbp(startingBid),
+    sellerStepGbp: sellerAmount !== null && sellerAmount > 0 ? roundToPennies(toGbp(sellerAmount)) : null,
+  };
+}
+
+export interface AuctionBidStepPreview {
+  /** The opening price the lot will carry, in GBP. */
+  readonly openingPriceGbp: number;
+  /** The step the seller typed, in GBP. Null when they left the field alone. */
+  readonly sellerStepGbp: number | null;
+  /** The step the lot enforces at the opening price — the seller's step raised to the price tier where needed. */
+  readonly enforcedStepGbp: number;
+  /** True when the enforced step is higher than the one the seller entered. */
+  readonly stepRaisedAboveSeller: boolean;
+}
+
+/**
+ * What the bid ladder will really do at the opening price. The seller's step is a floor: the app never
+ * lets a lot be outbid by less than the tier for its price, so the ladder shows the enforced step and —
+ * when that is more than the seller asked for — says so instead of showing their number and quietly
+ * enforcing a different one.
+ */
+export function resolveAuctionBidStepPreview(
+  fields: AuctionDraftFields,
+  options: { toGbp: (amountDisplay: number) => number },
+): AuctionBidStepPreview | null {
+  const money = draftBidMoneyGbp(fields, options.toGbp);
+  if (!money) return null;
+
+  const enforcedStepGbp = resolveEffectiveBidIncrementGbp({
+    currentBidGbp: money.startingBidGbp,
+    sellerMinIncrementGbp: money.sellerStepGbp,
+  });
+
+  return {
+    openingPriceGbp: money.startingBidGbp,
+    sellerStepGbp: money.sellerStepGbp,
+    enforcedStepGbp,
+    stepRaisedAboveSeller: money.sellerStepGbp !== null && enforcedStepGbp > money.sellerStepGbp,
+  };
+}
+
 /**
  * Build the money amounts for the create call from the same inputs the
  * validator just approved. Callers still own listingId/timestamps/keys.
@@ -141,18 +213,14 @@ export function buildAuctionPayloadAmounts(
 ): AuctionPayloadAmounts | null {
   if (!validateAuctionDraft(fields, options).canLaunch) return null;
 
-  const startingBid = parseMoneyInput(fields.startingBidInput)!;
+  const money = draftBidMoneyGbp(fields, options.toGbp);
+  if (!money) return null;
+
   const reserveText = fields.reservePriceInput.trim();
-  const incrementText = fields.minIncrementInput.trim();
 
-  const startingBidGbp = options.toGbp(startingBid);
-
-  let minIncrementGbp: number | undefined;
-  if (incrementText) {
-    minIncrementGbp = Math.round(options.toGbp(parseMoneyInput(incrementText)!) * 100) / 100;
-  } else {
-    minIncrementGbp = Math.round(options.toGbp(options.suggestedIncrementDisplay) * 100) / 100;
-  }
+  // A blank step field is not "no step": the lot carries the tier for its own opening price, which is
+  // exactly what the ladder preview showed.
+  const minIncrementGbp = money.sellerStepGbp ?? defaultSellerBidIncrementGbp(money.startingBidGbp);
 
   let reservePriceGbp: number | undefined;
   if (reserveText) {
@@ -164,7 +232,7 @@ export function buildAuctionPayloadAmounts(
     buyNowPriceGbp = options.toGbp(parseMoneyInput(fields.buyNowInput)!);
   }
 
-  return { startingBidGbp, minIncrementGbp, reservePriceGbp, buyNowPriceGbp };
+  return { startingBidGbp: money.startingBidGbp, minIncrementGbp, reservePriceGbp, buyNowPriceGbp };
 }
 
 /**
@@ -193,26 +261,16 @@ export function auctionDraftFingerprint(fields: AuctionDraftFields, extra: {
 }
 
 /**
- * Picker eligibility — only listings that can actually carry an auction
- * belong in the piece sheet. Anything already gone (sold), never really
- * published (draft), off the market (paused), still gated by risk
- * (risk_pending) or finished lifecycle rows (completed/ended) is excluded.
- * The screen filters upstream, so this is the shared rule for both the
- * options list and any route-param listingId check.
+ * Picker eligibility — only listings that can actually carry an auction belong in the piece sheet.
+ * The rule is the shared listing vocabulary's answer (packages/domain/listingStatus.js), asserted
+ * against the lot engine's own eligibility guard on every domain run. It was hand-copied here, and
+ * the copy had holes: 'deleted' and 'removed' were treated as eligible, so a row Inventory files
+ * under Sold or shows as deleted could be offered as a lot the engine would refuse with
+ * LISTING_NOT_ELIGIBLE. 'scheduled' was missing for the same reason.
+ * The screen filters upstream, so this is the shared rule for both the options list and any
+ * route-param listingId check.
  */
-export const AUCTION_PICKER_EXCLUDED_STATUSES: ReadonlySet<string> = new Set([
-  'sold',
-  'draft',
-  'paused',
-  'risk_pending',
-  'completed',
-  'ended',
-]);
-
-export function isAuctionPickerEligibleStatus(status: string | undefined | null): boolean {
-  if (!status) return true; // an unsent/unclassified row stays eligible
-  return !AUCTION_PICKER_EXCLUDED_STATUSES.has(status);
-}
+export { isAuctionPickerEligibleStatus } from '../../../../../packages/domain/listingStatus';
 
 /** Route-param contract carried from the sell form's auction fields. */
 export interface AuctionPrefillParams {

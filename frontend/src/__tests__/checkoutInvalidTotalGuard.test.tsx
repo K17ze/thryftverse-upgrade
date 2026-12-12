@@ -1,6 +1,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiRequestError } from '../lib/apiClient';
 
 const services = vi.hoisted(() => ({
   cancelOrder: vi.fn(),
@@ -12,6 +13,7 @@ const services = vi.hoisted(() => ({
   createStripeOrderSheet: vi.fn(),
   invalidateQueries: vi.fn(),
   refreshListings: vi.fn(),
+  refreshShippingQuotes: vi.fn(),
 }));
 
 vi.mock('react-native', () => ({
@@ -68,6 +70,8 @@ const baseOrder = (overrides: Partial<CommerceOrder> = {}): CommerceOrder => ({
 function renderFlow(input: {
   boundOrder?: CommerceOrder | null;
   itemPrice?: number;
+  refreshShippingQuotes?: () => void | Promise<void>;
+  forceBoundOrderRebind?: boolean;
 } = {}) {
   let latestOptions = input;
   let current!: ReturnType<typeof useCheckoutPaymentFlow>;
@@ -84,6 +88,9 @@ function renderFlow(input: {
       postageOption: { quoteId: 'quote-1', carrierId: 'carrier-1', label: 'Tracked', etaLabel: '2 days', priceFromGbp: 4, liveQuote: true, tracking: true },
       verificationRequested: false, useBalance: false, walletBalance: 0, useOnezePayment: true,
       onezeBalance: 1000, onezeRequiredEstimateIze: 1, setHasAttemptedPay: vi.fn(), applyServerOrder,
+      refreshShippingQuotes: input.refreshShippingQuotes,
+      forceBoundOrderRebind: input.forceBoundOrderRebind,
+      checkoutDestinationKey: 'buyer-listing-address-destination',
     });
     return null;
   }
@@ -173,6 +180,47 @@ describe('checkout rejects unusable pricing before payment', () => {
     expect(services.completeOrderCheckout).toHaveBeenCalledTimes(2);
     expect(flow.applyServerOrder).not.toHaveBeenCalledWith(expect.objectContaining({ totalGbp: Infinity }));
     expect(services.createOrder).not.toHaveBeenCalled();
+    expect(services.createOnezeCheckoutIntent).not.toHaveBeenCalled();
+    act(() => flow.renderer.unmount());
+  });
+
+  it('refreshes server shipping quotes after a quote rejection and never submits payment', async () => {
+    const refreshShippingQuotes = vi.fn().mockResolvedValue(undefined);
+    services.createOrder.mockRejectedValue(new ApiRequestError(
+      'Shipping quote expired', 409, { code: 'SHIPPING_QUOTE_INVALID' },
+    ));
+    const flow = renderFlow({ refreshShippingQuotes });
+
+    await act(async () => { await flow.current.handlePay(); });
+
+    expect(refreshShippingQuotes).toHaveBeenCalledTimes(1);
+    expect(services.createOnezeCheckoutIntent).not.toHaveBeenCalled();
+    expect(flow.current.stage).toBe('payment_failed');
+    expect(flow.current.orderError).toContain('shipping quote is unavailable');
+    act(() => flow.renderer.unmount());
+  });
+
+  it('forces a fresh bind after an explicit address change on a resumed order', async () => {
+    services.completeOrderCheckout.mockRejectedValue(new ApiRequestError(
+      'Shipping quote expired', 409, { code: 'SHIPPING_QUOTE_INVALID' },
+    ));
+    const boundOrder = baseOrder({
+      addressId: 1,
+      shippingCarrierId: 'carrier-1',
+      postageFeeGbp: 4,
+      totalGbp: 56,
+    });
+    const refreshShippingQuotes = vi.fn().mockResolvedValue(undefined);
+    const flow = renderFlow({ boundOrder, forceBoundOrderRebind: true, refreshShippingQuotes });
+
+    await act(async () => { await flow.current.handlePay(); });
+
+    expect(services.completeOrderCheckout).toHaveBeenCalledWith('order-1', expect.objectContaining({
+      addressId: 1,
+      shippingQuoteId: 'quote-1',
+      shippingCarrierId: 'carrier-1',
+    }));
+    expect(refreshShippingQuotes).toHaveBeenCalledTimes(1);
     expect(services.createOnezeCheckoutIntent).not.toHaveBeenCalled();
     act(() => flow.renderer.unmount());
   });

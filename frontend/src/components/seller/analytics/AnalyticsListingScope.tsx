@@ -5,6 +5,9 @@ import { CachedImage } from '../../CachedImage';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
+import { namespaceT } from '../../../i18n/i18n';
+
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
 
 export function AnalyticsListingScope({ model }: { model: SellerAnalyticsModel }) {
  const { styles, colors, listings, selectedListingId, handleListingSelect } = model;
@@ -12,7 +15,7 @@ export function AnalyticsListingScope({ model }: { model: SellerAnalyticsModel }
             {/* ── Product Scope Horizontal Rail ── */}
             <View style={styles.productRailWrap}>
               <Text style={[styles.productRailHeader, { color: colors.textMuted }]}>
-                By piece
+                {tt('scope.byPiece')}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.productRail}>
                 <Pressable
@@ -24,7 +27,7 @@ export function AnalyticsListingScope({ model }: { model: SellerAnalyticsModel }
                     ]}
                   onPress={() => handleListingSelect(null)}
                   accessibilityRole="button"
-                  accessibilityLabel="All store overview"
+                  accessibilityLabel={tt('a11y.scopeAllStore')}
                   hitSlop={HitSlop.around(Control.hit)}
                 >
                     <AppIcon
@@ -41,7 +44,7 @@ export function AnalyticsListingScope({ model }: { model: SellerAnalyticsModel }
                       !selectedListingId && styles.productChipTextActive,
                     ]}
                   >
-                    All ({listings.length})
+                    {tt('scope.all', { count: listings.length })}
                   </Text>
                 </Pressable>
 
@@ -59,7 +62,7 @@ export function AnalyticsListingScope({ model }: { model: SellerAnalyticsModel }
                       ]}
                       onPress={() => handleListingSelect(isSelected ? null : item.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={`Filter analytics for ${item.title}`}
+                      accessibilityLabel={tt('a11y.filterByListing', { title: item.title })}
                       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                     >
                       {imgUri ? (

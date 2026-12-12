@@ -5,8 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { FlagshipState } from '../flagship';
 import { AppIcon } from '../common/AppIcon';
-import { ModalBottomSheet } from '../ModalBottomSheet';
-import { FilterOptionRow } from '../filters/FilterOptionRow';
+import { SortOptionsMenu } from '../filters/SortOptionsMenu';
 import type { SortOption } from '../filters/filterTypes';
 import { useContextualSortOptions } from '../filters/useContextualSortOptions';
 import { IconSize } from '../../theme/iconTokens';
@@ -21,6 +20,7 @@ import { Control, FeedLayout, FontFamily, HitSlop, Space } from '../../theme/des
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useDiscoveryResultsScroll } from '../../hooks/discovery/useDiscoveryResultsScroll';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when this view is mounted outside the app shell (tests, previews).
 import '../../i18n/i18n';
@@ -90,6 +90,7 @@ export function DiscoverySearchResultsView({
   onRetryPeoplePage,
   searchScope,
   searchError,
+  isOffline = false,
   pageError,
   onRetryPage,
   onRetry,
@@ -102,6 +103,8 @@ export function DiscoverySearchResultsView({
   resultCount,
   resultCountExact = false,
   searchQuery,
+  itemScrollIdentity,
+  peopleScrollIdentity,
   sort,
   onSortChange,
   hasMore,
@@ -140,6 +143,12 @@ export function DiscoverySearchResultsView({
   /** Initial-load failure — renders the full error state when no results
    *  are on screen. */
   searchError: string | null;
+  /** Device connectivity. The search hook reports every failure through one
+   *  generic error string, so with no results on screen this view names
+   *  connectivity itself when the device is offline — the same honest
+   *  offline state the discovery feed lane renders on this screen, instead
+   *  of blaming the search for a network the device does not have. */
+  isOffline?: boolean;
   /** Append-page failure on a populated list — renders the failed-page
    *  retry strip at the bottom of the results (FRESH-03). */
   pageError?: string | null;
@@ -174,6 +183,10 @@ export function DiscoverySearchResultsView({
   resultCount?: number;
   resultCountExact?: boolean;
   searchQuery?: string;
+  /** Normalized query + item request filters/sort + account; retry is excluded. */
+  itemScrollIdentity?: string;
+  /** Account/query identity for retaining the People lane independently of item facets. */
+  peopleScrollIdentity?: string;
   sort?: SortOption;
   onSortChange?: (next: SortOption) => void;
   hasMore?: boolean;
@@ -214,7 +227,20 @@ export function DiscoverySearchResultsView({
     failed: t('errors.loadMoreFailed'),
     retry: t('results.retryMore'),
   }), [t]);
-  const scrollRef = useRef<any>(null);
+  // A lane is virtualized while it is active and unmounted while its peer is
+  // shown. Keep offsets by query + filters + sort and restore on list load.
+  const searchIdentity = itemScrollIdentity ?? JSON.stringify([searchQuery ?? '', appliedFilters ?? null, sort ?? null]);
+  const {
+    itemsRef,
+    peopleRef,
+    onItemsScroll,
+    onPeopleScroll,
+    onItemsScrollBeginDrag,
+    onPeopleScrollBeginDrag,
+    onItemsLoad,
+    onPeopleLoad,
+  } = useDiscoveryResultsScroll(searchIdentity, peopleScrollIdentity ?? searchQuery ?? '', searchScope, units, peopleResults);
+
   const sortTriggerRef = useRef<View>(null);
   const [sortOpen, setSortOpen] = useState(false);
   // Same vocabulary as the browse bar, the category menu and the filter
@@ -452,26 +478,17 @@ export function DiscoverySearchResultsView({
         ) : null}
       </View>
 
-      {searchScope === 'items' && onSortChange ? (
-        <ModalBottomSheet
-          visible={sortOpen}
+      {/* Same gate as the trigger above: with no sort chosen there is nothing to
+         mark as active, so the sheet is not mounted. */}
+      {searchScope === 'items' && onSortChange && sort ? (
+        <SortOptionsMenu
+          options={sortOptions}
+          activeValue={sort}
+          onSelect={onSortChange}
+          open={sortOpen}
           onDismiss={() => setSortOpen(false)}
           triggerRef={sortTriggerRef}
-          header={<Text accessibilityRole="header" style={styles.searchSortTitle}>{t('filters:sections.sortBy')}</Text>}
-        >
-          <View accessibilityRole="radiogroup">
-            {sortOptions.map((option, index) => (
-              <FilterOptionRow
-                key={option.value}
-                label={option.label}
-                role="radio"
-                selected={option.value === sort}
-                showDivider={index < sortOptions.length - 1}
-                onPress={() => { onSortChange(option.value); setSortOpen(false); }}
-              />
-            ))}
-          </View>
-        </ModalBottomSheet>
+        />
       ) : null}
 
       {/* Applied filters live in the single intent band above — no second
@@ -482,6 +499,13 @@ export function DiscoverySearchResultsView({
           // Skeleton, not a spinner — the loading frame matches the final
           // masonry geometry so results land without a layout shift.
           <MasonrySkeleton numColumns={gridColumns} itemCount={9} />
+        ) : isOffline && units.length === 0 ? (
+          // Connectivity, not absence, is the truthful cause of the empty
+          // lane — the same offline state the discovery feed lane renders
+          // on this screen.
+          <View style={styles.stateWrap}>
+            <FlagshipState variant="offline" onAction={onRetry} />
+          </View>
         ) : searchError && units.length === 0 ? (
           <View style={styles.stateWrap}>
             <FlagshipState
@@ -523,7 +547,10 @@ export function DiscoverySearchResultsView({
             onPosterPress={onPosterPress}
             onMoodboardPress={onMoodboardPress}
             numColumns={gridColumns}
-            scrollRef={scrollRef}
+            scrollRef={itemsRef}
+            onScroll={onItemsScroll}
+            onScrollBeginDrag={onItemsScrollBeginDrag}
+            onLoad={onItemsLoad}
             onItemSaveToggle={onItemSaveToggle}
             onItemSaveLongPress={onItemSaveLongPress}
             isItemSaved={isItemSaved}
@@ -539,6 +566,11 @@ export function DiscoverySearchResultsView({
       {searchScope === 'items' ? null : (
         isSearchingPeople && peopleResults.length === 0 ? (
           <DiscoveryPeopleSkeleton />
+        ) : isOffline && peopleResults.length === 0 ? (
+          // Same honest offline state as the items lane — one system.
+          <View style={styles.stateWrap}>
+            <FlagshipState variant="offline" onAction={onRetryPeople} />
+          </View>
         ) : peopleError && peopleResults.length === 0 ? (
           <View style={styles.stateWrap}>
             <FlagshipState
@@ -567,11 +599,16 @@ export function DiscoverySearchResultsView({
           // so it is virtualized like every other people rail in the app
           // (PublicProfileConnectionsSheet) rather than rendering every match.
           <FlashList
+            ref={peopleRef}
             data={peopleResults}
             keyExtractor={(user) => user.id}
             renderItem={renderPeopleRow}
             onEndReached={onEndReachedPeople}
             onEndReachedThreshold={ListPrefetch.roster}
+            onScroll={onPeopleScroll}
+            onScrollBeginDrag={onPeopleScrollBeginDrag}
+            onLoad={onPeopleLoad}
+            scrollEventThrottle={16}
             ListFooterComponent={peoplePageError ? (
               <ListPaginationFooter
                 state="error"

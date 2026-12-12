@@ -8,6 +8,35 @@ import type { UserCountryCapabilities } from '../../services/capabilitiesApi';
 import type { SellerPolicySnapshot } from '../../services/storefrontApi';
 import { groupedNumber } from '../../utils/currency';
 
+export interface CheckoutBundlePricingLike {
+  subtotalGbp: number;
+  listSubtotalGbp: number;
+  bundleDiscountGbp: number;
+  bundleDiscountPct: number;
+}
+
+/**
+ * Resolve the bundle rows from the persisted order projection. The server
+ * stores the net subtotal and its gross list subtotal separately; expose a
+ * saving only when those three server amounts reconcile to the penny.
+ */
+export function resolveCheckoutBundleLedger(
+  order: CheckoutBundlePricingLike | null | undefined,
+): { itemSubtotalGbp: number | null; bundleSavingGbp: number; bundleSavingPct: number | null } {
+  if (!order || !Number.isFinite(order.subtotalGbp) || order.subtotalGbp < 0) {
+    return { itemSubtotalGbp: null, bundleSavingGbp: 0, bundleSavingPct: null };
+  }
+  const discount = order.bundleDiscountGbp;
+  const listSubtotal = order.listSubtotalGbp;
+  const validDiscount = Number.isFinite(discount) && discount > 0
+    && Number.isFinite(listSubtotal) && listSubtotal >= order.subtotalGbp
+    && Math.round((listSubtotal - discount) * 100) === Math.round(order.subtotalGbp * 100)
+    && Number.isFinite(order.bundleDiscountPct) && order.bundleDiscountPct > 0;
+  return validDiscount
+    ? { itemSubtotalGbp: listSubtotal, bundleSavingGbp: discount, bundleSavingPct: order.bundleDiscountPct }
+    : { itemSubtotalGbp: order.subtotalGbp, bundleSavingGbp: 0, bundleSavingPct: null };
+}
+
 // Pure derivations for the checkout screen — keeps the orchestrator thin.
 // Mirrors components/seller/hubViewModels.ts.
 

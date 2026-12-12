@@ -8,6 +8,7 @@ import type {
 import { topicById } from '@/lib/contracts/support';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
+import { hasPendingOrderWrite, runOrderWrite } from '@/lib/api/orderWriteAttempt';
 import * as supportService from '@/lib/api/services/support';
 import { useSession } from '@/lib/session/SessionProvider';
 import {
@@ -27,6 +28,15 @@ export function useSupportActions() {
     queryClient.setQueryData<SupportTicket[]>(key, (old) =>
       old ? fn(old) : old,
     );
+  };
+
+  const submitTicket = async (orderId: string, input?: Parameters<typeof supportService.createSupportTicket>[0]) => {
+    const created = await runOrderWrite('ticket', orderId, input, supportService.createSupportTicket);
+    update((tickets) =>
+      tickets.some((ticket) => ticket.id === created.id) ? tickets : [created, ...tickets],
+    );
+    void queryClient.invalidateQueries({ queryKey: TICKETS_KEY });
+    return created;
   };
 
   const mapTicket = (
@@ -84,6 +94,8 @@ export function useSupportActions() {
   };
 
   return {
+    hasPendingTicket: (orderId: string) => DATA_MODE === 'live' && hasPendingOrderWrite('ticket', orderId),
+    resumeTicket: (orderId: string) => submitTicket(orderId),
     /**
      * Open a support request — live mode POSTs /support/tickets
      * (order-bound: orderRef must carry a real order id) and seeds the
@@ -101,22 +113,12 @@ export function useSupportActions() {
           );
         }
         const topic = topicById(input.topicId);
-        return supportService
-          .createSupportTicket({
+        return submitTicket(orderId, {
             orderId,
             topicId: input.topicId,
             topicLabel: topic?.label ?? 'Support',
             details: input.message.trim(),
-            evidenceMediaUrls: input.evidenceUris,
-          })
-          .then((created) => {
-            update((tickets) =>
-              tickets.some((t) => t.id === created.id)
-                ? tickets
-                : [created, ...tickets],
-            );
-            void queryClient.invalidateQueries({ queryKey: TICKETS_KEY });
-            return created;
+            evidenceMediaUrls: input.evidenceUris?.length ? input.evidenceUris : undefined,
           });
       }
       const now = new Date().toISOString();

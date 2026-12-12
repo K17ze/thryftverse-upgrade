@@ -49,7 +49,7 @@ import { View } from 'react-native';
 import type { ListRenderItem } from '@shopify/flash-list';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
-import { Space } from '../../../theme/designTokens';
+import { FeedLayout, Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { SheetContainer } from '../../shared/CreatorAnimations';
 import { useSheetContentWidth } from '../../shared/sheetChrome';
@@ -128,9 +128,9 @@ export function MediaBrowserSheet({
   // multi-window changes (not frozen at module load — the former
   // `Dimensions.get('window')` at module level was a frozen-dimension defect).
   const sheetContentWidth = useSheetContentWidth();
-  const thumbSize = Math.floor(
-    (sheetContentWidth - Space.xl - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS,
-  );
+  // The published gutter model, applied to this sheet's own content width — the same
+  // call the skeleton makes, so a loading grid and its final grid measure identical tiles.
+  const thumbSize = FeedLayout.tileWidth(sheetContentWidth, GRID_COLUMNS);
 
   const styles = React.useMemo(() => createStyles(colors, thumbSize), [colors, thumbSize]);
   const resolvedTitle = title ?? t('mediaBrowser.defaultTitle');

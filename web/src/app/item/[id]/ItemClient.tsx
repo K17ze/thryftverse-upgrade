@@ -15,6 +15,13 @@
  * so session-published listings (fixture runtime records) and
  * mid-session deletes stay honest — a resolved-null is a real miss and
  * throws to the not-found boundary.
+ *
+ * Visibility is the client's decision, not the server's. The server read is
+ * unauthenticated, so a listing held, paused, queued or under review answers it
+ * 403 for *anyone* — including the seller who owns it. The authenticated client
+ * is the only side that knows who is asking, so the server never 404s on a 403;
+ * it declines to emit product markup, and this component names the state from
+ * the reason its own read was given (`listingNotAvailableModel`).
  */
 
 import { useMemo } from 'react';
@@ -66,6 +73,11 @@ const PdpRelatedWall = dynamic(() =>
   import('@/components/pdp/PdpRelatedWall').then((m) => m.PdpRelatedWall),
 );
 import { PdpSkeleton } from '@/components/pdp/PdpSkeleton';
+import { ListingUnavailable } from '@/components/pdp/ListingUnavailable';
+import {
+  classifyListingLoadError,
+  listingIsRemoved,
+} from '@/components/pdp/listingNotAvailableModel';
 import { PdpBuyDock } from '@/components/pdp/PdpBuyDock';
 import { ViewportSticky } from '@/components/layout/ViewportSticky';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -91,7 +103,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
     });
   }
 
-  const { data: listing, isLoading, isError, isFetching, refetch } = useListing(id);
+  const { data: listing, isLoading, isError, error, isFetching, refetch } = useListing(id);
   const {
     data: sellerListings,
     isLoading: sellerLoading,
@@ -115,6 +127,19 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
 
   if (isLoading) {
     return <PdpSkeleton />;
+  }
+
+  /* The item refused this reader and said why. That is not a load failure —
+     re-asking a paused listing returns the same answer, so offering "Try
+     again" would be a control that cannot work — and it is not a missing
+     item either: the page names the state the market is actually in.
+     `removed` is the single reason the not-found boundary owns. */
+  if (isError && !listing) {
+    const verdict = classifyListingLoadError(error);
+    if (verdict.kind === 'notViewable') {
+      if (listingIsRemoved(verdict.reason)) notFound();
+      return <ListingUnavailable reason={verdict.reason} />;
+    }
   }
 
   // A failed fetch is not a removed listing — retry, don't misreport.

@@ -41,7 +41,7 @@ import { basisPointsToRatio, formatFeeRateFromBasisPoints, formatIzeAmount, usdT
 import { CURRENCIES, SupportedCurrencyCode } from '../../constants/currencies';
 import { convertDisplayToUsdAmount } from '../../utils/currencyAuthoringFlows';
 import { formatMinorAmount, majorToMinorUnits } from '../../services/fxApi';
-import { parseApiError } from '../../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../../lib/apiClient';
 import {
   createIzeMintQuote,
   createStripeIntentSheet,
@@ -480,7 +480,7 @@ export function AddMoneySheet({
       // idempotency row, so resolve the ambiguity before telling the buyer
       // anything: an acknowledged result is a completed top-up.
       const key = fiatBuyKeyRef.current;
-      if (key && (parsed.isNetworkError || parsed.status === undefined || parsed.status >= 500)) {
+      if (key && isMutationOutcomeUnknown(parsed)) {
         const lookup = await lookupBuyIzeByIdempotencyKey(userId, key);
         if (lookup.status === 'acknowledged') {
           const p = lookup.value;

@@ -2,8 +2,7 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
-  ActivityIndicator } from 'react-native';
+  StyleSheet } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { EmptyState } from '../EmptyState';
@@ -17,8 +16,8 @@ import type { BoardItem } from '../profile/boardItems';
 import { AppButton } from '../ui/AppButton';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { Space, Radius } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { RootStackParamList } from '../../navigation/types';
 import type { Listing } from '../../domain';
@@ -84,6 +83,10 @@ export interface StorefrontTabsProps {
   looks: LookApiItem[];
   looksLoading: boolean;
   looksError: boolean;
+  looksPageError: boolean;
+  looksHasMore: boolean;
+  looksLoadingMore: boolean;
+  onLoadMoreLooks: () => void;
   onRetryLooks: () => void;
   onCreateLook: () => void;
   looksNavigation: NavT;
@@ -93,6 +96,10 @@ export interface StorefrontTabsProps {
   boards: BoardItem[];
   boardsLoading: boolean;
   boardsError: boolean;
+  boardsPageError: boolean;
+  boardsHasMore: boolean;
+  boardsLoadingMore: boolean;
+  onLoadMoreBoards: () => void;
   onRetryBoards: () => void;
   onPressBoard: (id: string) => void;
   onCreateBoard: () => void;
@@ -151,6 +158,10 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
     looks,
     looksLoading,
     looksError,
+    looksPageError,
+    looksHasMore,
+    looksLoadingMore,
+    onLoadMoreLooks,
     onRetryLooks,
     onCreateLook,
     looksNavigation,
@@ -158,6 +169,10 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
     boards,
     boardsLoading,
     boardsError,
+    boardsPageError,
+    boardsHasMore,
+    boardsLoadingMore,
+    onLoadMoreBoards,
     onRetryBoards,
     onPressBoard,
     onCreateBoard,
@@ -266,12 +281,13 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
             entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
             style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
           >
-            {looksLoading ? (
-              <View style={{ paddingHorizontal: Space.md, gap: Space.md }} accessibilityLabel={tt('accessibility.loadingLooks')}>
-                <SkeletonLoader width="100%" height={360} borderRadius={RadiusRoleValue.elevatedPanel} />
-                <SkeletonLoader width="100%" height={280} borderRadius={RadiusRoleValue.elevatedPanel} />
-              </View>
-            ) : looksError ? (
+            {/* The grid owns its loading state: its same-slot skeleton
+                reserves the live tile anatomy (portrait media + caption +
+                meta at the real column ladder). The old full-width stacked
+                blocks guaranteed a loading→populated geometry jump over a
+                2-column grid. Localized error/empty branches stay here;
+                the grid keeps its own for the loaded-into-empty path. */}
+            {looksError && looks.length === 0 ? (
               <EmptyState
                 density="compact"
                 icon="cloud-offline-outline"
@@ -280,7 +296,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
                 ctaLabel={tt('looks.tryAgain')}
                 onCtaPress={onRetryLooks}
               />
-            ) : looks.length === 0 ? (
+            ) : looks.length === 0 && !looksLoading ? (
               <EmptyState
                 density="compact"
                 icon="images-outline"
@@ -292,7 +308,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
             ) : (
               <ProfileLooksGrid
                 looks={looks}
-                isLoading={false}
+                isLoading={looksLoading}
                 error={null}
                 isSelfProfile
                 onRetry={onRetryLooks}
@@ -300,6 +316,9 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
                 navigation={looksNavigation}
               />
             )}
+            {looks.length > 0 && looksError ? <AppButton title={tt('looks.tryAgain')} onPress={onRetryLooks} style={{ marginHorizontal: Space.md, marginTop: Space.md }} /> : null}
+            {looks.length > 0 && looksPageError ? <AppButton title={tt('looks.tryAgain')} onPress={onLoadMoreLooks} style={{ marginHorizontal: Space.md, marginTop: Space.md }} /> : null}
+            {looks.length > 0 && looksHasMore && !looksError && !looksPageError ? <AppButton title={looksLoadingMore ? tt('accessibility.loadingLooks') : tt('coOwn:distributions.actions.loadMore')} onPress={onLoadMoreLooks} disabled={looksLoadingMore} style={{ marginHorizontal: Space.md, marginTop: Space.md }} /> : null}
           </Reanimated.View>
         )}
 
@@ -311,12 +330,10 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
             entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
             style={{ backgroundColor: colors.background, paddingBottom: SCROLL_BOTTOM_CLEARANCE, paddingTop: Space.md }}
           >
-            {boardsLoading ? (
-              <View style={{ paddingHorizontal: Space.md, gap: Space.md }} accessibilityLabel={tt('accessibility.loadingBoards')}>
-                <SkeletonLoader width="100%" height={240} borderRadius={RadiusRoleValue.elevatedPanel} />
-                <SkeletonLoader width="100%" height={240} borderRadius={RadiusRoleValue.elevatedPanel} />
-              </View>
-            ) : boardsError ? (
+            {/* Same delegation as the looks tab: the grid owns its loading
+                geometry (square card skeleton at the real column ladder),
+                so boards populate without a full-width→grid jump. */}
+            {boardsError && boards.length === 0 ? (
               <EmptyState
                 density="compact"
                 icon="cloud-offline-outline"
@@ -325,7 +342,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
                 ctaLabel={tt('boards.tryAgain')}
                 onCtaPress={onRetryBoards}
               />
-            ) : boards.length === 0 ? (
+            ) : boards.length === 0 && !boardsLoading ? (
               <EmptyState
                 density="compact"
                 icon="albums-outline"
@@ -339,7 +356,11 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
                 <MoodboardCollectionGrid
                   boards={boards}
                   onPressBoard={onPressBoard}
+                  isLoading={boardsLoading}
                 />
+                {boardsError ? <AppButton title={tt('boards.tryAgain')} onPress={onRetryBoards} style={{ marginTop: Space.md, marginHorizontal: Space.md }} /> : null}
+                {boardsPageError ? <AppButton title={tt('boards.tryAgain')} onPress={onLoadMoreBoards} style={{ marginTop: Space.md, marginHorizontal: Space.md }} /> : null}
+                {boardsHasMore && !boardsError && !boardsPageError ? <AppButton title={boardsLoadingMore ? tt('accessibility.loadingBoards') : tt('coOwn:distributions.actions.loadMore')} onPress={onLoadMoreBoards} disabled={boardsLoadingMore} style={{ marginTop: Space.md, marginHorizontal: Space.md }} /> : null}
                 <AppButton
                   title={tt('boards.createBoard')}
                   icon={<AppIcon concept="add" size="sm" color={colors.background} decorative />}
@@ -381,8 +402,16 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
               <ReviewSummaryBlock summary={reviewSummary} />
             ) : null}
             {reviewsLoading && reviews.length === 0 ? (
-              <View style={{ paddingVertical: Space.xl, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={colors.brand} />
+              /* List-shaped skeleton, not a centered spinner: reviews
+                 populate as rows, so the loading state reserves rows. */
+              <View style={{ paddingHorizontal: Space.md, paddingVertical: Space.md, gap: Space.lg }} accessibilityLabel={tt('accessibility.loadingReviews')}>
+                {[0, 1, 2].map((i) => (
+                  <View key={i} style={{ gap: Space.xs }}>
+                    <SkeletonLoader width="40%" height={TypographyV2.body.lineHeight} borderRadius={Radius.sm} />
+                    <SkeletonLoader width="95%" height={TypographyV2.meta.lineHeight} borderRadius={Radius.sm} />
+                    <SkeletonLoader width="70%" height={TypographyV2.meta.lineHeight} borderRadius={Radius.sm} />
+                  </View>
+                ))}
               </View>
             ) : reviewsError && reviews.length === 0 ? (
               <EmptyState

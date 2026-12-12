@@ -95,26 +95,26 @@ describe('IconColorRole — the closed role set (Gestalt zx1.p parity)', () => {
 
 describe('AppIcon colorRole', () => {
   it('resolves a role to its themed color', () => {
-    const root = render(<AppIcon name="heart" colorRole="danger" />);
+    const root = render(<AppIcon name="eye" colorRole="danger" />);
     expect(root.findByType('Ionicons').props.color).toBe('#FF3B30');
   });
 
   it('a stated role wins over a raw color prop', () => {
     const root = render(
-      <AppIcon name="heart" colorRole="inverse" color="danger" />,
+      <AppIcon name="eye" colorRole="inverse" color="danger" />,
     );
     expect(root.findByType('Ionicons').props.color).toBe('#FAFAFA');
   });
 
   it('still resolves plain theme keys when no role is given', () => {
-    const root = render(<AppIcon name="heart" color="warning" />);
+    const root = render(<AppIcon name="eye" color="warning" />);
     expect(root.findByType('Ionicons').props.color).toBe('#FF9500');
   });
 });
 
 describe('AppIcon indicator (Gestalt Indicator parity)', () => {
   it('composes a hidden status dot onto the icon', () => {
-    const root = render(<AppIcon name="heart" indicator testID="icon" />);
+    const root = render(<AppIcon name="eye" indicator testID="icon" />);
     const dot = root.findByProps({ testID: 'icon-indicator' });
     expect(dot.props.accessible).toBe(false);
     expect(dot.props.importantForAccessibility).toBe('no-hide-descendants');
@@ -174,21 +174,21 @@ describe('Glyph accessibility posture — presentational by default', () => {
   // AUTO record the HouseGlyphs comment cites — icons are presentational
   // unless they declare intent.
   it('an undeclared AppIcon glyph stays out of the accessibility tree', () => {
-    const root = render(<AppIcon name="heart" />);
+    const root = render(<AppIcon name="eye" />);
     const icon = root.findByType('Ionicons');
     expect(icon.props.accessibilityElementsHidden).toBe(true);
     expect(icon.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 
   it('accessible={false} hides the glyph — the documented N4 defect class', () => {
-    const root = render(<AppIcon name="heart" accessible={false} />);
+    const root = render(<AppIcon name="eye" accessible={false} />);
     const icon = root.findByType('Ionicons');
     expect(icon.props.accessibilityElementsHidden).toBe(true);
     expect(icon.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 
   it('an explicit label still exposes the glyph as an image', () => {
-    const root = render(<AppIcon name="heart" accessibilityLabel="Liked" />);
+    const root = render(<AppIcon name="eye" accessibilityLabel="Liked" />);
     const icon = root.findByType('Ionicons');
     expect(icon.props.accessibilityElementsHidden).toBe(false);
     expect(icon.props.importantForAccessibility).toBe('auto');
@@ -199,7 +199,7 @@ describe('Glyph accessibility posture — presentational by default', () => {
   });
 
   it('accessible={true} exposes the glyph even without a label', () => {
-    const root = render(<AppIcon name="heart" accessible />);
+    const root = render(<AppIcon name="eye" accessible />);
     const icon = root.findByType('Ionicons');
     expect(icon.props.accessibilityElementsHidden).toBe(false);
     expect(icon.props.importantForAccessibility).toBe('auto');
@@ -225,7 +225,7 @@ describe('AppIconButton colorRole + indicator', () => {
   it('resolves the role to a theme key passed through to the glyph', () => {
     const root = render(
       <AppIconButton
-        name="heart"
+        name="eye"
         colorRole="subtle"
         accessibilityLabel="Like"
       />,
@@ -236,7 +236,7 @@ describe('AppIconButton colorRole + indicator', () => {
   it('disabled state still wins over an explicit role', () => {
     const root = render(
       <AppIconButton
-        name="heart"
+        name="eye"
         colorRole="danger"
         disabled
         accessibilityLabel="Like"
@@ -247,12 +247,12 @@ describe('AppIconButton colorRole + indicator', () => {
 
   it('keeps disabled selected controls muted and announces loading as unavailable', () => {
     const disabled = render(
-      <AppIconButton name="heart" selected disabled containerVariant="tinted" accessibilityLabel="Like" />,
+      <AppIconButton name="eye" selected disabled containerVariant="tinted" accessibilityLabel="Like" />,
     );
     expect(disabled.findByType('Ionicons').props.color).toBe('#999999');
 
     const loading = render(
-      <AppIconButton name="heart" loading accessibilityLabel="Like" testID="loading" />,
+      <AppIconButton name="eye" loading accessibilityLabel="Like" testID="loading" />,
     );
     const control = loading.findByType('Pressable');
     expect(control.props.disabled).toBe(true);

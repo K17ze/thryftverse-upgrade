@@ -310,6 +310,16 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       fontFamily: FontFamily.bold,
       fontVariant: ['tabular-nums'],
     },
+    bottleneckActionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+      marginTop: Space.xs,
+    },
+    bottleneckActionText: {
+      fontSize: TypographyV2.caption.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+    },
     bottleneckRec: {
       fontSize: TypographyV2.caption.size,
       fontFamily: TypographyV2.caption.fontFamily,

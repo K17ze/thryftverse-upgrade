@@ -13,6 +13,10 @@ import {
 
 interface UseChatMessageFeedOptions {
   conversation?: Conversation | null;
+  /** The signed-in user, so a media row the reader sent is labelled as theirs
+   *  here exactly as it is in the info tab's grid — the two carousels over one
+   *  conversation. */
+  viewerId?: string;
   historyOlder: Message[];
   pending: Message[];
   query: string;
@@ -39,6 +43,7 @@ interface UseChatMessageFeedOptions {
  */
 export function useChatMessageFeed({
   conversation,
+  viewerId,
   historyOlder,
   pending,
   query,
@@ -71,10 +76,10 @@ export function useChatMessageFeed({
     () =>
       conversation
         ? messages
-            .map((m) => sharedMediaItemFor(conversation, m))
+            .map((m) => sharedMediaItemFor(conversation, m, viewerId))
             .filter((x): x is SharedMediaItem => x !== null)
         : [],
-    [conversation, messages],
+    [conversation, messages, viewerId],
   );
 
   const openMediaFor = useCallback(

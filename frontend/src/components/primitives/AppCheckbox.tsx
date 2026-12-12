@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { HitSlop } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -89,6 +90,10 @@ export function AppCheckbox({
     <Pressable
       onPress={handlePress}
       disabled={disabled}
+      /* Touch area derived from the box this control draws — the 24pt box
+         plus the published derivation reaches the 48pt preferred target,
+         so callers never hand-author a pad for it. */
+      hitSlop={HitSlop.around(BOX_SIZE)}
       testID={testID}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}

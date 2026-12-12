@@ -117,9 +117,13 @@ function formatLedgerBalance(
 export function LedgerMonthHeader({ title, netText }: { title: string; netText: string }) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // A band the reader cannot name is still a band of rows (a row whose clock the
+  // app could not read is still money). It gets no invented heading — the net is
+  // the only thing there that is actually known.
+  if (!title && !netText) return null;
   return (
     <View style={styles.monthHeader}>
-      <Text style={styles.monthTitle}>{title}</Text>
+      {title ? <Text style={styles.monthTitle}>{title}</Text> : <View />}
       {netText ? (
         <Text
           style={styles.monthNet}

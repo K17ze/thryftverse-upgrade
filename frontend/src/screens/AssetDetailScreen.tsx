@@ -30,7 +30,8 @@ import {
   type MarketCoOwnAsset,
   type MarketHistoryItem,
 } from '../services/marketApi';
-import { parseApiError } from '../lib/apiClient';
+import { ApiRequestError, isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 import { OFFLINE_WRITE_QUEUED_CODE } from '../lib/offlineQueue';
 import {
   acceptActiveRiskDisclosure,
@@ -91,6 +92,7 @@ import { usePriceAlertForm } from '../hooks/usePriceAlertForm';
 import { useConfirmation } from '../hooks/useConfirmation';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useCoOwnOrderBookStream } from '../hooks/useCoOwnOrderBookStream';
+import { projectCoOwnMarket } from '../../../packages/domain/coownMarketProjection';
 import { AppButton } from '../components/ui/AppButton';
 
 type RouteT = RouteProp<RootStackParamList, 'AssetDetail'>;
@@ -187,6 +189,13 @@ export default function AssetDetailScreen() {
   const [yourOpenOrdersFailed, setYourOpenOrdersFailed] = React.useState(false);
   const [yourOpenOrdersLoading, setYourOpenOrdersLoading] = React.useState(false);
   const [cancellingOrderId, setCancellingOrderId] = React.useState<number | null>(null);
+  const [cancelRecoveryId, setCancelRecoveryId] = React.useState<number | null>(null);
+  const cancelRequestRef = React.useRef<object | null>(null);
+  React.useEffect(() => {
+    setCancellingOrderId(null);
+    setCancelRecoveryId(null);
+    return () => { cancelRequestRef.current = null; };
+  }, [assetId, currentUser?.id]);
   const [openOrdersRetryNonce, setOpenOrdersRetryNonce] = React.useState(0);
   const retryOpenOrders = React.useCallback(() => setOpenOrdersRetryNonce(value => value + 1), []);
   const [relatedAssets, setRelatedAssets] = React.useState<MarketCoOwnAsset[]>([]);
@@ -499,38 +508,38 @@ export default function AssetDetailScreen() {
   }, [holdingsQuery, currentUser?.id]);
 
   // ── Cancel an open order ──
-  // Optimistic removal from the local list, then API call. On failure,
-  // restore by re-fetching and toast the error. The cancel endpoint
-  // requires the authenticated user's identity.
-  // P1 #3: Cancel is blocked during reconciliation (balances settling)
-  // but allowed when the market is closed — resting orders can be
-  // withdrawn even when new orders are paused.
-  // P1 #15: Verify the order exists in the local list and belongs to
-  // this asset before calling the API.
-  const handleCancelOrder = React.useCallback((orderId: number) => {
-    if (!assetId || !currentUser?.id || cancellingOrderId != null) return;
-    // P1 #15: fail closed — verify the order is in our list for this asset
+  // New cancellations require a visible resting order. An uncertain
+  // cancellation can replay the exact order even after it has left the book.
+  const handleCancelOrder = React.useCallback((orderId: number, recovering = false) => {
+    if (!assetId || !currentUser?.id || cancelRequestRef.current != null || isOffline) return;
+    if (recovering ? cancelRecoveryId !== orderId : cancelRecoveryId != null) return;
     const orderExists = yourOpenOrders?.some(
       (o) => o.orderId === orderId && o.referenceId === assetId
     );
-    if (!orderExists) {
+    if (!recovering && !orderExists) {
       show(t('detail.errors.orderNotFound'), 'error');
       return;
     }
     // P1 #3: block cancel during reconciliation — compute inline since
     // reconciliationActive is declared later in the render flow.
     const orderBookReconciling = orderBook != null && orderBook.reconciliationState !== 'reconciled';
-    if (orderBookReconciling) {
+    if (!recovering && orderBookReconciling) {
       show(t('detail.errors.cancelReconcile'), 'error');
       return;
     }
+    const attempt = {};
+    const accountScope = getAccountScope();
+    cancelRequestRef.current = attempt;
+    const isCurrent = () => cancelRequestRef.current === attempt && isAccountScopeCurrent(accountScope);
     haptics.tap();
     setCancellingOrderId(orderId);
     // Keep the order visible until the server acknowledges cancellation.
     void cancelCoOwnOrder(assetId, orderId, currentUser.id)
       .then(() => {
-        setCancellingOrderId(null);
+        if (!isCurrent()) return;
+        setCancelRecoveryId(null);
         setYourOpenOrders(prev => prev?.filter(order => order.orderId !== orderId) ?? null);
+        show(t('market.cancelConfirmed', { defaultValue: 'Order cancelled' }), 'success');
         // Invalidate cached order book / holdings so returning views show
         // the updated state after the cancellation. Also explicitly refetch
         // the streaming order book — the stream manages its own snapshot
@@ -541,13 +550,27 @@ export default function AssetDetailScreen() {
         setRefreshKey((k) => k + 1);
       })
       .catch((err) => {
-        setCancellingOrderId(null);
+        if (!isCurrent()) return;
         const parsed = parseApiError(err, t('detail.errors.cancelOrder'));
-        show(parsed.message, 'error');
+        const details = err instanceof ApiRequestError ? err.details : null;
+        const notSent = parsed.code === 'OFFLINE_UNREACHABLE' && details != null &&
+          typeof details === 'object' && 'status' in details && details.status === 'not_sent';
+        if ((!notSent || recovering) &&
+          (parsed.status === 408 || isMutationOutcomeUnknown(parsed))) {
+          setCancelRecoveryId(orderId);
+        } else {
+          setCancelRecoveryId(null);
+          show(parsed.message, 'error');
+        }
         // Reconcile the authoritative order state after a failed response.
         setRefreshKey((k) => k + 1);
+      })
+      .finally(() => {
+        if (cancelRequestRef.current !== attempt) return;
+        cancelRequestRef.current = null;
+        if (isAccountScopeCurrent(accountScope)) setCancellingOrderId(null);
       });
-  }, [assetId, currentUser?.id, show, yourOpenOrders, orderBook, invalidateCoOwnAsset, refetchOrderBook, cancellingOrderId, t]);
+  }, [assetId, currentUser?.id, show, yourOpenOrders, orderBook, invalidateCoOwnAsset, refetchOrderBook, cancelRecoveryId, isOffline, t]);
 
   // Pull-to-refresh — reloads asset, order book, and holdings in parallel.
   // Bumping refreshKey also re-runs the distributions, corporate-actions,
@@ -777,12 +800,18 @@ export default function AssetDetailScreen() {
   const reconciliationActive =
     orderBook != null && orderBook.reconciliationState !== 'reconciled';
   const marketSnapshot = asset.marketSnapshot ?? null;
+  const market = projectCoOwnMarket({
+    snapshot: marketSnapshot,
+    legacyLastTradePriceGbp: asset.lastTradePriceGbp,
+    appraisedValueGbp: asset.appraisalValueGbp,
+    unitPriceGbp: asset.unitPriceGbp,
+    bestBidGbp: asset.bestBidGbp,
+    bestAskGbp: asset.bestAskGbp,
+  });
   const movePct24h = marketSnapshot?.marketMovePct24h ?? asset.marketMovePct24h ?? null;
-  const bestBidGbp = marketSnapshot?.bestBidGbp ?? asset.bestBidGbp ?? null;
-  const bestAskGbp = marketSnapshot?.bestAskGbp ?? asset.bestAskGbp ?? null;
-  const executionPrice = marketSnapshot?.lastExecutionPriceGbp;
-  const lastExecutionPriceGbp = executionPrice != null && Number.isFinite(executionPrice) && executionPrice > 0
-    ? executionPrice : null;
+  const bestBidGbp = market.bestBidGbp;
+  const bestAskGbp = market.bestAskGbp;
+  const lastExecutionPriceGbp = market.executionPriceGbp;
   // Reference-vs-appraisal percentage — the signed delta between the
   // last settled trade price and the per-unit appraisal. Null when
   // either value is missing. Positive = premium, negative = discount.
@@ -790,7 +819,7 @@ export default function AssetDetailScreen() {
     lastExecutionPriceGbp != null && appraisedValuePerUnitGbp && appraisedValuePerUnitGbp > 0
       ? ((lastExecutionPriceGbp - appraisedValuePerUnitGbp) / appraisedValuePerUnitGbp) * 100
       : null;
-  const executionTime = marketSnapshot?.lastExecutionAt ? Date.parse(marketSnapshot.lastExecutionAt) : NaN;
+  const executionTime = market.executionAt ? Date.parse(market.executionAt) : NaN;
   const lastExecutionAgeSeconds = Number.isFinite(executionTime)
     ? Math.max(0, Math.floor((Date.now() - executionTime) / 1000))
     : null;
@@ -1223,6 +1252,7 @@ export default function AssetDetailScreen() {
             yourOpenOrdersLoading={yourOpenOrdersLoading}
             onCancelOrder={handleCancelOrder}
             cancellingOrderId={cancellingOrderId}
+            onRetryCancellation={cancelRecoveryId == null ? undefined : () => handleCancelOrder(cancelRecoveryId, true)}
           />
         )}
 

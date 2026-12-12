@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
-  Linking,
   type AccessibilityActionEvent,
   type AccessibilityActionInfo } from 'react-native';
 import Reanimated, {
@@ -26,6 +25,7 @@ import { useMessageTranslation } from '../../hooks/useMessageTranslation';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { getI18nLocale } from '../../i18n/i18n';
 import { useSettingsPreferences } from '../../context/SettingsPreferencesContext';
+import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import { SwipeReplyContext } from '../SwipeableMessage';
 
 interface Reaction {
@@ -305,10 +305,15 @@ function MessageBubbleBase({
   //   openMedia / openDocument / showRepliedMessage → the nested controls
   // Activation is routed through onAccessibilityAction rather than onPress,
   // so sighted single-tap behaviour is unchanged.
-  const openDocument = React.useCallback(() => {
+  const openDocument = useSafeOpenURL();
+  const openAttachedDocument = React.useCallback(() => {
     if (!documentUri) return;
-    Linking.openURL(documentUri).catch(() => undefined);
-  }, [documentUri]);
+    // The app's one open-a-URL boundary. A document that no handler will take
+    // used to reject into `catch(() => undefined)`: the row was tapped, nothing
+    // happened, and the reader was left with no way to get the file. The hook
+    // names the document and copies its link instead — a failure with a recovery.
+    void openDocument(documentUri, documentName);
+  }, [documentUri, documentName, openDocument]);
 
   const bubbleActions = React.useMemo<AccessibilityActionInfo[]>(() => {
     const actions: AccessibilityActionInfo[] = [];
@@ -353,7 +358,7 @@ function MessageBubbleBase({
           if (mediaUri && onMediaPress) {
             onMediaPress();
           } else if (documentUri) {
-            openDocument();
+            openAttachedDocument();
           } else if (onLongPress) {
             onLongPress();
           } else {
@@ -370,7 +375,7 @@ function MessageBubbleBase({
           if (mediaUri) onMediaPress?.();
           return;
         case 'openDocument':
-          openDocument();
+          openAttachedDocument();
           return;
         case 'showRepliedMessage':
           if (replyTo) onReplyPress?.();
@@ -379,7 +384,7 @@ function MessageBubbleBase({
           return;
       }
     },
-    [mediaUri, onMediaPress, documentUri, openDocument, onLongPress, swipeReplyAction, replyTo, onReplyPress]);
+    [mediaUri, onMediaPress, documentUri, openAttachedDocument, onLongPress, swipeReplyAction, replyTo, onReplyPress]);
 
   // WhatsApp 2026 style: fully-rounded 20px bubbles with asymmetric tail radius
   const meRadius = isStandalone
@@ -514,7 +519,7 @@ function MessageBubbleBase({
 
           {documentUri ? (
             <Pressable
-              onPress={openDocument}
+              onPress={openAttachedDocument}
               style={[styles.documentRow, { borderColor: isMe ? colors.onBrandBorder : colors.border }]}
               accessibilityRole="button"
               accessibilityLabel={documentName ? `${t('messageActions.openDocument')} ${documentName}` : t('messageActions.openDocument')}

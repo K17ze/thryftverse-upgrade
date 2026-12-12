@@ -9,11 +9,19 @@
 // into the document means an unedited draft can reopen to a blank layer
 // and any effect/mask on the media silently drops on device.
 //
-// `localizeEntryMedia` is a no-op for URIs that are already app-owned
-// (file://), remote (http/https), or inline data — camera captures and
-// system-picker cache copies pass through unchanged. content:// and
-// ph:// imports are copied into documentDirectory/creator_entry/ — the
-// document-owned drafts already rewrite URIs at save time via
+// Ownership is decided by LOCATION, never by scheme. A `file://` URI is
+// app-owned only when it lives under the document directory; VisionCamera
+// writes captures to the cache directory (`saveToTemporaryFileAsync`, the
+// recorder default), Photos can resolve to a cache path, and share-sheet
+// handoffs can land in tmp — every one of those is OS-purgeable. Trusting
+// the scheme alone leaked evictable paths into the persisted document: a
+// cache eviction between seeding and the first autosave reopened the draft
+// to blank layers. Remote (http/https) and inline (data/blob) sources have
+// no local file to promote and pass through.
+//
+// Transient sources (content:// picker grants, ph:// Photos references,
+// non-document file:// paths) are copied into documentDirectory/creator_entry/
+// — the document-owned drafts already rewrite URIs at save time via
 // persistOwnedDraft, so this only needs a durable app-private path, not
 // the project package layout. Copy failures fall back to the original
 // URI — a content URI that renders is strictly better than no media.
@@ -23,11 +31,23 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import { createStableId } from '../../../utils/createStableId';
 
-const ENTRY_DIR = `${FileSystem.documentDirectory ?? ''}creator_entry/`;
+const DOC_DIR = FileSystem.documentDirectory ?? '';
+const ENTRY_DIR = `${DOC_DIR}creator_entry/`;
 
-/** URIs that already work with every renderer/exporter downstream. */
-function isAlreadyUsable(uri: string): boolean {
-  return /^(file|https?|data|blob):/i.test(uri);
+/** Remote and inline sources have no local file to promote. */
+function isRemoteOrInline(uri: string): boolean {
+  return /^(https?|data|blob):/i.test(uri);
+}
+
+/**
+ * A `file://` URI is app-owned only under the document directory. When the
+ * platform exposes no document root (web), ownership cannot be proven
+ * either way — the legacy pass-through stands rather than fabricating a
+ * copy that could never succeed.
+ */
+function isAppOwnedFileUri(uri: string): boolean {
+  if (!DOC_DIR) return true;
+  return uri.startsWith(DOC_DIR);
 }
 
 /** Best-effort filename extension for the local copy — mimeType wins,
@@ -88,30 +108,35 @@ export type EntryLocalizableMedia =
   Pick<CreatorInitialMedia, 'uri' | 'kind'> & Partial<CreatorInitialMedia>;
 
 /**
- * Localize one entry asset. App-owned/remote URIs pass through untouched;
- * content:// and ph:// assets are copied into the app's entry directory.
- * Never throws — a failed copy returns the original asset so seeding can
- * still proceed (RN Image handles most content:// URIs; Skia paths just
- * lose effects, which is no worse than today).
+ * Localize one entry asset. App-owned file:// URIs (under the document
+ * directory) and remote/inline sources pass through untouched; content://,
+ * ph://, and non-document file:// paths — camera captures included — are
+ * copied into the app's entry directory. Never throws — a failed copy
+ * returns the original asset so seeding can still proceed (RN Image handles
+ * most content:// URIs; Skia paths just lose effects, which is no worse
+ * than today).
  */
 export async function localizeEntryAsset<T extends EntryLocalizableMedia>(
   asset: T,
   index = 0,
 ): Promise<T> {
   const uri = asset.uri;
-  if (!uri || isAlreadyUsable(uri)) return asset;
+  if (!uri || isRemoteOrInline(uri)) return asset;
   try {
     let sourceUri = uri;
+    let copiedFromPhotosLibrary = false;
     if (/^(ph|assets-library):/i.test(uri)) {
       const resolved = await resolvePhotosUri(uri);
       if (!resolved) return asset;
       sourceUri = resolved;
+      // A Photos reference resolves to a cache file by design — always
+      // promote, regardless of where the cache happens to sit.
+      copiedFromPhotosLibrary = true;
     }
-    // Resolved Photos URIs are usually file:// already — take them as-is
-    // (they still live in app-accessible storage). content:// and any
-    // other scheme get a real copy into our entry directory.
-    if (sourceUri.startsWith('file:')) return { ...asset, uri: sourceUri };
-    if (!/^content:/i.test(sourceUri)) return asset;
+    const needsCopy = copiedFromPhotosLibrary
+      || /^content:/i.test(sourceUri)
+      || (/^file:/i.test(sourceUri) && !isAppOwnedFileUri(sourceUri));
+    if (!needsCopy) return { ...asset, uri: sourceUri };
     await ensureEntryDir();
     const dest = `${ENTRY_DIR}${createStableId(`entry_${index}`)}.${inferExtension(asset)}`;
     await FileSystem.copyAsync({ from: sourceUri, to: dest });

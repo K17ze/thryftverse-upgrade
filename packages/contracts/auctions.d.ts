@@ -377,7 +377,13 @@ export interface AuctionBidActivityContract {
 
 /** GET /users/me/auction-bids row — the caller's own bid plus the
  *  nested auction card (a slimmer projection than the board row: no
- *  seller block, no watch/participation fields, no startsAt). */
+ *  seller block, no watch/participation fields). Both instants are
+ *  present because the lifecycle this row reports is computed from both: a
+ *  client given only `endsAt` cannot tell a lot that is closing from one
+ *  that has not opened. The reserve posture is present for the same
+ *  reason: this is the row on which a bidder decides whether to bid again,
+ *  and a reader told they lead a lot cannot act on that without knowing
+ *  whether the lot would sell. The seller's amount stays private. */
 export interface AuctionMyBidContract {
   id: number;
   auctionId: string;
@@ -390,6 +396,9 @@ export interface AuctionMyBidContract {
     imageUrl: string | null;
     currentBidGbp: number;
     bidCount: number;
+    /** Reserve posture, same vocabulary as the board and detail rows. */
+    reserveStatus: AuctionReserveStatusContract;
+    reserveMet: boolean;
     lifecycle: AuctionLifecycleContract;
     terminalReason: AuctionTerminalReasonContract;
     winnerBidderId: string | null;
@@ -402,6 +411,9 @@ export interface AuctionMyBidContract {
     status: AuctionStoredStatusContract;
     /** The bound order's capture instant — proof of payment. */
     paidAt: string | null;
+    /** When bidding opens. The lifecycle above is derived from it, and a
+     *  client that is not given it cannot repeat that derivation. */
+    startsAt: string;
     endsAt: string;
   };
 }
@@ -493,12 +505,21 @@ export interface AuctionDetailResponseContract {
   serverNow: string;
 }
 
-/** GET /auctions/:auctionId/bids page — the standalone ledger (limit
- *  server-capped at 200 = full history). No cursor, no serverNow, no
- *  isViewer flag — the detail window is the richer read. */
+/** GET /auctions/:auctionId/bids page — the standalone ledger. `limit` is
+ *  server-capped at 200; a lot whose history is longer than that continues
+ *  through `nextCursor`, so a page is a page and not the whole ledger. No
+ *  serverNow, no isViewer flag — the detail window is the richer read. */
 export interface AuctionBidPageContract {
   ok: true;
   items: AuctionBidActivityContract[];
+  /** Keyset continuation for the next (older) page — the opaque (created_at, id)
+   *  pair the route's own ORDER BY walks. Null when this page is the end of the
+   *  ledger. Opaque to clients by design: it is a cursor, not a filter. */
+  nextCursor: string | null;
+  /** Whether older rows exist beyond this page. Required because the route
+   *  fetches one row beyond the page precisely to be able to answer it; a reader
+   *  comparing page length against limit is guessing at the same fact. */
+  hasMore: boolean;
 }
 
 /** GET /users/me/auction-bids page — the caller's own bids, newest
@@ -788,6 +809,78 @@ export type AuctionBidLookupResponseContract =
   | AuctionBidLookupAcknowledgedContract
   | AuctionBidLookupSafeRetryContract;
 
+/** GET /users/me/auctions/lookup-by-key/:key — the seller's unknown-outcome
+ *  reconciler read for POST /auctions. A launch that created a lot but lost its
+ *  response is the one money mutation in this app whose ambiguity had no way to
+ *  be resolved: the route replays a same-key launch against
+ *  `auctions.idempotency_key` (migration 045), which makes a retry safe, but a
+ *  replay is only reached by launching again. This answers the question without
+ *  launching again.
+ *  200 → acknowledged (the lot exists — the same row the replay would return);
+ *  404 → {ok:false, status:'safe_to_retry'} proves nothing was created. */
+export interface AuctionLaunchLookupAcknowledgedContract {
+  ok: true;
+  status: 'acknowledged';
+  auction: {
+    id: string;
+    listingId: string;
+    startsAt: string;
+    endsAt: string;
+    status: string;
+    createdAt: string;
+  };
+}
+
+export interface AuctionLaunchLookupSafeRetryContract {
+  ok: false;
+  status: 'safe_to_retry';
+}
+
+export type AuctionLaunchLookupResponseContract =
+  | AuctionLaunchLookupAcknowledgedContract
+  | AuctionLaunchLookupSafeRetryContract;
+
+/** GET /users/me/auction-purchases/lookup-by-key/:key — the buyer's
+ *  unknown-outcome reconciler read for POST /auctions/:id/buy-now. Buy Now is
+ *  the app's one-click purchase, and it was the only auction money action with
+ *  no reconciliation read: the sheet told bidders to check the result of a
+ *  purchase and nothing in the app could check it. The route claims
+ *  `buy_now:<key>` and stores its 201 body in the same transaction that
+ *  creates the order and the payment hold, and the claim INSERT is inside that
+ *  transaction — a row exists only for a purchase that committed with its
+ *  response, so 404 proves nothing was bought. Recorded facts (which order this
+ *  key bought, at what amount, when) come from the ledger and the order row;
+ *  the lot's figures are its current values, never its values at the instant of
+ *  the attempt. A ledger row predating order provisioning reports a null order
+ *  and still proves the purchase. */
+export interface AuctionBuyNowLookupAcknowledgedContract {
+  ok: true;
+  status: 'acknowledged';
+  purchase: {
+    auctionId: string;
+    orderId: string | null;
+    orderStatus: string | null;
+    amountGbp: number | null;
+    committedAt: string;
+  };
+  auction: {
+    currentBidGbp: number;
+    bidCount: number;
+    endsAt: string;
+    settledAt: string | null;
+    winnerBidderId: string | null;
+  };
+}
+
+export interface AuctionBuyNowLookupSafeRetryContract {
+  ok: false;
+  status: 'safe_to_retry';
+}
+
+export type AuctionBuyNowLookupResponseContract =
+  | AuctionBuyNowLookupAcknowledgedContract
+  | AuctionBuyNowLookupSafeRetryContract;
+
 /** Payment-intent handle — POST /payment and GET /payment-status.
  *  Replayed intents emit every key (null when absent); a fresh-minted
  *  intent may omit the optional keys entirely. clientSecret /
@@ -940,5 +1033,7 @@ export function parseAuctionAwaitingPaymentResponse(value: unknown): AuctionAwai
 export function parseAuctionSecondChanceDeclineResponse(value: unknown): AuctionSecondChanceDeclineContract;
 export function parseAuctionCancelResponse(value: unknown): AuctionCancelResponseContract;
 export function parseAuctionBidLookupResponse(value: unknown): AuctionBidLookupResponseContract;
+export function parseAuctionLaunchLookupResponse(value: unknown): AuctionLaunchLookupResponseContract;
+export function parseAuctionBuyNowLookupResponse(value: unknown): AuctionBuyNowLookupResponseContract;
 export function parseAuctionPaymentResponse(value: unknown): AuctionPaymentResponseContract;
 export function parseAuctionErrorResponse(value: unknown): AuctionErrorContract;

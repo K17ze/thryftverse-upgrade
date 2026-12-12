@@ -5,8 +5,10 @@ import {
   sanitizeDecimalInput,
 } from './currencyAuthoringFlows';
 import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
+import { isMutationOutcomeUnknown } from '../lib/apiClient';
 import type { FxRates } from './currency';
 import type { AuctionEffectiveState } from '../hooks/useServerClock';
+import { isAuctionPostAuctionStatus } from '../../../packages/domain/auctionStatus';
 
 // ── Types ──
 
@@ -37,6 +39,12 @@ export type TransactionErrorKind =
   | 'buy_now_review_required'
   | 'auction_already_won'
   | 'idempotency_key_reused'
+  /** The server has not finished deciding this same key. Not a refusal, and not an answer about
+   *  the lot: the earlier bid is still committing. */
+  | 'transaction_in_progress'
+  /** The owner refused before anything was sent. Nothing can have committed, so nothing needs
+   *  reconciling. */
+  | 'not_dispatched'
   | 'network_failure'
   | 'unknown_backend';
 
@@ -400,6 +408,25 @@ export function mapApiErrorToTransactionError(
   currencyCode: SupportedCurrencyCode = 'GBP',
   fxRates: Partial<FxRates> = {},
 ): TransactionError {
+  // A failure the owner authored is not a wire outcome. It was decided before any request left — no
+  // auction loaded, a submit already in flight, connectivity dropped at the guard — and it names its
+  // own key under commerce.transaction.*. Re-deriving it here as an unknown outcome sends the bidder
+  // to check their activity for a bid that was never sent, and drops the key they authored, which is
+  // the only thing that can ever render that sentence in another language.
+  const authoredKey = typeof (error as { messageKey?: unknown } | null)?.messageKey === 'string'
+    ? (error as { messageKey: string }).messageKey
+    : null;
+  if (authoredKey) {
+    return {
+      kind: 'not_dispatched',
+      message: parsedMessage || fallbackMessage,
+      messageKey: authoredKey,
+      canRetry: true,
+      transactionPossible: true,
+      isAmbiguous: false,
+    };
+  }
+
   // Network/timeout — ambiguous: commit status unknown
   if (isNetworkError) {
     return {
@@ -604,6 +631,21 @@ export function mapApiErrorToTransactionError(
         isAmbiguous: false,
       };
     }
+    // The named reasons above answered. A 409 whose reason is that this same key is still
+    // committing answered nothing: the server is mid-decision about this bidder's own bid. The
+    // default below reads the lot as closed and takes the retry away, which on a live lot in its
+    // closing minutes tells a bidder their bid is over when it is still landing.
+    if (isMutationOutcomeUnknown({ isNetworkError: false, status: parsedStatus, code: parsedCode, message: parsedMessage })) {
+      return {
+        kind: 'transaction_in_progress',
+        // The token the route carries in `error` is not a sentence, and the sheet's own
+        // unknown-outcome treatment is what the bidder sees while this resolves.
+        message: 'Server error. Your bid may have been processed. Check your activity before retrying.', messageKey: 'serverError',
+        canRetry: true,
+        transactionPossible: true,
+        isAmbiguous: true,
+      };
+    }
     // Default 409 — auction ended
     return {
       kind: 'auction_ended',
@@ -676,12 +718,23 @@ export function getSuggestedBid(
 
 // ── Lifecycle guard for open sheet ──
 
+/**
+ * Whether the auction this sheet belongs to has closed.
+ *
+ * These were seven comparisons written out here — the same classification the API runs
+ * before it accepts money (`isPostAuctionLifecycle`, backend/api/src/lib/auctionClock.ts),
+ * copied by hand into the file that decides whether a bid box stays open. It is the
+ * authority's answer now, asserted against it by auctionStatus.test.cjs, so a state the
+ * resolver adds cannot silently keep a sheet open on this side.
+ *
+ * `unknown` is not treated as closed. An unrecognised payload is not evidence that a lot
+ * ended, and the honest consequence of not knowing is to leave the control standing and
+ * let the API refuse the bid, not to invent an ending to justify taking it away.
+ */
 export function shouldCloseSheetDueToLifecycle(
   effectiveState: AuctionEffectiveState,
 ): boolean {
-  return effectiveState === 'ended' || effectiveState === 'cancelled' || effectiveState === 'settled'
-    || effectiveState === 'reserve_not_met' || effectiveState === 'awaiting_payment'
-    || effectiveState === 'payment_expired' || effectiveState === 'second_chance_offered';
+  return isAuctionPostAuctionStatus(effectiveState);
 }
 
 // ── Stale state check ──

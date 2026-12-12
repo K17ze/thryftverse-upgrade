@@ -40,6 +40,7 @@ import {
   AuctionDetailSheets,
 } from '../components/auctiondetail';
 import { useAuctionDetail } from '../hooks/useAuctionDetail';
+import { useAuctionBidLedger } from '../hooks/auctiondetail/useAuctionBidLedger';
 import { useAuctionDetailPresentation } from '../hooks/auctiondetail';
 import {
   fetchAuctionBidTerms,
@@ -77,8 +78,6 @@ export default function AuctionDetailScreen() {
     loading,
     refreshing,
     error,
-    bidActivityError,
-    setBidActivityError,
     relatedAuctions,
     setLoading,
     serverNowRef,
@@ -139,6 +138,15 @@ export default function AuctionDetailScreen() {
   });
 
   const [bidHistorySheetVisible, setBidHistorySheetVisible] = React.useState(false);
+  // The ledger is read when a reader asks for it, not on every detail open. The detail's 20-row window
+  // only seeds the sheet's first frame — the read itself is the endpoint the ledger has, and it is what
+  // decides what the sheet is allowed to claim about its own completeness.
+  const bidLedger = useAuctionBidLedger({
+    auctionId,
+    active: bidHistorySheetVisible,
+    seed: bidActivity,
+    revision: auction,
+  });
   const [rulesSheetVisible, setRulesSheetVisible] = React.useState(false);
   const [mediaViewerVisible, setMediaViewerVisible] = React.useState(false);
   const [fullscreenMediaIndex, setFullscreenMediaIndex] = React.useState(0);
@@ -375,20 +383,18 @@ export default function AuctionDetailScreen() {
 
         {/* ── Zone C — Auction transaction surface ── */}
         <AuctionBidPanel
-          isTerminal={derived.isTerminal}
+          status={derived.auctionStatus}
           priceLabel={derived.priceLabel}
           priceText={derived.priceText}
           priceEquivalentText={derived.priceEquivalentText}
           primaryState={derived.primaryState}
           reserveStatus={derived.reserveStatus}
           subordinateStateText={derived.subordinateStateText}
-          isLive={derived.isLive}
-          isUpcoming={derived.isUpcoming}
           preBidCount={auction.preBidCount ?? 0}
           viewerState={derived.viewerState}
           bidCount={auction.bidCount}
           watcherCount={auction.watcherCount ?? 0}
-          minimumNextBidText={derived.minimumNextBidLockup?.izeText ?? null}
+          minimumNextBidText={derived.minimumNextBidLockup?.primaryText ?? null}
           viewerMaxBidText={derived.viewerMaxBidText}
         />
 
@@ -410,22 +416,18 @@ export default function AuctionDetailScreen() {
           onDiscoverSimilar={() => navigation.navigate('AuctionHome')}
         />
 
-        {/* ── Seller identity extension + seller cancel link ── */}
+        {/* ── Seller identity extension. Cancel/end-early live in the
+            seller actions sheet the dock's "More" opens — one home for
+            the destructive actions, with the confirmation flow. ── */}
         <AuctionDetailSellerSection
           auction={auction}
           isSeller={derived.isSeller}
-          isLive={derived.isLive}
-          isUpcoming={derived.isUpcoming}
-          isCancelLoading={isCancelLoading}
-          onCancelAuction={handleCancelAuction}
         />
 
         {/* ── Zone E — Item details, bid activity, auction rules ── */}
         <AuctionDetailInfoSections
           auction={auction}
           bidActivity={bidActivity}
-          bidActivityError={bidActivityError}
-          isLive={derived.isLive}
           serverNow={serverNowRef.current}
           onViewAllBids={() => setBidHistorySheetVisible(true)}
           onShowRules={() => setRulesSheetVisible(true)}
@@ -497,7 +499,7 @@ export default function AuctionDetailScreen() {
         minuteClock={minuteClock}
         serverNow={serverNowRef.current}
         bidActivity={bidActivity}
-        bidActivityError={bidActivityError}
+        bidLedger={bidLedger}
         initialBidAmount={initialBidAmount}
         overflowVisible={overflowVisible}
         bidSheetVisible={bidSheetVisible}
@@ -525,7 +527,6 @@ export default function AuctionDetailScreen() {
         onSubmitBuyNow={handleSubmitBuyNow}
         onRefreshDetail={refreshDetailForTransaction}
         onDismissBidHistory={() => setBidHistorySheetVisible(false)}
-        onRetryBidHistory={() => { setBidActivityError(false); void fetchDetail(); }}
         onDismissSellerActions={() => setSellerActionsVisible(false)}
         onViewBids={() => setBidHistorySheetVisible(true)}
         onCancelAuction={handleCancelAuction}

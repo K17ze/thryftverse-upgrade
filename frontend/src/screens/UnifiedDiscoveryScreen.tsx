@@ -664,6 +664,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             onRetryPeoplePage={search.retryPeoplePage}
             searchScope={search.searchScope}
             searchError={search.searchError}
+            isOffline={isOffline}
             pageError={search.searchPageError}
             onRetryPage={search.retrySearchPage}
             onRetry={search.retrySearch}
@@ -676,6 +677,8 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             resultCount={search.searchResultTotal ?? search.searchResults.length}
             resultCountExact={search.searchResultTotal !== undefined}
             searchQuery={search.query}
+            itemScrollIdentity={search.itemWindowIdentity}
+            peopleScrollIdentity={search.peopleWindowIdentity}
             sort={search.activeSort}
             onSortChange={search.setSort}
             hasMore={search.searchHasMore}
@@ -713,7 +716,10 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             onMoodboardPress={handleMoodboardPress}
             onCollectionPress={handleCollectionPress}
             onRefresh={handleRefresh}
+            onModuleRetry={content.retryModule}
+            onRetryListings={() => { void feed.refreshListings(); }}
             staleModules={content.staleModules}
+            loadingModules={content.loadingModules}
             listingsError={feed.lastError}
             onEditorialPress={handleEditorialPress}
             isRefreshing={isRefreshing}

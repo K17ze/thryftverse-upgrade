@@ -23,6 +23,9 @@ function toRow(listing: Listing): ManagedListingRow {
   };
 }
 
+/** The wording behind each confirmed action. `relist` and `unschedule` are not
+ *  here: the API runs them as its own commands and this page runs them directly,
+ *  so they have outcomes in the shared catalogue instead of a confirmation. */
 const CONFIRM_COPY: Record<ListingPendingAction['kind'], { title: string; body: string; action: string }> = {
   pause: {
     title: 'Pause this listing?',
@@ -36,13 +39,8 @@ const CONFIRM_COPY: Record<ListingPendingAction['kind'], { title: string; body: 
   },
   'mark-sold': {
     title: 'Mark as sold?',
-    body: 'It comes off the public shelf and shows as sold. You can relist it anytime.',
+    body: 'It shows as sold and stops taking offers. You can relist it any time.',
     action: 'Mark sold',
-  },
-  relist: {
-    title: 'Relist this item?',
-    body: 'It goes back on sale as an active listing.',
-    action: 'Relist',
   },
   delete: {
     title: 'Delete this listing?',

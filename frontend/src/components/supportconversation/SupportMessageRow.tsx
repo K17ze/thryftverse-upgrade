@@ -10,9 +10,9 @@ import { Space, Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
+import { formatMessageTime } from '../../hooks/chat';
 import {
   authorLabel,
-  formatMessageTime,
   isPending,
   type DisplayMessage } from './supportConversationViewModels';
 import { SupportActionApproval } from './SupportActionApproval';

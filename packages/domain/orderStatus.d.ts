@@ -50,6 +50,8 @@ export declare const CARRIER_FAILURE_STATUSES: ReadonlySet<string>;
 export declare const PERSISTED_ORDER_STATUSES: ReadonlySet<string>;
 /** Accepted on input, produced by nothing. Never branch on these. */
 export declare const LEGACY_ORDER_STATUS_ALIASES: ReadonlySet<string>;
+/** The aliases that sit before the parcel reaches the carrier. */
+export declare const PRE_DISPATCH_ALIASES: ReadonlySet<string>;
 export declare const PARCEL_EVENT_TYPES: ReadonlySet<string>;
 export declare const PARCEL_PROGRESS_EVENTS: ReadonlySet<string>;
 export declare const PARCEL_DELIVERY_EVENTS: ReadonlySet<string>;
@@ -65,6 +67,7 @@ export declare function isCarrierFailureStatus(status: string): boolean;
 export declare function needsBuyerAction(status: string): boolean;
 export declare function needsSellerAction(status: string): boolean;
 export declare function needsAction(status: string, role: OrderRole): boolean;
+export declare function awaitsDispatch(status: string): boolean;
 export declare function getStatusTone(status: string): StatusTone;
 export declare function parcelEventTimestamp(event: ParcelEventLike): number;
 export declare function resolveParcelFailureKind(event: ParcelEventLike): ParcelFailureKind | null;

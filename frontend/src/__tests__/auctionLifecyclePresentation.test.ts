@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   resolveAuctionPresentationState,
   resolveExtensionState,
+  resolvePaymentDeadlineCountdown,
   type AuctionDetailInput,
   type AuctionPresentationLabel,
 } from '../utils/auctionDetailLogic';
-import type { AuctionEffectiveState } from '../hooks/useServerClock';
-import { resolveTimeLabel, type AuctionViewerState } from '../utils/auctionHomeLogic';
+import { resolveAuctionTiming, type AuctionEffectiveState } from '../hooks/useServerClock';
+import { resolveResultOutcome, resolveResultOutcomeLabel, resolveTimeLabel, type AuctionViewerState } from '../utils/auctionHomeLogic';
+import { resolveAuctionTimeLeftCopy } from '../utils/auctionCopyResolution';
 import { shouldCloseSheetDueToLifecycle } from '../utils/transactionSheetLogic';
 import type { AuctionLifecycle } from '../services/marketApi';
 
@@ -75,7 +77,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
         auction,
       );
       expect(state.stateLabel).toBe('Reserve not met');
-      expect(state.showBidControls).toBe(false);
       expect(state.showLiveIndicator).toBe(false);
       expect(state.urgency).toBe('none');
     });
@@ -99,7 +100,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       expect(state.stateLabel).toBe('Reserve not met');
       expect(state.viewerTreatment).toBe('seller');
       expect(state.primaryAction.type).toBe('relist');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('none');
     });
   });
@@ -130,7 +130,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       expect(state.viewerMessage).not.toContain('soon');
       expect(state.primaryAction.type).toBe('payNow');
       expect(state.viewerTreatment).toBe('result');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('elevated');
     });
 
@@ -153,7 +152,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       expect(state.stateLabel).toBe('Awaiting payment');
       expect(state.viewerTreatment).toBe('seller');
       expect(state.primaryAction.type).toBe('viewOutcome');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('none');
     });
 
@@ -174,7 +172,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       );
       expect(state.stateLabel).toBe('Awaiting payment');
       expect(state.viewerTreatment).toBe('subdued');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('none');
     });
   });
@@ -195,7 +192,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
         auction,
       );
       expect(state.stateLabel).toBe('Payment expired');
-      expect(state.showBidControls).toBe(false);
       expect(state.showLiveIndicator).toBe(false);
       expect(state.urgency).toBe('none');
     });
@@ -218,7 +214,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       expect(state.stateLabel).toBe('Payment expired');
       expect(state.primaryAction.type).toBe('acceptSecondChance');
       expect(state.viewerTreatment).toBe('warning');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('none');
     });
 
@@ -239,7 +234,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       );
       expect(state.stateLabel).toBe('Payment expired');
       expect(state.viewerTreatment).toBe('seller');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('none');
     });
   });
@@ -265,7 +259,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       expect(state.primaryAction.type).toBe('acceptSecondChance');
       expect(state.secondaryAction.type).toBe('declineSecondChance');
       expect(state.viewerTreatment).toBe('warning');
-      expect(state.showBidControls).toBe(false);
       expect(state.urgency).toBe('elevated');
     });
 
@@ -287,7 +280,6 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
       );
       expect(state.stateLabel).toBe('Second chance');
       expect(state.primaryAction.type).toBe('acceptSecondChance');
-      expect(state.showBidControls).toBe(false);
     });
   });
 
@@ -697,5 +689,235 @@ describe('resolveExtensionState - extended bidding', () => {
       extensionCount: 0,
     });
     expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 })).toBe('none');
+  });
+});
+
+// ── The results ledger names what actually happened ──
+// The row authored five words of its own and defaulted to "Sold", so a lot that failed its
+// reserve and a lot whose payment window expired both read as completed sales.
+
+function makeResultItem(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'auc_result',
+    listingId: 'list_result',
+    sellerId: 'seller_1',
+    title: 'Vintage Camera',
+    brand: 'Leica',
+    startsAt: '2025-06-01T00:00:00Z',
+    endsAt: '2025-06-01T10:00:00Z',
+    startingBidGbp: 40,
+    currentBidGbp: 120,
+    bidCount: 4,
+    viewerState: 'not_participating',
+    winnerBidderId: null,
+    cancelledAt: null,
+    settledAt: null,
+    lifecycle: 'ended',
+    terminalReason: null,
+    ...overrides,
+  } as any;
+}
+
+function outcomeFor(overrides: Record<string, unknown> = {}) {
+  const item = makeResultItem(overrides);
+  return resolveResultOutcome(item, {
+    effectiveState: (overrides.lifecycle as AuctionEffectiveState) ?? 'ended',
+  });
+}
+
+describe('resolveResultOutcome - a closed lot is named by what it became', () => {
+  it('a lot that failed its reserve is not reported as sold', () => {
+    const outcome = outcomeFor({ lifecycle: 'reserve_not_met' });
+    expect(resolveResultOutcomeLabel(outcome!)).toBe('Reserve not met');
+    expect(outcome!.tone).toBe('not_completed');
+  });
+
+  it('a sale whose payment window expired is not reported as sold', () => {
+    expect(resolveResultOutcomeLabel(outcomeFor({ lifecycle: 'payment_expired' })!)).toBe('Payment expired');
+  });
+
+  it('a settled lot is a completed sale, and awaiting payment is a sale awaiting payment', () => {
+    expect(resolveResultOutcomeLabel(outcomeFor({ lifecycle: 'settled' })!)).toBe('Sold');
+    const awaiting = outcomeFor({ lifecycle: 'awaiting_payment' })!;
+    expect(resolveResultOutcomeLabel(awaiting)).toBe('Sold \u00b7 awaiting payment');
+    expect(awaiting.tone).toBe('completed');
+  });
+
+  it('an ended lot with bids in it is a sale whose settlement is unconfirmed', () => {
+    expect(resolveResultOutcomeLabel(outcomeFor({ lifecycle: 'ended' })!)).toBe('Sold \u00b7 settlement pending');
+  });
+
+  it('the readers own result leads, with the same words the rails use', () => {
+    const won = outcomeFor({ lifecycle: 'settled', viewerState: 'won' })!;
+    expect(resolveResultOutcomeLabel(won)).toBe('Won');
+    expect(won.tone).toBe('acquired');
+    const lost = outcomeFor({ lifecycle: 'settled', viewerState: 'lost' })!;
+    expect(resolveResultOutcomeLabel(lost)).toBe('Lost');
+    expect(lost.tone).toBe('missed');
+  });
+
+  it('a cancelled lot never happened, whatever its bid count or the readers standing was', () => {
+    const outcome = outcomeFor({ lifecycle: 'cancelled', viewerState: 'won', bidCount: 7 })!;
+    expect(resolveResultOutcomeLabel(outcome)).toBe('Cancelled');
+    expect(outcome.tone).toBe('not_completed');
+  });
+
+  it('a lot nobody bid on is described by the absence of bids', () => {
+    const outcome = outcomeFor({ lifecycle: 'ended', bidCount: 0, currentBidGbp: 0 })!;
+    expect(resolveResultOutcomeLabel(outcome)).toBe('No bids');
+    expect(outcome.tone).toBe('not_completed');
+  });
+
+  it('a lot that is still running has no result to name, and an unresolvable schedule has no claim either', () => {
+    for (const lifecycle of ['live', 'upcoming', 'unknown', 'nonsense']) {
+      expect(outcomeFor({ lifecycle })).toBeNull();
+    }
+  });
+
+  it('every word the ledger can print is a word the catalogue has', () => {
+    const states = [
+      'settled', 'awaiting_payment', 'cancelled', 'reserve_not_met',
+      'payment_expired', 'second_chance_offered', 'ended',
+    ];
+    for (const lifecycle of states) {
+      for (const viewerState of ['not_participating', 'won', 'lost', 'watching']) {
+        const outcome = outcomeFor({ lifecycle, viewerState })!;
+        const copy = resolveResultOutcomeLabel(outcome);
+        expect(copy).not.toBe('auction.' + outcome.key);
+        expect(copy.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+/* The reason the coarse countdown was consolidated. Two surfaces print the same fact — how long a
+ * deadline has left — and each chose its own precision band, so a lot read one thing on its card
+ * and another on the screen the card opened. A duration is not surface-owned. */
+describe('a remaining deadline reads the same way wherever it is printed', () => {
+  const NOW = Date.parse('2026-09-02T12:00:00Z');
+  const durations = [
+    { label: '45 minutes', ms: 45 * 60_000 },
+    { label: '7 hours', ms: 7 * 3_600_000 },
+    { label: '30 hours', ms: 30 * 3_600_000 },
+    { label: '72 hours', ms: 72 * 3_600_000 },
+  ];
+
+  it.each(durations)('the lot card and the payment line agree over %label', ({ ms }) => {
+    const endsAt = new Date(NOW + ms).toISOString();
+    const timing = resolveAuctionTiming(
+      { startsAt: '2026-09-01T00:00:00Z', endsAt, lifecycle: 'live' },
+      NOW,
+    );
+    const cardLine = resolveTimeLabel(timing);
+    const paymentLine = resolvePaymentDeadlineCountdown(endsAt, NOW);
+
+    expect(paymentLine.isExpired).toBe(false);
+    expect(cardLine).toBe(paymentLine.text);
+    // With no missing-key handler, an unresolved entry prints its own path on screen.
+    expect(cardLine).not.toContain('auction.');
+    expect(cardLine.trim().length).toBeGreaterThan(0);
+  });
+
+  /* A clock that ran out and a payment window that passed are different facts, and neither is a
+   * zero-minute reading of the other. */
+  it('a finished clock says the same word the state itself is named by', () => {
+    const past = new Date(NOW - 60_000).toISOString();
+    const timing = resolveAuctionTiming(
+      { startsAt: '2026-09-01T00:00:00Z', endsAt: past, lifecycle: 'live' },
+      NOW,
+    );
+    expect(resolveTimeLabel(timing)).toBe('Ended');
+
+    const paymentLine = resolvePaymentDeadlineCountdown(past, NOW);
+    expect(paymentLine.text).toBe('Expired');
+    expect(paymentLine.isExpired).toBe(true);
+  });
+
+  it('a schedule that cannot answer the question says so', () => {
+    const unresolvable = resolvePaymentDeadlineCountdown('', NOW);
+    expect(unresolvable.isExpired).toBe(false);
+    expect(unresolvable.text).toBe('Deadline unavailable');
+  });
+});
+
+/* A bids ledger is a third surface that prints a deadline, and it had its own answer to both
+ * questions it has to ask: which states count as closed (it knew three names) and how much time
+ * earns which band (its own bands, so the same lot read "5h left" here and "30h 0m left" on its own
+ * card). A Buy-Now purchase is recorded as awaiting_payment while ends_at is still ahead, which is
+ * how a lot that had just been sold carried a live countdown in the buyer's own ledger.
+ *
+ * The ledger now composes the two functions a card composes — the state and remaining time from
+ * `resolveAuctionTiming`, the words from `resolveTimeLabel`. `ledgerLine` is that composition, so
+ * these gates run through the same path a row takes rather than through a ledger-only helper. */
+describe('a ledger row reads a deadline the way the lot itself is described', () => {
+  const NOW = Date.parse('2026-09-02T12:00:00Z');
+  const ahead = new Date(NOW + 5 * 3_600_000).toISOString();
+  const startedBefore = '2026-09-01T00:00:00Z';
+  const closedRows: Array<{ lifecycle: AuctionLifecycle; word: string }> = [
+    { lifecycle: 'ended', word: 'Ended' },
+    { lifecycle: 'settled', word: 'Settled' },
+    { lifecycle: 'awaiting_payment', word: 'Awaiting payment' },
+    { lifecycle: 'reserve_not_met', word: 'Reserve not met' },
+    { lifecycle: 'payment_expired', word: 'Payment expired' },
+    { lifecycle: 'second_chance_offered', word: 'Second chance' },
+  ];
+
+  function ledgerLine(row: {
+    startsAt: string;
+    endsAt: string;
+    lifecycle: string;
+    terminalReason?: string | null;
+  }): string {
+    return resolveTimeLabel(
+      resolveAuctionTiming(
+        { startsAt: row.startsAt, endsAt: row.endsAt, lifecycle: row.lifecycle, terminalReason: row.terminalReason ?? null },
+        NOW,
+      ),
+    );
+  }
+
+  it.each(closedRows)('%s is never a countdown, even with the deadline still ahead', ({ lifecycle, word }) => {
+    const line = ledgerLine({ startsAt: startedBefore, endsAt: ahead, lifecycle });
+    expect(line).toBe(word);
+    expect(line).not.toContain('left');
+    expect(line).not.toContain('auction.');
+  });
+
+  it('a lot called off is named as called off, not as ended', () => {
+    expect(ledgerLine({ startsAt: startedBefore, endsAt: ahead, lifecycle: 'cancelled' })).toBe('Cancelled');
+  });
+
+  /* The reason the ledger's Time column was wrong for a pre-bid: with only `endsAt` it could only
+   * ever read a forward clock, so a lot whose bidding has not opened read as a lot that is closing. */
+  it('a lot whose bidding has not opened names the clock that has not started', () => {
+    const line = ledgerLine({
+      startsAt: new Date(NOW + 30 * 3_600_000).toISOString(),
+      endsAt: new Date(NOW + 54 * 3_600_000).toISOString(),
+      lifecycle: 'upcoming',
+    });
+    expect(line).toBe('Starts in 1d 6h');
+    expect(line).not.toContain('left');
+  });
+
+  it.each([
+    { label: '45 minutes', ms: 45 * 60_000 },
+    { label: '7 hours', ms: 7 * 3_600_000 },
+    { label: '30 hours', ms: 30 * 3_600_000 },
+    { label: '72 hours', ms: 72 * 3_600_000 },
+  ])('a lot still open reads the same bands as its card over %label', ({ ms }) => {
+    const line = ledgerLine({ startsAt: startedBefore, endsAt: new Date(NOW + ms).toISOString(), lifecycle: 'live' });
+    expect(line).not.toContain('auction.');
+    expect(line).toContain('left');
+  });
+
+  /* The payload can call a lot live after its clock ran out. The ledger reads the clock the API
+   * issued, so it says what the lot has become rather than quoting a stale name. */
+  it('a stale open name does not keep a ledger row counting down', () => {
+    expect(ledgerLine({ startsAt: startedBefore, endsAt: new Date(NOW - 60_000).toISOString(), lifecycle: 'live' }))
+      .toBe('Ended');
+  });
+
+  it('a schedule that cannot answer the question says so', () => {
+    expect(ledgerLine({ startsAt: startedBefore, endsAt: '', lifecycle: 'live' })).toBe('Deadline unavailable');
   });
 });

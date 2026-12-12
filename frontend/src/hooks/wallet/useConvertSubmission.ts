@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 
-import { parseApiError } from '../../lib/apiClient';
-import { OFFLINE_WRITE_QUEUED_CODE, useOfflineQueue } from '../../lib/offlineQueue';
+import { isMutationOutcomeUnknown, parseApiError } from '../../lib/apiClient';
+import { useOfflineQueue } from '../../lib/offlineQueue';
 import {
   convertIzeToFiat,
   lookupConversionByIdempotencyKey,
@@ -55,27 +55,6 @@ function toConversionResult(conversion: ConvertQuotePayload): ConversionResult {
     netRedemption: conversion.netFiatAmount,
     rateUsed: conversion.rateUsed,
     ...(conversion.observedAt ? { timestamp: conversion.observedAt } : {}) };
-}
-
-/** True when the thrown error means "the response never arrived" rather
- *  than "the server rejected the request" — network drop, timeout, the
- *  offline-queue capture (the write is persisted for replay with the same
- *  idempotency key, so the outcome is pending, not failed), or the
- *  claim-still-in-flight 409 the convert route answers while a same-key
- *  transaction is committing. */
-function isAmbiguousOutcome(
-  error: unknown,
-  isOffline: boolean,
-  parsed: { code: string | null; status: number | undefined; message: string },
-): boolean {
-  if (isOffline) return true;
-  if (
-    parsed.code === OFFLINE_WRITE_QUEUED_CODE
-    || parsed.code === 'OFFLINE_UNREACHABLE'
-    || parsed.code === 'WRITE_RESULT_UNKNOWN'
-  ) return true;
-  if (parsed.status === 409 && /IDEMPOTENCY_IN_PROGRESS/i.test(parsed.message)) return true;
-  return error instanceof Error && /network|fetch|timeout/i.test(error.message);
 }
 
 /** A write captured by the offline queue will still be replayed with its
@@ -312,6 +291,10 @@ export function useConvertSubmission({
     // record decides if a deterministic rejection may resolve it.
     let idempotencyKey: string | null = null;
     let resumedUnresolved = false;
+    // Whether this attempt put the conversion on the wire. Everything before it — the session
+    // record, the fingerprint, the recovery lookup — is not a conversion, and calling one of their
+    // failures an unconfirmed conversion would describe a transaction the app never attempted.
+    let convertDispatched = false;
     try {
       const commandFingerprint = computeConvertCommandFingerprint({
         userId: convertUserId,
@@ -359,6 +342,7 @@ export function useConvertSubmission({
         }
       }
 
+      convertDispatched = true;
       const response = await convertIzeToFiat({
         userId: convertUserId,
         izeAmount: izeValue,
@@ -370,7 +354,10 @@ export function useConvertSubmission({
     } catch (error) {
       const parsed = parseApiError(error, 'Unable to convert 1ZE right now.');
 
-      if (isAmbiguousOutcome(error, isOffline, parsed) && idempotencyKey) {
+      // Whether an unresolved payout exists is a property of the key, not of the attempt that is
+      // currently failing: an attempt that resumed a persisted key inherits that key's dispatch.
+      const outcomeUnknown = (convertDispatched || resumedUnresolved) && isMutationOutcomeUnknown(parsed, isOffline);
+      if (outcomeUnknown && idempotencyKey) {
         // Lost response — the server may have committed. The persisted
         // key survives this (and survives process death), the executing
         // step stays up as the unknown_outcome visual, and the key-lookup

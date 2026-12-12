@@ -4,6 +4,7 @@ import { Typography } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useInventoryTabLabels } from '../../hooks/inventory/useInventoryTabLabels';
 import {
   INVENTORY_FILTER_TABS,
   type InventoryFilterTab,
@@ -15,9 +16,9 @@ export interface InventoryFilterRailProps {
   activeFilter: InventoryFilterTab;
   onSelectFilter: (tab: InventoryFilterTab) => void;
   /**
-   * eBay grammar — "Active (12)". Null counts render the bare label rather
-   * than a fabricated number (e.g. 'offers'/'underReview' have no server
-   * bucket in the totals payload).
+   * eBay grammar — "Active (12)". Null counts render the bare label rather than a fabricated number.
+   * Every status bucket is answered by the totals aggregate; 'offers' is not a status, so it is counted
+   * from the loaded rows, and it is the only tab that can legitimately show no number.
    */
   counts?: InventoryTabCounts;
   colors: ThemeColors;
@@ -27,16 +28,17 @@ export interface InventoryFilterRailProps {
 /** Filter tabs — underline indicator (InboxScreen segment rail pattern). */
 export function InventoryFilterRail({ activeFilter, onSelectFilter, counts, colors, styles }: InventoryFilterRailProps) {
   const haptic = useHaptic();
-  const { t } = useAppTranslation('inventory');
+  const { t: ti } = useAppTranslation('inventory');
+  const tabLabel = useInventoryTabLabels();
 
   return (
     <View style={styles.filterRail}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRailContent}>
         {INVENTORY_FILTER_TABS.map((tab) => {
           const isActive = tab.key === activeFilter;
-          const label = t(tab.labelKey);
+          const label = tabLabel(tab.key);
           const count = counts?.[tab.key];
-          const display = count != null ? t('tabs.withCount', { label, count }) : label;
+          const display = count != null ? ti('tabs.withCount', { label, count }) : label;
           return (
             <Pressable
               key={tab.key}
@@ -44,7 +46,7 @@ export function InventoryFilterRail({ activeFilter, onSelectFilter, counts, colo
               style={styles.filterTab}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              accessibilityLabel={count != null ? t('a11y.tabWithCount', { label, count }) : label}
+              accessibilityLabel={count != null ? ti('a11y.tabWithCount', { label, count }) : label}
             >
               <Text
                 style={[

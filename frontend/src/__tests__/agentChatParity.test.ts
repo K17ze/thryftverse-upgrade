@@ -52,8 +52,14 @@ describe('AGENTIC CHAT — capability preservation', () => {
       expect(newMessageSrc).not.toContain('getAvailableAgents');
     });
 
-    it('navigates into the real GroupChat surface after deploy', () => {
-      expect(newMessageSrc).toContain("navigation.navigate('GroupChat'");
+    it('navigates into the real conversation surface after deploy', () => {
+      // An agent chat is a group conversation with a deployed bot, and one
+      // conversation surface now serves group threads and direct threads alike
+      // (the separate GroupChat route was retired on 2026-11-27 — see
+      // .flagship/handoff.md, GAP-GROUP-SURFACE-UNIFY-01). What this assertion
+      // has to keep proving is that the flow opens a real surface with the
+      // conversation the API just created, not a stub screen.
+      expect(newMessageSrc).toContain("navigation.navigate('Chat', { conversationId: convo.id })");
     });
   });
 

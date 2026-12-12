@@ -119,9 +119,8 @@ export async function publishCreatorDocument(
  * outcome is ambiguous — not a success, not a failure. This lookup resolves
  * it against the authoritative creator_publications row.
  *
- * Returns the publication if the server committed it, or a 404 if no
- * publication exists for this key (the command may not have reached the
- * server — safe to retry).
+ * Returns the publication if the server committed it, or null if no receipt
+ * is visible yet. A prior request may still be in flight.
  */
 export async function lookupPublicationByKey(
   documentId: string,
@@ -132,9 +131,7 @@ export async function lookupPublicationByKey(
       `/creator/documents/${documentId}/publications/${encodeURIComponent(idempotencyKey)}`,
     );
   } catch (error) {
-    // 404 is the authoritative typed status: no row exists for this key, so
-    // the command did not reach the server. String matching could turn an
-    // unrelated 500 into a false "not published" result.
+    // A 404 means no receipt is visible yet; the command may still be in flight.
     if (error instanceof ApiRequestError && error.status === 404) {
       return null;
     }
@@ -295,6 +292,8 @@ export class PublishAsyncUnknownError extends PublishAsyncTimeoutError {
 }
 
 export interface PublishAsyncOptions {
+  /** Original schedule dueAt, retained so an exact request can be replayed. */
+  immediateDueAt?: string;
   /** Poll interval in ms (default 1500). */
   pollIntervalMs?: number;
   /** Total wait budget in ms before giving up with a timeout error
@@ -329,17 +328,17 @@ export async function publishCreatorDocumentAsync(
   idempotencyKey: string,
   options: PublishAsyncOptions = {},
 ): Promise<PublicationResult> {
-  const { pollIntervalMs = 1500, timeoutMs = 150_000, onState, signal } = options;
+  const { pollIntervalMs = 1500, timeoutMs = 150_000, onState, signal, immediateDueAt } = options;
 
   const schedule = await schedulePublication(documentId, {
-    dueAt: new Date().toISOString(),
+    dueAt: immediateDueAt ?? new Date().toISOString(),
     publishCommand: command,
     idempotencyKey,
     immediate: true,
   });
 
-  if (!schedule.ok || !schedule.scheduleId) {
-    throw new Error(schedule.error ?? 'Failed to enqueue publication');
+  if (!schedule.ok || schedule.documentId !== documentId || !schedule.scheduleId) {
+    throw new PublishAsyncUnknownError(schedule.scheduleId ?? '');
   }
 
   const deadline = Date.now() + timeoutMs;
@@ -376,8 +375,10 @@ export async function publishCreatorDocumentAsync(
             documentId,
             `sched_${schedule.scheduleId}_${info.version}`,
           );
-          if (pub?.publicationId) publicationId = pub.publicationId;
-          if (pub?.targetId) targetId = pub.targetId;
+          if (pub?.ok && pub.documentId === documentId) {
+            if (pub.publicationId) publicationId = pub.publicationId;
+            if (pub.targetId) targetId = pub.targetId;
+          }
           // Fail closed: a published schedule with no authoritative id is
           // an UNKNOWN outcome, not a success with an empty id. The caller
           // maps this to the "Check result" state (GAP-PUB-02).
@@ -434,9 +435,8 @@ export interface ScheduleLookupResult {
  * been created. This lookup resolves it against the authoritative
  * creator_schedules row by idempotency key.
  *
- * Returns the schedule if the server committed it, or null if no
- * schedule exists for this key (the command may not have reached the
- * server — safe to retry).
+ * Returns the schedule if the server committed it, or null if no receipt
+ * is visible yet. A prior request may still be in flight.
  */
 export async function lookupScheduleByKey(
   documentId: string,
@@ -447,8 +447,7 @@ export async function lookupScheduleByKey(
       `/creator/documents/${documentId}/schedule/${encodeURIComponent(idempotencyKey)}`,
     );
   } catch (error) {
-    // Typed 404: the schedule command never landed. Other failures stay
-    // thrown so reconciliation can retry them instead of recording NOT_FOUND.
+    // A 404 means no row is visible yet; other failures remain errors.
     if (error instanceof ApiRequestError && error.status === 404) {
       return null;
     }

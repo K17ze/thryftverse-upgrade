@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JournalEntry } from '../projectStore/projectTypes';
 import { useProjectStore, type UseProjectStore } from './useProjectStore';
 import { CrashJournal } from '../projectStore/CrashJournal';
+import { setAccountScope } from '../../../lib/accountScope';
 
 const state = vi.hoisted(() => ({ files: new Map<string, string>(), dirs: new Set<string>(), loadProject: vi.fn() }));
 vi.mock('expo-file-system', () => {
@@ -75,6 +76,27 @@ describe('useProjectStore recovery prompt', () => {
     expect(current.hasPendingRecovery).toBe(true);
   }
 
+  it('uses the selected draft storage journal rather than the legacy journal', async () => {
+    await journal.begin(entry('legacy'));
+    const scopedJournal = new CrashJournal('file:///account-projects/');
+    await scopedJournal.begin(entry('scoped'));
+    const scopedStore = { init: vi.fn().mockResolvedValue(undefined), getBaseDir: () => 'file:///account-projects/', loadProject: state.loadProject };
+    const flushPendingRecoveryWrites = vi.fn().mockResolvedValue(undefined);
+    const draftStorage = { projectStore: scopedStore, crashJournal: scopedJournal, flushPendingRecoveryWrites } as never;
+    function Harness() {
+      current = useProjectStore({ initialType: 'look', setDocument, setIsDirty,
+        draftStorage });
+      return null;
+    }
+    await act(async () => { renderer = TestRenderer.create(<Harness />); });
+    expect(current.hasPendingRecovery).toBe(true);
+    expect(flushPendingRecoveryWrites).toHaveBeenCalledOnce();
+    await act(async () => { await current.dismissRecovery(); });
+    expect(await scopedJournal.read()).toBeNull();
+    expect((await journal.read())?.projectId).toBe('legacy');
+    act(() => renderer.unmount());
+  });
+
   it('does not apply a replacement journal entry when an old prompt is accepted', async () => {
     await journal.begin(entry('old'));
     await mount();
@@ -120,6 +142,53 @@ describe('useProjectStore recovery prompt', () => {
     expect(setIsDirty).not.toHaveBeenCalled();
     expect(await journal.read()).toEqual(replacement);
     act(() => renderer.unmount());
+  });
+
+  it('does not restore or discard a recovery after the account changes during loading', async () => {
+    setAccountScope('owner-a');
+    await journal.begin(entry('old'));
+    let resolveLoad!: (value: { composition: { id: string } }) => void;
+    state.loadProject.mockReturnValue(new Promise(resolve => { resolveLoad = resolve; }));
+    await mount();
+    await act(async () => {
+      const recovery = current.recoverCrashedProject();
+      for (let i = 0; i < 10 && !state.loadProject.mock.calls.length; i++) await Promise.resolve();
+      expect(state.loadProject).toHaveBeenCalledWith('old');
+      setAccountScope('owner-b');
+      resolveLoad({ composition: { id: 'old-document' } });
+      await recovery;
+      await current.dismissRecovery();
+    });
+    expect(setDocument).not.toHaveBeenCalled();
+    expect(setIsDirty).not.toHaveBeenCalled();
+    expect(current.hasPendingRecovery).toBe(false);
+    expect(await journal.read()).toMatchObject({ projectId: 'old', recoveryAttempts: 1 });
+    act(() => renderer.unmount());
+    setAccountScope(null);
+  });
+
+  it('does not show an offer whose journal read finishes after an account change', async () => {
+    setAccountScope('owner-a');
+    const oldEntry = entry('old');
+    await journal.begin(oldEntry);
+    let resolveRead!: (value: JournalEntry | null) => void;
+    const spy = vi.spyOn(CrashJournal.prototype, 'readRecoverable')
+      .mockImplementationOnce(() => new Promise(resolve => { resolveRead = resolve; }));
+    function Harness() {
+      current = useProjectStore({ initialType: 'look', setDocument, setIsDirty });
+      return null;
+    }
+    await act(async () => { renderer = TestRenderer.create(<Harness />); });
+    expect(resolveRead).toBeTypeOf('function');
+    await act(async () => {
+      setAccountScope('owner-b');
+      resolveRead(oldEntry);
+    });
+    expect(current.hasPendingRecovery).toBe(false);
+    expect(await journal.read()).toEqual(oldEntry);
+    act(() => renderer.unmount());
+    spy.mockRestore();
+    setAccountScope(null);
   });
 
   it('offers a replacement after dismissing a stale prompt, then dismisses the replacement', async () => {

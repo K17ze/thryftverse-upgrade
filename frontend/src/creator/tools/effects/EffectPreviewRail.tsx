@@ -42,8 +42,11 @@ export interface EffectPreviewRailProps {
   intensity?: number | null;
   /** Called when the intensity slider changes (live, during drag). */
   onIntensityChange?: (value: number) => void;
-  /** Called when the intensity slider is released (commit to history). */
-  onIntensityCommit?: (value: number) => void;
+  /** Called when the intensity slider is released (commit to history).
+   *  REQUIRED — a slider whose commit is missing would render, accept
+   *  drags, and silently drop every edit: the host must wire the commit
+   *  or not show the slider (the render guard below enforces that). */
+  onIntensityCommit: (value: number) => void;
 }
 
 /**
@@ -137,7 +140,7 @@ export function EffectPreviewRail({
             max={1}
             step={0.01}
             onValueChange={onIntensityChange}
-            onCommit={onIntensityCommit ?? (() => {})}
+            onCommit={onIntensityCommit}
             accessibilityLabel={t('effects.intensity')}
             accessibilityHint={t('effects.intensityHint')}
             hapticAtNeutral

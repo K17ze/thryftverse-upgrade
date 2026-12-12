@@ -11,8 +11,9 @@
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
 import type { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { ToolDefinition } from '../../core/toolRegistry';
-import type { GlobalOverflowGroup } from './LookOverflowMenu';
+import type { GlobalOverflowGroup, GlobalOverflowItem } from './LookOverflowMenu';
 import type { LookComposerStateResult } from './useLookComposerState';
+import type { VideoSaveStatus } from './useLookVideoSave';
 
 /** The translator this builder accepts — injected by the controller so the
  *  module stays pure. Same shape `useAppTranslation('creator')` returns. */
@@ -37,7 +38,7 @@ export function buildLookGlobalOverflow({
   canExportDraft: boolean;
   handleExportDraftImage: () => Promise<void>;
   canSaveVideo: boolean;
-  videoSaveStatus: 'idle' | 'saving';
+  videoSaveStatus: VideoSaveStatus;
   videoSaveProgress: number;
   handleSaveVideo: () => Promise<void>;
   handleStopVideoSave: () => void;
@@ -63,6 +64,45 @@ export function buildLookGlobalOverflow({
     setShowOverflow,
   } = cs;
 
+  let videoSaveItem: GlobalOverflowItem | undefined;
+  switch (videoSaveStatus) {
+    case 'idle':
+      if (canSaveVideo) {
+        videoSaveItem = {
+          id: 'look-save-video',
+          icon: 'download-outline',
+          label: t('look.overflow.saveVideo', { defaultValue: 'Save video' }),
+          keepSheetOpen: true,
+          onPress: () => { void handleSaveVideo(); },
+        };
+      }
+      break;
+    case 'saving':
+      videoSaveItem = {
+        id: 'look-stop-video-save',
+        icon: 'stop-circle-outline',
+        label: videoSaveProgress > 0
+          ? t('look.overflow.stopSaveVideoProgress', { percent: Math.round(videoSaveProgress * 100), defaultValue: 'Stop saving video {{percent}}%' })
+          : t('look.overflow.stopSaveVideo', { defaultValue: 'Stop saving video' }),
+        keepSheetOpen: true,
+        onPress: handleStopVideoSave,
+      };
+      break;
+    case 'stopping':
+    case 'savingToPhotos':
+      videoSaveItem = {
+        id: 'look-video-save-progress',
+        icon: videoSaveStatus === 'stopping' ? 'stop-circle-outline' : 'images-outline',
+        label: videoSaveStatus === 'stopping'
+          ? t('look.overflow.stoppingVideoSave', { defaultValue: 'Stopping video save…' })
+          : t('look.overflow.savingVideoToPhotos', { defaultValue: 'Adding video to Photos…' }),
+        disabled: true,
+        keepSheetOpen: true,
+        onPress: handleStopVideoSave,
+      };
+      break;
+  }
+
   // ── Global overflow groups ───────────────────────────────────────────
   const authoredGlobalGroups: GlobalOverflowGroup[] = [
     {
@@ -79,36 +119,7 @@ export function buildLookGlobalOverflow({
         ...(canExportDraft
           ? [{ id: 'look-export', icon: 'download-outline' as const, label: t('look.overflow.exportImage', { defaultValue: 'Export image' }), onPress: () => { setShowOverflow(false); void handleExportDraftImage(); } }]
           : []),
-        // Saving the edited clip. The item is only offered when the on-device
-        // pipeline already accepted this frame, and while the save runs the
-        // item becomes the Stop — one row, one truthful action, with the real
-        // progress in its name. A second "in progress" row nobody can press
-        // would be decoration.
-        //
-        // Both forms keep the sheet open. A save outlives the sheet if the
-        // sheet closes, and then nothing on the screen reports it or offers to
-        // stop it; keeping the sheet open is what makes the progress visible
-        // and the stop reachable. Dismissing it does not cancel the save —
-        // the save is cancelled by leaving the composer.
-        ...(canSaveVideo
-          ? videoSaveStatus === 'saving'
-            ? [{
-                id: 'look-stop-video-save',
-                icon: 'stop-circle-outline' as const,
-                label: videoSaveProgress > 0
-                  ? t('look.overflow.stopSaveVideoProgress', { percent: Math.round(videoSaveProgress * 100), defaultValue: 'Stop saving video {{percent}}%' })
-                  : t('look.overflow.stopSaveVideo', { defaultValue: 'Stop saving video' }),
-                keepSheetOpen: true,
-                onPress: () => { handleStopVideoSave(); },
-              }]
-            : [{
-                id: 'look-save-video',
-                icon: 'download-outline' as const,
-                label: t('look.overflow.saveVideo', { defaultValue: 'Save video' }),
-                keepSheetOpen: true,
-                onPress: () => { void handleSaveVideo(); },
-              }]
-          : []),
+        ...(videoSaveItem ? [videoSaveItem] : []),
         { id: 'look-drafts', icon: 'document-outline', label: t('look.overflow.drafts', { defaultValue: 'Drafts' }), onPress: () => { navigation.navigate('CreatorDraftList'); setShowOverflow(false); } },
         { id: 'look-settings', icon: 'settings-outline', label: t('look.overflow.settings', { defaultValue: 'Settings' }), onPress: () => { setShowSettings(true); setShowOverflow(false); } },
       ],

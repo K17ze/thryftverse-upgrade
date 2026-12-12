@@ -104,6 +104,16 @@ describe('the Save video affordance', () => {
     expect(item.label).not.toContain('%');
   });
 
+  it.each([
+    ['stopping', 'Stopping video save…'],
+    ['savingToPhotos', 'Adding video to Photos…'],
+  ] as const)('shows a status row when the save is %s, even if the current frame is no longer saveable', (status, label) => {
+    const { result } = build({ canSaveVideo: false, videoSaveStatus: status });
+    const items = projectItems(result.globalOverflowGroups);
+    expect(items.find((item) => item.id === 'look-video-save-progress')).toMatchObject({ label, disabled: true });
+    expect(items.some((item) => item.id === 'look-stop-video-save')).toBe(false);
+  });
+
   it('leaves the sheet open while a save is running, so the row can be pressed', () => {
     const { result, cs } = build({ canSaveVideo: true, videoSaveStatus: 'saving', videoSaveProgress: 0.2 });
     const item = projectItems(result.globalOverflowGroups).find((i) => i.id === 'look-stop-video-save')!;

@@ -8,18 +8,28 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CommerceDetailSection } from '../commerce/detail/CommerceDetailSection';
 import { CommerceDetailDisclosureRow } from '../commerce/detail/CommerceDetailDisclosureRow';
 import { CommerceDetailFactRow } from '../commerce/detail/CommerceDetailFactRow';
-import { CommerceDetailUnavailableInline } from '../commerce/detail/CommerceDetailUnavailableInline';
 import { CategoryEvidence } from '../commerce/CategoryEvidence';
 import { CommerceSpecRow } from '../commerce/detail/CommerceSpecTable';
 import { resolveEvidenceGroups } from '../../platform/commerce/categoryEvidence';
+import {
+  resolveAuctionBidHistoryDisclosure,
+  resolveAuctionBidRecordCopy,
+  resolveAuctionTermsSurfaceCopy,
+  resolveAuctionItemBlockCopy,
+} from '../../utils/auctionCopyResolution';
+import {
+  STANDING_BID_STATES,
+  resolveStandingBid,
+} from '../../../../packages/domain/auctionBidLedger';
 import { formatBidActivityRow } from '../../utils/auctionDetailLogic';
 import type { AuctionBidActivity, AuctionDetail } from '../../services/marketApi';
 
 interface Props {
-  auction: Pick<AuctionDetail, 'id' | 'description' | 'category' | 'brand' | 'conditionLabel' | 'bidCount' | 'buyerProtection'>;
+  auction: Pick<
+    AuctionDetail,
+    'id' | 'description' | 'category' | 'brand' | 'conditionLabel' | 'bidCount' | 'currentBidGbp' | 'buyerProtection'
+  >;
   bidActivity: AuctionBidActivity[];
-  bidActivityError: boolean;
-  isLive: boolean;
   serverNow: string | null;
   onViewAllBids: () => void;
   onShowRules: () => void;
@@ -28,18 +38,36 @@ interface Props {
 /**
  * Zone E — item details, bid activity and auction rules.
  *
- * - Item details (spec 02_AUCTION §5): description, category evidence,
- *   condition and authenticity inside one deliberate section — not
- *   independent unlabelled blocks.
  * - Bid activity (spec 02_AUCTION §3): one compact pattern — section
- *   label, latest bid row, bid count, one "View all bids" action. No
+ *   label, the standing bid, one "View bid history" action. No
  *   disclosure row AND three-row preview together.
  * - Auction rules (spec 04 §6): disclosure row, not a large card.
+ *
+ * The row states the leader the lot actually has, which is not the same as the newest row this screen
+ * is holding. The detail carries `bidActivity` as a 20-row window in recency order; the engine's leader
+ * is the highest un-withdrawn bid, and the lot's own `current_bid_gbp` is the price that row carries.
+ * `resolveStandingBid` answers with the engine's rule and says so plainly when the window cannot back
+ * it — a stale read, a truncated one, or a lot whose bids were all withdrawn. In that case this section
+ * states no leader and still opens the history, because the history is the surface that can read the
+ * whole book. Naming the newest row it happened to be holding would be a guess dressed as a fact.
+ *
+ * The bid-activity words come from the catalogue and the shared activity frames: this section and the
+ * transaction line above it describe the same subject, so they take the same entry. The item block's
+ * heading and the condition label come from the `listing` catalogue for the same reason — an auction lot
+ * is a listing, and the listing detail already keeps those words, maintained in every locale. Minting an
+ * auction copy of "Condition" would be a second place to be wrong about the same item, and a sentence
+ * that could not be translated with the rest of the surface. The protection line and the terms row are
+ * the lot's own facts and resolve from the auction catalogue.
+ *
+ * Two headings here were deleted rather than renamed. A section called "Payments & protection" whose only
+ * content was one sentence, and a section called "Auction rules" containing a row called "How bidding
+ * works" that opened a sheet titled "This auction": both named the thing twice, and the second never
+ * used the words the reader actually arrives at. Both rows draw their own edge and their own box, so
+ * neither needed a wrapper to stand.
  */
 export function AuctionDetailInfoSections({
   auction,
   bidActivity,
-  bidActivityError,
   serverNow,
   onViewAllBids,
   onShowRules,
@@ -47,11 +75,22 @@ export function AuctionDetailInfoSections({
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const { width, fontScale } = useWindowDimensions();
-  const leadingBid = bidActivity.find((bid) => bid.retractedAt == null);
+  const recordCopy = resolveAuctionBidRecordCopy();
+  const bidHistoryDisclosure = resolveAuctionBidHistoryDisclosure();
+  const itemCopy = resolveAuctionItemBlockCopy();
+  const termsCopy = resolveAuctionTermsSurfaceCopy();
+  // Standing bids and history rows are different axes: the count is the book the engine says is open,
+  // the window is whatever twenty rows this read happened to carry.
+  const standing = resolveStandingBid({
+    rows: bidActivity,
+    liveCount: auction.bidCount,
+    standingPriceGbp: auction.currentBidGbp,
+  });
+  const standingRow = standing.state === STANDING_BID_STATES.named ? standing.row : null;
 
   return (
     <>
-      <CommerceDetailSection label="Item details" divider variant="editorial">
+      <CommerceDetailSection label={itemCopy.sectionLabel} divider variant="editorial">
         {auction.description && (
           <AuctionDescription key={`${auction.id}:${auction.description}`} description={auction.description} />
         )}
@@ -75,7 +114,7 @@ export function AuctionDetailInfoSections({
               {auction.conditionLabel ? (
                 <CommerceSpecRow
                   key="condition"
-                  label="Condition"
+                  label={itemCopy.conditionLabel}
                   value={auction.conditionLabel}
                   separated={evidenceGroups.length > 0}
                 />
@@ -85,24 +124,19 @@ export function AuctionDetailInfoSections({
         })()}
       </CommerceDetailSection>
 
-      {(auction.bidCount > 0 || bidActivity.length > 0 || bidActivityError) && (
-        <CommerceDetailSection label="Bid activity" divider variant="editorial">
-        {bidActivityError ? (
-          <CommerceDetailUnavailableInline
-            title="Bid activity unavailable"
-            body="Pull to refresh and try again."
-          />
-        ) : auction.bidCount > 0 && leadingBid ? (
+      {(auction.bidCount > 0 || bidActivity.length > 0) && (
+        <CommerceDetailSection label={recordCopy.sectionLabel} divider variant="editorial">
+        {standingRow ? (
           (() => {
-            // "Leading bid" means the standing leader — a withdrawn
-            // row can never own it, even while it still heads the list.
-            const topBid = formatBidActivityRow(leadingBid, 0, formatFromFiat, serverNow);
+            // The lot's own price points at this row: un-withdrawn, highest, and carrying the price the
+            // auction states. Anything weaker than that is not a leader and is not stated as one.
+            const topBid = formatBidActivityRow(standingRow, 0, formatFromFiat, serverNow);
             const stacked = fontScale > 1.2 || width < 390 || topBid.amountText.length > 14;
             return (
               <View style={[styles.bidActivityRow, stacked && styles.bidActivityStacked]}>
                 <View style={styles.bidActivityLeft}>
                   <Text style={[styles.bidActivityLabel, { color: colors.textSecondary }]}>
-                    Leading bid
+                    {recordCopy.leadingBidLabel}
                   </Text>
                   <Text style={[styles.bidActivityBidder, { color: colors.textPrimary }]}>
                     {topBid.bidderLabel}
@@ -118,38 +152,34 @@ export function AuctionDetailInfoSections({
         ) : null}
         {(auction.bidCount > 0 || bidActivity.length > 0) && (
           <CommerceDetailDisclosureRow
-            label="View bid history"
-            count={auction.bidCount > 0 ? auction.bidCount : undefined}
+            label={bidHistoryDisclosure.label}
             onPress={onViewAllBids}
-            accessibilityLabel={auction.bidCount > 0
-              ? `View all ${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`
-              : 'View bid history'}
+            accessibilityLabel={bidHistoryDisclosure.accessibilityLabel}
           />
         )}
         </CommerceDetailSection>
       )}
 
-      {/* eBay "shop with confidence" grammar — the escrow fact is a
-          flat icon-led row, gated on the real contract flag. The dock
-          strip states "Buyer protection"; this row states the
-          mechanism, so nothing is duplicated. */}
-      {auction.buyerProtection === true && (
-        <CommerceDetailSection label="Payments & protection" divider>
-          <CommerceDetailFactRow
-            name="protection"
-            text="Payment held in escrow until the order completes"
-          />
-        </CommerceDetailSection>
-      )}
-
-      <CommerceDetailSection label="Auction rules" divider>
-        <CommerceDetailDisclosureRow
-          label="How bidding works"
-          onPress={onShowRules}
-          leadingIcon="information-circle-outline"
-          accessibilityLabel="View bidding rules"
+      {/* eBay "shop with confidence" grammar — the escrow fact is a flat icon-led row, gated on the
+          real contract flag. It needs no section of its own: the row draws its own top edge and states
+          its own box, so a heading above it would only name the one sentence below it. The dock strip
+          states "Buyer protection"; this line states what that means for the money. */}
+      {auction.buyerProtection === true ? (
+        <CommerceDetailFactRow
+          name="protection"
+          text={termsCopy.protectionLine}
         />
-      </CommerceDetailSection>
+      ) : null}
+
+      {/* One row, labelled with the heading of the sheet it opens. This used to be a section called
+         "Auction rules" containing a row called "How bidding works" that opened a sheet titled "This
+         auction" — three names for one subject, and none of them the words the reader lands on. */}
+      <CommerceDetailDisclosureRow
+        label={termsCopy.rulesLabel}
+        onPress={onShowRules}
+        leadingIcon="information-circle-outline"
+        accessibilityLabel={termsCopy.rulesLabel}
+      />
     </>
   );
 }
@@ -188,20 +218,6 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.priceList.letterSpacing,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
-    flexShrink: 1,
-  },
-  // ── Payments & protection fact row — same icon-led grammar as the
-  //    shipping/returns at-a-glance rows on the listing detail. ──
-  protectionFactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.xs,
-  },
-  protectionFactText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: FontFamily.regular,
     flexShrink: 1,
   },
 });

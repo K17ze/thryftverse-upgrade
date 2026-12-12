@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
-import { ChromeGeometry, AspectRatio, Control, Elevation, HitSlop, Radius, Space, Stroke, Typography } from '../theme/designTokens';
+import { ChromeGeometry, AspectRatio, Control, Elevation, FeedLayout, HitSlop, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -71,8 +71,13 @@ function formatRelativeDate(iso: string, t: (key: string, opts?: Record<string, 
 export default function PosterArchiveScreen({ navigation }: Props) {
   const { colors, isDark } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
-  // 16px screen padding + 8px gap between cards
-  const CARD_W = (SCREEN_W - Space.lg) / 2;
+  /* Columns and card width both come from the published grid owner. They were two
+     hard-coded 2s with a private gutter formula (`(SCREEN_W - Space.lg) / 2`) that
+     did not match FeedLayout.tileWidth, so this grid's tiles measured differently
+     from every other grid in the app at the same width — and a wide window still
+     got two cards. The ladder decides density; tileWidth states the gutters once. */
+  const archiveColumns = useMemo(() => FeedLayout.columnsFor(SCREEN_W), [SCREEN_W]);
+  const CARD_W = useMemo(() => FeedLayout.tileWidth(SCREEN_W, archiveColumns), [SCREEN_W, archiveColumns]);
   const CARD_H = CARD_W * (16 / 9);
   const styles = useMemo(() => createStyles(colors, CARD_W), [colors, CARD_W]);
   const { show } = useToast();
@@ -649,7 +654,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         data={listData}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        numColumns={2}
+        numColumns={archiveColumns}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <AppRefreshControl

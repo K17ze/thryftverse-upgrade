@@ -1,7 +1,8 @@
 /**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 
@@ -29,7 +30,6 @@ export const pt: DeepPartial<Messages> = {
       "buy": "Comprar",
       "bid": "Dar lance",
       "sell": "Vender",
-      "ok": "OK",
       "confirm": "Confirmar",
       "verify": "Verificar"
     },
@@ -74,11 +74,23 @@ export const pt: DeepPartial<Messages> = {
     "on": "Ativado",
     "off": "Desativado",
     "none": "Nenhum",
+    "mediaUpload": {
+      "processing": "Processando",
+      "uploadComplete": "Envio concluído",
+      "photo": "foto",
+      "video": "vídeo"
+    },
+    "listingMedia": {
+      "coverTag": "Capa"
+    },
     "accessibility": {
       "closePicker": "Fechar seletor",
       "closePickerHint": "Fechar a folha do seletor",
       "goBack": "Voltar",
       "backHint": "Retorna à tela anterior"
+    },
+    "filters": {
+      "removeSellerRating": "Remover o filtro de avaliação do vendedor"
     }
   },
   "chrome": {
@@ -207,5 +219,75 @@ export const pt: DeepPartial<Messages> = {
   },
   "offline": {
     "banner": "Você está offline. Mostrando conteúdo em cache."
+  },
+  "listing": {
+    "status": {
+      "reserved": {
+        "label": "Reservada"
+      },
+      "scheduled": {
+        "label": "Agendado",
+        "explanation": "Este anúncio será publicado no horário que você definiu. Até lá, não fica visível para os compradores.",
+        "actionLabel": "Cancelar agendamento",
+        "outcome": "Removido do agendamento. Ele continua como rascunho até você publicá-lo."
+      },
+      "risk_pending": {
+        "label": "Em análise",
+        "explanation": "Este anúncio está retido enquanto é analisado. Seu status não pode ser alterado agora."
+      },
+      "active": {
+        "label": "Ativo"
+      },
+      "draft": {
+        "label": "Rascunho"
+      },
+      "paused": {
+        "label": "Pausado"
+      },
+      "sold": {
+        "label": "Vendido"
+      },
+      "deleted": {
+        "label": "Excluído"
+      },
+      "unknown": {
+        "label": "Desconhecido"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Republicar",
+        "success": "Anúncio republicado",
+        "notEligible": "Este anúncio não pode ser republicado",
+        "failed": "Não foi possível republicar este anúncio"
+      }
+    },
+    "detail": {
+      "browseSimilar": "Ver similares",
+      "messageSeller": "Mensagem",
+      "buyNow": "Comprar agora",
+      "makeOffer": "Fazer oferta"
+    }
+  },
+  "inventory": {
+    "summary": {
+      "items": "Itens",
+      "active": "Ativo",
+      "paused": "Pausado",
+      "sold": "Vendido"
+    },
+    "tabs": {
+      "all": "Tudo",
+      "active": "Ativo",
+      "paused": "Pausado",
+      "sold": "Vendido",
+      "draft": "Rascunho"
+    }
+  },
+  "search": {
+    "sort": {
+      "newest": "Mais recentes",
+      "mostLiked": "Mais curtidos"
+    }
   }
 };

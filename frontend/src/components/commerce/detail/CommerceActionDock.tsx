@@ -6,6 +6,7 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { t } from '../../../i18n';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { offerShippingNote } from '../../../utils/checkoutFlow';
+import { listingHoldExplanationKey, listingHoldLabelKey } from '../../../../../packages/domain/listingHold';
 import { CommerceDetailStateDock } from './CommerceDetailStateDock';
 import { formatShortDate } from '../../../utils/dateFormat';
 import type { Listing } from '../../../services/listingsApi';
@@ -14,6 +15,7 @@ import type {
   ListingCommerceContext,
   SellerTrustSummary,
 } from '../../../platform/product/listingDetailContract';
+import { hasKnownSellerTransactionState } from '../../../platform/product/listingDetailContract';
 
 /**
  * Tier-aware sticky action dock.
@@ -51,6 +53,18 @@ export interface CommerceActionDockProps {
   offerPending?: boolean;
   onEnquire: () => void;
   onRequestViewing: () => void;
+  onRetrySellerEligibility: () => void;
+  sellerEligibilityRetrying?: boolean;
+  /**
+   * Interest ("ask to buy") state for a SOLD listing — the demand capture
+   * the sold PDP offers buyers. Absent/null renders no action (the state
+   * query may still be in flight); `sent` flips the action to its honest
+   * terminal label. The backend write is idempotent, so a replay never
+   * double-counts.
+   */
+  interest?: { sent: boolean; count: number } | null;
+  onShowInterest?: () => void;
+  interestPending?: boolean;
 }
 
 export function CommerceActionDock({
@@ -69,6 +83,11 @@ export function CommerceActionDock({
   offerPending = false,
   onEnquire,
   onRequestViewing,
+  onRetrySellerEligibility,
+  sellerEligibilityRetrying = false,
+  interest = null,
+  onShowInterest,
+  interestPending = false,
 }: CommerceActionDockProps) {
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('listing');
@@ -105,6 +124,20 @@ export function CommerceActionDock({
   }
 
   if (capabilities.isSold) {
+    // Demand capture: a sold listing's buyer can register interest (the
+    // backend write is sold-gated and idempotent). The action sits as the
+    // secondary — the sold badge already states the terminal fact, and
+    // "more like this" stays the primary next step.
+    const interestAction = onShowInterest
+      ? {
+          label: interest?.sent
+            ? tt('detail.interest.sent')
+            : tt('detail.interest.show'),
+          onPress: onShowInterest,
+          disabled: interestPending,
+          loading: interestPending,
+        }
+      : undefined;
     return (
       <CommerceDetailStateDock
         stateBadge={
@@ -114,7 +147,7 @@ export function CommerceActionDock({
         }
         // No subtitle: the badge already states the terminal fact — a second
         // line repeating "sold" is the same word twice, not more information.
-        secondaryAction={checkOfferAction}
+        secondaryAction={interestAction ?? checkOfferAction}
         primaryAction={{
           label: tt('detail.similar.moreLikeThis'),
           onPress: onBrowseSimilar,
@@ -124,9 +157,28 @@ export function CommerceActionDock({
   }
 
   if (!capabilities.isAvailable) {
+    // A queued listing, a moderated listing and a listing someone else's checkout is holding are all
+    // named by the listing vocabulary itself — the same words the inventory row and the Closet tile
+    // show, in the same languages those surfaces show them in. "Scheduled" says when it will be
+    // buyable and "Reserved" says a checkout has it; the old 'status_unknown' answer said nothing.
+    const heldOrQueuedKey = capabilities.unavailableReason === 'scheduled'
+      ? 'status.scheduled'
+      : capabilities.unavailableReason === 'under_review'
+        ? 'status.risk_pending'
+        : null;
+    // A hold is named by its provenance or not at all. Only a checkout hold has a word of its own
+    // ("Reserved"), so an auction lot or a co-owned asset says "Paused" and stops there: the
+    // alternative would be `unavailablePausedBody`, which claims the seller did it, and for those
+    // rows the seller did not.
+    const holdCopy = capabilities.unavailableReason === 'on_hold'
+      ? {
+          label: tt(listingHoldLabelKey(capabilities.holdSource) ?? 'status.paused.label'),
+          subtitle: tt(listingHoldExplanationKey(capabilities.holdSource)
+            ?? 'detail.dock.unavailableGenericBody'),
+        }
+      : null;
     const reasonKey = (() => {
       switch (capabilities.unavailableReason) {
-        case 'reserved': return 'unavailableReserved';
         case 'paused': return 'unavailablePaused';
         case 'draft': return 'unavailableDraft';
         case 'missing_price': return 'unavailableMissingPrice';
@@ -135,10 +187,17 @@ export function CommerceActionDock({
         default: return 'unavailableGeneric';
       }
     })();
-    const unavailableCopy = {
-      label: tt(`detail.dock.${reasonKey}`),
-      subtitle: tt(`detail.dock.${reasonKey}Body`),
-    };
+    const unavailableCopy = holdCopy
+      ? holdCopy
+      : heldOrQueuedKey
+        ? {
+            label: tt(`${heldOrQueuedKey}.label`),
+            subtitle: tt(`${heldOrQueuedKey}.explanation`),
+          }
+        : {
+            label: tt(`detail.dock.${reasonKey}`),
+            subtitle: tt(`detail.dock.${reasonKey}Body`),
+          };
     return (
       <CommerceDetailStateDock
         stateBadge={
@@ -230,6 +289,28 @@ export function CommerceActionDock({
         primaryAction={{
           label: t('product.browseSimilar'),
           onPress: onBrowseSimilar,
+        }}
+      />
+    );
+  }
+
+  // Legacy payloads may omit one or both seller gates. Unknown eligibility
+  // stays closed and offers a real query retry rather than a dead CTA.
+  if (!hasKnownSellerTransactionState(seller)) {
+    return (
+      <CommerceDetailStateDock
+        stateBadge={
+          <Text style={[styles.dockStateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+            {tt('detail.dock.unavailableUnknown')}
+          </Text>
+        }
+        subtitle={tt('detail.dock.unavailableUnknownBody')}
+        secondaryAction={checkOfferAction}
+        primaryAction={{
+          label: tt('common:buttons.retry'),
+          onPress: onRetrySellerEligibility,
+          disabled: sellerEligibilityRetrying,
+          loading: sellerEligibilityRetrying,
         }}
       />
     );

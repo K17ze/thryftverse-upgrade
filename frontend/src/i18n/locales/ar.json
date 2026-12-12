@@ -843,6 +843,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "محجوزة" },
+      "active": { "label": "نشط" },
+      "draft": { "label": "مسودة" },
+      "paused": { "label": "متوقف مؤقتًا" },
+      "sold": { "label": "تم البيع" },
+      "deleted": { "label": "محذوف" },
+      "scheduled": {
+        "label": "مجدول",
+        "explanation": "سيُنشر هذا الإعلان في الوقت الذي حدّدته. لا يمكن للمشترين رؤيته قبل ذلك.",
+        "actionLabel": "إلغاء الجدولة",
+        "outcome": "أُزيل من الجدولة. يبقى مسودة حتى تنشره."
+      },
+      "risk_pending": {
+        "label": "قيد المراجعة",
+        "explanation": "هذا الإعلان معلّق ريثما تتم مراجعته. لا يمكن تغيير حالته الآن."
+      },
+      "unknown": { "label": "غير معروف" }
+    },
+    "manage": {
+      "title": "إدارة الإعلان",
+      "titleAuction": "إدارة المزاد",
+      "titleCoOwn": "إدارة إعلان Co-Own",
+      "listingNotFound": "لم يتم العثور على الإعلان",
+      "listingRemoved": "قد يكون هذا الإعلان أُزيل.",
+      "couldNotLoad": "تعذّر تحميل الإعلان",
+      "permissionDenied": "الصلاحية مرفوضة",
+      "noPermission": "لا تملك صلاحية إدارة هذا الإعلان.",
+      "stateChanged": "تغيّر هذا الإعلان من مكان آخر. يُعرض أحدث وضع له.",
+      "editListing": "تعديل الإعلان",
+      "preview": "معاينة",
+      "more": "المزيد",
+      "moreActions": "إجراءات أخرى",
+      "listingDetails": "تفاصيل الإعلان",
+      "priceAndOffers": "السعر والعروض",
+      "delivery": "التوصيل",
+      "shippingOptions": "خيارات الشحن",
+      "format": "طريقة البيع",
+      "poster": "ملصق",
+      "wishlists": "قوائم الرغبات",
+      "saves": "محفوظات",
+      "buyerActivity": "نشاط المشترين",
+      "questions": "الأسئلة",
+      "activeOffers": "العروض الجارية",
+      "noOffersYet": "لا توجد عروض بعد",
+      "viewAnalytics": "عرض التحليلات",
+      "analyticsSubtitle": "أداء جميع إعلاناتك",
+      "viewQuestions": "عرض الأسئلة",
+      "viewOffers": "عرض العروض",
+      "timeOnMarket": "مدة العرض",
+      "offerToLikers": "قدّم العرض للمهتمين",
+      "offerToLikersNone": "لم يستطع أي مهتم تلقّي هذا العرض",
+      "offerToLikersFailed": "تعذّر إرسال العرض — أعد المحاولة",
+      "pauseListing": "إيقاف الإعلان مؤقتًا",
+      "pauseSubtitle": "إخفاء مؤقت عن المشترين",
+      "markAsSold": "تعليم كمبيع",
+      "markSoldSubtitle": "لم يعد متاحًا للشراء",
+      "reactivateListing": "إعادة تفعيل الإعلان",
+      "reactivateSubtitle": "إظهاره للمشترين مجددًا",
+      "soldRecord": "سجل البيع",
+      "soldRecordSubtitle": "تُحفظ الإعلانات المبيعة في سجل المبيعات ولا يمكن إعادة تفعيلها أو حذفها.",
+      "deleteListing": "حذف الإعلان",
+      "deleteSubtitle": "إزالة هذا الإعلان نهائيًا",
+      "deleteHint": "لا يمكن التراجع عن هذا الإجراء",
+      "deleteTitle": "حذف الإعلان",
+      "deleteMessage": "لا يمكن التراجع. هل تريد إزالة هذا الإعلان نهائيًا؟",
+      "deleted": "تم حذف الإعلان.",
+      "deleteFailed": "تعذّر حذف الإعلان",
+      "markSoldTitle": "تعليم كمبيع",
+      "markSoldMessage": "لن يتوفر هذا المنتج للشراء بعد الآن.",
+      "markSold": "تعليم كمبيع",
+      "markedSold": "تم تعليم الإعلان كمبيع.",
+      "updateFailed": "تعذّر تحديث الإعلان",
+      "paused": "تم إيقاف الإعلان مؤقتًا",
+      "reactivated": "تمت إعادة تفعيل الإعلان",
+      "shareFailed": "تعذّر مشاركة هذا الإعلان",
+      "shareMessage": "إعلاني {{title}} على Thryftverse مقابل {{price}}. {{link}}",
+      "sellSimilar": "بيع منتجًا مشابهًا",
+      "endListing": "إنهاء الإعلان",
+      "relist": {
+        "action": "إعادة النشر",
+        "subtitle": "بيعه مجددًا كإعلان جديد",
+        "success": "تمت إعادة نشر الإعلان",
+        "notEligible": "لا يمكن إعادة نشر هذا الإعلان",
+        "failed": "تعذّرت إعادة نشر الإعلان"
+      }
+    },
+    "publish": {
+      "yourListing": "إعلانك",
+      "pricePending": "لم يُحدَّد السعر",
+      "outcome": {
+        "live": "منتجك منشور على Thryftverse ومرئي للمشترين.",
+        "underReview": "في انتظار المراجعة. لا يراه المشترون بعد.",
+        "paused": "متوقف مؤقتًا ومخفي عن المشترين حتى تعيد تشغيله.",
+        "sold": "مُعلَّم كمبيع ولم يعد معروضًا للبيع.",
+        "draft": "محفوظ كمسودة. انشره ليصبح مرئيًا.",
+        "scheduled": "مجدول للنشر في الوقت الذي حددته. لا يراه المشترون قبل ذلك.",
+        "checking": "نتحقق من حالة الإعلان مع Thryftverse.",
+        "unrecognised": "لا نستطيع تأكيد حالة هذا الإعلان بعد. ستظهر حالته الحديثة هنا."
+      },
+      "actions": {
+        "viewListing": "عرض الإعلان",
+        "manageListing": "إدارة الإعلان",
+        "shareListing": "مشاركة الإعلان",
+        "createAnother": "عرض منتج آخر",
+        "continueBrowsing": "متابعة التصفح"
+      },
+      "share": {
+        "title": "مشاركة الإعلان",
+        "message": "{{title}} على Thryftverse"
+      },
+      "support": "الحصول على مساعدة بشأن هذا الإعلان"
+    },
     "sellerPolicies": {
       "shipping": "الشحن",
       "returns": "الإرجاع"
@@ -904,11 +1017,7 @@
       "couldNotOpenLibrary": "تعذّر فتح مكتبة الصور",
       "mediaFailedRetry": "فشل تحميل إحدى الصور. أعد المحاولة.",
       "retry": "إعادة المحاولة",
-      "lockedPhotos": "الصور مقفلة أثناء التحرير",
-      "statusDraft": "مسودة",
-      "statusActive": "نشط",
-      "statusPaused": "متوقف مؤقتًا",
-      "statusSold": "تم البيع"
+      "lockedPhotos": "الصور مقفلة أثناء التحرير"
     },
     "create": {
       "title": "بيع",
@@ -1043,6 +1152,9 @@
   "messaging": {
     "compose": {
       "placeholder": "رسالة...",
+      "restrictedNotice": "لا يمكن إرسال الرسائل في هذه المجموعة إلا للمشرفين.",
+      "permissionCheckFailed": "تعذّر التحقق من أذونات المراسلة في هذه المجموعة.",
+      "permissionRetry": "إعادة المحاولة",
       "send": "إرسال",
       "attach": "إرفاق",
       "attachPhoto": "صورة",
@@ -1091,7 +1203,12 @@
       "savedInChat": "تم الحفظ",
       "tapToRetry": "اضغط لإعادة المحاولة",
       "messageDeleted": "تم حذف هذه الرسالة",
-      "youDeletedMessage": "لقد حذفت هذه الرسالة"
+      "youDeletedMessage": "لقد حذفت هذه الرسالة",
+      "contextTitle": "سياق الرسالة",
+      "contextLoading": "جارٍ تحميل سياق الرسالة…",
+      "contextLoadError": "تعذّر تحميل هذه الرسالة. تحقق من اتصالك وحاول مجددًا.",
+      "contextUnavailable": "هذه الرسالة غير متاحة في هذه المحادثة.",
+      "contextReferenced": "الرسالة المشار إليها"
     },
     "inbox": {
       "primary": "الرئيسية",
@@ -1194,7 +1311,6 @@
       "noMediaSubtitle": "ستظهر الصور ومقاطع الفيديو المشتركة في هذه المحادثة هنا.",
       "videoThumbnail": "صورة مصغّرة للفيديو",
       "deleteSelected": "حذف الوسائط المحددة",
-      "summary": "{{photoCount}} صورة{{photoPlural}} · {{videoCount}} فيديو{{videoPlural}}",
       "select": "تحديد",
       "deselect": "إلغاء التحديد",
       "photo": "صورة",
@@ -1368,6 +1484,7 @@
     "search": {
       "placeholder": "ابحث في الدردشة",
       "inConversation": "ابحث في المحادثة",
+      "noMatches": "لا توجد نتائج مطابقة",
       "previousResult": "النتيجة السابقة",
       "nextResult": "النتيجة التالية",
       "closeSearch": "إغلاق البحث",
@@ -1395,6 +1512,36 @@
       "systemSender": "النظام",
       "untitledGroup": "مجموعة بلا عنوان",
       "noMessages": "لا رسائل بعد"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "تعذّر إرسال مسودة الوكيل. انقر للمحاولة مجددًا.",
+      "mediaUploadFailed": "تعذّر الرفع. انقر على الوسائط للمحاولة مجددًا.",
+      "documentUploadFailed": "تعذّر رفع المستند. انقر للمحاولة مجددًا.",
+      "voiceUploadFailed": "تعذّر رفع الرسالة الصوتية. انقر للمحاولة مجددًا.",
+      "editExpired": "لم يعد بإمكانك تعديل هذه الرسالة.",
+      "editFailed": "تعذّر التعديل. تحقق من اتصالك ثم أعد المحاولة.",
+      "saveRemoveFailed": "تعذّر إزالة علامة المحفوظة. أعد المحاولة.",
+      "saveAddFailed": "تعذّر حفظ هذه الرسالة. أعد المحاولة.",
+      "deleteServerConfirmed": "حُذفت الرسائل على الخادم ولا يمكن استعادتها.",
+      "deletePartial": "قد لا تكون بعض الرسائل قد حُذفت على الخادم.",
+      "deleteEveryoneFailed": "تعذّر الحذف. قد تبقى الرسالة مرئية للآخرين.",
+      "deleteLocalOnly": "حُذفت الرسالة على جهازك. قد تبقى مرئية للآخرين.",
+      "agentConnectFailed": "تعذّر ربط الوكيل. أعد المحاولة.",
+      "agentRemoved": "أُزيل الوكيل",
+      "agentRemoveFailed": "تعذّر إزالة الوكيل. أعد المحاولة.",
+      "offerMissingReference": "لا يمكن قبول هذا العرض — مرجع العرض غير موجود.",
+      "offerAcceptedOrderUnavailable": "قُبل العرض. لم يمكن فتح الطلب من هنا.",
+      "offerAcceptFailed": "تعذّر قبول العرض. أعد المحاولة.",
+      "offerDeclineMissingReference": "لا يمكن رفض هذا العرض — مرجع العرض غير موجود.",
+      "offerDeclineFailed": "تعذّر رفض العرض. أعد المحاولة.",
+      "offerCancelMissingReference": "لا يمكن إلغاء هذا العرض — مرجع العرض غير موجود.",
+      "offerCancelFailed": "تعذّر إلغاء العرض. أعد المحاولة.",
+      "offerCounterNoListing": "لا يمكن تقديم عرض مضاد دون إعلان مرتبط.",
+      "cannotSend": "لا يمكنك إرسال الرسائل في هذه المحادثة.",
+      "conversationClosed": "لم يعد بإمكانك إرسال الرسائل في هذه المحادثة.",
+      "blockedByRecipient": "لا يمكنك إرسال الرسائل إلى هذا المستخدم.",
+      "listingShareUnconfirmed": "قد لا تكون مشاركة الإعلان قد أُرسلت. تحقق من اتصالك.",
+      "agentConnected": "تم ربط {{name}}"
     },
     "messageActions": {
       "dismissReply": "تجاهل الرد",
@@ -1629,9 +1776,7 @@
           "secondChance": "فرصة ثانية"
         },
         "actions": {
-          "payNow": "ادفع الآن",
           "more": "المزيد",
-          "notifyMe": "أشعرني",
           "buyNow": "اشترِ الآن"
         },
         "live": {
@@ -2046,6 +2191,11 @@
       }
     },
     "bag": {
+      "restStayInBag_one": "ستبقى قطعة واحدة إضافية في سلتك — تحقق من القطعة التالية.",
+      "restStayInBag_two": "ستبقى قطعتان إضافيتان في سلتك — تحقق من القطعتين التاليتين.",
+      "restStayInBag_few": "ستبقى {{count}} قطع إضافية في سلتك — تحقق من القطع التالية.",
+      "restStayInBag_many": "ستبقى {{count}} قطعة إضافية في سلتك — تحقق من القطع التالية.",
+      "restStayInBag_other": "ستبقى {{count}} قطعة إضافية في سلتك — تحقق من القطع التالية.",
       "sellerItems_one": "عنصر واحد من {{seller}}",
       "sellerItems_two": "عنصران من {{seller}}",
       "sellerItems_few": "{{count}} عناصر من {{seller}}",
@@ -2122,7 +2272,9 @@
         "selling": "البيع"
       },
       "contextSold": "تم البيع",
-      "deadlineBy": "أرسِل بحلول {{date}}"
+      "deadlineBy": "أرسِل بحلول {{date}}",
+      "deadlineUnavailable": "موعد الشحن غير متاح",
+      "deadlineSlaRecorded": "تأخر موعد الشحن — مسجَّل على هذا الطلب"
     },
     "hint": {
       "etaDay_one": "يوم واحد",
@@ -3282,6 +3434,30 @@
         "orders": "الطلبات",
         "priceAlerts": "تنبيهات الأسعار"
       },
+      "status": {
+        "offering": "العرض جارٍ",
+        "tradingPaused": "التداول موقوف",
+        "trading": "قيد التداول",
+        "allocated": "مُخصَّص",
+        "closed": "مغلق",
+        "availableToTrade": "متاح للتداول",
+        "fundingEnded": "انتهى التمويل"
+      },
+      "labels": {
+        "lastSettled": "آخر صفقة مُنجزَة",
+        "referenceValuation": "التقييم المرجعي",
+        "unpriced": "غير مُقيَّم",
+        "valuationUnavailable": "التقييم غير متاح",
+        "staleMark": "سعر قديم"
+      },
+      "support": {
+        "title": "الدعم",
+        "contact": "التواصل مع الدعم",
+        "availableNow": "متاح الآن",
+        "leaveMessage": "اترك رسالة",
+        "raiseDispute": "فتح نزاع",
+        "history": "سجل الدعم"
+      },
       "positions": {
         "retry": "إعادة المحاولة"
       }
@@ -3851,6 +4027,13 @@
     }
   },
   "creator": {
+    "mediaImport": {
+      "retryNotice_one": "تعذّر تجهيز عنصر واحد محدَّد. قد لا تعمل التأثيرات أو التصدير قبل استعادة الوصول إلى الوسائط.",
+      "retryNotice_two": "تعذّر تجهيز عنصرين محدَّدين. قد لا تعمل التأثيرات أو التصدير قبل استعادة الوصول إلى الوسائط.",
+      "retryNotice_few": "تعذّر تجهيز {{count}} عناصر محدَّدة. قد لا تعمل التأثيرات أو التصدير قبل استعادة الوصول إلى الوسائط.",
+      "retryNotice_many": "تعذّر تجهيز {{count}} عنصرًا محدَّدًا. قد لا تعمل التأثيرات أو التصدير قبل استعادة الوصول إلى الوسائط.",
+      "retryNotice_other": "تعذّر تجهيز {{count}} عنصر محدَّد. قد لا تعمل التأثيرات أو التصدير قبل استعادة الوصول إلى الوسائط."
+    },
     "shortcuts": {
       "title": "اختصارات شريط الأدوات",
       "summary": "تم حفظ {{count}} من {{limit}} على هذا الجهاز",

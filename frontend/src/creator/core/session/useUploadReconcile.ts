@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { getSharedManager } from '../upload/useUploadManager';
 import { useToast } from '../../../context/ToastContext';
 import { namespaceT } from '../../../i18n/i18n';
+import { getAccountScope, isAccountScopeCurrent } from '../../../lib/accountScope';
 
 // ── Upload reconciliation on startup ────────────────────────────────
 // Rehydrate any persisted upload jobs and re-queue work that was
@@ -12,10 +13,11 @@ export function useUploadReconcile(): void {
   const toast = useToast();
   useEffect(() => {
     let cancelled = false;
+    const scope = getAccountScope();
     void (async () => {
       try {
         const { resumedCount } = await getSharedManager().reconcileOnStartup();
-        if (!cancelled && resumedCount > 0) {
+        if (!cancelled && isAccountScopeCurrent(scope) && resumedCount > 0) {
           toast.show(namespaceT('creator')('composer.history.uploadsResumed', { count: resumedCount }), 'info');
         }
       } catch {

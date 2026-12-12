@@ -810,6 +810,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "Ayrılmış" },
+      "active": { "label": "Aktif" },
+      "draft": { "label": "Taslak" },
+      "paused": { "label": "Duraklatıldı" },
+      "sold": { "label": "Satıldı" },
+      "deleted": { "label": "Silindi" },
+      "scheduled": {
+        "label": "Zamanlandı",
+        "explanation": "Bu ilan belirlediğiniz saatte yayına alınacak. O saate kadar alıcılara görünmez.",
+        "actionLabel": "Zamanlamayı iptal et",
+        "outcome": "Zamanlamadan çıkarıldı. Yayınlayana kadar taslak olarak kalır."
+      },
+      "risk_pending": {
+        "label": "İncelemede",
+        "explanation": "Bu ilan incelenene kadar bekletiliyor. Durumu şu anda değiştirilemiyor."
+      },
+      "unknown": { "label": "Bilinmiyor" }
+    },
+    "manage": {
+      "title": "İlanı yönet",
+      "titleAuction": "Müzayedeyi yönet",
+      "titleCoOwn": "Co-Own ilanını yönet",
+      "listingNotFound": "İlan bulunamadı",
+      "listingRemoved": "Bu ilan kaldırılmış olabilir.",
+      "couldNotLoad": "İlan yüklenemedi",
+      "permissionDenied": "İzin reddedildi",
+      "noPermission": "Bu ilanı yönetme iznin yok.",
+      "stateChanged": "Bu ilan başka bir yerde değişti. Son durumu gösteriliyor.",
+      "editListing": "İlanı düzenle",
+      "preview": "Önizleme",
+      "more": "Daha fazla",
+      "moreActions": "Diğer işlemler",
+      "listingDetails": "İlan ayrıntıları",
+      "priceAndOffers": "Fiyat ve teklifler",
+      "delivery": "Teslimat",
+      "shippingOptions": "Gönderim seçenekleri",
+      "format": "Satış biçimi",
+      "poster": "Afiş",
+      "wishlists": "İstek listeleri",
+      "saves": "Kaydedilenler",
+      "buyerActivity": "Alıcı etkinliği",
+      "questions": "Sorular",
+      "activeOffers": "Aktif teklifler",
+      "noOffersYet": "Henüz teklif yok",
+      "viewAnalytics": "Analizleri gör",
+      "analyticsSubtitle": "Tüm ilanlarının performansı",
+      "viewQuestions": "Soruları gör",
+      "viewOffers": "Teklifleri gör",
+      "timeOnMarket": "Vitrinde süre",
+      "offerToLikers": "İlgilenenlere teklif et",
+      "offerToLikersNone": "Bu teklifi alabilecek kimse yok",
+      "offerToLikersFailed": "Teklif gönderilemedi — tekrar dene",
+      "pauseListing": "İlanı duraklat",
+      "pauseSubtitle": "Alıcılara geçici olarak gizle",
+      "markAsSold": "Satıldı olarak işaretle",
+      "markSoldSubtitle": "Satın alınamaz",
+      "reactivateListing": "İlanı yeniden aç",
+      "reactivateSubtitle": "Alıcılara yeniden göster",
+      "soldRecord": "Satış kaydı",
+      "soldRecordSubtitle": "Satılan ilanlar satış geçmişinde saklanır ve yeniden açılamaz ya da silinemez.",
+      "deleteListing": "İlanı sil",
+      "deleteSubtitle": "Bu ilanı kalıcı olarak kaldır",
+      "deleteHint": "Bu işlem geri alınamaz",
+      "deleteTitle": "İlanı sil",
+      "deleteMessage": "Bu işlem geri alınamaz. Bu ilan kalıcı olarak kaldırılsın mı?",
+      "deleted": "İlan silindi.",
+      "deleteFailed": "İlan silinemedi",
+      "markSoldTitle": "Satıldı olarak işaretle",
+      "markSoldMessage": "Bu ürün artık satın alınamayacak.",
+      "markSold": "Satıldı işaretle",
+      "markedSold": "İlan satıldı olarak işaretlendi.",
+      "updateFailed": "İlan güncellenemedi",
+      "paused": "İlan duraklatıldı",
+      "reactivated": "İlan yeniden açıldı",
+      "shareFailed": "Bu ilan paylaşılamadı",
+      "shareMessage": "Thryftverse üzerindeki ilanım {{title}}, {{price}}. {{link}}",
+      "sellSimilar": "Benzer bir ürün sat",
+      "endListing": "İlanı sonlandır",
+      "relist": {
+        "action": "Yeniden yayınla",
+        "subtitle": "Yeni bir ilan olarak tekrar sat",
+        "success": "İlan yeniden yayınlandı",
+        "notEligible": "Bu ilan yeniden yayınlanamaz",
+        "failed": "İlan yeniden yayınlanamadı"
+      }
+    },
+    "publish": {
+      "yourListing": "İlanın",
+      "pricePending": "Fiyat belirlenmemiş",
+      "outcome": {
+        "live": "Ürünün Thryftverse'te yayında ve alıcılara görünür.",
+        "underReview": "İnceleme bekliyor. Alıcılar henüz göremez.",
+        "paused": "Duraklatıldı ve sen yeniden açana kadar alıcılara kapalı.",
+        "sold": "Satıldı olarak işaretlendi ve artık satışta değil.",
+        "draft": "Taslak olarak kaydedildi. Görünür yapmak için yayınla.",
+        "scheduled": "Belirlediğin zamanda yayına girmek üzere sırada. Alıcılar öncesinde göremez.",
+        "checking": "İlanın durumu Thryftverse ile doğrulanıyor.",
+        "unrecognised": "Bu ilanın durumu henüz doğrulanamıyor. Son durumu burada görünecek."
+      },
+      "actions": {
+        "viewListing": "İlanı gör",
+        "manageListing": "İlanı yönet",
+        "shareListing": "İlanı paylaş",
+        "createAnother": "Başka bir ürün listele",
+        "continueBrowsing": "Keşfetmeye devam et"
+      },
+      "share": {
+        "title": "İlanı paylaş",
+        "message": "{{title}} Thryftverse'te"
+      },
+      "support": "Bu ilan için yardım al"
+    },
     "sellerPolicies": {
       "shipping": "Kargo",
       "returns": "İadeler"
@@ -870,11 +983,7 @@
       "couldNotOpenLibrary": "Fotoğraf kitaplığınız açılamadı",
       "mediaFailedRetry": "Bir fotoğraf yüklenemedi. Tekrar deneyin.",
       "retry": "Tekrar dene",
-      "lockedPhotos": "Düzenleme sırasında fotoğraflar kilitli",
-      "statusDraft": "Taslak",
-      "statusActive": "Aktif",
-      "statusPaused": "Duraklatıldı",
-      "statusSold": "Satıldı"
+      "lockedPhotos": "Düzenleme sırasında fotoğraflar kilitli"
     },
     "create": {
       "title": "Sat",
@@ -1000,6 +1109,9 @@
   "messaging": {
     "compose": {
       "placeholder": "Mesaj...",
+      "restrictedNotice": "Bu gruba yalnızca yöneticiler mesaj gönderebilir.",
+      "permissionCheckFailed": "Bu grubun mesaj izinleri denetlenemedi.",
+      "permissionRetry": "Yeniden dene",
       "send": "Gönder",
       "attach": "Ekle",
       "attachPhoto": "Fotoğraf",
@@ -1048,7 +1160,12 @@
       "savedInChat": "Kaydedildi",
       "tapToRetry": "Yeniden denemek için dokun",
       "messageDeleted": "Bu mesaj silindi",
-      "youDeletedMessage": "Bu mesajı sildiniz"
+      "youDeletedMessage": "Bu mesajı sildiniz",
+      "contextTitle": "Mesaj bağlamı",
+      "contextLoading": "Mesaj bağlamı yükleniyor…",
+      "contextLoadError": "Bu mesaj yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+      "contextUnavailable": "Bu mesaj bu konuşmada kullanılamıyor.",
+      "contextReferenced": "Alıntılanan mesaj"
     },
     "inbox": {
       "primary": "Ana",
@@ -1151,7 +1268,6 @@
       "noMediaSubtitle": "Bu sohbette paylaşılan fotoğraf ve videolar burada görünür.",
       "videoThumbnail": "Video küçük resmi",
       "deleteSelected": "Seçili medyayı sil",
-      "summary": "{{photoCount}} fotoğraf{{photoPlural}} · {{videoCount}} video{{videoPlural}}",
       "select": "Seç",
       "deselect": "Seçimi kaldır",
       "photo": "fotoğraf",
@@ -1315,6 +1431,7 @@
     "search": {
       "placeholder": "Sohbette ara",
       "inConversation": "Sohbette ara",
+      "noMatches": "Eşleşme yok",
       "previousResult": "Önceki sonuç",
       "nextResult": "Sonraki sonuç",
       "closeSearch": "Aramayı kapat",
@@ -1342,6 +1459,36 @@
       "systemSender": "Sistem",
       "untitledGroup": "Başlıksız grup",
       "noMessages": "Henüz mesaj yok"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "Ajan taslağı gönderilemedi. Yeniden denemek için dokunun.",
+      "mediaUploadFailed": "Yükleme başarısız. Yeniden denemek için medyaya dokunun.",
+      "documentUploadFailed": "Belge yüklenemedi. Yeniden denemek için dokunun.",
+      "voiceUploadFailed": "Sesli mesaj yüklenemedi. Yeniden denemek için dokunun.",
+      "editExpired": "Bu mesaj artık düzenlenemiyor.",
+      "editFailed": "Düzenleme başarısız. Bağlantınızı kontrol edip yeniden deneyin.",
+      "saveRemoveFailed": "Kaydedildi işareti kaldırılamadı. Yeniden deneyin.",
+      "saveAddFailed": "Bu mesaj kaydedilemedi. Yeniden deneyin.",
+      "deleteServerConfirmed": "Mesajlar sunucuda silindi ve geri getirilemez.",
+      "deletePartial": "Bazı mesajlar sunucuda silinmemiş olabilir.",
+      "deleteEveryoneFailed": "Silme başarısız. Mesaj diğerleri tarafından hâlâ görünüyor olabilir.",
+      "deleteLocalOnly": "Mesaj cihazınızda silindi. Diğerleri tarafından hâlâ görünüyor olabilir.",
+      "agentConnectFailed": "Ajan bağlanamadı. Yeniden deneyin.",
+      "agentRemoved": "Ajan kaldırıldı",
+      "agentRemoveFailed": "Ajan kaldırılamadı. Yeniden deneyin.",
+      "offerMissingReference": "Bu teklif kabul edilemiyor — teklif referansı eksik.",
+      "offerAcceptedOrderUnavailable": "Teklif kabul edildi. Sipariş buradan açılamadı.",
+      "offerAcceptFailed": "Teklif kabul edilemedi. Yeniden deneyin.",
+      "offerDeclineMissingReference": "Bu teklif reddedilemiyor — teklif referansı eksik.",
+      "offerDeclineFailed": "Teklif reddedilemedi. Yeniden deneyin.",
+      "offerCancelMissingReference": "Bu teklif iptal edilemiyor — teklif referansı eksik.",
+      "offerCancelFailed": "Teklif iptal edilemedi. Yeniden deneyin.",
+      "offerCounterNoListing": "Bağlı bir ilan olmadan karşı teklif verilemez.",
+      "cannotSend": "Bu sohbete mesaj gönderemezsiniz.",
+      "conversationClosed": "Bu sohbete artık mesaj gönderemezsiniz.",
+      "blockedByRecipient": "Bu kullanıcıya mesaj gönderemezsiniz.",
+      "listingShareUnconfirmed": "İlan paylaşılmamış olabilir. Bağlantınızı kontrol edin.",
+      "agentConnected": "{{name}} bağlandı"
     },
     "messageActions": {
       "dismissReply": "Yanıtı kapat",
@@ -1576,9 +1723,7 @@
           "secondChance": "İkinci şans"
         },
         "actions": {
-          "payNow": "Şimdi öde",
           "more": "Daha fazla",
-          "notifyMe": "Bana bildir",
           "buyNow": "Hemen satın al"
         },
         "live": {
@@ -1974,6 +2119,8 @@
       }
     },
     "bag": {
+      "restStayInBag_one": "sepetinde {{count}} ürün daha kaldı — sıradakini kontrol et.",
+      "restStayInBag_other": "sepetinde {{count}} ürün daha kaldı — sıradakileri kontrol et.",
       "sellerItems_one": "{{seller}} satıcısından {{count}} ürün",
       "sellerItems_other": "{{seller}} satıcısından {{count}} ürün",
       "subtotal_one": "Ara toplam ({{count}} ürün)",
@@ -2041,7 +2188,9 @@
         "selling": "Satış"
       },
       "contextSold": "Satıldı",
-      "deadlineBy": "{{date}} tarihine kadar gönder"
+      "deadlineBy": "{{date}} tarihine kadar gönder",
+      "deadlineUnavailable": "Gönderim süresi mevcut değil",
+      "deadlineSlaRecorded": "Gönderim süresi kaçırıldı — bu siparişte kaydedildi"
     },
     "hint": {
       "etaDay_one": "{{count}} gün",
@@ -3157,6 +3306,30 @@
       "menu": {
         "orders": "Siparişler",
         "priceAlerts": "Fiyat uyarıları"
+      },
+      "status": {
+        "offering": "Satışa sunuluyor",
+        "tradingPaused": "Alım satım duraklatıldı",
+        "trading": "Alım satımda",
+        "allocated": "Tahsis edildi",
+        "closed": "Kapatıldı",
+        "availableToTrade": "Alım satıma açık",
+        "fundingEnded": "Finansman sona erdi"
+      },
+      "labels": {
+        "lastSettled": "Son sonuçlanan alım satım",
+        "referenceValuation": "Referans değerleme",
+        "unpriced": "Değerlenmemiş",
+        "valuationUnavailable": "Değerleme mevcut değil",
+        "staleMark": "Bayat fiyat"
+      },
+      "support": {
+        "title": "Destek",
+        "contact": "Destekle iletişime geç",
+        "availableNow": "Şimdi kullanılabilir",
+        "leaveMessage": "Bir mesaj bırakın",
+        "raiseDispute": "Itiraz aç",
+        "history": "Destek geçmişi"
       },
       "positions": {
         "retry": "Yeniden dene"

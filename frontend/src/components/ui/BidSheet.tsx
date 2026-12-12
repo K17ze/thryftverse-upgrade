@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
-  Switch } from 'react-native';
+  Pressable } from 'react-native';
+import { AppSwitch } from '../primitives/AppSwitch';
 import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { FlagshipState } from '../flagship/FlagshipState';
@@ -665,19 +665,17 @@ export function BidSheet({
             {/* Proxy bidding toggle — restrained switch, no card chrome */}
             <View style={styles.proxyToggleRow}>
               <Text style={styles.proxyToggleLabel}>{t('bidSheet.entry.proxyLabel')}</Text>
-              <Switch
+              {/* Canonical switch — its built-in haptic replaces the manual
+                  selection pulse that used to fire in the handler. */}
+              <AppSwitch
                 value={proxyEnabled}
                 onValueChange={(v) => {
-                  haptics.selection();
                   setProxyEnabled(v);
                   setError(null);
                   if (!v) setMaxBidInput('');
                 }}
                 disabled={isPreflighting || isSubmitting}
-                trackColor={{ false: themed.border, true: themed.brand }}
-                ios_backgroundColor={themed.border}
                 accessibilityLabel={t('bidSheet.a11y.proxyToggle')}
-                accessibilityRole="switch"
               />
             </View>
 

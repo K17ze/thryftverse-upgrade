@@ -12,7 +12,7 @@
  * values to render the effects bottom surface and wire the AIEffectBrowserSheet.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CreatorLayer, EffectNode } from '../core/projectStore/composition';
 import type { AdjustNode, AdjustParameterId } from '../tools/effects';
 import { ADJUST_PARAM_MAP, computeAutoAdjust, isAutoAdjustNode } from '../tools/effects';
@@ -305,10 +305,19 @@ export function useLookEffects(
     return adjust ? isAutoAdjustNode(adjust) : false;
   }, [currentEffects]);
 
+  // Auto-adjust runs real pixel analysis (`computeAutoAdjust`) — genuine
+  // async work. The busy flag feeds the button's loading state and the ref
+  // guards re-entry synchronously (a fast double-tap before the re-render
+  // would otherwise start two analyses whose results race). Parity with
+  // usePosterEffects.
+  const autoAdjustBusyRef = useRef(false);
+  const [isAutoAdjusting, setIsAutoAdjusting] = useState(false);
+
   const handleAutoAdjust = useCallback(async () => {
-    if (!selectedMediaLayer) return;
+    if (!selectedMediaLayer || autoAdjustBusyRef.current) return;
     const existing = currentEffects.find((n) => n.type === 'adjust');
     if (existing && isAutoAdjustNode(existing)) {
+      // Toggle-off is synchronous — no analysis, no busy state.
       const newEffects = currentEffects.filter((n) => n.type !== 'adjust');
       updateLayer(
         selectedMediaLayer.id,
@@ -320,19 +329,26 @@ export function useLookEffects(
       );
       return;
     }
-    const autoNode = await computeAutoAdjust(effectsSourceUri);
-    const newEffects: EffectNode[] = [
-      ...currentEffects.filter((n) => n.type !== 'adjust'),
-      autoNode,
-    ];
-    updateLayer(
-      selectedMediaLayer.id,
-      {
-        type: 'media',
-        payload: { ...selectedMediaLayer.payload, effects: newEffects },
-      },
-      t('composer.history.applyAutoAdjust'),
-    );
+    autoAdjustBusyRef.current = true;
+    setIsAutoAdjusting(true);
+    try {
+      const autoNode = await computeAutoAdjust(effectsSourceUri);
+      const newEffects: EffectNode[] = [
+        ...currentEffects.filter((n) => n.type !== 'adjust'),
+        autoNode,
+      ];
+      updateLayer(
+        selectedMediaLayer.id,
+        {
+          type: 'media',
+          payload: { ...selectedMediaLayer.payload, effects: newEffects },
+        },
+        t('composer.history.applyAutoAdjust'),
+      );
+    } finally {
+      autoAdjustBusyRef.current = false;
+      setIsAutoAdjusting(false);
+    }
   }, [selectedMediaLayer, currentEffects, updateLayer, effectsSourceUri, t]);
 
   // ── AI effect apply / remove ──────────────────────────────────────
@@ -398,6 +414,7 @@ export function useLookEffects(
     handleLutRemove,
     autoAdjustActive,
     handleAutoAdjust,
+    isAutoAdjusting,
     handleAIEffectApply,
     handleAIEffectRemove,
   };

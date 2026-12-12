@@ -38,11 +38,13 @@ describe('shop inventory interactions', () => {
     act(() => { state.clearSearch(); });
     expect(state.query).toBe('');
     expect(state.searchText).toBe('');
-    act(() => { state.setSearchText('coat'); state.setSort('price_asc'); });
+    act(() => { state.setSearchText('coat'); state.setSort('Price: Low to High'); });
     act(() => { tree.update(<Harness userId="bob" />); });
     act(() => { vi.advanceTimersByTime(300); });
     expect(state.query).toBe('');
-    expect(state.sort).toBe('newest');
+    expect(state.sort).toBe('Newest');
+    // The state holds the app's sort value; the wire spelling is derived from it.
+    expect(state.sortParameter).toBe('newest');
     act(() => { state.setSearchText('cancel me'); });
     act(() => { tree.unmount(); });
     expect(vi.getTimerCount()).toBe(0);
@@ -51,15 +53,21 @@ describe('shop inventory interactions', () => {
   it('forwards search, clear and sort selection through reachable controls', () => {
     const onSearchChange = vi.fn(), onClearSearch = vi.fn(), onSortChange = vi.fn();
     let tree!: TestRenderer.ReactTestRenderer;
-    act(() => { tree = TestRenderer.create(<ShopInventoryControls searchText="silk" sort="newest" onSearchChange={onSearchChange} onClearSearch={onClearSearch} onSortChange={onSortChange} />); });
+    act(() => { tree = TestRenderer.create(<ShopInventoryControls searchText="silk" sort="Newest" onSearchChange={onSearchChange} onClearSearch={onClearSearch} onSortChange={onSortChange} />); });
     act(() => { tree.root.findByType(TextInput).props.onChangeText('cotton'); });
     expect(onSearchChange).toHaveBeenCalledWith('cotton');
     act(() => { tree.root.findAll(n => n.props.accessibilityLabel === 'Clear search' && n.props.onPress)[0].props.onPress(); });
     expect(onClearSearch).toHaveBeenCalledOnce();
-    act(() => { tree.root.findAll(n => n.props.accessibilityLabel === 'Sort items: Newest' && n.props.onPress)[0].props.onPress(); });
-    const option = tree.root.findAll(n => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === 'Price: low to high' && n.props.onPress)[0];
-    act(() => { option.props.onPress(); });
-    expect(onSortChange).toHaveBeenCalledWith('price_asc');
+    act(() => { tree.root.findAll(n => n.props.accessibilityLabel === 'Sort items: Newly listed' && n.props.onPress)[0].props.onPress(); });
+    // The shop's menu is the app's order vocabulary with the words every other browse uses,
+    // not a three-item list with its own labels. 'Most liked' answers a request this endpoint
+    // has been able to answer all along.
+    const options = tree.root.findAll(n => n.props.accessibilityRole === 'radio');
+    const menu = [...new Set(options.map(n => n.props.accessibilityLabel))];
+    expect(menu).toEqual(['Newly listed', 'Most liked', 'Price: lowest first', 'Price: highest first']);
+    const mostWanted = options.find(n => n.props.accessibilityLabel === 'Most liked')!;
+    act(() => { mostWanted.props.onPress(); });
+    expect(onSortChange).toHaveBeenCalledWith('Most liked');
     expect(tree.root.findAll(n => n.props.accessibilityRole === 'radio')).toHaveLength(0);
     act(() => { tree.unmount(); });
   });

@@ -23,8 +23,13 @@ import { ChromeGeometry, Space, Radius, Typography, Control, LetterSpacing } fro
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { getMyAuctionBids, getWatchlist, listAuctions, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
-import { useBucketedServerClock } from '../hooks/useServerClock';
+import { useBucketedServerClock, resolveAuctionTiming } from '../hooks/useServerClock';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { namespaceT } from '../i18n/i18n';
+import { AUCTION_VIEWER_LABEL_KEYS } from '../../../packages/domain/auctionStatus';
+import { resolveReservePosturePresentation } from '../../../packages/domain/auctionReservePosture';
+import { auctionCopyKey } from '../utils/auctionCopyResolution';
+import { resolveTimeLabel } from '../utils/auctionHomeLogic';
 import { ListPrefetch } from '../constants/listPrefetch';
 
 
@@ -41,6 +46,11 @@ type ActivityItem = {
   currentBidGbp: number;
   bidCount: number;
   bidState: MyAuctionBid['bidState'] | 'watching';
+  /** The lot's reserve posture as the server answered it. Optional because the projections differ:
+   *  /users/me/auction-bids and the board both emit it, the watchlist read does not. Whether a row
+   *  may say anything with it is decided by auctionReservePosture, not by this screen. */
+  reserveStatus: MarketAuction['reserveStatus'];
+  startsAt: string;
   endsAt: string;
   createdAt: string;
   sellerUsername: string;
@@ -48,16 +58,17 @@ type ActivityItem = {
   terminalReason: string | null;
 };
 
-const BID_FILTERS: Array<{ value: BidFilter; label: string; accessibilityLabel: string }> = [
-  { value: 'active', label: 'Active', accessibilityLabel: 'Show active bids where you are leading or outbid' },
-  { value: 'won', label: 'Won', accessibilityLabel: 'Show won auctions' },
-  { value: 'lost', label: 'Lost', accessibilityLabel: 'Show lost bids' },
-];
-
-const WATCHING_FILTER: { value: BidFilter; label: string; accessibilityLabel: string } = {
-  value: 'watching',
-  label: 'Watching',
-  accessibilityLabel: 'Show watched auctions' };
+/**
+ * The four tabs of this board.
+ *
+ * These are filters, not lot states. `presentation.state.*` names what happened to a lot; these name what
+ * the reader asked to see. In English four of the words coincide, in another language they would not — a
+ * tab is a noun phrase a person acts on, a state is a predicate of an object — so they are authored here as
+ * one set rather than borrowed from the vocabulary that describes the lot. The words live in the catalogue
+ * under the same `activity.*` block this screen already reads its empty, loading and end-of-list copy from.
+ */
+const BID_FILTERS: BidFilter[] = ['active', 'won', 'lost'];
+const WATCHING_FILTER: BidFilter = 'watching';
 
 function marketAuctionToActivity(a: MarketAuction): ActivityItem {
   return {
@@ -69,6 +80,10 @@ function marketAuctionToActivity(a: MarketAuction): ActivityItem {
     currentBidGbp: a.currentBidGbp,
     bidCount: a.bidCount,
     bidState: 'watching',
+    // The watchlist read does not select the reserve posture, so a watched row states nothing about a
+    // floor it was never told about. If that projection grows the field, this row carries it.
+    reserveStatus: a.reserveStatus,
+    startsAt: a.startsAt,
     endsAt: a.endsAt,
     createdAt: a.createdAt,
     sellerUsername: a.seller.username,
@@ -117,6 +132,8 @@ function bidToActivity(b: MyAuctionBid): ActivityItem {
     currentBidGbp: b.auction.currentBidGbp,
     bidCount: b.auction.bidCount,
     bidState: b.bidState,
+    reserveStatus: b.auction.reserveStatus,
+    startsAt: b.auction.startsAt,
     endsAt: b.auction.endsAt,
     createdAt: b.createdAt,
     sellerUsername: b.auction.sellerUsername,
@@ -124,30 +141,77 @@ function bidToActivity(b: MyAuctionBid): ActivityItem {
     terminalReason: b.auction.terminalReason };
 }
 
-function getStateInfo(state: ActivityItem['bidState'], colors: ThemeColors): { label: string; color: string; icon: keyof typeof Ionicons.glyphMap; nextAction: string } {
-  if (state === 'won') return { label: 'Won', color: colors.successText, icon: 'trophy-outline', nextAction: 'View result' };
-  if (state === 'lost') return { label: 'Lost', color: colors.textMuted, icon: 'close-circle-outline', nextAction: 'View result' };
-  if (state === 'outbid') return { label: "You're outbid", color: colors.dangerText, icon: 'trending-down', nextAction: 'Bid again' };
-  if (state === 'leading') return { label: "You're winning", color: colors.successText, icon: 'trending-up', nextAction: 'View auction' };
-  if (state === 'watching') return { label: 'Watching', color: colors.textSecondary, icon: 'eye-outline', nextAction: 'View auction' };
-  return { label: 'Active', color: colors.brand, icon: 'hammer-outline', nextAction: 'View auction' };
+/**
+ * Which catalogue entry names a bid's standing. These are the same entries the auction cards and
+ * the detail screen already resolve for the same fact, so a lot cannot be "You're winning" in the
+ * ledger a buyer keeps and "Leading" on the card of the lot that ledger refers to.
+ *
+ * `active` names no entry because it names nothing the app produces. `/users/me/auction-bids` assigns a
+ * standing to every row it returns — the value was only ever the initialiser of the route's local
+ * variable — and no other route emits it. It stays in the wire's union so a row cached by an older
+ * build keeps its meaning instead of being rejected, and this screen shows no standing for it rather
+ * than a word it made up for a state nobody designed a treatment for.
+ */
+function bidStateLabelKey(state: ActivityItem['bidState']): string | null {
+  switch (state) {
+    case 'won': return AUCTION_VIEWER_LABEL_KEYS.won;
+    case 'lost': return AUCTION_VIEWER_LABEL_KEYS.lost;
+    case 'outbid': return AUCTION_VIEWER_LABEL_KEYS.outbid;
+    case 'leading': return AUCTION_VIEWER_LABEL_KEYS.leading;
+    case 'watching': return AUCTION_VIEWER_LABEL_KEYS.watching;
+    default: return null;
+  }
 }
 
-function formatActivityTime(endsAt: string, lifecycle: string, nowMs: number): string {
-  const end = new Date(endsAt);
-  const now = new Date(nowMs);
-  const diff = end.getTime() - now.getTime();
+/** The next valid step, from the same action entries the detail dock uses. */
+function bidNextActionKey(state: ActivityItem['bidState']): string {
+  if (state === 'won' || state === 'lost') return 'presentation.action.viewResult';
+  if (state === 'outbid') return 'presentation.action.bidAgain';
+  return 'presentation.action.viewAuction';
+}
 
-  if (lifecycle === 'ended' || lifecycle === 'settled') return 'Ended';
-  if (lifecycle === 'cancelled') return 'Cancelled';
-  if (diff <= 0) return 'Ended';
+/**
+ * The standing chip. A null label means the record does not name a standing, and the chip is not built
+ * from a colour and a glyph alone: the colour, the glyph and the word are one claim in three channels,
+ * and inventing the word would mean inventing the other two with it.
+ */
+function getStateInfo(state: ActivityItem['bidState'], colors: ThemeColors): { label: string | null; color: string; icon: keyof typeof Ionicons.glyphMap; nextAction: string } {
+  const t = namespaceT('commerce');
+  const labelKey = bidStateLabelKey(state);
+  const label = labelKey ? t(auctionCopyKey(labelKey)) : null;
+  const nextAction = t(auctionCopyKey(bidNextActionKey(state)));
+  if (state === 'won') return { label, color: colors.successText, icon: 'trophy-outline', nextAction };
+  if (state === 'lost') return { label, color: colors.textMuted, icon: 'close-circle-outline', nextAction };
+  if (state === 'outbid') return { label, color: colors.dangerText, icon: 'trending-down', nextAction };
+  if (state === 'leading') return { label, color: colors.successText, icon: 'trending-up', nextAction };
+  if (state === 'watching') return { label, color: colors.textSecondary, icon: 'eye-outline', nextAction };
+  return { label, color: colors.textSecondary, icon: 'ellipse-outline', nextAction };
+}
 
-  const hours = Math.floor(diff / (60 * 60 * 1000));
-  const days = Math.floor(hours / 24);
-  if (days > 0) return `${days}d left`;
-  if (hours > 0) return `${hours}h left`;
-  const minutes = Math.floor(diff / (60 * 1000));
-  return `${minutes}m left`;
+/**
+ * The time column. The decision now belongs to the auction department's copy resolver rather than to
+ * this screen: which states are closed and which duration earns which band were both being answered
+ * here, privately, and both disagreed with the cards of the very lots this ledger lists.
+ *
+ * Both questions now go through the same two functions an auction card goes through: the state and
+ * the remaining time from `resolveAuctionTiming`, the words for them from `resolveTimeLabel`. A row
+ * and a card cannot disagree, because there is no second implementation to disagree with. It also
+ * makes an unopened lot honest for the first time: `/users/me/auction-bids` now carries `startsAt`,
+ * so a pre-bid on a lot whose bidding has not opened reads "Starts in 2d 3h" like its card instead of
+ * a countdown to a close that has not begun.
+ */
+function formatActivityTime(item: ActivityItem, nowMs: number): string {
+  return resolveTimeLabel(
+    resolveAuctionTiming(
+      {
+        startsAt: item.startsAt,
+        endsAt: item.endsAt,
+        lifecycle: item.lifecycle,
+        terminalReason: item.terminalReason,
+      },
+      nowMs,
+    ),
+  );
 }
 
 export default function MyBidsScreen() {
@@ -159,6 +223,13 @@ export default function MyBidsScreen() {
   // commerce namespace — activity keys live under commerce.auction.activity.*
   // (eBay `myebay_auction_bids_count` grammar: a real bid tally on the row).
   const { t } = useAppTranslation('commerce');
+  const filterTabs: Record<BidFilter, { label: string; accessibilityLabel: string }> = {
+    active: { label: t('auction.activity.tabs.active'), accessibilityLabel: t('auction.activity.tabs.activeA11y') },
+    won: { label: t('auction.activity.tabs.won'), accessibilityLabel: t('auction.activity.tabs.wonA11y') },
+    lost: { label: t('auction.activity.tabs.lost'), accessibilityLabel: t('auction.activity.tabs.lostA11y') },
+    watching: { label: t('auction.activity.tabs.watching'), accessibilityLabel: t('auction.activity.tabs.watchingA11y') },
+  };
+  const sortSoonestLabel = t('filters:sortOptions.endingSoonest');
   // Server-offset clock for the "Xh left" labels — same resync path as the
   // auction detail clock. Neither /users/me/auction-bids nor
   // /auctions/watchlist stamps `serverNow`; the board (GET /auctions) does,
@@ -330,6 +401,23 @@ export default function MyBidsScreen() {
 
   const renderBidItem = useCallback(({ item }: { item: ActivityItem }) => {
     const stateInfo = getStateInfo(item.bidState, colors);
+    // Leading is not the same as winning. A lot whose standing price sits under the seller's floor will
+    // not sell at that price, and until this row carried the posture the board said "You're leading" on
+    // such a lot with no qualification. Both answers come from the server; which rows may say so is
+    // decided by packages/domain/auctionReservePosture.js, not by this screen.
+    const reservePosture = resolveReservePosturePresentation({
+      reserveStatus: item.reserveStatus,
+      lifecycle: item.lifecycle,
+    });
+    const reserveNote = reservePosture ? t(auctionCopyKey(reservePosture.labelKey)) : null;
+    // The accessible name carries the same facts in the same reading order. It names a bid only where a
+    // bid exists: a watched lot has no "your bid", and the visual column already guards for it while the
+    // label did not.
+    const a11yParts: string[] = [item.title];
+    if (stateInfo.label) a11yParts.push(stateInfo.label);
+    if (reserveNote) a11yParts.push(reserveNote);
+    if (item.amountGbp > 0) a11yParts.push(`your bid ${formatFromFiat(item.amountGbp, 'GBP')}`);
+    if (item.bidCount > 0) a11yParts.push(t('auction.activity.bids', { count: item.bidCount }));
     return (
       <AnimatedPressable
         style={styles.activityRow}
@@ -340,7 +428,7 @@ export default function MyBidsScreen() {
         activeOpacity={0.92}
         scaleValue={0.985}
         accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${stateInfo.label}, your bid ${formatFromFiat(item.amountGbp, 'GBP')}${item.bidCount > 0 ? `, ${t('auction.activity.bids', { count: item.bidCount })}` : ''}`}
+        accessibilityLabel={a11yParts.join(', ')}
         accessibilityHint={item.bidState === 'outbid' ? 'Opens auction with bid sheet ready to place a new bid' : 'Opens auction details'}
       >
         {/* Edge-aligned imagery */}
@@ -362,34 +450,52 @@ export default function MyBidsScreen() {
         {/* Content — answers all activity questions */}
         <View style={styles.activityBody}>
           <BodyEmphasis style={styles.activityTitle} numberOfLines={1}>{item.title}</BodyEmphasis>
-          <View style={styles.activityStateRow}>
-            <AppIcon name={stateInfo.icon} size="xs" color={stateInfo.color} decorative />
-            <Text style={[styles.activityState, { color: stateInfo.color }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {stateInfo.label}
-            </Text>
-          </View>
+          {stateInfo.label || reserveNote ? (
+            <View style={styles.activityStateRow}>
+              {stateInfo.label ? (
+                <>
+                  <AppIcon name={stateInfo.icon} size="xs" color={stateInfo.color} decorative />
+                  <Text style={[styles.activityState, { color: stateInfo.color }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                    {stateInfo.label}
+                  </Text>
+                </>
+              ) : null}
+              {/* The posture qualifies the standing on the same line it qualifies, in the quiet tone of
+                  row metadata: the standing is the claim, the floor is the condition on it. No chip, no
+                  pill — a second container would give a supporting fact the weight of the headline. */}
+              {reserveNote ? (
+                <Text style={styles.activityReserveNote} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                  {reserveNote}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
           <View style={styles.activityPriceRow}>
             {item.amountGbp > 0 && (
               <View>
-                <Meta style={styles.activityPriceLabel}>Your bid</Meta>
+                <Meta style={styles.activityPriceLabel}>{t('auction.bid.yourBid')}</Meta>
                 <Body style={styles.activityPriceValue} numberOfLines={1}>
-                  {formatFromFiat(item.amountGbp, 'GBP', { izeFractionDigits: 3 })}
+                  {formatFromFiat(item.amountGbp, 'GBP')}
                 </Body>
               </View>
             )}
             {item.currentBidGbp > 0 && (
               <View style={[item.amountGbp > 0 && styles.activityPriceCol]}>
-                <Meta style={styles.activityPriceLabel}>Current</Meta>
+                <Meta style={styles.activityPriceLabel}>{t('auction.bid.currentBid')}</Meta>
                 <Body style={styles.activityPriceValue} numberOfLines={1}>
-                  {formatFromFiat(item.currentBidGbp, 'GBP', { izeFractionDigits: 3 })}
+                  {formatFromFiat(item.currentBidGbp, 'GBP')}
                 </Body>
               </View>
             )}
           </View>
           <View style={styles.activityMetaRow}>
             <View style={styles.activityMetaCol}>
+              {/* Named gap: this column label is still English in the source. It has no entry anywhere in the
+                  catalogue and no shared word to borrow, and removing it would leave one label-less column
+                  beside a labelled one — ragged baselines instead of less text. The countdown it heads names
+                  itself, so the honest fix is the layout, not a new word. */}
               <Meta style={styles.activityMetaLabel}>Time</Meta>
-              <Text style={styles.activityMetaValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{formatActivityTime(item.endsAt, item.lifecycle, minuteClock)}</Text>
+              <Text style={styles.activityMetaValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{formatActivityTime(item, minuteClock)}</Text>
             </View>
             {/* eBay `myebay_auction_bids_count` — the market heat on the
                 auction is a decision fact on both bid and watch rows. */}
@@ -399,14 +505,9 @@ export default function MyBidsScreen() {
                 <Text style={styles.activityMetaValue} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{item.bidCount}</Text>
               </View>
             )}
-            {(item.bidState === 'won' || item.bidState === 'lost') && (
-              <View style={styles.activityMetaCol}>
-                <Meta style={styles.activityMetaLabel}>Result</Meta>
-                <Text style={[styles.activityMetaValue, { color: stateInfo.color }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  {item.bidState === 'won' ? 'Won' : 'Lost'}
-                </Text>
-              </View>
-            )}
+            {/* No "Result: Won" column here. The state row above already carries the outcome with
+                an icon, a colour and the same word; a second column repeating it is a restated
+                label, and it is the first thing to collide with the Time column at large text. */}
             {item.bidState === 'outbid' && (
               <AnimatedPressable
                 style={styles.bidAgainBtn}
@@ -442,7 +543,7 @@ export default function MyBidsScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} />
 
-      <TradeHeader title="Auction Activity" onBack={() => navigation.goBack()} />
+      <TradeHeader title={t('auction.activity.title')} onBack={() => navigation.goBack()} />
 
       {/* State rail — separated bid filters and watching */}
       <ScrollView
@@ -451,30 +552,30 @@ export default function MyBidsScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.stateRailContent}
       >
-          {BID_FILTERS.map((opt) => (
+          {BID_FILTERS.map((value) => (
             <AnimatedPressable
-              key={opt.value}
-              style={[styles.stateRailTab, filter === opt.value && styles.stateRailTabActive]}
-              onPress={() => { haptics.selection(); setFilter(opt.value); }}
+              key={value}
+              style={[styles.stateRailTab, filter === value && styles.stateRailTabActive]}
+              onPress={() => { haptics.selection(); setFilter(value); }}
               accessibilityRole="button"
-              accessibilityLabel={opt.accessibilityLabel}
-              accessibilityState={{ selected: filter === opt.value }}
+              accessibilityLabel={filterTabs[value].accessibilityLabel}
+              accessibilityState={{ selected: filter === value }}
             >
-              <Text style={[styles.stateRailText, filter === opt.value && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {opt.label}
+              <Text style={[styles.stateRailText, filter === value && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {filterTabs[value].label}
               </Text>
             </AnimatedPressable>
           ))}
           <AnimatedPressable
-            key={WATCHING_FILTER.value}
-            style={[styles.stateRailTab, filter === WATCHING_FILTER.value && styles.stateRailTabActive]}
-            onPress={() => { haptics.selection(); setFilter(WATCHING_FILTER.value); }}
+            key={WATCHING_FILTER}
+            style={[styles.stateRailTab, filter === WATCHING_FILTER && styles.stateRailTabActive]}
+            onPress={() => { haptics.selection(); setFilter(WATCHING_FILTER); }}
             accessibilityRole="button"
-            accessibilityLabel={WATCHING_FILTER.accessibilityLabel}
-            accessibilityState={{ selected: filter === WATCHING_FILTER.value }}
+            accessibilityLabel={filterTabs[WATCHING_FILTER].accessibilityLabel}
+            accessibilityState={{ selected: filter === WATCHING_FILTER }}
           >
-            <Text style={[styles.stateRailText, filter === WATCHING_FILTER.value && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {WATCHING_FILTER.label}
+            <Text style={[styles.stateRailText, filter === WATCHING_FILTER && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              {filterTabs[WATCHING_FILTER].label}
             </Text>
           </AnimatedPressable>
           {/* Ending-soonest sort toggle — integrated into filter rail */}
@@ -484,16 +585,16 @@ export default function MyBidsScreen() {
                 style={[styles.stateRailTab, styles.sortChip, endingSoonest && styles.stateRailTabActive]}
                 onPress={() => { haptics.selection(); setEndingSoonest((v) => !v); }}
                 // A toggle is a switch: VoiceOver ignores `checked` on a
-                // button, so the sort state was silent. Static label names the
-                // setting; the checked state carries on/off.
+                // button, so the sort state was silent. The label is the setting's
+                // own name — the same words the chip draws — and the checked state
+                // carries on/off. A hint restating the label is a third telling.
                 accessibilityRole="switch"
-                accessibilityLabel="Ending soonest"
-                accessibilityHint="Sorts bids by auctions ending soonest"
+                accessibilityLabel={sortSoonestLabel}
                 accessibilityState={{ checked: endingSoonest }}
               >
                 <AppIcon concept="pending" size="xs" color={endingSoonest ? 'textPrimary' : 'textMuted'} decorative />
                 <Text style={[styles.stateRailText, endingSoonest && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                  Ending soonest
+                  {sortSoonestLabel}
                 </Text>
               </Pressable>
             </>
@@ -522,9 +623,9 @@ export default function MyBidsScreen() {
           ) : error ? (
             <EmptyState
               icon="cloud-offline-outline"
-              title={isOffline ? 'You are offline' : "Couldn't load bids"}
-              subtitle={isOffline ? 'Check your connection and try again.' : error}
-              ctaLabel="Retry"
+              title={isOffline ? t('stateCopy:variants.offline.headline') : t('auction.activity.unavailableTitle')}
+              subtitle={isOffline ? t('stateCopy:variants.offline.body') : t('auction.activity.unavailableBody')}
+              ctaLabel={t('common:buttons.retry')}
               onCtaPress={() => { setError(null); setLoading(true); void fetchItems(filter); }}
             />
           ) : (
@@ -652,12 +753,23 @@ function createStyles(colors: ThemeColors) {
   activityStateRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    // A standing and the condition on it are two short phrases at normal sizes; at accessibility text
+    // sizes they are two long ones, and clipping the reserve reading off the end would drop the only
+    // part of the row that says the lot may not sell.
+    flexWrap: 'wrap',
     gap: Space.xs,
     marginBottom: Space.xsSm },
   activityState: {
     fontSize: TypographyV2.meta.size,
     fontWeight: '600',
     fontFamily: TypographyV2.meta.fontFamily },
+  activityReserveNote: {
+    // Same size as the standing, one step down in weight and colour: it reads with the chip and never
+    // competes with it.
+    fontSize: TypographyV2.meta.size,
+    color: colors.textMuted,
+    fontFamily: TypographyV2.meta.fontFamily,
+    marginLeft: Space.xxs },
   activityPriceRow: {
     flexDirection: 'row',
     gap: Space.md,

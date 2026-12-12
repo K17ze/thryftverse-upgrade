@@ -131,6 +131,8 @@ export function useStagedMedia(purpose: 'look' | 'poster'): StagedMediaState {
 interface MediaFieldProps {
   id: string;
   media: StagedMedia | null;
+  /** Keep authoring crops aligned with the surface that publishes this media. */
+  focalPoint?: { x: number; y: number };
   /** e.g. 'look' | 'poster' — controls the upload folder/scope. */
   disabled?: boolean;
   onPick: (file: File) => void;
@@ -139,7 +141,7 @@ interface MediaFieldProps {
   overlay?: React.ReactNode;
 }
 
-export function MediaField({ id, media, disabled, onPick, onClear, overlay }: MediaFieldProps) {
+export function MediaField({ id, media, focalPoint, disabled, onPick, onClear, overlay }: MediaFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   /** getUserMedia is a secure-context, post-mount capability — the capture
@@ -173,6 +175,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
             <video
               src={media.previewUrl}
               className="aspect-product w-full object-cover"
+              style={focalPoint ? { objectPosition: `${focalPoint.x * 100}% ${focalPoint.y * 100}%` } : undefined}
               muted
               playsInline
               controls={!media.uploading}
@@ -184,6 +187,7 @@ export function MediaField({ id, media, disabled, onPick, onClear, overlay }: Me
             <AppImage
               src={media.previewUrl}
               alt="Selected media preview"
+              focalPoint={focalPoint}
               sizes="(max-width: 640px) 100vw, 560px"
               className="aspect-product w-full"
             />

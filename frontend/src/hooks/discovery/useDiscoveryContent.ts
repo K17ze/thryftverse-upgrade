@@ -9,9 +9,7 @@ import {
   type GalleriaCollection,
   type GalleriaEditorial } from '../../services/galleriaApi';
 
-/** Identity of each independently-loaded discovery module. The feed view
- *  uses this to render a restrained inline retry at the failed module's own
- *  position — never a generic note over healthy modules (FRESH-10). */
+/** Identity of each independently-loaded discovery module. */
 export type DiscoveryModuleId =
   | 'looks'
   | 'posters'
@@ -19,11 +17,15 @@ export type DiscoveryModuleId =
   | 'collections'
   | 'editorials';
 
+const MODULES: DiscoveryModuleId[] = ['looks', 'posters', 'moodboards', 'collections', 'editorials'];
+type ModuleEpochs = Record<DiscoveryModuleId, number>;
+const emptyEpochs = (): ModuleEpochs => ({ looks: 0, posters: 0, moodboards: 0, collections: 0, editorials: 0 });
+
 /**
- * Loads the editorial discovery modules — looks, poster stories, public
- * moodboards, curated collections and editorials — with a Promise.allSettled
- * fan-out: every source is independent, and only a total failure surfaces
- * the discovery-level error state.
+ * Discovery content is a set of independently useful modules. Each request
+ * commits as soon as it settles, retaining the last good value on failure.
+ * A keyed retry touches just its source; per-module epochs ensure a late
+ * response can never replace a newer retry or a pull-to-refresh result.
  */
 export function useDiscoveryContent() {
   const [looks, setLooks] = useState<LookApiItem[]>([]);
@@ -32,62 +34,92 @@ export function useDiscoveryContent() {
   const [collections, setCollections] = useState<GalleriaCollection[]>([]);
   const [editorials, setEditorials] = useState<GalleriaEditorial[]>([]);
   const [isDiscoveryLoading, setIsDiscoveryLoading] = useState(true);
-  // A flag, not a message — the view layer owns the localized error copy
-  // (`feed.errorTitle` / `feed.errorSubtitle`); a fabricated sentence here
-  // could never be what the screen says.
-  const [discoveryFailed, setDiscoveryFailed] = useState(false);
-  // Per-module freshness (F21/FRESH-10): modules that rejected their last
-  // refresh, by identity. Their previous data stays visible, but the surface
-  // must attribute the failure to the module — not a generic note.
   const [staleModules, setStaleModules] = useState<DiscoveryModuleId[]>([]);
+  const [loadingModules, setLoadingModules] = useState<DiscoveryModuleId[]>([]);
+  const epochs = useRef<ModuleEpochs>(emptyEpochs());
+  const inFlight = useRef<Partial<Record<DiscoveryModuleId, Promise<void>>>>({});
+  const mounted = useRef(false);
+  const loadEpoch = useRef(0);
 
-  // ── Request identity (FRESH-02) ──
-  // Monotonic epoch bumped on every load — the mount effect and
-  // pull-to-refresh (UnifiedDiscoveryScreen.handleRefresh) can overlap,
-  // and a stale load's writes must never overwrite fresher module data,
-  // re-mark just-refreshed modules as stale, or clear isDiscoveryLoading
-  // while a newer load is still in flight. Same convention as
-  // useDiscoverySearch (searchEpochRef) and useForYouFeed (feedEpochRef).
-  const loadEpochRef = useRef(0);
-
-  // ── Load all discovery content ──
-  const loadDiscoveryContent = useCallback(async () => {
-    const epoch = ++loadEpochRef.current;
-    setIsDiscoveryLoading(true);
-    setDiscoveryFailed(false);
-    const [looksRes, postersRes, moodboardsRes, colsRes, edsRes] = await Promise.allSettled([
-      fetchLooksFromApi({ status: 'published', sort: 'foryou', limit: 6 }),
-      fetchPosterStories({ active: true, limit: 4 }),
-      fetchPublicMoodboards(),
-      fetchGalleriaCollections(),
-      fetchGalleriaEditorials(),
-    ]);
-
-    // A newer load was issued while this one was in flight — every write
-    // below belongs to a dead identity and is dropped.
-    if (epoch !== loadEpochRef.current) return;
-
-    let fulfilled = 0;
-    const stale: DiscoveryModuleId[] = [];
-    if (looksRes.status === 'fulfilled') { setLooks(looksRes.value.items ?? []); fulfilled++; } else { stale.push('looks'); }
-    if (postersRes.status === 'fulfilled') { setPosters(postersRes.value.items ?? []); fulfilled++; } else { stale.push('posters'); }
-    if (moodboardsRes.status === 'fulfilled') {
-      setMoodboards(moodboardsRes.value.filter((m) => !m.isDemo));
-      fulfilled++;
-    } else { stale.push('moodboards'); }
-    if (colsRes.status === 'fulfilled') { setCollections(colsRes.value); fulfilled++; } else { stale.push('collections'); }
-    if (edsRes.status === 'fulfilled') { setEditorials(edsRes.value); fulfilled++; } else { stale.push('editorials'); }
-    setStaleModules(stale);
-
-    // If every discovery endpoint failed, surface an error state.
-    if (fulfilled === 0) {
-      setDiscoveryFailed(true);
-    }
-    setIsDiscoveryLoading(false);
+  const setModuleStale = useCallback((module: DiscoveryModuleId, stale: boolean) => {
+    setStaleModules((current) => {
+      if (stale) return current.includes(module) ? current : [...current, module];
+      return current.filter((candidate) => candidate !== module);
+    });
   }, []);
 
+  const retryModule = useCallback((module: DiscoveryModuleId, force = false): Promise<void> => {
+    const pending = inFlight.current[module];
+    if (pending && !force) return pending;
+    const request = ++epochs.current[module];
+    setLoadingModules((current) => current.includes(module) ? current : [...current, module]);
+    const task = (async () => {
+      try {
+        switch (module) {
+          case 'looks': {
+            const response = await fetchLooksFromApi({ status: 'published', sort: 'foryou', limit: 6 });
+            if (!mounted.current || request !== epochs.current.looks) return;
+            setLooks(response.items ?? []);
+            break;
+          }
+          case 'posters': {
+            const response = await fetchPosterStories({ active: true, limit: 4 });
+            if (!mounted.current || request !== epochs.current.posters) return;
+            setPosters(response.items ?? []);
+            break;
+          }
+          case 'moodboards': {
+            const response = await fetchPublicMoodboards();
+            if (!mounted.current || request !== epochs.current.moodboards) return;
+            setMoodboards(response.filter((moodboard) => !moodboard.isDemo));
+            break;
+          }
+          case 'collections': {
+            const response = await fetchGalleriaCollections();
+            if (!mounted.current || request !== epochs.current.collections) return;
+            setCollections(response);
+            break;
+          }
+          case 'editorials': {
+            const response = await fetchGalleriaEditorials();
+            if (!mounted.current || request !== epochs.current.editorials) return;
+            setEditorials(response);
+            break;
+          }
+        }
+        setModuleStale(module, false);
+      } catch {
+        if (mounted.current && request === epochs.current[module]) setModuleStale(module, true);
+        // A module failure is local. Existing content stays on screen and the
+        // feed positions its retry beside that module.
+      } finally {
+        if (mounted.current && request === epochs.current[module]) {
+          setLoadingModules((current) => current.filter((candidate) => candidate !== module));
+        }
+      }
+    })();
+    inFlight.current[module] = task;
+    void task.finally(() => {
+      if (inFlight.current[module] === task) delete inFlight.current[module];
+    });
+    return task;
+  }, [setModuleStale]);
+
+  const loadDiscoveryContent = useCallback(async () => {
+    const request = ++loadEpoch.current;
+    if (mounted.current) setIsDiscoveryLoading(true);
+    await Promise.all(MODULES.map((module) => retryModule(module, true)));
+    if (mounted.current && request === loadEpoch.current) setIsDiscoveryLoading(false);
+  }, [retryModule]);
+
   useEffect(() => {
+    mounted.current = true;
     void loadDiscoveryContent();
+    return () => {
+      mounted.current = false;
+      loadEpoch.current += 1;
+      for (const module of MODULES) epochs.current[module] += 1;
+    };
   }, [loadDiscoveryContent]);
 
   return {
@@ -97,8 +129,10 @@ export function useDiscoveryContent() {
     collections,
     editorials,
     isDiscoveryLoading,
-    discoveryFailed,
+    discoveryFailed: staleModules.length === MODULES.length,
     staleModules,
+    loadingModules,
     loadDiscoveryContent,
+    retryModule,
   };
 }

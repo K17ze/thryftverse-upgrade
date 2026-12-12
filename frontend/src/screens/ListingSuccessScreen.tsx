@@ -65,13 +65,14 @@ export type PublishOutcomeKey =
   | 'publish.outcome.paused'
   | 'publish.outcome.sold'
   | 'publish.outcome.draft'
+  | 'publish.outcome.scheduled'
   | 'publish.outcome.checking'
   | 'publish.outcome.unrecognised';
 
 /**
  * The one place this surface decides what it is telling the seller. Maps the
  * vocabulary the listings API actually sends (`active`, `risk_pending`,
- * `paused`, `sold`, `draft`) to a sentence and a tone. An unmapped status is
+ * `paused`, `sold`, `draft`, `scheduled`) to a sentence and a tone. An unmapped status is
  * stated as unconfirmed rather than passed through as a raw server string, and
  * no status at all — the create response carried none and the fresh row has not
  * arrived — is a stated state of its own, not a success.
@@ -88,6 +89,10 @@ export function resolvePublishOutcome(status: string | null): { copyKey: Publish
       return { copyKey: 'publish.outcome.sold', tone: 'closed' };
     case 'draft':
       return { copyKey: 'publish.outcome.draft', tone: 'quiet' };
+    case 'scheduled':
+      // A queued publish is a confirmed outcome with a future, not an unconfirmed one. Before this
+      // case existed, the seller who scheduled a listing was told the app could not confirm it.
+      return { copyKey: 'publish.outcome.scheduled', tone: 'quiet' };
     case null:
       return { copyKey: 'publish.outcome.checking', tone: 'quiet' };
     default:

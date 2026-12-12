@@ -11,6 +11,9 @@
  *                   locales just `stateCopy.actions` is authored below so
  *                   recovery buttons read natively while domain strings
  *                   fall back to en (mirrors mobile's actual coverage).
+ *   - listing     — the domain vocabulary a web surface renders, copied from
+ *                   each locale's own file by PORTED_DOMAIN_PATHS below. Not a
+ *                   whole namespace: the paths the product page actually names.
  *   - chrome      — web chrome labels (header/nav/footer/tab bar). Mobile
  *                   has no chrome namespace, so these are authored here in
  *                   the CHROME table. Brand names (Co-Own, Galleria, Pulse,
@@ -580,6 +583,118 @@ const STATE_COPY_ACTIONS = {
   zh: { tryAgain: '重试', refresh: '刷新', browseListings: '浏览商品', addListing: '添加商品', clearFilters: '清除筛选' },
 };
 
+/* ── Ported domain vocabulary ─────────────────────────────────────────────
+   Copy a web surface needs is owned by the mobile catalogue, not authored
+   here. Each entry is a dotted path into a namespace whose strings the web
+   actually renders.
+
+   Why these particular paths: the backend answers a non-viewable listing with
+   a *reason code* resolved by packages/domain/listingCapabilities.js
+   (resolveListingVisibilityReason), and both clients name that reason through
+   the shared status vocabulary in packages/domain/listingStatus.js. A client
+   that renders the state but not the vocabulary is a client that names a real
+   marketplace state in English at every reader — so the vocabulary the state
+   uses is ported with it. `listing.status.*` labels ship translated in all 13
+   locales, exactly as on mobile; the explanation strings that exist only in en
+   stay en-only and resolve through the fallback, again exactly as on mobile.
+
+   Grown per surface, never wholesale: add a path when a web surface renders
+   it, not because the namespace exists. */
+
+const PORTED_DOMAIN_PATHS = [
+  'listing.status.reserved.label',
+  'listing.status.reserved.explanation',
+  'listing.status.inAuction.label',
+  'listing.status.inAuction.explanation',
+  'listing.status.scheduled.label',
+  'listing.status.scheduled.explanation',
+  // The verb a queued listing accepts, and what its answer says. `unschedule` is
+  // the only owner action a scheduled row takes (backend/api/src/routes/
+  // listingLifecycle.ts), so the shelf needs the action and its outcome in the
+  // same vocabulary as the state itself.
+  'listing.status.scheduled.actionLabel',
+  'listing.status.scheduled.outcome',
+  'listing.status.risk_pending.label',
+  'listing.status.risk_pending.explanation',
+  // Every status the shared resolver can answer, because the seller's table names
+  // a row through `listingStatusLabelKey(status)` — a badge for whichever state
+  // the row is actually in. Porting a subset would leave 'Active', 'Draft' and
+  // 'Sold' rendering their own key paths on the most-used seller surface.
+  'listing.status.active.label',
+  'listing.status.draft.label',
+  'listing.status.paused.label',
+  'listing.status.sold.label',
+  'listing.status.deleted.label',
+  'listing.status.unknown.label',
+  // The inventory tally header. The native summary row names these five figures
+  // from the catalogue; the web strip had the same five words written inline.
+  'inventory.summary.items',
+  'inventory.summary.active',
+  'inventory.summary.paused',
+  'inventory.summary.sold',
+  'inventory.summary.value',
+  // The filter chips and the sort verbs the shelf offers.
+  'inventory.tabs.all',
+  'inventory.tabs.active',
+  'inventory.tabs.paused',
+  'inventory.tabs.sold',
+  'inventory.tabs.draft',
+  'search.sort.newest',
+  'search.sort.mostLiked',
+  // The relist command's own vocabulary. `relist` is not a status transition, so
+  // it is the one lifecycle verb whose wording lives under `listing.manage.*`
+  // rather than under a status key — and it is already authored, including the
+  // "this listing can't be relisted" answer a 409 maps to.
+  'listing.manage.relist.action',
+  'listing.manage.relist.success',
+  'listing.manage.relist.notEligible',
+  'listing.manage.relist.failed',
+  'listing.detail.dock.sold',
+  'listing.detail.dock.blocked',
+  'listing.detail.dock.sellerRestricted',
+  'listing.detail.dock.unavailableDraft',
+  'listing.detail.dock.unavailableDraftBody',
+  'listing.detail.dock.unavailablePaused',
+  'listing.detail.dock.unavailablePausedBody',
+  'listing.detail.dock.unavailableMissingPrice',
+  'listing.detail.dock.unavailableMissingPriceBody',
+  'listing.detail.dock.unavailableMissingSeller',
+  'listing.detail.dock.unavailableMissingSellerBody',
+  'listing.detail.dock.unavailableUnknown',
+  'listing.detail.dock.unavailableUnknownBody',
+  'listing.detail.dock.unavailableGeneric',
+  'listing.detail.dock.unavailableGenericBody',
+  'listing.detail.blockedSeller',
+  'listing.detail.browseSimilar',
+  'listing.detail.messageSeller',
+  'listing.detail.buyNow',
+  'listing.detail.makeOffer',
+];
+
+/** Copy only the listed paths, in their nested shape, rooted at the catalogue
+ *  root so the result merges straight into the message tree. A locale without a
+ *  path simply omits it and resolves through the en fallback at lookup time. */
+function pickPaths(source, paths) {
+  const out = {};
+  for (const path of paths) {
+    const parts = path.split('.');
+    let node = source;
+    for (const part of parts) {
+      if (node == null || typeof node !== 'object') node = undefined;
+      else node = node[part];
+    }
+    if (typeof node !== 'string') continue;
+    let target = out;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      const part = parts[i];
+      if (typeof target[part] !== 'object' || target[part] === null) target[part] = {};
+      target = target[part];
+    }
+    target[parts[parts.length - 1]] = node;
+  }
+  return out;
+}
+
 /* ── Generation ─────────────────────────────────────────────────────────── */
 
 mkdirSync(OUT, { recursive: true });
@@ -587,7 +702,8 @@ mkdirSync(OUT, { recursive: true });
 const HEADER = `/**
  * GENERATED FILE — do not edit by hand.
  * Regenerate: node scripts/sync-locales.mjs (from web/)
- * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy)
+ * Source: frontend/src/i18n/locales/<code>.json (common, stateCopy, and the
+ *         ported domain vocabulary paths listed in the generator)
  *         + authored chrome/sync/offline tables in the generator.
  */
 `;
@@ -613,6 +729,9 @@ for (const code of CODES) {
   if (code === 'en') {
     messages.stateCopy = { ...messages.stateCopy, ...STATE_COPY_WEB_EN };
   }
+  // Ported domain vocabulary — the mobile file is the author of these strings;
+  // this file only decides which of them a web surface is allowed to read.
+  Object.assign(messages, pickPaths(raw, PORTED_DOMAIN_PATHS));
 
   const body =
     code === 'en'

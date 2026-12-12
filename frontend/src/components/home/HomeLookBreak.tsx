@@ -25,6 +25,10 @@ export interface HomeLookBreakLook {
   sellerUsername?: string;
   sellerAvatar?: string;
   taggedCount?: number;
+  /** Progressive first paint — blurhash frame while the cover decodes. */
+  blurhash?: string;
+  /** Authored crop anchor for the cover. */
+  focalPoint?: { x: number; y: number } | null;
 }
 
 export interface HomeLookBreakProps {
@@ -68,6 +72,8 @@ export function HomeLookBreak({ looks, windowWidth, gridInset }: HomeLookBreakPr
                 style={styles.lookImage}
                 contentFit="cover"
                 downscaleWidth={LOOK_CARD_WIDTH}
+                blurhash={look.blurhash}
+                focalPoint={look.focalPoint ?? undefined}
               />
               {/* Bottom scrim + overlay row — the same media-anchored readout
                   grammar HomeDiscoveryCard paints for price: creator on the

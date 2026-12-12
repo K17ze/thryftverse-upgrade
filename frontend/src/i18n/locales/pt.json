@@ -814,6 +814,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "Reservada" },
+      "active": { "label": "Ativo" },
+      "draft": { "label": "Rascunho" },
+      "paused": { "label": "Pausado" },
+      "sold": { "label": "Vendido" },
+      "deleted": { "label": "Excluído" },
+      "scheduled": {
+        "label": "Agendado",
+        "explanation": "Este anúncio será publicado no horário que você definiu. Até lá, não fica visível para os compradores.",
+        "actionLabel": "Cancelar agendamento",
+        "outcome": "Removido do agendamento. Ele continua como rascunho até você publicá-lo."
+      },
+      "risk_pending": {
+        "label": "Em análise",
+        "explanation": "Este anúncio está retido enquanto é analisado. Seu status não pode ser alterado agora."
+      },
+      "unknown": { "label": "Desconhecido" }
+    },
+    "manage": {
+      "title": "Gerir anúncio",
+      "titleAuction": "Gerir leilão",
+      "titleCoOwn": "Gerir anúncio Co-Own",
+      "listingNotFound": "Anúncio não encontrado",
+      "listingRemoved": "Este anúncio pode ter sido removido.",
+      "couldNotLoad": "Não foi possível carregar o anúncio",
+      "permissionDenied": "Permissão negada",
+      "noPermission": "Não tens permissão para gerir este anúncio.",
+      "stateChanged": "Este anúncio mudou noutro lugar. O estado mais recente é mostrado.",
+      "editListing": "Editar anúncio",
+      "preview": "Pré-visualizar",
+      "more": "Mais",
+      "moreActions": "Mais ações",
+      "listingDetails": "Detalhes do anúncio",
+      "priceAndOffers": "Preço e ofertas",
+      "delivery": "Entrega",
+      "shippingOptions": "Opções de envio",
+      "format": "Modalidade",
+      "poster": "Cartaz",
+      "wishlists": "Listas de desejos",
+      "saves": "Guardados",
+      "buyerActivity": "Atividade de compradores",
+      "questions": "Perguntas",
+      "activeOffers": "Ofertas ativas",
+      "noOffersYet": "Ainda sem ofertas",
+      "viewAnalytics": "Ver estatísticas",
+      "analyticsSubtitle": "Desempenho de todos os teus anúncios",
+      "viewQuestions": "Ver perguntas",
+      "viewOffers": "Ver ofertas",
+      "timeOnMarket": "Tempo à venda",
+      "offerToLikers": "Oferecer a interessados",
+      "offerToLikersNone": "Nenhum interessado recebeu esta oferta",
+      "offerToLikersFailed": "Não foi possível enviar a oferta — tenta novamente",
+      "pauseListing": "Pausar anúncio",
+      "pauseSubtitle": "Ocultar temporariamente aos compradores",
+      "markAsSold": "Marcar como vendido",
+      "markSoldSubtitle": "Deixou de estar disponível para compra",
+      "reactivateListing": "Reativar anúncio",
+      "reactivateSubtitle": "Voltar a mostrar aos compradores",
+      "soldRecord": "Venda registada",
+      "soldRecordSubtitle": "Anúncios vendidos são mantidos no histórico de vendas e não podem ser reativados nem removidos.",
+      "deleteListing": "Remover anúncio",
+      "deleteSubtitle": "Remover este anúncio permanentemente",
+      "deleteHint": "Esta ação não pode ser anulada",
+      "deleteTitle": "Remover anúncio",
+      "deleteMessage": "Isto não pode ser anulado. Remover este anúncio permanentemente?",
+      "deleted": "Anúncio removido.",
+      "deleteFailed": "Não foi possível remover o anúncio",
+      "markSoldTitle": "Marcar como vendido",
+      "markSoldMessage": "Este artigo deixará de estar disponível para compra.",
+      "markSold": "Marcar vendido",
+      "markedSold": "Anúncio marcado como vendido.",
+      "updateFailed": "Não foi possível atualizar o anúncio",
+      "paused": "Anúncio pausado",
+      "reactivated": "Anúncio reativado",
+      "shareFailed": "Não foi possível partilhar este anúncio",
+      "shareMessage": "O meu anúncio {{title}} na Thryftverse por {{price}}. {{link}}",
+      "sellSimilar": "Vender algo parecido",
+      "endListing": "Encerrar anúncio",
+      "relist": {
+        "action": "Republicar",
+        "subtitle": "Vender novamente como um novo anúncio",
+        "success": "Anúncio republicado",
+        "notEligible": "Este anúncio não pode ser republicado",
+        "failed": "Não foi possível republicar este anúncio"
+      }
+    },
+    "publish": {
+      "yourListing": "O teu anúncio",
+      "pricePending": "Preço não definido",
+      "outcome": {
+        "live": "O teu artigo está ativo na Thryftverse e visível aos compradores.",
+        "underReview": "Está a aguardar análise. Os compradores ainda não o conseguem ver.",
+        "paused": "Está pausado e oculto aos compradores até retomares.",
+        "sold": "Está marcado como vendido e deixou de estar à venda.",
+        "draft": "Foi guardado como rascunho. Publica-o para o tornar visível.",
+        "scheduled": "Está agendado para ser publicado na hora definida. Os compradores não o conseguem ver antes disso.",
+        "checking": "Estamos a confirmar o estado do anúncio com a Thryftverse.",
+        "unrecognised": "Ainda não conseguimos confirmar o estado deste anúncio. O estado mais recente aparecerá aqui."
+      },
+      "actions": {
+        "viewListing": "Ver anúncio",
+        "manageListing": "Gerir anúncio",
+        "shareListing": "Partilhar anúncio",
+        "createAnother": "Anunciar outro artigo",
+        "continueBrowsing": "Continuar a explorar"
+      },
+      "share": {
+        "title": "Partilhar anúncio",
+        "message": "{{title}} na Thryftverse"
+      },
+      "support": "Ajuda com este anúncio"
+    },
     "sellerPolicies": {
       "shipping": "Envio",
       "returns": "Devoluções"
@@ -875,11 +988,7 @@
       "couldNotOpenLibrary": "Não foi possível abrir sua biblioteca de fotos",
       "mediaFailedRetry": "Uma foto não pôde ser carregada. Tente novamente.",
       "retry": "Tentar novamente",
-      "lockedPhotos": "Fotos bloqueadas durante a edição",
-      "statusDraft": "Rascunho",
-      "statusActive": "Ativo",
-      "statusPaused": "Pausado",
-      "statusSold": "Vendido"
+      "lockedPhotos": "Fotos bloqueadas durante a edição"
     },
     "create": {
       "title": "Vender",
@@ -1006,6 +1115,9 @@
   "messaging": {
     "compose": {
       "placeholder": "Mensagem...",
+      "restrictedNotice": "Apenas administradores podem enviar mensagens neste grupo.",
+      "permissionCheckFailed": "Não foi possível verificar as permissões de mensagem deste grupo.",
+      "permissionRetry": "Tentar novamente",
       "send": "Enviar",
       "attach": "Anexar",
       "attachPhoto": "Foto",
@@ -1054,7 +1166,12 @@
       "savedInChat": "Salvo",
       "tapToRetry": "Toque para tentar novamente",
       "messageDeleted": "Esta mensagem foi excluída",
-      "youDeletedMessage": "Você excluiu esta mensagem"
+      "youDeletedMessage": "Você excluiu esta mensagem",
+      "contextTitle": "Contexto da mensagem",
+      "contextLoading": "Carregando contexto da mensagem…",
+      "contextLoadError": "Não foi possível carregar esta mensagem. Verifique sua conexão e tente novamente.",
+      "contextUnavailable": "Esta mensagem não está disponível nesta conversa.",
+      "contextReferenced": "Mensagem referenciada"
     },
     "inbox": {
       "primary": "Principal",
@@ -1157,7 +1274,6 @@
       "noMediaSubtitle": "Fotos e vídeos compartilhados nesta conversa aparecerão aqui.",
       "videoThumbnail": "Miniatura do vídeo",
       "deleteSelected": "Excluir mídia selecionada",
-      "summary": "{{photoCount}} foto{{photoPlural}} · {{videoCount}} vídeo{{videoPlural}}",
       "select": "Selecionar",
       "deselect": "Desmarcar",
       "photo": "foto",
@@ -1322,6 +1438,7 @@
     "search": {
       "placeholder": "Pesquisar no chat",
       "inConversation": "Pesquisar na conversa",
+      "noMatches": "Sem correspondências",
       "previousResult": "Resultado anterior",
       "nextResult": "Próximo resultado",
       "closeSearch": "Fechar pesquisa",
@@ -1349,6 +1466,36 @@
       "systemSender": "Sistema",
       "untitledGroup": "Grupo sem título",
       "noMessages": "Nenhuma mensagem ainda"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "Falha ao enviar o rascunho do agente. Toque para tentar novamente.",
+      "mediaUploadFailed": "Falha no envio. Toque na mídia para tentar novamente.",
+      "documentUploadFailed": "Falha ao enviar o documento. Toque para tentar novamente.",
+      "voiceUploadFailed": "Falha ao enviar a mensagem de voz. Toque nela para tentar novamente.",
+      "editExpired": "Esta mensagem não pode mais ser editada.",
+      "editFailed": "Falha ao editar. Verifique sua conexão e tente novamente.",
+      "saveRemoveFailed": "Não foi possível remover a marca de salvo. Tente novamente.",
+      "saveAddFailed": "Não foi possível salvar esta mensagem. Tente novamente.",
+      "deleteServerConfirmed": "As mensagens foram excluídas no servidor e não podem ser restauradas.",
+      "deletePartial": "Algumas mensagens podem não ter sido excluídas no servidor.",
+      "deleteEveryoneFailed": "Falha ao excluir. A mensagem ainda pode estar visível para outras pessoas.",
+      "deleteLocalOnly": "Mensagem excluída no seu dispositivo. Ela ainda pode estar visível para outras pessoas.",
+      "agentConnectFailed": "Não foi possível conectar o agente. Tente novamente.",
+      "agentRemoved": "Agente removido",
+      "agentRemoveFailed": "Não foi possível remover o agente. Tente novamente.",
+      "offerMissingReference": "Não é possível aceitar esta oferta — referência da oferta ausente.",
+      "offerAcceptedOrderUnavailable": "Oferta aceita. O pedido não pôde ser aberto a partir daqui.",
+      "offerAcceptFailed": "Não foi possível aceitar a oferta. Tente novamente.",
+      "offerDeclineMissingReference": "Não é possível recusar esta oferta — referência da oferta ausente.",
+      "offerDeclineFailed": "Não foi possível recusar a oferta. Tente novamente.",
+      "offerCancelMissingReference": "Não é possível cancelar esta oferta — referência da oferta ausente.",
+      "offerCancelFailed": "Não foi possível cancelar a oferta. Tente novamente.",
+      "offerCounterNoListing": "Não é possível contrapropor sem um anúncio vinculado.",
+      "cannotSend": "Você não pode enviar mensagens nesta conversa.",
+      "conversationClosed": "Você não pode mais enviar mensagens nesta conversa.",
+      "blockedByRecipient": "Você não pode enviar mensagens para este usuário.",
+      "listingShareUnconfirmed": "O compartilhamento do anúncio pode não ter sido enviado. Verifique sua conexão.",
+      "agentConnected": "{{name}} conectado"
     },
     "messageActions": {
       "dismissReply": "Dispensar resposta",
@@ -1587,9 +1734,7 @@
           "secondChance": "Segunda chance"
         },
         "actions": {
-          "payNow": "Pagar agora",
           "more": "Mais",
-          "notifyMe": "Me avise",
           "buyNow": "Comprar agora"
         },
         "live": {
@@ -2149,6 +2294,8 @@
       }
     },
     "bag": {
+      "restStayInBag_one": "{{count}} item a mais fica na sua sacola — verifique o próximo.",
+      "restStayInBag_other": "{{count}} itens a mais ficam na sua sacola — verifique os próximos.",
       "sellerItems_one": "{{count}} item de {{seller}}",
       "sellerItems_other": "{{count}} itens de {{seller}}",
       "subtotal_one": "Subtotal ({{count}} item)",
@@ -2222,7 +2369,9 @@
       },
       "orderedItem": "Artigo encomendado",
       "contextSold": "Vendido",
-      "deadlineBy": "Enviar até {{date}}"
+      "deadlineBy": "Enviar até {{date}}",
+      "deadlineUnavailable": "Prazo de envio indisponível",
+      "deadlineSlaRecorded": "Prazo de envio não cumprido — registrado neste pedido"
     },
     "hint": {
       "sellerDelivered": "Encomenda concluída",
@@ -3333,6 +3482,30 @@
       "menu": {
         "orders": "Pedidos",
         "priceAlerts": "Alertas de preço"
+      },
+      "status": {
+        "offering": "Em oferta",
+        "tradingPaused": "Negociação pausada",
+        "trading": "Em negociação",
+        "allocated": "Alocado",
+        "closed": "Encerrado",
+        "availableToTrade": "Disponível para negociar",
+        "fundingEnded": "Financiamento encerrado"
+      },
+      "labels": {
+        "lastSettled": "Última negociação liquidada",
+        "referenceValuation": "Avaliação de referência",
+        "unpriced": "Sem avaliação",
+        "valuationUnavailable": "Avaliação indisponível",
+        "staleMark": "Cotação desatualizada"
+      },
+      "support": {
+        "title": "Suporte",
+        "contact": "Falar com o suporte",
+        "availableNow": "Disponível agora",
+        "leaveMessage": "Deixe uma mensagem",
+        "raiseDispute": "Abrir uma disputa",
+        "history": "Histórico de suporte"
       },
       "positions": {
         "retry": "Tentar novamente"

@@ -86,11 +86,19 @@ export interface SheetFrame {
   right: number;
 }
 
+/** Narrowest sheet the content rows can lay out in without wrapping to slivers. */
+const MIN_SHEET_WIDTH = 280;
+
 /** Return the absolute-positioning frame for a centred, width-capped sheet. */
 export function sheetFrameFor(windowWidth: number, cap: number = SheetChrome.maxWidth): SheetFrame {
-  const width = Math.min(windowWidth, cap);
+  // A window width of 0 means dimensions have not synced yet (Android dimension
+  // event race during a screen transition). Collapsing to that value rendered
+  // every sheet as a ~30px sliver with 1-3 character text wraps; report an empty
+  // frame instead so the consumer can skip a frame rather than draw a sliver.
+  if (windowWidth <= 0) return { width: 0, left: 0, right: 0 };
+  const width = Math.max(MIN_SHEET_WIDTH, Math.min(windowWidth, cap));
   // The leftover width is split equally between the two sides to centre the frame.
-  const inset = (windowWidth - width) / 2;
+  const inset = Math.max(0, (windowWidth - width) / 2);
   return { width, left: inset, right: inset };
 }
 

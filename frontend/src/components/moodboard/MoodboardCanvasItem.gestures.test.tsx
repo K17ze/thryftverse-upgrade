@@ -5,6 +5,7 @@ import { AspectRatio } from '../../theme/designTokens';
 
 const mocks = vi.hoisted(() => ({
   gestures: [] as Array<{ kind: string; callbacks: Record<string, (...args: any[]) => void> }>,
+  composedGesture: null as null | { kind: string },
 }));
 
 vi.mock('react-native-gesture-handler', () => {
@@ -33,7 +34,10 @@ vi.mock('react-native-gesture-handler', () => {
       Race: combine('race'),
       Simultaneous: combine('simultaneous'),
     },
-    GestureDetector: ({ children }: React.PropsWithChildren) => <>{children}</>,
+    GestureDetector: ({ children, gesture }: React.PropsWithChildren<{ gesture: { kind: string } }>) => {
+      mocks.composedGesture = gesture;
+      return <>{children}</>;
+    },
   };
 });
 vi.mock('../../theme/ThemeContext', () => ({
@@ -47,7 +51,7 @@ vi.mock('../common/AppIcon', () => ({ AppIcon: () => null }));
 import { CanvasItem } from './MoodboardCanvasItem';
 import type { MoodboardItem } from '../../services/moodboardApi';
 
-beforeEach(() => { mocks.gestures.length = 0; });
+beforeEach(() => { mocks.gestures.length = 0; mocks.composedGesture = null; });
 
 describe('CanvasItem simultaneous transform callbacks', () => {
   it('commits the corrected shared center after pinch updates during a pan', () => {
@@ -107,6 +111,37 @@ describe('CanvasItem simultaneous transform callbacks', () => {
       scale: 2,
       rotation: 0,
     });
+    act(() => tree.unmount());
+  });
+
+  it('a public viewer can tap a canvas item but cannot start a transform gesture', () => {
+    const onPositionCommit = vi.fn();
+    const onSelect = vi.fn();
+    const item: MoodboardItem = {
+      id: 'public-item', sourceType: 'listing', listingId: 'listing-public',
+      sourceLookId: null, mediaAssetId: null, imageUri: 'https://example.test/public.jpg',
+      videoUri: '', mediaType: 'image', title: 'Public item', caption: '', price: 10,
+      aspectRatio: AspectRatio.square,
+      position: { x: 0.5, y: 0.5, scale: 1, rotation: 0 },
+      addedAt: '2026-01-01T00:00:00.000Z', isDemo: false, revision: 1,
+    };
+
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <CanvasItem
+          item={item} canvasWidth={300} canvasHeight={300}
+          isSelected={false} multiSelectMode={false} editable={false}
+          reducedMotion onSelect={onSelect} onPositionCommit={onPositionCommit}
+          onLongPress={vi.fn()}
+        />,
+      );
+    });
+
+    expect(mocks.composedGesture?.kind).toBe('tap');
+    act(() => mocks.gestures.find((gesture) => gesture.kind === 'tap')?.callbacks.onEnd({ x: 10, y: 10 }));
+    expect(onSelect).toHaveBeenCalledWith('public-item');
+    expect(onPositionCommit).not.toHaveBeenCalled();
     act(() => tree.unmount());
   });
 });

@@ -5826,9 +5826,10 @@ app.post('/co-own/assets/:assetId/orders/:orderId/cancel', async (request, reply
       filled_units: number;
       remaining_units: number;
       unit_price_gbp: string;
+      cancel_reason: string | null;
     }>(
       `
-        SELECT id, user_id, side, status, filled_units, remaining_units, unit_price_gbp::text
+        SELECT id, user_id, side, status, filled_units, remaining_units, unit_price_gbp::text, cancel_reason
         FROM coOwn_orders
         WHERE id = $1 AND asset_id = $2
         FOR UPDATE
@@ -5845,6 +5846,23 @@ app.post('/co-own/assets/:assetId/orders/:orderId/cancel', async (request, reply
       await client.query('ROLLBACK');
       reply.code(403);
       return { ok: false, error: 'Only the order owner can cancel this order' };
+    }
+    // Migration 277 backfilled "user" on legacy terminal rows. Only the
+    // owner-scoped event written with the actual cancel proves a replay.
+    if (order.status === 'cancelled' && order.cancel_reason === 'user' && order.remaining_units === 0) {
+      const receipt = await client.query(
+        `SELECT 1 FROM domain_outbox
+         WHERE deduplication_key = $1 AND aggregate_id = $2
+           AND event_type = 'coown.order.cancelled' AND actor_id = $3`,
+        [`coown_order_cancelled_${orderId}`, `coown_order:${assetId}:${orderId}`, userId],
+      );
+      if (receipt.rowCount) {
+        await client.query('ROLLBACK');
+        return {
+          ok: true,
+          order: { id: orderId, status: 'cancelled', filledUnits: order.filled_units, remainingUnits: 0 },
+        };
+      }
     }
     if (order.status !== 'open' && order.status !== 'partially_filled') {
       await client.query('ROLLBACK');

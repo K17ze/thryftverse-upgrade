@@ -280,9 +280,30 @@ vi.mock('expo-video', () => ({
   VideoView: () => null,
 }));
 
-vi.mock('@shopify/flash-list', () => ({
-  FlashList: () => null,
-}));
+// The distribution ledger is a FlashList: the page furniture is its header and the pagination
+// control is its footer. A mock that renders neither would hide both, so this one renders the
+// header, every row, the footer, and the empty state in order — the same order the list does.
+vi.mock('@shopify/flash-list', async () => {
+  const React = await import('react');
+  const renderSlot = (slot: React.ReactNode | (() => React.ReactNode), key: string) => {
+    if (!slot) return null;
+    const node = typeof slot === 'function' ? slot() : slot;
+    return node ? React.createElement(React.Fragment, { key }, node) : null;
+  };
+  return {
+    FlashList: (props: any) =>
+      React.createElement(
+        'FlashList',
+        { testID: props.testID },
+        renderSlot(props.ListHeaderComponent, 'header'),
+        (props.data ?? []).map((item: any, index: number) =>
+          React.createElement(React.Fragment, { key: index }, props.renderItem?.({ item, index }))
+        ),
+        renderSlot(props.ListFooterComponent, 'footer'),
+        renderSlot(props.ListEmptyComponent, 'empty'),
+      ),
+  };
+});
 
 vi.mock('../components/BottomSheet', () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
@@ -556,7 +577,11 @@ describe('DistributionHistoryScreen — proceeds waterfall', () => {
     // Values are GBP minor units; they must never be relabelled as tokens.
     expect(text).toContain('£12.50');
     expect(text).not.toContain('12.50 1ZE');
-    expect(text).toContain('£0.50/unit');
+    // The row is labelled "Per unit", so the value is a plain amount. The old value baked the
+    // English word "/unit" into a number, next to a label that already said it in thirteen
+    // languages.
+    expect(text).toContain('£0.50');
+    expect(text).not.toContain('/unit');
     expect(text).toContain('25');
   });
 
@@ -603,6 +628,138 @@ describe('DistributionHistoryScreen — proceeds waterfall', () => {
     const renderer = await renderScreen([makeDistribution({ status: 'reversed' })]);
     const text = getAllText(renderer).join('\n');
     expect(text).toContain('Paid (later reversed)');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// B2. DistributionHistoryScreen — the money rule, stated once
+// ═══════════════════════════════════════════════════════════════════
+describe('DistributionHistoryScreen — the ledger counts money the way the tax document does', () => {
+  async function renderLedger(
+    items: Array<Record<string, unknown>>,
+    opts: { expand?: boolean; dripError?: boolean } = {},
+  ) {
+    fetchCoOwnDistributions.mockResolvedValue({ items, nextCursor: null });
+    if (opts.dripError) {
+      fetchDripEnrollments.mockRejectedValue(new Error('enrollment service unavailable'));
+    } else {
+      fetchDripEnrollments.mockResolvedValue([]);
+    }
+    fetchCoOwnAssetById.mockResolvedValue({ title: 'Fractional Vault Asset' });
+    const renderer = renderTree(React.createElement(DistributionHistoryScreen));
+    await act(async () => {});
+    if (opts.expand === true) {
+      await act(async () => {
+        const handlers = new Set(
+          renderer.root
+            .findAll((n) => typeof n.props.onPress === 'function'
+              && n.props.accessibilityState?.expanded === false)
+            .map((n) => n.props.onPress as () => void),
+        );
+        handlers.forEach((fn) => fn());
+      });
+    }
+    return renderer;
+  }
+
+  /* `reinvest_failed` is declared income whose reinvestment leg failed. backend/api/src/routes/
+   * users.ts:1522-1526 says so in the query that produces the annual statement — those rows "belong
+   * on the document (as retained-cash-equivalent) rather than vanishing", and the statement reports
+   * `totalReinvestFailedGbpMinor` beside the total. The ledger screen printed those rows and counted
+   * them in no bucket at all, so the two surfaces disagreed about the same person's income. */
+  it('counts a failed reinvestment as income and states it apart instead of letting it vanish', async () => {
+    const renderer = await renderLedger([
+      makeDistribution({ id: 'd-settled', amountGbpMinor: 1250, status: 'settled' }),
+      makeDistribution({ id: 'd-reinvested', amountGbpMinor: 4000, status: 'reinvested' }),
+      makeDistribution({ id: 'd-retained', amountGbpMinor: 800, status: 'retained_cash' }),
+      makeDistribution({ id: 'd-fail-1', amountGbpMinor: 300, status: 'reinvest_failed' }),
+      makeDistribution({ id: 'd-fail-2', amountGbpMinor: 300, status: 'reinvest_failed' }),
+    ]);
+    const text = getAllText(renderer).join('\n');
+    // 1250 + 4000 + 800 + 300 + 300 — the total the tax query would produce for these rows.
+    expect(text).toContain('£66.50');
+    // The total this screen used to show for the same ledger.
+    expect(text).not.toContain('£60.50');
+    // The subset is stated beside the total, never folded into it. Two rows of £3.00 each, so the
+    // only £6.00 on screen is the subtotal.
+    expect(text).toContain('Reinvest failed');
+    expect(text).toContain('£6.00');
+    expect(text).toContain('£3.00');
+  });
+
+  /* A sign is a claim about the reader's balance. A pending distribution has not been paid, and a
+   * failed reinvestment is precisely the state the backend refuses to describe as a cash credit
+   * (coOwnDripExecutionHandler.ts:422-431, SEP20-FIN-14). Both used to be drawn with a "+". */
+  it('claims only the money a row actually moved', async () => {
+    const renderer = await renderLedger([
+      makeDistribution({ id: 'd-settled', amountGbpMinor: 1250, status: 'settled' }),
+      makeDistribution({ id: 'd-pending', amountGbpMinor: 900, status: 'pending', settledAt: null }),
+      makeDistribution({ id: 'd-failed', amountGbpMinor: 600, status: 'reinvest_failed' }),
+      makeDistribution({ id: 'd-reversed', amountGbpMinor: 500, status: 'reversed' }),
+    ]);
+    const text = getAllText(renderer).join('\n');
+    expect(text).toContain('+£12.50');
+    expect(text).toContain('−£5.00');
+    expect(text).not.toContain('+£9.00');
+    expect(text).not.toContain('+£6.00');
+    // The unpaid money is still disclosed, just not as money received.
+    expect(text).toContain('Pending');
+    expect(text).toContain('£9.00');
+  });
+
+  /* A scheduled distribution has no cash, no record date, and its own section. It was rendered in
+   * the history ledger as well, signed "+£…", so one row read as both a forecast and a payment. */
+  it('gives a scheduled distribution one home', async () => {
+    const renderer = await renderLedger([
+      makeDistribution({ id: 'd-settled', amountGbpMinor: 1250, status: 'settled' }),
+      makeDistribution({
+        id: 'd-scheduled',
+        amountGbpMinor: 7777,
+        status: 'scheduled',
+        settledAt: null,
+        projectedPayableDate: '2026-12-30T00:00:00Z',
+      }),
+    ]);
+    const text = getAllText(renderer).join('\n');
+    // A forecast is not income: 1250 + 7777 would be £90.27.
+    expect(text).toContain('£12.50');
+    expect(text).not.toContain('£90.27');
+    expect(text).toContain('1 settled distribution');
+    // The schedule is where it lives, and only one row is in the history ledger.
+    expect(text).toContain('Upcoming');
+    expect(text).not.toContain('+£77.77');
+    const ledgerRows = renderer.root.findAll(
+      (n) => n.props.accessibilityState?.expanded !== undefined,
+    );
+    expect(ledgerRows.length).toBeGreaterThan(0);
+  });
+
+  /* U55: the claim the 'unknown' state exists to prevent. `dripFailed` was read from React state
+   * that the failing call had only just written, so the first failure — the normal one — saw null
+   * and every holding rendered as explicitly not enrolled. */
+  it('states an unavailable enrollment status instead of rendering every holding as off', async () => {
+    const renderer = await renderLedger(
+      [makeDistribution({ id: 'd-settled' })],
+      { dripError: true },
+    );
+    const text = getAllText(renderer).join('\n');
+    expect(text).toContain('Enrollment status unavailable');
+    // The holding is still listed, and no switch is drawn for it: a toggle reports "off", which is
+    // a position the app does not know. And "No DRIP enrollments yet" is a claim about absence the
+    // app cannot make after a failed read.
+    expect(text).toContain('Fractional Vault Asset');
+    expect(text).not.toContain('No DRIP enrollments yet');
+    const switches = renderer.root.findAll((n) => n.type === ('Switch' as unknown));
+    expect(switches).toHaveLength(0);
+  });
+
+  /* `end` is a claim about the data, and only a server that said so may back it: a null cursor
+   * after loaded rows. A reader who reaches the bottom of a ledger is entitled to know it is the
+   * bottom. */
+  it('says the ledger is exhausted when the server says it is', async () => {
+    const renderer = await renderLedger([makeDistribution({ id: 'd-settled' })]);
+    const text = getAllText(renderer).join('\n');
+    expect(text).toContain('All distributions loaded');
   });
 });
 

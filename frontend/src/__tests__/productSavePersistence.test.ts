@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '../domain';
 import { buildClosetBoards } from '../domain/closet';
-import { setAccountScope } from '../lib/accountScope';
+import { getAccountScope, setAccountScope } from '../lib/accountScope';
 import { useOfflineQueue } from '../lib/offlineQueue';
 
 const api = vi.hoisted(() => ({
@@ -343,5 +343,57 @@ describe('confirmed Saved-list writes', () => {
     api.setSavedListItem.mockResolvedValueOnce([]);
     await expect(useStore.getState().setSavedProduct('one', true)).rejects.toThrow('could not be confirmed');
     expect(useStore.getState().savedProducts).toEqual([]);
+  });
+
+  it('does not publish a local save as account-confirmed when adoption fails', async () => {
+    useStore.setState({ savedProducts: ['local-only'] });
+    api.setSavedListItem.mockRejectedValueOnce(new Error('offline'));
+
+    await expect(useStore.getState().hydrateSavedLists()).rejects.toThrow('offline');
+
+    // Failed adoption must not erase the on-device save or claim a canonical
+    // server list that includes an unconfirmed listing.
+    expect(useStore.getState().savedProducts).toEqual(['local-only']);
+  });
+
+  it('requires each local save adoption response to confirm membership', async () => {
+    useStore.setState({ savedProducts: ['local-only'] });
+    api.setSavedListItem.mockResolvedValueOnce([]);
+
+    await expect(useStore.getState().hydrateSavedLists()).rejects.toThrow('could not be confirmed');
+    expect(useStore.getState().savedProducts).toEqual(['local-only']);
+  });
+
+  it('returns the freshly hydrated canonical list after adopting local saves', async () => {
+    const adoptedListing = {
+      id: 'local-only', sellerId: 'seller', avatar: '', rating: 0, reviewCount: 0,
+      title: 'Local item', price: 12, images: ['https://example.test/item.jpg'],
+    } as unknown as import('../domain').Listing;
+    useStore.setState({ savedProducts: ['local-only'] });
+    let savedFetchCount = 0;
+    api.fetchSavedList.mockImplementation(async (list: string) => {
+      if (list === 'wishlist') return { itemIds: [], items: [] };
+      savedFetchCount += 1;
+      return savedFetchCount === 1
+        ? { itemIds: [], items: [] }
+        : { itemIds: ['local-only', 'remote-added'], items: [adoptedListing] };
+    });
+    api.setSavedListItem.mockResolvedValueOnce(['local-only']);
+
+    const result = await useStore.getState().hydrateSavedLists();
+
+    expect(result?.saved.itemIds).toEqual(['local-only', 'remote-added']);
+    expect(result?.saved.items).toEqual([adoptedListing]);
+    expect(useStore.getState().savedProducts).toEqual(['local-only', 'remote-added']);
+    expect(api.fetchSavedList).toHaveBeenCalledTimes(3); // wishlist + initial saved + canonical saved
+  });
+
+  it('does not let a saved-list read overwrite a newer write', async () => {
+    const revision = useStore.getState().getSavedProductRevision();
+    api.setSavedListItem.mockResolvedValueOnce(['one']);
+    await useStore.getState().setSavedProduct('one', true);
+
+    expect(useStore.getState().commitSavedProductsFromHydration([], revision, getAccountScope())).toBe(false);
+    expect(useStore.getState().savedProducts).toEqual(['one']);
   });
 });

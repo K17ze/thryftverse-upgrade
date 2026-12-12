@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 /**
  * OrderMiddleSections — renders the timeline, escrow trust, tracking scan trail,
  * physical authentication status, return case workflow, and seller review reply.
@@ -105,7 +107,7 @@ export function OrderMiddleSections({
   const showEscrow =
     isBuyer &&
     !isCompleted &&
-    ['paid', 'shipped', 'in transit', 'out for delivery'].includes(statusKey);
+    (statusKey === 'paid' || isInTransitStatus(statusKey));
   const showInspection = isBuyer && statusKey === 'delivered' && inspectionWindowOpen;
   // Evidence mounts the tracking panel at any stage. While the parcel is
   // moving (in transit or failed) the panel also mounts so loading,
@@ -267,6 +269,11 @@ export function OrderMiddleSections({
               run(() => actions.returnCaseAction(action, returnCase.id), 'Return case updated.')
             }
           />
+          {DATA_MODE === 'live' ? (
+            <Link className="inline-flex min-h-11 items-center text-body font-medium text-text-primary underline underline-offset-4" href={`/returns/${encodeURIComponent(returnCase.id)}`}>
+              View return case
+            </Link>
+          ) : null}
         </section>
       ) : null}
 

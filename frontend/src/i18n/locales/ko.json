@@ -807,6 +807,119 @@
     }
   },
   "listing": {
+    "status": {
+      "reserved": { "label": "예약됨" },
+      "active": { "label": "활성" },
+      "draft": { "label": "초안" },
+      "paused": { "label": "일시정지" },
+      "sold": { "label": "판매 완료" },
+      "deleted": { "label": "삭제됨" },
+      "scheduled": {
+        "label": "예약됨",
+        "explanation": "이 리스팅은 설정한 시간에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
+        "actionLabel": "예약 취소",
+        "outcome": "예약에서 삭제했습니다. 공개할 때까지 초안으로 유지됩니다."
+      },
+      "risk_pending": {
+        "label": "검토 중",
+        "explanation": "이 리스팅은 검토가 끝날 때까지 보류됩니다. 현재 상태를 변경할 수 없습니다."
+      },
+      "unknown": { "label": "알 수 없음" }
+    },
+    "manage": {
+      "title": "상품 관리",
+      "titleAuction": "경매 관리",
+      "titleCoOwn": "Co-Own 상품 관리",
+      "listingNotFound": "상품을 찾을 수 없습니다",
+      "listingRemoved": "이 상품이 삭제되었을 수 있습니다.",
+      "couldNotLoad": "상품을 불러올 수 없습니다",
+      "permissionDenied": "권한 없음",
+      "noPermission": "이 상품을 관리할 권한이 없습니다.",
+      "stateChanged": "이 상품이 다른 곳에서 변경되었습니다. 최신 상태를 표시합니다.",
+      "editListing": "상품 편집",
+      "preview": "미리보기",
+      "more": "더 보기",
+      "moreActions": "추가 작업",
+      "listingDetails": "상품 상세",
+      "priceAndOffers": "가격과 오퍼",
+      "delivery": "배송",
+      "shippingOptions": "배송 옵션",
+      "format": "판매 방식",
+      "poster": "포스터",
+      "wishlists": "위시리스트",
+      "saves": "저장됨",
+      "buyerActivity": "구매자 반응",
+      "questions": "질문",
+      "activeOffers": "진행 중인 오퍼",
+      "noOffersYet": "오퍼가 아직 없습니다",
+      "viewAnalytics": "분석 보기",
+      "analyticsSubtitle": "모든 상품의 성과",
+      "viewQuestions": "질문 보기",
+      "viewOffers": "오퍼 보기",
+      "timeOnMarket": "판매 기간",
+      "offerToLikers": "관심 있는 사용자에게 오퍼",
+      "offerToLikersNone": "이 오퍼를 받을 사용자가 없습니다",
+      "offerToLikersFailed": "오퍼를 보내지 못했습니다 — 다시 시도하세요",
+      "pauseListing": "판매 일시중지",
+      "pauseSubtitle": "잠시 구매자에게 숨김",
+      "markAsSold": "판매 완료로 표시",
+      "markSoldSubtitle": "더 이상 구매할 수 없습니다",
+      "reactivateListing": "판매 재개",
+      "reactivateSubtitle": "구매자에게 다시 표시",
+      "soldRecord": "판매 기록",
+      "soldRecordSubtitle": "판매 완료된 상품은 판매 기록으로 보관되며 재개하거나 삭제할 수 없습니다.",
+      "deleteListing": "상품 삭제",
+      "deleteSubtitle": "이 상품을 영구적으로 제거",
+      "deleteHint": "이 작업은 되돌릴 수 없습니다",
+      "deleteTitle": "상품 삭제",
+      "deleteMessage": "되돌릴 수 없습니다. 이 상품을 영구적으로 삭제할까요?",
+      "deleted": "상품이 삭제되었습니다.",
+      "deleteFailed": "상품을 삭제하지 못했습니다",
+      "markSoldTitle": "판매 완료로 표시",
+      "markSoldMessage": "이 상품은 구매할 수 없게 됩니다.",
+      "markSold": "판매 완료",
+      "markedSold": "판매 완료로 표시했습니다.",
+      "updateFailed": "상품을 업데이트하지 못했습니다",
+      "paused": "상품이 일시중지되었습니다",
+      "reactivated": "판매를 재개했습니다",
+      "shareFailed": "상품을 공유하지 못했습니다",
+      "shareMessage": "Thryftverse의 내 상품 {{title}}, {{price}}. {{link}}",
+      "sellSimilar": "비슷한 상품 판매",
+      "endListing": "판매 종료",
+      "relist": {
+        "action": "재등록",
+        "subtitle": "새 상품으로 다시 판매",
+        "success": "상품이 다시 등록되었습니다",
+        "notEligible": "이 상품은 재등록할 수 없습니다",
+        "failed": "다시 등록하지 못했습니다"
+      }
+    },
+    "publish": {
+      "yourListing": "내 상품",
+      "pricePending": "가격 미설정",
+      "outcome": {
+        "live": "상품이 Thryftverse에 등록되어 구매자에게 표시되고 있습니다.",
+        "underReview": "검토를 기다리는 중입니다. 구매자에게 아직 표시되지 않습니다.",
+        "paused": "일시중지되어 재개할 때까지 구매자에게 표시되지 않습니다.",
+        "sold": "판매 완료로 표시되어 더 이상 판매되지 않습니다.",
+        "draft": "초안으로 저장되었습니다. 등록해야 표시됩니다.",
+        "scheduled": "지정한 시간에 등록되도록 예약되었습니다. 그 전에는 구매자에게 표시되지 않습니다.",
+        "checking": "Thryftverse와 이 상품의 상태를 확인하고 있습니다.",
+        "unrecognised": "이 상품의 상태를 아직 확인할 수 없습니다. 최신 상태가 여기에 표시됩니다."
+      },
+      "actions": {
+        "viewListing": "상품 보기",
+        "manageListing": "상품 관리",
+        "shareListing": "상품 공유",
+        "createAnother": "다른 상품 등록",
+        "continueBrowsing": "탐색 계속"
+      },
+      "share": {
+        "title": "상품 공유",
+        "message": "{{title}} (Thryftverse)"
+      },
+      "support": "이 상품에 대해 도움 받기"
+    },
     "sellerPolicies": {
       "shipping": "배송",
       "returns": "반품"
@@ -868,11 +981,7 @@
       "couldNotOpenLibrary": "사진 보관함을 열 수 없습니다",
       "mediaFailedRetry": "사진을 불러오지 못했습니다. 다시 시도하세요.",
       "retry": "다시 시도",
-      "lockedPhotos": "편집 중 사진이 잠겨 있습니다",
-      "statusDraft": "초안",
-      "statusActive": "활성",
-      "statusPaused": "일시정지",
-      "statusSold": "판매 완료"
+      "lockedPhotos": "편집 중 사진이 잠겨 있습니다"
     },
     "create": {
       "title": "판매",
@@ -995,6 +1104,9 @@
   "messaging": {
     "compose": {
       "placeholder": "메시지...",
+      "restrictedNotice": "이 그룹에서는 관리자만 메시지를 보낼 수 있습니다.",
+      "permissionCheckFailed": "이 그룹의 메시지 전송 권한을 확인하지 못했습니다.",
+      "permissionRetry": "다시 시도",
       "send": "전송",
       "attach": "첨부",
       "attachPhoto": "사진",
@@ -1043,7 +1155,12 @@
       "savedInChat": "저장됨",
       "tapToRetry": "탭하여 다시 시도",
       "messageDeleted": "이 메시지가 삭제되었습니다",
-      "youDeletedMessage": "메시지를 삭제했습니다"
+      "youDeletedMessage": "메시지를 삭제했습니다",
+      "contextTitle": "메시지 맥락",
+      "contextLoading": "메시지 맥락을 불러오는 중…",
+      "contextLoadError": "메시지를 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+      "contextUnavailable": "이 대화에서 이 메시지를 사용할 수 없습니다.",
+      "contextReferenced": "참조된 메시지"
     },
     "inbox": {
       "primary": "기본",
@@ -1146,7 +1263,6 @@
       "noMediaSubtitle": "이 대화에서 공유된 사진과 동영상이 여기에 표시됩니다.",
       "videoThumbnail": "동영상 썸네일",
       "deleteSelected": "선택한 미디어 삭제",
-      "summary": "사진 {{photoCount}}장{{photoPlural}} · 동영상 {{videoCount}}개{{videoPlural}}",
       "select": "선택",
       "deselect": "선택 해제",
       "photo": "사진",
@@ -1308,6 +1424,7 @@
     "search": {
       "placeholder": "채팅에서 검색",
       "inConversation": "대화에서 검색",
+      "noMatches": "일치하는 항목 없음",
       "previousResult": "이전 결과",
       "nextResult": "다음 결과",
       "closeSearch": "검색 닫기",
@@ -1335,6 +1452,36 @@
       "systemSender": "시스템",
       "untitledGroup": "제목 없는 그룹",
       "noMessages": "아직 메시지가 없습니다"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "에이전트 초안을 보내지 못했습니다. 다시 시도하려면 탭하세요.",
+      "mediaUploadFailed": "업로드 실패. 미디어를 탭하여 다시 시도하세요.",
+      "documentUploadFailed": "문서 업로드에 실패했습니다. 다시 시도하려면 탭하세요.",
+      "voiceUploadFailed": "음성 메시지 업로드에 실패했습니다. 다시 시도하려면 탭하세요.",
+      "editExpired": "이 메시지는 더 이상 수정할 수 없습니다.",
+      "editFailed": "수정에 실패했습니다. 연결을 확인한 후 다시 시도하세요.",
+      "saveRemoveFailed": "저장 표시를 제거할 수 없습니다. 다시 시도하세요.",
+      "saveAddFailed": "이 메시지를 저장할 수 없습니다. 다시 시도하세요.",
+      "deleteServerConfirmed": "메시지가 서버에서 삭제되어 복원할 수 없습니다.",
+      "deletePartial": "일부 메시지는 서버에서 삭제되지 않았을 수 있습니다.",
+      "deleteEveryoneFailed": "삭제 실패. 다른 사용자에게 여전히 표시될 수 있습니다.",
+      "deleteLocalOnly": "기기에서 삭제했습니다. 다른 사용자에게 여전히 표시될 수 있습니다.",
+      "agentConnectFailed": "에이전트를 연결할 수 없습니다. 다시 시도하세요.",
+      "agentRemoved": "에이전트 제거됨",
+      "agentRemoveFailed": "에이전트를 제거할 수 없습니다. 다시 시도하세요.",
+      "offerMissingReference": "이 제안은 수락할 수 없습니다 — 제안 참조가 없습니다.",
+      "offerAcceptedOrderUnavailable": "제안을 수락했습니다. 여기서 주문을 열 수 없었습니다.",
+      "offerAcceptFailed": "제안을 수락할 수 없습니다. 다시 시도하세요.",
+      "offerDeclineMissingReference": "이 제안은 거절할 수 없습니다 — 제안 참조가 없습니다.",
+      "offerDeclineFailed": "제안을 거절할 수 없습니다. 다시 시도하세요.",
+      "offerCancelMissingReference": "이 제안은 취소할 수 없습니다 — 제안 참조가 없습니다.",
+      "offerCancelFailed": "제안을 취소할 수 없습니다. 다시 시도하세요.",
+      "offerCounterNoListing": "연결된 상품 없이 재제안할 수 없습니다.",
+      "cannotSend": "이 대화에는 메시지를 보낼 수 없습니다.",
+      "conversationClosed": "더 이상 이 대화에 메시지를 보낼 수 없습니다.",
+      "blockedByRecipient": "이 사용자에게 메시지를 보낼 수 없습니다.",
+      "listingShareUnconfirmed": "상품 공유가 전송되지 않았을 수 있습니다. 연결을 확인하세요.",
+      "agentConnected": "{{name}} 연결됨"
     },
     "messageActions": {
       "dismissReply": "답장 닫기",
@@ -1569,9 +1716,7 @@
           "secondChance": "두 번째 기회"
         },
         "actions": {
-          "payNow": "지금 결제",
           "more": "더 보기",
-          "notifyMe": "알림 받기",
           "buyNow": "지금 구매"
         },
         "live": {
@@ -1966,6 +2111,7 @@
       }
     },
     "bag": {
+      "restStayInBag_other": "장바구니에 상품이 {{count}}개 더 남아 있습니다 — 다음 상품을 계속 결제하세요.",
       "sellerItems_other": "{{seller}}의 상품 {{count}}개",
       "subtotal_other": "소계(상품 {{count}}개)",
       "addMore_other": "상품 {{count}}개를 더 담으면 {{pct}}% 할인"
@@ -2030,7 +2176,9 @@
         "selling": "판매"
       },
       "contextSold": "판매 완료",
-      "deadlineBy": "{{date}}까지 발송"
+      "deadlineBy": "{{date}}까지 발송",
+      "deadlineUnavailable": "배송 마감 정보를 사용할 수 없음",
+      "deadlineSlaRecorded": "배송 마감 초과 — 이 주문에 기록됨"
     },
     "hint": {
       "etaDay_other": "{{count}}일",
@@ -3137,6 +3285,30 @@
       "menu": {
         "orders": "주문",
         "priceAlerts": "가격 알림"
+      },
+      "status": {
+        "offering": "모집 중",
+        "tradingPaused": "거래 일시중지",
+        "trading": "거래 중",
+        "allocated": "배정됨",
+        "closed": "종료됨",
+        "availableToTrade": "거래 가능",
+        "fundingEnded": "펀딩 종료"
+      },
+      "labels": {
+        "lastSettled": "마지막 체결",
+        "referenceValuation": "참고 평가액",
+        "unpriced": "평가되지 않음",
+        "valuationUnavailable": "평가액 없음",
+        "staleMark": "오래된 시세"
+      },
+      "support": {
+        "title": "지원",
+        "contact": "지원팀에게 문의",
+        "availableNow": "지금 상담 가능",
+        "leaveMessage": "메시지 남기기",
+        "raiseDispute": "이의 제기",
+        "history": "지원 내역"
       },
       "positions": {
         "retry": "다시 시도"

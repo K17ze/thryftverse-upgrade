@@ -191,6 +191,9 @@ export type RootStackParamList = {
   Chat: {
     conversationId: string;
     focusQuery?: string;
+    /** Open the in-conversation search with the field focused, for no query yet.
+     *  Reached from GroupChatInfo's Search action. */
+    initialSearch?: boolean;
     partnerUserId?: string;
     itemId?: string;
     /** Offer metadata to attach when navigating from MakeOfferScreen */
@@ -204,7 +207,6 @@ export type RootStackParamList = {
     };
   };
   CreateGroupChat: { prefillMemberIds?: string[]; prefillTitle?: string } | undefined;
-  GroupChat: { groupId: string; groupName: string; initialSearch?: boolean };
   GroupChatInfo: { conversationId: string };
   GroupMembers: { conversationId: string };
   GroupBotManagement: { conversationId: string };
@@ -379,6 +381,11 @@ export type RootStackParamList = {
   CreatorStudio: {
     type: 'look' | 'poster' | 'moodboard';
     draftId?: string;
+    /** Explicit local draft namespace; absent for new, template, or remix sessions. */
+    draftOrigin?:
+      | { kind: 'legacy-device' }
+      | { kind: 'guest' }
+      | { kind: 'account'; ownerId: string };
     templateId?: string;
     sourceDocumentId?: string;
     sourceMode?: 'edit' | 'remix';
@@ -670,7 +677,6 @@ export const ROOT_STACK_ROUTES = [
   'Inbox',
   'Chat',
   'CreateGroupChat',
-  'GroupChat',
   'GroupChatInfo',
   'GroupMembers',
   'GroupBotManagement',

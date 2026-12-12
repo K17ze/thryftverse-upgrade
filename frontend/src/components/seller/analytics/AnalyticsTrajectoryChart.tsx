@@ -5,6 +5,9 @@ import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../..
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
 import { Canvas, Path, LinearGradient, vec, Skia, DashPathEffect } from '@shopify/react-native-skia';
+import { namespaceT } from '../../../i18n/i18n';
+
+const tt: ReturnType<typeof namespaceT> = (key, options) => namespaceT('analytics')(`seller.${key}`, options);
 
 export interface ChartPoint {
   x: string | number;
@@ -129,14 +132,9 @@ export function AnalyticsTrajectoryChart({
     return { linePath: lPath, areaPath: aPath, prevLinePath: pPath };
   }, [points, prevPoints, viewMode, maxY, containerWidth]);
 
-  const dimensionName =
-    activeDimension === 'sales'
-      ? 'Sales'
-      : activeDimension === 'orders'
-      ? 'Orders'
-      : activeDimension === 'views'
-      ? 'Store Views'
-      : 'Conversion';
+  // Same vocabulary as the dimension selector above it: the readout names the metric exactly the way
+  // the control that chose it does.
+  const dimensionName = tt(`tab.${activeDimension}`);
 
   return (
     <View style={styles.container}>
@@ -144,16 +142,24 @@ export function AnalyticsTrajectoryChart({
       <View style={[styles.readoutCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle }]}>
         <View style={styles.readoutLeft}>
           <Text style={[styles.readoutDate, { color: colors.textSecondary }]}>
-            {activePoint?.x ?? 'Date'}
+            {activePoint?.x ?? tt('chart.datePlaceholder')}
           </Text>
           <Text style={[styles.readoutValue, { color: colors.textPrimary }]}>
             {activePoint ? valueFormat(activePoint.y) : '—'} {dimensionName}
           </Text>
+          {/* The comparison, named in the readout — a selected point with a
+              previous-period counterpart always states both values, in both
+              chart modes. */}
+          {activePoint && prevPoints && prevPoints.length === points.length && prevPoints[activeIndex] ? (
+            <Text style={[styles.readoutPrev, { color: colors.textMuted }]}>
+              {tt('legend.previousPeriod', { period: periodLabel })}: {valueFormat(prevPoints[activeIndex].y)}
+            </Text>
+          ) : null}
         </View>
 
         {activePoint && activePoint.y === Math.max(...points.map((p) => p.y)) && activePoint.y > 0 ? (
           <View style={[styles.peakBadge, { backgroundColor: colors.brandSubtle }]}>
-            <Text style={[styles.peakBadgeText, { color: colors.brand }]}>Period Peak</Text>
+            <Text style={[styles.peakBadgeText, { color: colors.brand }]}>{tt('chart.periodPeak')}</Text>
           </View>
         ) : null}
       </View>
@@ -177,6 +183,20 @@ export function AnalyticsTrajectoryChart({
                 const ratio = Math.max(0, Math.min(1, p.y / maxY));
                 const barHeight = Math.max(3, Math.round(ratio * (CANVAS_HEIGHT - 12)));
                 const isZero = p.y === 0;
+                // Previous-period marker — the comparison bar mode used to
+                // drop silently. A muted tick at the previous value's height
+                // states the contrast on the object itself; the legend and
+                // the readout name it. Same maxY scale, so the tick never
+                // floats outside the chart it belongs to.
+                const prevPoint = prevPoints && prevPoints.length === points.length
+                  ? prevPoints[idx]
+                  : null;
+                const prevRatio = prevPoint
+                  ? Math.max(0, Math.min(1, prevPoint.y / maxY))
+                  : null;
+                const prevTickBottom = prevRatio != null
+                  ? Math.round(prevRatio * (CANVAS_HEIGHT - 12))
+                  : null;
 
                 return (
                   <Pressable
@@ -187,8 +207,19 @@ export function AnalyticsTrajectoryChart({
                       setActiveIndex(idx);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`${p.x}, ${valueFormat(p.y)}`}
+                    accessibilityLabel={prevPoint
+                      ? `${p.x}, ${valueFormat(p.y)}, ${tt('legend.previousPeriod', { period: periodLabel })}: ${valueFormat(prevPoint.y)}`
+                      : `${p.x}, ${valueFormat(p.y)}`}
                   >
+                    {prevTickBottom != null ? (
+                      <View
+                        style={[
+                          styles.barPrevTick,
+                          { bottom: prevTickBottom, backgroundColor: colors.textMuted },
+                        ]}
+                        pointerEvents="none"
+                      />
+                    ) : null}
                     <View
                       style={[
                         styles.barPillar,
@@ -361,6 +392,24 @@ const styles = StyleSheet.create({
   barPillar: {
     width: '80%',
     maxWidth: 12,
+  },
+  /* Previous-period tick — a muted hairline dash at the prior value's
+     height, wider than the pillar so it reads as a marker, not a bar. */
+  barPrevTick: {
+    position: 'absolute',
+    width: 16,
+    maxWidth: '90%',
+    height: 2,
+    // A 2px tick reads as a marker, not a bar; the cap is a full round (the
+    // same rung peakBadge uses), not a hand-typed half-height literal.
+    borderRadius: Radius.full,
+  },
+  readoutPrev: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    marginTop: Space.xxs,
+    fontVariant: ['tabular-nums'],
   },
   barPillarSelected: {
     transform: [{ scaleY: 1.05 }],

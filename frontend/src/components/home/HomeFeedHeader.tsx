@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -48,6 +48,11 @@ export interface HomeFeedHeaderProps {
   signals: DynamicSignalChip[];
   selectedSignal: DynamicSignalChip;
   onSelectSignal: (signal: DynamicSignalChip) => void;
+  /**
+   * Opens the interest-filter sheet. The sheet lives at the screen root (not
+   * inside the list header) so scrolling the grid cannot unmount it.
+   */
+  onOpenSignalSheet: () => void;
 
   // New listings banner
   newListingCount: number;
@@ -84,6 +89,13 @@ export interface HomeFeedHeaderProps {
 
   // For You feed state
   forYouError: string | null;
+  /**
+   * A refresh over retained content failed. Distinct from `forYouError`
+   * (which means there is no page at all): the reader still has rows, and
+   * the surface must say the refresh did not land instead of rendering
+   * nothing. `useForYouFeed` reserves this channel for exactly that.
+   */
+  forYouRefreshError: string | null;
   forYouIsEmpty: boolean;
   forYouHasError: boolean;
   onForYouRefresh: () => void;
@@ -93,6 +105,12 @@ export interface HomeFeedHeaderProps {
 
   // Grid
   gridTileWidth: number;
+  /**
+   * Columns the live masonry resolves for this window. The skeleton must
+   * reserve the same geometry, or the first paint jumps into a different
+   * column count when data lands.
+   */
+  gridColumns: number;
 }
 
 export function HomeFeedHeader({
@@ -120,11 +138,14 @@ export function HomeFeedHeader({
   followingHasNoSellers,
   onFollowingRefresh,
   forYouError,
+  forYouRefreshError,
   forYouIsEmpty,
   forYouHasError,
   onForYouRefresh,
   onBrowse,
-  gridTileWidth }: HomeFeedHeaderProps) {
+  onOpenSignalSheet,
+  gridTileWidth,
+  gridColumns }: HomeFeedHeaderProps) {
   const { colors } = useAppTheme();
   // Typed failure metadata from the canonical listings sync. This header is
   // the single presentation owner of the home status surface, so it reads
@@ -176,9 +197,20 @@ export function HomeFeedHeader({
 
   // Per-mode feed error while content remains on screen. `hasSyncError`
   // only reports the backend-context listings sync — a failed For You /
-  // Following refresh over retained items would otherwise be silent.
-  const feedModeError = feedMode === 'following' ? followingError : forYouError;
+  // Following refresh over retained items would otherwise be silent. A
+  // retained-content refresh failure is the same fact for the reader ("what
+  // you see is what loaded before"), so both channels share one speaker.
+  const feedModeError = feedMode === 'following'
+    ? followingError
+    : (forYouError ?? forYouRefreshError);
   const onFeedModeRetry = feedMode === 'following' ? onFollowingRefresh : onForYouRefresh;
+
+  // The interest filter is a decision, not a resting mode: it lives in a
+  // sheet so the feed keeps its height for media. A selected non-default
+  // signal is still named in-line below the tabs, with its own clear action,
+  // so a filtered grid can never look like an empty one.
+  const allSignal = signals.find((signal) => signal.kind === 'all') ?? signals[0] ?? null;
+  const isSignalFiltered = selectedSignal.kind !== 'all' && allSignal !== null;
 
   // The device capture of this screen showed one failed load rendered twice: a "Couldn't load the feed."
   // banner with an inline Retry above a "Couldn't load your feed" state with a Retry. The rule that
@@ -216,44 +248,44 @@ export function HomeFeedHeader({
           trailingIconContainerStyle={styles.newListingsBannerIconWrap}
           hapticFeedback="selection"
           onPress={onAcknowledgeNewListings}
-          accessibilityLabel="Jump to new listings"
-          accessibilityHint="Scrolls feed focus to newly added listings"
+          accessibilityLabel={t('feed.newListingsBannerA11y')}
+          accessibilityHint={t('feed.newListingsBannerHint')}
           accessibilityRole="button"
         />
       </View>
     );
   };
 
-  const renderExploreLoadingState = () => (
-    <View style={styles.exploreLoadingGrid}>
-      <View style={styles.exploreLoadingColumn}>
-        {Array.from({ length: 4 }).map((_, index) => {
-          const ratio = FeedLayout.skeletonHeightRatios[index % FeedLayout.skeletonHeightRatios.length];
-          return (
-            <View key={`feed_loading_left_${index}`} style={styles.skeletonTileWrap}>
-              <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
-              {/* Identity line skeleton — matches the 14sp identity text height */}
-              <PremiumSkeletonTile width="80%" height={14} borderRadius={RadiusRoleValue.compactControl} />
-              {/* Price line skeleton — matches the 15sp semibold price height */}
-              <PremiumSkeletonTile width="45%" height={16} borderRadius={RadiusRoleValue.compactControl} />
-            </View>
-          );
-        })}
+  const renderExploreLoadingState = () => {
+    // Reference density (Pinterest 14.43 discovery): 6 placeholder pins in
+    // the phone viewport, ~8-9 on wider windows — i.e. rows per column fall
+    // as columns rise. Always reserving three full rows filled a 5-column
+    // window with fifteen shimmer blocks.
+    const skeletonRows = gridColumns <= 3 ? 3 : 2;
+    return (
+      <View style={styles.exploreLoadingGrid}>
+        {Array.from({ length: gridColumns }).map((_, columnIndex) => (
+          <View key={`feed_loading_col_${columnIndex}`} style={styles.exploreLoadingColumn}>
+            {Array.from({ length: skeletonRows }).map((_, rowIndex) => {
+              const ratioIndex = columnIndex * skeletonRows + rowIndex;
+              const ratio = FeedLayout.skeletonHeightRatios[ratioIndex % FeedLayout.skeletonHeightRatios.length];
+              return (
+                <View key={`feed_loading_${columnIndex}_${rowIndex}`} style={styles.skeletonTileWrap}>
+                  {/* Media block reserves the tile's real ratio at the real
+                      radius; the single line under it matches the title row the
+                      loaded card actually draws. The retired second line
+                      reserved a price row that rides the media scrim, so the
+                      skeleton was ~22pt taller per tile than the content. */}
+                  <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
+                  <PremiumSkeletonTile width="78%" height={14} borderRadius={RadiusRoleValue.compactControl} />
+                </View>
+              );
+            })}
+          </View>
+        ))}
       </View>
-      <View style={styles.exploreLoadingColumn}>
-        {Array.from({ length: 4 }).map((_, index) => {
-          const ratio = FeedLayout.skeletonHeightRatios[(index + 2) % FeedLayout.skeletonHeightRatios.length];
-          return (
-            <View key={`feed_loading_right_${index}`} style={styles.skeletonTileWrap}>
-              <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
-              <PremiumSkeletonTile width="70%" height={14} borderRadius={RadiusRoleValue.compactControl} />
-              <PremiumSkeletonTile width="50%" height={16} borderRadius={RadiusRoleValue.compactControl} />
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <View>
@@ -300,42 +332,50 @@ export function HomeFeedHeader({
         {/* Shared animated selection underline — flat on the canvas, no
             full-width rule; the brand stroke marks the active mode. */}
         <Reanimated.View style={[styles.tabUnderline, tabUnderlineStyle]} pointerEvents="none" />
+        <View style={styles.tabBarSpacer} />
+        {/* Interest filter — 44pt transparent target, one 20pt glyph, and a
+            6pt brand dot only while a non-default signal is applied. */}
+        <Pressable
+          style={({ pressed }) => [styles.filterButton, pressed && styles.filterButtonPressed]}
+          onPress={onOpenSignalSheet}
+          accessibilityRole="button"
+          accessibilityLabel={isSignalFiltered
+            ? t('feed.filterActiveA11y', { label: selectedSignal.label })
+            : t('feed.filterA11y')}
+          accessibilityHint={t('feed.filterHint')}
+        >
+          <AppIcon
+            name="options"
+            size="md"
+            color={isSignalFiltered ? 'textPrimary' : 'textSecondary'}
+            decorative
+          />
+          {isSignalFiltered ? <View style={styles.filterDot} /> : null}
+        </Pressable>
       </View>
 
-      {/* G2: Dynamic quick signal chips driven by user algorithm topics & recommendation vectors.
-          Horizontal scroll rail with haptic feedback and closed-loop learning. */}
-      {(signals.length > 1 || signals.some(signal => signal.kind !== 'all')) && <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.signalRail}
-        contentContainerStyle={styles.signalRailContent}
-        accessibilityRole="tablist"
-        accessibilityLabel="Personalized category signals"
-      >
-        {signals.map((signal) => {
-          const active = selectedSignal.filterKey === signal.filterKey;
-          return (
-            <AnimatedPressable
-              key={`signal-${signal.id}-${signal.filterKey}`}
-              style={styles.signalTarget}
-              onPress={() => onSelectSignal(signal)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel={`${t('feed.signalA11y', { label: signal.label })}${signal.isPersonalized ? t('feed.signalPersonalized') : ''}`}
-              accessibilityState={{ selected: active }}
-            >
-              <View style={[styles.signalChip, active && styles.signalChipActive]}>
-                {signal.isPersonalized && signal.kind !== 'all' ? (
-                  <View style={[styles.signalDot, active && styles.signalDotActive]} />
-                ) : null}
-                <Text style={[styles.signalChipText, active && styles.signalChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  {signal.label}
-                </Text>
-              </View>
-            </AnimatedPressable>
-          );
-        })}
-      </ScrollView>}
+      {isSignalFiltered && allSignal ? (
+        <View style={styles.activeFilterRow}>
+          <Text
+            style={styles.activeFilterText}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {t('feed.signalActive', { label: selectedSignal.label })}
+          </Text>
+          <Pressable
+            style={({ pressed }) => [styles.activeFilterClear, pressed && styles.filterButtonPressed]}
+            onPress={() => onSelectSignal(allSignal)}
+            accessibilityRole="button"
+            accessibilityLabel={t('feed.signalClear')}
+          >
+            <Text style={styles.activeFilterClearText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {t('feed.signalClear')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
 
       {renderNewListingsBanner()}
 
@@ -535,38 +575,50 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     height: Stroke.emphasis,
     borderRadius: Radius.sm,
     backgroundColor: colors.brand },
-  // G2: Quick signal chip styles
-  signalRail: {
-    marginBottom: Space.xs },
-  signalTarget: { minHeight: Control.row, justifyContent: 'center' },
-  signalRailContent: {
-    paddingHorizontal: gutter,
-    gap: Space.xs,
-    alignItems: 'center' },
-  signalChip: {
-    paddingHorizontal: Space.smMd,
-    paddingVertical: Space.xs,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    flexDirection: 'row',
+  // The tab rail carries one quiet 44pt filter entry at its trailing edge.
+  // No second rail: the interest filter is a sheet, so the rested first
+  // viewport spends its height on media instead of a chip band.
+  tabBarSpacer: { flex: 1 },
+  filterButton: {
+    width: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
-    gap: Space.xs },
-  signalChipActive: {
-    backgroundColor: colors.textPrimary },
-  signalDot: {
+    justifyContent: 'center' },
+  filterButtonPressed: {
+    opacity: 0.6 },
+  filterDot: {
+    position: 'absolute',
+    top: Space.smMd,
+    right: Space.smMd,
     width: Space.xsSm,
     height: Space.xsSm,
     borderRadius: Radius.full,
     backgroundColor: colors.brand },
-  signalDotActive: {
-    backgroundColor: colors.background },
-  signalChipText: {
-    fontSize: TypographyV2.caption.size,
-    lineHeight: TypographyV2.caption.lineHeight,
+  activeFilterRow: {
+    minHeight: Space.xxl,
+    marginHorizontal: gutter,
+    marginBottom: Space.xxs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm },
+  activeFilterText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.medium,
     color: colors.textSecondary,
-    letterSpacing: TypographyV2.caption.letterSpacing },
-  signalChipTextActive: {
-    color: colors.background },
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  activeFilterClear: {
+    // The row box, not the touch floor: a text action inside the 48pt
+    // filter row declares the row's own height (controlBoxContract).
+    minHeight: Control.row,
+    justifyContent: 'center',
+    paddingHorizontal: Space.xxs },
+  activeFilterClearText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.semibold,
+    color: colors.brand },
   newListingsBannerWrap: {
     marginTop: Space.xs,
     marginBottom: Space.smMd,

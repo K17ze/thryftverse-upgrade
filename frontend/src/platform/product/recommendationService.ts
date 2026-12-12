@@ -52,6 +52,7 @@ export async function fetchRecommendations(
   const payload = await fetchJson<{
     listingId: string;
     decision?: {
+      requestId?: string;
       policyVersion: string;
       capabilityLevel: 'heuristic_baseline';
       trainedModel: false;
@@ -68,9 +69,25 @@ export async function fetchRecommendations(
     }>;
   }>(`/listings/${request.listingId}/recommendations${qs ? `?${qs}` : ''}`);
 
+  // The serve identity is carried through rather than dropped. Without it this
+  // surface has no way to confirm impressions or attribute hide/feedback to the
+  // recommendation that produced the item, and an empty string would read as
+  // attribution while carrying none.
+  const requestId = typeof payload.decision?.requestId === 'string' && payload.decision.requestId.trim().length > 0
+    ? payload.decision.requestId.trim()
+    : null;
+
   return {
     listingId: payload.listingId,
-    decision: payload.decision,
+    decision: payload.decision
+      ? {
+          ...(requestId ? { requestId } : {}),
+          policyVersion: payload.decision.policyVersion,
+          capabilityLevel: payload.decision.capabilityLevel,
+          trainedModel: payload.decision.trainedModel,
+          generatedAt: payload.decision.generatedAt,
+        }
+      : undefined,
     sections: (payload.sections ?? []).map((s) => ({
       key: s.key as RecommendationSection['key'],
       title: s.title,

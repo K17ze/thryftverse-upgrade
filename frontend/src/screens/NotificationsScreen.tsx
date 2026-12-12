@@ -80,11 +80,7 @@ export default function NotificationsScreen() {
     ({ item }) => {
       if (item.type === 'header') {
         return (
-          <NotificationSectionHeader
-            sectionTitle={item.sectionTitle}
-            isAttention={item.isAttention}
-            itemCount={item.itemCount}
-          />
+          <NotificationSectionHeader sectionTitle={item.sectionTitle} />
         );
       }
       return (

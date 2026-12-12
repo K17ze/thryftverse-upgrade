@@ -23,6 +23,7 @@ const { createOrder, getOrder, listUserOrders } = await import('../services/comm
 const {
   checkoutTotalsDiverge,
   isCheckoutPricingValid,
+  resolveCheckoutBundleLedger,
 } = await import('../components/checkout/checkoutViewModels');
 const { getReservationNoticeState } = await import('../utils/reservationNotice');
 
@@ -202,6 +203,28 @@ describe('order returnPolicy pass-through', () => {
 });
 
 describe('checkoutTotalsDiverge', () => {
+  it('shows bundle savings only from reconciled server gross and net subtotals', () => {
+    expect(resolveCheckoutBundleLedger({
+      subtotalGbp: 90,
+      listSubtotalGbp: 100,
+      bundleDiscountGbp: 10,
+      bundleDiscountPct: 10,
+    })).toEqual({ itemSubtotalGbp: 100, bundleSavingGbp: 10, bundleSavingPct: 10 });
+
+    for (const invalid of [
+      { subtotalGbp: 90, listSubtotalGbp: 100, bundleDiscountGbp: 0, bundleDiscountPct: 10 },
+      { subtotalGbp: 90, listSubtotalGbp: 100, bundleDiscountGbp: 9, bundleDiscountPct: 10 },
+      { subtotalGbp: 90, listSubtotalGbp: 100, bundleDiscountGbp: 10, bundleDiscountPct: 0 },
+      { subtotalGbp: 90, listSubtotalGbp: Number.NaN, bundleDiscountGbp: 10, bundleDiscountPct: 10 },
+    ]) {
+      expect(resolveCheckoutBundleLedger(invalid)).toEqual({
+        itemSubtotalGbp: 90,
+        bundleSavingGbp: 0,
+        bundleSavingPct: null,
+      });
+    }
+  });
+
   it('accepts an exact match and sub-penny float noise', () => {
     expect(checkoutTotalsDiverge(57.69, 57.69)).toBe(false);
     expect(checkoutTotalsDiverge(57.69, 57.69 + 0.004)).toBe(false);

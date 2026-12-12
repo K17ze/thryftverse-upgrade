@@ -16,8 +16,10 @@ import {
 import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
 import { ApiRequestError } from '../../lib/apiClient';
 import { updatePublicationAttemptState } from './publicationAttemptStore';
+import { isAccountScopeCurrent, type AccountScope } from '../../lib/accountScope';
 import {
   PublishFlowError,
+  isDefinitivePublishRejection,
   publishFailureCode,
   toPublishFlowError } from './publishErrors';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
@@ -42,6 +44,7 @@ export interface UploadLocalMediaParams {
   reduceMotion: boolean;
   spring: ReturnType<typeof useMotionConfig>['spring'];
   setPublishState: (state: PublishState) => void;
+  canContinue?: () => boolean;
 }
 
 /**
@@ -57,7 +60,9 @@ export async function uploadLocalMediaForPublish({
   progressWidth,
   reduceMotion,
   spring,
-  setPublishState }: UploadLocalMediaParams): Promise<CreatorDocument | null> {
+  setPublishState,
+  canContinue = () => true }: UploadLocalMediaParams): Promise<CreatorDocument | null> {
+  if (!canContinue()) return null;
   setPublishState({ tag: 'uploading', progress: uploadManager.progress });
   // The progress bar starts at 0.15 (upload range start). Real
   // byte progress is synced via the useEffect above — the bar
@@ -80,6 +85,7 @@ export async function uploadLocalMediaForPublish({
     const projectId = document.id;
 
     for (const ref of localRefs) {
+      if (!canContinue()) return null;
       const assetId = `${ref.layerId}::${ref.field}`;
       // Detect the correct MIME type from the file extension +
       // asset-type hint. Never image/* for video.
@@ -92,6 +98,7 @@ export async function uploadLocalMediaForPublish({
         assetType: ref.assetType,
         maxRetries: 5,
         folder: document.type === 'look' ? 'looks' : 'posters' });
+      if (!canContinue()) return null;
     }
 
     // Wait for all jobs to complete (or fail). Real progress is
@@ -99,13 +106,14 @@ export async function uploadLocalMediaForPublish({
     // bounded by the publish abort controller — without it a
     // connectivity drop re-queues in-flight jobs and the wait
     // never settles, pinning the sheet in 'uploading' forever.
+    if (!canContinue()) return null;
     const finalJobs = await uploadManager.waitForCompletion({
       signal,
     });
 
     // An aborted wait resolves with whatever jobs existed — the
     // cancel path already reset the sheet; bail without throwing.
-    if (signal.aborted) {
+    if (signal.aborted || !canContinue()) {
       return null;
     }
 
@@ -175,14 +183,15 @@ export async function uploadLocalMediaForPublish({
   }
 
   // ── Legacy foreground pipeline path ──
-  return uploadAllLocalMedia(document, (progress) => {
+  const uploadedDoc = await uploadAllLocalMedia(document, (progress) => {
     if (progress.total > 0) {
       const fraction = (progress.completed + 1) / progress.total;
       // Map upload fraction into the 0.3–0.7 range
       const mappedFraction = 0.3 + fraction * 0.4;
       progressWidth.value = reduceMotion ? mappedFraction : withSpring(mappedFraction, spring.entrance);
     }
-  });
+  }, undefined, { signal });
+  return signal.aborted || !canContinue() ? null : uploadedDoc;
 }
 
 /**
@@ -202,8 +211,13 @@ export async function uploadLocalMediaForPublish({
 export async function saveWorkingDocumentToServer(
   workingDoc: CreatorDocument,
   serverDocMetaRef: MutableRefObject<CreatorDocumentSaveResult | null>,
+  canContinue: () => boolean = () => true,
 ): Promise<void> {
   const currentHash = await computeDocumentHash(workingDoc);
+  const ensureCurrent = () => {
+    if (!canContinue()) throw new Error('Creator publish account changed');
+  };
+  ensureCurrent();
   const existingMeta = serverDocMetaRef.current;
   if (!existingMeta || existingMeta.documentHash !== currentHash) {
     let saveResult: CreatorDocumentSaveResult;
@@ -212,41 +226,51 @@ export async function saveWorkingDocumentToServer(
       // already exists on the server (e.g. saved in a previous
       // session), fetch its lock version and update instead.
       try {
+        ensureCurrent();
         saveResult = await createCreatorDocument({
           documentType: workingDoc.type,
           documentJson: workingDoc,
         });
+        ensureCurrent();
       } catch (err) {
         // 428 = If-Match required → document already exists.
         // Fetch the current server state and update from there.
         if (err instanceof ApiRequestError && err.status === 428) {
+          ensureCurrent();
           const fetched = await fetchCreatorDocument(workingDoc.id);
+          ensureCurrent();
           saveResult = await updateCreatorDocument({
             documentId: workingDoc.id,
             documentJson: workingDoc,
             expectedLockVersion: fetched.lockVersion,
           });
+          ensureCurrent();
         } else {
           throw err;
         }
       }
     } else {
       try {
+        ensureCurrent();
         saveResult = await updateCreatorDocument({
           documentId: workingDoc.id,
           documentJson: workingDoc,
           expectedLockVersion: existingMeta.lockVersion,
         });
+        ensureCurrent();
       } catch (updateErr) {
         // 404 = the server row was deleted since the last save.
         // Re-create the document instead of dead-ending — every
         // subsequent update would 404 forever.
         if (updateErr instanceof ApiRequestError && updateErr.status === 404) {
+          ensureCurrent();
           serverDocMetaRef.current = null;
+          ensureCurrent();
           saveResult = await createCreatorDocument({
             documentType: workingDoc.type,
             documentJson: workingDoc,
           });
+          ensureCurrent();
         } else {
           throw updateErr;
         }
@@ -257,6 +281,7 @@ export async function saveWorkingDocumentToServer(
 }
 
 export interface PublishErrorContext {
+  accountScope: AccountScope;
   document: CreatorDocument;
   abortController: AbortController;
   /** True once a publish/schedule request has actually been sent — a
@@ -290,7 +315,9 @@ export interface PublishErrorContext {
  * unknown/scheduleUnknown, everything else → retriable error.
  */
 export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): void {
+  if (!isAccountScopeCurrent(ctx.accountScope)) return;
   const {
+    accountScope,
     document,
     abortController,
     publicationRequestStarted,
@@ -301,7 +328,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     serverDocMetaRef,
     t } = ctx;
 
-  if (abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+  if (!publicationRequestStarted && (abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError'))) {
     setPublishState(REVIEW_STATE);
     return;
   }
@@ -319,7 +346,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
   // another device since the client last saved. Show the conflict UI
   // with reload/duplicate options instead of a generic error — the
   // user must choose how to reconcile before retrying.
-  if (err instanceof ApiRequestError && err.status === 409) {
+  if (!usedAsyncPublish && err instanceof ApiRequestError && err.status === 409) {
     const details = err.details as { code?: string; error?: string } | undefined;
     const conflictCode = details?.code;
     if (
@@ -331,12 +358,13 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
         reason: 'document_conflict',
         message: details?.error ?? t('publish.conflictFallback'),
       });
-      if (publicationRequestStarted && attemptId) {
-        void updatePublicationAttemptState(attemptId, {
+      const conflictAttemptId = schedAttemptId || attemptId;
+      if (publicationRequestStarted && conflictAttemptId) {
+        void updatePublicationAttemptState(conflictAttemptId, {
           state: 'failed',
           failureCode: publishFailureCode(flow),
           lastCheckedAt: new Date().toISOString(),
-        });
+        }, accountScope);
       }
       // Clear the server doc meta so the next attempt re-fetches the
       // current server state instead of reusing stale lock_version/hash.
@@ -365,7 +393,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
         state: 'failed',
         failureCode: publishFailureCode(flow),
         lastCheckedAt: new Date().toISOString(),
-      });
+      }, accountScope);
     }
     CreatorAnalytics.publishError(document.type, flow.reason);
     return;
@@ -386,7 +414,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
         state: 'unknown',
         failureCode: 'PUBLICATION_TIMEOUT',
         lastCheckedAt: new Date().toISOString(),
-      });
+      }, accountScope);
     }
     setPublishState({
       tag: 'scheduleUnknown',
@@ -401,7 +429,9 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
 
   // Once a write has left the device, a dropped response is ambiguous:
   // the backend may have committed it. Never call that failure or success.
-  const isUnknown = publicationRequestStarted && flow.reason === 'network';
+  // Async publish also performs reads after enqueuing. A rejected poll does
+  // not prove the earlier schedule POST failed, even when it is a 4xx.
+  const isUnknown = publicationRequestStarted && (usedAsyncPublish || !isDefinitivePublishRejection(err));
   // Distinguish schedule unknown from publish unknown so the UI
   // offers the correct reconciliation action ("Check schedule" vs
   // "Check publish result") and analytics can separate the two.
@@ -414,9 +444,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
       reason: flow.reason,
       // A dropped response is a connectivity fact, not the server's words —
       // say that plainly instead of surfacing the transport error verbatim.
-      detail: flow.reason === 'network'
-        ? t('publish.networkUnknownDetail')
-        : errorMessage,
+      detail: flow.reason === 'network' ? t('publish.networkUnknownDetail') : t('publish.retryUnconfirmed'),
     });
   } else {
     setPublishState({
@@ -440,7 +468,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
         state: 'failed',
         failureCode: publishFailureCode(flow),
         lastCheckedAt: new Date().toISOString(),
-      });
+      }, accountScope);
     }
   }
   if (isUnknown) {

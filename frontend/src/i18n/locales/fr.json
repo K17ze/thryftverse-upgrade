@@ -121,6 +121,10 @@
     }
   },
   "feed": {
+    "moduleCollections": "Collections",
+    "curatedCollections": "Collections choisies",
+    "moduleFailed": "{{label}} n’a pas pu se charger.",
+    "moduleFailedA11y": "{{label}} n’a pas pu se charger.",
     "hide": {
       "undo": "Annuler"
     },
@@ -1341,6 +1345,36 @@
     "conversationInfo": {
       "profile": "Profil",
       "media": "Média"
+    },
+    "outcomes": {
+      "agentDraftSendFailed": "Échec de l'envoi du brouillon de l'agent. Appuyez pour réessayer.",
+      "mediaUploadFailed": "Échec de l'envoi. Appuyez sur le média pour réessayer.",
+      "documentUploadFailed": "Échec de l'envoi du document. Appuyez pour réessayer.",
+      "voiceUploadFailed": "Échec de l'envoi du message vocal. Appuyez dessus pour réessayer.",
+      "editExpired": "Ce message ne peut plus être modifié.",
+      "editFailed": "Échec de la modification. Vérifiez votre connexion et réessayez.",
+      "saveRemoveFailed": "Impossible de retirer le signet. Réessayez.",
+      "saveAddFailed": "Impossible d'enregistrer ce message. Réessayez.",
+      "deleteServerConfirmed": "Les messages ont été supprimés sur le serveur et ne peuvent pas être restaurés.",
+      "deletePartial": "Certains messages n'ont peut-être pas été supprimés sur le serveur.",
+      "deleteEveryoneFailed": "Échec de la suppression. Le message peut toujours être visible par d'autres personnes.",
+      "deleteLocalOnly": "Message supprimé de votre appareil. Il peut toujours être visible par d'autres personnes.",
+      "agentConnectFailed": "Impossible de connecter l'agent. Réessayez.",
+      "agentRemoved": "Agent retiré",
+      "agentRemoveFailed": "Impossible de retirer l'agent. Réessayez.",
+      "offerMissingReference": "Impossible d'accepter cette offre — la référence de l'offre est manquante.",
+      "offerAcceptedOrderUnavailable": "Offre acceptée. La commande n'a pas pu être ouverte depuis ici.",
+      "offerAcceptFailed": "Impossible d'accepter l'offre. Réessayez.",
+      "offerDeclineMissingReference": "Impossible de refuser cette offre — la référence de l'offre est manquante.",
+      "offerDeclineFailed": "Impossible de refuser l'offre. Réessayez.",
+      "offerCancelMissingReference": "Impossible d'annuler cette offre — la référence de l'offre est manquante.",
+      "offerCancelFailed": "Impossible d'annuler l'offre. Réessayez.",
+      "offerCounterNoListing": "Impossible de faire une contre-offre sans une annonce liée.",
+      "cannotSend": "Vous ne pouvez pas envoyer de messages dans cette conversation.",
+      "conversationClosed": "Vous ne pouvez plus envoyer de messages dans cette conversation.",
+      "blockedByRecipient": "Vous ne pouvez pas envoyer de messages à cet utilisateur.",
+      "listingShareUnconfirmed": "Le partage de l'annonce n'a peut-être pas été envoyé. Vérifiez votre connexion.",
+      "agentConnected": "{{name}} connecté"
     }
   },
   "offers": {

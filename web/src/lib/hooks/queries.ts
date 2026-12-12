@@ -18,6 +18,7 @@ import { uploadImageFile } from '@/lib/api/services/uploads';
 import { isLocalMediaUri } from '@/lib/utils/media';
 import { useDebouncedValue } from './useDebouncedValue';
 import { useSessionIdentity } from '@/lib/session/SessionProvider';
+import { hasPendingOrderWrite, runOrderWrite } from '@/lib/api/orderWriteAttempt';
 import type { ListingFilters, SortKey } from '@/components/filters/filterTypes';
 import { useHydrated } from '@/lib/store/useStore';
 import { useInboxPrefs } from '@/lib/store/inboxPrefs';
@@ -619,7 +620,16 @@ export function useOrderActions(orderId: string) {
     invalidateWalletSurfaces(qc);
     return qc.invalidateQueries({ queryKey: ['orders'] });
   };
+  const submitReturn = async (input?: Parameters<typeof commerceService.requestReturn>[1]) => {
+    const result = await runOrderWrite('return', orderId, input, (command, key) =>
+      commerceService.requestReturn(orderId, command, key),
+    );
+    void invalidate();
+    return result;
+  };
   return {
+    hasPendingReturn: () => DATA_MODE === 'live' && hasPendingOrderWrite('return', orderId),
+    resumeReturn: () => submitReturn(),
     /** Buyer completed payment on a 'created' order. Fixture only — live
      *  checkout is the payment-intent flow on /checkout, so a live 'created'
      *  order has no honest web pay path and this throws if reached. */
@@ -685,21 +695,20 @@ export function useOrderActions(orderId: string) {
       amountGbp: number | null;
       /** Buyer-attached evidence URLs — mirrors returnsApi RequestReturnInput. */
       evidenceMediaUrls?: string[];
-    }) => {
+    }): Promise<{ returnCaseId: string; status: string } | null> => {
       if (DATA_MODE === 'live') {
-        return commerceService
-          .requestReturn(orderId, {
+        return submitReturn({
             reason: input.reasonId,
             description: input.note || undefined,
             evidenceMediaUrls: input.evidenceMediaUrls?.length
               ? input.evidenceMediaUrls
               : undefined,
             requestedAmountGbp: input.amountGbp ?? undefined,
-          })
-          .then(invalidate);
+          });
       }
       requestReturnCase(orderId, input);
-      return invalidate();
+      void invalidate();
+      return Promise.resolve(null);
     },
     /** Platform step-in is keyed by the return case, not the order —
      *  the caller passes the live case id. */

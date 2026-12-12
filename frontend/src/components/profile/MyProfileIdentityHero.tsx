@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, Linking, type StyleProp, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -10,6 +10,7 @@ import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
+import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 
 // ── Bio linkification + truncation ──
 // Parses URLs, @mentions and #hashtags in the bio and renders them as
@@ -47,10 +48,11 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
     return parts.length > 0 ? parts : [{ text: displayBio, isLink: false }];
   }, [displayBio]);
 
+  const openLink = useSafeOpenURL();
   const handleLinkPress = (link: string) => {
-    let normalized = link.trim();
-    if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
-    Linking.openURL(normalized).catch(() => {});
+    // A bio link is text a person wrote. Resolving it and opening it is the
+    // boundary's job; the rule used to live here, and its failure lived nowhere.
+    void openLink(link, link);
   };
 
   return (
@@ -163,6 +165,11 @@ export function MyProfileIdentityHero({
   const verificationTier: VerificationTier | null =
     sellerTrust?.verificationTier ?? (sellerTrust?.verified === true ? 'seller' : null);
 
+  // The website row and the links inside the bio both promise somewhere else.
+  // Both go through the app's one link boundary, so a URL this device cannot
+  // open says so and gives the address back rather than doing nothing.
+  const openLink = useSafeOpenURL();
+
   // Follow-count display: show a muted dash while loading or on error so a
   // real zero is distinguishable from an unknown count (M2 — truthful UI).
   const countsUnknown = followCountsStatus === 'loading' || followCountsStatus === 'error';
@@ -273,11 +280,7 @@ export function MyProfileIdentityHero({
         {website ? (
           <Pressable
             style={({ pressed }) => [styles.websiteLink, pressed && { opacity: 0.6 }]}
-            onPress={() => {
-              let normalized = website.trim();
-              if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
-              Linking.openURL(normalized).catch(() => {});
-            }}
+            onPress={() => void openLink(website, website)}
             accessibilityRole="link"
             accessibilityLabel={`Open website ${website}`}
           >

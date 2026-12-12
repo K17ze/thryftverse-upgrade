@@ -1,6 +1,7 @@
 import type { WalletLedgerItem } from '../../services/walletApi';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
-import { formatCoOwnIze, type CurrencyDisplayMode } from '../../utils/currency';
+import { formatCoOwnIze, groupedNumber, type CurrencyDisplayMode } from '../../utils/currency';
+import { formatDayLabel, formatMonthHeading, localDayKey } from '../../utils/dateFormat';
 
 // Ledger view models — month rails, signed nets and the CSV export,
 // mirroring web/src/components/wallet/ledgerViewModel.ts. The wallet
@@ -76,41 +77,107 @@ export function isSupportedLedgerCurrency(code: string | undefined): code is Sup
   return code != null && code in CURRENCIES;
 }
 
-/** "September 2026" from a ledger timestamp. */
+/** "September 2026" from a ledger timestamp, in the reader's language. */
 export function formatLedgerMonthLabel(createdAt: string): string {
-  const d = new Date(createdAt);
-  if (Number.isNaN(d.getTime())) return createdAt;
-  return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  // `formatMonthHeading` is the same authority the day grouping below reads
+  // through: one rule for "the band these rows belong to", and a value that
+  // cannot be parsed yields nothing rather than its own raw text as a heading.
+  return formatMonthHeading(createdAt);
 }
 
-/** Group by calendar month, preserving the caller's order (newest first). */
-export function groupLedgerByMonth(items: WalletLedgerItem[]): Array<{ key: string; title: string; items: WalletLedgerItem[] }> {
+/** The reader's own month for a ledger row, as `YYYY-MM`, or null when there is no readable instant. */
+function localMonthKey(createdAt: string): string | null {
+  const dayKey = localDayKey(createdAt);
+  return dayKey ? dayKey.slice(0, 7) : null;
+}
+
+/**
+ * A band of ledger rows that belong to one point in time, and what it is called.
+ *
+ * `key` is the time itself — a `YYYY-MM-DD` day or `YYYY-MM` month on the
+ * reader's clock — never the words the heading renders. List keys, ordering and
+ * grouping all read the key, so a row cannot move between bands because a
+ * heading happened to read differently. `UNDATED_LEDGER_GROUP` is the one key
+ * that names no time: rows whose clock the app could not read.
+ */
+export type LedgerTimeGroup = { key: string; title: string; items: WalletLedgerItem[] };
+
+export const UNDATED_LEDGER_GROUP = 'undated';
+
+/** Group by calendar month, newest first. */
+export function groupLedgerByMonth(items: WalletLedgerItem[]): LedgerTimeGroup[] {
   const groups = new Map<string, WalletLedgerItem[]>();
+  const undated: WalletLedgerItem[] = [];
   for (const item of items) {
-    const d = new Date(item.createdAt);
-    const key = Number.isNaN(d.getTime())
-      ? item.createdAt
-      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    // The key is the reader's calendar month through the same day authority the
+    // day grouping uses, not a `new Date(...)` of whatever string the backend
+    // sent: two surfaces of one wallet splitting the same row into different
+    // bands is the row being in two places.
+    const key = localMonthKey(item.createdAt);
+    if (!key) {
+      undated.push(item);
+      continue;
+    }
     const list = groups.get(key);
     if (list) list.push(item);
     else groups.set(key, [item]);
   }
-  return Array.from(groups.entries()).map(([key, groupItems]) => ({
-    key,
-    title: formatLedgerMonthLabel(groupItems[0].createdAt),
-    items: groupItems }));
+  const ordered = Array.from(groups.entries())
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    .map(([key, groupItems]) => ({ key, title: formatLedgerMonthLabel(groupItems[0].createdAt), items: groupItems }));
+  // Rows whose clock cannot be read are still money. They render, in a final
+  // band with no month named for them.
+  return undated.length > 0 ? [...ordered, { key: 'undated', title: '', items: undated }] : ordered;
+}
+
+/**
+ * One group per calendar day, newest first.
+ *
+ * A ledger day is a record — the reader quotes it back — so its heading is
+ * `formatDayLabel`, the record form of a day name, not the relative wording a
+ * browsed thread uses. Grouping, ordering and list keys go through `localDayKey`
+ * so the same row cannot land in two days depending on how a heading happened to
+ * read. Rows whose clock cannot be read are kept, in one final group with no
+ * heading: no day can be honestly claimed for them.
+ */
+export function groupLedgerByDay(
+  items: WalletLedgerItem[],
+): Array<{ key: string; title: string; items: WalletLedgerItem[] }> {
+  const groups = new Map<string, WalletLedgerItem[]>();
+  const undated: WalletLedgerItem[] = [];
+  for (const item of items) {
+    const key = localDayKey(item.createdAt);
+    if (!key) {
+      undated.push(item);
+      continue;
+    }
+    const list = groups.get(key);
+    if (list) list.push(item);
+    else groups.set(key, [item]);
+  }
+  const ordered = Array.from(groups.entries())
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    .map(([key, groupItems]) => ({ key, title: formatDayLabel(groupItems[0].createdAt), items: groupItems }));
+  return undated.length > 0 ? [...ordered, { key: 'undated', title: '', items: undated }] : ordered;
 }
 
 /** Signed display net per asset for a set of rows — 1ZE units and fiat
  *  major units never mix into one number. */
-export function ledgerAssetNets(items: WalletLedgerItem[]): { ize: number; fiat: number } {
+export function ledgerAssetNets(items: WalletLedgerItem[]): { ize: number; fiatByCurrency: Map<string, number> } {
   let ize = 0;
-  let fiat = 0;
+  const fiatByCurrency = new Map<string, number>();
   for (const item of items) {
     if (item.asset === '1ZE') ize += item.amountDisplay;
-    else fiat += item.amountDisplay;
+    else {
+      // A FIAT ledger row is denominated in its own pocket currency. FX
+      // commands write source and target legs in different currencies; adding
+      // their bare amounts would publish a fictitious net in whichever symbol
+      // happened to occur first.
+      const currency = item.currency?.trim().toUpperCase() || 'GBP';
+      fiatByCurrency.set(currency, (fiatByCurrency.get(currency) ?? 0) + item.amountDisplay);
+    }
   }
-  return { ize, fiat };
+  return { ize, fiatByCurrency };
 }
 
 /** "+2.500 1ZE · −£3.20" — the signed nets a month rail (or summary)
@@ -119,16 +186,18 @@ export function formatLedgerNets(
   items: WalletLedgerItem[],
   formatFiat: (amount: number, currency: SupportedCurrencyCode, options?: { displayMode?: CurrencyDisplayMode }) => string
 ): string {
-  const { ize, fiat } = ledgerAssetNets(items);
+  const { ize, fiatByCurrency } = ledgerAssetNets(items);
   const parts: string[] = [];
   // 1ZE digits go through the shared currency formatter — reader-locale
   // grouping at the ledger's 3-decimal precision — not a bare toFixed, which
   // writes dot-decimal ungrouped for every reader.
   if (ize !== 0) parts.push(`${ize > 0 ? '+' : '\u2212'}${formatCoOwnIze(Math.abs(ize), 3)}`);
-  if (fiat !== 0) {
-    const currency = items.find((item) => item.asset !== '1ZE')?.currency;
-    const fiatLabel = formatFiat(Math.abs(fiat), isSupportedLedgerCurrency(currency) ? currency : 'GBP', { displayMode: 'fiat' });
-    parts.push(`${fiat > 0 ? '+' : '\u2212'}${fiatLabel}`);
+  for (const [currency, fiat] of [...fiatByCurrency.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (fiat === 0) continue;
+    const currencyLabel = isSupportedLedgerCurrency(currency)
+      ? formatFiat(Math.abs(fiat), currency, { displayMode: 'fiat' })
+      : `${groupedNumber(Math.abs(fiat))} ${currency}`;
+    parts.push(`${fiat > 0 ? '+' : '\u2212'}${currencyLabel}`);
   }
   return parts.join(' \u00b7 ');
 }

@@ -8,6 +8,8 @@
 // Store + registry + journal
 export { ProjectStore } from './ProjectStore';
 export { AssetRegistry } from './AssetRegistry';
+export { createCreatorDraftStorage, StaleCreatorDraftScopeError } from './draftStorage';
+export type { CreatorDraftStorageHandle, CreatorDraftStorageKeys, CreatorDraftStorageOrigin } from './draftStorage';
 export {
   CrashJournal,
   RECOVERY_EXPIRY_MS,

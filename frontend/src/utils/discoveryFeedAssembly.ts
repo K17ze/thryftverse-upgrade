@@ -206,7 +206,14 @@ function buildLookUnits(looks: LookApiItem[]): LookFeedUnit[] {
       look,
       title: look.title || look.caption || namespaceT('looks')('tile.fallbackTitle'),
       coverImageUri,
-      aspectRatio: 4 / 5,
+      /* Looks carry no server-side media dimensions in this stack (no width/height
+         on the look asset contract), so there is no authoritative ratio to lay out
+         with. Reserving 4:5 here and treating it as truth makes every look tile the
+         same height — a uniform block, not a masonry stagger. `null` defers the
+         frame to the measured decode instead, which is the mechanism listings use
+         when their rows carry no `media[]` geometry. The 4:5 editorial shape stays
+         the documented art-direction target for first paint in the renderer. */
+      aspectRatio: null,
       itemIds: look.tags.flatMap((tag) => tag.listingId ? [tag.listingId] : []),
       // Server-truth placeholder contract — undefined when the look's bound
       // asset has no processed placeholder (fail-closed).
@@ -231,7 +238,10 @@ function buildPosterUnits(posters: PosterStory[]): PosterFeedUnit[] {
         type: 'poster',
         story,
         coverUri,
-        aspectRatio: 9 / 16,
+        /* Same rule as look covers: poster frames have no server-reported pixel
+           geometry, so the frame is reserved at the measured decode rather than at
+           a fixed 9:16 that every poster would then share. */
+        aspectRatio: null,
         // Cover-frame placeholder contract from the bound media asset —
         // undefined when the frame predates the pipeline (fail-closed).
         blurhash: coverFrame.blurhash ?? undefined,

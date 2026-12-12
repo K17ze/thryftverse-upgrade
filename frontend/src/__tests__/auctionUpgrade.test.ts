@@ -146,6 +146,10 @@ describe('auction contract types', () => {
         imageUrl: null,
         currentBidGbp: 25,
         bidCount: 3,
+        // Required by the row contract: the producing route derives the posture from the auction it
+        // joined, and a bidder's board cannot say what a leading bid is worth without it.
+        reserveStatus: 'not_set',
+        reserveMet: true,
         lifecycle: 'live',
         terminalReason: null,
         winnerBidderId: null,
@@ -154,6 +158,7 @@ describe('auction contract types', () => {
         listingId: 'list_1',
         status: 'live',
         paidAt: null,
+        startsAt: '2025-01-01T00:00:00Z',
         endsAt: '2025-01-01T06:00:00Z',
       },
     };

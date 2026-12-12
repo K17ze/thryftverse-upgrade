@@ -11,7 +11,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space } from '../theme/designTokens';
+import { Space, FeedLayout } from '../theme/designTokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useAnalyticsEvent } from '../hooks/useAnalyticsEvent';
@@ -59,6 +59,13 @@ export default function LookDetailScreen() {
   const currentUser = useStore((state) => state.currentUser);
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
+  /* Column count is the published ladder's decision, not this screen's.
+   * It previously hard-coded 3, which is what the ladder returns from 590 dp up —
+   * so on every phone (360–540 dp) it rendered three tiles where the design system
+   * specifies two: roughly 118 dp wide instead of 178 dp on a 390 dp window. The
+   * rhythm this grid is after comes from the aspect-ratio cycle in the tile heights,
+   * not from squeezing an extra column onto a narrow screen. */
+  const exploreColumns = useMemo(() => FeedLayout.columnsFor(SCREEN_W), [SCREEN_W]);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const { lookId } = route.params ?? {};
@@ -360,21 +367,27 @@ export default function LookDetailScreen() {
     [handleRelatedLookPress, exploreGap],
   );
 
-  // Span control — all tiles are span-1 in the 3-column explore grid.
-  // Instagram's 3-column explore grid uses uniform single-column tiles;
-  // the visual rhythm comes from the varying aspect ratios (portrait 3:4,
-  // marketplace 4:5, square 1:1) in the HEIGHT_RHYTHM cycle, not from
-  // span-2 tiles. Span-2 tiles in a 3-column grid with
-  // optimizeItemArrangement={false} leave 1-column gaps (masonry holes).
-  // The 2-column LooksTab keeps span-2 editorial/cinematic tiles.
+  /* Span control — every tile here is span-1, at whatever column count the ladder
+     resolves for this window. The rhythm comes from the varying aspect ratios
+     (portrait 3:4, marketplace 4:5, square 1:1) in the HEIGHT_RHYTHM cycle, which
+     is how these grids actually read in the reference apps; a wide tile is not what
+     makes a feed feel authored.
+
+     Declaring maxSpan 1 rather than clamping a returned span-2 afterwards keeps the
+     rule in one place. A span that is half of an odd column count (2 of 3) can only
+     start at column 0 or 1, and either choice strands the remaining column for its
+     whole height — which is the "masonry hole" this surface used to accept by setting
+     `optimizeItemArrangement={false}`. Turning arrangement off never removed the hole;
+     it only made placement predictable round-robin. With single-column tiles,
+     shortest-column placement is strictly better and leaves no gap to explain. */
   const overrideItemLayout = useCallback(
     (layout: { span?: number }, item: LookApiItem, index: number) => {
       const template = resolveLookTemplate(item, index, 1);
       if (template.span > 1) {
-        layout.span = template.span;
+        layout.span = Math.min(template.span, exploreColumns);
       }
     },
-    [],
+    [exploreColumns],
   );
 
   // Footer — full state machine lives in ExploreFooter: loading, error+retry,
@@ -448,7 +461,7 @@ export default function LookDetailScreen() {
       <FlashList
         data={visibleRelatedLooks}
         masonry
-        numColumns={3}
+        numColumns={exploreColumns}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         keyExtractor={keyExtractor}
@@ -459,7 +472,10 @@ export default function LookDetailScreen() {
         overrideItemLayout={overrideItemLayout}
         onEndReached={loadMoreRelated}
         onEndReachedThreshold={ListPrefetch.feed}
-        optimizeItemArrangement={false}
+        // Shortest-column placement for span-1 tiles. The library default is
+        // true; it is stated here because this surface previously opted out of
+        // it for a span-2 case the resolver no longer produces.
+        optimizeItemArrangement
       />
 
       {/* Comments Sheet */}

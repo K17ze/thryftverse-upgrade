@@ -26,6 +26,8 @@ export interface ContinueExploringRailProps {
     personalised?: boolean,
   ) => void;
   onSeeAll?: () => void;
+  /** The serve that produced `section`'s first page. Later pages bring their own. */
+  initialRequestId?: string | null;
 }
 
 export function ContinueExploringRail({
@@ -33,9 +35,10 @@ export function ContinueExploringRail({
   listingId,
   onPressItem,
   onSeeAll,
+  initialRequestId,
 }: ContinueExploringRailProps) {
   const { t } = useAppTranslation('listing');
-  const feed = useContinueExploringFeed(section, listingId);
+  const feed = useContinueExploringFeed(section, listingId, initialRequestId);
   // No first page means nothing real to show; the rail self-omits.
   if (!feed) return null;
 
@@ -55,6 +58,7 @@ export function ContinueExploringRail({
       }}
       onLoadMore={feed.hasMore ? () => void feed.loadMore() : undefined}
       onRetryPage={() => void feed.retryPage()}
+      onViewableItemsChanged={feed.onViewableItemsChanged}
     />
   );
 }

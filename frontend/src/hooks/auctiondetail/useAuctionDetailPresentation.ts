@@ -7,7 +7,6 @@ import type {
 import type { AuctionBidTerms } from '../../services/auctionBidTermsApi';
 import type { AuctionEffectiveState } from '../useServerClock';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useFormattedPrice } from '../useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAuctionValueLockup, type AuctionValueLockup } from '../auctionhome';
 import { HapticPatterns } from '../../utils/hapticPatterns';
@@ -16,7 +15,7 @@ import {
   resolveStateAction,
   resolveAuctionPresentationState,
   resolveDetailPriceLabel,
-  resolveDetailPriceLabelKey,
+  resolveDetailPriceStanding,
   resolveDetailPriceAmount,
   resolveDetailCountdown,
   isBuyNowAvailable,
@@ -27,13 +26,11 @@ import {
   type AuctionMediaItemView,
   type AuctionPresentationState,
   type CountdownStage,
-  type DetailPriceLabel,
   type ReserveStatus,
   type StateActionConfig,
   resolveReserveStatus,
   resolveExtensionState,
   buildAuctionMediaItems,
-  resolveTerminalAmountText,
   resolveTerminalAmountGbp,
   auctionHasValidWinner,
   isAuctionPaymentConfirmed,
@@ -44,7 +41,18 @@ import {
   resolveLiveMsToStart,
   resolveCountdownColor,
   resolveHasDualDock,
+  type PaymentDeadlineReading,
 } from '../../utils/auctionDetailLogic';
+import type { AuctionPriceStanding, ResolvedAuctionStatus } from '../../../../packages/domain/auctionStatus';
+import { resolveAuctionAmountUnavailableCopy } from '../../utils/auctionCopyResolution';
+import {
+  isAuctionBiddingOpen,
+  isAuctionPostEndStatus,
+  isAuctionPreBidOpen,
+  isAuctionTerminalStatus,
+  normaliseAuctionStatus,
+  resolveAuctionSecondChance,
+} from '../../../../packages/domain/auctionStatus';
 
 
 export interface UseAuctionDetailPresentationParams {
@@ -81,6 +89,11 @@ export interface AuctionDetailPresentation {
   countdown: { text: string; isFinalMinutes: boolean; stage: CountdownStage };
   presentation: AuctionPresentationState | null;
   accessibilityLabel: string;
+  /** The status this model resolved, handed to any surface that needs to know what the lot is.
+   *  `isLive`/`isUpcoming`/`isTerminal` below are paraphrases of this one value; a surface that asks
+   *  the domain gates instead cannot drift from it, and cannot be handed one paraphrase while another
+   *  surface is handed a different one. */
+  auctionStatus: ResolvedAuctionStatus;
   isLive: boolean;
   isUpcoming: boolean;
   isEnded: boolean;
@@ -98,7 +111,7 @@ export interface AuctionDetailPresentation {
   reserveStatus: ReserveStatus | 'none';
   showBidControls: boolean;
   isSecondChanceRecipient: boolean;
-  paymentDeadlineCountdown: { text: string; isExpired: boolean } | null;
+  paymentDeadlineCountdown: PaymentDeadlineReading | null;
   auctionMediaItems: AuctionMediaItemView[];
   auctionFulfilment: AuctionFulfilmentSummary | null;
   terminalAmountText: string;
@@ -156,7 +169,6 @@ export function useAuctionDetailPresentation({
   bidTerms,
 }: UseAuctionDetailPresentationParams): AuctionDetailPresentation {
   const { colors } = useAppTheme();
-  const { formatFromFiat } = useFormattedPrice();
   const { t, i18n } = useAppTranslation('commerce');
   // Canonical auction value lockup — the same formatter the auction
   // home cards use. It splits the dual-currency amount into a dominant
@@ -231,11 +243,12 @@ export function useAuctionDetailPresentation({
     return resolveDetailPriceLabel(detailInput, timing.effectiveState);
   }, [detailInput, timing, i18n.language]);
 
-  // Canonical English union for comparisons — locale must never decide
-  // branch logic (wave-118 contract).
-  const priceLabelKey = React.useMemo<DetailPriceLabel>(() => {
-    if (!detailInput || !timing) return 'Starting bid';
-    return resolveDetailPriceLabelKey(detailInput, timing.effectiveState);
+  /* The standing the price is at: a semantic id, because locale must never decide branch logic.
+   * This used to be a second English union beside the copy it named, kept only so this file could
+   * compare against 'No bids'. */
+  const priceStanding = React.useMemo<AuctionPriceStanding>(() => {
+    if (!detailInput || !timing) return 'starting';
+    return resolveDetailPriceStanding(detailInput, timing.effectiveState);
   }, [detailInput, timing]);
 
   const priceAmount = React.useMemo(() => {
@@ -244,11 +257,11 @@ export function useAuctionDetailPresentation({
   }, [detailInput]);
 
   const priceLockup = React.useMemo<AuctionValueLockup>(() => {
-    if (priceLabelKey === 'No bids') return { izeText: t('auction.presentation.price.noBids'), localText: null };
+    if (priceStanding === 'no_bids') return { primaryText: t('auction.presentation.price.noBids'), equivalentText: null };
     return formatValueLockup(priceAmount);
-  }, [priceLabelKey, priceAmount, formatValueLockup, i18n.language]);
-  const priceText = priceLockup.izeText;
-  const priceEquivalentText = priceLockup.localText;
+  }, [priceStanding, priceAmount, formatValueLockup, i18n.language]);
+  const priceText = priceLockup.primaryText;
+  const priceEquivalentText = priceLockup.equivalentText;
   // Screen readers keep the full dual amount — the same information
   // the previous combined string carried.
   const priceA11yText = priceEquivalentText
@@ -283,17 +296,22 @@ export function useAuctionDetailPresentation({
     );
   }, [detailInput, timing, priceLabel, priceA11yText, countdown.text, i18n.language]);
 
-  const isLive = effectiveState === 'live';
-  const isUpcoming = effectiveState === 'upcoming';
-  const isEnded = effectiveState === 'ended';
-  const isCancelled = effectiveState === 'cancelled';
-  const isSettled = effectiveState === 'settled';
-  const isReserveNotMet = effectiveState === 'reserve_not_met';
-  const isAwaitingPayment = effectiveState === 'awaiting_payment';
-  const isPaymentExpired = effectiveState === 'payment_expired';
-  const isSecondChanceOffered = effectiveState === 'second_chance_offered';
-  const isPostEnd = isReserveNotMet || isAwaitingPayment || isPaymentExpired || isSecondChanceOffered;
-  const isTerminal = isEnded || isCancelled || isSettled;
+  /* Every name below is read off the resolved lifecycle, and the two *groups* come from the shared
+   * authority rather than from lists written out here. The group boundary is the backend's own: the
+   * four outcomes a row can persist are "bidding is over, sale in progress", and everything else
+   * closed is terminal. Written by hand, a fifth outcome the API learns to persist would have
+   * appeared here as a lot the dock still offered a bid box for. */
+  const auctionStatus = normaliseAuctionStatus(effectiveState ?? 'unknown');
+  const isLive = auctionStatus === 'live';
+  const isUpcoming = auctionStatus === 'upcoming';
+  const isEnded = auctionStatus === 'ended';
+  const isCancelled = auctionStatus === 'cancelled';
+  const isSettled = auctionStatus === 'settled';
+  const isReserveNotMet = auctionStatus === 'reserve_not_met';
+  const isAwaitingPayment = auctionStatus === 'awaiting_payment';
+  const isPaymentExpired = auctionStatus === 'payment_expired';
+  const isPostEnd = isAuctionPostEndStatus(auctionStatus);
+  const isTerminal = isAuctionTerminalStatus(auctionStatus);
   const viewerState = auction?.viewerState ?? 'not_participating';
 
   // Compound haptic feedback when the viewer's auction outcome transitions
@@ -323,20 +341,35 @@ export function useAuctionDetailPresentation({
         ? 'hidden'
         : bidTerms.reserve.status
       : resolveReserveStatus(detailInput);
-  const showBidControls = !isTerminal && !isPostEnd && !isSeller;
+  /* "May a bid be offered here" is one question and it now has one answer: the gate the API
+   * enforces, asked the same way `areBidControlsRemoved` asks it. Negating two hand-written lists
+   * left a third possibility open — a lifecycle neither list knew, including the resolver's own
+   * fail-closed `unknown`, which would have rendered bid controls for a lot nothing could answer.
+   * The presentation model used to carry its own copy of this answer as 23 per-branch values, none
+   * of which anything read, and which contradicted this one for every scheduled lot: the table said
+   * a pre-bid was impossible on a lot the authority says a pre-bid is open on. A model field that
+   * duplicates an authority and is not consumed is not a second opinion, it is a second place to be
+   * wrong. */
+  const showBidControls = !isSeller
+    && (isAuctionBiddingOpen(auctionStatus) || isAuctionPreBidOpen(auctionStatus));
 
-  // ── Second-chance recipient detection ──
-  // The backend sets secondChanceOfferedTo to a specific user ID. Only
-  // that user sees accept/decline controls. Falls back to viewerState
-  // (outbid/lost) when the backend hasn't populated the field yet.
-  const isSecondChanceRecipient = React.useMemo(() => {
-    if (!auction) return false;
-    if (auction.secondChanceOfferedTo && currentUserId) {
-      return auction.secondChanceOfferedTo === currentUserId;
-    }
-    return (isPaymentExpired || isSecondChanceOffered) &&
-      (viewerState === 'outbid' || viewerState === 'lost');
-  }, [auction, currentUserId, isPaymentExpired, isSecondChanceOffered, viewerState]);
+  /* ── Second chance: from the row, not from where the viewer stands ──
+   * An offer is not a status. The sweep opens one by writing `status = 'payment_expired'` with
+   * `second_chance_offered_to` named and a fresh offer deadline (auctionSweepHandler.ts:151-164), and
+   * expires it by reading that same deadline back (:797-799). Nothing in the backend ever writes the
+   * status this flag used to test, so on a lot where a bidder genuinely had been offered the win it
+   * read false — and the fallback inferred a recipient from "outbid or lost", which put accept
+   * controls on every loser's screen through the interval before a recipient is named, on a lot whose
+   * accept route refuses exactly those people (`routes/auctions.ts:1798`, `:1973`). */
+  const secondChance = React.useMemo(() => resolveAuctionSecondChance({
+    status: auctionStatus,
+    secondChanceOfferedTo: auction?.secondChanceOfferedTo ?? null,
+    paymentDeadlineAt: auction?.paymentDeadlineAt ?? null,
+    nowMs: minuteClock,
+    viewerId: currentUserId,
+  }), [auctionStatus, auction?.secondChanceOfferedTo, auction?.paymentDeadlineAt, minuteClock, currentUserId]);
+  const isSecondChanceOffered = secondChance === 'offeredToViewer' || secondChance === 'offeredToOther';
+  const isSecondChanceRecipient = secondChance === 'offeredToViewer';
 
   // ── Payment deadline countdown ──
   // Uses the same server-clock pattern as the auction end countdown so
@@ -359,20 +392,21 @@ export function useAuctionDetailPresentation({
   // Per spec 02_AUCTION §8: backend-backed result/fulfilment contract.
   // The frontend must not invent next steps.
   const auctionFulfilment = auction?.fulfilment ?? null;
-  const terminalAmountText = auction
-    ? resolveTerminalAmountText(auction, formatFromFiat)
-    : t('auction.presentation.misc.amountUnavailable');
-  // The dock renders the terminal amount through the same value
-  // lockup split — primary unit dominant, local equivalent demoted —
-  // so a dual-mode string can never widen the dock's value cluster.
+  // The terminal result and the dock render the amount through the same value
+  // lockup split — primary unit dominant, local equivalent demoted — so a
+  // dual-mode string can never lead with the unlabeled investment unit nor
+  // widen the dock's value cluster.
   const terminalLockup = React.useMemo<AuctionValueLockup>(() => {
     const gbp = auction ? resolveTerminalAmountGbp(auction) : null;
     return gbp != null
       ? formatValueLockup(gbp)
-      : { izeText: t('auction.presentation.misc.amountUnavailable'), localText: null };
+      : { primaryText: resolveAuctionAmountUnavailableCopy(), equivalentText: null };
   }, [auction, formatValueLockup, i18n.language]);
-  const terminalPrimaryText = terminalLockup.izeText;
-  const terminalEquivalentText = terminalLockup.localText;
+  const terminalAmountText = terminalLockup.equivalentText
+    ? `${terminalLockup.primaryText} · ${terminalLockup.equivalentText}`
+    : terminalLockup.primaryText;
+  const terminalPrimaryText = terminalLockup.primaryText;
+  const terminalEquivalentText = terminalLockup.equivalentText;
 
   const minimumNextBidLockup = React.useMemo<AuctionValueLockup | null>(() => {
     if (!auction || auction.minimumNextBidGbp <= 0) return null;
@@ -388,7 +422,7 @@ export function useAuctionDetailPresentation({
   const viewerMaxBidText = React.useMemo<string | null>(() => {
     const maxBidGbp = auction?.viewerMaxBidGbp ?? null;
     if (maxBidGbp == null || maxBidGbp <= 0) return null;
-    return formatValueLockup(maxBidGbp).izeText;
+    return formatValueLockup(maxBidGbp).primaryText;
   }, [auction, formatValueLockup]);
 
   // ── Truthful terminal sale-state labels (audit P0.5) ──
@@ -493,6 +527,7 @@ export function useAuctionDetailPresentation({
     countdown,
     presentation,
     accessibilityLabel,
+    auctionStatus,
     isLive,
     isUpcoming,
     isEnded,

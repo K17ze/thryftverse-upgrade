@@ -36,6 +36,11 @@ import {
   buildCommerceContext,
   buildEngagementSummary,
 } from './listingDetailContract';
+import {
+  isAuctionBiddingOpen,
+  isAuctionPostAuctionStatus,
+  normaliseAuctionStatus,
+} from '../../../../packages/domain/auctionStatus';
 
 // ── Common primitives ────────────────────────────────────────────────────────
 
@@ -357,16 +362,13 @@ function resolveDirectAvailability(listing: Listing): AvailabilityState {
 function resolveAuctionAvailability(
   lifecycle: AuctionLifecycle
 ): AvailabilityState {
-  switch (lifecycle) {
-    case 'ended':
-      return 'ended';
-    case 'cancelled':
-      return 'cancelled';
-    case 'settled':
-      return 'ended';
-    default:
-      return 'available';
-  }
+  /* The switch this replaced named three closed lifecycles and defaulted everything else to
+   * available. Every other closed state the API reports — a lot already sold and awaiting payment,
+   * one whose reserve was missed, one whose payment window expired, one with a second-chance offer
+   * open — fell through that default, so the product page called a closed lot available. */
+  const status = normaliseAuctionStatus(lifecycle);
+  if (!isAuctionPostAuctionStatus(status)) return 'available';
+  return status === 'cancelled' ? 'cancelled' : 'ended';
 }
 
 function resolveCoOwnAvailability(asset: MarketCoOwnAsset): AvailabilityState {
@@ -591,12 +593,15 @@ export function buildAuctionViewModel(input: AuctionAdapterInput): ProductDetail
     attributes: buildAuctionAttributes(auction, input.currencySymbol),
   };
 
-  const isTerminal = auction.lifecycle === 'ended' || auction.lifecycle === 'cancelled' || auction.lifecycle === 'settled';
-  const canBid = !isSeller && !isTerminal && auction.lifecycle !== 'upcoming'
-    ? auction.lifecycle === 'live'
-    : false;
+  /* What the buyer may still do with this lot. Both questions were answered from one list of three
+   * lifecycle names, which is how Buy Now stayed offered on a lot that had already been bought
+   * outright — a Buy-Now purchase is recorded as `awaiting_payment`, and that name was not in the
+   * list. Bidding is now asked of the same gate the API enforces with 409 AUCTION_NOT_LIVE, and the
+   * closed question of the same authority every state word in the auction department uses. */
+  const isClosed = isAuctionPostAuctionStatus(auction.lifecycle);
+  const canBid = !isSeller && isAuctionBiddingOpen(auction.lifecycle);
   // Buy-now availability is authoritative from the auction payload + business rules.
-  const buyNowAvailable = auction.buyNowPriceGbp != null && !isSeller && !isTerminal;
+  const buyNowAvailable = auction.buyNowPriceGbp != null && !isSeller && !isClosed;
 
   const auctionCtx: AuctionFamilyContext = {
     family: 'auction',
@@ -621,7 +626,7 @@ export function buildAuctionViewModel(input: AuctionAdapterInput): ProductDetail
       canBid,
       canBuyNow: buyNowAvailable,
       // Private offers are a separate capability; disabled until backend exposes it.
-      canOffer: !!input.offersEnabled && !isSeller && !isTerminal,
+      canOffer: !!input.offersEnabled && !isSeller && !isClosed,
       canWatch: !isSeller,
       canMessageSeller: !isSeller,
       canManage: isSeller,

@@ -4,7 +4,7 @@ import type { ViewToken } from 'react-native';
 export interface LookFeedMarker {
   id: string;
   type: 'looks';
-  looks: Array<{ id: string; mediaUri: string; title?: string; sellerUsername?: string; sellerAvatar?: string; taggedCount?: number }>;
+  looks: Array<{ id: string; mediaUri: string; title?: string; sellerUsername?: string; sellerAvatar?: string; taggedCount?: number; blurhash?: string; focalPoint?: { x: number; y: number } | null }>;
 }
 export interface FeedSupportMarker { id: string; type: 'support' }
 export type FeedDataItem = HomeDiscoveryItemVM | LookFeedMarker | FeedSupportMarker;

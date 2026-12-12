@@ -11,7 +11,7 @@ import {
   Typography,
   Stroke,
   Elevation,
-  HitSlop, Control, ChromeGeometry, ButtonGeometry } from '../../../theme/designTokens';
+  HitSlop, Control, ChromeGeometry, ButtonGeometry, FeedLayout } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   useAppTheme,
@@ -55,7 +55,40 @@ export function PickerShell({ title, onClose, children, compact }: { title: stri
 
 export { baseLayer } from '../../core/projectStore/composition/baseLayer';
 
-export const GRID_COLUMNS = 3;
+/**
+ * Picker thumbnails are utility tiles, not product media: their job is to be
+ * scannable at a glance, so the count is fixed by the picker's own design rather
+ * than by the window ladder that governs product feeds. What must not vary is the
+ * gutter model — every picker in this family measures its tiles the same way from
+ * the width it was actually given, which is why this is a function and not a
+ * per-picker arithmetic expression repeated at each call site.
+ */
+export const PICKER_GRID_COLUMNS = 3;
+
+/** Gif previews need more width each to be readable, so this picker is one column
+ *  sparser than the rest of the family. Named for the same reason: it is a deliberate
+ *  density decision belonging to this tool, not a number left in JSX. */
+export const GIF_GRID_COLUMNS = 2;
+
+/** Tile edge for a picker grid of `contentWidth`. Same edge/gutter model as the
+ *  published FeedLayout.tileWidth, applied to the sheet's content width. */
+export function pickerTileWidth(contentWidth: number, columns: number = PICKER_GRID_COLUMNS): number {
+  return FeedLayout.tileWidth(contentWidth, columns);
+}
+
+/**
+ * The reverse question to `pickerTileWidth`: a picker whose tiles must stay
+ * tappable has a size floor and asks how many columns fit. Same edge inset and
+ * same gutter as the published grid model, so a picker's density calculation is
+ * not a private formula restated at each call site (the sticker browser's own
+ * version used the same edge inset but a half-width gutter, so its column count
+ * and its rendered gutters described different grids).
+ */
+export function pickerColumnsFor(contentWidth: number, minTileWidth: number, maxColumns: number): number {
+  const usable = contentWidth - FeedLayout.gridEdgeMargin * 2;
+  const fit = Math.floor((usable + FeedLayout.gridGap) / (minTileWidth + FeedLayout.gridGap));
+  return Math.max(1, Math.min(maxColumns, fit));
+}
 
 // HSL → HEX converter for the spectrum color picker
 export function hslToHex(h: number, s: number, l: number): string {
@@ -144,8 +177,12 @@ export const TEXT_PREVIEW_STAGE_BG = '#0d0d0d';
 export const SHAPE_COLORS = ['#ffffff', '#000000', '#9b0202', '#215634', '#06489A', '#C9A46A', '#E06666', '#7B68EE'];
 // ── Styles ─────────────────────────────────────────────────────────
 
-export function createStyles(colors: ThemeColors, contentWidth: number) {
-  const THUMB_SIZE = Math.floor((contentWidth - Space.xl - Space.xs * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
+export function createStyles(
+  colors: ThemeColors,
+  contentWidth: number,
+  columns: number = PICKER_GRID_COLUMNS,
+) {
+  const THUMB_SIZE = pickerTileWidth(contentWidth, columns);
   return StyleSheet.create({
     ...createHeaderStyles(colors),
     ...createSelectionPreviewStyles(colors),

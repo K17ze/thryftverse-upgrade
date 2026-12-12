@@ -159,6 +159,10 @@ vi.mock('react-native-reanimated', () => {
       createAnimatedComponent: (Comp: any) => Comp,
     },
     useSharedValue: (v: any) => ({ value: v }),
+    // Derived shared values (AppSwitch thumb travel, AppCheckbox check
+    // scale): the mock computes once — render assertions only need the
+    // value shape, not reactivity.
+    useDerivedValue: (fn: any) => ({ value: fn() }),
     useAnimatedStyle: () => ({}),
     // UI-thread text readouts (Playhead scrub bubble, ClipThumb live
     // trim/slip badge) drive TextInput props through this hook.
@@ -250,6 +254,10 @@ vi.mock('@sentry/react-native', () => ({
 vi.mock('@react-native-community/netinfo', () => ({
   default: {
     addEventListener: () => () => {},
+    // useConnectivity seeds an initial snapshot with fetch() so the first render is not stuck on the
+    // optimistic "online" default. The harness mock must cover the surface the hook actually uses,
+    // or a component that calls it correctly reads as broken.
+    fetch: async () => ({ isConnected: true, isInternetReachable: true, type: 'wifi' }),
   },
 }));
 

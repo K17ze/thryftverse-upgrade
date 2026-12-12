@@ -7,23 +7,23 @@ import { FontFamily, Space, Control, Radius, Stroke, ChromeGeometry } from '../.
 import { DENSITY_CONFIGS } from '../../theme/density';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import type { UserListingSort } from '../../services/listingsApi';
+import { SHOP_SORT_VALUES, type ShopSortOption } from '../filters/filterTypes';
+import { useSortLabel } from '../filters/useContextualSortOptions';
 
 export interface ShopInventoryControlsProps {
   searchText: string;
   onSearchChange: (value: string) => void;
   onClearSearch: () => void;
-  sort: UserListingSort;
-  onSortChange: (sort: UserListingSort) => void;
+  sort: ShopSortOption;
+  onSortChange: (sort: ShopSortOption) => void;
   busy?: boolean;
 }
-
-const sorts: UserListingSort[] = ['newest', 'price_asc', 'price_desc'];
 
 /** One input boundary; ordinary utility actions remain transparent. */
 export function ShopInventoryControls({ searchText, onSearchChange, onClearSearch, sort, onSortChange, busy }: ShopInventoryControlsProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('profile');
+  const sortLabel = useSortLabel();
   const [sortVisible, setSortVisible] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -49,21 +49,21 @@ export function ShopInventoryControls({ searchText, onSearchChange, onClearSearc
         </Pressable> : null}
       </View>
       <Pressable onPress={() => { Keyboard.dismiss(); setSortVisible(true); }}
-        accessibilityRole="button" accessibilityLabel={t('shop.sortA11y', { sort: t(`shop.${sort}`) })}
+        accessibilityRole="button" accessibilityLabel={t('shop.sortA11y', { sort: sortLabel(sort) })}
         accessibilityHint={t('shop.sortHint')}
         accessibilityState={{ expanded: sortVisible }}
         style={({ pressed }) => [styles.sort, { opacity: pressed ? 0.6 : 1 }]}>
         <AppIcon name="swap-vertical" size="md" color="textPrimary" decorative />
-        <Text style={[styles.label, { color: colors.textPrimary }]}>{t(`shop.${sort}`)}</Text>
+        <Text style={[styles.label, { color: colors.textPrimary }]}>{sortLabel(sort)}</Text>
       </Pressable>
       <NativeSheet visible={sortVisible} onDismiss={() => setSortVisible(false)} snapPoints={['half', 'full']}>
         <View style={styles.options}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>{t('shop.sort')}</Text>
-          {sorts.map(option => <Pressable key={option} accessibilityRole="radio"
-            accessibilityState={{ checked: option === sort }} accessibilityLabel={t(`shop.${option}`)} accessibilityHint={t('shop.applySortHint')}
+          {SHOP_SORT_VALUES.map(option => <Pressable key={option} accessibilityRole="radio"
+            accessibilityState={{ checked: option === sort }} accessibilityLabel={sortLabel(option)} accessibilityHint={t('shop.applySortHint')}
             onPress={() => { onSortChange(option); setSortVisible(false); }}
             style={({ pressed }) => [styles.option, { borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-            <Text style={[styles.label, { color: colors.textPrimary }]}>{t(`shop.${option}`)}</Text>
+            <Text style={[styles.label, { color: colors.textPrimary }]}>{sortLabel(option)}</Text>
             {option === sort ? <AppIcon concept="check" size="standard" color="textPrimary" decorative /> : null}
           </Pressable>)}
         </View>

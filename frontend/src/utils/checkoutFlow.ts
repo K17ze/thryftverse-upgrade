@@ -1,6 +1,7 @@
 import type { CapabilityCarrier } from '../services/capabilitiesApi';
 import type { ShippingQuoteItem } from '../services/commerceApi';
 import { namespaceT } from '../i18n/i18n';
+import { resolveEtaWindow } from '../../../packages/domain/orderCapabilities';
 
 export interface CheckoutSavedAddress {
   id?: number;
@@ -189,11 +190,16 @@ export function sellerCoveredPostageValue(): string {
 }
 
 export function toEtaLabelFromRange(etaMinDays: number, etaMaxDays: number): string {
+  // Checkout says "working days" — deliberate copy for the moment money is about
+  // to change hands, and the only place that wording appears. The window itself
+  // still comes from resolveEtaWindow so checkout cannot quote a different span
+  // than the order surfaces quote for the same carrier.
   const t = namespaceT('commerce');
-  if (etaMinDays === etaMaxDays) {
-    return t('checkout.postage.workingDay', { count: etaMinDays });
-  }
-  return t('checkout.postage.workingDaysRange', { min: etaMinDays, max: etaMaxDays });
+  const window = resolveEtaWindow({ minDays: etaMinDays, maxDays: etaMaxDays });
+  if (!window) return '';
+  return window.kind === 'range'
+    ? t('checkout.postage.workingDaysRange', { min: window.minDays, max: window.maxDays })
+    : t('checkout.postage.workingDay', { count: window.days });
 }
 
 export function toEtaLabel(carrier: CapabilityCarrier): string {
@@ -234,6 +240,58 @@ export function isSelectableShippingQuote(quote: ShippingQuoteItem, now = Date.n
     && typeof quote.carrierId === 'string' && quote.carrierId.trim().length > 0
     && (quote.shippingPayer === 'seller' || Number.isFinite(price) && price >= 0)
     && (quote.expiresAt == null || Date.parse(quote.expiresAt) > now);
+}
+
+/** Stable local identity for the server quote request. Postcode normalization
+ * prevents formatting-only edits from invalidating a destination, while the
+ * owner/listing/address/value fields prevent reuse across checkout scopes. */
+export function buildShippingQuoteDestinationKey(input: {
+  buyerId: string | undefined;
+  listingId: string | undefined;
+  addressId: number | undefined;
+  postcode: string | undefined;
+  declaredValueGbp?: number | undefined;
+}): string | null {
+  if (!input.buyerId || !input.listingId || input.addressId == null) return null;
+  const postcode = input.postcode?.replace(/\s+/g, '').toUpperCase() ?? '';
+  const value = typeof input.declaredValueGbp === 'number' && Number.isFinite(input.declaredValueGbp)
+    ? Math.round(input.declaredValueGbp * 100)
+    : null;
+  return JSON.stringify([input.buyerId, input.listingId, input.addressId, postcode, value]);
+}
+
+/** A persisted quote is usable for payment only when it belongs to the
+ * currently selected destination and is still valid at the server boundary. */
+export function resolveSelectedShippingQuoteForDestination(
+  quotes: readonly ShippingQuoteItem[],
+  selectedQuoteId: string | null,
+  quoteDestinationKey: string | null,
+  selectedDestinationKey: string | null,
+  now = Date.now(),
+): ShippingQuoteItem | null {
+  if (!selectedDestinationKey || quoteDestinationKey !== selectedDestinationKey || !selectedQuoteId) return null;
+  const selected = quotes.find((quote) => quote.quoteId === selectedQuoteId);
+  return selected && isSelectableShippingQuote(selected, now) ? selected : null;
+}
+
+/** A selected server quote previews the next postage amount before Pay. When
+ * no quote is ready, retain the bound order's stored fee as a display fallback;
+ * the payment flow still PATCHes and validates the order before creating intent. */
+export function resolveCheckoutPostageFee(input: {
+  selectedQuote: ShippingQuoteItem | null;
+  boundOrderPostageFeeGbp?: number | null;
+  fallbackPostageFeeGbp: number;
+}): number {
+  const quoteFee = input.selectedQuote
+    ? input.selectedQuote.shippingPayer === 'seller'
+      ? 0
+      : input.selectedQuote.buyerPostageGbp ?? input.selectedQuote.priceFromGbp
+    : undefined;
+  if (typeof quoteFee === 'number' && Number.isFinite(quoteFee) && quoteFee >= 0) return quoteFee;
+  if (typeof input.boundOrderPostageFeeGbp === 'number' && Number.isFinite(input.boundOrderPostageFeeGbp)) {
+    return input.boundOrderPostageFeeGbp;
+  }
+  return input.fallbackPostageFeeGbp;
 }
 
 /** Chooses a current server-issued quote without inventing a carrier match. */

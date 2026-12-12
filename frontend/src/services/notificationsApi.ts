@@ -839,6 +839,16 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: listingAggregation,
     objectExtractor: listingObjectExtractor,
   },
+  // A relisted item a buyer previously asked about — mirrors the backend
+  // registry entry 1:1. 'important': the recipient explicitly signalled
+  // interest, so silence would have read as "still gone".
+  interest_relisted: {
+    semanticRole: 'commerce',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: listingAggregation,
+    objectExtractor: listingObjectExtractor,
+  },
   // A followed seller's live session started — social role, 'important'
   // because a live show is ephemeral (mirrors the backend registry).
   live_started: {

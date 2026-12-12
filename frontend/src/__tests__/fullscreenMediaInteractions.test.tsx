@@ -43,7 +43,27 @@ vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_CO
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../hooks/useMotionConfig', () => ({ useMotionConfig: () => ({ spring: { tap: {}, lift: {}, entrance: {} } }) }));
 vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
-vi.mock('../components/CachedImage', () => ({ CachedImage: (props: object) => React.createElement('GalleryImage', props) }));
+vi.mock('../components/CachedImage', () => ({
+  CachedImage: (props: Record<string, unknown>) => {
+    const [failed, setFailed] = React.useState(false);
+    if (failed) {
+      return React.createElement('Pressable', {
+        accessibilityRole: 'button',
+        accessibilityLabel: 'Retry photo',
+        onPress: () => setFailed(false),
+      });
+    }
+    return React.createElement('GalleryImage', {
+      ...props,
+      onError: () => {
+        setFailed(true);
+        (props.onError as (() => void) | undefined)?.();
+      },
+    });
+  },
+  resolveCachedImageSourceUri: (uri: string) => uri,
+}));
+vi.mock('../utils/imagePreloader', () => ({ preloadCriticalImages: vi.fn(async () => undefined) }));
 vi.mock('../components/AnimatedPressable', () => ({ AnimatedPressable: (props: Record<string, unknown>) => React.createElement('Pressable', props) }));
 import { FullscreenMediaViewer } from '../components/product/FullscreenMediaViewer';
 
@@ -95,6 +115,54 @@ describe('fullscreen media gestures and system back', () => {
     expect(getPanZoom().handler().enabled).toBe(false);
     expect(getPanDismiss().handler().enabled).toBe(true);
     expect(pager(tree).props.scrollEnabled).toBe(true);
+    await act(async () => { page.unmount(); tree.unmount(); });
+  });
+
+  it('pins an in-flight swipe to the pinched page, ignores stale visibility, and keeps thumbnail jumps available', async () => {
+    const images = ['first.jpg', 'second.jpg'];
+    const onActiveIndexChange = vi.fn();
+    const onClose = vi.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<FullscreenMediaViewer images={images} initialIndex={0} visible onClose={onClose} onActiveIndexChange={onActiveIndexChange} />);
+    });
+    const reportVisible = (index: number) => pager(tree).props.onViewableItemsChanged({
+      viewableItems: [{ index, item: { uri: images[index], kind: 'image' }, isViewable: true }],
+    });
+    await act(async () => {
+      pager(tree).props.onScrollBeginDrag();
+      reportVisible(1);
+    });
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(1);
+
+    let page!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      const element = pager(tree).props.renderItem({ item: pager(tree).props.data[0], index: 0 });
+      page = TestRenderer.create(element);
+    });
+    const gesture = page.root.findByType('GestureDetector' as never).props.gesture as any;
+    const pinch = gesture.gestures.find((entry: any) => entry.kind === 'pinch');
+    await act(async () => { pinch.handler().onTouchesDown({ numberOfTouches: 2 }); });
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 0, animated: false });
+    expect(pager(tree).props.scrollEnabled).toBe(false);
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(0);
+
+    const alignmentsDuringHandoff = scrollToIndex.mock.calls.length;
+    await act(async () => {
+      reportVisible(1);
+      pinch.handler().onTouchesDown({ numberOfTouches: 3 });
+    });
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(0);
+    expect(scrollToIndex).toHaveBeenCalledTimes(alignmentsDuringHandoff);
+
+    await act(async () => { pinch.handler().onFinalize({}, false); });
+    expect(pager(tree).props.scrollEnabled).toBe(true);
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 0, animated: false });
+
+    const thumb = filmstrip(tree).props.renderItem({ item: images.map(uri => ({ uri, kind: 'image' }))[1], index: 1 });
+    await act(async () => { thumb.props.onPress(); });
+    expect(onActiveIndexChange).toHaveBeenLastCalledWith(1);
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 1, animated: false });
     await act(async () => { page.unmount(); tree.unmount(); });
   });
 
@@ -235,6 +303,7 @@ describe('fullscreen media gestures and system back', () => {
     expect(retry.props.accessibilityLabel).toBe('Retry photo');
     await act(async () => retry.props.onPress());
     expect(image().props.uri).toBe('first.jpg');
+    await act(async () => image().props.onLoad({ source: { width: 1200, height: 1600 } }));
     await act(async () => { close.props.onPress(); page.unmount(); tree.unmount(); });
     expect(onClose).toHaveBeenCalledOnce();
   });

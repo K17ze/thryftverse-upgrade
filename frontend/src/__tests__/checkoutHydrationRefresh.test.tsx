@@ -68,7 +68,10 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function renderHydration(savedAddressId: number | undefined = address.id) {
+function renderHydration(
+  savedAddressId: number | undefined = address.id,
+  options: { orderId?: string; preferSavedAddressForOrder?: boolean } = {},
+) {
   const result = { current: undefined as unknown as ReturnType<typeof useCheckoutHydration> };
   const saveAddress = vi.fn();
   const clearSavedAddress = vi.fn();
@@ -76,8 +79,9 @@ function renderHydration(savedAddressId: number | undefined = address.id) {
   const clearSavedPaymentMethod = vi.fn();
   function TestComponent() {
     result.current = useCheckoutHydration({
-      itemId: listing.id, item: listing, userId: 'buyer-1', savedAddressId,
+      itemId: listing.id, orderId: options.orderId, item: listing, userId: 'buyer-1', savedAddressId,
       savedAddressPostcode: address.postalCode, savedPaymentMethodId: paymentMethod.id,
+      preferSavedAddressForOrder: options.preferSavedAddressForOrder,
       saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod,
     });
     return null;
@@ -117,6 +121,50 @@ describe('useCheckoutHydration shipping quote refresh', () => {
     expect(services.getShippingQuote).toHaveBeenCalledWith(expect.objectContaining({
       addressId: address.id, destinationPostcode: address.postalCode,
     }));
+    expect(result.current.shippingQuoteDestinationKey).toBe(JSON.stringify([
+      'buyer-1', listing.id, address.id, 'SW1A1AA', 4500,
+    ]));
+    unmount();
+  });
+
+  it('restores the order address on first resume even when the local default differs', async () => {
+    const editedAddress: CommerceAddress = {
+      ...address, id: 99, postalCode: 'E1 6AN', isDefault: true,
+    };
+    services.getOrder.mockResolvedValue({ id: 'order-1', status: 'created', addressId: address.id, listingId: listing.id });
+    services.listUserAddresses.mockResolvedValue([address, editedAddress]);
+    services.getShippingQuote.mockResolvedValueOnce(response([quote()]));
+    const { result, unmount } = renderHydration(editedAddress.id, { orderId: 'order-1' });
+
+    await act(async () => { await result.current.handleRefreshCheckout(); });
+
+    expect(services.getShippingQuote).toHaveBeenCalledWith(expect.objectContaining({
+      addressId: address.id,
+      destinationPostcode: address.postalCode,
+    }));
+    unmount();
+  });
+
+  it('uses an explicitly edited address for a resumed order and scopes the fresh quote to it', async () => {
+    const editedAddress: CommerceAddress = {
+      ...address, id: 99, name: 'Buyer new', streetAddress: '20 New Street', postalCode: 'E1 6AN', isDefault: false,
+    };
+    services.getOrder.mockResolvedValue({ id: 'order-1', status: 'created', addressId: address.id, listingId: listing.id });
+    services.listUserAddresses.mockResolvedValue([address, editedAddress]);
+    services.getShippingQuote.mockResolvedValueOnce(response([quote({ quoteId: 'quote-new-address' })]));
+    const { result, unmount } = renderHydration(editedAddress.id, {
+      orderId: 'order-1', preferSavedAddressForOrder: true,
+    });
+
+    await act(async () => { await result.current.handleRefreshCheckout(); });
+
+    expect(services.getShippingQuote).toHaveBeenCalledWith(expect.objectContaining({
+      listingId: listing.id,
+      addressId: editedAddress.id,
+      destinationPostcode: editedAddress.postalCode,
+    }));
+    expect(result.current.shippingQuoteDestinationKey).toContain('99');
+    expect(result.current.postageOption.quoteId).toBe('quote-new-address');
     unmount();
   });
   it('lets the newer overlapping refresh win and keeps its loading state authoritative', async () => {
@@ -161,6 +209,7 @@ describe('useCheckoutHydration shipping quote refresh', () => {
 
     await act(async () => { await result.current.handleRefreshCheckout(); });
     expect(result.current.shippingQuotes).toEqual([]);
+    expect(result.current.shippingQuoteDestinationKey).toBeNull();
     expect(result.current.postageOption.quoteId).toBeNull();
     expect(result.current.shippingError).toMatch(/current shipping quote is unavailable/i);
     unmount();

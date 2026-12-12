@@ -25,6 +25,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "zod": [
+        "./node_modules/zod"
       ]
     }
   },
@@ -33,7 +36,8 @@
     "**/*.tsx",
     ".next-w45/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    ".next-codex-ci-verify/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

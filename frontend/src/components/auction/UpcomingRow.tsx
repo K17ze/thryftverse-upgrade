@@ -23,7 +23,7 @@ export const UpcomingRow = memo(function UpcomingRow({
   formatValueLockup }: {
   item: AuctionHomeItem;
   onPress: () => void;
-  formatValueLockup: (amountGbp: number) => { izeText: string; localText: string | null };
+  formatValueLockup: (amountGbp: number) => { primaryText: string; equivalentText: string | null };
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -31,7 +31,7 @@ export const UpcomingRow = memo(function UpcomingRow({
   const startDate = new Date(item.startsAt);
   const timeStr = startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const dateStr = startDate.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  const a11yLabel = `Starts ${dateStr} at ${timeStr}. ${item.title}. Starting at ${valueLockup.izeText}`;
+  const a11yLabel = `Starts ${dateStr} at ${timeStr}. ${item.title}. Starting at ${valueLockup.primaryText}`;
 
   return (
     <Pressable
@@ -63,8 +63,8 @@ export const UpcomingRow = memo(function UpcomingRow({
         {item.brand ? <Text style={styles.upcomingEyebrow} numberOfLines={1}>{item.brand}</Text> : null}
         <Text style={styles.upcomingTitle} numberOfLines={1}>{item.title}</Text>
         <AuctionValueLockup
-          izeText={valueLockup.izeText}
-          localText={valueLockup.localText}
+          primaryText={valueLockup.primaryText}
+          equivalentText={valueLockup.equivalentText}
           state="starting"
           scale="compact"
         />

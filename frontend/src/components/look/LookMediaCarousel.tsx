@@ -29,12 +29,11 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { useCommercePhotoZoom } from '../../hooks/useCommercePhotoZoom';
+import { MAX_INLINE_ZOOM, useCommercePhotoZoom, zoomPanBounds } from '../../hooks/useCommercePhotoZoom';
 import { Motion } from '../../theme/motionTokens';
 
-// ── Zoom bounds (inline media: 4×, matching the product-page inline gallery;
-//    the full-bleed stage allows 5× because the frame is the whole screen) ──
-const MAX_ZOOM = 4;
+// ── Zoom ceiling: this is an inline gallery, so the shared inline limit applies
+//    (a full-bleed stage gets a higher one — see MAX_STAGE_ZOOM). ──
 /** When the natural image ratio diverges from the frame by more than this
  *  factor, switch to `contain` so the full outfit stays visible instead of
  *  being heavily cropped. Art-directed cover is the default; contain is the
@@ -152,15 +151,14 @@ const MediaPage = React.memo(function MediaPage({
   const {
     isZoomed, pinch, updateZoomMode, scale, savedScale,
     translateX, translateY, savedTranslateX, savedTranslateY,
-  } = useCommercePhotoZoom(pageKey, MAX_ZOOM, setZoomLock, onZoomStart);
+  } = useCommercePhotoZoom(pageKey, MAX_INLINE_ZOOM, setZoomLock, onZoomStart);
 
   const pan = Gesture.Pan()
     .enabled(isZoomed)
     .onUpdate((e) => {
       const zoom = Math.max(scale.value, savedScale.value);
       if (zoom > 1) {
-        const maxX = (width * (zoom - 1)) / 2;
-        const maxY = (height * (zoom - 1)) / 2;
+        const { maxX, maxY } = zoomPanBounds(width, height, zoom);
         translateX.value = applyRubberBand(savedTranslateX.value + e.translationX, -maxX, maxX);
         translateY.value = applyRubberBand(savedTranslateY.value + e.translationY, -maxY, maxY);
       }
@@ -176,8 +174,7 @@ const MediaPage = React.memo(function MediaPage({
         runOnJS(updateZoomMode)(false);
         return;
       }
-      const maxX = (width * (zoom - 1)) / 2;
-      const maxY = (height * (zoom - 1)) / 2;
+      const { maxX, maxY } = zoomPanBounds(width, height, zoom);
       const tx = clamp(translateX.value + e.velocityX * 0.08, -maxX, maxX);
       const ty = clamp(translateY.value + e.velocityY * 0.08, -maxY, maxY);
       savedTranslateX.value = tx;

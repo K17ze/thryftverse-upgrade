@@ -630,6 +630,227 @@ function pair(name: HouseGlyphName, drawn: Drawn): HouseGlyphPair {
   };
 }
 
+/* ------------------------------------------------------------ navigation
+ * The nouns the primary chrome and the notification surfaces ask for,
+ * drawn in the same grammar as the commerce nouns above: one line weight from
+ * `houseStrokeFor`, butt caps, miter joins, and a filled state that is the same
+ * drawing inked heavier — mass filled, structure still stroked, interior detail
+ * cut as knockout — never a second picture.
+ *
+ * Parity disclosure: `home`, `explore`, `message`, `bell`, `follower`, `heart`
+ * and `megaphone` are drawn on the native side only. The mobile primary chrome
+ * and notification surfaces are where these nouns are asked for today; the web
+ * tree does not request them yet. If web ever draws one of these nouns, this
+ * file's geometry is the origin it must match, under the same grammar rule the
+ * commerce nouns above are held to. */
+
+/* -------------------------------------------------------------------- home */
+/* A house, told by roof pitch over walls and a door — not by a chimney or a
+ * window, which close to stroke width at tab size. The filled state inks the
+ * whole mass and cuts the door as a hole. */
+const home: Drawn = {
+  outline: [
+    <Path key="roof" d="M3.5 11.5 12 4.5l8.5 7" fill="none" />,
+    <Path key="body" d="M5.5 10.2V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8.8" fill="none" />,
+    <Rect key="door" x={10} y={14.5} width={4} height={5.5} fill="none" />,
+  ],
+  filled: [
+    <Path key="roof" d="M3.5 11.5 12 4.5l8.5 7" />,
+    <Path key="body" d="M5.5 10.2V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8.8" />,
+    <Rect key="door" x={10} y={14.5} width={4} height={5.5} fill="none" strokeWidth={DETAIL_STROKE} stroke={KNOCKOUT} />,
+  ],
+};
+
+/* ----------------------------------------------------------------- explore */
+/* A compass dial with a turned needle. Discovery reads as direction, not as a
+ * search bar; the needle is the only mass, so the filled state inks the dial
+ * and cuts the needle as a knockout line. */
+const explore: Drawn = {
+  outline: [
+    <Circle key="dial" cx={12} cy={12} r={8.5} fill="none" />,
+    <Path key="needle" d="M15.6 8.4l-2.3 5-5 2.3 2.3-5z" />,
+  ],
+  filled: [
+    <Circle key="dial" cx={12} cy={12} r={8.5} />,
+    <Path key="needle" d="M15.6 8.4l-2.3 5-5 2.3 2.3-5z" fill="none" strokeWidth={DETAIL_STROKE} stroke={KNOCKOUT} />,
+  ],
+};
+
+/* ---------------------------------------------------------------- message */
+/* A squared bubble with a tail at the leading corner and three dots cut as
+ * holes in the filled state — the dots are the reason the mass is not just a
+ * card. Angular on purpose: round bubbles at 20pt read as speech, square ones
+ * read as conversation. */
+const message: Drawn = {
+  outline: [
+    <Path key="bubble" d="M4.5 5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9.6L6 19.4V16H4.5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
+    <Circle key="dot1" cx={8.6} cy={10.5} r={1.05} fill={MARKER} stroke="none" />,
+    <Circle key="dot2" cx={12} cy={10.5} r={1.05} fill={MARKER} stroke="none" />,
+    <Circle key="dot3" cx={15.4} cy={10.5} r={1.05} fill={MARKER} stroke="none" />,
+  ],
+  filled: [
+    <Path key="bubble" d="M4.5 5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9.6L6 19.4V16H4.5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
+    <Circle key="dot1" cx={8.6} cy={10.5} r={1.05} fill={KNOCKOUT} stroke="none" />,
+    <Circle key="dot2" cx={12} cy={10.5} r={1.05} fill={KNOCKOUT} stroke="none" />,
+    <Circle key="dot3" cx={15.4} cy={10.5} r={1.05} fill={KNOCKOUT} stroke="none" />,
+  ],
+};
+
+/* -------------------------------------------------------------------- bell */
+/* A bell: dome over a flared brim, clapper below the rim. The clapper stays
+ * stroked in both states — it is structure, not mass. */
+const bell: Drawn = {
+  outline: [
+    <Path key="dome" d="M12 4.5A5.5 5.5 0 0 0 6.5 10v3.6L5 16.2h14l-1.5-2.6V10A5.5 5.5 0 0 0 12 4.5z" />,
+    <Path key="clapper" d="M10 18.6a2 2 0 0 0 4 0" fill="none" />,
+  ],
+  filled: [
+    <Path key="dome" d="M12 4.5A5.5 5.5 0 0 0 6.5 10v3.6L5 16.2h14l-1.5-2.6V10A5.5 5.5 0 0 0 12 4.5z" />,
+    <Path key="clapper" d="M10 18.6a2 2 0 0 0 4 0" fill="none" />,
+  ],
+};
+
+/* --------------------------------------------------------------- follower */
+/* A person with a plus at the trailing shoulder — the addition is the noun,
+ * so the plus survives the filled state as a stroked mark beside the mass,
+ * never cut into it. */
+const follower: Drawn = {
+  outline: [
+    <Circle key="head" cx={10} cy={8.5} r={3.5} fill="none" />,
+    <Path key="body" d="M4.5 19.5a5.5 5.5 0 0 1 11 0" fill="none" />,
+    <Path key="plus" d="M18 6.5v6M15 9.5h6" fill="none" />,
+  ],
+  filled: [
+    <Circle key="head" cx={10} cy={8.5} r={3.5} />,
+    <Path key="body" d="M4.5 19.5a5.5 5.5 0 0 1 11 0" />,
+    <Path key="plus" d="M18 6.5v6M15 9.5h6" fill="none" />,
+  ],
+};
+
+/* ------------------------------------------------------------------ heart */
+/* The like noun. Two lobes and a point, one continuous path — the filled
+ * state is the same path inked, with no interior detail: a heart with a hole
+ * in it reads as a broken heart, which is not what the wishlist means. */
+const heart: Drawn = {
+  outline: [
+    <Path key="heart" d="M12 19.6 4.9 12.4a4.55 4.55 0 0 1 6.44-6.44l.66.66.66-.66a4.55 4.55 0 0 1 6.44 6.44z" />,
+  ],
+  filled: [
+    <Path key="heart" d="M12 19.6 4.9 12.4a4.55 4.55 0 0 1 6.44-6.44l.66.66.66-.66a4.55 4.55 0 0 1 6.44 6.44z" />,
+  ],
+};
+
+/* --------------------------------------------------------------- megaphone */
+/* A horn with a handle below — announcements. The handle stays stroked in the
+ * filled state so the mass reads as a horn and not a flag. */
+const megaphone: Drawn = {
+  outline: [
+    <Path key="horn" d="M18.5 4.5v15L11 15.2H6.5a1.5 1.5 0 0 1-1.5-1.5v-3.4A1.5 1.5 0 0 1 6.5 8.8H11z" />,
+    <Path key="handle" d="M8.5 15.2v3.3a1.6 1.6 0 0 0 3.2 0v-2.6" fill="none" />,
+  ],
+  filled: [
+    <Path key="horn" d="M18.5 4.5v15L11 15.2H6.5a1.5 1.5 0 0 1-1.5-1.5v-3.4A1.5 1.5 0 0 1 6.5 8.8H11z" />,
+    <Path key="handle" d="M8.5 15.2v3.3a1.6 1.6 0 0 0 3.2 0v-2.6" fill="none" />,
+  ],
+};
+
+/* ------------------------------------------------------------ commerce chrome
+ * The nouns the order, offer and save surfaces ask for, in the same grammar.
+ * Parity disclosure: `send`, `search`, `bookmark`, `share`, `bag` and `card`
+ * are drawn on the native side only; the web tree does not request them yet. */
+
+/* -------------------------------------------------------------------- send */
+/* A folded paper plane: one quadrilateral mass and the fold line that tells it
+ * is folded. The fold survives the filled state as a knockout stroke, because
+ * a folded plane with no fold is a dart. */
+const send: Drawn = {
+  outline: [
+    <Path key="plane" d="M21 3 3 10.5l7 3 3 7z" />,
+    <Path key="fold" d="M10 13.5 21 3" fill="none" />,
+  ],
+  filled: [
+    <Path key="plane" d="M21 3 3 10.5l7 3 3 7z" />,
+    <Path key="fold" d="M10 13.5 21 3" fill="none" strokeWidth={DETAIL_STROKE} stroke={KNOCKOUT} />,
+  ],
+};
+
+/* ------------------------------------------------------------------ search */
+/* A dial-less magnifier: one lens and one handle. The handle is structure and
+ * stays stroked in the filled state; inking the lens alone would read as a
+ * dot, not a search. */
+const search: Drawn = {
+  outline: [
+    <Circle key="lens" cx={10.5} cy={10.5} r={6.5} fill="none" />,
+    <Path key="handle" d="M15.4 15.4 20 20" fill="none" />,
+  ],
+  filled: [
+    <Circle key="lens" cx={10.5} cy={10.5} r={6.5} />,
+    <Path key="handle" d="M15.4 15.4 20 20" fill="none" />,
+  ],
+};
+
+/* ---------------------------------------------------------------- bookmark */
+/* A ribbon with a notch cut at the bottom — the notch is what separates a
+ * bookmark from a plain tag, so it is proportioned to stay open at 16pt. */
+const bookmark: Drawn = {
+  outline: [
+    <Path key="ribbon" d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4.2L6 21V4.5a1 1 0 0 1 1-1z" />,
+  ],
+  filled: [
+    <Path key="ribbon" d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4.2L6 21V4.5a1 1 0 0 1 1-1z" />,
+  ],
+};
+
+/* ------------------------------------------------------------------- share */
+/* Three nodes on two links — the Android share grammar, drawn as mass-and-
+ * links. The nodes are the masses; the links stay stroked in both states so
+ * the filled state never becomes three disconnected dots. */
+const share: Drawn = {
+  outline: [
+    <Circle key="n1" cx={18} cy={5} r={2.5} fill="none" />,
+    <Circle key="n2" cx={6} cy={12} r={2.5} fill="none" />,
+    <Circle key="n3" cx={18} cy={19} r={2.5} fill="none" />,
+    <Path key="l1" d="M8.2 10.8 15.8 6.2" fill="none" />,
+    <Path key="l2" d="M8.2 13.2 15.8 17.8" fill="none" />,
+  ],
+  filled: [
+    <Circle key="n1" cx={18} cy={5} r={2.5} />,
+    <Circle key="n2" cx={6} cy={12} r={2.5} />,
+    <Circle key="n3" cx={18} cy={19} r={2.5} />,
+    <Path key="l1" d="M8.2 10.8 15.8 6.2" fill="none" />,
+    <Path key="l2" d="M8.2 13.2 15.8 17.8" fill="none" />,
+  ],
+};
+
+/* --------------------------------------------------------------------- bag */
+/* A shopping bag: tapered body and an arched handle. The handle is structure
+ * and stays stroked when the body inks. */
+const bag: Drawn = {
+  outline: [
+    <Path key="body" d="M5.5 8h13l1 12.5H4.5z" />,
+    <Path key="handle" d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" />,
+  ],
+  filled: [
+    <Path key="body" d="M5.5 8h13l1 12.5H4.5z" />,
+    <Path key="handle" d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" />,
+  ],
+};
+
+/* -------------------------------------------------------------------- card */
+/* A payment card: one rounded mass and the stripe that tells it is a card.
+ * The stripe is cut as a knockout line in the filled state, never printed —
+ * a printed stripe on a filled mass is invisible. */
+const card: Drawn = {
+  outline: [
+    <Rect key="body" x={3} y={5.5} width={18} height={13} rx={1.5} fill="none" />,
+    <Path key="stripe" d="M3 10h18" fill="none" />,
+  ],
+  filled: [
+    <Rect key="body" x={3} y={5.5} width={18} height={13} rx={1.5} />,
+    <Path key="stripe" d="M3 10h18" fill="none" strokeWidth={DETAIL_STROKE} stroke={KNOCKOUT} />,
+  ],
+};
+
 /** Keyed by the same semantic names `theme/iconTokens.ts` already uses, so no
  *  call site changes — only the drawing underneath those seven names changes.
  *  Anything not listed keeps borrowing the shared family. */
@@ -647,6 +868,19 @@ export const HOUSE_GLYPHS = {
   trade: pair('trade', trade),
   deposit: pair('deposit', deposit),
   withdraw: pair('withdraw', withdraw),
+  home: pair('home', home),
+  explore: pair('explore', explore),
+  message: pair('message', message),
+  bell: pair('bell', bell),
+  follower: pair('follower', follower),
+  heart: pair('heart', heart),
+  megaphone: pair('megaphone', megaphone),
+  send: pair('send', send),
+  search: pair('search', search),
+  bookmark: pair('bookmark', bookmark),
+  share: pair('share', share),
+  bag: pair('bag', bag),
+  card: pair('card', card),
 } satisfies Record<HouseGlyphName, HouseGlyphPair>;
 
 const DRAWN_NAMES = new Set<string>(Object.keys(HOUSE_GLYPHS));
@@ -664,7 +898,20 @@ export type HouseGlyphName =
   | 'inventory'
   | 'trade'
   | 'deposit'
-  | 'withdraw';
+  | 'withdraw'
+  | 'home'
+  | 'explore'
+  | 'message'
+  | 'bell'
+  | 'follower'
+  | 'heart'
+  | 'megaphone'
+  | 'send'
+  | 'search'
+  | 'bookmark'
+  | 'share'
+  | 'bag'
+  | 'card';
 
 /** The question `AppIcon` asks: is this noun one this product drew? */
 export function isHouseGlyphName(value: unknown): value is HouseGlyphName {

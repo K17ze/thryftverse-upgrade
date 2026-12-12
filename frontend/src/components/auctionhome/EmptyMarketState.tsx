@@ -21,6 +21,7 @@ export function EmptyMarketState({
   onRefresh,
   onCreateAuction,
   recentlyClosed,
+  secondClock,
   onPressItem,
   formatValueLockup,
   filterSheet }: {
@@ -29,6 +30,9 @@ export function EmptyMarketState({
   onRefresh: () => void;
   onCreateAuction: () => void;
   recentlyClosed: AuctionHomeItem[];
+  /** The same server-anchored clock every other auction row reads, so a closed lot
+   *  in this ledger is resolved the way it is resolved everywhere else. */
+  secondClock: number;
   onPressItem: (auctionId: string) => void;
   formatValueLockup: FormatValueLockup;
   filterSheet: React.ReactNode;
@@ -71,6 +75,7 @@ export function EmptyMarketState({
                 <ResultRow
                   key={item.id}
                   item={item}
+                  secondClock={secondClock}
                   onPress={() => onPressItem(item.id)}
                   formatValueLockup={formatValueLockup}
                 />
