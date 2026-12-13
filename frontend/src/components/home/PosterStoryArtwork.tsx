@@ -41,7 +41,8 @@ export const PosterStoryArtwork = React.memo(function PosterStoryArtwork({ story
     );
   }
 
-  if (isVideoUri(frame?.mediaUrl ?? '')) {
+  const frameMediaUrl = frame?.mediaUrl ?? '';
+  if (isVideoUri(frameMediaUrl)) {
     // A still poster is the right rail artwork — mounting a video player
     // per rail tile is wasteful, and processed mediaUrl is an m3u8
     // playlist. Fall back to the player only when no poster exists.
@@ -50,7 +51,7 @@ export const PosterStoryArtwork = React.memo(function PosterStoryArtwork({ story
     }
     return (
       <Video
-        source={{ uri: frame.mediaUrl }}
+        source={{ uri: frameMediaUrl }}
         style={styles.posterImage}
         resizeMode={ResizeMode.COVER}
         shouldPlay={false}

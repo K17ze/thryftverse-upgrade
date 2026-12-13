@@ -209,8 +209,12 @@ export interface PosterStoryListResponse {
  * the same frame the creator picked in the publish review, not whichever
  * frame happens to sort first. Playback order is unaffected: the viewer
  * still plays frames in sequence.
+ *
+ * Returns undefined only for a frame-less story (a published poster always
+ * carries at least one frame; this is the defensive branch, not a contract
+ * callers may rely on for content).
  */
-export function resolvePosterStoryCoverFrame(story: PosterStory): PosterFrame {
+export function resolvePosterStoryCoverFrame(story: PosterStory): PosterFrame | undefined {
   const cover = story.coverFrameId
     ? story.frames.find((frame) => frame.id === story.coverFrameId)
     : undefined;

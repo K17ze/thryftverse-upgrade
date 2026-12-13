@@ -131,7 +131,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return filteredStories;
     return filteredStories.filter((s) => {
-      const caption = resolvePosterStoryCoverFrame(s).caption?.toLowerCase() ?? '';
+      const caption = resolvePosterStoryCoverFrame(s)?.caption?.toLowerCase() ?? '';
       const title = 'title' in s && typeof s.title === 'string' ? s.title.toLowerCase() : '';
       return caption.includes(q) || title.includes(q);
     });
@@ -149,7 +149,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     const owned = savedStories.filter((s) => savedPosterStoryIds.includes(s.id));
     const q = searchQuery.trim().toLowerCase();
     if (!q) return owned;
-    return owned.filter((s) => (resolvePosterStoryCoverFrame(s).caption ?? '').toLowerCase().includes(q));
+    return owned.filter((s) => (resolvePosterStoryCoverFrame(s)?.caption ?? '').toLowerCase().includes(q));
   }, [savedStories, savedPosterStoryIds, searchQuery]);
 
   const listData: ArchiveListItem[] =
