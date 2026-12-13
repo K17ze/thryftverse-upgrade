@@ -66,6 +66,7 @@ import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useFillMomentSequence } from '../../hooks/useFillMomentSequence';
 import { likeLookOnApi, unlikeLookOnApi } from '../../services/looksApi';
 
 // ============================================================================
@@ -752,6 +753,21 @@ function renderCollectionRailUnit(unit: DiscoveryFeedUnit, _index: number, ctx: 
  * revert + toast on failure, and a sign-in notice instead of a silent no-op
  * for anonymous viewers. Per §27.9 a like is S1 — visual state only, no
  * celebration haptic.
+ *
+ * Two contracts this component's call site upholds (G5/G6, REA 2026-12-12):
+ *
+ * 1. **Rebind hard reset (TikTok U3).** FlashList v2 recycles a cell's React
+ *    key when it rebinds to a different item (RenderStackManager pools keys
+ *    by item type), so this badge's local state would otherwise survive the
+ *    rebind and render — or be written by — the previous item's like. The
+ *    call site keys the badge by `look.id`: a rebind unmounts it and the new
+ *    item mounts from its own source state. A late API response from the
+ *    previous item then resolves into an unmounted component and is dropped,
+ *    never mutating the rebound cell. Do not "simplify" the key away.
+ * 2. **Asymmetric feedback (TikTok U4 / Depop like-unlike, §27.9 S1).** The
+ *    affirmation earns the authored fill moment — the same scale-pop family
+ *    `AnimatedHeart` ships for a like; the cancel is a light transition, a
+ *    quick deflate with no pop. Feedback weight matches action significance.
  */
 function LookLikeBadge({ look }: { look: LookFeedUnit['look'] }) {
   const { colors } = useAppTheme();
@@ -776,6 +792,11 @@ function LookLikeBadge({ look }: { look: LookFeedUnit['look'] }) {
     if (!busy) setLiked(normalizedSourceLiked);
   }
 
+  // The fill moment — the shared scale grammar (see the asymmetric-grammar
+  // note above): pop on affirm, deflate on cancel. Identical to every other
+  // like/save control, so a like reads as one grammar across the app.
+  const { animatedStyle: fillStyle, playFillMoment } = useFillMomentSequence();
+
   const handlePress = useCallback(async () => {
     if (busy) return;
     if (!currentUser) {
@@ -785,6 +806,11 @@ function LookLikeBadge({ look }: { look: LookFeedUnit['look'] }) {
     }
     const prev = liked;
     setLiked(!prev);
+    // Fire at the optimistic flip, not at the API response — feedback lands
+    // within one frame of the tap (§27.2), and the motion belongs to the
+    // user's action, not the network's. Reduced motion collapses the moment
+    // inside the shared hook.
+    playFillMoment(!prev);
     setBusy(true);
     try {
       const res = prev ? await unlikeLookOnApi(look.id) : await likeLookOnApi(look.id);
@@ -795,7 +821,7 @@ function LookLikeBadge({ look }: { look: LookFeedUnit['look'] }) {
     } finally {
       setBusy(false);
     }
-  }, [busy, currentUser, liked, look.id, haptic, show, t]);
+  }, [busy, currentUser, liked, look.id, haptic, show, t, playFillMoment]);
 
   // Count-carrying label per the TikTok engagement grammar; the plain
   // label stands when there is no count to carry.
@@ -817,13 +843,15 @@ function LookLikeBadge({ look }: { look: LookFeedUnit['look'] }) {
         justifyContent: 'center',
       }}
     >
-      <AppIcon
-        name={liked ? 'heart' : 'heart-outline'}
-        size={IconSize.sm}
-        color={liked ? colors.dangerText : colors.scrimTextPrimary}
-        glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
-        accessible={false}
-      />
+      <Reanimated.View style={fillStyle}>
+        <AppIcon
+          name={liked ? 'heart' : 'heart-outline'}
+          size={IconSize.sm}
+          color={liked ? colors.dangerText : colors.scrimTextPrimary}
+          glyphStyle={{ ...GlyphShadow.glyph, textShadowColor: colors.mediaOverlayScrim }}
+          accessible={false}
+        />
+      </Reanimated.View>
     </AnimatedPressable>
   );
 }
@@ -866,7 +894,16 @@ function LookDiscoveryTile({
          a composition without items says nothing). */
       badge={(
         <View style={{ position: 'absolute', top: Space.sm, right: Space.sm, flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
-          <LookLikeBadge look={unit.look} />
+          {/* Identity key — the G5 rebind contract. FlashList reuses a cell's
+             React key when it rebinds to a different item (RenderStackManager
+             pools keys by item type), so an unkeyed badge would carry the
+             previous look's optimistic state, count and busy flag into the
+             new item — and a late like response could write into the wrong
+             cell. Keying by the look's id forces the hard reset: the rebind
+             unmounts this badge and the new look mounts from its own source
+             state (TikTok's per-item reducer resets on rebind mismatch;
+             the pager uses the same identity-key pattern). */}
+          <LookLikeBadge key={unit.look.id} look={unit.look} />
           {unit.itemIds.length > 0 && (
             <AppIcon
               concept="cart"

@@ -10,12 +10,13 @@ import { IconSize } from '../../../theme/iconTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { getListingCoverUri } from '../../../utils/media';
-import { isAuctionPickerEligibleStatus } from './auctionDraft';
-import type { Listing } from '../../../domain';
+import { isAuctionPickerEligibleStatus, type AuctionPickerPiece } from './auctionDraft';
 
 interface Props {
   visible: boolean;
-  listings: Listing[];
+  /** The acting seller's own auctionable pieces — narrowed at the screen's
+   *  owner-scoped read boundary, never a raw wire payload. */
+  listings: AuctionPickerPiece[];
   selectedId: string;
   onSelect: (listingId: string) => void;
   onDismiss: () => void;

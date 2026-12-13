@@ -282,9 +282,11 @@ export default function DistributionHistoryScreen() {
   // Upcoming — the forward-looking slice of the same fetched list. This
   // section replaces the asset-detail "Distribution calendar" disclosure:
   // one canonical timeline lives here, not two duplicate rows upstream.
+  // The status is read through the canonical ledger vocabulary — the same
+  // module the ledger rows above use — rather than a raw string comparison.
   const upcomingEntries = React.useMemo(
     () => distributions
-      .filter((d) => d.status === 'scheduled')
+      .filter((d) => normaliseDistributionStatus(d.status) === 'scheduled')
       .map((d) => ({
         id: d.id,
         date: d.projectedPayableDate ?? d.createdAt,

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
+import { AppGlyph } from '../common/AppGlyph';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space, Stroke } from '../../theme/designTokens';
@@ -60,9 +60,10 @@ export function NotificationFilterTabs({ activeFilter, unreadCount, onSelect, on
           onPress={onOpenFilters}
           accessibilityRole="button"
           accessibilityLabel={t('header.filterA11y')}
+          accessibilityState={{ selected: category !== null }}
           hapticFeedback="light"
         >
-          <AppIcon name="filter" size="standard" color={category ? 'brand' : 'textSecondary'} focused={!!category} decorative />
+          <AppGlyph name="effects-filter" size="lg" color={category ? 'brand' : 'textSecondary'} decorative />
         </AnimatedPressable>
       </View>
       {category ? (
@@ -76,7 +77,7 @@ export function NotificationFilterTabs({ activeFilter, unreadCount, onSelect, on
             hapticFeedback="light"
           >
             <Text style={styles.selectedLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{category}</Text>
-            <AppIcon concept="chevron-down" size="sm" color="brand" decorative />
+            <AppGlyph name="dropdown-chevron" size="sm" color="brand" decorative />
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.filterButton}
@@ -85,7 +86,7 @@ export function NotificationFilterTabs({ activeFilter, unreadCount, onSelect, on
             accessibilityLabel={tc('buttons.clearFilters')}
             hapticFeedback="light"
           >
-            <AppIcon concept="close" size="sm" color="textSecondary" decorative />
+            <AppGlyph name="dismiss-action" size="sm" color="textSecondary" decorative />
           </AnimatedPressable>
         </View>
       ) : null}

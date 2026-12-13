@@ -5,6 +5,13 @@ import { CheckoutSelectionRow } from './CheckoutSelectionRow';
 import { CheckoutOnezeOption } from './CheckoutOnezeOption';
 import { CheckoutTrustCluster } from './CheckoutTrustCluster';
 import type { CheckoutProtectionTrust } from './checkoutViewModels';
+import type { CheckoutReviewTree } from '../../../../packages/contracts/checkoutReview';
+import {
+  CheckoutReviewDeliveryNode,
+  CheckoutReviewItemSummaryNode,
+  groupCheckoutReviewNodes,
+  type CheckoutReviewRenderContext,
+} from './checkoutReviewRegistry';
 
 interface SellerInfo {
   id: string;
@@ -45,6 +52,17 @@ interface Props {
   /** Whether the selected funding source settles through card credentials
    *  (`isCheckoutCardBackedTender`). Only then does the card-encryption row appear. */
   cardBackedTender?: boolean;
+  /** D2 v1 — the server-composed review-section tree (POST /shipping/quote
+   *  `reviewTree`, behind the backend's default-off flag). When present AND
+   *  a `reviewFormatPrice` is supplied, the server-owned slots (item
+   *  summary, delivery row) render through the component registry; unknown
+   *  componentIds are skipped and logged inside the registry. When absent —
+   *  the flag-off default — today's render path runs untouched. */
+  reviewTree?: CheckoutReviewTree;
+  /** The screen's GBP formatter, required to activate the tree render: an
+   *  incomplete tree context fails closed to today's path rather than
+   *  rendering an unformatted figure. */
+  reviewFormatPrice?: (gbp: number) => string;
 }
 
 // The selection stack: item/seller summary, delivery address, delivery
@@ -65,24 +83,48 @@ export function CheckoutSelectionSection({
   returnsLabel,
   protection,
   cardBackedTender,
+  reviewTree,
+  reviewFormatPrice,
 }: Props) {
+  // D2 v1 — server-composed review section. The tree activates only with a
+  // complete context (formatter supplied); otherwise today's path runs.
+  // Unknown componentIds are skipped + logged inside groupCheckoutReviewNodes,
+  // so a newer backend never breaks this client.
+  const reviewActive = reviewTree != null && reviewFormatPrice != null;
+  const reviewSlots = reviewActive ? groupCheckoutReviewNodes(reviewTree!) : null;
+  const reviewContext: CheckoutReviewRenderContext | null = reviewActive
+    ? {
+        itemSummary: { imageUrl, seller, priceLabel, quantity, onPressSeller, onPressMessage },
+        deliveryRow,
+        formatPrice: reviewFormatPrice!,
+      }
+    : null;
+
   return (
     <View>
-      <CheckoutItemSummary
-        title={title}
-        imageUrl={imageUrl}
-        seller={seller}
-        priceLabel={priceLabel}
-        quantity={quantity}
-        onPressSeller={onPressSeller}
-        onPressMessage={onPressMessage}
-      />
+      {reviewSlots?.itemSummary && reviewContext ? (
+        <CheckoutReviewItemSummaryNode node={reviewSlots.itemSummary} context={reviewContext} />
+      ) : (
+        <CheckoutItemSummary
+          title={title}
+          imageUrl={imageUrl}
+          seller={seller}
+          priceLabel={priceLabel}
+          quantity={quantity}
+          onPressSeller={onPressSeller}
+          onPressMessage={onPressMessage}
+        />
+      )}
 
       {/* 3. Delivery address */}
       <CheckoutSelectionRow {...addressRow} />
 
       {/* 4. Delivery method */}
-      <CheckoutSelectionRow {...deliveryRow} />
+      {reviewSlots?.delivery && reviewContext ? (
+        <CheckoutReviewDeliveryNode node={reviewSlots.delivery} context={reviewContext} />
+      ) : (
+        <CheckoutSelectionRow {...deliveryRow} />
+      )}
 
       {/* 5. Payment method — unified with address/delivery row family */}
       <CheckoutSelectionRow {...paymentRow} />
@@ -104,7 +146,9 @@ export function CheckoutSelectionSection({
           beside the card field outperforms footer badges). Each row is printed only for
           the order it describes — protection requires the fee that buys it, the payment row
           requires a tender that actually carries card credentials, returns require a policy
-          this order or quote holds. With no evidence the cluster renders nothing. */}
+          this order or quote holds. With no evidence the cluster renders nothing.
+          Client-resolved by design: its evidence (order-frozen returns policy, the
+          protection fee) is order-vs-quote precedence the quote route cannot see. */}
       <CheckoutTrustCluster
         protection={protection}
         returnsLabel={returnsLabel}

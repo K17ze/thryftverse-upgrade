@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Control, FontFamily, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2, typographyV2Style } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import { formatContractRatePercent } from '../assetFeeDisclosure';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
@@ -109,14 +109,14 @@ export function AssetOverviewDetails({
   // canvas — no card chrome.
   const keyStats: KeyStat[] = [
     volume != null && Number.isFinite(volume)
-      ? { label: t('assetStory.statVolume24h'), value: formatCoOwnIze(volume) }
+      ? { label: t('assetStory.statVolume24h'), value: formatCoOwnGbp(volume) }
       : null,
     listedMonthYear ? { label: t('assetStory.statListed'), value: listedMonthYear } : null,
     asset.holders != null && Number.isFinite(asset.holders)
       ? { label: t('assetStory.statHolders'), value: formatFullCount(asset.holders) }
       : null,
     asset.totalTradedValueGbp != null && Number.isFinite(asset.totalTradedValueGbp)
-      ? { label: t('assetStory.statAllTimeTraded'), value: formatCoOwnIze(asset.totalTradedValueGbp) }
+      ? { label: t('assetStory.statAllTimeTraded'), value: formatCoOwnGbp(asset.totalTradedValueGbp) }
       : null,
   ].filter((s): s is KeyStat => s !== null);
 
@@ -166,7 +166,7 @@ export function AssetOverviewDetails({
           <Text style={[styles.navLabel, { color: colors.textSecondary }]}>{t('assetStory.appraisalPerUnit')}</Text>
           <View style={styles.navValueCluster}>
             <Text style={[styles.navValue, { color: colors.textPrimary }]}>
-              {appraisedValuePerUnitGbp != null ? formatCoOwnIze(appraisedValuePerUnitGbp) : t('assetStory.notPublished')}
+              {appraisedValuePerUnitGbp != null ? formatCoOwnGbp(appraisedValuePerUnitGbp) : t('assetStory.notPublished')}
             </Text>
             <Text style={[styles.navSubLabel, { color: colors.textMuted }]}>
               {t('assetStory.appraisalNotTradable')}

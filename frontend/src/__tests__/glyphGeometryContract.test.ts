@@ -1,17 +1,10 @@
 /**
  * Glyph geometry contract — the icon grammar, held by source instead of trust.
  *
- * Three places draw glyphs in this app:
+ * This check covers SVG geometry authored in HouseGlyphs and Creator tools.
+ * AppGlyph uses licensed artwork and checks its names against the bundled font.
  *
- *   components/common/AppGlyph.tsx      41 curated coolicons paths (MIT,
- *                                       © Kryston Schwarze); one stroke system
- *                                       applied uniformly at render.
- *   components/common/HouseGlyphs.tsx   the seven nouns this product owns —
- *                                       outline + filled states of one drawing.
- *   creator/controls/glyphs/*.tsx       the CreatorGlyph tool set — outline and
- *                                       selected variants of each tool.
- *
- * All three document the same grammar: a 24 grid, every coordinate inside it,
+ * Source drawings document a 24 grid, every coordinate inside it,
  * and one declared line weight per file. Each of those promises used to live in
  * a comment. This test is the ratchet that keeps them true: it walks every
  * glyph-defining module it can resolve and holds every `d="..."`/registry path
@@ -44,6 +37,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { APP_GLYPH_REGISTRY, resolveUtilityGlyph } from '../components/common/AppGlyph';
 
 const SRC = join(__dirname, '..');
 /** Stroke overshoot allowed past the declared grid edge. */
@@ -69,7 +63,6 @@ const collectSourceFiles = (): string[] => {
 // ── Module discovery ─────────────────────────────────────────────────
 
 const KNOWN_MODULES = [
-  'components/common/AppGlyph.tsx',
   'components/common/HouseGlyphs.tsx',
 ];
 const KNOWN_DIRS = ['creator/controls/glyphs'];
@@ -484,14 +477,19 @@ describe('glyph geometry contract', () => {
       creatorModules.length,
       `creator glyph modules resolved: ${creatorModules.map((m) => m.rel).join(', ')}`,
     ).toBeGreaterThanOrEqual(6);
-    // AppGlyph documents "41 glyphs curated" — a new curation raises this
-    // deliberately; a drop means the registry lost entries.
-    const appGlyph = modules.find((m) => m.rel === 'components/common/AppGlyph.tsx');
-    expect(appGlyph?.registryKeys.length ?? 0, `AppGlyph registry entries: ${appGlyph?.registryKeys.length}`).toBeGreaterThanOrEqual(41);
-    // Coverage floor: measured at write time — 204 path literals across 8
-    // modules. Fewer than this means the walk stopped seeing geometry it is
-    // meant to hold; more is always allowed.
-    expect(paths.length, `${paths.length} path literals resolved; the measured baseline is 204`).toBeGreaterThanOrEqual(200);
+    expect(paths.length, "authored SVG paths scanned").toBeGreaterThanOrEqual(145);
+  });
+
+  it('resolves every utility glyph against the installed licensed font', () => {
+    const glyphmap: Record<string, number> = JSON.parse(readFileSync(join(SRC,
+      '../node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/MaterialCommunityIcons.json'
+    ), 'utf8'));
+    expect(Object.keys(APP_GLYPH_REGISTRY).length).toBeGreaterThanOrEqual(75);
+    const missing = Object.entries(APP_GLYPH_REGISTRY).filter(([, glyph]) => !Object.hasOwn(glyphmap, glyph));
+    expect(missing).toEqual([]);
+    expect(APP_GLYPH_REGISTRY['notification-bell']).toBe('bell-outline');
+    expect(APP_GLYPH_REGISTRY['notification-muted']).toBe('bell-off-outline');
+    expect(resolveUtilityGlyph('settings-outline')).toBe('preferences-gear');
   });
 
   it('parses every path literal as strict SVG path data', () => {

@@ -243,6 +243,18 @@ export function createConvertStyles(colors: ThemeColors) {
       maxWidth: '100%' },
     authActionBtn: {
       width: '100%' },
+    // Support reference on the failure surface — the same muted,
+    // tabular "monospace-feel" grammar OrderLedgerRow's order number uses.
+    // No new chrome: one quiet line the user can quote to support.
+    referenceLine: {
+      marginTop: Space.lg,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textMuted,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'center' },
 
     // -- Receipt --
     receiptWrap: {

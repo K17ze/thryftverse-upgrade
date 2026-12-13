@@ -268,11 +268,47 @@ export class ApiRequestError extends Error {
   constructor(
     message: string,
     public status?: number,
-    public details?: unknown
+    public details?: unknown,
+    /** Correlation id of the request that produced this error — the
+     *  backend-echoed `x-request-id` when present, otherwise the
+     *  client-generated id the request carried. Undefined when no request
+     *  went out (session guards, offline-before-send): never fabricated. */
+    public correlationId?: string | null,
   ) {
     super(message);
     this.name = 'ApiRequestError';
   }
+}
+
+/** Last-resort rung of the error ladder: a failure whose payload carries no
+ *  user-facing text degrades here instead of leaking the transport's machine
+ *  message (`Request failed (502) for https://…`, or the statusless
+ *  `Network request failed for https://…` a dropped connection produces) or a
+ *  raw gateway body to the user. Callers with localized copy keep passing it
+ *  as `fallback`; this rung only fires when the server authored nothing. */
+const GENERIC_ERROR_FALLBACK = 'Something went wrong. Please try again.';
+
+/** True for the transport's own machine messages — the exact shapes
+ *  fetchJson/fetchWithAuth generate:
+ *    - `Request failed (502) for https://…` (status-bearing),
+ *    - `Network request failed for https://…: …` and
+ *      `Request timed out for https://…: …` (statusless — a dropped
+ *      connection or expired timeout carries no status, so the status
+ *      guard the rung used to apply would have let the URL through).
+ *  All of them name the URL and are never user copy. Hand-authored errors
+ *  (services pass human reasons as the message, e.g. 'Not enough units are
+ *  reserved') never match, so the generic rung cannot swallow a real reason
+ *  — including the IDEMPOTENCY_IN_PROGRESS marker that isMutationOutcome-
+ *  Unknown matches on message text. */
+function isTransportFailureMessage(message: string | undefined): boolean {
+  if (typeof message !== 'string') return false;
+  return /^Request failed( \(\d{3}\))? for /.test(message)
+    || /^Network request failed for /.test(message)
+    || /^Request timed out for /.test(message);
+}
+
+function normalizeCorrelationId(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
 export interface ParsedApiError {
@@ -280,6 +316,12 @@ export interface ParsedApiError {
   code: string | null;
   status: number | undefined;
   isNetworkError: boolean;
+  /** Support correlation id — the `x-request-id` the backend echoed for this
+   *  request (or the id the client sent), or a payload-carried
+   *  `correlationId` when the backend types it into the error. Null when the
+   *  backend carried none and no request was sent — fail-closed, never a
+   *  made-up reference. */
+  correlationId: string | null;
   structuredDetails?: {
     buyNowPriceGbp?: number;
     currentBuyNowPriceGbp?: number;
@@ -861,6 +903,13 @@ const USER_FACING_ERROR_COPY: Record<string, string> = {
 export function parseApiError(error: unknown, fallback = 'Request failed'): ParsedApiError {
   if (error instanceof ApiRequestError) {
     const details = error.details;
+    // Ladder rung 0 — correlation. A backend-typed error payload may carry
+    // its own `correlationId`; otherwise the request-level id the transport
+    // attached wins. Null when neither exists (fail-closed — a support
+    // reference is evidence, never decoration).
+    const correlationId =
+      normalizeCorrelationId(isRecord(details) ? details.correlationId : undefined)
+      ?? normalizeCorrelationId(error.correlationId);
 
     if (isRecord(details)) {
       const messageFromPayload = typeof details.error === 'string'
@@ -872,8 +921,20 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
       // A mapped code wins over the payload text: several gates phrase
       // their rejection for operators ("Cover media is still being
       // processed or moderated") rather than for the person waiting.
-      const message = (codeFromPayload && USER_FACING_ERROR_COPY[codeFromPayload])
+      const mappedCopy = codeFromPayload ? USER_FACING_ERROR_COPY[codeFromPayload] : undefined;
+      const message = mappedCopy
         || messageFromPayload
+        // Rung ladder: a failure the server authored no user-facing text for
+        // degrades to the generic line — but only when the remaining message
+        // is the transport's own machine text (`Request failed (502) for
+        // https://…`, or the statusless `Network request failed for
+        // https://…` a dropped connection produces). A hand-authored message
+        // is a real reason and stays — including the statusless
+        // client-authored copy ("You are offline…") and the
+        // IDEMPOTENCY_IN_PROGRESS marker.
+        || (isTransportFailureMessage(error.message)
+          ? GENERIC_ERROR_FALLBACK
+          : null)
         || error.message
         || fallback;
 
@@ -882,25 +943,40 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
         code: codeFromPayload,
         status: error.status,
         isNetworkError: error.status === undefined,
+        correlationId,
         structuredDetails: extractStructuredDetails(details),
       };
     }
 
     if (typeof details === 'string' && details.trim().length > 0) {
+      // A 5xx string body is a gateway/proxy artifact (frequently HTML) —
+      // not server-authored user copy. Below 500 the string is the
+      // route's deliberate message ("Not Found") and is kept.
+      const message = error.status !== undefined && error.status >= 500
+        ? GENERIC_ERROR_FALLBACK
+        : details;
       return {
-        message: details,
+        message,
         code: null,
         status: error.status,
         isNetworkError: error.status === undefined,
+        correlationId,
         structuredDetails: null,
       };
     }
 
     return {
-      message: error.message || fallback,
+      // No usable payload: the transport's machine message degrades to the
+      // generic line — statusless included (the URL never reaches the UI); a
+      // hand-authored message (services pass human reasons as the message)
+      // is kept — it is the reason, not the wire shape.
+      message: isTransportFailureMessage(error.message)
+        ? GENERIC_ERROR_FALLBACK
+        : (error.message || fallback),
       code: null,
       status: error.status,
       isNetworkError: error.status === undefined,
+      correlationId,
       structuredDetails: null,
     };
   }
@@ -911,6 +987,7 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
       code: null,
       status: undefined,
       isNetworkError: false,
+      correlationId: null,
     };
   }
 
@@ -919,6 +996,7 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
     code: null,
     status: undefined,
     isNetworkError: false,
+    correlationId: null,
   };
 }
 
@@ -1479,7 +1557,7 @@ export async function fetchJson<T>(
       }
       const errorType = classifyNetworkError(error);
       const label = networkErrorCopyLabel(errorType);
-      throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
+      throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType }, requestId);
     }
 
     if (
@@ -1498,7 +1576,16 @@ export async function fetchJson<T>(
           }
           const errorType = classifyNetworkError(error);
           const label = networkErrorCopyLabel(errorType);
-          throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
+          throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType }, requestId);
+        }
+        // The retried request carried the FRESH token and the server still
+        // refused it — the refreshed session is dead, not merely expired.
+        // Clear it here (the same treatment a failed refresh gets) so no
+        // surface keeps a session the backend has already rejected twice,
+        // and the next attempt mints a real login instead of retrying a
+        // credential loop.
+        if (response.status === 401 && authSessionGeneration === requestGeneration) {
+          await clearAuthSessionForGeneration(requestGeneration);
         }
       } else if (authSessionGeneration === requestGeneration) {
         // Token refresh failed — session is no longer valid. Trigger a
@@ -1534,6 +1621,11 @@ export async function fetchJson<T>(
   if (backendRequestId) {
     lastRequestId = backendRequestId;
   }
+  // The id this response can be traced by: the backend's echo when present,
+  // otherwise the id the client sent on the request. Carried on every
+  // thrown error below so a failure is correlatable per-request, not just
+  // through the global lastRequestId of whatever ran last.
+  const responseCorrelationId = backendRequestId ?? requestId;
 
   const payload = await parsePayload(response);
 
@@ -1545,7 +1637,8 @@ export async function fetchJson<T>(
     throw new ApiRequestError(
       `Request failed (${response.status}) for ${url}`,
       response.status,
-      payload
+      payload,
+      responseCorrelationId
     );
   }
 
@@ -1554,7 +1647,19 @@ export async function fetchJson<T>(
 
 /**
  * Performs an authenticated fetch and returns the raw `Response` without
- * parsing the body or throwing on non-OK status codes.
+ * parsing the body. A non-OK status is NOT itself an error here — the
+ * caller branches on it — with two exceptions that do throw:
+ *
+ *   - Session guards: when the auth-session generation or account scope
+ *     changes while the request is in flight, this throws
+ *     `ApiRequestError('The session changed…')` instead of returning a
+ *     response bound to a session that no longer exists. That includes the
+ *     post-refresh-401 path: when the retried request is rejected again the
+ *     dead session is cleared (which bumps the generation), so the caller
+ *     gets the throw rather than a 401 `Response` — the same treatment
+ *     `fetchJson` gives it (pinned by apiClientPostRefresh401 tests).
+ *   - Network-level failures surface as `ApiRequestError` with
+ *     `status === undefined` (timeout / dropped connection copy).
  *
  * This is the low-level counterpart to `fetchJson`: it shares the same
  * auth-token hydration, proactive refresh, X-Request-Id tagging, timeout,
@@ -1567,9 +1672,7 @@ export async function fetchJson<T>(
  * non-2xx is an error, prefer `fetchJson`.
  *
  * Note: unlike `fetchJson`, this function does NOT deduplicate GET
- * requests, does NOT enqueue writes when offline, and does NOT throw on
- * non-OK responses. Network-level failures still surface as
- * `ApiRequestError` (with `status === undefined`).
+ * requests and does NOT enqueue writes when offline.
  */
 export async function fetchWithAuth(
   path: string,
@@ -1670,7 +1773,7 @@ export async function fetchWithAuth(
     }
     const errorType = classifyNetworkError(error);
     const label = networkErrorCopyLabel(errorType);
-    throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
+    throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType }, requestId);
   }
 
   if (
@@ -1689,7 +1792,15 @@ export async function fetchWithAuth(
         }
         const errorType = classifyNetworkError(error);
         const label = networkErrorCopyLabel(errorType);
-        throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType });
+        throw new ApiRequestError(`${label} for ${url}: ${(error as Error).message}`, undefined, { networkErrorType: errorType }, requestId);
+      }
+      // The retried request carried the FRESH token and the server still
+      // refused it — the refreshed session is dead, not merely expired.
+      // Clear it here (the same treatment a failed refresh gets) so no
+      // caller keeps branching on a session the backend has already
+      // rejected twice.
+      if (response.status === 401 && authSessionGeneration === requestGeneration) {
+        await clearAuthSessionForGeneration(requestGeneration);
       }
     } else if (authSessionGeneration === requestGeneration) {
       try {

@@ -114,6 +114,7 @@ export default function WalletConvertScreen() {
     step,
     result,
     errorMessage,
+    errorCorrelationId,
     canReview,
     handleReview,
     handleBackToAmount,
@@ -293,6 +294,7 @@ export default function WalletConvertScreen() {
         {step === 'error' && (
           <ConvertErrorStep
             errorMessage={errorMessage}
+            correlationId={errorCorrelationId}
             onTryAgain={handleTryAgain}
             onCancel={handleCancelError}
           />

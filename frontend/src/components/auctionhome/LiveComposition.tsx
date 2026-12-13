@@ -6,10 +6,13 @@ import { AuctionRunwayCard, AuctionSupportingTile } from '../auction';
 import { AuctionGridItem } from './AuctionGridItem';
 import { resolveAuctionTiming } from '../../hooks/useServerClock';
 import {
+  resolvePriceAmount,
+  resolvePriceStanding,
   resolveTimeLabel,
   resolveUrgency,
   formatFinalMinutesCountdown,
   type AuctionHomeItem } from '../../utils/auctionHomeLogic';
+import { valueStateForStanding } from '../auction/AuctionValueLockup';
 import type { AuctionHomeLayout, FormatValueLockup } from '../../hooks/auctionhome';
 
 /**
@@ -36,7 +39,15 @@ export function LiveComposition({
   const renderFeatured = (featured: AuctionHomeItem, cardWidth: number, imageHeight: number) => {
     const featuredTiming = resolveAuctionTiming(featured, secondClock);
     const featuredUrgency = resolveUrgency(featuredTiming);
-    const featuredValue = formatValueLockup(featured.currentBidGbp || featured.startingBidGbp);
+    // The price goes through the same authority the sibling grid cards use:
+    // resolvePriceAmount picks the number (the `currentBid || startingBid`
+    // fallback prints a retracted lot's opening ask under a current word),
+    // and the standing decides the qualifier — a lot nobody bid on states
+    // its opening ask, not "Current bid".
+    const featuredStanding = resolvePriceStanding(featured, {
+      effectiveState: featuredTiming.effectiveState,
+    });
+    const featuredValue = formatValueLockup(resolvePriceAmount(featured));
     const featuredTime = featuredUrgency === 'finalMinutes'
       ? formatFinalMinutesCountdown(featuredTiming.msToEnd)
       : resolveTimeLabel(featuredTiming);
@@ -50,7 +61,7 @@ export function LiveComposition({
         brand={featured.brand ?? null}
         primaryText={featuredValue.primaryText}
         equivalentText={featuredValue.equivalentText}
-        valueState="current"
+        valueState={valueStateForStanding(featuredStanding)}
         bidCount={featured.bidCount}
         countdownText={featuredTime}
         urgent={featuredUrgency === 'finalMinutes' || featuredUrgency === 'endingSoon'}
@@ -79,7 +90,12 @@ export function LiveComposition({
             {supporting.map((item) => {
               const timing = resolveAuctionTiming(item, secondClock);
               const urgency = resolveUrgency(timing);
-              const valueLockup = formatValueLockup(item.currentBidGbp || item.startingBidGbp);
+              // Same authority as the featured card and the sibling grid
+              // cards — the number and its qualifier come from one answer.
+              const standing = resolvePriceStanding(item, {
+                effectiveState: timing.effectiveState,
+              });
+              const valueLockup = formatValueLockup(resolvePriceAmount(item));
               const timeLabel = urgency === 'finalMinutes'
                 ? formatFinalMinutesCountdown(timing.msToEnd)
                 : resolveTimeLabel(timing);
@@ -91,7 +107,7 @@ export function LiveComposition({
                   brand={item.brand}
                   primaryText={valueLockup.primaryText}
                   equivalentText={valueLockup.equivalentText}
-                  valueState="current"
+                  valueState={valueStateForStanding(standing)}
                   timeText={timeLabel}
                   state="live"
                   viewerState={item.viewerState}

@@ -2,6 +2,8 @@ const { openGuideURL } = vi.hoisted(() => ({ openGuideURL: vi.fn() }));
 vi.mock('../hooks/useSafeOpenURL', () => ({ useSafeOpenURL: () => openGuideURL }));
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import type { SharedValue } from 'react-native-reanimated';
+import { ItemDetailHeader } from '../components/itemdetail/ItemDetailHeader';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { DEFAULT_FX_RATES } from '../utils/currency';
@@ -44,6 +46,49 @@ describe('truthful product identity', () => {
     expect(heading().props.numberOfLines).toBe(2);
     await act(async () => tree.unmount());
   });
+  it('keeps the same toolbar actions available after scrolling and exposes the save state', async () => {
+    const onBack = vi.fn();
+    const onShare = vi.fn();
+    const onSave = vi.fn();
+    const onSaveLongPress = vi.fn();
+    const onOverflow = vi.fn();
+    const scene = (offset: number, savePending = false, isSaved = false, isCurrent = true) => (
+      <ItemDetailHeader
+        chromeStyle={undefined} scrollY={{ value: offset } as SharedValue<number>}
+        title='Mechanical watch' titleAfter={420} onBack={onBack} onShare={onShare}
+        onSave={onSave} onSaveLongPress={onSaveLongPress} onOverflow={onOverflow}
+        savePending={savePending} isSaved={isSaved} isCurrent={isCurrent}
+      />
+    );
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(scene(0)); });
+    const controls = () => tree.root.findAll((node) =>
+      typeof node.type === 'string' && node.props.accessibilityRole === 'button');
+    const control = (label: string) => controls().find((node) => node.props.accessibilityLabel === label)!;
+    expect(controls()).toHaveLength(4);
+    await act(async () => { control('Save').props.onPress(); control('Save').props.onLongPress(); });
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSaveLongPress).toHaveBeenCalledOnce();
+    await act(async () => tree.update(scene(620, true)));
+    expect(controls()).toHaveLength(4);
+    expect(control('Updating Saved').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    await act(async () => tree.update(scene(620, false, true)));
+    expect(control('Saved').props.accessibilityState).toMatchObject({ selected: true, disabled: false });
+    await act(async () => {
+      control('Share listing').props.onPress();
+      controls().find((node) => /more/i.test(node.props.accessibilityLabel))!.props.onPress();
+      control('Back').props.onPress();
+    });
+    expect(onShare).toHaveBeenCalledOnce();
+    expect(onOverflow).toHaveBeenCalledOnce();
+    expect(onBack).toHaveBeenCalledOnce();
+    await act(async () => tree.update(scene(620, false, true, false)));
+    expect(control('Share listing').props.accessibilityState.disabled).toBe(true);
+    expect(control('Saved').props.accessibilityState.disabled).toBe(true);
+    expect(controls().some((node) => /more/i.test(node.props.accessibilityLabel))).toBe(false);
+    await act(async () => tree.unmount());
+  });
+
   it('omits unproven scarcity when there are no engagement counters', () => {
     expect(derive().socialProofLine).toBeUndefined();
   });

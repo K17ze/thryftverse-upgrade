@@ -14,6 +14,8 @@ import { readerLocale } from '../../../utils/readerLocale';
 import { CachedImage } from '../../CachedImage';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { VERIFICATION_TIERS, type VerificationTier } from '../../../platform/product/listingDetailContract';
+import { VerificationBadge } from '../../ui/VerificationBadge';
 
 /**
  * The numeric facts a seller/issuer row is allowed to state.
@@ -61,7 +63,8 @@ export interface CommerceDetailSellerRowFacts {
  * `variant="rich"` expresses the full seller confidence row (avatar,
  * name, verification badge, compact confidence line, one quiet trailing
  * action) so a commerce surface with no separate trust module can present seller confidence in
- * the first viewport. Verification renders only from the `verified` prop — never fabricated.
+ * the first viewport. Verification renders only from the caller's `verificationTier` (the
+ * tiered badge the product page uses) or the coarse `verified` fallback — never fabricated.
  *
  * Which facts the line carries, and in what order, is owned here and is the order
  * `components/commerce/detail/SellerInfoCard.tsx:78-108` already documents for the card
@@ -90,6 +93,11 @@ export interface CommerceDetailSellerRowProps {
   name: string;
   /** Optional verification glyph. */
   verified?: boolean;
+  /** The seller's earned verification tier, resolved by the caller the way the PDP resolves it
+   *  (`resolveVerificationTier` on the GET /sellers/:id record). When present it renders the
+   *  same `VerificationBadge` primitive the product page uses and takes precedence over the
+   *  coarse `verified` glyph — one claim, not two. Absent or null renders no badge (fail-closed). */
+  verificationTier?: VerificationTier | null;
   /** The numbers this surface's record carries. The row words them; callers do not. */
   facts?: CommerceDetailSellerRowFacts | null;
   /** The earned verification tier as the surface's own copy ("Trusted Seller"). Not a rating:
@@ -137,6 +145,7 @@ export function CommerceDetailSellerRow({
   avatarUri,
   name,
   verified = false,
+  verificationTier,
   facts,
   tierLine,
   locationLine,
@@ -199,9 +208,15 @@ export function CommerceDetailSellerRow({
     parts.push({ said: locationLine, heard: locationLine });
   }
 
+  // Fail-closed tier read: a tier the backend did not emit as a known value (or no tier at
+  // all) renders no badge. When a tier is stated it replaces the coarse glyph — the row never
+  // makes two verification claims at once.
+  const badgeTier = verificationTier && VERIFICATION_TIERS[verificationTier] ? verificationTier : null;
+
   const isFallbackIdentity =
     !avatarUri
     && !verified
+    && !badgeTier
     && !tierLine
     && !locationLine
     && !standing
@@ -236,7 +251,9 @@ export function CommerceDetailSellerRow({
         >
           {displayedName}
         </Text>
-        {verified ? (
+        {badgeTier ? (
+          <VerificationBadge tier={badgeTier} compact />
+        ) : verified ? (
           institutional ? (
             <AppIcon name="verified" size={IconSize.sm} color="brand" opticalCenter decorative />
           ) : (
@@ -264,6 +281,9 @@ export function CommerceDetailSellerRow({
 
   const spokenName = [
     `${role} ${displayedName}`,
+    // The badge is a visible claim inside a labelled pressable, so a screen reader is told
+    // it too — the same folding the confidence line below already gets.
+    ...(badgeTier ? [VERIFICATION_TIERS[badgeTier].label] : []),
     ...parts.map((part) => part.heard),
   ].join(', ');
 

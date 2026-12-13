@@ -18,7 +18,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, HitSlop, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
-import { formatCoOwnIze } from '../../utils/currency';
+import { formatCoOwnGbp } from '../../utils/currency';
 import type { MarketCoOwnAsset } from '../../services/marketApi';
 import { CoOwnFeeSchedule, type CoOwnFeeScheduleEntry } from './CoOwnFeeSchedule';
 import { formatContractRatePercent } from './assetFeeDisclosure';
@@ -235,7 +235,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
             <Row label={t('prospectus.rows.available')} value={formatFullCount(asset.availableUnits)} colors={colors} />
           )}
           {asset.unitPriceGbp != null && (
-            <Row label={t('prospectus.rows.unitPrice')} value={formatCoOwnIze(asset.unitPriceGbp)} colors={colors} />
+            <Row label={t('prospectus.rows.unitPrice')} value={formatCoOwnGbp(asset.unitPriceGbp)} colors={colors} />
           )}
           {asset.tradingFeeRate != null && (
             <Row label={t('prospectus.rows.tradingFee')} value={t('prospectus.rows.tradingFeeValue', { rate: formatContractRatePercent(asset.tradingFeeRate) })} colors={colors} />

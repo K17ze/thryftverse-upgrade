@@ -30,6 +30,7 @@ export interface CommerceStateCanvasProps {
    * the family defaults that mirror the shipped detail screens.
    */
   heroFraction?: number;
+  topInsetHandled?: boolean;
 }
 
 /**
@@ -51,7 +52,9 @@ export function CommerceStateCanvas({
   secondaryActionLabel,
   onSecondaryAction,
   family = 'direct',
-  heroFraction }: CommerceStateCanvasProps) {
+  heroFraction,
+  topInsetHandled = false,
+}: CommerceStateCanvasProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
 
@@ -75,7 +78,7 @@ export function CommerceStateCanvas({
       style={[
         styles.container,
         {
-          paddingTop: insets.top + 60,
+          paddingTop: topInsetHandled ? Space.lg : insets.top + 60,
           backgroundColor: colors.background },
       ]}
     >

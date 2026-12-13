@@ -3,6 +3,7 @@ import {
   View,
   StyleSheet,
   StatusBar,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
@@ -68,6 +69,7 @@ import {
 import { LISTING_VISIBILITY_REASONS, isSoldListing } from '../../../packages/domain/listingCapabilities';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { Space } from '../theme/designTokens';
+import { IconHitTarget } from '../theme/iconTokens';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { t } from '../i18n';
 import { useItemDetailData } from '../hooks/itemDetail/useItemDetailData';
@@ -92,7 +94,8 @@ export default function ItemDetailScreen() {
   const { t: tListing } = useAppTranslation('listing');
   const insets = useSafeAreaInsets();
   const { height: screenHeight, isCommerceCompact: isCompactScreen } = useBreakpoint();
-  const galleryHeightFraction = isCompactScreen ? 0.46 : 0.52;
+  const galleryHeightFraction = Math.max(0.35,
+    (isCompactScreen ? 0.46 : 0.52) - IconHitTarget.min / Math.max(1, screenHeight));
   // Window-size content gutter (eBay EBAY-003): body sections self-pad at
   // the 16pt keyline (Space.md); the scroll container adds only the DELTA
   // to the resolved window gutter so every padded child lands on the
@@ -122,6 +125,13 @@ export default function ItemDetailScreen() {
   const { isSyncing, lastError, refreshListings } = useBackendData();
 
   const { itemId, initialMediaUri, sectionKey, position, reasonCode, personalised } = route.params || {};
+  const [identityLayout, setIdentityLayout] = useState<{ itemId: string | undefined; bottom: number } | null>(null);
+  const handleIdentityLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
+    const bottom = nativeEvent.layout.y + nativeEvent.layout.height;
+    setIdentityLayout((current) => current?.itemId === itemId && current?.bottom === bottom
+      ? current
+      : { itemId, bottom });
+  }, [itemId]);
   const { pending: pendingOffer } = usePendingListingOffer(itemId ?? '');
 
   // ── Product-query domain (listing, seller, recommendations, comparables,
@@ -435,6 +445,7 @@ export default function ItemDetailScreen() {
   if (data.isLoading && !item) {
     return (
       <ItemDetailStateCanvas
+        onBack={() => navigation.goBack()}
         state="loading"
         family="direct"
         heroFraction={galleryHeightFraction}
@@ -451,6 +462,7 @@ export default function ItemDetailScreen() {
       const fallbackBody = tListing('detail.dock.unavailableGenericBody');
       return (
         <ItemDetailStateCanvas
+          onBack={() => navigation.goBack()}
           state="unavailable"
           title={notPublicCopy?.title ?? fallbackTitle}
           message={notPublicCopy?.message ?? fallbackBody}
@@ -461,6 +473,7 @@ export default function ItemDetailScreen() {
     }
     return (
       <ItemDetailStateCanvas
+        onBack={() => navigation.goBack()}
         state="error"
         title={isOffline ? tListing('pdpStates.offlineTitle') : undefined}
         message={isOffline
@@ -474,6 +487,7 @@ export default function ItemDetailScreen() {
   if (!item) {
     return (
       <ItemDetailStateCanvas
+        onBack={() => navigation.goBack()}
         state="unavailable"
         title={tListing('pdpStates.notFoundTitle')}
         message={tListing('pdpStates.notFoundMessage')}
@@ -666,8 +680,15 @@ export default function ItemDetailScreen() {
         chromeStyle={dismissChromeStyle}
         scrollY={scrollY}
         title={displayTitle}
+        titleAfter={listingIsCurrent && identityLayout?.itemId === itemId ? identityLayout?.bottom ?? null : null}
         onBack={() => navigation.goBack()}
         onShare={actions.handleShare}
+        onSave={handleQuickSave}
+        onSaveLongPress={handleSaveToCollection}
+        isSaved={savedProduct.saved}
+        savePending={savedProduct.pending}
+        isCurrent={listingIsCurrent}
+        onOverflow={() => { setPressedMediaItem(null); overlay.open.overflow(); }}
       />
 
       <Reanimated.ScrollView
@@ -685,53 +706,27 @@ export default function ItemDetailScreen() {
           />
         }
       >
-        {/* ── Zone A — Media stage ──
-            CommerceMediaStage handles paging/zoom/fullscreen only.
-            CommerceDetailMediaRail overlays the max-3-visible-controls
-            (Back, Share, Save) + overflow (Fav, Watch, Report).
-            The clip wrapper is the Pinterest pin-closeup shape: the shared
-            stage now carries the published closeup radius (heroMedia) on its
-            own hero container; this screen-level clip stays as the block's
-            outer frame so the rounding holds over the thumbnail rail zone. */}
         <View style={[styles.heroMediaClip, { marginHorizontal: -gutterDelta }]}>
-        <CommerceMediaHero
-          media={mediaItems}
-          category={item.category ?? undefined}
-          objectId={item.id}
-          isFav={isFav}
-          isSaved={savedProduct.saved}
-          savePending={savedProduct.pending}
-          isSold={!!item.isSold}
-          topInset={insets.top}
-          scrollY={scrollY}
-          onBack={() => navigation.goBack()}
-          onShare={actions.handleShare}
-          onSave={handleQuickSave}
-          onSaveLongPress={handleSaveToCollection}
-          onToggleFav={actions.handleToggleFav}
-          onDoubleTap={handleDoubleTap}
-          onMediaLongPress={handleMediaLongPress}
-          onZoomStart={() => { if (item) ProductAnalytics.mediaZoom(item.id); }}
-          onOpenFullscreen={media.openViewer}
-          playbackSuspended={anyOverlayVisible}
-          mediaLabel={displayTitle}
-          heightFraction={galleryHeightFraction}
-          initialIndex={media.activeIndex}
-          onActiveIndexChange={(index) => {
-            media.setActiveIndex(index);
-          }}
-          bigHeartOpacity={bigHeartOpacity}
-          bigHeartScale={bigHeartScale}
-          showThumbnailStrip={mediaItems.length > 1}
-          onRailSave={handleQuickSave}
-          onOverflow={() => { setPressedMediaItem(null); overlay.open.overflow(); }}
-        />
+          <CommerceMediaHero
+            media={mediaItems}
+            category={item.category ?? undefined}
+            objectId={item.id}
+            isSold={!!item.isSold}
+            scrollY={scrollY}
+            onDoubleTap={handleDoubleTap}
+            onMediaLongPress={handleMediaLongPress}
+            onZoomStart={() => { if (item) ProductAnalytics.mediaZoom(item.id); }}
+            onOpenFullscreen={media.openViewer}
+            playbackSuspended={anyOverlayVisible}
+            mediaLabel={displayTitle}
+            heightFraction={galleryHeightFraction}
+            initialIndex={media.activeIndex}
+            onActiveIndexChange={media.setActiveIndex}
+            bigHeartOpacity={bigHeartOpacity}
+            bigHeartScale={bigHeartScale}
+            showThumbnailStrip={mediaItems.length > 1}
+          />
         </View>
-
-        {/* ── Image pagination ──
-            Thumbnail strip is rendered inside CommerceMediaStage
-            (showThumbnailStrip=true). No external dots/counter needed —
-            the thumbnail rail is the premium 2026 pattern. */}
 
         <CommerceDetailOfflineBanner isOffline={isOffline} />
 
@@ -761,6 +756,8 @@ export default function ItemDetailScreen() {
             actionable repetition of that price. Per 2026 PDP research:
             the buyer sees *what* and *how much* before *who*. */}
         <CommerceIdentityBlock
+          key={item.id}
+          onLayout={handleIdentityLayout}
           item={item}
           displayTitle={displayTitle}
           formattedPrice={formattedPrice}

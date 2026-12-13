@@ -100,16 +100,8 @@
  * `.flagship/scripts/house-glyph-grammar-parity.cjs`, which prints both grammars
  * and the line every `IconSize` rung receives on each side.
  *
- * `AppGlyph.tsx` (41 curated coolicons paths, MIT, © Kryston Schwarze) stays what
- * it is: a licensed library for generic ideas. Measured 2026-11-13 it is reached by
- * one product component, `SettingsRow.tsx`, through 20 row call sites in four
- * files. This layer is the other thing — drawings for nouns that only exist here,
- * reached by 55 resolvable call sites. The two are not one grammar: that family
- * draws round caps and round joins and takes its weight from the token function;
- * this one draws butt caps and miter joins and resolves its own weight privately.
- * Both are defensible on their own. The settings region is where they meet, row
- * next to row, and that is recorded in the wave-29 audit rather than fixed from a
- * comment. The grammar above belongs to this layer alone.
+ * AppGlyph supplies the licensed Material Design Icons for utility controls.
+ * The drawings here own their geometry and stroke on branded product nouns.
  */
 import React from 'react';
 import { Svg, G, Path, Rect, Circle } from 'react-native-svg';

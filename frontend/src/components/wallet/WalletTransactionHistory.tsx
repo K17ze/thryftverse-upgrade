@@ -12,7 +12,7 @@ import { StatusIconChip } from '../common/StatusIconChip';
 import { ListPaginationFooter, type ListPaginationFooterState } from '../ListPaginationFooter';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
 import { formatRelativeTime } from '../../utils/dateFormat';
 import { formatCoOwnIze } from '../../utils/currency';
@@ -20,6 +20,7 @@ import {
   getLedgerKindMeta,
   groupLedgerByDay,
   isSupportedLedgerCurrency,
+  resolveLedgerSettlement,
   UNDATED_LEDGER_GROUP,
   type LedgerTimeGroup,
 } from './ledgerViewModels';
@@ -157,6 +158,12 @@ export function WalletTransactionHistory({
 
   const renderTransactionRow = useCallback(({ item }: { item: WalletLedgerItem }) => {
     const kindInfo = getLedgerKindMeta(item.kind);
+    // Same fail-closed settlement gate as LedgerRow — one resolver, both
+    // list paths (walletLedgerTruth pins the shared grammar).
+    const settlement = resolveLedgerSettlement(item.settlementStatus);
+    const settlementLabel = settlement
+      ? t(`wallet.txDetail.status.${settlement.status}`)
+      : null;
     const isPositive = item.amount > 0;
     // amountDisplay is already major-unit for FIAT — `amount` is minor units
     // and must never reach a major-unit formatter. Sign is explicit: debits
@@ -178,16 +185,17 @@ export function WalletTransactionHistory({
     // the value is negative the row announces "negative", not just the glyph.
     // Ours names the direction explicitly: "credit of"/"debit of" + amount.
     const directionWord = isPositive ? t('wallet.direction.credit') : t('wallet.direction.debit');
+    const rowA11y = t('wallet.history.rowA11y', {
+      label: kindInfo.label,
+      direction: directionWord,
+      amount: amountText,
+      time: formatRelativeTime(item.createdAt) });
 
     return (
       <Pressable
         style={styles.txRow}
         accessibilityRole="button"
-        accessibilityLabel={t('wallet.history.rowA11y', {
-          label: kindInfo.label,
-          direction: directionWord,
-          amount: amountText,
-          time: formatRelativeTime(item.createdAt) })}
+        accessibilityLabel={settlementLabel ? `${rowA11y}, ${settlementLabel}` : rowA11y}
         onPress={() => {
           haptic.selection();
           setSelectedItem(item);
@@ -197,7 +205,17 @@ export function WalletTransactionHistory({
             the skeleton row below already silhouettes. */}
         <StatusIconChip icon={kindInfo.icon} accentColor={iconColor} size="sm" />
         <View style={styles.txContent}>
-          <Text style={styles.txLabel} numberOfLines={1}>{kindInfo.label}</Text>
+          <View style={styles.txLabelRow}>
+            <Text style={styles.txLabel} numberOfLines={1} ellipsizeMode="tail">{kindInfo.label}</Text>
+            {settlement && settlementLabel ? (
+              <Text
+                style={[styles.txSettlementChip, { color: colors[settlement.tone] }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                {settlementLabel}
+              </Text>
+            ) : null}
+          </View>
           <Text style={styles.txTime}>{formatRelativeTime(item.createdAt)}</Text>
         </View>
         <Text style={[styles.txAmount, { color: amountColor }]}>
@@ -351,13 +369,31 @@ function createStyles(colors: ThemeColors) {
     txContent: {
       flex: 1,
       gap: Space.xxs },
+    // Label + optional settlement chip share one line — same grammar as
+    // LedgerRow's labelRow (one resolver, both list paths).
+    txLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      minWidth: 0 },
+    // Flat tinted meta text — the state word is the signal; a container
+    // would be a second surface per row (AGENTS.md §4 surface budget).
+    txSettlementChip: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      flexShrink: 0 },
     // Labels use captionElevated per spec — clear, scannable metadata
     txLabel: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.textPrimary },
+      color: colors.textPrimary,
+      // The settlement chip is fixed; the label yields first.
+      flexShrink: 1,
+      minWidth: 0 },
     txTime: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,

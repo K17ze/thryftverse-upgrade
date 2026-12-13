@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { AppIcon } from './AppIcon';
+import { AppGlyph, type AppGlyphName } from './AppGlyph';
 import { withAlpha } from '../../utils/color';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -35,6 +36,7 @@ export interface StatusIconChipProps {
   /** Glyph rendered at the centre of the disc (semantic or Ionicons name —
    *  forwarded to AppIcon's `name`). */
   icon: IoniconsGlyphName;
+  glyph?: AppGlyphName;
   /** Resolved accent colour — glyph colour AND the source of the disc tint.
    *  Pass a resolved `colors.*` value, not a theme key: the tint is derived
    *  from it via withAlpha, which only understands #rrggbb. */
@@ -53,13 +55,16 @@ export interface StatusIconChipProps {
 
 export function StatusIconChip({
   icon,
+  glyph,
   accentColor,
   size = 'lg',
   chip = true,
   decorative = true }: StatusIconChipProps) {
   const { colors } = useAppTheme();
-  const glyph = <AppIcon name={icon} size={size} color={accentColor} decorative={decorative} />;
-  if (!chip) return glyph;
+  const mark = glyph
+    ? <AppGlyph name={glyph} size={size} color={accentColor} decorative={decorative} />
+    : <AppIcon name={icon} size={size} color={accentColor} decorative={decorative} />;
+  if (!chip) return mark;
   // ~14% alpha of the accent itself. `withAlpha` only understands #rrggbb and
   // returns anything else unchanged — a disc in the glyph's own colour would
   // swallow it, so non-hex input falls back to a neutral surface tint.
@@ -67,7 +72,7 @@ export function StatusIconChip({
   const chipColor = tinted === accentColor ? colors.surfaceAlt : tinted;
   return (
     <View style={[styles.chip, { backgroundColor: chipColor }]}>
-      {glyph}
+      {mark}
     </View>
   );
 }

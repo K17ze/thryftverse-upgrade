@@ -1,7 +1,7 @@
 import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
-import { View, StyleSheet, Text } from 'react-native';
+import { View, StyleSheet, Text, type LayoutChangeEvent } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { Space, Control } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
@@ -14,6 +14,7 @@ import { resolveSizeGuide } from '../../../domain/sizeGuide';
 
 /** Item identity and inspectable condition/size facts directly below the photo. */
 export interface CommerceIdentityBlockProps {
+  onLayout?: (event: LayoutChangeEvent) => void;
   item: Listing;
   displayTitle: string;
   formattedPrice: string;
@@ -29,6 +30,7 @@ export interface CommerceIdentityBlockProps {
 }
 
 export function CommerceIdentityBlock({
+  onLayout,
   item,
   displayTitle,
   formattedPrice,
@@ -48,7 +50,7 @@ export function CommerceIdentityBlock({
   const hasSizeGuide = !!item.size && resolveSizeGuide(item.category) !== null;
 
   return (
-    <View style={styles.editorialIdentityChapter}>
+    <View style={styles.editorialIdentityChapter} onLayout={onLayout}>
       <CommerceDetailIdentity
         family="direct"
         tone="canvas"

@@ -60,6 +60,10 @@ export function WalletLedgerDetailSheet({ item, onClose }: Props) {
   }, [haptic]);
 
   const directionWord = detail?.direction === 'credit' ? t('wallet.direction.credit') : t('wallet.direction.debit');
+  // The header label replaces child announcement, so the chip's state word
+  // must ride in the label itself — a state announced only by visible text
+  // inside a labelled container is not announced (AGENTS.md §18).
+  const statusLabel = detail ? t(`wallet.txDetail.status.${detail.status}`) : null;
 
   return (
     <BottomSheet visible={item !== null} onDismiss={onClose} snapPoint={0.6} scrollable={false}>
@@ -68,7 +72,9 @@ export function WalletLedgerDetailSheet({ item, onClose }: Props) {
           {/* Header — icon + badge + signed value, Depop row anatomy */}
           <View
             style={styles.header}
-            accessibilityLabel={`${kindInfo.label}, ${directionWord} ${detail.signedAmountDisplay}`}
+            accessibilityLabel={statusLabel
+              ? `${kindInfo.label}, ${directionWord} ${detail.signedAmountDisplay}, ${statusLabel}`
+              : `${kindInfo.label}, ${directionWord} ${detail.signedAmountDisplay}`}
           >
             <View
               style={[
@@ -91,7 +97,7 @@ export function WalletLedgerDetailSheet({ item, onClose }: Props) {
               {detail.signedAmountDisplay}
             </Text>
             <View style={styles.statusChip}>
-              <Text style={styles.statusChipText}>{t(`wallet.txDetail.status.${detail.status}`)}</Text>
+              <Text style={styles.statusChipText}>{statusLabel}</Text>
             </View>
           </View>
 

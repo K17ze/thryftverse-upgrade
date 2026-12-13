@@ -6,7 +6,7 @@
  * em-dash labels, never fabricated values.
  */
 
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import type { CoOwnCorporateAction } from '../../../services/marketApi';
 import { readerLocale } from '../../../utils/readerLocale';
 
@@ -21,9 +21,12 @@ export function corporateActionDateLabel(action: CoOwnCorporateAction): string {
   return new Date(source).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Format the per-unit value as a signed GBP label, or undefined when not set. */
+/** Format the per-unit value as a signed GBP label, or undefined when not set.
+ *  The column stores GBP minor units (per_unit_value_gbp_minor), so the label
+ *  is written in GBP — it used to be written with the 1ZE suffix while the
+ *  number behind it was sterling. */
 export function corporateActionAmountLabel(action: CoOwnCorporateAction): string | undefined {
   if (action.perUnitValueGbpMinor == null) return undefined;
   const major = action.perUnitValueGbpMinor / 100;
-  return `${major >= 0 ? '+' : ''}${formatCoOwnIze(major)}`;
+  return `${major >= 0 ? '+' : ''}${formatCoOwnGbp(major)}`;
 }

@@ -1,33 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, type TextStyle } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, I18nManager, type TextStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily, PressScale } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppSwitch } from '../primitives';
 import { AppIcon } from '../common/AppIcon';
-import { AppGlyph, type AppGlyphName } from '../common/AppGlyph';
+import { AppGlyph, resolveUtilityGlyph, type AppGlyphName } from '../common/AppGlyph';
 import { IconSize } from '../../theme/iconTokens';
 
-// One leading-icon slot, one optical band. This region asks for its row glyphs at
-// IconSize.lg: 130 call sites do, and 28pt is the frame the slot below is built
-// for. The authored-glyph branch used IconSize.md instead — a second optical band
-// inside the same primitive, measured 2026-11-13 at 20 call sites against 130, in
-// four files where the two branches sit in the same section and, in
-// SettingsExperienceSection, in adjacent rows asking for the same idea in two
-// families (`theme-palette` at 20pt beside `color-palette-outline` at 24pt). AGENTS.md
-// §4 allows one family and one optical band per region, so the slot now asks for
-// one size and the deviation is gone from the shared primitive.
-//
-// What is still open, and deliberately not answered from a comment: which family
-// the settings region should draw (the licensed coolicons set here, or the borrowed
-// font the region already uses 130 times), and what line weight an authored glyph
-// needs beside a font glyph. The creator department solved that second question for
-// its own rails with `IONICONS_MATCH_STROKE`; `AppGlyph` publishes no `strokeWidth`
-// prop, so the app cannot express an authored-glyph weight correction at all today.
-// Both are rendered-weight decisions for a device. The measurement, the four files
-// and the row-by-row list are in the wave-29 audit
-// (.flagship/scripts/settings-row-icon-branch.cjs).
 const ICON_SLOT_SIZE = IconSize.lg;
 
 /**
@@ -107,6 +88,8 @@ export function SettingsRow({
   titleStyle }: SettingsRowProps) {
   const { colors } = useAppTheme();
   const [isPressed, setIsPressed] = useState(false);
+  const leadingGlyph = glyph ?? resolveUtilityGlyph(icon);
+  const leadingColor = iconColor ?? (danger ? colors.dangerText : colors.textSecondary);
   const hasAction = !!onPress || !!onToggle;
   const showChevron = !!onPress && !onToggle && toggleValue === undefined;
   const isToggle = onToggle !== undefined;
@@ -157,28 +140,13 @@ export function SettingsRow({
           toggleDisabled && { opacity: 0.4 },
         ]}
       >
-        {glyph ? (
-          // Compact decorative slot for the leading glyph. The parent row owns the
-          // touch target; the glyph size is the region band, not this branch's.
+        {leadingGlyph || icon ? (
           <View style={styles.iconTarget}>
-            <AppGlyph
-              name={glyph}
-              size={ICON_SLOT_SIZE}
-              color={iconColor ?? colors.textSecondary}
-              decorative
-            />
-          </View>
-        ) : icon ? (
-          // Compact decorative slot for the leading glyph. The parent row owns the
-          // touch target; both branches draw at ICON_SLOT_SIZE.
-          <View style={styles.iconTarget}>
-            <AppIcon
-              name={icon}
-              size={ICON_SLOT_SIZE}
-              color={iconColor ?? (danger ? 'dangerText' : 'textSecondary')}
-              opticalCenter={true}
-              accessible={false}
-            />
+            {leadingGlyph ? (
+              <AppGlyph name={leadingGlyph} size={ICON_SLOT_SIZE} color={leadingColor} decorative />
+            ) : (
+              <AppIcon name={icon} size={ICON_SLOT_SIZE} color={leadingColor} decorative />
+            )}
           </View>
         ) : null}
 
@@ -231,7 +199,7 @@ export function SettingsRow({
               </View>
             </>
           ) : showChevron ? (
-            <AppIcon name="forward" size={IconSize.md} color="textMuted" accessible={false} />
+            <AppGlyph name={I18nManager.isRTL ? "row-chevron-left" : "row-chevron-right"} size={IconSize.md} color="textMuted" decorative />
           ) : null}
           {children}
         </View>

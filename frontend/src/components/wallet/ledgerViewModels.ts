@@ -6,7 +6,9 @@ import { formatDayLabel, formatMonthHeading, localDayKey } from '../../utils/dat
 // Ledger view models — month rails, signed nets and the CSV export,
 // mirroring web/src/components/wallet/ledgerViewModel.ts. The wallet
 // ledger is a committed double-entry record, so every row carries a
-// real running balance; there is no pending state in this payload.
+// real running balance. The one row with a lifecycle is the withdrawal
+// reservation: the backend states its live settlement state as
+// `settlementStatus` (resolveLedgerSettlement below gates it fail-closed).
 
 /** Direction-aware row grammar shared by the full list and the preview.
  *  Covers every kind the wallet_ledger CHECK constraint admits (migration
@@ -75,6 +77,41 @@ export function getLedgerKindMeta(kind: string): { label: string; icon: string; 
 
 export function isSupportedLedgerCurrency(code: string | undefined): code is SupportedCurrencyCode {
   return code != null && code in CURRENCIES;
+}
+
+// ── Settlement status chip (G1) ─────────────────────────────────────────
+//
+// The backend states the settlement state of a withdrawal-linked ledger row
+// from the live withdrawals row it joins (backend GET /wallet/1ze/:userId/ledger
+// → settlementStatus). This resolver is the single gate both ledger list
+// surfaces and the detail sheet read through: a value outside the closed set —
+// null, absent on older backends, or a state this build does not know —
+// resolves to null and the chip does not render (AGENTS.md §37.5, fail-closed).
+// The tone grammar mirrors the payout status family (withdrawViewModels):
+// awaiting outcome is amber, settled is green, failed is red, canceled is quiet.
+
+export type LedgerSettlementStatus = 'pending' | 'complete' | 'failed' | 'canceled';
+
+export type LedgerSettlementTone = 'warningText' | 'successText' | 'dangerText' | 'textMuted';
+
+const LEDGER_SETTLEMENT_TONES: Record<LedgerSettlementStatus, LedgerSettlementTone> = {
+  pending: 'warningText',
+  complete: 'successText',
+  failed: 'dangerText',
+  canceled: 'textMuted' };
+
+export function resolveLedgerSettlement(
+  settlementStatus: string | null | undefined,
+): { status: LedgerSettlementStatus; tone: LedgerSettlementTone } | null {
+  if (
+    settlementStatus !== 'pending'
+    && settlementStatus !== 'complete'
+    && settlementStatus !== 'failed'
+    && settlementStatus !== 'canceled'
+  ) {
+    return null;
+  }
+  return { status: settlementStatus, tone: LEDGER_SETTLEMENT_TONES[settlementStatus] };
 }
 
 /** "September 2026" from a ledger timestamp, in the reader's language. */

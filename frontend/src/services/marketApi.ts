@@ -3563,9 +3563,14 @@ export async function updateDripEnrollment(assetId: string, enrolled: boolean): 
 // contribution validation live in components/coown/syndicate/syndicateDomain.ts.
 
 // Wire shapes come from packages/contracts/coown.d.ts (the serializeSyndicate
-// projection). members/executions/termsNote are always populated on the wire,
-// so they're narrowed optional→required here — same posture as the web
-// Syndicate contract (web/src/lib/contracts/syndicate.ts).
+// projection). executions/termsNote are always populated on the wire, so
+// they're narrowed optional→required here. members is NOT: the backend's
+// members privacy projection omits the roster for viewers who are neither
+// the organizer nor a member of the pool, and emits pool-level aggregates
+// (memberCount, totalContributionsGbp) for every viewer instead. Discovery
+// surfaces read the aggregates; member-detail surfaces read the roster and
+// degrade honestly when it's withheld — never synthesize per-member rows.
+// Same posture as the web Syndicate contract (web/src/lib/contracts/syndicate.ts).
 export type SyndicateStatus = CoOwnSyndicateStatusContract;
 export type SyndicateMember = CoOwnSyndicateMemberContract;
 /** One line in the pool's order history — contributions, executions,
@@ -3574,8 +3579,14 @@ export type SyndicateExecution = CoOwnSyndicateExecutionContract;
 
 export interface Syndicate extends CoOwnSyndicateReadContract {
   termsNote: string | null;
-  members: SyndicateMember[];
+  /** Per-member roster — organizer and members only. `undefined` means the
+   * wire withheld it (public projection), NOT an empty pool. */
+  members?: SyndicateMember[];
   executions: SyndicateExecution[];
+  /** Pool-level aggregates — emitted for every viewer. The honest source
+   * for "N members" and "£X pooled" on public surfaces. */
+  memberCount: number;
+  totalContributionsGbp: number;
 }
 
 /** Creation bounds — kept narrow so pools stay group buys, not solo
@@ -3609,10 +3620,81 @@ function rethrowSyndicateUnavailable(error: unknown): never {
   throw error;
 }
 
+// ── Members privacy projection (backend/api/src/routes/coOwnSyndicates.ts) ──
+// The public reads (discovery list, pool detail) omit members[] for viewers
+// who are neither the pool's organizer nor a member, and emit pool-level
+// aggregates (memberCount, totalContributionsGbp) for every viewer instead.
+// The contract parser defaults an omitted roster to [] so older consumers can
+// read .length — but [] would claim the pool has no members. So capture which
+// pools withheld the roster from the raw payload BEFORE the parser runs (the
+// parser mutates items in place), then restore the omission AFTER: parsed
+// `members === undefined` means exactly "the wire withheld it". Backfilling
+// aggregates for pre-aggregate backends derives from real member rows only
+// (the serializer's memberCount IS members.length and pooled IS their sum) —
+// never fabricates a figure the wire didn't carry.
+
+interface SyndicatePayloadShape {
+  items?: Syndicate[];
+  syndicate?: Syndicate;
+}
+
+function isRecordish(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function collectRawSyndicateRows(payload: unknown): Record<string, unknown>[] {
+  const rows: Record<string, unknown>[] = [];
+  if (!isRecordish(payload)) return rows;
+  if (Array.isArray(payload.items)) rows.push(...payload.items.filter(isRecordish));
+  if (isRecordish(payload.syndicate)) rows.push(payload.syndicate);
+  return rows;
+}
+
+function idsWithholdingMemberRoster(payload: unknown): Set<string> {
+  const ids = new Set<string>();
+  for (const row of collectRawSyndicateRows(payload)) {
+    if (typeof row.id === 'string' && row.members === undefined) ids.add(row.id);
+  }
+  return ids;
+}
+
+function round2Gbp(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function applyMemberProjection(parsed: SyndicatePayloadShape, withheld: Set<string>): void {
+  const pools = [...(parsed.items ?? []), ...(parsed.syndicate ? [parsed.syndicate] : [])];
+  for (const s of pools) {
+    if (withheld.has(s.id)) {
+      delete (s as { members?: SyndicateMember[] }).members;
+    }
+    const members = s.members;
+    if (!Number.isFinite(s.memberCount)) {
+      (s as { memberCount: number }).memberCount = members ? members.length : 0;
+    }
+    if (!Number.isFinite(s.totalContributionsGbp)) {
+      (s as { totalContributionsGbp: number }).totalContributionsGbp = members
+        ? round2Gbp(members.reduce((sum, m) => sum + m.contributionGbp, 0))
+        : 0;
+    }
+  }
+}
+
+async function fetchSyndicateRaw(
+  path: string,
+  init?: RequestInit,
+): Promise<{ raw: unknown; withheld: Set<string> }> {
+  const raw = await fetchJson<unknown>(path, init);
+  const withheld = idsWithholdingMemberRoster(raw);
+  return { raw, withheld };
+}
+
 export async function listSyndicates(options: { limit?: number; cursor?: string } = {}): Promise<{ items: Syndicate[]; nextCursor: string | null }> {
   const query = toQuery({ limit: options.limit, cursor: options.cursor });
   try {
-    const payload = parseCoOwnSyndicatePageResponse<Syndicate>(await fetchJson<unknown>(`/co-own/syndicates${query}`));
+    const { raw, withheld } = await fetchSyndicateRaw(`/co-own/syndicates${query}`);
+    const payload = parseCoOwnSyndicatePageResponse<Syndicate>(raw);
+    applyMemberProjection(payload, withheld);
     return { items: payload.items, nextCursor: payload.nextCursor ?? null };
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
@@ -3621,9 +3703,11 @@ export async function listSyndicates(options: { limit?: number; cursor?: string 
 
 export async function fetchSyndicateById(syndicateId: string): Promise<Syndicate> {
   try {
-    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>(
+    const { raw, withheld } = await fetchSyndicateRaw(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}`
-    ));
+    );
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(raw);
+    applyMemberProjection(payload, withheld);
     return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);
@@ -3632,11 +3716,15 @@ export async function fetchSyndicateById(syndicateId: string): Promise<Syndicate
 
 export async function createSyndicate(input: NewSyndicateInput): Promise<Syndicate> {
   try {
-    const payload = parseCoOwnSyndicateResponse<Syndicate>(await fetchJson<unknown>('/co-own/syndicates', {
+    // The creator is the organizer by response time, so the wire carries
+    // their full roster — the projection pass keeps the shape uniform.
+    const { raw, withheld } = await fetchSyndicateRaw('/co-own/syndicates', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    }));
+    });
+    const payload = parseCoOwnSyndicateResponse<Syndicate>(raw);
+    applyMemberProjection(payload, withheld);
     return payload.syndicate;
   } catch (error) {
     return rethrowSyndicateUnavailable(error);

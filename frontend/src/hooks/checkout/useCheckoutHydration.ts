@@ -10,6 +10,7 @@ import {
   type CommercePaymentMethod,
   type ShippingQuoteItem,
 } from '../../services/commerceApi';
+import type { CheckoutReviewTree } from '../../../../packages/contracts/checkoutReview';
 import {
   getUserCountryCapabilities,
   type UserCountryCapabilities,
@@ -127,6 +128,13 @@ export function useCheckoutHydration({
   // Keep that identity alongside the data so an old quote cannot enable Pay
   // after the buyer changes address while hydration is in flight.
   const [shippingQuoteDestinationKey, setShippingQuoteDestinationKey] = useState<string | null>(null);
+  // D2 v1 — the server-composed review-section tree (POST /shipping/quote
+  // `reviewTree`, behind the backend's default-off flag) plus the quoteId of
+  // the recommended quote it was composed from. The screen applies the tree
+  // only when the buyer's selected quote IS that quote — a tree describing a
+  // different carrier must never override the row's own facts.
+  const [reviewTree, setReviewTree] = useState<CheckoutReviewTree | null>(null);
+  const [reviewTreeQuoteId, setReviewTreeQuoteId] = useState<string | null>(null);
 
   const requestGeneration = useRef(0);
   const refreshGeneration = useRef(0);
@@ -153,6 +161,8 @@ export function useCheckoutHydration({
       setShippingQuoteDestinationKey(null);
       setPostageOption(defaultPostageOption());
       setCheckoutCapabilities(null);
+      setReviewTree(null);
+      setReviewTreeQuoteId(null);
     }
     if (!userId || (!orderId && !item)) { setIsHydrating(false); return; }
 
@@ -165,6 +175,8 @@ export function useCheckoutHydration({
     // that fails early (for example, an inaccessible resumed order).
     setShippingQuotes([]);
     setShippingQuoteDestinationKey(null);
+    setReviewTree(null);
+    setReviewTreeQuoteId(null);
 
     try {
       // Order-bound branch — fetch the authoritative order first. The listing
@@ -307,6 +319,8 @@ export function useCheckoutHydration({
           setPostageOption(unavailableRegionPostageOption());
           setShippingQuotes([]);
           setShippingQuoteDestinationKey(null);
+          setReviewTree(null);
+          setReviewTreeQuoteId(null);
           setShippingError(namespaceT('commerce')('checkout.shippingNotAvailable'));
         } else {
           const fallbackOption: CheckoutPostageOption = {
@@ -345,6 +359,13 @@ export function useCheckoutHydration({
               setShippingQuotes(quotes);
               setShippingQuoteDestinationKey(requestDestinationKey);
 
+              // D2 v1 — the additive review-section tree, when the backend
+              // flag emitted one. Correlated to the recommended quote it was
+              // composed from; the screen applies it only while the buyer's
+              // selected quote is that same quote.
+              setReviewTree(quoteResponse.reviewTree ?? null);
+              setReviewTreeQuoteId(quoteResponse.recommendedQuote?.quoteId ?? null);
+
               // Quote IDs rotate on refresh. Retain an unambiguous carrier
               // choice while adopting the fresh price, ETA and policy snapshot.
               setPostageOption((current) => {
@@ -355,12 +376,16 @@ export function useCheckoutHydration({
               if (!isCurrent()) return;
               setShippingQuotes([]);
               setShippingQuoteDestinationKey(null);
+              setReviewTree(null);
+              setReviewTreeQuoteId(null);
               setPostageOption(fallbackOption);
               setShippingError(namespaceT('commerce')('checkout.shippingQuoteStale'));
             }
           } else {
             setShippingQuotes([]);
             setShippingQuoteDestinationKey(null);
+            setReviewTree(null);
+            setReviewTreeQuoteId(null);
             setPostageOption(fallbackOption);
           }
         }
@@ -368,12 +393,16 @@ export function useCheckoutHydration({
         setCheckoutCapabilities(null);
         setShippingQuotes([]);
         setShippingQuoteDestinationKey(null);
+        setReviewTree(null);
+        setReviewTreeQuoteId(null);
         setPostageOption(defaultPostageOption());
       }
     } catch {
       if (!isCurrent()) return;
       setShippingQuotes([]);
       setShippingQuoteDestinationKey(null);
+      setReviewTree(null);
+      setReviewTreeQuoteId(null);
       setPostageOption(defaultPostageOption());
       setShippingError(namespaceT('commerce')('checkout.checkoutRefreshError'));
     } finally {
@@ -426,6 +455,12 @@ export function useCheckoutHydration({
     setPostageOption,
     shippingQuotes,
     shippingQuoteDestinationKey,
+    /** D2 v1 — the server-composed review-section tree from the latest quote
+     *  response (null when the backend flag is off or the quote failed). */
+    reviewTree,
+    /** The quoteId the reviewTree was composed from — the screen applies the
+     *  tree only while the selected quote is this one. */
+    reviewTreeQuoteId,
     hydrateCheckout,
     handleRefreshCheckout,
   };

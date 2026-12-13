@@ -268,10 +268,28 @@ export function readHoldDeadline(value: unknown): string | null {
   return parsed ? parsed.toISOString() : null;
 }
 
+// ── Lifecycle mutations: orchestrated, never generically queued ─────
+//
+// accept/decline/cancel are money-surface mutations whose outcome
+// resolution the client owns: on an unknown outcome the calling surface
+// reconciles against the server's own record — an idempotent accept replay
+// (the route returns `idempotentReplay` with the bound checkout payload, so
+// convergence names the SAME order), or an offer-row re-fetch for
+// decline/cancel (useConversationCommerce / OffersScreen). They must never
+// enter the generic FIFO offline queue: a blind replay could commit the
+// accept minutes later — after the surface already resolved the attempt and
+// told the user the action failed — which is the exact hazard the
+// orchestrated bids/buy-now paths are excluded from in `apiClient`.
+// `immediateWrite` is that exclusion (the same policy offer creation above
+// already uses): offline-before-send throws an honest "not sent", a
+// mid-flight drop throws an unknown-outcome error, and neither is queued.
+// Server behaviour is unchanged — this is a client transport policy.
+
 export async function acceptListingOfferOnApi(offerId: string): Promise<AcceptListingOfferResult> {
   const payload = await fetchJson<{ ok: true } & AcceptListingOfferResult>(
     `/offers/${encodeURIComponent(offerId)}/accept`,
-    { method: 'POST' }
+    { method: 'POST' },
+    { immediateWrite: true },
   );
   return {
     status: payload.status,
@@ -286,7 +304,8 @@ export async function acceptListingOfferOnApi(offerId: string): Promise<AcceptLi
 export async function declineListingOfferOnApi(offerId: string): Promise<{ status: string }> {
   const payload = await fetchJson<{ ok: true; status: string }>(
     `/offers/${encodeURIComponent(offerId)}/decline`,
-    { method: 'POST' }
+    { method: 'POST' },
+    { immediateWrite: true },
   );
   return { status: payload.status };
 }
@@ -329,7 +348,10 @@ export async function lookupOfferByIdempotencyKey(
 export async function cancelListingOfferOnApi(offerId: string): Promise<{ status: string }> {
   const payload = await fetchJson<{ ok: true; status: string }>(
     `/offers/${encodeURIComponent(offerId)}/cancel`,
-    { method: 'POST' }
+    { method: 'POST' },
+    // Orchestrated money mutation — never generically queued (see the note
+    // above acceptListingOfferOnApi).
+    { immediateWrite: true },
   );
   return { status: payload.status };
 }

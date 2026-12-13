@@ -251,6 +251,13 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   const isMuted = viewer?.isMuted ?? false;
   const isRestricted = viewer?.isRestricted ?? false;
 
+  // Privacy gate — a private profile withholds its social content from
+  // non-followers (the aggregate flags canViewSocialContent false and zeroes
+  // the social counts). The hero renders a dash for the withheld follower
+  // count; every other gated surface below must never render the zeroed
+  // counts as factual numbers.
+  const socialContentGated = viewer?.canViewSocialContent === false;
+
   // State labels - rendered by ProfileStates subcomponents:
   // "Profile unavailable" (ProfileUnavailableState)
   // "You've been blocked" (ProfileBlockedState)
@@ -294,7 +301,8 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   };
   const tabs: { key: TabKey; label: string; count?: number }[] = [
     { key: 'Listings', label: t('tabs.listings'), count: activeCount + soldCount },
-    { key: 'Looks', label: t('tabs.looks'), count: lookCount },
+    // Gated profiles withhold the look count — no badge, no "0 items" a11y.
+    { key: 'Looks', label: t('tabs.looks'), count: socialContentGated ? undefined : lookCount },
     ...(boardsTabVisible(boardsSignal) ? [{ key: 'Boards' as const, label: t('tabs.boards'), count: boardsTabCount(boardsSignal) }] : []),
     { key: 'About', label: t('tabs.about') },
     ...(reviewCount > 0 ? [{ key: 'Reviews' as const, label: t('tabs.reviews'), count: reviewCount }] : []),
@@ -373,6 +381,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
       sellerTrust={sellerTrust}
       boards={boards}
       onPressBoard={(moodboardId) => navigation.navigate('MoodboardEditor', { moodboardId })}
+      socialContentGated={socialContentGated}
     />
   ) : null;
 
@@ -473,7 +482,13 @@ export default function UserProfileScreen({ navigation, route }: Props) {
         onDismissRestrictConfirm={dismissRestrictConfirm}
         restrictPending={restrictPending}
         onConfirmRestrict={confirmRestrict}
-        connectionsSheet={connectionsSheet}
+        // The connections sheet's roster endpoints are gated under the same
+        // rule (empty rosters for non-followers of a private profile), and
+        // its tab labels would render the zeroed counts as factual numbers.
+        // While gated the sheet is forced closed here — the layer that feeds
+        // it counts — so a withheld count can never render as "0". The hero's
+        // follower stat is inert while gated, closing the only open path.
+        connectionsSheet={socialContentGated ? { visible: false, segment: 'followers' } : connectionsSheet}
         onDismissConnections={dismissConnections}
         targetUserId={targetUserId}
         followerCount={stats?.followerCount ?? 0}

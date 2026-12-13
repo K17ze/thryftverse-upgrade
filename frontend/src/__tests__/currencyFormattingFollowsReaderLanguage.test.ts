@@ -370,16 +370,28 @@ describe('a chart says the same numbers it draws', () => {
   it('the price chart summary matches the footer it describes', () => {
     expect(priceChart).toMatch(/import \{[^}]*groupedNumber[^}]*\} from '\.\.\/\.\.\/utils\/currency'/);
     expect(priceChart).not.toMatch(/unitPriceGbp\.toFixed\(/);
-    // The footer values keep the formatter they already had.
-    expect(priceChart).toContain('formatCoOwnIze(periodHigh)');
-    expect(priceChart).toContain('formatCoOwnIze(periodLow)');
+    // The footer values are GBP read-model figures (period high/low derive
+    // from settled executions' unit_price_gbp; the volume column is
+    // volume24hGbp), so they are written in GBP — they used to carry the
+    // 1ZE suffix on sterling numbers.
+    expect(priceChart).toContain('formatCoOwnGbp(periodHigh)');
+    expect(priceChart).toContain('formatCoOwnGbp(periodLow)');
     // The trade count in the summary is the count drawn in the footer.
     expect(priceChart).toContain('const trades = Math.max(0, tradeCount);');
     expect(priceChart).toContain('formatFullCount(trades)');
     expect(priceChart).not.toMatch(/\$\{Math\.max\(0, tradeCount\)\} trades/);
     // The sentence is assembled from copy-registry clauses so a reader in another
     // language hears the whole sentence, not English clauses glued onto numbers.
-    expect(priceChart).toContain("t('priceChart.summaryOpen', { price: groupedNumber(unitPriceGbp) })");
+    // The opening clause names the unit the way the order book and the value
+    // strip do — "Last trade {{price}} GBP" — because the key it used to read
+    // (priceChart.summaryOpen) welded "1ZE" into its copy over a GBP series;
+    // the age rides in the same clause so "last trade" is said once.
+    expect(priceChart).toContain("t('market.lastTradeA11y', { price: groupedNumber(unitPriceGbp) })");
+    expect(priceChart).toContain("t('market.lastTradeAgeA11y', { price: groupedNumber(unitPriceGbp), age: lastAgeLabel })");
+    // The call forms are gone — the comment may still name the old key, but no
+    // clause may be assembled from it any more.
+    expect(priceChart).not.toContain("t('priceChart.summaryOpen'");
+    expect(priceChart).not.toContain("t('priceChart.summaryLastTrade'");
     expect(priceChart).toContain("t('priceChart.summaryTrades', { count: trades, formatted: formatFullCount(trades) })");
     // The badge beside the chart states direction three ways - the trending icon, its colour, and the
     // caption under it - so its digits are a magnitude, and the sentence that stands in for the chart

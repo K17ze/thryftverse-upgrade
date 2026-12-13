@@ -49,6 +49,40 @@ describe('buildLedgerDetail', () => {
     expect(d.status).toBe(expected);
   });
 
+  // G1 — the backend states the withdrawal's LIVE settlement state on the
+  // reservation row (joined from the withdrawals row). When present it wins
+  // over the frozen journal label, so the sheet and the list chip never
+  // disagree about the same row.
+  it.each([
+    ['pending', 'pending'],
+    ['complete', 'complete'],
+    ['failed', 'failed'],
+    ['canceled', 'canceled'],
+  ] as const)('prefers the backend settlementStatus %s over the kind label', (settlementStatus, expected) => {
+    const d = buildLedgerDetail(
+      { ...baseItem, kind: 'WITHDRAWAL_RESERVED', refType: 'withdrawal', refId: 'wd_1', settlementStatus },
+      fmtAmount,
+      fmtDate,
+    );
+    expect(d.status).toBe(expected);
+  });
+
+  it('falls back to the journal label when the payload carries no settlementStatus', () => {
+    // An older backend omits the field — the kind-derived state is the
+    // honest fallback, never an invented settlement.
+    const d = buildLedgerDetail({ ...baseItem, kind: 'WITHDRAWAL_RESERVED' }, fmtAmount, fmtDate);
+    expect(d.status).toBe('reserved');
+  });
+
+  it('ignores a settlementStatus this build does not know', () => {
+    const d = buildLedgerDetail(
+      { ...baseItem, kind: 'WITHDRAWAL_RESERVED', settlementStatus: 'REVERSING_V2' as never },
+      fmtAmount,
+      fmtDate,
+    );
+    expect(d.status).toBe('reserved');
+  });
+
   it('emits reference as a copyable row', () => {
     const d = buildLedgerDetail(baseItem, fmtAmount, fmtDate);
     const ref = d.rows.find((r) => r.key === 'reference');

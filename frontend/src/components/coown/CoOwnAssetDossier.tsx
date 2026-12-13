@@ -15,7 +15,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { formatCoOwnIze } from '../../utils/currency';
+import { formatCoOwnGbp } from '../../utils/currency';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
@@ -272,12 +272,24 @@ export function CoOwnAssetDossier({
             badge={isStaleAppraisal(appraisal.valuedAt) ? t('dossier.appraisal.staleBadge') : undefined}
           />
           <View style={styles.appraisalValueRow}>
-            <CoOwnNumericText
-              value={appraisal.value}
-              unit={appraisal.currency}
-              size="priceList"
-              align="left"
-            />
+            {/* The appraisal column is appraisal_value_gbp — GBP major units — and every other
+                surface for this column renders it through formatCoOwnGbp ('£8,500.00'). The
+                CoOwnNumericText currency-code unit used to draw '8,500.00 GBP' here while the
+                rest of the app drew '£8,500.00': one column speaking two notations. One column,
+                one notation. formatCoOwnGbp also fails closed — a missing or non-finite value
+                renders '—', never a unit bolted onto a fabricated figure. */}
+            {appraisal.currency === 'GBP' ? (
+              <Text style={[styles.appraisalValue, { color: colors.textPrimary }]}>
+                {formatCoOwnGbp(appraisal.value)}
+              </Text>
+            ) : (
+              <CoOwnNumericText
+                value={appraisal.value}
+                unit={appraisal.currency}
+                size="priceList"
+                align="left"
+              />
+            )}
             <Text style={[styles.appraisalDate, { color: colors.textMuted }]}>
               {appraisal.valuedAt}
             </Text>
@@ -290,7 +302,11 @@ export function CoOwnAssetDossier({
             <View style={styles.infoRow}>
               <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{t('dossier.fields.range')}</Text>
               <Text style={[styles.infoValue, { color: colors.textSecondary, fontVariant: ['tabular-nums'] as ['tabular-nums'] }]}>
-                {formatFullCount(appraisal.rangeLow)} – {formatFullCount(appraisal.rangeHigh)} {appraisal.currency}
+                {/* Same column, same notation rule as the value above: a GBP range is written
+                    with the £ symbol, not with the currency code as a bare suffix. */}
+                {appraisal.currency === 'GBP'
+                  ? `£${formatFullCount(appraisal.rangeLow)} – £${formatFullCount(appraisal.rangeHigh)}`
+                  : `${formatFullCount(appraisal.rangeLow)} – ${formatFullCount(appraisal.rangeHigh)} ${appraisal.currency}`}
               </Text>
             </View>
           )}
@@ -328,7 +344,7 @@ export function CoOwnAssetDossier({
             <InfoRow label={t('dossier.fields.policyRef')} value={assetProtection.policyRef} colors={colors} />
           ) : null}
           {assetProtection.coverageGbp != null && (
-            <InfoRow label={t('dossier.fields.coverage')} value={formatCoOwnIze(assetProtection.coverageGbp)} colors={colors} />
+            <InfoRow label={t('dossier.fields.coverage')} value={formatCoOwnGbp(assetProtection.coverageGbp)} colors={colors} />
           )}
         </View>
       )}
@@ -472,6 +488,16 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: Space.sm,
+  },
+  // The GBP appraisal value — same price-list metrics CoOwnNumericText's
+  // size="priceList" preset applies (TypographyV2.priceList, tabular figures),
+  // because the £ string replaces that component on the GBP branch.
+  appraisalValue: {
+    fontSize: TypographyV2.priceList.size,
+    lineHeight: TypographyV2.priceList.lineHeight,
+    fontFamily: TypographyV2.priceList.fontFamily,
+    letterSpacing: TypographyV2.priceList.letterSpacing,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   appraisalDate: {
     fontSize: TypographyV2.meta.size,

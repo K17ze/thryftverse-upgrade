@@ -242,7 +242,9 @@ describe('F3 wiring contracts', () => {
     const src = readSrc('../screens/CreateAuctionScreen.tsx');
     expect(src).toContain('auctionPrefill');
     expect(src).toContain('buildAuctionPrefillSeed');
-    expect(src).toContain('isAuctionPickerEligibleStatus');
+    // Eligibility lives in selectPickerListings (owner-scoped picker contract);
+    // pin the call, not a name that could survive only in a comment.
+    expect(src).toContain('selectPickerListings');
     // No silent sellerListings[0] selection anywhere on the screen.
     expect(src).not.toContain('sellerListings[0].id');
     expect(src).not.toContain('sellerListings[0]?.id');

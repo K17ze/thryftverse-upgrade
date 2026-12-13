@@ -3,6 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { IconSize } from '../theme/iconTokens';
+import { AppGlyph } from '../components/common/AppGlyph';
 import { Radius, Space } from '../theme/designTokens';
 import { withAlpha } from '../utils/color';
 
@@ -122,6 +123,6 @@ describe('NotificationStatusIcon → StatusIconChip wrapper', () => {
     const chips = chipViews(tree);
     expect(chips).toHaveLength(1);
     expect(chips[0].backgroundColor).toBe(withAlpha(accent, STATUS_ICON_CHIP_ALPHA));
-    expect(rootOf(tree).findByType('Ionicons').props.name).toBe('cash-outline');
+    expect(tree.root.findByType(AppGlyph).props.name).toBe('cash-notes');
   });
 });

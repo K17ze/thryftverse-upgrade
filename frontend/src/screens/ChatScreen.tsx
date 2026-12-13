@@ -488,6 +488,7 @@ export default function ChatScreen({ navigation, route }: Props) {
     messages,
     setMessages,
     routeItemId,
+    conversationId,
     conversationItemId: conversation?.itemId,
     context: conversation?.context,
     onUpdateContext: (updatedContext) => {

@@ -6,13 +6,13 @@ import Reanimated, {
   useAnimatedStyle,
   withSequence,
   withTiming,
-  Easing,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useHaptic } from '../hooks/useHaptic';
 import { AnimatedPressable } from './AnimatedPressable';
 import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useFillMomentSequence } from '../hooks/useFillMomentSequence';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Motion } from '../theme/motionTokens';
 import { HitSlop } from '../theme/designTokens'
@@ -107,7 +107,9 @@ export function AnimatedHeart({
   const resolvedInactiveColor = inactiveColor ?? colors.surfaceElevated;
   const haptic = useHaptic();
   const reducedMotionEnabled = useReducedMotion();
-  const scale = useSharedValue(1);
+  // The shared fill moment — the same scale grammar every like/save
+  // affirmation and cancel across the app fires (see the hook's contract).
+  const { animatedStyle: animStyle, playFillMoment } = useFillMomentSequence();
   const burstProgress = useSharedValue(0);
   const [particles, setParticles] = React.useState<ParticleSpec[]>([]);
 
@@ -133,28 +135,10 @@ export function AnimatedHeart({
       triggerBurst();
     }
 
-    if (reducedMotionEnabled) {
-      return;
-    }
-
-    if (!isActive) {
-      // Filling — quick scale pop with ease-out
-      scale.value = withSequence(
-        withTiming(1.3, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
-        withTiming(1, { duration: Motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
-      );
-    } else {
-      // Unfilling — quick deflate
-      scale.value = withSequence(
-        withTiming(0.85, { duration: Motion.duration.touch }),
-        withTiming(1, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
-      );
-    }
+    // The fill moment (pop on affirm, deflate on cancel) — reduced motion
+    // collapses it to nothing inside the shared hook.
+    playFillMoment(!isActive);
   };
-
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
 
   return (
     <AnimatedPressable

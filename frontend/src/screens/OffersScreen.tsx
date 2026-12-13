@@ -53,8 +53,10 @@ import {
   cancelListingOfferOnApi,
   declineListingOfferOnApi,
   fetchMyOffersFromApi,
+  type AcceptListingOfferResult,
   type ListingOffer,
 } from '../services/listingOffersApi';
+import { classifyOfferMutationError } from '../services/offerMutationOutcome';
 import { fetchListingByIdFromApi } from '../services/listingsApi';
 import { fetchPublicProfile } from '../services/profileApi';
 import { useBackendData } from '../context/BackendDataContext';
@@ -67,6 +69,7 @@ import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useServerClock } from '../hooks/useServerClock';
+import { parseApiError } from '../lib/apiClient';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import type { RootStackParamList } from '../navigation/types';
@@ -109,6 +112,30 @@ export default function OffersScreen() {
   const [loadError, setLoadError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [actingOfferId, setActingOfferId] = useState<string | null>(null);
+  // The offers whose lifecycle mutation hit an unknown outcome (§37.7): the
+  // request may have committed, so each of those rows renders the quiet
+  // checking state until the server's own record resolves it — never a
+  // failure toast, never a fabricated state. Per-offer, like the chat
+  // thread's per-message marker: two concurrent unknowns never cross-talk.
+  // Cleared when the replay/re-fetch converges or a fresh load shows the
+  // row has moved on.
+  const [reconcilingOfferIds, setReconcilingOfferIds] = useState<ReadonlySet<string>>(new Set());
+  const markOfferReconciling = useCallback((offerId: string) => {
+    setReconcilingOfferIds((prev) => {
+      if (prev.has(offerId)) return prev;
+      const next = new Set(prev);
+      next.add(offerId);
+      return next;
+    });
+  }, []);
+  const clearOfferReconciling = useCallback((offerId: string) => {
+    setReconcilingOfferIds((prev) => {
+      if (!prev.has(offerId)) return prev;
+      const next = new Set(prev);
+      next.delete(offerId);
+      return next;
+    });
+  }, []);
   const [segment, setSegment] = useState<Segment>(requestedSegment ?? 'received');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [serverNow, setServerNow] = useState<string | null>(null);
@@ -153,8 +180,25 @@ export default function OffersScreen() {
       // countdown is anchored to it, so no handset clock decides what a row
       // means. A page with no rows carries no stamp, and nothing ticks.
       setServerNow(page.serverNow);
+      // A fresh server answer supersedes an outstanding outcome check: when
+      // a row this screen is still checking has moved on, that checking
+      // state has resolved — clear it. A still-pending row leaves the check
+      // outstanding (the replay may still converge it).
+      setReconcilingOfferIds((prev) => {
+        if (prev.size === 0) return prev;
+        const next = new Set(prev);
+        for (const id of prev) {
+          const row = page.offers.find((o) => o.id === id);
+          if (row && row.status !== 'pending') next.delete(id);
+        }
+        return next.size === prev.size ? prev : next;
+      });
     } catch (error) {
-      const message = error instanceof Error ? error.message : t('offers:error.subtitle');
+      // The ladder's output — the server's authored text, the generic line
+      // for a transport failure, or honest client-authored copy. The raw
+      // `error.message` is transport text (`Network request failed for
+      // https://…`) and must never reach the UI.
+      const message = parseApiError(error, t('offers:error.subtitle')).message;
       setLoadError(message);
       // With rows already on screen the empty-state error never renders —
       // surface a failed refresh honestly instead of leaving stale data.
@@ -463,17 +507,25 @@ export default function OffersScreen() {
     async (offer: ListingOffer, action: 'accept' | 'decline' | 'cancel') => {
       if (actingOfferId) return;
       setActingOfferId(offer.id);
+      const clearReconciling = () => clearOfferReconciling(offer.id);
+
+      // The server confirmed the accept — fresh or idempotent replay. This
+      // is the only path allowed to keep the accepted state.
+      const confirmAccept = async (result: AcceptListingOfferResult) => {
+        clearReconciling();
+        showSuccess(t('offers:toast.acceptedTitle'), t('offers:toast.acceptedBody'));
+        // First-accept-wins declines sibling pending offers — refetch so
+        // every row's status stays truthful before navigating away.
+        await loadOffers();
+        const orderId = result.checkout?.orderId;
+        if (orderId) {
+          navigation.navigate('OrderDetail', { orderId });
+        }
+      };
+
       try {
         if (action === 'accept') {
-          const result = await acceptListingOfferOnApi(offer.id);
-          showSuccess(t('offers:toast.acceptedTitle'), t('offers:toast.acceptedBody'));
-          // First-accept-wins declines sibling pending offers — refetch so
-          // every row's status stays truthful before navigating away.
-          await loadOffers();
-          const orderId = result.checkout?.orderId;
-          if (orderId) {
-            navigation.navigate('OrderDetail', { orderId });
-          }
+          await confirmAccept(await acceptListingOfferOnApi(offer.id));
         } else if (action === 'decline') {
           await declineListingOfferOnApi(offer.id);
           setOffers((prev) =>
@@ -499,17 +551,68 @@ export default function OffersScreen() {
         // stale after any lifecycle mutation — mark it for refetch.
         void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(offer.listingId) });
       } catch (error) {
-        showError(
-          t('offers:toast.actionFailedTitle'),
-          error instanceof Error ? error.message : t('offers:toast.actionFailedBody'),
-        );
-        // Restore server truth — a 409/410 means another actor moved first.
-        await loadOffers();
+        // One ladder for every lifecycle mutation, shared with the chat
+        // thread (services/offerMutationOutcome): a 4xx is the route
+        // answering — a knowable refusal in the server's own wording;
+        // everything else is an unknown outcome (§37.7).
+        const outcome = classifyOfferMutationError(error);
+        if (outcome.kind === 'refused') {
+          // Surface the server's own wording — never a generic failure —
+          // and restore server truth (a 409/410 means another actor moved
+          // first). A refused request is never replayed.
+          showError(t('offers:toast.actionFailedTitle'), outcome.message);
+          await loadOffers();
+          return;
+        }
+        // Unknown outcome: the request may have committed. No failure toast
+        // and no fabricated state — the row enters the visible checking
+        // state and resolves against the server's own record: an idempotent
+        // accept replay (the backend reports the prior commit with the SAME
+        // bound checkout payload, so convergence names the same order —
+        // never a duplicate), or an offer-row re-fetch whose status is the
+        // server's truth.
+        markOfferReconciling(offer.id);
+        if (action === 'accept') {
+          try {
+            await confirmAccept(await acceptListingOfferOnApi(offer.id));
+            void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(offer.listingId) });
+          } catch (retryError) {
+            const retry = classifyOfferMutationError(retryError);
+            if (retry.kind === 'refused') {
+              // The replay reached the route — the outcome is known again.
+              clearReconciling();
+              showError(t('offers:toast.actionFailedTitle'), retry.message);
+              await loadOffers();
+            }
+            // Still unknown — the row stays in the checking state; the next
+            // load (focus, pull-to-refresh, offer event) converges it. No
+            // toast: an unanswered request is not a failure the user caused.
+          }
+        } else {
+          try {
+            const page = await fetchMyOffersFromApi({ limit: 50 });
+            const row = page.offers.find((o) => o.id === offer.id);
+            if (row && row.status !== 'pending') {
+              // Server truth wins over the guess — whatever the negotiation
+              // actually reached.
+              setOffers((prev) =>
+                prev?.map((o) => (o.id === offer.id ? row : o)) ?? prev,
+              );
+              clearReconciling();
+              void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(offer.listingId) });
+            }
+            // A still-pending or absent row leaves the row checking for the
+            // next load — never a failure toast, never a fabricated state.
+          } catch {
+            // The resolution read failed too — the row stays checking for
+            // the next load. No failure toast on an unanswered request.
+          }
+        }
       } finally {
         setActingOfferId(null);
       }
     },
-    [actingOfferId, loadOffers, navigation, queryClient, showSuccess, showError, showInfo, t],
+    [actingOfferId, loadOffers, navigation, queryClient, showSuccess, showError, showInfo, t, markOfferReconciling, clearOfferReconciling],
   );
 
   const handleAction = useCallback(
@@ -604,11 +707,12 @@ export default function OffersScreen() {
         chainSummary={chainSummaryFor(item)}
         nowMs={nowMs}
         isActing={actingOfferId !== null}
+        isReconciling={reconcilingOfferIds.has(item.id)}
         onPress={handleRowPress}
         onAction={handleAction}
       />
     ),
-    [segment, currentUserId, listingMeta, counterpartyLabel, chainSummaryFor, nowMs, actingOfferId, handleRowPress, handleAction],
+    [segment, currentUserId, listingMeta, counterpartyLabel, chainSummaryFor, nowMs, actingOfferId, reconcilingOfferIds, handleRowPress, handleAction],
   );
 
   const emptyState = (() => {

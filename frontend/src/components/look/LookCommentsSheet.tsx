@@ -9,14 +9,7 @@ import {
 } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import Reanimated, {
-  SlideInDown,
-  useSharedValue,
-  useAnimatedStyle,
-  withSequence,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
+import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -29,7 +22,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useFillMomentSequence } from '../../hooks/useFillMomentSequence';
 import { useToast } from '../../context/ToastContext';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -157,29 +150,18 @@ function CommentLikeButton({
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('looks');
-  const reducedMotion = useReducedMotion();
-  const scale = useSharedValue(1);
+  // One fill language app-wide (G6): the shared hook owns the authored
+  // moment — pop [1.3, 1] on the affirm, quiet deflate [0.85, 1] on the
+  // cancel, instant under reduced motion. This control's former local
+  // near-copy carried a 1.25 pop target; the hook is the single owner now,
+  // so a comment like reads identically to the feed badge, the tile and
+  // the detail bar (LookSocialActions).
+  const { animatedStyle: fillStyle, playFillMoment } = useFillMomentSequence();
 
   const handlePress = useCallback(() => {
-    if (!reducedMotion) {
-      if (!liked) {
-        scale.value = withSequence(
-          withTiming(1.25, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
-          withTiming(1, { duration: Motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
-        );
-      } else {
-        scale.value = withSequence(
-          withTiming(0.85, { duration: Motion.duration.touch }),
-          withTiming(1, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
-        );
-      }
-    }
+    playFillMoment(!liked);
     onToggle();
-  }, [liked, onToggle, scale, reducedMotion]);
-
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
+  }, [liked, onToggle, playFillMoment]);
 
   return (
     <Pressable
@@ -192,7 +174,7 @@ function CommentLikeButton({
       accessibilityState={{ selected: liked }}
     >
       <View style={likeButtonStyles.row}>
-        <Reanimated.View style={animStyle}>
+        <Reanimated.View style={fillStyle}>
           <AppIcon
             name="heart"
             focused={liked}

@@ -8,7 +8,7 @@
  * rows, month rails and CSV export share) instead of a second taxonomy.
  */
 import type { WalletLedgerItem } from '../../services/walletApi';
-import { getLedgerKindMeta } from './ledgerViewModels';
+import { getLedgerKindMeta, resolveLedgerSettlement } from './ledgerViewModels';
 
 export interface LedgerDetailRow {
   key: string;
@@ -29,8 +29,22 @@ export interface LedgerDetailRow {
  * which one it is looking at instead of stamping every entry "posted".
  * Everything else on this ledger is a committed double-entry row — 'posted'
  * is the honest label for it.
+ *
+ * The reservation row additionally carries the backend's LIVE settlement
+ * state (settlementStatus, joined from the withdrawals row): when present it
+ * wins over the frozen journal label, so the sheet and the list chip never
+ * disagree about the same row (G1). The journal vocabulary stays the
+ * fail-closed fallback for payloads from older backends.
  */
-export type LedgerEntryStatus = 'posted' | 'reserved' | 'settled' | 'reversed';
+export type LedgerEntryStatus =
+  | 'posted'
+  | 'reserved'
+  | 'settled'
+  | 'reversed'
+  | 'pending'
+  | 'complete'
+  | 'failed'
+  | 'canceled';
 
 const KIND_STATUS: Record<string, LedgerEntryStatus> = {
   WITHDRAWAL_RESERVED: 'reserved',
@@ -96,6 +110,8 @@ export function buildLedgerDetail(
     kindLabelKey: getLedgerKindMeta(item.kind).label,
     direction,
     signedAmountDisplay,
-    status: ledgerEntryStatus(item.kind),
+    // The backend's live settlement state wins when it states one; the
+    // journal label from the kind is the fallback (older payloads).
+    status: resolveLedgerSettlement(item.settlementStatus)?.status ?? ledgerEntryStatus(item.kind),
     rows };
 }

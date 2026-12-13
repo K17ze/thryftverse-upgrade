@@ -294,6 +294,14 @@ export interface OfferRowProps {
   nowMs: number;
   /** True while a mutation for this offer is in flight. */
   isActing: boolean;
+  /**
+   * True while this row's lifecycle mutation hit an unknown outcome
+   * (§37.7): the request may have committed, so the row renders one quiet
+   * warning-toned checking line until the server's own record resolves it.
+   * Not a failure and not an acceptance — the row keeps its server status
+   * and its actions stay retap-safe (a retap replays idempotently).
+   */
+  isReconciling?: boolean;
   onPress: (offer: ListingOffer) => void;
   onAction: (offer: ListingOffer, action: OfferRowAction) => void;
 }
@@ -316,6 +324,7 @@ export function OfferRow({
   chainSummary,
   nowMs,
   isActing,
+  isReconciling,
   onPress,
   onAction,
 }: OfferRowProps) {
@@ -398,6 +407,34 @@ export function OfferRow({
               {` · ${metaParts.join(' · ')}`}
             </Text>
           </View>
+          {isReconciling ? (
+            // Unknown-outcome marker (§37.7): the lifecycle tap's response
+            // was dropped — the row is quiet-checking, not silently pending.
+            // One warning-toned line on the holdLine grammar (an icon that
+            // is not announced on its own, text legible at large system
+            // text); no new chrome family, no motion. The row keeps its
+            // server status and its actions stay retap-safe.
+            <View
+              style={styles.holdLine}
+              accessible
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={t('offers:make.recovery.checking')}
+            >
+              <AppIcon
+                name="sync-outline"
+                size="micro"
+                color={colors.warningText}
+                accessible={false}
+              />
+              <Text
+                style={[styles.holdText, { color: colors.warningText }]}
+                numberOfLines={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+              >
+                {t('offers:make.recovery.checking')}
+              </Text>
+            </View>
+          ) : null}
           {chainSummary ? (
             <Text style={styles.history} numberOfLines={1}>
               {`${t('offers:row.historyLabel')} ${chainSummary}`}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
+import { AppGlyph } from '../common/AppGlyph';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Control } from '../../theme/designTokens';
@@ -26,7 +26,7 @@ export function NotificationHeaderActions({ unreadCount, isMarkingAllRead, onOpe
           accessibilityState={{ busy: isMarkingAllRead, disabled: isMarkingAllRead }}
           hapticFeedback="none"
         >
-          <AppIcon name="checkmark-done-outline" size="standard" color={isMarkingAllRead ? 'textMuted' : 'textPrimary'} decorative />
+          <AppGlyph name="read-all" size="lg" color={isMarkingAllRead ? 'textMuted' : 'textPrimary'} decorative />
         </AnimatedPressable>
       ) : null}
       <AnimatedPressable
@@ -36,7 +36,7 @@ export function NotificationHeaderActions({ unreadCount, isMarkingAllRead, onOpe
         accessibilityLabel={t('header.preferencesA11y')}
         hapticFeedback="light"
       >
-        <AppIcon name="settings-outline" size="standard" color="textSecondary" decorative />
+        <AppGlyph name="preferences-gear" size="lg" color="textSecondary" decorative />
       </AnimatedPressable>
     </View>
   );

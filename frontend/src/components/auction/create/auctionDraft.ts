@@ -270,7 +270,50 @@ export function auctionDraftFingerprint(fields: AuctionDraftFields, extra: {
  * The screen filters upstream, so this is the shared rule for both the options list and any
  * route-param listingId check.
  */
-export { isAuctionPickerEligibleStatus } from '../../../../../packages/domain/listingStatus';
+import { isAuctionPickerEligibleStatus } from '../../../../../packages/domain/listingStatus';
+
+export { isAuctionPickerEligibleStatus };
+
+/**
+ * The one shape the piece picker actually reads: the identity, the cover media
+ * and the catalogue price a row needs to be offered as a lot. It is deliberately
+ * narrower than either Listing type in the app — the picker must not depend on
+ * feed-tile or detail-payload contracts it does not use, and the screen narrows
+ * wire rows into it honestly (a row without a stable id, title, price or owner
+ * never becomes an option; see CreateAuctionScreen's mapping boundary).
+ */
+export interface AuctionPickerPiece {
+  id: string;
+  title: string;
+  brand: string | null;
+  images: string[];
+  price: number;
+  sellerId: string;
+  /** The row's own lifecycle claim. Absent is not evidence of eligibility —
+   *  the shared vocabulary decides, and the lot engine stays authoritative. */
+  status?: string | null;
+}
+
+/**
+ * The picker's option set, decided once: the acting seller's own rows that can carry an auction.
+ *
+ * Rows arrive from the seller's own inventory read (`GET /seller/listings`), never from the buyer
+ * feed — a discovery projection can rank, dedupe or paginate a seller's own piece out of existence,
+ * and a picker built on it silently loses inventory the seller can actually auction. The
+ * sellerId guard here is the second wall on that source: even a payload that somehow carried
+ * another seller's row is refused, because a buyer can never auction a piece they do not own.
+ * Eligibility is the shared listing vocabulary's answer (see above); the lot engine stays
+ * authoritative at write time.
+ */
+export function selectPickerListings(
+  rows: readonly AuctionPickerPiece[],
+  actingSellerId: string | undefined | null,
+): AuctionPickerPiece[] {
+  if (!actingSellerId) return [];
+  return rows.filter(
+    (row) => row.sellerId === actingSellerId && isAuctionPickerEligibleStatus(row.status),
+  );
+}
 
 /** Route-param contract carried from the sell form's auction fields. */
 export interface AuctionPrefillParams {

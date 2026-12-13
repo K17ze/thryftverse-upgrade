@@ -758,8 +758,8 @@ export interface CommerceMediaStageProps {
   objectId: string;
   topInset: number;
   scrollY: SharedValue<number>;
-  onBack: () => void;
-  onShare: () => void;
+  onBack?: () => void;
+  onShare?: () => void;
   onSave?: () => void;
   /** Long-press on the save control — the "file to board" tier (opens
    *  the collection picker). Tap stays the instant quick-save toggle. */
@@ -1177,7 +1177,7 @@ export function CommerceMediaStage({
 
       {showDefaultControls && (
         <View style={[styles.floatingHeader, { paddingTop: Math.max(topInset, Space.sm) }]}>
-          <AnimatedPressable
+          {onBack ? <AnimatedPressable
             style={styles.controlBtn}
             onPress={onBack}
             scaleValue={PressScale.tap}
@@ -1185,10 +1185,10 @@ export function CommerceMediaStage({
             accessibilityLabel="Go back"
           >
             <AppIcon name="chevron-back" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} decorative />
-          </AnimatedPressable>
+          </AnimatedPressable> : <View />}
 
           <View style={styles.headerRight}>
-            <AnimatedPressable
+            {onShare ? <AnimatedPressable
               style={styles.controlBtn}
               onPress={onShare}
               scaleValue={PressScale.tap}
@@ -1196,7 +1196,7 @@ export function CommerceMediaStage({
               accessibilityLabel="Share"
             >
               <AppIcon name="share" size={IconSize.lg} color="scrimTextPrimary" glyphStyle={styles.controlIcon} decorative />
-            </AnimatedPressable>
+            </AnimatedPressable> : null}
 
             {showSaveControl && onSave && (
               <AnimatedPressable

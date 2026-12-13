@@ -25,6 +25,11 @@ export function MemberList({
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('coOwn');
+  // The roster is withheld on public projections (members privacy
+  // projection). The section label already carries the truthful memberCount;
+  // render no rows rather than claim an empty roster or fabricate members
+  // from the aggregate.
+  if (!syndicate.members) return null;
   const sorted = [...syndicate.members].sort(
     (a, b) =>
       (a.role === 'organizer' ? 0 : 1) - (b.role === 'organizer' ? 0 : 1) ||

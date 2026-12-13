@@ -60,7 +60,7 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
       identity: 'commerce/detail/CommerceIdentityBlock.tsx',
       stateDock: 'commerce/detail/CommerceActionDock.tsx',
       section: null,
-      mediaRail: null,
+      mediaRail: 'commerce/detail/CommerceDetailHeader.tsx',
       seller: 'itemdetail/ItemDetailSellerSection.tsx',
     },
     'AuctionDetailScreen.tsx': {
@@ -407,11 +407,12 @@ describe('product-detail-flagship-reconstruction: visual acceptance', () => {
   describe('safe area handling', () => {
     for (const screen of DETAIL_SCREENS) {
       it(`${screen} uses useSafeAreaInsets for top inset`, () => {
-        // AuctionDetailScreen was decomposed — the top-inset rail lives
-        // in the owner layer (auctiondetail/AuctionDetailHero).
-        const src = screen === 'AuctionDetailScreen.tsx'
-          ? read(resolve(COMPONENTS, 'auctiondetail/AuctionDetailHero.tsx'))
-          : readScreen(screen);
+        const topInsetOwners: Record<string, string> = {
+          'ItemDetailScreen.tsx': 'commerce/detail/CommerceDetailHeader.tsx',
+          'AuctionDetailScreen.tsx': 'auctiondetail/AuctionDetailHero.tsx',
+        };
+        const owner = topInsetOwners[screen];
+        const src = owner ? read(resolve(COMPONENTS, owner)) : readScreen(screen);
         expect(src).toContain('useSafeAreaInsets');
         expect(src).toMatch(/insets\.top/);
       });

@@ -106,6 +106,11 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 // ── Corporate action row helpers ──
 // Extracted to corporateActionHelpers.ts — shared with AssetOwnershipSection.
 import { formatDayMonth, corporateActionDateLabel, corporateActionAmountLabel } from '../components/coown/asset-detail/corporateActionHelpers';
+import { mapDistributionStatusForCalendar } from '../components/coown/asset-detail/distributionStatusDisplay';
+import {
+  DISTRIBUTION_IN_FLIGHT_STATUSES,
+  normaliseDistributionStatus,
+} from '../../../packages/domain/coownDistributionLedger';
 import { readerLocale } from '../utils/readerLocale';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
@@ -669,18 +674,17 @@ export default function AssetDetailScreen() {
   const { data: issuerTrust } = useSellerTrust(asset?.issuerId);
 
   // Calendar entries map the same fetched distribution list — no second
-  // request. Status union narrows to the calendar's supported set;
-  // 'paid' is the backend's settled synonym. Declared above the early
-  // returns so hook order is stable while the asset loads.
+  // request. The status is normalised through the canonical ledger vocabulary
+  // (packages/domain/coownDistributionLedger — the database's own CHECK
+  // constraint set); the old raw string test also read a phantom 'paid'
+  // synonym as settled. Declared above the early returns so hook order is
+  // stable while the asset loads.
   const distributionCalendarEntries = React.useMemo(() => distributionList.map((d) => ({
     id: d.id,
     date: d.projectedPayableDate ?? d.settledAt ?? d.createdAt,
     perUnitGbp: d.perUnitGbpMinor != null ? d.perUnitGbpMinor / 100 : 0,
     totalPoolGbp: d.amountGbpMinor != null ? d.amountGbpMinor / 100 : 0,
-    status: d.status === 'settled' || d.status === 'paid' ? 'settled' as const
-      : d.status === 'scheduled' ? 'scheduled' as const
-      : d.status === 'reversed' ? 'reversed' as const
-      : 'pending' as const,
+    status: mapDistributionStatusForCalendar(d.status),
     recordDate: d.recordDate ?? null,
     exDate: d.exDate ?? null,
     payableDate: d.projectedPayableDate ?? d.settledAt ?? null,
@@ -765,6 +769,15 @@ export default function AssetDetailScreen() {
   const lastDistributionAmount = lastDistribution?.amountGbpMinor != null
     ? lastDistribution.amountGbpMinor / 100
     : null;
+  // "Unclaimed" is a claim — the dock renders it as a "Distribution pending"
+  // chip and the segment nav lights its dot. Only the canonical in-flight
+  // statuses evidence it: a completed ('settled'/'reinvested'), reversed or
+  // unknown status earns no indicator (fail closed — the raw
+  // `status !== 'settled'` test lit the chip for every one of them).
+  const lastDistributionStatus = normaliseDistributionStatus(lastDistribution?.status);
+  const hasUnclaimedDistribution = lastDistribution != null
+    && lastDistributionStatus != null
+    && DISTRIBUTION_IN_FLIGHT_STATUSES.includes(lastDistributionStatus);
   const lastDistributionDate = lastDistribution?.settledAt
     ? new Date(lastDistribution.settledAt).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
     : lastDistribution?.createdAt
@@ -1200,7 +1213,7 @@ export default function AssetDetailScreen() {
             contentOffsetY={sectionNavOffsetY}
             onTabChange={setActiveTab}
             hasActiveOrders={hasActiveOrders}
-            hasUnclaimedDistributions={lastDistribution != null && lastDistribution.status !== 'settled'}
+            hasUnclaimedDistributions={hasUnclaimedDistribution}
           />
         </View>
 
@@ -1372,7 +1385,7 @@ export default function AssetDetailScreen() {
         onNavigateOrderHistory={() => navigation.navigate('CoOwnOrderHistory')}
         onTradePress={handleTradePress}
         openOrderCount={yourOpenOrders?.length ?? 0}
-        hasUnclaimedDistribution={lastDistribution != null && lastDistribution.status !== 'settled'}
+        hasUnclaimedDistribution={hasUnclaimedDistribution}
         onSwitchToMarket={() => setActiveTab('market')}
         onSwitchToOwnership={() => setActiveTab('ownership')}
       />

@@ -33,7 +33,7 @@ import {
   useCoOwnHoldingsQuery,
 } from '../platform/server/useCoOwnQueries';
 import { formatCoOwnFeeDisclosure } from '../utils/coOwnFeeEvidence';
-import { formatCoOwnIze } from '../utils/currency';
+import { formatCoOwnGbp } from '../utils/currency';
 import { CategoryEvidence } from '../components/commerce';
 import {
   CommerceDetailSection,
@@ -412,7 +412,7 @@ export default function AssetDueDiligenceScreen() {
               {asset.custodyInsured && asset.custodyCoverageGbp != null && (
                 <CommerceDetailMetricRow
                   label={t('diligence.custody.coverage')}
-                  value={formatCoOwnIze(asset.custodyCoverageGbp)}
+                  value={formatCoOwnGbp(asset.custodyCoverageGbp)}
                 />
               )}
               {asset.custodyPolicyRef && (
@@ -512,7 +512,7 @@ export default function AssetDueDiligenceScreen() {
                   {t('diligence.appraisal.latestLabel')}
                 </Text>
                 <Text style={[styles.valuationValue, { color: colors.textPrimary }]}>
-                  {formatCoOwnIze(asset.appraisalValueGbp!)}
+                  {formatCoOwnGbp(asset.appraisalValueGbp!)}
                 </Text>
                 {asset.appraisalValuedAt && (
                   <Text style={[styles.valuationDate, { color: colors.textMuted }]}>
@@ -1021,7 +1021,7 @@ export default function AssetDueDiligenceScreen() {
       <CoOwnSupplySheet
         visible={supplySheetVisible}
         onClose={() => setSupplySheetVisible(false)}
-        unitPriceLabel={formatCoOwnIze(asset.unitPriceGbp)}
+        unitPriceLabel={formatCoOwnGbp(asset.unitPriceGbp)}
         totalUnits={totalUnits}
         availableUnits={availableUnits}
         allocatedPct={allocatedPct}

@@ -549,7 +549,11 @@ async function joinLiveSessionFromBackend(id: string): Promise<LiveJoinToken> {
 interface BackendChatMessage {
   id: string;
   sessionId: string;
-  userId: string;
+  /** Privacy projection — the author's raw id is sent only to entitled
+   *  readers (the author on their own rows, the host for moderation).
+   *  Null means "not entitled to this identity"; it is never a raw-id
+   *  passthrough. `userName` is the server's masked handle, never a raw id. */
+  userId: string | null;
   userName: string;
   message: string;
   type: string;
@@ -1550,8 +1554,15 @@ export interface LiveLotAggregate {
 export interface LiveBid {
   id: string;
   lotId: string;
-  bidderId: string;
-  bidderName: string;
+  /** Privacy projection: the `live.bid.placed` broadcast carries NO raw
+   *  bidder identity — only `bidderHandleMasked`. These fields are present
+   *  solely on the bidder's own POST/replay REST response (their own id);
+   *  they are absent on realtime events and must never be assumed. */
+  bidderId?: string;
+  bidderName?: string;
+  /** Masked bidder handle from the server (eBay grammar) — the only bidder
+   *  identity the realtime wire emits. */
+  bidderHandleMasked?: string;
   amount: number;
   timestamp: string;
 }
@@ -1593,7 +1604,13 @@ export interface LiveBidAttemptRef {
 export interface LiveStreamChatMessage {
   id: string;
   streamId: string;
-  userId: string;
+  /** Server privacy projection: the author's raw id, present only for rows
+   *  this viewer is entitled to see it on (their own message, or a host's
+   *  moderation view). Null means the server withheld the identity — render
+   *  the masked `userName` and take no id-based action on the row. */
+  userId: string | null;
+  /** Masked handle from the server (eBay grammar, e.g. "m***e") — the only
+   *  author identity this surface renders. Never a raw user id. */
   userName: string;
   userAvatar?: string;
   message: string;
@@ -1667,8 +1684,11 @@ export type ViewerCountEventPayload = {
   count: number;
 };
 
-/** Host viewer-moderation event payload — server-emitted on the session
- *  topic; `userId` is the moderated viewer. */
+/** Host viewer-moderation event payload — `userId` is the moderated viewer.
+ *  The server delivers these ONLY to that viewer (privileged, unsequenced
+ *  delivery — never to the room, never via replay), so a client only ever
+ *  sees the event about itself; the `userId` check below is defense in
+ *  depth, not the privacy boundary. */
 export type ViewerModerationEventPayload = {
   sessionId: string;
   userId: string;

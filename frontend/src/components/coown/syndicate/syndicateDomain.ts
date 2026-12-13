@@ -31,9 +31,13 @@ export function targetTotalGbp(s: Syndicate, asset: Pick<MarketCoOwnAsset, 'unit
   return round2(s.unitsTarget * asset.unitPriceGbp);
 }
 
-/** Sum of member commitments. */
+/** Sum of member commitments. The pool aggregate the wire emits for every
+ *  viewer is the truth — it survives even when the member roster is
+ *  withheld from a public projection. The member-row sum is a fallback for
+ *  pre-aggregate payloads only; it never stands in for a withheld roster. */
 export function pooledGbp(s: Syndicate): number {
-  return round2(s.members.reduce((sum, m) => sum + m.contributionGbp, 0));
+  if (Number.isFinite(s.totalContributionsGbp)) return round2(s.totalContributionsGbp);
+  return round2((s.members ?? []).reduce((sum, m) => sum + m.contributionGbp, 0));
 }
 
 /** Funding gap before the buy can execute. */
@@ -81,13 +85,18 @@ export function isDeadlinePassed(
   return Number.isFinite(t) && t <= now;
 }
 
-/** The cap gates joining — existing members can still top up. */
+/** The cap gates joining — existing members can still top up. Counts from
+ *  the pool aggregate (present for every viewer); the roster length is a
+ *  pre-aggregate fallback only. */
 export function isMemberCapReached(s: Syndicate): boolean {
-  return s.members.length >= s.memberCap;
+  const count = Number.isFinite(s.memberCount) ? s.memberCount : (s.members?.length ?? 0);
+  return count >= s.memberCap;
 }
 
 export function memberByUserId(s: Syndicate, userId: string): SyndicateMember | undefined {
-  return s.members.find((m) => m.userId === userId);
+  // Undefined when the roster is withheld — the aggregate carries no
+  // per-member data, and one is never synthesized.
+  return s.members?.find((m) => m.userId === userId);
 }
 
 /** A member's share of the pooled buy — contribution over the pool

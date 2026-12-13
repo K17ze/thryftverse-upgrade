@@ -8,7 +8,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { listCoOwnExecutions, MarketCoOwnExecution } from '../../services/marketApi';
 import { haptics } from '../../utils/haptics';
-import { formatCoOwnIze, formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
 import { formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
 import { formatQuoteAge } from '../../utils/quoteAge';
@@ -215,19 +215,27 @@ export function CoOwnPriceChart({
   // when it is genuinely derived.
   const textualSummary = useMemo(() => {
     const percentWord = t('chart.summary.percentWord');
-    const clauses = [t('priceChart.summaryOpen', { price: groupedNumber(unitPriceGbp) })];
+    /* The series is GBP — settled executions' unit_price_gbp — so the opening clause names the
+     * unit the way the order book and the value strip do: "Last trade {{price}} GBP". The key
+     * this used to read (priceChart.summaryOpen) welded "1ZE" into its copy and would announce
+     * a sterling series as 1ZE to a screen reader. The age rides in the same clause when it
+     * exists, so "last trade" is said once. Recorded limitation: market.lastTradeA11y /
+     * lastTradeAgeA11y ship in the en catalogue only — the same keys the live order book and
+     * value strip already read, with i18next's en fallback for other readers. */
+    const clauses = [lastAgeLabel
+      ? t('market.lastTradeAgeA11y', { price: groupedNumber(unitPriceGbp), age: lastAgeLabel })
+      : t('market.lastTradeA11y', { price: groupedNumber(unitPriceGbp) })];
     if (hasMovement) {
       clauses.push(t(isPositive ? 'priceChart.summaryUp' : 'priceChart.summaryDown', {
         rate: ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1), percentWord),
       }));
     }
-    if (lastAgeLabel) clauses.push(t('priceChart.summaryLastTrade', { age: lastAgeLabel }));
     if (change24hTimestamp) clauses.push(t('priceChart.asOf', { timestamp: change24hTimestamp }));
     /* The sentence a screen reader gets must match the numbers on the screen: the High, Low and 24h volume
-     * in the footer below already go through formatCoOwnIze, which groups in the reader's language, and the
-     * trade count is drawn as a grouped count. This line had neither, so the same last price was said as
-     * "1234567.89" and drawn as "1,234,567.89". The unit is named once at the start of the sentence, so
-     * the digits carry no suffix. The percentage is a rate, not a quote, and keeps its own form. */
+     * in the footer below already go through formatCoOwnGbp — they are GBP read-model figures (the series
+     * is built from settled executions' unit_price_gbp) — and the trade count is drawn as a grouped count.
+     * This line had neither, so the same last price was said as "1234567.89" and drawn as
+     * "1,234,567.89". The percentage is a rate, not a quote, and keeps its own form. */
     const trades = Math.max(0, tradeCount);
     clauses.push(t('priceChart.summaryTrades', { count: trades, formatted: formatFullCount(trades) }));
     return clauses.join(', ');
@@ -496,14 +504,14 @@ export function CoOwnPriceChart({
           <View style={styles.footerItem}>
             <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerHigh')}</Text>
             <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
-              {formatCoOwnIze(periodHigh)}
+              {formatCoOwnGbp(periodHigh)}
             </Text>
           </View>
           <View style={[styles.footerDivider, { backgroundColor: colors.border }]} />
           <View style={styles.footerItem}>
             <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerLow')}</Text>
             <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
-              {formatCoOwnIze(periodLow)}
+              {formatCoOwnGbp(periodLow)}
             </Text>
           </View>
           {volume24hGbp != null && (
@@ -512,7 +520,7 @@ export function CoOwnPriceChart({
               <View style={styles.footerItem}>
                 <Text style={[styles.footerLabel, { color: colors.textMuted }]}>{t('priceChart.footerVolume24h')}</Text>
                 <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
-                  {formatCoOwnIze(volume24hGbp)}
+                  {formatCoOwnGbp(volume24hGbp)}
                 </Text>
               </View>
             </>

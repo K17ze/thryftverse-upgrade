@@ -294,6 +294,61 @@ export function resolveCheckoutPostageFee(input: {
   return input.fallbackPostageFeeGbp;
 }
 
+// ── Review-section postage precedence (D2 review R1) ─────────────────────
+
+/** The quote-side facts the review section's delivery row precedence reads. */
+export interface ReviewDeliveryQuoteFacts {
+  /** The quote's payer classification — `postageOption.sellerCovered` on
+   *  the flag-off path, the tree delivery node's `shippingPayer === 'seller'`
+   *  on the server-composed path. */
+  sellerCovered?: boolean | null;
+}
+
+/** The bound-order-side facts the same precedence reads — the fields the
+ *  flag-off screen reads off `boundOrder` (or, on the tree path, the
+ *  `boundOrderPostageModel` the quote route resolved through the checkout
+ *  reservation). */
+export interface ReviewDeliveryOrderFacts {
+  /** The bound order's frozen postage model (orders.postage_model as the
+   *  order serializer names it). Only 'seller_covered' establishes covered;
+   *  any other model — or no bound order at all — defers to the quote. */
+  postageModel?: string | null;
+}
+
+export interface ReviewDeliveryPresentation {
+  /** True when the row states the covered fact, never a price. */
+  covered: boolean;
+  /** Which fact established covered — 'order' (the bound order's frozen
+   *  model), 'quote' (the quote's payer classification), or null (the buyer
+   *  pays). Diagnostic: pins the precedence itself, not just its outcome. */
+  coveredSource: 'order' | 'quote' | null;
+}
+
+/**
+ * The ONE postage-precedence decision of the checkout review section. Both
+ * render paths consume it — the flag-off screen (`postageDisplayLabel`) and
+ * the server-composed review tree's delivery node — so they can never
+ * diverge: a bound order's frozen 'seller_covered' model wins over the live
+ * quote's payer classification (an order created while the seller covered
+ * postage still reads as covered after the seller re-flags the listing), and
+ * a listing-bound checkout (no bound order) defers to the quote alone.
+ *
+ * DISPLAY ONLY. This decides what the review section states about postage,
+ * never what is billed — the order write and the quote hash own the money.
+ */
+export function resolveReviewDeliveryPresentation(
+  quoteFacts: ReviewDeliveryQuoteFacts,
+  boundOrderFacts?: ReviewDeliveryOrderFacts | null,
+): ReviewDeliveryPresentation {
+  if (boundOrderFacts?.postageModel === 'seller_covered') {
+    return { covered: true, coveredSource: 'order' };
+  }
+  if (quoteFacts.sellerCovered === true) {
+    return { covered: true, coveredSource: 'quote' };
+  }
+  return { covered: false, coveredSource: null };
+}
+
 /** Chooses a current server-issued quote without inventing a carrier match. */
 export function selectRefreshedShippingQuote(
   current: Pick<CheckoutPostageOption, 'quoteId' | 'carrierId'>,

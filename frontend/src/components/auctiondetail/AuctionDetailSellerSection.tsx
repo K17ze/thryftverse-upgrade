@@ -13,6 +13,7 @@ import { useStore } from '../../store/useStore';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createDmConversationOnApi } from '../../services/chatApi';
 import { useSellerTrust, useSellerFollow } from '../../platform/product';
+import { resolveVerificationTier } from '../ui/VerificationBadge';
 import type { AuctionDetail } from '../../services/marketApi';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -54,6 +55,10 @@ export function AuctionDetailSellerSection({
   // utils/sellerStanding.ts reading every other trading surface gives, from the numbers this
   // screen was already fetching.
   const sellerDisplayName = auction.seller.displayName ?? auction.seller.username;
+  // Same tier resolution the product detail page uses (SellerInfoCard): the earned
+  // verificationTier from GET /sellers/:id first, the legacy `verified` flag mapped to the
+  // 'seller' tier as the backward-compatible fallback. Null resolves to no badge (fail-closed).
+  const verificationTier = resolveVerificationTier(sellerTrustData?.verified, sellerTrustData?.verificationTier);
 
   return (
     <>
@@ -62,7 +67,7 @@ export function AuctionDetailSellerSection({
           variant="rich"
           avatarUri={sellerTrustData?.avatar ?? auction.seller.avatarUrl ?? undefined}
           name={sellerDisplayName}
-          verified={sellerTrustData?.verified}
+          verificationTier={verificationTier ?? undefined}
           facts={{
             rating: sellerTrustData?.rating,
             reviewCount: sellerTrustData?.reviewCount,

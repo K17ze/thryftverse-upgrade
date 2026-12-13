@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
+import { AppGlyph } from '../common/AppGlyph';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { EmptyState } from '../EmptyState';
 import { SkeletonLoader } from '../SkeletonLoader';
@@ -120,7 +120,7 @@ export function NotificationListEmpty({
       density="compact"
       graphic={
         <View style={styles.caughtUpGraphic}>
-          <AppIcon name="checkmark-circle" size="display" color="brand" decorative />
+          <AppGlyph name="verified-check" size="display" color="brand" decorative />
         </View>
       }
       title={t('states.caughtUpTitle')}

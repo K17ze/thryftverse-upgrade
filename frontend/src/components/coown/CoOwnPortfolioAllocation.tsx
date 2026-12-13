@@ -4,7 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { formatCoOwnIze, formatRatePercent, ratePercentSpoken } from '../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -177,10 +177,12 @@ export function CoOwnPortfolioAllocation({
   // the unit named as a word because the ear gets neither the ring nor the legend. Both halves come from
   // the money module, so the share a screen reader says is the share the legend shows - same rounding,
   // same precision, in the reader's own grouping.
+  // Slice values are market values in GBP (marketValueGbp) — written in GBP,
+  // not with the 1ZE suffix they used to carry on sterling numbers.
   const a11yParts = segments
-    .map((s) => `${s.label} ${formatCoOwnIze(s.value)}, ${ratePercentSpoken(formatRatePercent(s.fraction, 1))}`)
+    .map((s) => `${s.label} ${formatCoOwnGbp(s.value)}, ${ratePercentSpoken(formatRatePercent(s.fraction, 1))}`)
     .join('; ');
-  const a11yLabel = `Portfolio allocation. Total ${formatCoOwnIze(effectiveTotal)}. ${a11yParts}.`;
+  const a11yLabel = `Portfolio allocation. Total ${formatCoOwnGbp(effectiveTotal)}. ${a11yParts}.`;
 
   return (
     <View
@@ -229,7 +231,7 @@ export function CoOwnPortfolioAllocation({
               style={[styles.centredValue, { color: colors.textPrimary }]}
               numberOfLines={1}
             >
-              {formatCoOwnIze(effectiveTotal)}
+              {formatCoOwnGbp(effectiveTotal)}
             </Text>
           </View>
         </View>
@@ -249,7 +251,7 @@ export function CoOwnPortfolioAllocation({
                 style={[styles.legendValue, { color: colors.textPrimary }]}
                 numberOfLines={1}
               >
-                {formatCoOwnIze(s.value)}
+                {formatCoOwnGbp(s.value)}
               </Text>
               <Text
                 style={[styles.legendPct, { color: colors.textSecondary }]}

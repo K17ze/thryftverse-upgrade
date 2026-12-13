@@ -9,7 +9,7 @@ import {
   Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { RootStackParamList } from '../navigation/types';
@@ -19,8 +19,6 @@ import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../context/CurrencyContext';
 import { toFiat, toIze, formatIzeAmount } from '../utils/currency';
-import { useBackendData } from '../context/BackendDataContext';
-import type { Listing } from '../domain';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
@@ -35,7 +33,13 @@ import {
   lookupAuctionLaunchByIdempotencyKey,
   type AuctionLaunchLookupValue,
 } from '../services/marketApi';
-import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import { fetchJson, isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import {
+  friendlyBackendError,
+  mapBackendListingToListing,
+  type BackendListingRow,
+} from '../services/listingMapper';
+import { IS_INTEGRATION_TRUTH_MODE } from '../constants/runtimeFlags';
 import { useUnknownOutcomeReconciliation } from '../hooks/useUnknownOutcomeReconciliation';
 import { createStableId } from '../utils/createStableId';
 import { formatShortDate, formatTime } from '../utils/dateFormat';
@@ -49,11 +53,12 @@ import {
   buildAuctionPayloadAmounts,
   validateAuctionDraft,
   auctionDraftFingerprint,
-  isAuctionPickerEligibleStatus,
+  selectPickerListings,
   buildAuctionPrefillSeed,
   resolveAuctionBidStepPreview,
   type AuctionDraftField,
   type AuctionDraftErrorKey,
+  type AuctionPickerPiece,
 } from '../components/auction/create/auctionDraft';
 import { MAX_SELLER_BID_INCREMENT_GBP } from '../../../packages/domain/auctionBidIncrement';
 import { haptics } from '../utils/haptics';
@@ -111,17 +116,82 @@ export default function CreateAuctionScreen() {
   const { show } = useToast();
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
-  const { listings, refreshListings } = useBackendData();
   const queryClient = useQueryClient();
 
   const currentUser = useStore((state) => state.currentUser);
   const sellerId = currentUser?.id;
 
-  const sellerListings = useMemo(() => {
-    if (!sellerId) return [];
-    return listings.filter(
-      (item) => item.sellerId === sellerId && isAuctionPickerEligibleStatus(item.status));
-  }, [listings, sellerId]);
+  // The piece picker reads the seller's OWN inventory (GET /seller/listings),
+  // not the app-wide listings context: that context is the buyer home feed —
+  // a ranked, paginated discovery projection that can silently omit the
+  // seller's own pieces. A picker built on it loses inventory the seller can
+  // actually auction, and an empty picker then reads as "you own nothing".
+  const [sellerListings, setSellerListings] = useState<AuctionPickerPiece[]>([]);
+  const [inventoryState, setInventoryState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const reloadInventory = useCallback(async () => {
+    if (!sellerId) {
+      setSellerListings([]);
+      setInventoryState('ready');
+      return;
+    }
+    try {
+      const payload = await fetchJson<{ items?: unknown[] }>('/seller/listings');
+      const rows = Array.isArray(payload.items) ? payload.items : [];
+      const mapped: AuctionPickerPiece[] = [];
+      for (const row of rows) {
+        let listing: ReturnType<typeof mapBackendListingToListing>;
+        try {
+          listing = mapBackendListingToListing(row as BackendListingRow);
+        } catch {
+          // A row without a stable identity cannot be offered as a piece —
+          // the same rule the shared mapper applies, kept local to this read.
+          continue;
+        }
+        // The wire mapper keeps absent commercial facts as null; the picker
+        // offers a piece only when the row states the facts a lot needs —
+        // identity, title, owner and a price to open from. A row missing any
+        // of them is dropped here, not coerced into a fabricatable placeholder.
+        if (!listing.id || !listing.title || listing.price == null || !listing.sellerId) continue;
+        mapped.push({
+          id: listing.id,
+          title: listing.title,
+          brand: listing.brand ?? null,
+          images: listing.images ?? [],
+          price: listing.price,
+          sellerId: listing.sellerId,
+          status: listing.status ?? null,
+        });
+      }
+      setSellerListings(mapped);
+      setInventoryState('ready');
+    } catch (error) {
+      // A failed read keeps the last-good rows — a dropped response must not
+      // empty the picker — and marks the source failed so an empty picker can
+      // say the read failed instead of claiming the seller owns nothing.
+      setInventoryState('failed');
+      if (IS_INTEGRATION_TRUTH_MODE) {
+        console.warn(
+          `[CreateAuctionScreen] seller inventory read failed: ${friendlyBackendError(error)}`,
+        );
+      }
+    }
+  }, [sellerId]);
+
+  // Re-read on every focus: the seller may have listed, sold or paused a
+  // piece on another surface while this screen sat in the stack.
+  useFocusEffect(
+    useCallback(() => {
+      void reloadInventory();
+    }, [reloadInventory]),
+  );
+
+  // Owner + eligibility in one shared rule: selectPickerListings keeps the
+  // acting seller's own rows and applies isAuctionPickerEligibleStatus (the
+  // lot engine's vocabulary) so no ineligible piece is ever offered here.
+  const pickerListings = useMemo(
+    () => selectPickerListings(sellerListings, sellerId),
+    [sellerListings, sellerId],
+  );
 
   // Economics carried from the sell form's auction fields (contract:
   // `auctionPrefill` on the route params — see auctionDraft.ts). The read
@@ -220,17 +290,20 @@ export default function CreateAuctionScreen() {
 
   // An existing selection is cleared when its listing leaves the eligible
   // set (sold/paused/held elsewhere) — but an empty selection is NEVER
-  // filled silently: the seller picks through the sheet.
+  // filled silently: the seller picks through the sheet. While the owner-
+  // scoped read is in flight the set is not yet known, so an in-flight
+  // first read must not clear a selection the route handed us.
   useEffect(() => {
     if (!selectedListingId) return;
-    if (!sellerListings.some((item) => item.id === selectedListingId)) {
+    if (inventoryState === 'loading' && !pickerListings.length) return;
+    if (!pickerListings.some((item) => item.id === selectedListingId)) {
       setSelectedListingId('');
     }
-  }, [sellerListings, selectedListingId]);
+  }, [inventoryState, pickerListings, selectedListingId]);
 
   const selectedListing = useMemo(
-    () => sellerListings.find((item) => item.id === selectedListingId),
-    [selectedListingId, sellerListings]
+    () => pickerListings.find((item) => item.id === selectedListingId),
+    [selectedListingId, pickerListings]
   );
 
   // The piece the current bid/buy-now defaults were computed for. A piece
@@ -343,7 +416,7 @@ export default function CreateAuctionScreen() {
       });
 
       show(startInMinutes > 0 ? t('auction.create.scheduled') : t('auction.create.live'), 'success');
-      void refreshListings();
+      void reloadInventory();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(selectedListing.id) });
       // No auction-home invalidation here: no query owns that key. The auction surfaces read through their
       // own focus refresh, which is what actually re-fetches the board when the seller lands on it.
@@ -557,16 +630,43 @@ export default function CreateAuctionScreen() {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        {!sellerListings.length ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              icon="bag-handle-outline"
-              title={t('auction.create.emptyTitle')}
-              subtitle={t('auction.create.emptySubtitle')}
-              ctaLabel={t('auction.create.emptyCta')}
-              onCtaPress={() => navigation.navigate('Sell')}
-            />
-          </View>
+        {!pickerListings.length ? (
+          inventoryState === 'failed' ? (
+            // The read failed — the honest state is "we could not look", not
+            // "you own nothing". Retry re-issues the same owner-scoped read.
+            // The two sentences below are inline fallback copy in the pattern
+            // this screen family already uses for utility states its catalogue
+            // round has not registered yet (ScopeComposition: "No auctions in
+            // this view"); the Retry label is a catalogued common key.
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                icon="cloud-offline-outline"
+                title="Couldn't load your listings"
+                subtitle="Check your connection and try again."
+                ctaLabel={t('common:buttons.retry')}
+                onCtaPress={() => void reloadInventory()}
+              />
+            </View>
+          ) : inventoryState === 'loading' ? (
+            // The owner-scoped read has not answered yet. Claiming "no
+            // listings" here would assert a fact about the seller's
+            // inventory this screen does not know.
+            <View style={styles.emptyWrap}>
+              <Text style={styles.inventoryStatusText}>
+                {t('common:states.loading')}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                icon="bag-handle-outline"
+                title={t('auction.create.emptyTitle')}
+                subtitle={t('auction.create.emptySubtitle')}
+                ctaLabel={t('auction.create.emptyCta')}
+                onCtaPress={() => navigation.navigate('Sell')}
+              />
+            </View>
+          )
         ) : (
           <>
             {/* ══════════════════════════════════════════════
@@ -600,7 +700,7 @@ export default function CreateAuctionScreen() {
                       </Text>
                     </View>
 
-                    {(sellerListings.length > 1 || !selectedListing) && (
+                    {(pickerListings.length > 1 || !selectedListing) && (
                       <AnimatedPressable
                         style={styles.switchPieceBtn}
                         onPress={() => {
@@ -611,7 +711,7 @@ export default function CreateAuctionScreen() {
                         <AppIcon name="swap-horizontal" size={IconSize.xs} color="brand" decorative />
                         <Text style={styles.switchPieceText}>
                           {selectedListing
-                            ? t('auction.create.switchPiece', { count: sellerListings.length })
+                            ? t('auction.create.switchPiece', { count: pickerListings.length })
                             : t('auction.create.picker.title')}
                         </Text>
                       </AnimatedPressable>
@@ -1043,7 +1143,7 @@ export default function CreateAuctionScreen() {
       </KeyboardAwareScrollView>
 
       {/* Sticky Bottom Launch Dock */}
-      {sellerListings.length > 0 && !resultData && (
+      {pickerListings.length > 0 && !resultData && (
         <View style={styles.bottomDock}>
           {stage === 0 ? (
             <AppButton
@@ -1132,8 +1232,8 @@ export default function CreateAuctionScreen() {
           did not scale past a handful of listings and gave no way to find
           one. */}
       <AuctionListingPickerSheet
-        visible={showItemPicker && sellerListings.length > 0}
-        listings={sellerListings}
+        visible={showItemPicker && pickerListings.length > 0}
+        listings={pickerListings}
         selectedId={selectedListingId}
         onSelect={(id) => {
           setSelectedListingId(id);
@@ -1311,6 +1411,14 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     },
     emptyWrap: {
       paddingTop: Space.xxl,
+    },
+    inventoryStatusText: {
+      paddingTop: Space.xl,
+      textAlign: 'center',
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.body.fontFamily,
+      color: colors.textSecondary,
     },
 
     // ── Section Headers ──

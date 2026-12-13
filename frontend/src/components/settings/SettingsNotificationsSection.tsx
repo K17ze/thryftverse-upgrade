@@ -36,7 +36,7 @@ export function SettingsNotificationsSection({
   return (
     <SettingsSection title={ts('sections.notifications')}>
       <SettingsRow
-        icon="notifications"
+        glyph={pushPermissionGranted === false ? "notification-muted" : "notification-bell"}
         title={ts('rows.enableNotifications')}
         subtitle={pushPermissionGranted === null ? ts('rows.permissionUnknown') : pushPermissionGranted ? ts('rows.permissionAllowed') : ts('rows.permissionNotAllowed')}
         toggleValue={pushPermissionGranted === true}
@@ -51,7 +51,7 @@ export function SettingsNotificationsSection({
         onPress={() => navigation.navigate('NotificationPreferences')}
       />
       <SettingsRow
-        icon="notifications"
+        glyph="device-phone"
         title={ts('rows.pushThisDevice')}
         subtitle={ts('rows.pushThisDeviceSubtitle')}
         onPress={() => navigation.navigate('PushNotifications')}

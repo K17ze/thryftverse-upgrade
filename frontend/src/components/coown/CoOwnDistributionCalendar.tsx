@@ -25,7 +25,12 @@ export interface CoOwnDistributionCalendarEntry {
   date: string;
   perUnitGbp: number;
   totalPoolGbp: number;
-  status: 'scheduled' | 'pending' | 'settled' | 'reversed';
+  /** The canonical ledger statuses the calendar can state. `reinvest_failed`
+   *  and `retained_cash` are terminal dead-lettered rows: the cash was declared
+   *  but never paid as a distribution (a failed reinvestment leg, or a skipped
+   *  leg retained as cash). They join the union so the badge says the true word
+   *  instead of folding into 'pending', which implied payment was forthcoming. */
+  status: 'scheduled' | 'pending' | 'settled' | 'reversed' | 'reinvest_failed' | 'retained_cash';
   /** ISO record date — ownership snapshot for eligibility. Rendered only
    * when the backend supplies it (CoOwnDistribution.recordDate). */
   recordDate?: string | null;
@@ -47,11 +52,19 @@ export interface CoOwnDistributionCalendarProps {
 
 type StatusKey = CoOwnDistributionCalendarEntry['status'];
 
+/* The two terminal statuses carry the canonical words the distribution vocabulary
+ * already ships (distributions.statuses.reinvestFailed / retainedCash — the same
+ * words the ledger rows and the ownership chip render through the catalogue keys).
+ * Tones mirror the ledger's own palette: a failed reinvestment leg is painted as a
+ * failure (dangerText), a retained-cash skip is a neutral terminal fact
+ * (textSecondary) — money owed but not credited, neither celebrated nor late. */
 const STATUS_CONFIG: Record<StatusKey, { label: string; tone: 'muted' | 'warning' | 'success' | 'danger' }> = {
   scheduled: { label: 'Scheduled', tone: 'muted' },
   pending: { label: 'Pending', tone: 'warning' },
   settled: { label: 'Settled', tone: 'success' },
   reversed: { label: 'Reversed', tone: 'danger' },
+  reinvest_failed: { label: 'Reinvest failed', tone: 'danger' },
+  retained_cash: { label: 'Retained as cash', tone: 'muted' },
 };
 
 /* Distribution money — what a holder is paid, and what the pool paid out — is written by

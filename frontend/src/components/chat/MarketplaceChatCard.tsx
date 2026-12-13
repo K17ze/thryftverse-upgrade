@@ -94,6 +94,15 @@ export interface MarketplaceChatCardProps {
   withdrawLabel?: string;
   /** Override for the "Offer sent · Waiting…" copy (e.g. counter sent). */
   waitingLabel?: string;
+  /**
+   * The offer's lifecycle mutation (accept/decline/cancel) hit an unknown
+   * outcome (§37.7): the request may have committed, so the card renders one
+   * quiet warning-toned checking line while the row is still pending —
+   * never a fabricated accepted state, never silence that reads as "nothing
+   * happened". Cleared when the offer converges (status sync / thread sync /
+   * replay resolution); the action buttons stay retap-safe throughout.
+   */
+  isReconciling?: boolean;
   /** The viewer authored the pending offer/counter even when the card
    *  message sender didn't flip (counter on a buyer-authored card) —
    *  renders the waiting/retract state instead of response actions. */
@@ -179,6 +188,7 @@ export function MarketplaceChatCard({
   onMakeOffer,
   onViewOrder,
   onExpire,
+  isReconciling,
 }: MarketplaceChatCardProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
@@ -315,6 +325,25 @@ export function MarketplaceChatCard({
             )}
           </View>
         </View>
+
+        {/* Unknown-outcome marker (§37.7): the lifecycle tap's response was
+            dropped while the offer is still pending — one quiet,
+            warning-toned line on the card's existing meta grammar. Not a
+            new chrome family, no motion; it clears when the row converges
+            (offer-status sync / thread sync / replay resolution) and the
+            action buttons below stay retap-safe throughout. */}
+        {isReconciling && isPending && (
+          <View style={styles.offerReconcilingRow}>
+            <AppIcon name="sync-outline" size={IconSize.micro} color={colors.warningText} accessible={false} />
+            <Text
+              style={[styles.offerReconcilingText, { color: colors.warningText }]}
+              numberOfLines={2}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            >
+              {t('offers:make.recovery.checking')}
+            </Text>
+          </View>
+        )}
 
         {/* Status Indicators */}
         {status === 'accepted' && (
@@ -795,6 +824,20 @@ const createStyles = (colors: ThemeColors) =>
       paddingTop: Space.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
+    },
+    // Unknown-outcome checking line — the waiting row's shape without the
+    // hairline divider (it annotates the offer's state, it does not frame a
+    // control row), one meta line, warning tone carried by the text's ink.
+    offerReconcilingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+    },
+    offerReconcilingText: {
+      flex: 1,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
     },
     offerWaitingText: {
       flex: 1,

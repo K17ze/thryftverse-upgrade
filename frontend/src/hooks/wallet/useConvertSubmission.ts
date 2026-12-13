@@ -123,7 +123,17 @@ export function useConvertSubmission({
   const [step, setStep] = useState<ConvertStep>('amount');
   const [isExecuting, setIsExecuting] = useState(false);
   const [result, setResult] = useState<ConversionResult | null>(null);
-  const [errorMessage, setErrorMessage] = useState('');
+  // The convert failure copy and the support correlation id of the request
+  // that produced it — paired in one state so the reference can never
+  // outlive the failure it was minted for. Null when the failure carried no
+  // request (reconciliation copy) or the backend echoed none (fail-closed:
+  // the surface hides the reference line).
+  const [errorState, setErrorState] = useState<{ message: string; correlationId: string | null }>({
+    message: '',
+    correlationId: null,
+  });
+  const errorMessage = errorState.message;
+  const errorCorrelationId = errorState.correlationId;
   // True while a submitted conversion's outcome is genuinely unknown — a
   // persisted record whose commit state the key-lookup has not yet proven.
   // Exposed so surfaces can render the unknown_outcome treatment and tests
@@ -320,8 +330,10 @@ export function useConvertSubmission({
           if (recovery === 'unknown') {
             if (isMountedRef.current) {
               haptic.error();
-              setErrorMessage(
-                'We are still confirming your previous conversion. Check your wallet history before converting a different amount.');
+              setErrorState({
+                message: 'We are still confirming your previous conversion. Check your wallet history before converting a different amount.',
+                correlationId: null,
+              });
               setStep('error');
             }
             return;
@@ -371,8 +383,10 @@ export function useConvertSubmission({
           }
         } else if (outcome === 'unknown' && isMountedRef.current) {
           haptic.error();
-          setErrorMessage(
-            'We could not confirm your conversion. Check your wallet history before trying again.');
+          setErrorState({
+            message: 'We could not confirm your conversion. Check your wallet history before trying again.',
+            correlationId: null,
+          });
           setStep('error');
         }
         // 'committed' → receipt already rendered by the lookup callback.
@@ -389,7 +403,10 @@ export function useConvertSubmission({
       if (!resumedUnresolved && idempotencyKey) {
         void markConvertSubmissionResolved(convertUserId, idempotencyKey);
       }
-      setErrorMessage(parsed.message);
+      // The failure copy travels with the request's correlation id so the
+      // error surface can quote a real support reference (null when the
+      // request carried none — fail-closed).
+      setErrorState({ message: parsed.message, correlationId: parsed.correlationId });
       haptic.error();
       setStep('error');
     } finally {
@@ -400,13 +417,13 @@ export function useConvertSubmission({
 
   const handleTryAgain = () => {
     haptic.light();
-    setErrorMessage('');
+    setErrorState({ message: '', correlationId: null });
     setStep('review');
   };
 
   const handleCancelError = () => {
     haptic.light();
-    setErrorMessage('');
+    setErrorState({ message: '', correlationId: null });
     setStep('amount');
   };
 
@@ -435,6 +452,9 @@ export function useConvertSubmission({
     step,
     result,
     errorMessage,
+    /** Support correlation id of the request that produced `errorMessage` —
+     *  null when none exists (fail-closed: the surface hides the line). */
+    errorCorrelationId,
     isExecuting,
     unknownOutcome,
     canReview,

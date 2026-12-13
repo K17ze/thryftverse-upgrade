@@ -1,10 +1,12 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useFillMomentSequence } from '../../hooks/useFillMomentSequence';
 import { useToast } from '../../context/ToastContext';
 import {
   likeLookOnApi,
@@ -58,6 +60,16 @@ export function LookSocialActions({
   const [isLikeBusy, setIsLikeBusy] = useState(false);
   const [isSaveBusy, setIsSaveBusy] = useState(false);
 
+  // Asymmetric feedback grammar (G6 — TikTok U4 add/cancel, §27.9): the
+  // affirmation earns the authored fill moment; the cancel is the quiet
+  // reversal — a light tap and a quick deflate, no pop. The fill moment is
+  // the shared hook grammar (`AnimatedHeart`, the feed like badge, the
+  // discovery tile), so a like or a save reads as one system across
+  // surfaces. Fired at the optimistic flip — feedback lands within one
+  // frame of the tap, not at the API response.
+  const { animatedStyle: likeFillStyle, playFillMoment: playLikeFillMoment } = useFillMomentSequence();
+  const { animatedStyle: saveFillStyle, playFillMoment: playSaveFillMoment } = useFillMomentSequence();
+
   const handleLike = useCallback(async () => {
     if (isLikeBusy) return;
     if (!isAuthenticated) {
@@ -65,9 +77,15 @@ export function LookSocialActions({
       onSignInRequired?.();
       return;
     }
-    haptic.medium();
     const prevLiked = liked;
     const prevCount = likeCount;
+    // §27.9: a like affirmation is S1 — the icon flip and fill moment carry
+    // the meaning, no haptic. The cancel keeps its light tap. This aligns
+    // the detail bar with the feed's look-like badge, which fires none on
+    // the affirmation either. (The former `medium` fired identically in
+    // both directions — commit-weight punctuation on an S1 action.)
+    if (prevLiked) haptic.light();
+    playLikeFillMoment(!prevLiked);
     setLiked(!prevLiked);
     setLikeCount(prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1);
     setIsLikeBusy(true);
@@ -89,7 +107,7 @@ export function LookSocialActions({
     } finally {
       setIsLikeBusy(false);
     }
-  }, [isLikeBusy, liked, likeCount, lookId, haptic, show, t, isAuthenticated, onSignInRequired, onLikeChange]);
+  }, [isLikeBusy, liked, likeCount, lookId, haptic, show, t, isAuthenticated, onSignInRequired, onLikeChange, playLikeFillMoment]);
 
   const handleSave = useCallback(async () => {
     if (isSaveBusy) return;
@@ -98,9 +116,12 @@ export function LookSocialActions({
       onSignInRequired?.();
       return;
     }
-    haptic.medium();
     const prevSaved = saved;
     const prevCount = saveCount;
+    // The affirm gets the save punctuation (press-time — the tile's save
+    // control fires the same pattern at press); the cancel a light tap.
+    if (prevSaved) haptic.light(); else haptic.patterns.save();
+    playSaveFillMoment(!prevSaved);
     setSaved(!prevSaved);
     setSaveCount(prevSaved ? Math.max(0, prevCount - 1) : prevCount + 1);
     setIsSaveBusy(true);
@@ -122,7 +143,7 @@ export function LookSocialActions({
     } finally {
       setIsSaveBusy(false);
     }
-  }, [isSaveBusy, saved, saveCount, lookId, haptic, show, t, isAuthenticated, onSignInRequired, onSaveChange]);
+  }, [isSaveBusy, saved, saveCount, lookId, haptic, show, t, isAuthenticated, onSignInRequired, onSaveChange, playSaveFillMoment]);
 
   const handleComment = useCallback(() => {
     haptic.light();
@@ -149,13 +170,15 @@ export function LookSocialActions({
           ? t(liked ? 'social.unlikeWithCount' : 'social.likeWithCount', { likes: likeCount })
           : (liked ? t('social.unlike') : t('social.like'))}
       >
-        <AppIcon
-          name="heart"
-          size={IconSize.md}
-          color={liked ? 'dangerText' : 'textPrimary'}
-          focused={liked}
-          accessible={false}
-        />
+        <Reanimated.View style={likeFillStyle}>
+          <AppIcon
+            name="heart"
+            size={IconSize.md}
+            color={liked ? 'dangerText' : 'textPrimary'}
+            focused={liked}
+            accessible={false}
+          />
+        </Reanimated.View>
         <Text style={styles.actionText}>{likeCount}</Text>
       </AnimatedPressable>
 
@@ -179,13 +202,15 @@ export function LookSocialActions({
           ? t(saved ? 'social.removeSavedWithCount' : 'social.saveWithCount', { saves: saveCount })
           : (saved ? t('social.removeSaved') : t('social.save'))}
       >
-        <AppIcon
-          name="bookmark"
-          size={IconSize.md}
-          color={saved ? 'brand' : 'textPrimary'}
-          focused={saved}
-          accessible={false}
-        />
+        <Reanimated.View style={saveFillStyle}>
+          <AppIcon
+            name="bookmark"
+            size={IconSize.md}
+            color={saved ? 'brand' : 'textPrimary'}
+            focused={saved}
+            accessible={false}
+          />
+        </Reanimated.View>
         <Text style={styles.actionText}>{saveCount}</Text>
       </AnimatedPressable>
 

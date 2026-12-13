@@ -164,6 +164,7 @@ vi.mock('react-native-reanimated', () => {
     // value shape, not reactivity.
     useDerivedValue: (fn: any) => ({ value: fn() }),
     useAnimatedStyle: () => ({}),
+    useAnimatedReaction: () => {},
     // UI-thread text readouts (Playhead scrub bubble, ClipThumb live
     // trim/slip badge) drive TextInput props through this hook.
     useAnimatedProps: () => ({}),
@@ -222,13 +223,9 @@ vi.mock('react-native-reanimated', () => {
   };
 });
 
-vi.mock('@expo/vector-icons', () => {
-  const React = require('react');
-  return {
-    Ionicons: React.forwardRef((props: any, ref: any) =>
-      React.createElement('Ionicons', { ref, ...props })
-    ),
-  };
+vi.mock('@expo/vector-icons', async () => {
+  const { Ionicons, MaterialCommunityIcons } = await import('./harness/expoVectorIcons');
+  return { Ionicons, MaterialCommunityIcons };
 });
 
 vi.mock('@expo/vector-icons/Ionicons', () => {

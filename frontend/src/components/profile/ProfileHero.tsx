@@ -144,6 +144,12 @@ export function ProfileHero({
 
   const initials = getInitials(targetProfile?.displayName || displayUsername || 'Thryft');
   const followerCount = stats?.followerCount ?? 0;
+  // Privacy gate — a private profile withholds its social counts from
+  // non-followers (the aggregate zeroes them and flags canViewSocialContent
+  // false). A withheld count is unknown, not zero: render the muted dash —
+  // the owner hero's grammar — and never a factual "0 followers". A null
+  // stats object is the same unknown.
+  const followersCountHidden = viewer?.canViewSocialContent === false || stats == null;
   // Seller rating removed from the hero on request — the trust line keeps
   // response-time and member-since segments only.
   // Verification tier — only from seller trust (authoritative backend source).
@@ -230,15 +236,30 @@ export function ProfileHero({
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(activeCount)}</Text>
                 <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statForSale')}</Text>
               </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
-                onPress={() => onOpenConnections('followers')}
-                accessibilityRole="button"
-                accessibilityLabel={t('hero.followersA11y', { count: formatFullCount(followerCount) })}
-              >
-                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followerCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
-              </Pressable>
+              {followersCountHidden ? (
+                // Withheld count — information, not a control. The roster
+                // endpoints are gated under the same rule, so opening the
+                // connections sheet could only ever show a fabricated empty
+                // list; the stat renders the dash, carries no count in its
+                // accessibility label, and stays inert.
+                <View
+                  style={styles.seamStat}
+                  accessibilityLabel={t('hero.statFollowers')}
+                >
+                  <Text style={styles.seamStatValue} numberOfLines={1}>—</Text>
+                  <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
+                </View>
+              ) : (
+                <Pressable
+                  style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
+                  onPress={() => onOpenConnections('followers')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('hero.followersA11y', { count: formatFullCount(followerCount) })}
+                >
+                  <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followerCount)}</Text>
+                  <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
+                </Pressable>
+              )}
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => onShopSegmentSelect('sold')}

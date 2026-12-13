@@ -53,7 +53,8 @@ export interface CoOwnCorporateActionRowProps {
   dateLabel: string;
   /** Effect description (e.g. "1ZE credited to holders"). */
   effectLabel: string;
-  /** Amount label (e.g. "+12.40 1ZE" or "−0.50 1ZE/unit"). */
+  /** Amount label (e.g. "+£12.40"). Built by corporateActionAmountLabel —
+   *  the per-unit value column stores GBP minor units, so the label is GBP. */
   amountLabel?: string;
   /** Record date label (e.g. "Record date: 12 Feb"). */
   recordDateLabel?: string;

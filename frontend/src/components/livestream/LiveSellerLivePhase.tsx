@@ -133,19 +133,24 @@ export function LiveSellerLivePhase({
     item: LiveStreamChatMessage,
     action: 'mute' | 'unmute' | 'kick',
   ) => {
-    const name = item.userName || item.userId;
-    void moderateLiveStreamViewer(item.streamId, action, item.userId).then((res) => {
+    // Moderation targets the author's user id — a row whose identity the
+    // server withheld (userId null) carries nothing to act on. Honest no-op;
+    // never a fabricated target.
+    if (!item.userId) return;
+    const targetUserId = item.userId;
+    const name = item.userName || targetUserId;
+    void moderateLiveStreamViewer(item.streamId, action, targetUserId).then((res) => {
       if (!res.ok) {
         show(t('moderation.failedToast'), 'error');
         return;
       }
       if (action === 'mute') {
-        setMutedViewerIds((prev) => new Set(prev).add(item.userId));
+        setMutedViewerIds((prev) => new Set(prev).add(targetUserId));
         show(t('moderation.mutedToast', { name }), 'success');
       } else if (action === 'unmute') {
         setMutedViewerIds((prev) => {
           const next = new Set(prev);
-          next.delete(item.userId);
+          next.delete(targetUserId);
           return next;
         });
         show(t('moderation.unmutedToast', { name }), 'success');
@@ -167,11 +172,14 @@ export function LiveSellerLivePhase({
   }, [pinnedMessage, show, t]);
 
   const openMessageActions = useCallback((item: LiveStreamChatMessage) => {
-    const name = item.userName || item.userId;
-    const isMuted = mutedViewerIds.has(item.userId);
+    const name = item.userName || item.userId || '';
+    // Mute state and mute/kick actions need the author's id — a row whose
+    // identity the server withheld offers the pin action only.
+    const isMuted = item.userId != null && mutedViewerIds.has(item.userId);
     // Pin applies to any visible message (the host's own included);
-    // mute/kick only apply to viewer rows.
-    const moderatable = !item.isSeller && item.userId !== hostUserId;
+    // mute/kick only apply to viewer rows with a known author.
+    const moderatable =
+      !item.isSeller && item.userId != null && item.userId !== hostUserId;
     const isPinned = pinnedMessage?.id === item.id;
     Alert.alert(
       moderatable ? t('moderation.actionsTitle') : t('moderation.messageActionsTitle'),
@@ -252,8 +260,9 @@ export function LiveSellerLivePhase({
     // Host actions: every visible message is pinnable, so long-press opens
     // the message sheet on all non-system rows; mute/kick are added inside
     // only for viewer rows.
-    const moderatable = !item.isSeller && item.userId !== hostUserId;
-    const isMuted = mutedViewerIds.has(item.userId);
+    const moderatable =
+      !item.isSeller && item.userId != null && item.userId !== hostUserId;
+    const isMuted = item.userId != null && mutedViewerIds.has(item.userId);
     const isPinned = pinnedMessage?.id === item.id;
     return (
       <Pressable

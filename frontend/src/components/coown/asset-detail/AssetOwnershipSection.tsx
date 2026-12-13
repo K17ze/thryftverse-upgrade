@@ -5,13 +5,15 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Control, Space, FontFamily, Radius, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnIze, formatRatePercent } from '../../../utils/currency';
+import { formatCoOwnGbp, formatRatePercent } from '../../../utils/currency';
+import { resolveDistributionCashEffect } from '../../../../../packages/domain/coownDistributionLedger';
 import type { CoOwnCorporateAction, CoOwnDistribution, MarketCoOwnAsset } from '../../../services/marketApi';
 import { CoOwnCorporateActionRow, type CoOwnCorporateActionStatus, type CoOwnCorporateActionType } from '../';
 import { CoOwnDripToggle } from '../CoOwnDripToggle';
 import type { CoOwnDistributionCalendarEntry } from '../CoOwnDistributionCalendar';
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
 import { formatDayMonth, corporateActionAmountLabel } from './corporateActionHelpers';
+import { distributionStatusLabelKey } from './distributionStatusDisplay';
 import { formatFullCount } from '../../../utils/numberFormat';
 import { readerLocale } from '../../../utils/readerLocale';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -108,13 +110,6 @@ const ACTION_STATUS_MAP: Record<string, CoOwnCorporateActionStatus> = {
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
-const DIST_STATUS_KEYS: Record<string, string> = {
-  settled: 'ownership.distStatus.settled',
-  paid: 'ownership.distStatus.paid',
-  scheduled: 'ownership.distStatus.scheduled',
-  pending: 'ownership.distStatus.pending',
-};
-
 const BASIS_KEYS: Record<string, string> = {
   'last trade': 'ownership.basis.lastTrade',
   'reference price': 'ownership.basis.referencePrice',
@@ -123,11 +118,6 @@ const BASIS_KEYS: Record<string, string> = {
 function keyedLabel(map: Record<string, string>, value: string, t: AppTFunction): string {
   const key = map[value];
   return key ? t(key) : value;
-}
-
-function distStatusLabel(status: string, t: AppTFunction): string {
-  const key = DIST_STATUS_KEYS[status];
-  return key ? t(key) : status.replace(/_/g, ' ');
 }
 
 export function AssetOwnershipSection({
@@ -187,12 +177,18 @@ export function AssetOwnershipSection({
   const hasOwnershipSegments = yourSegmentPct > 0
     || otherHoldersSegmentPct > 0 || availableSegmentPct > 0;
   // ── Distribution hero status chip ──
-  const distStatus = lastDistribution?.status ?? '';
-  const distSettled = distStatus === 'settled' || distStatus === 'paid';
+  // The status vocabulary is the database's (coown_distributions_status_check,
+  // migration 279), normalised through packages/domain/coownDistributionLedger
+  // — the same module the distribution history ledger uses. The old raw test
+  // read a phantom 'paid' synonym as settled and fell every unknown status
+  // through to "Pending". Now: the word comes from the canonical set, only a
+  // credited (settled) distribution earns the success tone, and a status the
+  // product cannot name renders Unavailable — never a guessed state.
+  const distStatusLabelKey = distributionStatusLabelKey(lastDistribution?.status);
+  const distSettled = resolveDistributionCashEffect(lastDistribution?.status) === 'credited';
   const distChipBg = distSettled ? colors.successSubtle : colors.warningSubtle;
   const distChipColor = distSettled ? colors.successText : colors.warningText;
-  const distChipLabel = distSettled ? t('ownership.distStatus.settled')
-    : distStatus === 'scheduled' ? t('ownership.distStatus.scheduled') : t('ownership.distStatus.pending');
+  const distChipLabel = distStatusLabelKey ? t(distStatusLabelKey) : t('ownership.unavailable');
   // ── Per-unit yield on reference price ──
   // Derived from the position mark (market value / units) so the yield
   // is always truthful and requires no extra prop wiring.
@@ -235,12 +231,12 @@ export function AssetOwnershipSection({
           <>
             <View style={styles.positionRow}>
               <Text style={[styles.positionValue, { color: colors.textPrimary }]}>
-                {positionValueGbp != null ? formatCoOwnIze(positionValueGbp) : t('ownership.valueUnavailable')}
+                {positionValueGbp != null ? formatCoOwnGbp(positionValueGbp) : t('ownership.valueUnavailable')}
               </Text>
               {unrealizedPnlGbp != null ? (
                 <View style={[styles.pnlBadge, { backgroundColor: pnlBg }]}>
                   <Text style={[styles.pnlBadgeText, { color: pnlColor }]}>
-                    {pnlPositive ? '+' : pnlNegative ? '−' : ''}{formatCoOwnIze(Math.abs(unrealizedPnlGbp))}
+                    {pnlPositive ? '+' : pnlNegative ? '−' : ''}{formatCoOwnGbp(Math.abs(unrealizedPnlGbp))}
                     {unrealizedPnlPct != null
                       ? ` · ${formatRatePercent(unrealizedPnlPct / 100, 1, { signed: true })}`
                       : ''}
@@ -268,7 +264,7 @@ export function AssetOwnershipSection({
                   Cost basis
                 </Text>
                 <Text style={[styles.costMarketValue, { color: colors.textPrimary }]}>
-                  {avgEntryPriceGbp != null ? formatCoOwnIze(avgEntryPriceGbp * yourUnits) : t('ownership.unavailable')}
+                  {avgEntryPriceGbp != null ? formatCoOwnGbp(avgEntryPriceGbp * yourUnits) : t('ownership.unavailable')}
                 </Text>
               </View>
               <View style={[styles.costMarketDivider, { backgroundColor: colors.borderSubtle }]} />
@@ -277,7 +273,7 @@ export function AssetOwnershipSection({
                   Market value
                 </Text>
                 <Text style={[styles.costMarketValue, { color: colors.textPrimary }]}>
-                  {positionValueGbp != null ? formatCoOwnIze(positionValueGbp) : t('ownership.unavailable')}
+                  {positionValueGbp != null ? formatCoOwnGbp(positionValueGbp) : t('ownership.unavailable')}
                 </Text>
               </View>
             </View>
@@ -289,7 +285,7 @@ export function AssetOwnershipSection({
             {realizedPnlGbp != null && realizedPnlGbp !== 0 ? (
               <CommerceDetailMetricRow
                 label={t('ownership.realisedFromSales')}
-                value={`${realizedPnlGbp > 0 ? '+' : '−'}${formatCoOwnIze(Math.abs(realizedPnlGbp))}`}
+                value={`${realizedPnlGbp > 0 ? '+' : '−'}${formatCoOwnGbp(Math.abs(realizedPnlGbp))}`}
               />
             ) : null}
             {sellableUnits != null ? (
@@ -374,7 +370,7 @@ export function AssetOwnershipSection({
             <CommerceDetailMetricRow label={t('ownership.allocatedUnits')}
               value={formatFullCount(Math.max(0, totalUnits - availableUnits))} />
             {avgEntryPriceGbp != null && owned ? (
-              <CommerceDetailMetricRow label={t('ownership.avgEntryPerUnit')} value={formatCoOwnIze(avgEntryPriceGbp)} />
+              <CommerceDetailMetricRow label={t('ownership.avgEntryPerUnit')} value={formatCoOwnGbp(avgEntryPriceGbp)} />
             ) : null}
           </View>
         ) : null}
@@ -396,7 +392,7 @@ export function AssetOwnershipSection({
             ]}>
             <View style={styles.offerBody}>
               <Text style={[styles.offerValue, { color: colors.textPrimary }]}>
-                {formatCoOwnIze(activeBuyoutOfferPriceGbp!)}
+                {formatCoOwnGbp(activeBuyoutOfferPriceGbp!)}
               </Text>
               {activeBuyoutOfferPremiumPct != null && Number.isFinite(activeBuyoutOfferPremiumPct) ? (
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
@@ -570,7 +566,7 @@ export function AssetOwnershipSection({
           <>
             <View style={styles.distributionHeroRow}>
               <Text style={[styles.distributionValue, { color: colors.textPrimary }]}>
-                {lastDistributionPerUnit != null ? t('ownership.distributions.perUnit', { amount: formatCoOwnIze(lastDistributionPerUnit) }) : t('ownership.distributions.amountUnavailable')}
+                {lastDistributionPerUnit != null ? t('ownership.distributions.perUnit', { amount: formatCoOwnGbp(lastDistributionPerUnit) }) : t('ownership.distributions.amountUnavailable')}
               </Text>
               <View style={[styles.distChip, { backgroundColor: distChipBg }]}>
                 <Text style={[styles.distChipText, { color: distChipColor }]}>
@@ -579,7 +575,7 @@ export function AssetOwnershipSection({
               </View>
             </View>
             <Text style={[styles.caption, { color: colors.textSecondary }]}>
-              {[distStatusLabel(lastDistribution.status, t), lastDistributionDate].filter(Boolean).join(' · ')}
+              {[distStatusLabelKey ? t(distStatusLabelKey) : null, lastDistributionDate].filter(Boolean).join(' · ')}
             </Text>
             {distributionYieldPct != null ? (
               <Text style={[styles.caption, { color: colors.textSecondary }]}>
@@ -588,7 +584,7 @@ export function AssetOwnershipSection({
             ) : null}
             {lastDistributionAmount != null ? (
               <Text style={[styles.caption, { color: colors.textMuted }]}>
-                {t('ownership.distributions.totalAmount', { amount: formatCoOwnIze(lastDistributionAmount) })}
+                {t('ownership.distributions.totalAmount', { amount: formatCoOwnGbp(lastDistributionAmount) })}
               </Text>
             ) : null}
           </>
@@ -602,7 +598,7 @@ export function AssetOwnershipSection({
         )}
         {nextScheduled ? (
           <Text style={[styles.caption, { color: colors.textSecondary }]}>
-            {t('ownership.distributions.next', { amount: formatCoOwnIze(nextScheduled.perUnitGbp), date: formatDayMonth(nextScheduled.payableDate ?? nextScheduled.date) })}
+            {t('ownership.distributions.next', { amount: formatCoOwnGbp(nextScheduled.perUnitGbp), date: formatDayMonth(nextScheduled.payableDate ?? nextScheduled.date) })}
           </Text>
         ) : null}
         {lastDistribution && distributionsFailed ? (

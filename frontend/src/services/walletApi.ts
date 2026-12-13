@@ -961,6 +961,13 @@ export interface WalletLedgerItem {
   kind: string;
   refType: string | null;
   refId: string | null;
+  /**
+   * Settlement state of the withdrawal this row belongs to — stated by the
+   * backend from the live withdrawals row it joins (G1). Present only on the
+   * withdrawal-reservation row; null/absent for every other kind and for
+   * older backends. Fail-closed: no value, no status chip.
+   */
+  settlementStatus?: 'pending' | 'complete' | 'failed' | 'canceled' | null;
   anchorValueInInr: number | null;
   goldRateInrPerG: number | null;
   metadata: Record<string, unknown> | null;

@@ -59,7 +59,7 @@ import { resumeCreatorUploads } from './src/creator/core/upload';
 import { reconcilePublicationAttempts } from './src/creator/publish/publicationAttemptStore';
 import { getAuthStoreGeneration, useStore } from './src/store/useStore';
 import { joinGroupByInviteOnApi } from './src/services/chatApi';
-import { initChatOutboxDrain, drainChatOutbox } from './src/services/chatOutbox';
+import { initChatOutboxDrain, drainChatOutbox, settleDrainedChatMessage } from './src/services/chatOutbox';
 import { initOutboxDrain } from './src/storage/outboxClient';
 import { runSync, type SyncDomain } from './src/storage/syncEngine';
 import { parseApiError, replayOfflineRequest } from './src/lib/apiClient';
@@ -484,19 +484,27 @@ export default function App() {
 
   // P0.14: Mount the application-owned chat outbox drain. NetInfo reconnects
   // flush pending messages; an AppState listener re-drains on foreground.
+  // The drain's settlement lands on the conversation store immediately
+  // (wave 9 R2): a reconciled send reaches 'sent' and a terminal refusal
+  // (400 scam block / 403 block-or-membership-loss) reaches 'failed' on the
+  // local bubble — without waiting for the next thread sync.
   React.useEffect(() => {
+    const onReconciled = (conversationId: string, clientMessageId: string) =>
+      settleDrainedChatMessage(conversationId, clientMessageId, 'sent');
+    const onRejected = (conversationId: string, clientMessageId: string) =>
+      settleDrainedChatMessage(conversationId, clientMessageId, 'failed');
     resumeCreatorUploads().catch(() => undefined);
     // Publication attempts are durable and ambiguous by design: reconcile at
     // startup too, not only when the publish sheet happens to mount again.
     reconcilePublicationAttempts().catch(() => undefined);
-    initChatOutboxDrain();
-    drainChatOutbox().catch(() => undefined);
+    initChatOutboxDrain(onReconciled, onRejected);
+    drainChatOutbox(onReconciled, onRejected).catch(() => undefined);
     initOutboxDrain();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         resumeCreatorUploads().catch(() => undefined);
         reconcilePublicationAttempts().catch(() => undefined);
-        drainChatOutbox().catch(() => undefined);
+        drainChatOutbox(onReconciled, onRejected).catch(() => undefined);
         runSyncListingDraft();
         void useStore.getState().syncWishlistChanges().catch(() => undefined);
         // Surface notifications that were persisted while the app was

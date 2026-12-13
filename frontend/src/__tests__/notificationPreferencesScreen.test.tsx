@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import enJson from '../i18n/locales/en.json';
+import { AppGlyph } from '../components/common/AppGlyph';
 import { PUSH_NOTIFICATION_GROUPS } from '../preferences/settingsPreferences';
 
 // ── Translation resolution against the shipped English locale ────────────
@@ -439,7 +440,10 @@ describe('NotificationPreferencesScreen — master pause gate', () => {
     const renderer = await renderScreen();
     const before = { ...state.toggles };
 
+    const bell = () => rowsIn(sectionByTitle(renderer, 'Delivery'))[0].findByType(AppGlyph);
+    expect(bell().props.name).toBe('notification-bell');
     await press(switchByLabel(renderer, 'Push notifications'));
+    expect(bell().props.name).toBe('notification-muted');
 
     // The master persists as a server-side pause flag: exactly one write,
     // carrying masterEnabled:false and an echo of the untouched per-channel

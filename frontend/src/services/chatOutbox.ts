@@ -16,7 +16,11 @@
  *   5. Each pending message is sent via the canonical API with its original
  *      `clientMessageId` → server replays or creates, returns server ID
  *   6. On success → outbox row deleted, local message reconciled to `sent`
- *   7. On failure → exponential backoff, `attempt_count` incremented
+ *   7. On terminal refusal (400 scam block / invalid payload, 403 block or
+ *      membership loss) → row deleted, settlement reported through
+ *      `onRejected` so the local bubble fails visibly — retrying can never
+ *      succeed, so backoff would promise an impossible delivery
+ *   8. On transient failure → exponential backoff, `attempt_count` incremented
  */
 import NetInfo from '@react-native-community/netinfo';
 import { getDb, isDbAvailable } from '../storage/db';
@@ -24,6 +28,7 @@ import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 type AccountScope = ReturnType<typeof getAccountScope>;
 import { sendConversationMessageOnApi } from './chatApi';
 import { ApiRequestError } from '../lib/apiClient';
+import { useStore } from '../store/useStore';
 
 export interface ChatOutboxEntry {
   seq: number;
@@ -148,15 +153,45 @@ export async function markChatOutboxEntryFailed(
 }
 
 /**
+ * Apply a drained send's outcome to the conversation store so the local
+ * bubble reaches its honest state without waiting for the next thread
+ * sync: 'sent' when the server confirmed (or replayed) the message,
+ * 'failed' when the drain met a terminal refusal (400 scam block / invalid
+ * payload, 403 recipient block / membership loss). Matched by
+ * `clientMessageId`; a no-op when the row is not in the store — the
+ * settlement never fabricates one.
+ */
+export function settleDrainedChatMessage(
+  conversationId: string,
+  clientMessageId: string,
+  outcome: 'sent' | 'failed',
+): void {
+  useStore.getState().patchConversationMessage(
+    conversationId,
+    { clientMessageId },
+    { status: outcome },
+  );
+}
+
+/**
  * Drain the chat outbox — attempt to send all pending messages.
  * Called on NetInfo reconnect and on app foreground.
  *
  * Uses the original `clientMessageId` for idempotent replay: the server
  * will either return the already-created message (if the original send
  * actually succeeded) or create it now.
+ *
+ * Outcome honesty (wave 9 R2): a 400 (scam-blocked / invalid payload) and
+ * a 403 (recipient block / membership loss) are terminal refusals — the
+ * send paths' own assertions say retrying can never succeed. Silently
+ * deleting the row would leave the local bubble 'reconciling' forever
+ * (400), and five backoff retries on an impossible delivery are a promise
+ * the server already broke (403). Both stop here and report the settlement
+ * through `onRejected` so the caller can fail the bubble visibly.
  */
 export async function drainChatOutbox(
   onReconciled?: (conversationId: string, clientMessageId: string) => void,
+  onRejected?: (conversationId: string, clientMessageId: string, reason: 'invalid' | 'forbidden') => void,
 ): Promise<void> {
   const scope = getAccountScope();
   if (!scope.ownerId) return;
@@ -201,8 +236,17 @@ export async function drainChatOutbox(
       onReconciled?.(entry.conversationId, entry.clientMessageId);
     } catch (error) {
       if (!isAccountScopeCurrent(scope)) return;
-      if (error instanceof ApiRequestError && error.status === 400) {
+      // Terminal refusals — never backoff-retried, never silently dropped.
+      // The row stops here and the settlement is reported so the local
+      // bubble fails visibly instead of promising an impossible delivery.
+      if (error instanceof ApiRequestError && (error.status === 400 || error.status === 403)) {
         await removeChatOutboxEntry(entry.operationId, scope);
+        if (!isAccountScopeCurrent(scope)) return;
+        onRejected?.(
+          entry.conversationId,
+          entry.clientMessageId,
+          error.status === 400 ? 'invalid' : 'forbidden',
+        );
         continue;
       }
       const errorMsg = error instanceof Error ? error.message : String(error);
@@ -220,13 +264,14 @@ let isDraining = false;
  */
 export function initChatOutboxDrain(
   onReconciled?: (conversationId: string, clientMessageId: string) => void,
+  onRejected?: (conversationId: string, clientMessageId: string, reason: 'invalid' | 'forbidden') => void,
 ): void {
   if (unsubscribeNetInfo) return;
 
   unsubscribeNetInfo = NetInfo.addEventListener((state) => {
     if (state.isConnected && !isDraining) {
       isDraining = true;
-      drainChatOutbox(onReconciled)
+      drainChatOutbox(onReconciled, onRejected)
         .catch(() => undefined)
         .finally(() => {
           isDraining = false;

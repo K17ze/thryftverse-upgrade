@@ -69,7 +69,7 @@ export function SyndicateRow({
           <PoolMeter pct={pct} />
         </View>
         <Text style={[styles.facts, { color: colors.textMuted }]} numberOfLines={1}>
-          {t('pools.row.facts', { pooled: formatGbp(pooledGbp(syndicate)), target: formatGbp(target), count: syndicate.members.length, cap: syndicate.memberCap })}
+          {t('pools.row.facts', { pooled: formatGbp(pooledGbp(syndicate)), target: formatGbp(target), count: syndicate.memberCount, cap: syndicate.memberCap })}
           {sharePct != null ? t('pools.row.yourShare', { pct: formatRatePercent(sharePct / 100, 1) }) : ''}
         </Text>
       </View>

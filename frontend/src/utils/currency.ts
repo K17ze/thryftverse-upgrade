@@ -124,10 +124,11 @@ function grouped(value: number, fractionDigits: number, locale: string): string 
  *
  * formatCoOwnIze and formatAuctionIze put the unit in the string because the surface has nowhere else
  * to put it. A trading ladder is the opposite case: the order book's column header already reads
- * "Price · 1ZE", a depth chart's price labels sit under a chart whose axis says what the numbers are,
- * and an accessibility sentence names the unit itself. Those surfaces need the digits only - grouped,
- * with the reader's own decimal separator, at the precision the surface quotes to - and adding a second
- * unit into the text would put "1ZE" on every row of a ladder that already says what its rows are.
+ * "Price · GBP" (market.columnPrice), a depth chart's price labels sit under a chart whose axis says
+ * what the numbers are, and an accessibility sentence names the unit itself. Those surfaces need the
+ * digits only - grouped, with the reader's own decimal separator, at the precision the surface quotes
+ * to - and adding a second unit into the text would put "GBP" on every row of a ladder that already
+ * says what its rows are.
  *
  * eBay's shipped money API is shaped the same way: every method on `com.ebay.mobile.currency.CurrencyFormatter`
  * (7 methods, verified against com.ebay.mobile/base.apk through REA) takes `java.util.Locale` as a required

@@ -36,7 +36,7 @@ import {
   markConversationReadBatchOnApi,
 } from "../../services/chatApi";
 import { uploadMedia } from "../../services/mediaUpload";
-import { enqueueChatMessage, drainChatOutbox } from "../../services/chatOutbox";
+import { enqueueChatMessage, drainChatOutbox, settleDrainedChatMessage } from "../../services/chatOutbox";
 import {
   useChatMessageEvent,
   useChatMessageDeletedEvent,
@@ -1059,9 +1059,37 @@ export function useConversationMessages({
   }, [needsResnapshot, syncMessagesFromApi]);
 
   // P0.14: Drain the chat outbox on mount — in case messages were queued
-  // while offline and the user is now opening the conversation.
+  // while offline and the user is now opening the conversation. The drain's
+  // settlement lands immediately (wave 9 R2): a reconciled send flips the
+  // open thread's bubble to 'sent', a terminal refusal (400 scam block /
+  // 403 block-or-membership-loss) to 'failed' — no waiting for the next
+  // sync. Other conversations' rows settle in the store only.
   useEffect(() => {
-    void drainChatOutbox();
+    void drainChatOutbox(
+      (settledConversationId, clientMessageId) => {
+        settleDrainedChatMessage(settledConversationId, clientMessageId, 'sent');
+        if (settledConversationId !== conversationId) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.clientMessageId === clientMessageId
+              ? { ...m, status: "sent" as const }
+              : m,
+          ),
+        );
+      },
+      (rejectedConversationId, clientMessageId) => {
+        settleDrainedChatMessage(rejectedConversationId, clientMessageId, 'failed');
+        if (rejectedConversationId !== conversationId) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.clientMessageId === clientMessageId
+              ? { ...m, status: "failed" as const }
+              : m,
+          ),
+        );
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // NOTE: confirmAgentDraft is defined after `appendToConversationStore`

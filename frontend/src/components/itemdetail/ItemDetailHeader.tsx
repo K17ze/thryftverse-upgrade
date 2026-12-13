@@ -5,27 +5,23 @@ import { CommerceDetailHeader } from '../commerce/detail';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ItemDetailHeaderProps {
-  /** Chrome-fade animated style — recedes as the dismiss drag progresses. */
   chromeStyle: ComponentProps<typeof Reanimated.View>['style'];
-  /** Scroll offset SharedValue driving the collapse. */
   scrollY: SharedValue<number>;
   title: string;
+  titleAfter: number | null;
   onBack: () => void;
   onShare: () => void;
+  onSave: () => void;
+  onSaveLongPress: () => void;
+  onOverflow?: () => void;
+  isSaved: boolean;
+  savePending: boolean;
+  isCurrent: boolean;
 }
 
-/**
- * Collapsed scrolling header — quiet glyph hit targets, no large
- * rounded-square containers. Separate hit area from visible shape.
- * Wrapped in a chrome-fade layer so the header recedes as the
- * swipe-to-dismiss drag progresses.
- */
 export function ItemDetailHeader({
-  chromeStyle,
-  scrollY,
-  title,
-  onBack,
-  onShare,
+  chromeStyle, scrollY, title, titleAfter, onBack, onShare, onSave, onSaveLongPress,
+  onOverflow, isSaved, savePending, isCurrent,
 }: ItemDetailHeaderProps) {
   const { t } = useAppTranslation('listing');
   return (
@@ -34,10 +30,27 @@ export function ItemDetailHeader({
         scrollY={scrollY}
         title={title}
         onBack={onBack}
-        rightAction={{
-          icon: 'share-outline',
-          label: t('detail.shareListing'),
-          onPress: onShare,
+        pinned={{
+          titleAfter,
+          onOverflow: isCurrent ? onOverflow : undefined,
+          actions: [
+            {
+              icon: 'share',
+              label: t('detail.shareListing'),
+              onPress: onShare,
+              disabled: !isCurrent,
+            },
+            {
+              icon: 'bookmark',
+              label: savePending ? t('detail.media.savePending') : isSaved ? t('detail.media.saved') : t('detail.media.save'),
+              onPress: onSave,
+              onLongPress: onSaveLongPress,
+              accessibilityHint: t('detail.media.saveHint'),
+              isActive: isSaved,
+              busy: savePending,
+              disabled: !isCurrent,
+            },
+          ],
         }}
       />
     </Reanimated.View>

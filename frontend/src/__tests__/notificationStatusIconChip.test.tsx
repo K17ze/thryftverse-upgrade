@@ -4,6 +4,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { IconSize } from '../theme/iconTokens';
+import { AppGlyph } from '../components/common/AppGlyph';
+import { NotificationHeaderActions } from '../components/notifications/NotificationHeaderActions';
 import { Radius, Space } from '../theme/designTokens';
 import { withAlpha } from '../utils/color';
 import { STATUS_ICON_CHIP_ALPHA } from '../components/common/StatusIconChip';
@@ -66,10 +68,8 @@ describe('NotificationStatusIcon row mark', () => {
     const accent = LIGHT_COLORS.successText;
     const tree = render(<NotificationStatusIcon icon="cash-outline" accentColor={accent} />);
 
-    const glyph = rootOf(tree).findByType('Ionicons');
-    expect(glyph.props.name).toBe('cash-outline');
-    expect(glyph.props.color).toBe(accent);
-    expect(glyph.props.size).toBe(IconSize.lg);
+    expect(tree.root.findByType(AppGlyph).props.name).toBe('cash-notes');
+    expect(rootOf(tree).findByType('MaterialCommunityIcons').props).toMatchObject({ name: 'cash', color: accent, size: IconSize.lg });
 
     const chips = chipViews(tree);
     expect(chips).toHaveLength(1);
@@ -91,9 +91,8 @@ describe('NotificationStatusIcon row mark', () => {
       <NotificationStatusIcon icon="alert-circle-outline" accentColor={accent} chip={false} />,
     );
     expect(chipViews(tree)).toHaveLength(0);
-    const glyph = rootOf(tree).findByType('Ionicons');
-    expect(glyph.props.color).toBe(accent);
-    expect(glyph.props.accessibilityElementsHidden).toBe(true);
+    expect(tree.root.findByType(AppGlyph).props.name).toBe('warning-circle');
+    expect(rootOf(tree).findByType('MaterialCommunityIcons').props).toMatchObject({ name: 'alert-circle-outline', color: accent, accessibilityElementsHidden: true });
   });
 
   it('falls back to a neutral disc when the accent is not #rrggbb', () => {
@@ -103,11 +102,27 @@ describe('NotificationStatusIcon row mark', () => {
     const chips = chipViews(tree);
     expect(chips).toHaveLength(1);
     expect(chips[0].backgroundColor).toBe(LIGHT_COLORS.surfaceAlt);
-    expect(rootOf(tree).findByType('Ionicons').props.color).toBe('tomato');
+    expect(tree.root.findByType(AppGlyph).props.name).toBe('plain-wallet');
+    expect(rootOf(tree).findByType('MaterialCommunityIcons').props).toMatchObject({ name: 'wallet-outline', color: 'tomato' });
   });
 });
 
 describe('notification row interaction ownership', () => {
+  it('uses the new header glyphs while keeping the preference route and read action separate', () => {
+    const openPreferences = vi.fn();
+    const markAllRead = vi.fn();
+    const header = (busy: boolean) => <NotificationHeaderActions unreadCount={3} isMarkingAllRead={busy}
+      onOpenPreferences={openPreferences} onMarkAllRead={markAllRead} />;
+    const tree = render(header(false));
+    expect(tree.root.findAllByType(AppGlyph).map((icon) => icon.props.name)).toEqual(['read-all', 'preferences-gear']);
+    const controls = () => rootOf(tree).findAllByType('test-control');
+    act(() => controls()[1].props.onPress());
+    expect(openPreferences).toHaveBeenCalledOnce();
+    expect(markAllRead).not.toHaveBeenCalled();
+    act(() => tree.update(header(true)));
+    expect(controls()[0].props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    act(() => tree.unmount());
+  });
   it('updates the visual and spoken unread state from the feed and exposes separate actions', () => {
     const event = {
       eventType: 'new_follower',
@@ -209,6 +224,7 @@ describe('media-first row anatomy (2026-12-07 pass)', () => {
     // The glyph is the fallback only — with media leading, no glyph may
     // repeat down the list beside the photo (the "bot feed" defect).
     expect(tree.root.findAllByType('Ionicons' as never)).toHaveLength(0);
+    expect(tree.root.findAllByType(AppGlyph)).toHaveLength(0);
   });
 
   it('falls back to the status glyph when the event carries no media', () => {
@@ -216,7 +232,7 @@ describe('media-first row anatomy (2026-12-07 pass)', () => {
       <AuctionNotificationRow event={auctionEvent()} time="5m" onPress={vi.fn()} onAction={vi.fn()} />,
     );
     expect(tree.root.findAllByType('cached-image' as never)).toHaveLength(0);
-    expect(tree.root.findAllByType('Ionicons' as never)).toHaveLength(1);
+    expect(tree.root.findByType(AppGlyph).props.name).toBe('history-clock');
   });
 
   it('renders the single verb as a row sibling, never nested in the open target', () => {

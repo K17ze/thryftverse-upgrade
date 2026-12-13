@@ -7,6 +7,7 @@ import {
   StyleProp,
   AccessibilityActionEvent,
   AccessibilityActionInfo } from 'react-native';
+import { resolveUtilityGlyph } from '../common/AppGlyph';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -267,6 +268,7 @@ export function NotificationStatusIcon({
   return (
     <StatusIconChip
       icon={icon}
+      glyph={resolveUtilityGlyph(icon)}
       accentColor={accentColor}
       size={size}
       chip={chip}

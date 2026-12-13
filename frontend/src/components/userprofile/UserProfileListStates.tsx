@@ -30,6 +30,14 @@ interface UserProfileListStatesProps {
   /** Boards-tab content — the member's public moodboards. */
   boards?: BoardItem[];
   onPressBoard?: (id: string) => void;
+  /**
+   * The aggregate flagged canViewSocialContent false — a private profile the
+   * viewer does not follow. Social tabs then withhold content that cannot
+   * exist for this viewer, and their empty states must say so honestly
+   * instead of promising items ("hasn't published any… yet") that the
+   * viewer is simply not allowed to see.
+   */
+  socialContentGated?: boolean;
 }
 
 /**
@@ -52,6 +60,7 @@ export function UserProfileListStates({
   sellerTrust,
   boards,
   onPressBoard,
+  socialContentGated = false,
 }: UserProfileListStatesProps) {
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
@@ -146,11 +155,18 @@ export function UserProfileListStates({
       );
     }
     if (activeTab === 'Looks') {
+      // Gated viewer: the looks may well exist — they are just not this
+      // viewer's to see. Honest copy names the boundary instead of
+      // promising an empty tab that will never fill.
       return (
         <View style={styles.listState}>
           <AppIcon concept="gallery" size="hero" color="textMuted" decorative />
-          <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('states.emptyLooksTitle', emptyParams)}</Text>
-          {emptyBody('states.emptyLooksBody')}
+          <Text style={[styles.listStateTitle, { color: TEXT }]}>
+            {socialContentGated
+              ? t('states.gatedLooksTitle', emptyParams)
+              : t('states.emptyLooksTitle', emptyParams)}
+          </Text>
+          {socialContentGated ? null : emptyBody('states.emptyLooksBody')}
         </View>
       );
     }

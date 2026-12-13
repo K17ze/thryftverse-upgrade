@@ -17,7 +17,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
 import { CachedImage } from '../../CachedImage';
 import { CoOwnRelatedAssetsRailSkeleton } from '../CoOwnSkeletons';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
@@ -55,8 +55,8 @@ export function RelatedAssetsRail({
           {assets.map((relAsset) => {
             const relAvailable = relAsset.availableUnits > 0;
             const relPriceLabel = relAsset.marketSnapshot?.lastExecutionPriceGbp != null
-              ? formatCoOwnIze(relAsset.marketSnapshot.lastExecutionPriceGbp)
-              : formatCoOwnIze(relAsset.unitPriceGbp);
+              ? formatCoOwnGbp(relAsset.marketSnapshot.lastExecutionPriceGbp)
+              : formatCoOwnGbp(relAsset.unitPriceGbp);
             return (
               <Pressable
                 key={relAsset.id}

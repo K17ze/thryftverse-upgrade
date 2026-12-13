@@ -13,9 +13,7 @@
  *     borrowed marks. Naming them here is the point of the assertion: an added
  *     noun is a deliberate act, and it then has to pass every grammar rule below
  *     like the rest of the layer.
- *   - The geometry is compared against `AppGlyph`'s licensed coolicons set. The
- *     failure this layer exists to fix is a noun drawn from somebody else's
- *     library, so "not copied from the library" is the load-bearing assertion.
+ *   - Each house noun defines a distinct SVG outline.
  *   - One drawing grammar for the whole layer: grid, stroke, butt caps, miter
  *     joins. A system reads as designed when its line rules are identical
  *     everywhere, and as generated when they drift glyph by glyph.
@@ -65,7 +63,6 @@ import {
   HOUSE_GLYPH_GRAMMAR,
   isHouseGlyphName,
 } from '../components/common/HouseGlyphs';
-import { APP_GLYPH_REGISTRY } from '../components/common/AppGlyph';
 import { AppIcon } from '../components/common/AppIcon';
 
 const NOUNS = [
@@ -151,24 +148,18 @@ describe('the house layer: nouns this product owns, drawn here', () => {
     }
   });
 
-  it('draws each noun as its own geometry, not as a copy from the licensed library', () => {
-    const libraryPaths = new Set<string>();
-    for (const paths of Object.values(APP_GLYPH_REGISTRY as unknown as Record<string, readonly string[]>)) {
-      for (const d of paths) libraryPaths.add(d.trim());
-    }
-    expect(libraryPaths.size).toBeGreaterThan(0);
-
+  it('draws a distinct outline for every house noun', () => {
+    const signatures = new Set<string>();
     for (const name of NOUNS) {
       const { shapes } = renderPair(name, 'outline');
-      const drawn = shapes
-        .map((shape: any) => (shape.props as Record<string, unknown>).d)
-        .filter((d: unknown): d is string => typeof d === 'string')
-        .map((d: string) => d.trim());
-      expect(drawn.length).toBeGreaterThan(0);
-      for (const d of drawn) {
-        expect(libraryPaths.has(d)).toBe(false);
-      }
+      expect(shapes.length).toBeGreaterThan(0);
+      const geometry = shapes.map(({ props }: { props: Record<string, unknown> }) => {
+        const { d, x, y, width, height, rx, cx, cy, r } = props;
+        return [d, x, y, width, height, rx, cx, cy, r];
+      });
+      signatures.add(JSON.stringify(geometry));
     }
+    expect(signatures.size).toBe(NOUNS.length);
   });
 
   it('carries the published weight rule across the size bands the app asks for', () => {

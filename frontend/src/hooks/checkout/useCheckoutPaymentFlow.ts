@@ -228,7 +228,23 @@ export function useCheckoutPaymentFlow({
   const [stage, setStage] = useState<CheckoutStage>('idle');
   const [isCancellingOrder, setIsCancellingOrder] = useState(false);
   const [isCheckingPaymentStatus, setIsCheckingPaymentStatus] = useState(false);
-  const [orderError, setOrderError] = useState<string | null>(null);
+  // The order-failure copy and the support correlation id of the request
+  // that produced it — paired in one state so the reference can never
+  // outlive the failure it was minted for. Null when the failure came from
+  // no request or the backend echoed none (fail-closed: the failure surface
+  // hides the reference line).
+  const [orderErrorState, setOrderErrorState] = useState<{ message: string | null; correlationId: string | null }>({
+    message: null,
+    correlationId: null,
+  });
+  const orderError = orderErrorState.message;
+  const orderErrorCorrelationId = orderErrorState.correlationId;
+  /** Every plain order-error write keeps its existing semantics — a fresh
+   *  copy from any source drops the previous reference. Only the pay-path
+   *  catch pairs a copy with the failed request's id (below). */
+  const setOrderError = useCallback((message: string | null) => {
+    setOrderErrorState({ message, correlationId: null });
+  }, []);
   // Order-bound dead end: set when the server reports the bound order's
   // reservation expired or the order left a payable state mid-attempt.
   const [boundOrderIssue, setBoundOrderIssue] = useState<'expired' | 'unavailable' | null>(null);
@@ -1228,6 +1244,12 @@ export function useCheckoutPaymentFlow({
       // alone means "the server answered", which is the false reassurance that skips the settlement
       // poll below and invites a second charge for a payment that already went through.
       const outcomeUnknown = isMutationOutcomeUnknown(parsed, isOffline);
+      // Every failure copy below describes a request that carried this
+      // correlation id — pairing them lets the failure surface quote a real
+      // support reference (null when the request carried none — fail-closed).
+      const failWith = (message: string) => {
+        setOrderErrorState({ message, correlationId: parsed.correlationId });
+      };
 
       // Shipping quotes are short lived. If one expires between selection
       // and the order/bind request, repeating Pay with the same quote only
@@ -1251,7 +1273,7 @@ export function useCheckoutPaymentFlow({
         }
         setStage('payment_failed');
         stageRef.current = 'payment_failed';
-        setOrderError(namespaceT('commerce')('checkout.shippingQuoteStale'));
+        failWith(namespaceT('commerce')('checkout.shippingQuoteStale'));
         try {
           await refreshShippingQuotes?.();
         } catch {
@@ -1271,10 +1293,12 @@ export function useCheckoutPaymentFlow({
         case 'SELLER_AWAY': {
           setStage('idle');
           pendingIntentIdRef.current = null;
-          const message = error instanceof Error && error.message
-            ? error.message
-            : namespaceT('commerce')('checkout.error.sellerAwayPause');
-          setOrderError(message);
+          // The server's verbatim pause copy lives on the parsed payload
+          // (`error` field); `error.message` is transport text
+          // (`Request failed (409) for …`) and must never reach the buyer.
+          const message = parsed.message
+            || namespaceT('commerce')('checkout.error.sellerAwayPause');
+          failWith(message);
           return;
         }
         // Seller restricted mid-checkout — terminal, no retry can succeed.
@@ -1282,7 +1306,7 @@ export function useCheckoutPaymentFlow({
           setStage('payment_failed');
           pendingIntentIdRef.current = null;
           setPaymentIssue('seller_unavailable');
-          setOrderError(namespaceT('commerce')('checkout.error.sellerRestricted'));
+          failWith(namespaceT('commerce')('checkout.error.sellerRestricted'));
           return;
         }
         // Another checkout holds the listing reservation — transient.
@@ -1290,7 +1314,7 @@ export function useCheckoutPaymentFlow({
           setStage('payment_failed');
           pendingIntentIdRef.current = null;
           setPaymentIssue('reserved');
-          setOrderError(namespaceT('commerce')('checkout.error.listingReserved'));
+          failWith(namespaceT('commerce')('checkout.error.listingReserved'));
           return;
         }
         // 1ZE wallet shortfall — required vs available come from the
@@ -1311,7 +1335,7 @@ export function useCheckoutPaymentFlow({
           const availableLabel = shortfall.availableIze != null
             ? `${Math.floor(shortfall.availableIze).toLocaleString()} 1ZE`
             : null;
-          setOrderError(
+          failWith(
             requiredLabel && availableLabel
               ? namespaceT('commerce')('checkout.error.insufficientOnezeDetailed', { required: requiredLabel, available: availableLabel })
               : namespaceT('commerce')('checkout.error.insufficientOneze')
@@ -1329,7 +1353,7 @@ export function useCheckoutPaymentFlow({
           } else {
             resetDeadOrderRefs();
             setPaymentIssue('released');
-            setOrderError(namespaceT('commerce')('checkout.error.reservationExpiredRetry'));
+            failWith(namespaceT('commerce')('checkout.error.reservationExpiredRetry'));
           }
           return;
         }
@@ -1358,7 +1382,7 @@ export function useCheckoutPaymentFlow({
             applyServerOrder?.(refetched);
             setStage('idle');
             stageRef.current = 'idle';
-            setOrderError(
+            failWith(
               namespaceT('commerce')('checkout.error.totalChangedPrepare'),
             );
           } else {
@@ -1370,7 +1394,7 @@ export function useCheckoutPaymentFlow({
             } else {
               setStage('payment_failed');
               setPaymentIssue('released');
-              setOrderError(namespaceT('commerce')('checkout.error.orderNotPayableRetry'));
+              failWith(namespaceT('commerce')('checkout.error.orderNotPayableRetry'));
             }
           }
           return;
@@ -1384,7 +1408,7 @@ export function useCheckoutPaymentFlow({
           setStage('payment_failed');
           pendingIntentIdRef.current = null;
           orderIdempotencyKeyRef.current = null;
-          setOrderError(namespaceT('commerce')('checkout.error.detailsChanged'));
+          failWith(namespaceT('commerce')('checkout.error.detailsChanged'));
           return;
         }
         default:
@@ -1401,7 +1425,7 @@ export function useCheckoutPaymentFlow({
         setStage('payment_failed');
         pendingIntentIdRef.current = null;
         setPaymentIssue('sold');
-        setOrderError(namespaceT('commerce')('checkout.error.itemUnavailableToBuy'));
+        failWith(namespaceT('commerce')('checkout.error.itemUnavailableToBuy'));
         return;
       }
 
@@ -1433,7 +1457,7 @@ export function useCheckoutPaymentFlow({
         if (stillPayable) {
           // The order is still awaiting payment — only the bind was
           // rejected. Show a retryable error, not a terminal dead end.
-          setOrderError(namespaceT('commerce')('checkout.error.detailsUpdateFailed'));
+          failWith(namespaceT('commerce')('checkout.error.detailsUpdateFailed'));
         } else if (boundOrderId) {
           setBoundOrderIssue('unavailable');
         } else {
@@ -1441,7 +1465,7 @@ export function useCheckoutPaymentFlow({
           // fresh order under a fresh idempotency key.
           resetDeadOrderRefs();
           setPaymentIssue('released');
-          setOrderError(namespaceT('commerce')('checkout.error.orderReleasedRetry'));
+          failWith(namespaceT('commerce')('checkout.error.orderReleasedRetry'));
         }
         return;
       }
@@ -1455,7 +1479,7 @@ export function useCheckoutPaymentFlow({
         } else {
           resetDeadOrderRefs();
           setPaymentIssue('released');
-          setOrderError(namespaceT('commerce')('checkout.error.reservationExpiredRetry'));
+          failWith(namespaceT('commerce')('checkout.error.reservationExpiredRetry'));
         }
         return;
       }
@@ -1465,7 +1489,7 @@ export function useCheckoutPaymentFlow({
         // Show unknown_outcome and poll for the authoritative status instead
         // of telling the user the payment failed (which invites unsafe retry).
         setStage('unknown_outcome');
-        setOrderError(namespaceT('commerce')('checkout.error.checkingPayment'));
+        failWith(namespaceT('commerce')('checkout.error.checkingPayment'));
         showInfo(
           namespaceT('commerce')('checkout.error.checkingPaymentTitle'),
           namespaceT('commerce')('checkout.error.checkingPaymentBody')
@@ -1512,11 +1536,15 @@ export function useCheckoutPaymentFlow({
         setStage('payment_failed');
         // Copy, not outcome: only an undelivered request is described as a connection problem. A 5xx
         // has its own answer and gets the server's reason, or the honest payment-failure line.
+        // `parsed.message` is the ladder's output — the server's authored text,
+        // or the generic fallback when the server authored none. The raw
+        // `error.message` is transport text (`Request failed (502) for
+        // https://…`) and must never reach the buyer.
         const undelivered = isOffline || parsed.isNetworkError;
         const message = undelivered
           ? namespaceT('commerce')('checkout.error.offline')
-          : (error instanceof Error ? error.message : namespaceT('commerce')('checkout.error.paymentFailed'));
-        setOrderError(message);
+          : (parsed.message || namespaceT('commerce')('checkout.error.paymentFailed'));
+        failWith(message);
         showError(
           namespaceT('commerce')('checkout.error.paymentFailedTitle'),
           message
@@ -1705,6 +1733,11 @@ export function useCheckoutPaymentFlow({
     isCancellingOrder,
     isCheckingPaymentStatus,
     orderError,
+    /** Support correlation id of the request that produced `orderError` —
+     *  null when none exists (fail-closed: the failure surface hides the
+     *  reference line). Set only by the pay path's catch, where the failed
+     *  request is known. */
+    orderErrorCorrelationId,
     setOrderError,
     boundOrderIssue,
     paymentIssue,

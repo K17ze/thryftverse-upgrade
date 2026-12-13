@@ -52,6 +52,7 @@ import { isStripeMobileReady, subscribeStripeMobileReady } from '../platform/pay
 import {
   buildShippingQuoteDestinationKey, checkoutStageLabel, isSelectableShippingQuote,
   resolveCheckoutPostageFee, resolveCheckoutSubtotalGbp,
+  resolveReviewDeliveryPresentation,
   resolveSelectedShippingQuoteForDestination, sellerCoveredPostageLabel,
 } from '../utils/checkoutFlow';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -199,6 +200,8 @@ export default function CheckoutScreen() {
     setPostageOption,
     shippingQuotes,
     shippingQuoteDestinationKey,
+    reviewTree,
+    reviewTreeQuoteId,
     hydrateCheckout,
     handleRefreshCheckout,
   } = useCheckoutHydration({
@@ -301,6 +304,7 @@ export default function CheckoutScreen() {
     checkoutEligible,
     isCheckingPaymentStatus,
     orderError,
+    orderErrorCorrelationId,
     boundOrderIssue,
     paymentIssue,
     onezeRequiredIze,
@@ -380,6 +384,15 @@ export default function CheckoutScreen() {
     currentDestinationQuotes, postageOption.quoteId, shippingQuoteDestinationKey, selectedQuoteDestinationKey,
   );
   const hasCurrentDelivery = !isHydrating && !!selectedDeliveryQuote;
+  // D2 v1 — the server-composed review-section tree applies only while the
+  // buyer's selected quote IS the quote the tree was composed from. A tree
+  // describing a different carrier (or a quote without a persisted id) must
+  // never override the row's own facts — fail closed to today's render.
+  const reviewTreeForSection = reviewTree != null
+    && selectedDeliveryQuote?.quoteId != null
+    && selectedDeliveryQuote.quoteId === reviewTreeQuoteId
+    ? reviewTree
+    : undefined;
   const quoteExpiry = selectedDeliveryQuote?.expiresAt;
   const [, setQuoteClock] = useState(Date.now);
   useEffect(() => {
@@ -806,8 +819,15 @@ export default function CheckoutScreen() {
     boundOrderPostageFeeGbp: boundOrder?.postageFeeGbp,
     fallbackPostageFeeGbp: postageOption.buyerPostageGbp ?? postageOption.priceFromGbp,
   });
-  const postageSellerCovered =
-    boundOrder?.postageModel === 'seller_covered' || postageOption.sellerCovered === true;
+  // D2 review R1 — the ONE postage-precedence decision, shared with the
+  // server-composed review tree's delivery node (resolveReviewDelivery-
+  // Presentation), so the flag-off render and the tree path state the same
+  // covered fact and can never diverge. The bound order's frozen model wins
+  // over the live quote's payer; no bound order defers to the quote alone.
+  const postageSellerCovered = resolveReviewDeliveryPresentation(
+    { sellerCovered: postageOption.sellerCovered },
+    boundOrder ? { postageModel: boundOrder.postageModel } : null,
+  ).covered;
   const hasPostageAmount = hasCurrentDelivery || Number.isFinite(boundOrder?.postageFeeGbp);
   const pendingPriceLabel = checkoutT('checkout.postage.pendingPrice');
   const postageDisplayLabel = !hasPostageAmount ? pendingPriceLabel
@@ -999,6 +1019,7 @@ export default function CheckoutScreen() {
           <CheckoutOrderError
             ref={orderErrorRef}
             message={orderError}
+            correlationId={orderErrorCorrelationId}
             // Terminal issues never offer a retry that cannot succeed —
             // 'sold'/'seller_unavailable' get no action; 'released' gets a
             // "Buy again" that mints a fresh order; an insufficient 1ZE
@@ -1152,6 +1173,11 @@ export default function CheckoutScreen() {
                 onPress: () => { haptics.tap(); setUseOnezePayment(true); setHasAttemptedPay(false); if (useBalance) setUseBalance(false); },
               }
             : undefined}
+          // D2 v1 — server-composed review section (default-off backend
+          // flag). Present only when the selected quote correlates with the
+          // tree's; otherwise today's render path runs untouched.
+          reviewTree={reviewTreeForSection}
+          reviewFormatPrice={(gbp: number) => formatFromFiat(gbp, 'GBP')}
         />
 
         {/* Balance load failure — the position fetch failed, so the 1ZE

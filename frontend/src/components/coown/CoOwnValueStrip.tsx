@@ -15,7 +15,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, ExchangeLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
-import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
+import { formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
 import { formatQuoteAge } from '../../utils/quoteAge';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -100,11 +100,15 @@ export function CoOwnValueStrip({
   // Build a composite accessibility label for the entire strip. Every part is
   // a copy-registry sentence, so the summary reads in the reader's language
   // rather than English glued onto translated cells.
+  // The strip's price cells carry GBP read-model values (last execution,
+  // appraisal per unit — every asset price column in the co-own contract is
+  // *_gbp). The last-trade sentence is the order book's own GBP frame — the
+  // valueStrip a11y keys it replaces asserted "1ZE" on a sterling number.
   const a11yParts: string[] = [];
   if (last) {
     a11yParts.push(last.ageSeconds != null
-      ? t('money.valueStrip.a11yLastValue', { price: last.price, age: formatQuoteAge(last.ageSeconds, t) })
-      : t('money.valueStrip.a11yLastValueOnly', { price: last.price }));
+      ? t('market.lastTradeAgeA11y', { price: groupedNumber(last.price), age: formatQuoteAge(last.ageSeconds, t) })
+      : t('market.lastTradeA11y', { price: groupedNumber(last.price) }));
   } else {
     a11yParts.push(t('money.valueStrip.a11yLastEmpty'));
   }
@@ -144,7 +148,7 @@ export function CoOwnValueStrip({
             <View>
               <CoOwnNumericText
                 value={last.price}
-                unit="1ZE"
+                unit="£"
                 size="priceList"
                 align="left"
               />
@@ -166,7 +170,7 @@ export function CoOwnValueStrip({
               <View>
                 <CoOwnNumericText
                   value={bid.price}
-                  unit="1ZE"
+                  unit="£"
                   size="price"
                   align="left"
                 />
@@ -184,7 +188,7 @@ export function CoOwnValueStrip({
               <View>
                 <CoOwnNumericText
                   value={ask.price}
-                  unit="1ZE"
+                  unit="£"
                   size="price"
                   align="left"
                 />
@@ -203,7 +207,7 @@ export function CoOwnValueStrip({
           {spread != null ? (
             <CoOwnNumericText
               value={spread}
-              unit="1ZE"
+              unit="£"
               size="price"
               precision={2}
               align="left"
@@ -227,7 +231,7 @@ export function CoOwnValueStrip({
             <View>
               <CoOwnNumericText
                 value={nav.pricePerUnit}
-                unit="1ZE"
+                unit="£"
                 size="price"
                 align="left"
               />

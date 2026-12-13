@@ -449,7 +449,7 @@ export function SyndicatePoolsPanel({
                   {pool.name}
                 </Text>
                 <Text style={[styles.fallbackMeta, { color: colors.textMuted }]} numberOfLines={1}>
-                  {t('pools.membersMeta', { count: pool.members.length, cap: pool.memberCap })}
+                  {t('pools.membersMeta', { count: pool.memberCount, cap: pool.memberCap })}
                 </Text>
               </View>
               <AppIcon concept="forward" size="sm" color="textMuted" decorative />
@@ -575,7 +575,7 @@ function PoolDetail({
           />
         </View>
         <Text style={[styles.detailMeta, { color: colors.textSecondary }]} numberOfLines={2}>
-          {t('pools.detail.organizedBy', { user: syndicate.organizerUsername, count: syndicate.members.length, cap: syndicate.memberCap, date: formatDeadline(syndicate.createdAt) })}
+          {t('pools.detail.organizedBy', { user: syndicate.organizerUsername, count: syndicate.memberCount, cap: syndicate.memberCap, date: formatDeadline(syndicate.createdAt) })}
         </Text>
       </View>
 
@@ -741,7 +741,7 @@ function PoolDetail({
       {/* Members */}
       <View style={styles.section}>
         <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-          {t('pools.detail.membersLabel', { count: syndicate.members.length, cap: syndicate.memberCap })}
+          {t('pools.detail.membersLabel', { count: syndicate.memberCount, cap: syndicate.memberCap })}
         </Text>
         <MemberList syndicate={syndicate} asset={asset} viewerId={userId} formatGbp={formatCoOwnGbp} />
       </View>

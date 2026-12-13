@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatRelativeTime } from '../../utils/dateFormat';
@@ -11,7 +11,8 @@ import { formatCoOwnIze, type CurrencyDisplayMode } from '../../utils/currency';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import {
   getLedgerKindMeta,
-  isSupportedLedgerCurrency } from './ledgerViewModels';
+  isSupportedLedgerCurrency,
+  resolveLedgerSettlement } from './ledgerViewModels';
 import type { WalletLedgerItem } from '../../services/walletApi';
 
 // One ledger row — direction icon, label + relative time, signed amount
@@ -29,6 +30,15 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
   const { t } = useAppTranslation('commerce');
 
   const kindInfo = getLedgerKindMeta(item.kind);
+  // Settlement state of the withdrawal this row belongs to — rendered only
+  // when the backend states one (resolveLedgerSettlement is the fail-closed
+  // gate: null status, no chip). The chip is flat tinted text, not a pill:
+  // the row already carries a status disc, and a second contained surface
+  // per row is chrome, not signal.
+  const settlement = resolveLedgerSettlement(item.settlementStatus);
+  const settlementLabel = settlement
+    ? t(`wallet.txDetail.status.${settlement.status}`)
+    : null;
   const isPositive = item.amount > 0;
   // amountDisplay is already major-unit for FIAT — `amount` is minor units
   // and must never reach a major-unit formatter. Sign is explicit: debits
@@ -61,7 +71,17 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
           transaction-history list. */}
       <StatusIconChip icon={kindInfo.icon} accentColor={iconColor} size="sm" />
       <View style={styles.content}>
-        <Text style={styles.label} numberOfLines={1}>{kindInfo.label}</Text>
+        <View style={styles.labelRow}>
+          <Text style={styles.label} numberOfLines={1} ellipsizeMode="tail">{kindInfo.label}</Text>
+          {settlement && settlementLabel ? (
+            <Text
+              style={[styles.settlementChip, { color: colors[settlement.tone] }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              {settlementLabel}
+            </Text>
+          ) : null}
+        </View>
         <Text style={styles.time}>{timeText}</Text>
       </View>
       <View style={styles.amountColumn}>
@@ -76,11 +96,13 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
       <Pressable
         style={styles.row}
         accessibilityRole="button"
-        accessibilityLabel={t('wallet.history.rowA11y', {
-          label: kindInfo.label,
-          direction: directionWord,
-          amount: amountText,
-          time: timeText })}
+        accessibilityLabel={withSettlement(
+          t('wallet.history.rowA11y', {
+            label: kindInfo.label,
+            direction: directionWord,
+            amount: amountText,
+            time: timeText }),
+          settlementLabel)}
         onPress={() => onPress(item)}
       >
         {content}
@@ -92,11 +114,19 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
     <View
       style={styles.row}
       accessibilityRole="text"
-      accessibilityLabel={`${kindInfo.label}, ${directionWord} ${amountText}, ${t('wallet.txDetail.balanceAfter')} ${balanceText}, ${timeText}`}
+      accessibilityLabel={withSettlement(
+        `${kindInfo.label}, ${directionWord} ${amountText}, ${t('wallet.txDetail.balanceAfter')} ${balanceText}, ${timeText}`,
+        settlementLabel)}
     >
       {content}
     </View>
   );
+}
+
+/** The spoken row must carry the settlement state the chip shows — a chip
+ *  announced only by colour or glyph is not state (AGENTS.md §18). */
+function withSettlement(base: string, settlementLabel: string | null): string {
+  return settlementLabel ? `${base}, ${settlementLabel}` : base;
 }
 
 function formatLedgerBalance(
@@ -147,12 +177,30 @@ function createStyles(colors: ThemeColors) {
     content: {
       flex: 1,
       gap: Space.xxs },
+    // Label + optional settlement chip share one line: the chip yields to
+    // the label's truncation, never the reverse.
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      minWidth: 0 },
+    // Flat tinted meta text — the state word is the signal; a container
+    // would be a second surface per row (AGENTS.md §4 surface budget).
+    settlementChip: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      flexShrink: 0 },
     label: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.textPrimary },
+      color: colors.textPrimary,
+      // The settlement chip is fixed; the label yields first.
+      flexShrink: 1,
+      minWidth: 0 },
     time: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,

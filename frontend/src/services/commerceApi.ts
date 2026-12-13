@@ -25,6 +25,7 @@ import type {
   UserOrdersResponse,
   CreateOrderResponse,
 } from '../../../packages/contracts/orders';
+import type { CheckoutReviewTree } from '../../../packages/contracts/checkoutReview';
 
 // The order wire contract lives in packages/contracts/orders — re-exported
 // here so existing imports keep working while the canonical types are the
@@ -254,6 +255,13 @@ export interface ShippingQuoteResponse {
   destinationPostcode: string;
   recommendedQuote: ShippingQuoteItem | null;
   quotes: ShippingQuoteItem[];
+  /** D2 v1 — the server-composed review-section component tree, emitted
+   *  additively behind the backend's CHECKOUT_REVIEW_TREE_ENABLED flag.
+   *  Absent entirely when the flag is off (the default): clients render
+   *  today's client-composed path. Unknown componentIds fail closed in the
+   *  client registry (skip + log), so an older client never breaks on a
+   *  newer tree. */
+  reviewTree?: CheckoutReviewTree;
 }
 
 export interface PaymentIntentStatusResponse {

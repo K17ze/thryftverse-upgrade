@@ -65,7 +65,10 @@ export function useSaveToCollectionPicker() {
   const handleQuickSave = useCallback(async (item: SavePickerListing) => {
     if (pendingItems.current.has(item.id)) return;
     pendingItems.current.add(item.id);
-    haptic.light();
+    // No haptic here: every caller routes the toggle through the discovery
+    // tile's save control, which owns the punctuation exactly once (save
+    // pattern on affirm, light tap on cancel — §27.9). A second punctuation
+    // from the commit path would double-tap the affirmation.
     const wasSaved = isSavedProduct(item.id);
     try {
       const result = await setSavedProduct(item.id, !wasSaved);
@@ -90,7 +93,7 @@ export function useSaveToCollectionPicker() {
     } finally {
       pendingItems.current.delete(item.id);
     }
-  }, [getItemCollections, hasSeenSaveToListHint, haptic, isSavedProduct, markSaveToListHintSeen, openSavePicker, requireAuth, show, setSavedProduct]);
+  }, [getItemCollections, hasSeenSaveToListHint, isSavedProduct, markSaveToListHintSeen, openSavePicker, requireAuth, show, setSavedProduct]);
 
   /**
    * Teaches the hold-to-file gesture on surfaces where items are already

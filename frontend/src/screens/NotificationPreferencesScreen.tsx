@@ -46,6 +46,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Linking, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppGlyph } from '../components/common/AppGlyph';
 import { AppIcon } from '../components/common/AppIcon';
 import { Control, HitSlop, Radius, Space } from '../theme/designTokens';
 import * as Notifications from 'expo-notifications';
@@ -309,7 +310,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           accessibilityRole="alert"
           accessibilityLabel={t('prefs.blockedA11y')}
         >
-          <AppIcon concept="notifications-off" size={Control.iconCompact} color="dangerText" decorative />
+          <AppGlyph name="notification-muted" size={Control.iconCompact} color="dangerText" decorative />
           <Text style={[styles.permissionBannerText, { color: colors.textSecondary }]}>
             {t('prefs.blocked')}
           </Text>
@@ -357,7 +358,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           {/* ── Master toggle — a pause gate, not a category reset ── */}
           <SettingsSection title={t('prefs.delivery')} noCard>
             <SettingsRow
-              icon="bell"
+              glyph={masterOn ? "notification-bell" : "notification-muted"}
               title={t('prefs.pushNotifications')}
               subtitle={masterOn ? t('prefs.alertsReachDevice') : t('prefs.pausedCategoriesKept')}
               toggleValue={masterOn}

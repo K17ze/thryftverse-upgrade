@@ -21,7 +21,7 @@ import {
 } from '../components/coown';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { formatCoOwnIze } from '../utils/currency';
+import { formatCoOwnGbp } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { collectCoOwnScreenerPages } from '../../../packages/domain/coownScreener';
 
@@ -45,7 +45,7 @@ interface LeaderboardAsset {
 export default function AssetLeaderboardScreen() {
   const navigation = useNavigation<NavT>();
   const { colors } = useAppTheme();
-  const { formatFromFiat } = useFormattedPrice();
+  const { formatFromFiat, currencyCode } = useFormattedPrice();
   const { show } = useToast();
   const { isOffline } = useConnectivity();
 
@@ -178,10 +178,6 @@ export default function AssetLeaderboardScreen() {
     });
   }, [assets, periodMoves, sortKey]);
 
-  const format1ze = React.useCallback(
-    (value1ze: number) => formatCoOwnIze(value1ze),
-    []
-  );
 
   const renderList = (
     title: string,
@@ -216,8 +212,15 @@ export default function AssetLeaderboardScreen() {
             <View style={styles.rowBody}>
               <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{asset.title}</Text>
               <View style={styles.priceRow}>
-                <Text style={[styles.rowPrice, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{format1ze(asset.unitPriceGBP)}</Text>
-                <Text style={[styles.rowSub, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{formatFromFiat(asset.unitPriceGBP, 'GBP', { displayMode: 'fiat' })}</Text>
+                {/* The stored price is GBP (unit_price_gbp) — it used to be
+                    written with the 1ZE suffix on a sterling number. The
+                    converted line is the reader's display currency and is
+                    shown only when it differs from the stored one, so a GBP
+                    reader does not see the same figure twice. */}
+                <Text style={[styles.rowPrice, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{formatCoOwnGbp(asset.unitPriceGBP)}</Text>
+                {currencyCode !== 'GBP' ? (
+                  <Text style={[styles.rowSub, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{formatFromFiat(asset.unitPriceGBP, 'GBP', { displayMode: 'fiat' })}</Text>
+                ) : null}
               </View>
             </View>
             <View style={styles.metricGroup}>

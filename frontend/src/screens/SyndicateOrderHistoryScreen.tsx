@@ -26,7 +26,7 @@ import { Motion } from '../theme/motionTokens';
 import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { haptics } from '../utils/haptics';
-import { formatCoOwnIze } from '../utils/currency';
+import { formatCoOwnGbp } from '../utils/currency';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
@@ -629,8 +629,8 @@ export default function CoOwnOrderHistoryScreen() {
         assetTitle={item.assetTitle}
         quantity={item.quantity}
         filledQuantity={item.filledQuantity}
-        pricePerShare={formatCoOwnIze(item.pricePerShare)}
-        totalAmount={formatCoOwnIze(item.totalAmount)}
+        pricePerShare={formatCoOwnGbp(item.pricePerShare)}
+        totalAmount={formatCoOwnGbp(item.totalAmount)}
         status={item.status}
         timestamp={item.createdAt}
         onCancel={item.source === 'backend' && (item.status === 'open' || item.status === 'partially_filled')
@@ -646,16 +646,16 @@ export default function CoOwnOrderHistoryScreen() {
         remainingQuantity={item.remainingQuantity != null
           ? item.remainingQuantity
           : Math.max(0, item.quantity - item.filledQuantity)}
-        fee={item.fee == null ? undefined : formatCoOwnIze(item.fee)}
+        fee={item.fee == null ? undefined : formatCoOwnGbp(item.fee)}
         averageExecutionPrice={item.averageExecutionPrice != null
-          ? formatCoOwnIze(item.averageExecutionPrice)
+          ? formatCoOwnGbp(item.averageExecutionPrice)
           : null}
         updatedAt={item.updatedAt}
         terminalReason={deriveTerminalReason(item.status)}
       />
     </HighlightRowWrapper>
   ), [
-    formatCoOwnIze,
+    formatCoOwnGbp,
     requestCancelOrder,
     cancellingOrderId,
     cancelFailedOrderIds,

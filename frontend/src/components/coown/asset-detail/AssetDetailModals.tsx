@@ -21,7 +21,7 @@ import {
   type CoOwnRightsRow,
 } from '..';
 import { CoOwnAssetProspectus } from '../CoOwnAssetProspectus';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnGbp } from '../../../utils/currency';
 import { formatContractRatePercent, formatTableRatePercent } from '../assetFeeDisclosure';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 
@@ -304,7 +304,7 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
       <CoOwnSupplySheet
         visible={supplySheetVisible}
         onClose={() => onCloseSheet('supply')}
-        unitPriceLabel={formatCoOwnIze(asset.unitPriceGbp)}
+        unitPriceLabel={formatCoOwnGbp(asset.unitPriceGbp)}
         totalUnits={totalUnits}
         availableUnits={availableUnits}
         allocatedPct={allocatedPct}
@@ -427,10 +427,15 @@ function CoOwnAssetDossierSheetContent({
           buyerProtection: asset.buyerProtection,
         }
       : undefined;
+  // The appraisal column is appraisal_value_gbp — GBP major units. It used to
+  // be mapped as currency '1ZE', which printed a sterling appraisal with a
+  // 1ZE suffix; the dossier type carries 'GBP' for exactly this case, and the
+  // dossier renders that column through formatCoOwnGbp — '£8,500.00', the same
+  // notation every other surface for the column uses (one column, one notation).
   const appraisal = asset.appraisalValueGbp != null
     ? {
         value: asset.appraisalValueGbp,
-        currency: '1ZE' as const,
+        currency: 'GBP' as const,
         valuedAt: asset.appraisalValuedAt ?? t('trustSheets.valuationDateUnpublished'),
         valuer: asset.appraisalValuer ?? undefined,
       }
@@ -516,8 +521,10 @@ function CoOwnAssetDossierSheetContent({
         // is the opposite unit - a ratio, 0.01 for 1% - so it is formatted as one, through the same module.
         const fmtPct = (v: number | null | undefined) => formatTableRatePercent(v);
         const fmtRatio = (v: number | null | undefined) => formatContractRatePercent(v);
+        // The sourcing fee column is sourcing_fee_gbp — GBP. The other fee
+        // fields on these rows are rates, formatted as rates above.
         const fmtGbp = (v: number | null | undefined) =>
-          v == null ? t('trustSheets.feeNotPublished') : formatCoOwnIze(v);
+          v == null ? t('trustSheets.feeNotPublished') : formatCoOwnGbp(v);
         return (
           <View style={dossierStyles.feeBlock}>
             <Text style={[dossierStyles.feeHeader, { color: colors.textPrimary }]}>

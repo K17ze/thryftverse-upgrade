@@ -5,6 +5,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Reanimated from 'react-native-reanimated';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AppIcon } from './common/AppIcon';
 import { Motion } from '../theme/motionTokens';
@@ -23,6 +24,7 @@ import type { Listing } from '../domain';
 import { isVideoUri, getCategoryFocalPoint, FACE_FOCAL_POINT, getListingCoverUri, findListingCoverMedia, findListingMediaRecord } from '../utils/media';
 import { StaggeredItem } from './StaggeredGridEntrance';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useFillMomentSequence } from '../hooks/useFillMomentSequence';
 import { showWishlistChangeOutcome } from '../platform/product/wishlistFeedback';
 import { describeListingCardPostage } from '../platform/product/listingPurchaseTerms';
 import { DEFAULT_LISTING_MEDIA_ASPECT_RATIO, resolveListingMediaAspectRatio, resolveServerListingMediaAspectRatio } from '../utils/listingMediaGeometry';
@@ -740,16 +742,29 @@ function ProductDiscoveryTileBase({
   // available in the item detail screens. Sold is a full-bleed media
   // overlay (DEP-009), rendered inside the media frame below.
 
+  // Asymmetric save feedback (G6 — TikTok U4 favourite add/cancel grammar,
+  // §27.9): the save earns the save punctuation and the fill moment; the
+  // un-save is the quiet reversal — light punctuation and a deflate instead
+  // of a pop. This press is the save control's single punctuation owner:
+  // the commit path (`useSaveToCollectionPicker.handleQuickSave`) fires
+  // none, so an affirmation punctuates exactly once. (It is press-time
+  // punctuation, not `useProductSave`'s confirmed-outcome punctuation —
+  // the tile cannot know the outcome at press.) The fill moment is the
+  // shared hook grammar, so a like or a save reads as one system across
+  // surfaces.
+  const { animatedStyle: saveFillStyle, playFillMoment } = useFillMomentSequence();
+
   const handleSavePress = useCallback(
     (e: { stopPropagation?: () => void; preventDefault?: () => void }) => {
       // Prevent the press from bubbling to the tile's onPress (which would
       // open the detail page when the user just wanted to save).
       e.stopPropagation?.();
       e.preventDefault?.();
-      haptic.light();
+      if (isSaved) haptic.light(); else haptic.patterns.save();
+      playFillMoment(!isSaved);
       onSaveToggle?.();
     },
-    [haptic, onSaveToggle],
+    [haptic, isSaved, onSaveToggle, playFillMoment],
   );
 
   const handleSaveLongPress = useCallback(
@@ -867,16 +882,18 @@ function ProductDiscoveryTileBase({
               : 'Toggles this product in your saved items'}
             accessibilityState={{ selected: !!isSaved }}
           >
-            <AppIcon
-              concept="bookmark"
-              variant={isSaved ? 'filled' : 'outline'}
-              // DEP-012: the references' card favourite is a 24dp glyph —
-              // `lg` is the scale's 24pt stop.
-              size="lg"
-              color={isSaved ? 'brand' : 'scrimTextPrimary'}
-              glyphStyle={[tileStyles.saveGlyph, { textShadowColor: colors.shadow }]}
-              decorative
-            />
+            <Reanimated.View style={saveFillStyle}>
+              <AppIcon
+                concept="bookmark"
+                variant={isSaved ? 'filled' : 'outline'}
+                // DEP-012: the references' card favourite is a 24dp glyph —
+                // `lg` is the scale's 24pt stop.
+                size="lg"
+                color={isSaved ? 'brand' : 'scrimTextPrimary'}
+                glyphStyle={[tileStyles.saveGlyph, { textShadowColor: colors.shadow }]}
+                decorative
+              />
+            </Reanimated.View>
           </Pressable>
         ) : null}
       </View>

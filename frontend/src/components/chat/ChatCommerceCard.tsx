@@ -286,6 +286,14 @@ export function ChatCommerceCard({
           viewerAuthoredPending={viewerIsOfferAuthor}
           onCounter={() => onCounterOffer(msg.id, msg.offer?.price, msg.offer?.originalPrice)}
           onExpire={() => onOfferExpired(msg.id)}
+          // The lifecycle tap's response was dropped — the row is quiet-
+          // checking (§37.7). This card bypasses MessageBubble's status
+          // glyph, so without this the unknown window would look identical
+          // to a pending offer with live buttons. The card gates the
+          // warning line on the offer still being pending; the marker
+          // clears on convergence (offer-status sync / thread sync / replay
+          // resolution).
+          isReconciling={msg.status === "reconciling"}
         />
       </View>
     );

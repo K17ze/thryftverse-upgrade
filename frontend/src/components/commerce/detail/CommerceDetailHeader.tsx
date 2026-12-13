@@ -13,7 +13,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { HitSlop, LetterSpacing, PressScale, Space } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../../theme/typography.v2';
+import { CommerceDetailMediaRail, type CommerceDetailMediaAction } from './CommerceDetailMediaRail';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
 /**
@@ -30,6 +31,12 @@ export interface CommerceDetailHeaderProps {
   fadeThreshold?: number;
   title?: string;
   onBack: () => void;
+  /** Keeps the same controls visible above the scroll view. */
+  pinned?: {
+    actions?: CommerceDetailMediaAction[];
+    onOverflow?: () => void;
+    titleAfter?: number | null;
+  };
   /** Optional right-side action (e.g. overflow). Rendered as a quiet glyph. */
   rightAction?: {
     icon: keyof typeof Ionicons.glyphMap;
@@ -43,20 +50,23 @@ export function CommerceDetailHeader({
   fadeThreshold = 220,
   title,
   onBack,
+  pinned,
   rightAction }: CommerceDetailHeaderProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [interactive, setInteractive] = React.useState(false);
+  const isPinned = pinned !== undefined;
+  const pinnedTitleAfter = pinned?.titleAfter ?? null;
 
   useAnimatedReaction(
-    () => scrollY.value >= fadeThreshold * 0.6,
+    () => !isPinned && scrollY.value >= fadeThreshold * (reducedMotion ? 1 : 0.6),
     (next, previous) => {
       if (next !== previous) {
         runOnJS(setInteractive)(next);
       }
     },
-    [fadeThreshold],
+    [fadeThreshold, isPinned, reducedMotion],
   );
 
   const containerStyle = useAnimatedStyle(() => {
@@ -78,6 +88,13 @@ export function CommerceDetailHeader({
   });
 
   const titleStyle = useAnimatedStyle(() => {
+    if (isPinned) {
+      if (pinnedTitleAfter == null) return { opacity: 0 };
+      const opacity = reducedMotion
+        ? Number(scrollY.value >= pinnedTitleAfter)
+        : interpolate(scrollY.value, [pinnedTitleAfter, pinnedTitleAfter + Space.lg], [0, 1], Extrapolation.CLAMP);
+      return { opacity };
+    }
     // Title appears slightly after the header background so it never
     // floats over a transparent header.
     const opacity = interpolate(
@@ -89,6 +106,33 @@ export function CommerceDetailHeader({
     return {
       opacity: reducedMotion ? (scrollY.value >= fadeThreshold ? 1 : 0) : opacity };
   });
+
+  if (pinned) {
+    return (
+      <View style={{ backgroundColor: colors.background }}>
+        <CommerceDetailMediaRail
+          placement="toolbar"
+          topInset={insets.top}
+          onBack={onBack}
+          rightActions={pinned.actions}
+          onOverflow={pinned.onOverflow}
+          showOverflow={!!pinned.onOverflow}
+          title={title ? (
+            <Reanimated.Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={[styles.pinnedTitle, { color: colors.textPrimary }, titleStyle]}
+            >
+              {title}
+            </Reanimated.Text>
+          ) : null}
+        />
+      </View>
+    );
+  }
 
   return (
     <Reanimated.View
@@ -180,5 +224,9 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     marginHorizontal: Space.xs },
+  pinnedTitle: {
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+  },
   titleSpacer: {
     flex: 1 } });

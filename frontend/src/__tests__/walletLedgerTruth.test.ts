@@ -37,6 +37,7 @@ import {
   getLedgerKindMeta,
   humanizeLedgerKind,
   LEDGER_KIND_META,
+  resolveLedgerSettlement,
 } from '../components/wallet/ledgerViewModels';
 import {
   getSellerEarningsExceptionHeldLabel,
@@ -125,6 +126,53 @@ describe('both ledger list surfaces share the single kind map', () => {
       expect(text).not.toContain('LEDGER_KIND_META');
     });
   }
+});
+
+// ── G1 — the ledger settlement chip ────────────────────────────────────────
+//
+// The backend states the settlement state of a withdrawal-linked ledger row
+// (settlementStatus, joined from the live withdrawals row). The chip is
+// fail-closed: null / absent / an unknown state renders no chip. Both list
+// surfaces and the detail sheet read the one resolver — a second gate would
+// let the list and the sheet disagree about the same row.
+
+describe('the settlement chip resolver is fail-closed', () => {
+  it.each([
+    ['pending', 'warningText'],
+    ['complete', 'successText'],
+    ['failed', 'dangerText'],
+    ['canceled', 'textMuted'],
+  ] as const)('states %s with the payout-family tone %s', (status, tone) => {
+    expect(resolveLedgerSettlement(status)).toEqual({ status, tone });
+  });
+
+  it.each([null, undefined, '', 'posted', 'RESERVED', 'REVERSING_V2'])(
+    'renders no chip for %s',
+    (value) => {
+      expect(resolveLedgerSettlement(value)).toBeNull();
+    },
+  );
+});
+
+describe('both ledger list surfaces gate the settlement chip on the one resolver', () => {
+  for (const rel of [
+    '../components/wallet/WalletTransactionHistory.tsx',
+    '../components/wallet/LedgerRow.tsx',
+  ]) {
+    it(`${rel} renders the chip only through resolveLedgerSettlement`, () => {
+      const text = source(rel);
+      expect(text).toContain('resolveLedgerSettlement');
+      // The chip must never render from a raw field check that could admit
+      // an unknown backend state, and the label reads the shared status keys.
+      expect(text).toContain('wallet.txDetail.status.');
+      expect(text).not.toMatch(/item\.settlementStatus\s*(===|!==)\s*'/);
+    });
+  }
+
+  it('the detail sheet prefers the backend settlementStatus over the kind label', () => {
+    const text = source('../components/wallet/ledgerDetailViewModels.ts');
+    expect(text).toContain('resolveLedgerSettlement(item.settlementStatus)?.status ?? ledgerEntryStatus(item.kind)');
+  });
 });
 
 describe('convert quote amounts are formatted in the quoted currency, not a hardcoded one', () => {

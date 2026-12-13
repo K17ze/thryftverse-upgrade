@@ -236,14 +236,35 @@ describe('effects surface locale contract', () => {
     }
   });
 
-  it('states why the unreachable auto-adjust branches stay untranslated', () => {
+  it('keeps every auto-adjust branch translated now that the async state is wired', () => {
     const auto = read(...SURFACE_FILES[4]);
-    // The comment is the record of a measured gap: the async work is real, the
-    // busy state is not wired, so its copy stays English rather than shipping
-    // strings no reader can reach.
-    expect(auto).toContain('neither call site passes');
-    expect(auto).toContain('awaits real pixel analysis');
-    expect(auto).toContain("'Analyzing…'");
-    expect(auto).toContain("'Enhance — curated preset'");
+    // This test used to pin a measured gap: the button had `Analyzing…` and
+    // `Enhance — curated preset` as English literals because no call site
+    // reported the busy or real-analysis state, so no reader could reach
+    // those branches. Both composers now report it, which makes every branch
+    // reachable — and therefore every branch translated.
+    //
+    // Asserting the absence of the literals is the point: re-introducing a
+    // hardcoded string here would put English back into a surface that is
+    // otherwise fully catalogued, and `t()` types as Record<string, string>
+    // so the compiler catches none of it.
+    expect(auto).not.toContain("'Analyzing…'");
+    expect(auto).not.toContain("'Enhance — curated preset'");
+    expect(auto).not.toContain("'Analyzing image…'");
+    expect(auto).not.toContain("'Remove enhance preset'");
+    expect(auto).not.toContain("'Apply enhance preset'");
+
+    // The branches are reached through the catalogue, and every key they ask
+    // for exists in the source locale.
+    for (const key of [
+      'effects.analyzing',
+      'effects.analyzingHint',
+      'effects.enhance',
+      'effects.enhanceLabel',
+      'effects.enhanceRemoveHint',
+      'effects.enhanceApplyHint',
+    ]) {
+      expect(auto, `${key} is not referenced by the auto-adjust control`).toContain(key);
+    }
   });
 });

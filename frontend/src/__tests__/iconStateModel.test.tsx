@@ -149,16 +149,16 @@ describe('Accessibility intent parity on the SVG glyph layers', () => {
 
   it('decorative hides an AppGlyph drawing', () => {
     const root = render(<AppGlyph name="camera" decorative />);
-    const svg = root.findByType('Svg');
-    expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(svg.props.accessibilityElementsHidden).toBe(true);
+    const icon = root.findByType('MaterialCommunityIcons');
+    expect(icon.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(icon.props.accessibilityElementsHidden).toBe(true);
   });
 
-  it('AppGlyph resolves a colorRole and theme keys through currentColor', () => {
+  it('AppGlyph resolves a colorRole and theme keys for the library glyph', () => {
     const root = render(<AppGlyph name="camera" colorRole="brand" />);
-    expect(root.findByType('G').props.color).toBe('#2D68FF');
+    expect(root.findByType('MaterialCommunityIcons').props).toMatchObject({ name: 'camera-outline', color: '#2D68FF' });
     const keyed = render(<AppGlyph name="camera" color="danger" />);
-    expect(keyed.findByType('G').props.color).toBe('#FF3B30');
+    expect(keyed.findByType('MaterialCommunityIcons').props.color).toBe('#FF3B30');
   });
 });
 
@@ -215,9 +215,9 @@ describe('Glyph accessibility posture — presentational by default', () => {
 
   it('an undeclared AppGlyph drawing stays out of the accessibility tree', () => {
     const root = render(<AppGlyph name="camera" />);
-    const svg = root.findByType('Svg');
-    expect(svg.props.accessibilityElementsHidden).toBe(true);
-    expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
+    const frame = root.findByType('View');
+    expect(frame.props.accessibilityElementsHidden).toBe(true);
+    expect(frame.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 });
 
