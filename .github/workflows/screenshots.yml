@@ -1,15 +1,7 @@
 name: Screenshots
 
 on:
-  pull_request:
-    branches:
-      - main
-  push:
-    tags:
-      - "v*"
-  schedule:
-    # Nightly at 03:00 UTC — catches drift from dependencies, OTA updates, OS changes
-    - cron: "0 3 * * *"
+  # Capture is opt-in; it must not launch hosted builds on PRs or a schedule.
   workflow_dispatch:
     inputs:
       platform:

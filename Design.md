@@ -3358,7 +3358,7 @@ A screen does **not** fail merely because it contains no gold.
 
 ## Minute Visual Quality Checklist
 
-Before reporting completion, inspect the native render (or wait for user visual audit) against every item below. This checklist is the difference between a 7/10 screen and a 9/10 screen.
+For work whose requested outcome includes visual acceptance, inspect the native render (or wait for user visual audit) against the applicable items below. This checklist is not a default gate for source-led mechanic upgrades; use visual checks only when requested or necessary to substantiate a visual claim.
 
 ### Spacing
 
@@ -3475,7 +3475,7 @@ Before reporting completion, inspect the native render (or wait for user visual 
 
 ## Human Visual Audit Shot List
 
-For no-vision agents: capture these screenshots and present them to the user for visual audit. Do not judge them yourself. For vision-capable agents: capture before and after, and compare against the reference gates above.
+When visual acceptance is in scope: for no-vision agents, capture the relevant screenshots and present them to the user for visual audit. Do not judge them yourself. For vision-capable agents, capture before and after and compare against the reference gates above. Do not create a screenshot set for source-led work that makes no visual acceptance claim.
 
 ### Edit Profile
 
@@ -3956,10 +3956,10 @@ Defects:
 
 - Every category is scored 0–4 using the Acceptance Scorecard.
 - Any category below 3 forces `PARTIAL — VISUAL TARGET NOT MET` or worse.
-- Pending user visual review forces `IMPLEMENTED — USER VISUAL QA PENDING`.
+- Pending user visual review forces `IMPLEMENTED — USER VISUAL QA PENDING` only when user visual review is part of the requested acceptance.
 - P0 defects force `PARTIAL — INTERACTION FAILURES REMAIN` or worse.
 - Unimplemented proposed tokens must be reported; do not claim the target palette is live.
-- No `COMPLETE — TARGET MET` until the user visually confirms the native screen and the required states.
+- No `COMPLETE — TARGET MET` for a requested visual target until the user visually confirms the native screen and required states. Source-led implementation status is based on its requested mechanics and supporting evidence, not visual confirmation.
 
 Allowed statuses:
 

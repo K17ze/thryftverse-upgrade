@@ -1,5 +1,9 @@
 # Thryftverse — Production Deployment & Jurisdictional Resilience Guide
 
+> **Status:** This is a future deployment reference, not the current runtime.
+> Development currently runs locally against the shared Compose backend;
+> managed providers and hosted builds are not active deployment targets.
+
 > **Audience:** DevOps / backend team responsible for provisioning and deploying the production environment, plus founders/legal counsel advising on jurisdictional structure.
 > **Last updated:** August 2026
 > **Stack:** Node.js API (Fastify) · Key Service (Node.js) · ML Service (Python/FastAPI) · PostgreSQL · Redis · S3-compatible object storage · Expo React Native mobile app

@@ -1,12 +1,7 @@
 name: Release Train
 
 on:
-  push:
-    branches:
-      - develop
-      - "release/*"
-    tags:
-      - "v*"
+  # Hosted EAS releases are opt-in while development runs locally.
   workflow_dispatch:
     inputs:
       channel:
@@ -30,6 +25,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  quality-gate:
+    name: Shared CI quality gate
+    if: ${{ !inputs.rollback_update_id }}
+    uses: ./.github/workflows/ci-gates.yml
+    secrets: inherit
+
   determine-channel:
     name: Determine release channel
     runs-on: ubuntu-latest
@@ -105,7 +106,7 @@ jobs:
 
   build-ios:
     name: EAS Build iOS
-    needs: [determine-channel, production-approval-gate]
+    needs: [determine-channel, production-approval-gate, quality-gate]
     # always() is required: on non-production runs the approval gate is
     # SKIPPED, and a job whose `needs` includes a skipped job is itself
     # skipped unless its `if` opts out of the default success() predicate.
@@ -114,6 +115,7 @@ jobs:
     if: >-
       always() &&
       needs.determine-channel.result == 'success' &&
+      needs.quality-gate.result == 'success' &&
       needs.determine-channel.outputs.is_rollback != 'true' &&
       (needs.production-approval-gate.result == 'success' ||
        needs.production-approval-gate.result == 'skipped')
@@ -146,10 +148,11 @@ jobs:
 
   build-android:
     name: EAS Build Android
-    needs: [determine-channel, production-approval-gate]
+    needs: [determine-channel, production-approval-gate, quality-gate]
     if: >-
       always() &&
       needs.determine-channel.result == 'success' &&
+      needs.quality-gate.result == 'success' &&
       needs.determine-channel.outputs.is_rollback != 'true' &&
       (needs.production-approval-gate.result == 'success' ||
        needs.production-approval-gate.result == 'skipped')
@@ -182,7 +185,7 @@ jobs:
 
   publish-update:
     name: Publish EAS Update
-    needs: [determine-channel, production-approval-gate, build-ios, build-android]
+    needs: [determine-channel, production-approval-gate, quality-gate, build-ios, build-android]
     # Every publish path — normal release AND rollback republish — flows
     # through the approval gate result. 'skipped' means the gate was not
     # required (non-production); 'success' means it was approved. A failed or
@@ -193,7 +196,7 @@ jobs:
       (needs.production-approval-gate.result == 'success' ||
        needs.production-approval-gate.result == 'skipped') &&
       (needs.determine-channel.outputs.is_rollback == 'true' ||
-       (needs.build-ios.result == 'success' && needs.build-android.result == 'success'))
+       (needs.quality-gate.result == 'success' && needs.build-ios.result == 'success' && needs.build-android.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ needs.determine-channel.outputs.channel }}

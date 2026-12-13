@@ -180,3 +180,13 @@ docs/audits/2026-10-29-feature-parity/implementation/native-20261101-results.jso
 
 # Report dump written by frontend/scripts/dump-all-violations.mjs
 frontend/all-color-violations.json
+
+# Craft Anything local runtime, run-control, and investigation state
+/.azrael/
+/craft.json
+/feed.json
+/usage.json
+/questions.json
+/agent-session.jsonl
+/inbox/
+/investigation.cany/

@@ -1821,7 +1821,7 @@
       "assessmentReports": [],
       "nativeEntrypoints": [
         {
-          "file": "frontend/src/creator/studio/context/usePosterFrames.ts",
+          "file": "frontend/src/creator/core/session/usePosterFrames.ts",
           "relation": "audit_source_anchor"
         },
         {

@@ -1,18 +1,7 @@
 name: EAS Build
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "frontend/**"
-      - ".github/workflows/eas-build.yml"
-  push:
-    tags:
-      - "v*"
-    paths:
-      - "frontend/**"
-      - ".github/workflows/eas-build.yml"
+  # Hosted builds are available on demand, not triggered by local-first work.
   workflow_dispatch:
     inputs:
       profile:
@@ -34,8 +23,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  quality-gate:
+    name: Shared CI quality gate
+    uses: ./.github/workflows/ci-gates.yml
+    secrets: inherit
+
   pre-build-gates:
     name: Pre-build quality gates
+    needs: quality-gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:

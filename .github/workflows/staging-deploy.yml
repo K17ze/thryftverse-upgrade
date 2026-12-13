@@ -1,13 +1,7 @@
 name: Staging Deploy
 
 on:
-  push:
-    branches:
-      - main
-      - develop
-    paths:
-      - "frontend/**"
-      - ".github/workflows/staging-deploy.yml"
+  # Hosted staging deploys are opt-in until a deployment target is selected.
   workflow_dispatch:
 
 permissions:
@@ -18,8 +12,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  quality-gate:
+    name: Shared CI quality gate
+    uses: ./.github/workflows/ci-gates.yml
+    secrets: inherit
+
   pre-build-gates:
     name: Pre-build quality gates
+    needs: quality-gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

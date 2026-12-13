@@ -25,8 +25,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  quality-gate:
+    name: Shared CI quality gate
+    uses: ./.github/workflows/ci-gates.yml
+    secrets: inherit
+
   build:
     name: EAS Build (production profile)
+    needs: quality-gate
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: build
@@ -82,9 +88,8 @@ jobs:
         working-directory: frontend
         env:
           BUILD_PLATFORM: ${{ matrix.platform }}
-        run: eas build --platform "$BUILD_PLATFORM" --non-interactive --profile production
-        env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform "$BUILD_PLATFORM" --non-interactive --profile production
 
   production-approval-gate:
     name: Production approval gate

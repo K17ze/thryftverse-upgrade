@@ -1,6 +1,7 @@
 name: CI Gates
 
 on:
+  workflow_call:
   pull_request:
     paths:
       - "frontend/**"
@@ -11,13 +12,16 @@ on:
       - "packages/domain/**"
       - "docs/product/**"
       - "scripts/verify-product-capabilities.mjs"
+      - "scripts/**"
       - "package.json"
+      - "package-lock.json"
+      - "docker-compose*.yml"
+      - "backend/docker-compose.yml"
+      - ".github/workflows/**"
       - ".github/workflows/ci-gates.yml"
   push:
     branches:
-      - "main"
-      - "develop"
-      - "release/*"
+      - "**"
     paths:
       - "frontend/**"
       - "backend/**"
@@ -27,52 +31,165 @@ on:
       - "packages/domain/**"
       - "docs/product/**"
       - "scripts/verify-product-capabilities.mjs"
+      - "scripts/**"
       - "package.json"
+      - "package-lock.json"
+      - "docker-compose*.yml"
+      - "backend/docker-compose.yml"
+      - ".github/workflows/**"
       - ".github/workflows/ci-gates.yml"
 
 permissions:
   contents: read
 
+# CI builds the web app without a running API; fixture mode must be explicit.
+env:
+  NEXT_PUBLIC_DATA_MODE: fixture
+
 concurrency:
-  group: ci-gates-${{ github.ref }}
+  group: ci-gates-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  frontend-typecheck:
-    name: Frontend TypeScript
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: TypeScript check
-        run: npx tsc --noEmit
-        working-directory: frontend
+  backend-ci:
+    name: Backend API, key service, and ML checks
+    uses: ./.github/workflows/backend-ci.yml
 
-  backend-typecheck:
-    name: Backend TypeScript
+  frontend-ci:
+    name: Native app checks
+    uses: ./.github/workflows/frontend-ci.yml
+
+  compose-entrypoints:
+    name: Compose entrypoint parity
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/api/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-        working-directory: backend/api
-      - name: TypeScript check
-        run: npx tsc --noEmit
-        working-directory: backend/api
+      - name: Compare resolved services, volumes, and build contexts
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          def required_environment_names(compose_file):
+              source = open(compose_file, encoding="utf-8").read()
+              required = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?", source))
+              required.update(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", source))
+              return required
+
+          def resolve(compose_files, synthetic_env_files=()):
+              command = ["docker", "compose", "--env-file", os.devnull]
+              for compose_file in compose_files:
+                  command.extend(["-f", compose_file])
+              command.extend(["config", "--format", "json"])
+              environment = os.environ.copy()
+              required_names = set()
+              for compose_file in synthetic_env_files:
+                  required_names.update(required_environment_names(compose_file))
+              environment.update({
+                  name: "ci-validation-" + name.lower().replace("_", "-")
+                  for name in required_names
+              })
+              result = subprocess.run(
+                  command,
+                  capture_output=True,
+                  text=True,
+                  check=False,
+                  env=environment,
+              )
+              if result.returncode:
+                  print(f"Compose config could not be resolved (exit {result.returncode}).")
+                  sys.exit(1)
+              try:
+                  return json.loads(result.stdout)
+              except json.JSONDecodeError:
+                  print("Compose config did not return valid JSON.")
+                  sys.exit(1)
+
+          root = resolve(["docker-compose.yml"])
+          compatibility = resolve(["backend/docker-compose.yml"])
+          production = resolve(
+              ["docker-compose.yml", "docker-compose.prod.yml"],
+              synthetic_env_files=["docker-compose.prod.yml"],
+          )
+          resolve(
+              ["backend/docker-compose.production.yml"],
+              synthetic_env_files=["backend/docker-compose.production.yml"],
+          )
+
+          def volume_mounts(config):
+              return {
+                  name: sorted(
+                      (
+                          mount.get("type"),
+                          mount.get("source"),
+                          mount.get("target"),
+                          mount.get("read_only", False),
+                      )
+                      for mount in service.get("volumes", [])
+                  )
+                  for name, service in config.get("services", {}).items()
+              }
+
+          def build_contexts(config):
+              contexts = {}
+              for name, service in config.get("services", {}).items():
+                  build = service.get("build")
+                  if isinstance(build, str):
+                      contexts[name] = {"context": build, "dockerfile": None}
+                  elif isinstance(build, dict):
+                      contexts[name] = {
+                          "context": build.get("context"),
+                          "dockerfile": build.get("dockerfile"),
+                      }
+              return contexts
+
+          def production_volume_isolated(volume_key):
+              production_volume = production.get("volumes", {}).get(volume_key, {})
+              production_name = production_volume.get("name")
+              development_names = {
+                  definition.get("name", name)
+                  for name, definition in root.get("volumes", {}).items()
+              }
+              return (
+                  production_volume.get("external") is True
+                  and bool(production_name)
+                  and production_name not in development_names
+              )
+
+          def loopback_bound(service_name):
+              ports = production.get("services", {}).get(service_name, {}).get("ports", [])
+              return bool(ports) and all(port.get("host_ip") == "127.0.0.1" for port in ports)
+
+          checks = {
+              "service definitions": sorted(root.get("services", {})) == sorted(compatibility.get("services", {})),
+              "service volume mounts": volume_mounts(root) == volume_mounts(compatibility),
+              "named volume definitions": root.get("volumes", {}) == compatibility.get("volumes", {}),
+              "build contexts": build_contexts(root) == build_contexts(compatibility),
+              "isolated external production volumes": all(
+                  production_volume_isolated(name)
+                  for name in (
+                      "thryftverse_pg_data",
+                      "thryftverse_meili_data",
+                      "minio_data",
+                      "thryftverse_redis_queue_data_prod",
+                  )
+              ),
+              "Redis cache has no volume mount": not production.get("services", {}).get("redis", {}).get("volumes", []),
+              "database and cache ports bind to loopback": all(
+                  loopback_bound(name) for name in ("postgres", "redis", "pgbouncer")
+              ),
+          }
+          failed = [name for name, matches in checks.items() if not matches]
+          if failed:
+              print("Compose entrypoints differ in: " + ", ".join(failed))
+              sys.exit(1)
+          print("Compose parity, production volume/network assertions, and production config syntax checks passed; no services were started.")
+          PY
 
   web:
     name: Web gates
@@ -467,42 +584,6 @@ jobs:
         run: node scripts/check-bundle-size.mjs
         working-directory: frontend
 
-  visual-gates:
-    name: Visual release gates
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: Visual release gates
-        run: node scripts/check-visual-release-gates.mjs
-        working-directory: frontend
-
-  production-residue:
-    name: Production residue check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: Production residue check
-        run: node scripts/check-production-residue.mjs
-        working-directory: frontend
-
   ssl-pin-validation:
     name: SSL pin validation
     runs-on: ubuntu-latest
@@ -519,24 +600,6 @@ jobs:
         working-directory: frontend
       - name: SSL pin validation (non-production — warnings only)
         run: node scripts/validate-ssl-pins.mjs
-        working-directory: frontend
-
-  design-token-lint:
-    name: Design token lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: Design token lint
-        run: node scripts/check-design-tokens.mjs
         working-directory: frontend
 
   surface-density:
@@ -561,60 +624,6 @@ jobs:
         run: node scripts/check-surface-density.mjs
         working-directory: frontend
         continue-on-error: true
-
-  animated-scroll:
-    name: Animated scroll check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: Animated scroll usage check
-        run: node scripts/check-animated-scroll-usage.mjs
-        working-directory: frontend
-
-  mockdata-boundary:
-    name: Mock data boundary
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: Mock data boundary check
-        run: node scripts/check-mockdata-boundary.mjs
-        working-directory: frontend
-
-  unit-tests:
-    name: Frontend unit tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-        working-directory: frontend
-      - name: Run unit tests
-        run: npx vitest run
-        working-directory: frontend
 
   maestro-e2e:
     name: Maestro E2E

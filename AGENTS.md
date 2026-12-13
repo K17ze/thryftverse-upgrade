@@ -1246,7 +1246,7 @@ For a visual change when visual validation is relevant and permitted, review the
 
 ---
 
-## 31. VISUAL FLAGSHIP CONVERGENCE LOOP — THE CANONICAL EXECUTION UNIT
+## 31. VISUAL FLAGSHIP CONVERGENCE LOOP — WHEN VISUAL WORK IS IN SCOPE
 
 Use this workflow for visual work when relevant and permitted, subject to the task-specific scope and validation rule at the start of this charter.
 
@@ -1302,22 +1302,22 @@ The same agent must not research → spec → implement → test → evaluate it
 
 It answers only: what looks weaker, what feels templated, what visually dominates incorrectly, where density differs, where crop/art direction fails, what a senior designer would reject immediately. Use an independent reviewer when available and permitted, and rework material findings. Report the review actually performed.
 
-### 31.5 Definition of done — native artifact required
+### 31.5 Definition of done — visual claims need visual evidence
 
-Engineering-ready is not visually done.
+Engineering-ready is not visually done when the requested outcome includes visual acceptance. For source-led upgrades, the completion target is the implemented mechanics and the evidence actually needed to support the reported claims; do not create screenshot sets, side-by-sides, visual review rounds, or campaign artifacts unless visual work is requested or necessary to substantiate a specific claim.
 
 ```text
 TypeScript 0 errors + tests pass + tokens compliant + no banned patterns
   = engineering-ready for visual review. NOT completion.
 
-Visual completion requires:
+When visual completion is requested or necessary to substantiate a claim, it requires:
   - a native artifact (screenshot). No screenshot = not visually reviewed.
   - a side-by-side at equal scale vs the benchmark. No side-by-side = not reference-validated.
   - an iteration when review identifies a material visual defect.
   - human acceptance only when the user explicitly requests it; do not imply it occurred otherwise.
 ```
 
-When native visual validation is needed but unavailable or restricted (§19), report `IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING` and identify the missing evidence. Do not claim a native visual review or reference match without the corresponding observation. Do not require human sign-off unless requested.
+When native visual validation is needed for the requested outcome but unavailable or restricted (§19), report `IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING` and identify the missing evidence. Do not claim a native visual review or reference match without the corresponding observation. Do not require human sign-off unless requested.
 
 ### 31.6 Generalize only after one screen proves the pattern
 
@@ -1325,7 +1325,7 @@ Validate a visual grammar on a representative screen before propagating it broad
 
 ### 31.7 Enforcement
 
-When relevant and permitted, run the repository's `frontend` visual release gate (`npm run check:visual-gates`). A TypeScript pass cannot establish visual quality (§4, §29).
+When visual work is in scope and relevant, run the repository's `frontend` visual release gate (`npm run check:visual-gates`). A TypeScript pass cannot establish visual quality (§4, §29); visual gates are not a default requirement for source-led mechanic changes.
 
 ---
 
@@ -1439,19 +1439,19 @@ TypeScript 0 errors + tests pass = engineering-ready. NOT functional completion.
 
 Functional completion requires:
   - UI renders real data from a live endpoint (not mock, not hardcoded).
-  - the live endpoint has been hit and returns expected rows (recorded).
+  - when the task requires live integration proof and the backend is available and authorized, the live endpoint has been hit and returns expected rows (recorded); otherwise identify the evidence still pending without substituting mock data or claiming live verification.
   - every mutation propagates to its full surface set.
   - the full state matrix is honest, including unknown-outcome.
   - every trust signal is evidenced by a backend row (fail-closed).
   - money/creation mutations are transactional + idempotent.
   - auth + privacy projections are correct (with a test for new entities).
   - no timer/subscription leak.
-  - live-endpoint cold-critic pass.
+  - live-endpoint cold-critic pass when live verification is in scope and available.
 ```
 
 ### 37.11 Two loops, one completion
 
-Apply the visual (§31) and functional (§37) loops when they are relevant to the requested surface and permitted. Report visual or live checks that remain pending; do not require both loops for unrelated tasks or claim evidence that was not obtained.
+Apply the visual (§31) and functional (§37) loops when relevant to the requested surface, necessary to support the claim, and permitted. Source-led work may complete on substantial coherent mechanics, raw APK/reference evidence, production edits, and existing targeted checks without screenshot or campaign artifacts. Preserve live backend truth, fail-closed security and trust rules, honest unknown outcomes, and report any live or visual evidence that remains pending. Do not require either loop for unrelated tasks or claim evidence that was not obtained.
 
 ### 37.12 Priority order
 

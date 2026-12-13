@@ -1,3 +1,7 @@
+# A stable development project keeps worktrees on the same local stack.
+# Compose's -p / COMPOSE_PROJECT_NAME overrides remain available when needed.
+name: thryftverse-upgrade
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -347,5 +351,11 @@ volumes:
     external: true
   thryftverse_meili_data:
     external: true
+  # Preserve the existing local queue/cache and object-store data across
+  # worktrees and even when a development stack is removed with `down -v`.
   redis_data:
+    name: thryftverse-upgrade_redis_data
+    external: true
   minio_data:
+    name: thryftverse-upgrade_minio_data
+    external: true

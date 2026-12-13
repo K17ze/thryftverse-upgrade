@@ -39,7 +39,7 @@
     "docker:up:prod": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build",
     "docker:down:prod": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml down",
     "docker:logs:prod": "docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml logs -f api ml-service key-service",
-    "deploy:prod:validate": "node scripts/validate-production-env.mjs .env.production",
+    "deploy:prod:validate": "npm --prefix backend/api run check:env -- --production-file ../../.env.production",
     "staging:shipping-ops": "node backend/scripts/staging-shipping-ops-rehearsal.mjs",
     "launch:phase8": "node backend/scripts/phase8-launch-ops.mjs --strict",
     "launch:phase8:full": "node backend/scripts/phase8-launch-ops.mjs --strict --run-rehearsal",

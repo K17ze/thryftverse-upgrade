@@ -7,6 +7,10 @@
 #   read_only, cap_drop ALL, no-new-privileges, non-root user,
 #   pids_limit, tmpfs for /tmp, pinned image versions.
 #
+# Set PROD_COMPOSE_PROJECT to the existing production project name. This
+# prevents the production overlay from silently inheriting the dev project.
+name: ${PROD_COMPOSE_PROJECT:?Set PROD_COMPOSE_PROJECT to the existing production project name}
+
 # Network segmentation:
 #   frontend  — public-facing (Caddy only)
 #   backend   — internal (api, worker, key-service, ml-service, minio)
@@ -70,7 +74,8 @@ services:
 
   # ── PostgreSQL — override for production ─────────────────────────────
   postgres:
-    ports:
+    # Replace the development binding, otherwise Compose retains both.
+    ports: !override
       - "127.0.0.1:5432:5432"
     <<: *default-security
     # PostgreSQL needs to chown the data dir and switch to the postgres user.
@@ -94,11 +99,18 @@ services:
     image: redis:7-alpine
     container_name: thryftverse-redis-cache-prod
     command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --appendonly no
-    ports:
+    # Cache is deliberately non-persistent; do not inherit the dev queue volume.
+    volumes: !reset []
+    ports: !override
       - "127.0.0.1:6380:6379"
     <<: *default-security
     user: "999:999"
     mem_limit: 512M
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          pids: 256
     logging: *default-logging
     networks:
       - db
@@ -140,7 +152,7 @@ services:
       RESERVE_POOL_SIZE: 5
       MAX_DB_CONNECTIONS: 100
       IGNORE_STARTUP_PARAMETERS: statement_timeout,extra_float_digits,search_path
-    ports:
+    ports: !override
       - "127.0.0.1:6432:5432"
     <<: *default-security
     mem_limit: 256M
@@ -160,6 +172,11 @@ services:
       - /tmp
       - /.minio
     mem_limit: 1G
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          pids: 256
     logging: *default-logging
     networks:
       - backend
@@ -180,6 +197,11 @@ services:
     ports: !reset []
     <<: *default-security
     mem_limit: 512M
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          pids: 256
     logging: *default-logging
     networks:
       - backend
@@ -203,6 +225,11 @@ services:
       - /tmp
       - /meili_tmp
     mem_limit: 2G
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          pids: 256
     logging: *default-logging
     networks:
       - backend
@@ -326,6 +353,11 @@ services:
       EASYSHIP_WEBHOOK_SECRET: ${EASYSHIP_WEBHOOK_SECRET:-}
     <<: *default-security
     mem_limit: 2G
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          pids: 256
     logging: *default-logging
     networks:
       - backend
@@ -491,6 +523,7 @@ services:
         limits:
           cpus: '1.5'
           memory: 1G
+          pids: 256
     logging: *default-logging
     networks:
       - backend
@@ -511,6 +544,11 @@ services:
       DECISION_SERVICE_TOKEN: ${DECISION_SERVICE_TOKEN:?DECISION_SERVICE_TOKEN is required}
     <<: *default-security
     mem_limit: 1G
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          pids: 256
     logging: *default-logging
     networks:
       - backend
@@ -615,10 +653,24 @@ services:
 
 # ── Named volumes (production additions) ──────────────────────────────
 volumes:
+  # The base file's external volumes are development data. Require an
+  # operator to select existing production volumes explicitly; do not create
+  # or migrate data implicitly during deployment.
+  thryftverse_pg_data:
+    name: ${PROD_POSTGRES_VOLUME:?Set PROD_POSTGRES_VOLUME to an existing production volume}
+    external: true
+  thryftverse_meili_data:
+    name: ${PROD_MEILI_VOLUME:?Set PROD_MEILI_VOLUME to an existing production volume}
+    external: true
+  minio_data:
+    name: ${PROD_MINIO_VOLUME:?Set PROD_MINIO_VOLUME to an existing production volume}
+    external: true
+  thryftverse_redis_queue_data_prod:
+    name: ${PROD_REDIS_QUEUE_VOLUME:?Set PROD_REDIS_QUEUE_VOLUME to an existing production volume}
+    external: true
   caddy_data:
   caddy_config:
   backup_data:
-  thryftverse_redis_queue_data_prod:
 
 # ── Network segmentation ──────────────────────────────────────────────
 # frontend  — public-facing network (Caddy only, bridges to backend)

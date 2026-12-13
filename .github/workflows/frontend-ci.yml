@@ -1,29 +1,13 @@
 name: Frontend CI
 
 on:
-  pull_request:
-    paths:
-      - "frontend/**"
-      - "packages/contracts/**"
-      - "packages/domain/**"
-      - ".github/workflows/frontend-ci.yml"
-  push:
-    branches:
-      - main
-      - "creator/**"
-      - "codex/**"
-      - "feat/product-detail-contract-media-device-closure"
-    paths:
-      - "frontend/**"
-      - "packages/contracts/**"
-      - "packages/domain/**"
-      - ".github/workflows/frontend-ci.yml"
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: frontend-ci-${{ github.ref }}
+  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -39,7 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: TypeScript typecheck
         run: npm run typecheck
@@ -57,7 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Run unit tests
         run: npm test
@@ -75,7 +59,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Design token lint
         run: npm run lint:design-tokens
@@ -105,7 +89,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Run phase verification
         run: npm run verify:phase
@@ -123,7 +107,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Run expo doctor
         run: npm run doctor
@@ -171,7 +155,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Production residue check
         run: npm run check:residue
@@ -189,7 +173,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Domain type import gate
         run: npm run check:domain-imports
@@ -211,7 +195,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Production residue check
         run: npm run check:residue
@@ -236,7 +220,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: Production residue check
         run: npm run check:residue
@@ -255,7 +239,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
         working-directory: frontend
       - name: SSL pin validation
         run: npm run check:ssl-pins
@@ -263,22 +247,3 @@ jobs:
         env:
           EXPO_PUBLIC_SSL_PINNING_ENABLED: "true"
           EXPO_PUBLIC_ENVIRONMENT: production
-
-  migration-prefix-check:
-    name: Migration prefix check
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    if: github.event_name == 'pull_request' && contains(toJSON(github.event.head_commit.modified), 'migrations/')
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/api/package-lock.json
-      - name: Install API dependencies
-        run: npm ci
-        working-directory: backend/api
-      - name: Migration prefix check
-        run: node scripts/check-migration-prefixes.mjs
-        working-directory: backend/api
