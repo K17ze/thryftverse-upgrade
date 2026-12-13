@@ -155,8 +155,9 @@ const OverlayBar = React.memo(function OverlayBar({
   const tapGesture = React.useMemo(() =>
     Gesture.Tap()
       .hitSlop({ top: 10, bottom: 10 })
-      .onEnd(() => {
+      .onEnd((_event, success) => {
         'worklet';
+        if (!success) return;
         runOnJS(onPress)();
       }),
     [onPress]
@@ -186,8 +187,9 @@ const OverlayBar = React.memo(function OverlayBar({
         startMsSV.value = newStart;
         dragOffsetSV.value += actualDeltaMs * pxPerMs;
       })
-      .onEnd(() => {
+      .onEnd((_event, success) => {
         'worklet';
+        if (!success) return;
         const finalStart = startMsSV.value;
         runOnJS(onMove)(overlay.id, { startMs: finalStart, endMs: finalStart + durationMs });
         runOnJS(haptic.light)();

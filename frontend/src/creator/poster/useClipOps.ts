@@ -22,7 +22,6 @@ import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composi
 import { updateLayerInPage } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ToastType } from '../../context/ToastContext';
-import type { PlaybackState } from '../core/playback';
 import type { HistoryCoalescing } from '../core/projectStore/history';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { AssetPickerMode } from '../shared/assetPickerModes';
@@ -43,7 +42,6 @@ import {
   reflowOverlayTimeRanges,
   retimePageOverlays,
 } from '../core/projectStore/composition/timelineDocOps';
-import { nearestBeatSourceMs, nearestTimelineBeatMs } from './timeline/trimSnap';
 import { planBeatAutoCuts } from './timeline/beatAutoCut';
 import { quantizeCreatorTimelineDeltaMs } from '../../../../packages/domain/creatorTimelineTimebase';
 
@@ -88,7 +86,6 @@ export interface UseClipOpsInput {
   /** Which page each clip originated from. */
   clipPageIndices: number[];
   /** The playback state snapshot (playhead position for trim/split). */
-  playbackState: PlaybackState;
   /** Commits a document snapshot through the history stack. */
   commitDocument: CommitDocumentFn;
   /** Removes a layer. From CreatorContext. `pageIndex` targets the clip's
@@ -110,22 +107,8 @@ export interface UseClipOpsInput {
   setPickerMode: (mode: AssetPickerMode | null) => void;
   /** The currently selected layer (for speed curve editing). */
   selectedLayer: CreatorLayer | null;
-  /**
-   * Analyzed beat markers for one media source (GAP-EDT-07). A trim edge
-   * of a clip sharing that `sourceUri` joins the existing snap family
-   * (playhead → same-source neighbour → beat) within the same SNAP_MS
-   * radius before the commit. Absent/null = today's snap behaviour exactly.
-   */
+  /** Analyzed beat markers for the beat auto-cut command. */
   beatMarkers?: PosterBeatMarkers | null;
-  /**
-   * Music-driven beat instants in ABSOLUTE timeline ms (GAP-EDT-07
-   * timeline half — see usePosterTimeline.musicBeatTimelineMs). A trim
-   * edge joins the same snap family in timeline space: the edge's current
-   * timeline position is compared against the mapped beats within the
-   * same SNAP_MS radius. Runs after the same-source beat snap so a
-   * clip's own audio keeps priority. Absent/null = unchanged behaviour.
-   */
-  musicBeatTimelineMs?: readonly number[] | null;
   /** Active inline text edits block clip deletion because it can change pages. */
   editingTextLayerId?: string | null;
 }
@@ -153,7 +136,6 @@ export function useClipOps({
   document,
   timelineClips,
   clipPageIndices,
-  playbackState,
   commitDocument,
   removeLayer,
   haptic,
@@ -165,7 +147,6 @@ export function useClipOps({
   setPickerMode,
   selectedLayer,
   beatMarkers,
-  musicBeatTimelineMs,
   editingTextLayerId = null,
 }: UseClipOpsInput): UseClipOpsResult {
   const { t } = useAppTranslation('creator');
@@ -189,79 +170,19 @@ export function useClipOps({
     // uses for duration.)
     const speed = clip.speed > 0 ? clip.speed : 1;
     const clipIdx = timelineClips.findIndex((c) => c.id === op.clipId);
-    // Read the projected start directly — summing clip durations
-    // diverges whenever a media-less page with durationMs occupies
-    // timeline span.
-    const clipStartMs = clip.timelineStartMs ?? 0;
-    const edgeStartMs = op.edge === 'end' ? clipStartMs + clip.durationMs : clipStartMs;
-    // Frame-quantize the requested drag on the project fps grid.
-    let timelineDeltaMs = quantizeCreatorTimelineDeltaMs(op.deltaMs, document.canvas.fps);
-    const SNAP_MS = 150;
-    const playheadMs = playbackState.currentTimeMs;
-    // Snap the edge's timeline position to the playhead.
-    if (Math.abs(edgeStartMs + timelineDeltaMs - playheadMs) < SNAP_MS) {
-      timelineDeltaMs = playheadMs - edgeStartMs;
-    }
-    let sourceDeltaMs = timelineDeltaMs * speed;
-    // Snap to adjacent clip boundaries — only meaningful when the
-    // neighbor shares the same source asset (split siblings), since
-    // trim values are source-time, not timeline-time.
-    if (op.edge === 'start' && clipIdx > 0) {
-      const prevClip = timelineClips[clipIdx - 1];
-      if (prevClip.sourceUri === clip.sourceUri
-        && Math.abs(clip.trimStartMs + sourceDeltaMs - prevClip.trimEndMs) < SNAP_MS) {
-        sourceDeltaMs = prevClip.trimEndMs - clip.trimStartMs;
-      }
-    }
-    if (op.edge === 'end' && clipIdx < timelineClips.length - 1) {
-      const nextClip = timelineClips[clipIdx + 1];
-      if (nextClip.sourceUri === clip.sourceUri
-        && Math.abs(clip.trimEndMs + sourceDeltaMs - nextClip.trimStartMs) < SNAP_MS) {
-        sourceDeltaMs = nextClip.trimStartMs - clip.trimEndMs;
-      }
-    }
-    // Snap the edge's SOURCE position to the analyzed beat grid
-    // (GAP-EDT-07) — same SNAP_MS radius, same strict comparison, and the
-    // same same-source rule as the neighbour snap just above: markers are
-    // instants in the analyzed audio's own time, so only a clip carrying
-    // that audio may land on them. It runs last in the snap family: cut
-    // continuity (playhead / split-sibling seams) is the structural snap
-    // and outranks the musical one when both are in range.
-    if (
-      beatMarkers
-      && beatMarkers.sourceUri === clip.sourceUri
-      && beatMarkers.markersMs.length > 0
-    ) {
-      const edgeSourceBaseMs = op.edge === 'start' ? clip.trimStartMs : clip.trimEndMs;
-      const beatMs = nearestBeatSourceMs(
-        beatMarkers.markersMs, edgeSourceBaseMs + sourceDeltaMs, SNAP_MS,
-      );
-      if (beatMs != null) {
-        sourceDeltaMs = beatMs - edgeSourceBaseMs;
-      }
-    }
-    // Music-driven beat snap (GAP-EDT-07 timeline half) — beats belonging
-    // to a PLACED music track rather than this clip's own audio. The
-    // comparison happens in timeline space, where the finger moves: the
-    // edge's current timeline position is edgeStartMs + sourceDelta/speed.
-    // It runs after the same-source snap so the clip's own audio keeps
-    // priority when both grids are in range, and cut continuity (the two
-    // snaps above) still outranks both musical snaps.
-    if (musicBeatTimelineMs && musicBeatTimelineMs.length > 0) {
-      const edgeTimelineMs = edgeStartMs + sourceDeltaMs / speed;
-      const beatTimelineMs = nearestTimelineBeatMs(
-        musicBeatTimelineMs, edgeTimelineMs, SNAP_MS,
-      );
-      if (beatTimelineMs != null) {
-        sourceDeltaMs = (beatTimelineMs - edgeStartMs) * speed;
-      }
-    }
+    // A drag already chose the visible detent on the UI thread. Quantize
+    // free movement and accessibility increments to the project frame grid.
+    const timelineDeltaMs = op.snapped
+      ? op.deltaMs
+      : quantizeCreatorTimelineDeltaMs(op.deltaMs, document.canvas.fps);
+    const sourceDeltaMs = timelineDeltaMs * speed;
     // Route through the pure timeline operation so bounds are
     // validated (MIN_TRIM floor, no negative duration) and
     // durationMs is recomputed consistently.
     const trimmedClips = op.edge === 'start'
       ? trimClipStart(timelineClips, op.clipId, sourceDeltaMs)
       : trimClipEnd(timelineClips, op.clipId, sourceDeltaMs);
+    if (trimmedClips === timelineClips) return;
     const trimmedClip = trimmedClips.find((c) => c.id === op.clipId);
     if (!trimmedClip) return;
     // Page-indexed write — updateLayer targets activePageIndex,
@@ -295,7 +216,7 @@ export function useClipOps({
       },
       t('composer.history.trimClip'),
     );
-  }, [timelineClips, document, clipPageIndices, playbackState.currentTimeMs, beatMarkers, musicBeatTimelineMs, commitDocument, t]);
+  }, [timelineClips, document, clipPageIndices, commitDocument, t]);
 
   const handleSlip = useCallback((op: SlipOp) => {
     // Slip: shift the source window without changing the clip's

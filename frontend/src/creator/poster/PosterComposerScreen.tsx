@@ -614,6 +614,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     handleCutoutAction: crop.handleCutoutAction,
     handleAdjustAction: toolActions.handleAdjustAction,
     handleAutoAdjust: effects.handleAutoAdjust,
+    isAutoAdjusting: effects.isAutoAdjusting,
     handleMultiFront: multi.handleMultiFront,
     handleMultiBack: multi.handleMultiBack,
     handleMultiDelete: multi.handleMultiDelete,

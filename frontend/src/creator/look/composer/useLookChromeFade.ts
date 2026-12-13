@@ -13,10 +13,6 @@ export function useLookChromeFade() {
   // Chrome-recedes-during-manipulation (Snapchat/Instagram pattern)
   const manipulationActiveSV = useSharedValue(0);
   const [isManipulating, setIsManipulating] = useState(false);
-  // Drag-to-trash: set to 1 by CreatorCanvas while the dragged layer's
-  // center is inside the bottom trash zone. Drives the TrashZone overlay
-  // highlight.
-  const isInTrashZoneSV = useSharedValue(0);
   // Chrome opacity is driven by a reaction on manipulationActiveSV so
   // the timing animation only starts when the manipulation state changes,
   // not on every frame of useAnimatedStyle.
@@ -38,7 +34,6 @@ export function useLookChromeFade() {
     manipulationActiveSV,
     isManipulating,
     setIsManipulating,
-    isInTrashZoneSV,
     chromeFadeStyle,
   };
 }

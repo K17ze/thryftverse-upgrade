@@ -24,7 +24,7 @@
  *   - AGENTS.md §17 (Motion and interaction)
  */
 import React, { useCallback } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, Text } from 'react-native';
 import Reanimated, {
   useAnimatedStyle,
   withTiming,
@@ -110,9 +110,7 @@ export function CreatorToolButton({
   const glyphColorRole = active ? 'scrim' as const : 'scrimMuted' as const;
 
   const handlePress = useCallback(() => {
-    // AnimatedPressable refuses the native press when disabled; guard here
-    // too so the contract holds behind any custom wrapper. Loading stays
-    // inert via disableAnimation + this guard (full opacity, no haptic).
+    // Match the native disabled state when activated through a wrapper.
     if (disabled || loading) return;
     haptic.selection();
     onPress?.();
@@ -141,10 +139,7 @@ export function CreatorToolButton({
   return (
     <AnimatedPressable
       onPress={handlePress}
-      // `disabled` covers the real disabled state only; `loading` uses
-      // disableAnimation + the onPress guard so the control stays
-      // full-opacity and inert, exactly as before.
-      disabled={disabled}
+      disabled={isDisabled}
       disableAnimation={loading}
       scaleValue={PRESS_SCALE}
       activeOpacity={1}
@@ -154,6 +149,7 @@ export function CreatorToolButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{
         disabled: isDisabled || undefined,
+        busy: loading || undefined,
         selected: active || undefined,
       }}
       testID={testID}
@@ -161,13 +157,11 @@ export function CreatorToolButton({
       // already owns a 48pt target, and extra slop overlaps adjacent tools.
       hitSlop={HitSlop.around(targetSize)}
       style={{
-        // The drawn box IS the touch target: a fixed 48pt width + height, so
-        // `HitSlop.around(targetSize)` below resolves to 0 and adjacent tools
-        // never borrow overlap from each other (creatorTouchTargetContract).
-        // Long labels ("Effects" at 12pt tracked) render at their natural
-        // width instead of being ellipsized — the rail is a horizontal
-        // ScrollView, so the wider cell scrolls rather than truncating.
-        width: targetSize,
+        // 48pt is the hit-target floor, not a cap: a 12pt tracked label like
+        // "Effects" measures wider than 48pt, and a fixed width clipped it
+        // mid-word. minWidth lets the cell grow to its label; the rail is a
+        // horizontal ScrollView so wider cells scroll instead of truncating.
+        minWidth: targetSize,
         minHeight: targetSize,
         alignItems: 'center',
         justifyContent: 'center',
@@ -218,7 +212,14 @@ export function CreatorToolButton({
           `STROKE_WIDTH` at glyphs/glyphShared.ts:16) belongs to a glyph that
           stands alone, not to a tile in a rail. */}
       <View style={styles.content}>
-        {loading ? null : glyph ? (
+        {loading ? (
+          <ActivityIndicator
+            size="small"
+            color={colors.scrimTextPrimary}
+            style={styles.spinner}
+            accessible={false}
+          />
+        ) : glyph ? (
           <CreatorGlyph
             name={glyph}
             size={IconSize.lg}
@@ -267,6 +268,7 @@ const styles = StyleSheet.create({
     height: PIN_SIZE,
     borderRadius: Radius.full,
   },
+  spinner: { width: IconSize.lg, height: IconSize.lg },
   content: {
     alignItems: 'center',
     justifyContent: 'center',

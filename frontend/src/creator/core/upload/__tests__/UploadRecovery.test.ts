@@ -429,6 +429,17 @@ describe('lifecycle races', () => {
 });
 
 describe('waitForProjectCompletion', () => {
+  it('waits only on the selected jobs even if an older upload is parked', async () => {
+    const manager = createManager(seed([
+      job('old', 'queued'),
+      { ...job('selected', 'completed'), remoteUrl: 'https://cdn.example/selected.jpg', finalizationId: 'final-1' },
+    ]));
+    manager.setOnline(false);
+    await expect(manager.waitForProjectCompletion('project-1', 50, { jobIds: ['selected'] }))
+      .resolves.toMatchObject([{ id: 'selected', status: 'completed' }]);
+    expect((await manager.getJobs('project-1')).find((entry) => entry.id === 'old')?.status).toBe('queued');
+  });
+
   it('resolves with paused jobs instead of hanging on user-paused work', async () => {
     const manager = createManager(seed([job('paused-job', 'paused')]));
     manager.setOnline(false);

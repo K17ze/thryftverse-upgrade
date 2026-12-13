@@ -87,7 +87,7 @@ const RailToolButton = React.memo(function RailToolButton({
   const { tool, pinned, selected } = cell;
 
   const handlePress = useCallback(() => {
-    if (tool.disabled) return;
+    if (tool.disabled || tool.busy) return;
     tool.onPress();
     // Record usage for personalization (pinning / recent tools).
     // Fire-and-forget — the hook persists asynchronously.
@@ -110,6 +110,7 @@ const RailToolButton = React.memo(function RailToolButton({
         active={selected}
         pinned={pinned}
         disabled={tool.disabled}
+        loading={tool.busy}
         onPress={handlePress}
         accessibilityLabel={tool.accessibilityLabel}
         accessibilityHint={hint}

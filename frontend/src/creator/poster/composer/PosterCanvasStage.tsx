@@ -42,7 +42,6 @@ import { promoteCanvasLayerSelection } from '../../core/a11y/CanvasAccessibility
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
 import { buildPosterTextLayer } from '../../canvas/buildPosterTextLayer';
 import { commitTextEdit, type TextLayer } from '../../core/projectStore/composition';
-import { TrashZone } from '../../surfaces/TrashZone';
 import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../controls/LayerFloatingMenu';
 import { safeZoneInsets } from '../../shared/safeZone';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
@@ -155,11 +154,9 @@ export interface PosterCanvasStageProps {
   transitionIncomingClip?: ProjectedClip | null;
   /** Populated by the canvas with the active video layer's player. */
   videoPlayerRef: React.MutableRefObject<VideoPlayerRef | null>;
-  /** 1 while a layer manipulation gesture is active (drives chrome fade + trash zone). */
+  /** 1 while a layer manipulation gesture is active (drives chrome fade). */
   manipulationActiveSV: SharedValue<number>;
   setIsManipulating: (active: boolean) => void;
-  /** 1 while the dragged layer's center is inside the trash zone. */
-  isInTrashZoneSV: SharedValue<number>;
   /** Long-press compare-to-original toggle. */
   compareOriginal: boolean;
   setCompareOriginal: (active: boolean) => void;
@@ -231,7 +228,6 @@ export function PosterCanvasStage({
   videoPlayerRef,
   manipulationActiveSV,
   setIsManipulating,
-  isInTrashZoneSV,
   compareOriginal,
   setCompareOriginal,
   floatingMenuVisible,
@@ -367,18 +363,12 @@ export function PosterCanvasStage({
             onMultiDragStart={handleMultiDragStart}
             onMultiDragCommit={handleMultiDragCommit}
             onLayerDelete={removeLayer}
-            onTrashZoneEnter={() => {
-              // Medium haptic when the dragged layer enters the trash
-              // zone — "you're about to delete" feedback.
-              haptic.medium();
-            }}
             playbackClock={playbackClock}
             currentTimeMs={playbackState.currentTimeMs}
             activeClip={canvasActiveClip}
             videoPlayerRef={videoPlayerRef}
             manipulationActiveSV={manipulationActiveSV}
             onManipulationChange={setIsManipulating}
-            isInTrashZoneSV={isInTrashZoneSV}
             compareOriginal={compareOriginal}
             onCanvasLongPress={() => {
               // The base media's hold arrives here too (the full-bleed
@@ -429,12 +419,6 @@ export function PosterCanvasStage({
               />
             </View>
           )}
-          {/* Drag-to-trash overlay — fades in during layer drag, highlights
-              when the dragged layer enters the bottom zone. Visual-only. */}
-          <TrashZone
-            manipulationActiveSV={manipulationActiveSV}
-            isInTrashZoneSV={isInTrashZoneSV}
-          />
         </View>
 
         {/* Canvas dim overlay — emphasises selected layers in multi-select */}

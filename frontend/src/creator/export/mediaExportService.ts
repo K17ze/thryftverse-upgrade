@@ -25,10 +25,14 @@ import {
   type ExportResult,
 } from '../../../modules/thryft-media-export/src';
 // Native single-clip video export module (Nitro HybridObject contract + JS
-// wiring). The native implementation (AVFoundation / Media3 Transformer) is
-// DEFERRED — this import is safe because the module's JS side degrades
-// gracefully: `isThryftVideoExportAvailable()` returns false when the native
-// HybridObject is not linked, preserving the existing fallback behaviour.
+// wiring). The native implementations exist in-module — Media3 Transformer
+// (android/…/VideoExportSession.kt, VideoExportPipeline.kt, Mp4FastStart.kt)
+// and AVFoundation (ios/…/VideoExportSession.swift, VideoCompositionBuilder.swift,
+// VideoOverlayCompositor.swift), each with their own unit tests. This import
+// is safe on every runtime because the module's JS side degrades gracefully:
+// `isThryftVideoExportAvailable()` returns false when the native HybridObject
+// is not linked in the running build (Expo Go, web, a dev client that has not
+// rebuilt), preserving the existing fallback behaviour.
 import {
   isVideoExportAvailable as isThryftVideoExportAvailable,
   exportVideo as exportVideoNative,
@@ -83,8 +87,16 @@ const MARKETPLACE_HD_INTENT: ExportIntentRequest = {
   surface: 'marketplace_hd',
   format: 'mp4',
   codec: 'h265',
+  // A square cap, not a landscape one. `singleClipOutputSize` fits the
+  // canvas aspect into this box, so a 1920×1080 box is *height*-bound for
+  // portrait content: a 9:16 canvas landed at 606×1080 under "HD" against
+  // 758×1350 under "Standard" — the premium tier delivered a smaller file
+  // than the free one, while its caption promised "Higher resolution".
+  // Capping both edges at 1920 makes HD dominate the feed box at every
+  // aspect ratio (9:16 → 1080×1920, 16:9 → 1920×1080, 1:1 → 1920×1920),
+  // which is what a tier named HD has to mean.
   maxWidth: 1920,
-  maxHeight: 1080,
+  maxHeight: 1920,
   fps: 30,
   bitrateBps: 8_000_000,
   hdrPolicy: 'preserve',
@@ -169,8 +181,9 @@ export function isVideoExportAvailable(): boolean {
   // Two native paths are wired:
   //   1. ThryftMediaExport (full CreatorDocument → AVFoundation/Media3).
   //   2. ThryftVideoExport (single-clip VideoExportRequest → AVFoundation/
-  //      Media3) — the flagship Nitro module. Its native implementation is
-  //      DEFERRED; until it is linked `isThryftVideoExportAvailable()`
+  //      Media3) — the flagship Nitro module, implemented natively in
+  //      ios/ and android/ with unit tests on both platforms. When it is
+  //      not linked in the running build `isThryftVideoExportAvailable()`
   //      returns false and this collapses to the ThryftMediaExport check,
   //      preserving the existing behaviour.
   return getMediaExport() !== null || isThryftVideoExportAvailable();

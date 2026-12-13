@@ -139,7 +139,6 @@ export function LookComposerWorkspace({
     manipulationActiveSV,
     isManipulating,
     setIsManipulating,
-    isInTrashZoneSV,
     chromeFadeStyle,
     entryPinnedUri,
     entryPinnedKind,
@@ -172,6 +171,7 @@ export function LookComposerWorkspace({
     autoAdjustActive,
     handleAutoAdjust,
     isAutoAdjusting,
+    autoAdjustWasReal,
     handleAIEffectApply,
     handleAIEffectRemove,
     handleMultiDragStart,
@@ -291,7 +291,6 @@ export function LookComposerWorkspace({
         insets={insets}
         manipulationActiveSV={manipulationActiveSV}
         setIsManipulating={setIsManipulating}
-        isInTrashZoneSV={isInTrashZoneSV}
         videoPlayerRef={videoPlayerRef}
         floatingMenuVisible={floatingMenuVisible}
         isManipulating={isManipulating}
@@ -390,6 +389,7 @@ export function LookComposerWorkspace({
         autoAdjustActive={autoAdjustActive}
         handleAutoAdjust={handleAutoAdjust}
         isAutoAdjusting={isAutoAdjusting}
+        autoAdjustWasReal={autoAdjustWasReal}
         currentAdjustments={currentAdjustments}
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}

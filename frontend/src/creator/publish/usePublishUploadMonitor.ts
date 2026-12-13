@@ -1,13 +1,7 @@
 // ── Publish upload monitor ─────────────────────────────────────────
-// All stage-driven side effects of the publish sheet: real-byte progress
-// sync, stage haptics, sheet-open haptic, success auto-close, upload-job
-// cleanup, persisted-attempt reconciliation on mount, and the AppState
-// background warning. Extracted verbatim from useCreatorPublishWorkflow.ts
-// — effect order is preserved exactly.
+// Stage feedback, cleanup, and recovery for the publish sheet.
 import { useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { withSpring, type SharedValue } from 'react-native-reanimated';
-import { Motion } from '../../theme/motionTokens';
 import { reconcilePublicationAttempts } from './publicationAttemptStore';
 import type { UseUploadManagerResult } from '../core/upload/useUploadManager';
 import type { useHaptic } from '../../hooks/useHaptic';
@@ -20,8 +14,6 @@ export interface PublishUploadMonitorParams {
   visible: boolean;
   onClose: () => void;
   uploadManager: UseUploadManagerResult;
-  progressWidth: SharedValue<number>;
-  reduceMotion: boolean;
   haptic: ReturnType<typeof useHaptic>;
   showToast: ReturnType<typeof useToast>['show'];
   setPublishState: (state: PublishState) => void;
@@ -32,29 +24,10 @@ export function usePublishUploadMonitor({
   visible,
   onClose,
   uploadManager,
-  progressWidth,
-  reduceMotion,
   haptic,
   showToast,
   setPublishState }: PublishUploadMonitorParams) {
   const { t } = useAppTranslation('creator');
-  // ── Smooth progress bar (UI-thread animated) ────────────────────
-  // During the upload stage, the bar reflects **real transmitted bytes**
-  // (uploadManager.progress, 0–1) mapped into the 0.15–0.7 range of the
-  // overall publish flow. No fake interpolation — the bar advances only
-  // when actual bytes are confirmed sent by XMLHttpRequest.onprogress.
-
-  // Sync real upload byte progress to the progress bar during upload.
-  useEffect(() => {
-    if (stage !== 'uploading') return;
-    if (uploadManager.totalBytes <= 0) return;
-    // Map upload progress (0..1) into the 0.15–0.7 range.
-    const fraction = 0.15 + uploadManager.progress * 0.55;
-    progressWidth.value = reduceMotion
-      ? fraction
-      : withSpring(fraction, Motion.spring.settle);
-  }, [stage, uploadManager.progress, uploadManager.totalBytes, reduceMotion, progressWidth]);
-
   // Haptic feedback when entering the success state
   useEffect(() => {
     if (stage === 'success') {

@@ -85,6 +85,7 @@ export function LookBottomSurfaces({
   autoAdjustActive,
   handleAutoAdjust,
   isAutoAdjusting,
+  autoAdjustWasReal,
   currentAdjustments,
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
@@ -139,6 +140,10 @@ export function LookBottomSurfaces({
   /** True while `computeAutoAdjust` runs its real pixel analysis — drives
    *  the button's loading state so a press during analysis is impossible. */
   isAutoAdjusting: React.ComponentProps<typeof AutoAdjustButton>['isLoading'];
+  /** Whether the applied auto-adjust came from real pixel analysis. `null`
+   *  means none has run yet. A curated-preset fallback must be labelled
+   *  "Enhance", never "Auto" (AGENTS.md §11). */
+  autoAdjustWasReal: boolean | null;
   currentAdjustments: React.ComponentProps<typeof AdjustPanel>['values'];
   handleEffectAdjustChange: React.ComponentProps<typeof AdjustPanel>['onChange'];
   handleEffectAdjustCommit: React.ComponentProps<typeof AdjustPanel>['onCommit'];
@@ -385,6 +390,7 @@ export function LookBottomSurfaces({
                   <AutoAdjustButton
                     isActive={autoAdjustActive}
                     isLoading={isAutoAdjusting}
+                    isRealAnalysis={autoAdjustWasReal ?? true}
                     onApply={handleAutoAdjust}
                   />
                 </View>

@@ -199,13 +199,17 @@ describe('live preview undo integrity', () => {
     editor.unmount();
   });
 
-  it('clears redo when a live preview is noted', () => {
+  it('restores redo after discarding a live preview', () => {
     const editor = mount();
     act(() => editor.read().layers.updateLayer('a', { opacity: 0.8 }));
     act(() => editor.read().undo());
     expect(editor.read().history.canRedo).toBe(true);
     act(() => editor.read().layers.updateLayerLive('a', { opacity: 0.2 }));
     expect(editor.read().history.canRedo).toBe(false);
+    act(() => editor.read().undo());
+    expect(editor.read().history.canRedo).toBe(true);
+    act(() => editor.read().redo());
+    expect(editor.read().document.pages[0].layers[0].opacity).toBe(0.8);
     editor.unmount();
   });
 

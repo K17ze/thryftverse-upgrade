@@ -40,7 +40,8 @@ export type { EffectPreviewRailProps } from './EffectPreviewRail';
 export { AdjustPanel } from './AdjustPanel';
 export type { AdjustPanelProps } from './AdjustPanel';
 
-export { computeAutoAdjust, isAutoAdjustNode, isRealAnalysis } from './AutoAdjust';
+export { computeAutoAdjust, isAutoAdjustNode, isFallbackPreset } from './AutoAdjust';
+export type { AutoAdjustResult } from './AutoAdjust';
 
 export {
   applyFilterToAllMediaLayers,

@@ -26,6 +26,8 @@
 //   failed       → "Couldn't publish"              (errorTitle)
 //   posted       → "Published"                     (sharedTitle)
 //   scheduled    → "Scheduled"                     (scheduledTitle)
+import type { DraftMeta } from '../core/projectStore/drafts';
+import type { CreatorDraftStorageOrigin } from '../core/projectStore/draftStorage';
 import type { UploadJob } from '../core/upload/UploadTypes';
 import type { PublicationAttempt } from './publicationAttemptStore';
 
@@ -37,11 +39,7 @@ export const POSTED_DISPLAY_MS = 6_000;
  *  24h matches the "finish posting" nag window — after that the draft
  *  list is the recovery surface and the feed stops carrying it. */
 export const FAILED_SURFACE_MS = 24 * 60 * 60 * 1_000;
-/** Gap window between "all upload jobs settled" and the persisted
- *  publish attempt row appearing. Uploads finish → re-validate → save
- *  document → THEN the attempt is written (it must precede the publish
- *  request). During that window the post is still in flight — keep the
- *  indicator up so it never blinks out mid-pipeline. */
+/** Leave a route back to the saved draft briefly after its uploads finish. */
 export const PUBLISH_TAIL_MS = 30_000;
 
 /** Job statuses that count as live pipeline work. */
@@ -60,11 +58,12 @@ export type PostingIndicatorPhase =
   | 'confirming'
   | 'paused'
   | 'unknownOutcome'
+  | 'uploaded'
   | 'failed'
   | 'posted'
   | 'scheduled';
 
-/** i18n key under `creator.publish` for each phase label. */
+/** Localized status or action for each phase. */
 export type PostingLabelKey =
   | 'publish.waitingForConnection'
   | 'publish.takingLonger'
@@ -72,6 +71,7 @@ export type PostingLabelKey =
   | 'publish.confirming'
   | 'publish.posting.paused'
   | 'publish.resultUnknown'
+  | 'common:mediaUpload.openDraft'
   | 'publish.errorTitle'
   | 'publish.sharedTitle'
   | 'publish.scheduledTitle';
@@ -83,6 +83,7 @@ export const PHASE_LABEL_KEY: Record<PostingIndicatorPhase, PostingLabelKey> = {
   confirming: 'publish.confirming',
   paused: 'publish.posting.paused',
   unknownOutcome: 'publish.resultUnknown',
+  uploaded: 'common:mediaUpload.openDraft',
   failed: 'publish.errorTitle',
   posted: 'publish.sharedTitle',
   scheduled: 'publish.scheduledTitle',
@@ -115,7 +116,7 @@ export type PostingThumb =
 export interface PostingIndicatorModel {
   visible: boolean;
   phase: PostingIndicatorPhase | null;
-  /** i18n key under the `creator` namespace for the phase label. */
+  /** Localized status or action for the row. */
   labelKey: PostingLabelKey | null;
   /** Whole-percent value for the 'uploading' label interpolation. */
   pct: number;
@@ -216,21 +217,61 @@ function mostRecentSettledAttempt(attempts: PublicationAttempt[]): PublicationAt
   return best;
 }
 
-/**
- * Derive the feed-level posting state. Precedence mirrors the pipeline —
- * actionable failures first, then live work, then the attempt verdict:
- *
- *   failed jobs → failed attempt → paused jobs → live jobs
- *   → pending attempt → settled attempt → publish tail → hidden
- *
- * Returns `{ visible: false }` when nothing is in flight, pending, or
- * recently settled — the indicator occupies zero feed space by default.
- */
+/** Resolve the same draft namespace the editor will reopen. */
+export function resolvePostingDraft(
+  documentId: string,
+  documentType: DraftMeta['type'],
+  libraries: readonly { origin: CreatorDraftStorageOrigin; drafts: DraftMeta[] }[],
+): { origin: CreatorDraftStorageOrigin; draft: DraftMeta } | null {
+  const matches = libraries.flatMap(({ origin, drafts }) =>
+    drafts.filter((draft) => draft.id === documentId && draft.type === documentType)
+      .map((draft) => ({ origin, draft })),
+  );
+  return matches.length === 1 && !matches[0].draft.quarantinedAt ? matches[0] : null;
+}
+
+/** One feed row describes the most recently active visible draft. */
 export function derivePostingIndicatorModel(input: PostingIndicatorInput): PostingIndicatorModel {
+  const projects = new Map<string, PostingIndicatorInput & { activityAt: number }>();
+  const projectFor = (documentId: string, activityAt: number) => {
+    let project = projects.get(documentId);
+    if (!project) {
+      project = { jobs: [], pendingAttempts: [], recentAttempts: [], now: input.now, isOffline: input.isOffline, activityAt };
+      projects.set(documentId, project);
+    } else {
+      project.activityAt = Math.max(project.activityAt, activityAt);
+    }
+    return project;
+  };
+  for (const job of input.jobs) {
+    if (job.status !== 'cancelled') projectFor(job.projectId, job.updatedAt).jobs.push(job);
+  }
+  for (const attempt of input.pendingAttempts) {
+    projectFor(attempt.documentId, Date.parse(attempt.requestStartedAt) || 0).pendingAttempts.push(attempt);
+  }
+  for (const attempt of input.recentAttempts) {
+    projectFor(attempt.documentId, settleTimestamp(attempt)).recentAttempts.push(attempt);
+  }
+
+  let selected = HIDDEN;
+  let latest = Number.NEGATIVE_INFINITY;
+  for (const project of projects.values()) {
+    if (project.activityAt <= latest) continue;
+    const model = deriveDraftPostingState(project);
+    if (!model.visible) continue;
+    latest = project.activityAt;
+    selected = model;
+  }
+  return selected;
+}
+
+function deriveDraftPostingState(input: PostingIndicatorInput): PostingIndicatorModel {
   const { isOffline, pendingAttempts, recentAttempts, now } = input;
-  // 'cancelled' rows are dead work — dropped before any verdict so a
-  // surviving row can never resurrect a dismissed upload.
-  const live = input.jobs.filter((j) => j.status !== 'cancelled');
+  const settledAttempt = mostRecentSettledAttempt(recentAttempts);
+  const pendingAttempt = mostRecentAttempt(pendingAttempts);
+  const committed = mostRecentSettledAttempt(recentAttempts.filter((attempt) => attempt.state === 'committed'));
+  const committedRequestAt = committed ? Date.parse(committed.requestStartedAt) : Number.NEGATIVE_INFINITY;
+  const live = input.jobs.filter((job) => !(job.createdAt <= committedRequestAt));
   const inFlight = live.filter((j) => IN_FLIGHT_STATUSES.has(j.status));
   const failedJobs = live.filter((j) => j.status === 'failed');
   const pausedJobs = live.filter((j) => j.status === 'paused');
@@ -241,15 +282,14 @@ export function derivePostingIndicatorModel(input: PostingIndicatorInput): Posti
   let totalBytes = 0;
   let uploadedBytes = 0;
   for (const j of live) {
-    totalBytes += j.sizeBytes;
-    uploadedBytes += j.progress * j.sizeBytes;
+    const bytes = j.preparedSource?.sizeBytes ?? j.sizeBytes;
+    totalBytes += bytes;
+    uploadedBytes += j.progress * bytes;
   }
   const byteProgress = totalBytes > 0 ? Math.min(1, uploadedBytes / totalBytes) : 0;
   const pct = Math.min(100, Math.max(0, Math.round(byteProgress * 100)));
 
   const job = primaryJob(live);
-  const pendingAttempt = mostRecentAttempt(pendingAttempts);
-  const settledAttempt = mostRecentSettledAttempt(recentAttempts);
   const docId = job?.projectId ?? pendingAttempt?.documentId ?? settledAttempt?.documentId ?? null;
   const docType = job
     ? documentTypeForJob(job)
@@ -279,12 +319,29 @@ export function derivePostingIndicatorModel(input: PostingIndicatorInput): Posti
     ...partial,
   });
 
+  // Once a command exists, its receipt governs this draft.
+  if (pendingAttempt) {
+    const startsAt = Date.parse(pendingAttempt.requestStartedAt);
+    const staleAt = startsAt + SENDING_STALE_MS;
+    const unresolved = pendingAttempt.state === 'unknown' || !Number.isFinite(staleAt) || now >= staleAt;
+    return finish({
+      phase: unresolved ? 'unknownOutcome' : 'confirming',
+      progress: 1,
+      tap: {
+        kind: unresolved ? 'checkAndOpenDraft' : 'openDraft',
+        documentId: pendingAttempt.documentId,
+        documentType: documentTypeForAttempt(pendingAttempt),
+      },
+      revalidateAt: unresolved ? null : staleAt,
+    });
+  }
+
   // ── 1. Failed upload jobs — the byte retry is real and one-tap. ──
   if (failedJobs.length > 0) {
     return finish({
       phase: 'failed',
       tap: { kind: 'retryJobs', jobIds: failedJobs.map((j) => j.id) },
-      failureKey: `jobs:${failedJobs.map((j) => j.id).sort().join(',')}`,
+      failureKey: `jobs:${failedJobs.map((job) => `${job.id}:${job.updatedAt}`).sort().join(',')}`,
     });
   }
 
@@ -293,17 +350,9 @@ export function derivePostingIndicatorModel(input: PostingIndicatorInput): Posti
   //      A failure superseded by a later COMMITTED attempt for the same
   //      document is resolved truth: the post landed, so the banner must
   //      not report a failure that the server already disproved. ──
-  const failedAttempt = recentAttempts.find(
-    (a) =>
-      a.state === 'failed'
-      && now - settleTimestamp(a) <= FAILED_SURFACE_MS
-      && !recentAttempts.some(
-        (b) =>
-          b.state === 'committed'
-          && b.documentId === a.documentId
-          && settleTimestamp(b) >= settleTimestamp(a),
-      ),
-  );
+  const failedAttempt = settledAttempt?.state === 'failed' && now - settleTimestamp(settledAttempt) < FAILED_SURFACE_MS
+    ? settledAttempt
+    : undefined;
   if (failedAttempt && inFlight.length === 0) {
     return finish({
       phase: 'failed',
@@ -328,52 +377,25 @@ export function derivePostingIndicatorModel(input: PostingIndicatorInput): Posti
   }
 
   // ── 4. Live upload work — offline > stalled > confirming > bytes. ──
-  if (inFlight.length > 0) {
-    if (isOffline) return finish({ phase: 'offline' });
-    if (inFlight.some((j) => j.status === 'stalled')) return finish({ phase: 'stalled' });
+  if (inFlight.length > 0 && docId && docType) {
+    const tap: PostingTapAction = { kind: 'openDraft', documentId: docId, documentType: docType };
+    if (isOffline) return finish({ phase: 'offline', tap });
+    if (inFlight.some((j) => j.status === 'stalled')) return finish({ phase: 'stalled', tap });
     const anyTransferring = inFlight.some(
       (j) => j.status === 'queued' || j.status === 'initiating' || j.status === 'uploading',
     );
     if (!anyTransferring) {
       // Every live job is past the byte boundary — server confirmation.
-      return finish({ phase: 'confirming', progress: 1 });
+      return finish({ phase: 'confirming', progress: 1, tap });
     }
     return finish({
       phase: 'uploading',
-      tap: docId && docType ? { kind: 'openDraft', documentId: docId, documentType: docType } : { kind: 'none' },
-    });
-  }
-
-  // ── 5. Pending publish attempt — the request left the device. ──
-  if (pendingAttempt) {
-    if (pendingAttempt.state === 'unknown') {
-      return finish({
-        phase: 'unknownOutcome',
-        progress: 1,
-        tap: {
-          kind: 'checkAndOpenDraft',
-          documentId: pendingAttempt.documentId,
-          documentType: documentTypeForAttempt(pendingAttempt),
-        },
-      });
-    }
-    // 'sending' ages into 'unknown' — schedule a re-derive at the
-    // boundary so the label never claims live progress past the point
-    // where the outcome is honestly ambiguous.
-    return finish({
-      phase: 'confirming',
-      progress: 1,
-      tap: {
-        kind: 'openDraft',
-        documentId: pendingAttempt.documentId,
-        documentType: documentTypeForAttempt(pendingAttempt),
-      },
-      revalidateAt: new Date(pendingAttempt.requestStartedAt).getTime() + SENDING_STALE_MS,
+      tap,
     });
   }
 
   // ── 6. Recently settled attempt — the brief terminal beat. ──
-  if (settledAttempt && now - settleTimestamp(settledAttempt) <= POSTED_DISPLAY_MS) {
+  if (settledAttempt && now - settleTimestamp(settledAttempt) < POSTED_DISPLAY_MS) {
     if (settledAttempt.state === 'committed') {
       // A schedule row committed with a future dueAt is "Scheduled",
       // not "Published" — the scheduledFor stamp distinguishes it from
@@ -390,14 +412,18 @@ export function derivePostingIndicatorModel(input: PostingIndicatorInput): Posti
     return HIDDEN;
   }
 
-  // ── 7. Publish tail — uploads settled; the attempt row lands within
-  //      a few seconds of the document save. Keep the indicator up so
-  //      it doesn't blink out mid-pipeline. Keyed on the newest job
-  //      write so a stale settled queue can never fake an active post. ──
-  if (live.length > 0 && live.every((j) => j.status === 'completed')) {
-    const lastWrite = Math.max(...live.map((j) => j.updatedAt));
-    if (now - lastWrite <= PUBLISH_TAIL_MS) {
-      return finish({ phase: 'confirming', progress: 1, revalidateAt: lastWrite + PUBLISH_TAIL_MS });
+  // Upload receipts prove that media arrived. A separate publication
+  // attempt is required before the feed can say the server is confirming a post.
+  if (docId && docType && live.length > 0
+    && live.every((job) => job.status === 'completed' && job.finalizationId && job.remoteUrl)) {
+    const expiresAt = Math.max(...live.map((job) => job.updatedAt)) + PUBLISH_TAIL_MS;
+    if (now < expiresAt) {
+      return finish({
+        phase: 'uploaded',
+        progress: 1,
+        tap: { kind: 'openDraft', documentId: docId, documentType: docType },
+        revalidateAt: expiresAt,
+      });
     }
   }
 

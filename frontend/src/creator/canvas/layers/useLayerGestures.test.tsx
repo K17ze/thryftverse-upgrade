@@ -5,6 +5,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import { baseLayer } from '../../core/projectStore/composition/baseLayer';
 import { useLayerGestures, type LayerGestureParams } from './useLayerGestures';
 import type { LayerTransformValues } from './layerManipulation';
+import type { LayerTrashTarget } from './layerGeometry';
 import { SelectionHandles } from './SelectionHandles';
 
 type Event = { translationX: number; translationY: number; scale: number; rotation: number; numberOfPointers?: number };
@@ -76,11 +77,11 @@ function mount(group = false, uiRegistry = false, handles = false, layerOverride
     siblingLayers: [], mode: 'edit', canvasWidth: 100, canvasHeight: 100,
     translateX: shared(layer.x * 100), translateY: shared(layer.y * 100), scaleSV: shared(layer.scale), rotationSV: shared(layer.rotation),
     startX: shared(0), startY: shared(0), startScale: shared(layer.scale), startRotation: shared(layer.rotation),
-    liftSV: shared(0), wasInTrashZoneSV: shared(0), didSnap: shared(0), lastBadgeSV: shared(-1),
-    manipulationActiveSV: shared(0), isInTrashZoneSV: shared(0), setShowGuides: vi.fn(), onGuidesChange: vi.fn(),
+    liftSV: shared(0), didSnap: shared(0), lastBadgeSV: shared(-1),
+    manipulationActiveSV: shared(0), trashTargetSV: shared<LayerTrashTarget | null>(null), setShowGuides: vi.fn(), onGuidesChange: vi.fn(),
     onTransformChange: change, onDelete: remove, onManipulationChange: manipulation,
     onPress: vi.fn(), onDoubleTap: vi.fn(), onLongPress: vi.fn(),
-    haptic: { light: vi.fn(), heavy: vi.fn(), selection: vi.fn() } as unknown as LayerGestureParams['haptic'],
+    haptic: { light: vi.fn(), medium: vi.fn(), heavy: vi.fn(), selection: vi.fn() } as unknown as LayerGestureParams['haptic'],
     isMultiSelectActive: group,
   };
   if (group) {
@@ -111,9 +112,9 @@ function mount(group = false, uiRegistry = false, handles = false, layerOverride
     const event = { translationX: 0, translationY: 0, scale: 1, rotation: 0, ...values };
     events.set(name, event); mock.handlers.get(name)!.update!(event);
   });
-  const finish = (name: string, success = true) => act(() => {
+  const finish = (name: string, success = true, release: Partial<Event> = {}) => act(() => {
     const callbacks = mock.handlers.get(name)!;
-    const event = events.get(name) ?? { translationX: 0, translationY: 0, scale: 1, rotation: 0 };
+    const event = { translationX: 0, translationY: 0, scale: 1, rotation: 0, ...events.get(name), ...release };
     callbacks.end?.(event, success); callbacks.finish!(event, success);
   });
   const adjust = (label: string, action: string) => act(() => {
@@ -256,25 +257,63 @@ describe('layer manipulation transactions', () => {
 
   it('rolls the whole manipulation back when one participant is cancelled and never deletes over trash', () => {
     const editor = mount();
-    editor.start('Pan'); editor.start('Pinch');
-    editor.update('Pan', { translationY: 44 }); editor.update('Pinch', { scale: 2 });
-    expect(editor.params.isInTrashZoneSV!.value).toBe(1);
+    editor.start('Pan'); editor.update('Pan', { translationY: 15 });
+    expect(editor.params.trashTargetSV?.value).toEqual({ layerId: 'layer', armed: true });
+    editor.start('Pinch'); editor.update('Pinch', { scale: 2 });
+    expect(editor.params.trashTargetSV?.value).toBeNull();
     editor.finish('Pan', false);
     expect([editor.params.translateX.value, editor.params.translateY.value, editor.params.scaleSV.value]).toEqual([50, 50, 1]);
     editor.update('Pinch', { scale: 3 }); editor.finish('Pinch');
     expect(editor.params.scaleSV.value).toBe(1);
     expect(editor.remove).not.toHaveBeenCalled(); expect(editor.change).not.toHaveBeenCalled();
-    expect(editor.params.isInTrashZoneSV!.value).toBe(0);
+    expect(editor.params.trashTargetSV?.value).toBeNull();
     editor.unmount();
   });
 
   it('ignores a recognizer that fails before activation and deletes only a successful released drag', () => {
     const editor = mount();
-    editor.start('Pan'); editor.update('Pan', { translationY: 44 });
+    editor.start('Pan');
+    expect(editor.params.trashTargetSV?.value).toEqual({ layerId: 'layer', armed: false });
+    editor.update('Pan', { translationY: 15 });
+    editor.update('Pan', { translationY: 16 });
+    expect(editor.params.haptic.medium).toHaveBeenCalledTimes(1);
     editor.finish('Pinch', false);
     expect(editor.params.manipulationActiveSV!.value).toBe(1);
     editor.finish('Pan');
     expect(editor.remove).toHaveBeenCalledExactlyOnceWith('layer'); expect(editor.change).not.toHaveBeenCalled();
+    expect(editor.params.trashTargetSV?.value).toBeNull();
+    editor.unmount();
+  });
+
+  it('keeps the layer when the finger leaves trash on the release frame', () => {
+    const editor = mount();
+    editor.start('Pan'); editor.update('Pan', { translationY: 15 });
+    expect(editor.params.trashTargetSV?.value?.armed).toBe(true);
+    editor.finish('Pan', true, { translationX: 48 });
+    expect(editor.remove).not.toHaveBeenCalled();
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { x: 0.9, y: 0.65 });
+    editor.unmount();
+  });
+
+  it.each([{ translationY: 44 }, { translationX: -27, translationY: 7 }])('keeps a layer dropped outside the visible pill at %o', (point) => {
+    const editor = mount();
+    editor.start('Pan'); editor.update('Pan', point);
+    expect(editor.params.trashTargetSV?.value?.armed).toBe(false);
+    editor.finish('Pan');
+    expect(editor.remove).not.toHaveBeenCalled();
+    expect(editor.change).toHaveBeenCalledTimes(1);
+    editor.unmount();
+  });
+
+  it('withdraws the target for the rest of a drag when a second finger joins', () => {
+    const editor = mount();
+    editor.start('Pan'); editor.update('Pan', { translationY: 15, numberOfPointers: 1 });
+    expect(editor.params.trashTargetSV?.value?.armed).toBe(true);
+    editor.update('Pan', { translationY: 15, numberOfPointers: 2 });
+    editor.update('Pan', { translationY: 15, numberOfPointers: 1 });
+    expect(editor.params.trashTargetSV?.value).toBeNull();
+    editor.finish('Pan');
+    expect(editor.remove).not.toHaveBeenCalled();
     editor.unmount();
   });
 

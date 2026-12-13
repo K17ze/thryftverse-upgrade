@@ -20,9 +20,12 @@
  * Per AGENTS.md §11: this is real analysis, not static constants labeled
  * "intelligent." If the analysis pipeline fails (e.g. readPixels is not
  * available on a platform), it falls back to a conservative curated
- * preset — and the UI honestly labels it "Enhance" in that case (see
- * `isRealAnalysis` flag). The fallback is clearly marked via
- * `isFallbackPreset()`.
+ * preset — and `computeAutoAdjust` reports that in its return value so the
+ * UI can honestly label it "Enhance" instead of "Auto". The truth travels
+ * with the result, never through module state: the poster and Look
+ * composers both call this, and a shared "was the last call real?" flag
+ * would let one composer's fallback silently re-label the other's real
+ * analysis (and a concurrent call would race it).
  *
  * Per spec 07 §6: the adjustments are deliberately conservative so they
  * improve most photos without looking over-processed.
@@ -115,24 +118,28 @@ export function isFallbackPreset(node: AdjustNode): boolean {
 // ── Public API ──────────────────────────────────────────────────────────
 
 /**
- * Whether the last `computeAutoAdjust` call used real pixel analysis.
- * The UI uses this to label the button "Auto" (real analysis) or "Enhance"
- * (curated preset fallback). Per AGENTS.md §11: never label static
- * constants as "intelligent" or "auto."
+ * The outcome of one `computeAutoAdjust` call.
+ *
+ * `realAnalysis` is load-bearing, not metadata: it is the difference
+ * between "we read this photo's pixels and corrected what was wrong with
+ * it" and "we applied the same hand-tuned preset to every photo." The UI
+ * must not present the second as the first (AGENTS.md §11 — a curated
+ * preset labelled "Auto" is a fabricated capability).
  */
-let lastCallWasRealAnalysis = false;
-
-/**
- * Returns true if the last `computeAutoAdjust` call performed real
- * pixel-level analysis (vs. falling back to the curated preset).
- */
-export function isRealAnalysis(): boolean {
-  return lastCallWasRealAnalysis;
+export interface AutoAdjustResult {
+  /** The adjust node to apply to the layer. */
+  node: AdjustNode;
+  /**
+   * True when real pixel analysis produced `node`. False means the pipeline
+   * could not read the image and `node` is the curated `ENHANCE_FALLBACK`
+   * preset — label the control "Enhance", never "Auto".
+   */
+  realAnalysis: boolean;
 }
 
 /**
  * Performs real content-aware image analysis and returns conservative
- * adjustment values.
+ * adjustment values, together with whether the analysis actually ran.
  *
  * Pipeline:
  * 1. Resize to 64×64 via expo-image-manipulator.
@@ -140,24 +147,21 @@ export function isRealAnalysis(): boolean {
  * 3. Compute luminance histogram, clipping, white balance, saturation.
  * 4. Map analysis to conservative adjustment values.
  *
- * If any step fails, falls back to `ENHANCE_FALLBACK` and sets
- * `isRealAnalysis()` to false.
+ * If any step fails, falls back to `ENHANCE_FALLBACK` and reports
+ * `realAnalysis: false` — the caller decides how to label it.
  *
  * @param imageUri - URI of the image to analyze (local file or remote).
- * @returns An `adjust` effect node with content-aware values.
+ * @returns The adjust node plus whether it came from real analysis.
  */
-export async function computeAutoAdjust(imageUri: string): Promise<AdjustNode> {
+export async function computeAutoAdjust(imageUri: string): Promise<AutoAdjustResult> {
   try {
     const analysis = await analyzeImage(imageUri);
     if (!analysis) {
-      lastCallWasRealAnalysis = false;
-      return { ...ENHANCE_FALLBACK };
+      return { node: { ...ENHANCE_FALLBACK }, realAnalysis: false };
     }
-    lastCallWasRealAnalysis = true;
-    return analysisToAdjustments(analysis);
+    return { node: analysisToAdjustments(analysis), realAnalysis: true };
   } catch {
-    lastCallWasRealAnalysis = false;
-    return { ...ENHANCE_FALLBACK };
+    return { node: { ...ENHANCE_FALLBACK }, realAnalysis: false };
   }
 }
 

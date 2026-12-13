@@ -432,8 +432,8 @@ export function PosterTimelineDock({
                     }
                   }, onInlineEditBlocked);
                 }}
-                onTrimClip={(clipId, edge, deltaMs) =>
-                  handleTimelineOperation({ type: 'trim', clipId, edge, deltaMs })
+                onTrimClip={(clipId, edge, deltaMs, snapped) =>
+                  handleTimelineOperation({ type: 'trim', clipId, edge, deltaMs, snapped })
                 }
                 onSlipClip={(clipId, deltaMs) =>
                   handleTimelineOperation({ type: 'slip', clipId, deltaMs })

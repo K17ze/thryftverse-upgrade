@@ -130,6 +130,7 @@ export interface CreatorContextValue {
   saveDeviceRecoveryCopy: () => Promise<void>;
 
   saveDraft: () => Promise<void>;
+  saveDraftSnapshot: (reviewedDocument?: CreatorDocument) => Promise<CreatorDocument>;
   beginDrawingEdit: (pageId: string, layer: DrawingLayer, editingExisting: boolean) => DrawingEditSession;
   loadDraft: (id: string) => Promise<boolean>;
 
@@ -476,7 +477,7 @@ export function CreatorProvider({ children, initialType, draftId, draftOrigin, t
     setDocument,
   });
 
-  const { autosaveStatus, saveDraft, retryAutosave, saveDeviceRecoveryCopy } = useAutosave({
+  const { autosaveStatus, saveDraft, saveDraftSnapshot, retryAutosave, saveDeviceRecoveryCopy } = useAutosave({
     document,
     documentRef,
     isDirty,
@@ -695,6 +696,7 @@ export function CreatorProvider({ children, initialType, draftId, draftOrigin, t
       retryAutosave,
       saveDeviceRecoveryCopy,
       saveDraft,
+      saveDraftSnapshot,
       beginDrawingEdit,
       loadDraft,
       clipboard,
@@ -782,6 +784,7 @@ export function CreatorProvider({ children, initialType, draftId, draftOrigin, t
       retryAutosave,
       saveDeviceRecoveryCopy,
       saveDraft,
+      saveDraftSnapshot,
       beginDrawingEdit,
       loadDraft,
       clipboard,

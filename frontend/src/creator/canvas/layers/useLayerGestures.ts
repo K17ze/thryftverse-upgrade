@@ -15,9 +15,11 @@ import { beginLayerManipulation, finishLayerManipulation, settleLayerManipulatio
 import { applyRotationDetent, applyScaleConstraint, snapWithHysteresis } from './layerTransformSnap';
 import {
   RAD_TO_DEG,
-  TRASH_ZONE_X_RADIUS,
-  TRASH_ZONE_Y_MIN,
-  normaliseDegrees } from './layerGeometry';
+  getLayerTrashBounds,
+  isOverLayerTrash,
+  normaliseDegrees,
+  type LayerTrashTarget,
+} from './layerGeometry';
 
 export type MultiDragChannel = {
   dx: SharedValue<number>;
@@ -146,8 +148,7 @@ export interface LayerGestureParams {
   manipulationActiveSV?: SharedValue<number>;
   onManipulationChange?: (active: boolean) => void;
   onGuidesChange?: (guides: { vertical: number[]; horizontal: number[]; center: boolean } | null) => void;
-  isInTrashZoneSV?: SharedValue<number>;
-  onTrashZoneEnter?: (layerId: string) => void;
+  trashTargetSV?: SharedValue<LayerTrashTarget | null>;
   /** Object pinning — when true this layer's next pan is a pin-drag:
    *  the sticker tracks pin candidates and releasing over one calls
    *  onPinCommit instead of a plain transform commit. */
@@ -171,7 +172,6 @@ export interface LayerGestureParams {
   startScale: SharedValue<number>;
   startRotation: SharedValue<number>;
   liftSV: SharedValue<number>;
-  wasInTrashZoneSV: SharedValue<number>;
   didSnap: SharedValue<number>;
   lastBadgeSV: SharedValue<number>;
   setShowGuides: (show: boolean) => void;
@@ -214,8 +214,7 @@ export function useLayerGestures({
   manipulationActiveSV,
   onManipulationChange,
   onGuidesChange,
-  isInTrashZoneSV,
-  onTrashZoneEnter,
+  trashTargetSV,
   pinArmed = false,
   pinHoverSV,
   pinTargets,
@@ -229,7 +228,6 @@ export function useLayerGestures({
   startScale,
   startRotation,
   liftSV,
-  wasInTrashZoneSV,
   didSnap,
   lastBadgeSV,
   setShowGuides,
@@ -280,14 +278,13 @@ export function useLayerGestures({
           session.value = { ...state, active: 0, cancelled: true };
           if (manipulationActiveSV) manipulationActiveSV.value = 0;
           liftSV.value = 0;
-          wasInTrashZoneSV.value = 0;
-          if (isInTrashZoneSV) isInTrashZoneSV.value = 0;
+          if (trashTargetSV?.value?.layerId === layer.id) trashTargetSV.value = null;
         })();
       }
       if (multiDrag) runOnUI(releaseMultiDragOnUI)(multiDrag, layer.id, multiEpoch.value);
     };
   }, [layer.id, multiDrag, multiEpoch, session, onManipulationChange, setShowGuides, onGuidesChange,
-    translateX, translateY, scaleSV, rotationSV, manipulationActiveSV, liftSV, wasInTrashZoneSV, isInTrashZoneSV]);
+    translateX, translateY, scaleSV, rotationSV, manipulationActiveSV, liftSV, trashTargetSV]);
   const beginManipulation = useCallback((part: number) => {
     'worklet';
     const previous = session.value;
@@ -298,13 +295,16 @@ export function useLayerGestures({
     if (next === previous) return false;
     if ((part & HANDLE_PARTS) !== 0) scaleSnapAllowedSV.value = 1;
     session.value = next;
+    if (next.participants !== PAN_PART && trashTargetSV?.value?.layerId === layer.id) {
+      trashTargetSV.value = null;
+    }
     if (wasIdle) {
       if (manipulationActiveSV) manipulationActiveSV.value = 1;
       runOnJS(notifyManipulation)(true);
       liftSV.value = 1;
     }
     return !session.value.cancelled;
-  }, [session, translateX, translateY, scaleSV, rotationSV, manipulationActiveSV, notifyManipulation, liftSV, scaleSnapAllowedSV]);
+  }, [session, translateX, translateY, scaleSV, rotationSV, manipulationActiveSV, notifyManipulation, liftSV, scaleSnapAllowedSV, trashTargetSV, layer.id]);
 
 
   const handlePress = useCallback(() => {
@@ -390,19 +390,18 @@ export function useLayerGestures({
     finally { notifyCompletion(revision); }
   }, [haptic, onDelete, layer.id, notifyCompletion]);
 
-  const finishManipulation = useCallback((part: number, success: boolean, allowScaleSnap = true) => {
+  const finishManipulation = useCallback((part: number, success: boolean, allowScaleSnap = true, deleteLayer = false) => {
     'worklet';
     const previous = session.value;
     if ((previous.active & part) === 0) return;
     if (!allowScaleSnap) scaleSnapAllowedSV.value = 0;
     const next = finishLayerManipulation(previous, part, success);
     session.value = next;
+    if (part === PAN_PART && trashTargetSV?.value?.layerId === layer.id) trashTargetSV.value = null;
     if (next.cancelled) {
       translateX.value = next.origin.x; translateY.value = next.origin.y;
       scaleSV.value = next.origin.scale; rotationSV.value = next.origin.rotation;
-      wasInTrashZoneSV.value = 0;
       if (pinHoverSV) pinHoverSV.value = '';
-      if (isInTrashZoneSV) isInTrashZoneSV.value = 0;
       if (multiDrag && multiDrag.owner.value === layer.id && multiDrag.epoch.value === multiEpoch.value) {
         multiDrag.active.value = 0; multiDrag.dx.value = 0; multiDrag.dy.value = 0; multiDrag.owner.value = '';
       }
@@ -413,9 +412,6 @@ export function useLayerGestures({
     runOnJS(setShowGuides)(false);
     runOnJS(setGestureBadge)(null);
     if (onGuidesChange) runOnJS(onGuidesChange)(null);
-    const inTrash = wasInTrashZoneSV.value === 1;
-    wasInTrashZoneSV.value = 0;
-    if (isInTrashZoneSV) isInTrashZoneSV.value = 0;
     if (next.cancelled) { runOnJS(notifyCompletion)(next.revision); return; }
     const values = { x: translateX.value, y: translateY.value, scale: scaleSV.value, rotation: rotationSV.value };
     if (canvasWidth <= 0 || canvasHeight <= 0 || !Number.isFinite(values.x) || !Number.isFinite(values.y)
@@ -428,7 +424,7 @@ export function useLayerGestures({
       runOnJS(notifyCompletion)(next.revision);
       return;
     }
-    if (!isMultiSelectActive && (next.participants & PAN_PART) !== 0 && inTrash && onDelete) {
+    if (deleteLayer) {
       runOnJS(deleteManipulation)(next.revision);
       return;
     }
@@ -463,9 +459,12 @@ export function useLayerGestures({
         multiEpoch.value, positions, canvasWidth, canvasHeight, pendingTransform, layer.id);
     }
     runOnJS(commitManipulation)(settled.values, next.origin, next.participants, multiEpoch.value, settled.snapped, settled.scaleSnapped, next.revision, positions);
-  }, [session, translateX, translateY, scaleSV, rotationSV, wasInTrashZoneSV, isInTrashZoneSV, multiDrag, multiEpoch,
+  }, [session, translateX, translateY, scaleSV, rotationSV, trashTargetSV, multiDrag, multiEpoch,
     layer.id, layer.width, layer.height, manipulationActiveSV, notifyCompletion, liftSV, setShowGuides, onGuidesChange,
-    canvasWidth, canvasHeight, isMultiSelectActive, onDelete, deleteManipulation, onMultiDragCommit, commitManipulation, pendingTransform, scaleSnapAllowedSV, pinHoverSV]);
+    canvasWidth, canvasHeight, isMultiSelectActive, deleteManipulation, onMultiDragCommit, commitManipulation, pendingTransform, scaleSnapAllowedSV, pinHoverSV]);
+
+  const trashBounds = useMemo(() => getLayerTrashBounds(canvasWidth, canvasHeight), [canvasWidth, canvasHeight]);
+  const canDeleteByDragging = !!onDelete && !isMultiSelectActive && !pinArmed;
 
   const panGesture = useMemo(
     () =>
@@ -476,9 +475,9 @@ export function useLayerGestures({
           if (!beginManipulation(PAN_PART)) return;
           startX.value = translateX.value;
           startY.value = translateY.value;
-          // Reset trash-zone tracking at the start of every drag.
-          wasInTrashZoneSV.value = 0;
-          if (isInTrashZoneSV) isInTrashZoneSV.value = 0;
+          if (canDeleteByDragging && session.value.participants === PAN_PART && trashTargetSV && !trashTargetSV.value) {
+            trashTargetSV.value = { layerId: layer.id, armed: false };
+          }
           didSnap.value = 0;
           snapIndexXSV.value = -1;
           snapIndexYSV.value = -1;
@@ -511,7 +510,23 @@ export function useLayerGestures({
           if (session.value.cancelled || (session.value.active & PAN_PART) === 0) return;
           let newX = startX.value + e.translationX;
           let newY = startY.value + e.translationY;
-          if (!isMultiSelectActive) {
+          let overTrash = false;
+          if (trashTargetSV?.value?.layerId === layer.id) {
+            if (!canDeleteByDragging || (e.numberOfPointers ?? 0) > 1) {
+              trashTargetSV.value = null;
+            } else {
+              overTrash = isOverLayerTrash(newX, newY, trashBounds);
+              if (overTrash !== trashTargetSV.value.armed) {
+                trashTargetSV.value = { layerId: layer.id, armed: overTrash };
+                if (overTrash) runOnJS(haptic.medium)();
+              }
+            }
+          }
+          if (overTrash) {
+            snapIndexXSV.value = -1;
+            snapIndexYSV.value = -1;
+            didSnap.value = 0;
+          } else if (!isMultiSelectActive) {
             // Hysteresis: a captured guide holds until the finger strays
             // past the exit band, so the snap + its haptic can't flicker
             // at the capture edge.
@@ -542,24 +557,29 @@ export function useLayerGestures({
             // no runOnJS, no React re-render per frame.
             multiDrag.dx.value = e.translationX;
             multiDrag.dy.value = e.translationY;
-          } else if (!isMultiSelectActive && isInTrashZoneSV && onDelete) {
-            // The trash hot-zone is a small bottom-centre pill (see
-            // layerGeometry): dropping anywhere else in the bottom band —
-            // where captions and tags normally live — keeps the layer.
-            const normX = newX / canvasWidth;
-            const normY = newY / canvasHeight;
-            const inside = normY >= TRASH_ZONE_Y_MIN && Math.abs(normX - 0.5) <= TRASH_ZONE_X_RADIUS ? 1 : 0;
-            if (inside !== wasInTrashZoneSV.value) {
-              wasInTrashZoneSV.value = inside;
-              isInTrashZoneSV.value = inside;
-              if (inside === 1 && onTrashZoneEnter) {
-                runOnJS(onTrashZoneEnter)(layer.id);
-              }
-            }
           }
         })
-        .onFinalize((_event, success) => finishManipulation(PAN_PART, success)),
-    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation, session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, onDelete, canvasWidth, canvasHeight, isInTrashZoneSV, wasInTrashZoneSV, onTrashZoneEnter, pinArmed, pinHoverSV, pinTargets, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV, snapIndexYSV, multiDrag, handlePress, setShowGuides]
+        .onFinalize((event, success) => {
+          let deleteLayer = false;
+          const target = trashTargetSV?.value;
+          if (success && canDeleteByDragging && target?.layerId === layer.id && target.armed
+            && session.value.participants === PAN_PART && (event.numberOfPointers ?? 0) <= 1) {
+            const releaseX = startX.value + event.translationX;
+            const releaseY = startY.value + event.translationY;
+            deleteLayer = isOverLayerTrash(releaseX, releaseY, trashBounds);
+            // The last move may have highlighted the target before a quick
+            // flick away. Settle at the actual release point in that case.
+            if (!deleteLayer && Number.isFinite(releaseX) && Number.isFinite(releaseY)) {
+              translateX.value = releaseX;
+              translateY.value = releaseY;
+            }
+          }
+          finishManipulation(PAN_PART, success, true, deleteLayer);
+        }),
+    [mode, layer.locked, layer.id, translateX, translateY, startX, startY, beginManipulation, finishManipulation,
+      session, multiEpoch, isMultiSelectActive, onMultiDragStart, onMultiDragCommit, canDeleteByDragging, trashBounds,
+      trashTargetSV, pinArmed, pinHoverSV, pinTargets, haptic, snapTargetX, snapTargetY, didSnap, snapIndexXSV,
+      snapIndexYSV, multiDrag, handlePress, setShowGuides]
   );
 
   const pinchGesture = useMemo(

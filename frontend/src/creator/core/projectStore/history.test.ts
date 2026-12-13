@@ -44,7 +44,7 @@ describe('HistoryStack live previews and edit context', () => {
     expect(stack.canUndo()).toBe(false);
   });
 
-  it('clears the redo stack when a live preview is noted', () => {
+  it('restores redo when an uncommitted preview is undone', () => {
     const base = createEmptyDocument('look');
     const stack = new HistoryStack(base);
     stack.push(docWith(base, 'a'), 'A', false);
@@ -52,6 +52,10 @@ describe('HistoryStack live previews and edit context', () => {
     expect(stack.canRedo()).toBe(true);
     stack.notePreview(docWith(base, 'preview'), 'fx');
     expect(stack.canRedo()).toBe(false);
+    expect(stack.redo()).toBeNull();
+    expect(stack.undo()?.document).toBe(base);
+    expect(stack.getRedoLabel()).toBe('A');
+    expect(stack.redo()?.document.metadata.caption).toBe('a');
   });
 
   it('returns the popped entry context on undo and the applied entry context on redo', () => {

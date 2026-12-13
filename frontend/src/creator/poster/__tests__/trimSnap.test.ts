@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   computeTrimSnapTargetsPx,
   mapMusicBeatsToTimelineMs,
-  nearestBeatSourceMs,
-  nearestTimelineBeatMs,
   nearestTrimSnapIndex,
   TRIM_SNAP_PX,
   type TrimSnapClip,
@@ -142,31 +140,6 @@ describe('computeTrimSnapTargetsPx', () => {
   });
 });
 
-describe('nearestBeatSourceMs', () => {
-  const markers = [1000, 1500];
-
-  it('snaps to the marker inside the radius', () => {
-    expect(nearestBeatSourceMs(markers, 1120, 150)).toBe(1000);
-    expect(nearestBeatSourceMs(markers, 1380, 150)).toBe(1500);
-  });
-
-  it('returns null when no marker is within the radius', () => {
-    expect(nearestBeatSourceMs(markers, 800, 150)).toBeNull();
-    expect(nearestBeatSourceMs(markers, 1250, 100)).toBeNull();
-  });
-
-  it('ties keep the earlier marker — the scan is deterministic', () => {
-    // Equidistant from both at 1250; the strict-`<` scan from an
-    // ascending list lands on the first.
-    expect(nearestBeatSourceMs(markers, 1250, 300)).toBe(1000);
-  });
-
-  it('handles empty and non-finite input', () => {
-    expect(nearestBeatSourceMs([], 0, 150)).toBeNull();
-    expect(nearestBeatSourceMs([Number.NaN], 0, 150)).toBeNull();
-  });
-});
-
 describe('nearestTrimSnapIndex', () => {
   const targets = [100, 200, 300];
 
@@ -255,22 +228,5 @@ describe('computeTrimSnapTargetsPx — music beats', () => {
     const baseline = computeTrimSnapTargetsPx(clip, [clip], 0, 0, 0.5);
     expect(computeTrimSnapTargetsPx(clip, [clip], 0, 0, 0.5, undefined, undefined)).toEqual(baseline);
     expect(computeTrimSnapTargetsPx(clip, [clip], 0, 0, 0.5, undefined, [])).toEqual(baseline);
-  });
-});
-
-describe('nearestTimelineBeatMs', () => {
-  it('returns the nearest marker within the radius', () => {
-    expect(nearestTimelineBeatMs([1000, 1500, 2000], 1520, 150)).toBe(1500);
-    expect(nearestTimelineBeatMs([1000, 1500, 2000], 1990, 150)).toBe(2000);
-  });
-
-  it('is null outside the radius and on empty input', () => {
-    expect(nearestTimelineBeatMs([1000, 1500], 1300, 150)).toBeNull();
-    expect(nearestTimelineBeatMs([], 0, 150)).toBeNull();
-    expect(nearestTimelineBeatMs([Number.NaN], 0, 150)).toBeNull();
-  });
-
-  it('keeps the earlier marker on an exact tie', () => {
-    expect(nearestTimelineBeatMs([1000, 2000], 1500, 501)).toBe(1000);
   });
 });

@@ -579,7 +579,6 @@ export function usePosterTimeline({
     document,
     timelineClips,
     clipPageIndices,
-    playbackState,
     commitDocument,
     removeLayer,
     haptic,
@@ -591,7 +590,6 @@ export function usePosterTimeline({
     setPickerMode,
     selectedLayer,
     beatMarkers,
-    musicBeatTimelineMs,
     editingTextLayerId,
   });
 

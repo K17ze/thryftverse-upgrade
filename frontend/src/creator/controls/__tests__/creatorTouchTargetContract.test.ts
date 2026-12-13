@@ -40,7 +40,7 @@ describe('creator touch-target contract', () => {
 
     const toolButton = read('creator/controls/CreatorToolButton.tsx');
     expect(toolButton).toContain('const targetSize = Math.max(HIT_TARGET, HIT_MIN)');
-    expect(toolButton).toContain('width: targetSize');
+    expect(toolButton).toContain('minWidth: targetSize');
     // The control draws the full preferred target itself, so it must ask for no
     // extra slop: the default 12pt expansion would overlap adjacent tools. The
     // call site expresses that as the remainder of the target rather than as a

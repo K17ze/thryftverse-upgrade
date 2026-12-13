@@ -34,14 +34,12 @@ import {
   clearPublishVetos,
   evaluatePublishVetos,
   registerPublishVeto,
-  uploadReadinessVeto,
   type PublishVeto,
 } from '../publishGuards';
-import { mapPublishErrorToState } from '../publishExecution';
+import { mapPublishErrorToState, uploadLocalMediaForPublish } from '../publishExecution';
 import type { PublishState } from '../publishWorkflowShared';
 import type { UploadJob } from '../../core/upload/UploadTypes';
-import type { LocalMediaRef } from '../publishWorkflowShared';
-import type { CreatorDocument } from '../../core/projectStore/composition';
+import { createEmptyDocument, createMediaLayer, type CreatorDocument } from '../../core/projectStore/composition';
 
 const apiErr = (status: number | undefined, code?: string) =>
   new ApiRequestError('request failed', status, code ? { code } : undefined);
@@ -63,13 +61,6 @@ const job = (over: Partial<UploadJob>): UploadJob => ({
   updatedAt: 0,
   ...over,
 });
-
-const localRef: LocalMediaRef = {
-  layerId: 'layer-1',
-  field: 'mediaUri',
-  currentUri: 'file:///a.jpg',
-  assetType: 'image',
-};
 
 describe('toPublishFlowError — typed sendFlowReason mapping', () => {
   it.each([
@@ -190,37 +181,61 @@ describe('send-veto registry — the ISnapEditorActionGuard analog', () => {
   });
 });
 
-describe('uploadReadinessVeto — built on the existing UploadManager state', () => {
-  it('does not veto jobs the send will re-queue or attach to', () => {
-    const jobs = [
-      job({ status: 'uploading' }),                    // covered, in flight — send waits on it
-      job({ status: 'paused' }),                       // covered, paused — send re-queues it
-      job({ status: 'failed' }),                       // covered, failed — send re-queues it
-      job({ status: 'completed' }),
-    ];
-    expect(uploadReadinessVeto(jobs, [localRef])).toBeNull();
+describe('publish media batch', () => {
+  function fixture() {
+    const document = createEmptyDocument('look');
+    document.pages[0].layers = [createMediaLayer({ uri: 'file:///a.jpg', kind: 'image' })];
+    const controller = new AbortController();
+    const uploadManager = {
+      queueUpload: vi.fn().mockResolvedValue('job-1'),
+      waitForCompletion: vi.fn(),
+      cancelJob: vi.fn(),
+    };
+    const params: Parameters<typeof uploadLocalMediaForPublish>[0] = {
+      document,
+      uploadManager,
+      signal: controller.signal,
+      progressWidth: { value: 0 } as Parameters<typeof uploadLocalMediaForPublish>[0]['progressWidth'],
+      reduceMotion: true,
+      spring: {} as Parameters<typeof uploadLocalMediaForPublish>[0]['spring'],
+      setPublishState: vi.fn(),
+    };
+    return { controller, uploadManager, params };
+  }
+
+  it('attaches the receipt from the queued job and ignores obsolete job results', async () => {
+    const { controller, uploadManager, params } = fixture();
+    uploadManager.waitForCompletion.mockResolvedValue([
+      job({ id: 'obsolete', status: 'failed' }),
+      job({ status: 'completed', remoteUrl: 'https://cdn.example/a.jpg', finalizationId: 'final-a', mediaAssetId: 'media-a' }),
+    ]);
+    const document = await uploadLocalMediaForPublish(params);
+    expect(uploadManager.waitForCompletion).toHaveBeenCalledWith({ signal: controller.signal, jobIds: ['job-1'] });
+    expect(document?.pages[0].layers[0].payload).toMatchObject({
+      mediaUri: 'https://cdn.example/a.jpg', mediaFinalizationId: 'final-a', mediaAssetId: 'media-a',
+    });
   });
 
-  it('vetoes a paused or failed job the send does not own', () => {
-    const foreign = job({ assetId: 'gone::thumb', localPath: 'file:///gone.jpg' });
-    for (const status of ['paused', 'failed'] as const) {
-      const veto = uploadReadinessVeto([job({ status }), { ...foreign, status }], [localRef]);
-      expect(veto).toMatchObject({ sourceId: 'upload-manager', reason: 'uploads_unresolved' });
-    }
+  it.each([
+    { label: 'missing result', jobs: [] },
+    { label: 'incomplete receipt', jobs: [job({ status: 'completed', remoteUrl: 'https://cdn.example/a.jpg' })] },
+  ])('fails closed for a $label', async ({ jobs }) => {
+    const { uploadManager, params } = fixture();
+    uploadManager.waitForCompletion.mockResolvedValue(jobs);
+    await expect(uploadLocalMediaForPublish(params)).rejects.toMatchObject({ reason: 'media_upload' });
   });
 
-  it.each(['queued', 'initiating', 'uploading', 'confirming', 'stalled'] as const)(
-    'vetoes an in-flight job the send did not queue (%s)',
-    (status) => {
-      const foreign = job({ assetId: 'gone::thumb', localPath: 'file:///gone.jpg', status });
-      expect(uploadReadinessVeto([foreign], [localRef]))
-        .toMatchObject({ reason: 'uploads_in_flight' });
-    },
-  );
-
-  it('passes when the queue is empty or fully settled', () => {
-    expect(uploadReadinessVeto([], [])).toBeNull();
-    expect(uploadReadinessVeto([job({ status: 'completed', assetId: 'x::y' })], [])).toBeNull();
+  it.each([true, false])('cleans up a late enqueue only on explicit cancellation (%s)', async (cancelJobs) => {
+    const { controller, uploadManager, params } = fixture();
+    uploadManager.queueUpload.mockImplementation(async () => {
+      controller.abort();
+      return 'job-1';
+    });
+    await expect(uploadLocalMediaForPublish({ ...params, cancelJobsRequested: () => cancelJobs }))
+      .resolves.toBeNull();
+    expect(uploadManager.waitForCompletion).not.toHaveBeenCalled();
+    if (cancelJobs) expect(uploadManager.cancelJob).toHaveBeenCalledWith('job-1', true);
+    else expect(uploadManager.cancelJob).not.toHaveBeenCalled();
   });
 });
 
@@ -293,6 +308,25 @@ describe('mapPublishErrorToState — reason plumbing onto the sheet FSM', () => 
     expect(run(new PublishFlowError('validation', 'bad doc'), { publicationRequestStarted: false }))
       .toMatchObject({ tag: 'error', reason: 'validation' });
     expect(run(new Error('mystery'))).toMatchObject({ tag: 'unknown', reason: 'raw' });
+  });
+
+  it('keeps a schedule send ambiguous when the server cannot verify the replay fingerprint', () => {
+    // The schedule POST fail-closes a same-key replay whose request
+    // fingerprint is missing (legacy row — migration 403) or different
+    // (IDEMPOTENCY_CONFLICT). Either answer leaves the schedule row's
+    // existence under this key unresolved: an unknown outcome routed to
+    // the schedule-check surface — never success, never a definitive
+    // rejection the user could treat as "nothing happened".
+    expect(run(apiErr(409, 'IDEMPOTENCY_REPLAY_UNVERIFIABLE'), { usedAsyncPublish: true }))
+      .toMatchObject({ tag: 'scheduleUnknown', reason: 'publication_rejected' });
+    const scheduledDoc = {
+      ...document,
+      metadata: { scheduledFor: '2030-01-01T00:00:00.000Z' },
+    } as unknown as CreatorDocument;
+    expect(run(apiErr(409, 'IDEMPOTENCY_CONFLICT'), { document: scheduledDoc }))
+      .toMatchObject({ tag: 'scheduleUnknown', reason: 'publication_rejected' });
+    expect(run(apiErr(409, 'IDEMPOTENCY_CONFLICT'), { document: scheduledDoc }))
+      .not.toMatchObject({ tag: 'success' });
   });
 
   it('returns to review on abort without recording a failure', () => {

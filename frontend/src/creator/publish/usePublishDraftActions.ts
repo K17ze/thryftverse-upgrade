@@ -6,7 +6,6 @@ import { useCallback, type MutableRefObject } from 'react';
 import { Alert } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import type { useHaptic } from '../../hooks/useHaptic';
-import type { UseUploadManagerResult } from '../core/upload/useUploadManager';
 import type { PublishGuard } from '../core/projectStore/compositionContract';
 import { REVIEW_STATE, type PublishState } from './publishWorkflowShared';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -15,10 +14,9 @@ export interface PublishDraftActionsParams {
   haptic: ReturnType<typeof useHaptic>;
   saveDraft: () => Promise<void>;
   onClose: () => void;
-  uploadManager: UseUploadManagerResult;
   progressWidth: SharedValue<number>;
   publishGuardRef: MutableRefObject<PublishGuard>;
-  publishAbortRef: MutableRefObject<AbortController | null>;
+  cancelUploadRef: MutableRefObject<(() => void) | null>;
   setPublishState: (state: PublishState) => void;
   setPublicationAttemptId: (id: string) => void;
   setScheduleAttemptId: (id: string) => void;
@@ -28,10 +26,9 @@ export function usePublishDraftActions({
   haptic,
   saveDraft,
   onClose,
-  uploadManager,
   progressWidth,
   publishGuardRef,
-  publishAbortRef,
+  cancelUploadRef,
   setPublishState,
   setPublicationAttemptId,
   setScheduleAttemptId }: PublishDraftActionsParams) {
@@ -67,10 +64,9 @@ export function usePublishDraftActions({
     }
   }, [haptic, saveDraft, onClose, progressWidth, publishGuardRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId, t]);
 
-  // Cancel an in-progress upload: abort all active jobs for this document
-  // and return to the review stage so the user can adjust and retry.
-  // Shows a confirmation alert first — accidental cancel loses all progress.
   const handleCancelUpload = useCallback(() => {
+    const cancel = cancelUploadRef.current;
+    if (!cancel) return;
     haptic.light();
     Alert.alert(
       t('publish.cancelUploadTitle'),
@@ -81,25 +77,15 @@ export function usePublishDraftActions({
           text: t('publish.cancelUploadAction'),
           style: 'destructive',
           onPress: () => {
+            // The transfer can finish while the confirmation is open.
+            if (cancelUploadRef.current !== cancel) return;
             haptic.medium();
-            void (async () => {
-              for (const job of uploadManager.jobs) {
-                if (job.status !== 'completed' && job.status !== 'failed') {
-                  await uploadManager.cancelJob(job.id);
-                }
-              }
-              progressWidth.value = 0;
-              publishGuardRef.current.reset();
-              setPublicationAttemptId('');
-              setScheduleAttemptId('');
-              publishAbortRef.current?.abort();
-              setPublishState(REVIEW_STATE);
-            })();
+            cancel();
           },
         },
       ],
     );
-  }, [haptic, uploadManager, progressWidth, publishGuardRef, publishAbortRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId, t]);
+  }, [haptic, cancelUploadRef, t]);
 
   return { handleSaveDraftWithState, handleSaveDraftFromError, handleCancelUpload };
 }

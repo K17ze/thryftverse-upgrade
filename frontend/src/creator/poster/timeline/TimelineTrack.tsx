@@ -37,7 +37,7 @@ export interface TimelineTrackProps {
   playheadMs: number;
   totalDurationMs: number;
   onSelectClip: (id: string) => void;
-  onTrimClip: (clipId: string, edge: 'start' | 'end', deltaMs: number) => void;
+  onTrimClip: (clipId: string, edge: 'start' | 'end', deltaMs: number, snapped?: boolean) => void;
   /** Slip commit — shift the clip's source window by deltaMs (source time). */
   onSlipClip?: (clipId: string, deltaMs: number) => void;
   /**
@@ -222,7 +222,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
               pxPerMs={pxPerMs}
               isSelected={clip.id === selectedClipId}
               onPress={() => onSelectClip(clip.id)}
-              onTrimCommit={(edge, deltaMs) => onTrimClip(clip.id, edge, deltaMs)}
+              onTrimCommit={(edge, deltaMs, snapped) => onTrimClip(clip.id, edge, deltaMs, snapped)}
               onSlipCommit={onSlipClip ? (deltaMs) => onSlipClip(clip.id, deltaMs) : undefined}
               clipIndex={i}
               onDragReorder={onReorderClip}

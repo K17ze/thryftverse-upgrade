@@ -344,6 +344,13 @@ export interface ProjectProgress {
   progress: number;
 }
 
+export interface UploadWaitOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  /** Exact queue entries owned by the caller. Omit for a project-wide wait. */
+  jobIds?: readonly string[];
+}
+
 // ── Constants ───────────────────────────────────────────────────────
 
 /** Minimum part size for S3 multipart upload (5 MB). */

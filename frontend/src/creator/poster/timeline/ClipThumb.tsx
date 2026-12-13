@@ -36,7 +36,9 @@ import {
   CLIP_EDIT_SLIP,
   CLIP_EDIT_TRIM_END,
   CLIP_EDIT_TRIM_START,
+  clipGesturePxToWallMs,
   clipLiveBoundaryMs,
+  clipTrimPreviewBounds,
   formatClipLiveTimecode,
 } from './clipGestureValue';
 
@@ -93,7 +95,7 @@ export interface ClipThumbProps {
   isSelected: boolean;
   onPress: () => void;
   /** Fired once when a trim gesture ends, with the total delta in ms. */
-  onTrimCommit?: (edge: 'start' | 'end', deltaMs: number) => void;
+  onTrimCommit?: (edge: 'start' | 'end', deltaMs: number, snapped?: boolean) => void;
   /**
    * Fired once when a slip drag ends, with the source-window shift in
    * source ms. Slip moves trimStart/trimEnd together — the clip's
@@ -205,11 +207,7 @@ export const ClipThumb = React.memo(function ClipThumb({
   // compute the final committed delta.
   const pxToMs = useCallback((px: number) => {
     'worklet';
-    if (pxPerMs !== undefined) {
-      return pxPerMs > 0 ? px / pxPerMs : 0;
-    }
-    if (width <= 0 || clip.durationMs <= 0) return 0;
-    return (px / width) * clip.durationMs;
+    return clipGesturePxToWallMs(px, width, clip.durationMs, pxPerMs);
   }, [width, clip.durationMs, pxPerMs]);
 
   // ── Slip gesture state ──────────────────────────────────────────────
@@ -282,7 +280,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         // Bound the preview delta to real headroom: earlier than source 0
         // or past the minimum window would imply media that doesn't exist
         // (the strip would grow, then snap back on commit).
-        const raw = Math.min(startTrimMaxPx, Math.max(startTrimMinPx, trimDeltaSV.value - e.changeX));
+        const raw = Math.min(startTrimMaxPx, Math.max(startTrimMinPx, e.translationX));
         // Magnetic snap: within TRIM_SNAP_PX of a live target (playhead,
         // same-source neighbour edge, source bounds) the edge pulls to it
         // and a detent haptic marks the catch — once per target.
@@ -306,18 +304,16 @@ export const ClipThumb = React.memo(function ClipThumb({
         liveEditKindSV.value = CLIP_EDIT_TRIM_START;
         runOnJS(beginTimelineGesture)(`trim-start:${clip.id}`);
       })
-      .onEnd(() => {
+      .onEnd((_event, success) => {
         'worklet';
+        if (!success) return;
         const deltaMs = pxToMs(trimDeltaSV.value);
-        if (onTrimCommit) runOnJS(onTrimCommit)('start', deltaMs);
+        if (!onTrimCommit || deltaMs === 0) return;
+        runOnJS(onTrimCommit)('start', deltaMs, activeSnapIdxSV.value >= 0);
         runOnJS(haptic.light)();
-        trimDeltaSV.value = 0;
       })
       .onFinalize(() => {
         'worklet';
-        // cancelTrimGesture parity: onEnd only fires on a clean finish —
-        // a failed/cancelled trim must also restore the preview delta so
-        // the clip never renders displaced from its committed bounds.
         trimDeltaSV.value = 0;
         liveEditKindSV.value = CLIP_EDIT_IDLE;
         runOnJS(endTimelineGesture)(`trim-start:${clip.id}`);
@@ -338,7 +334,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         'worklet';
         // Dragging the end handle right = wider clip (later trim end).
         // Same headroom bound — never preview media beyond the source.
-        const raw = Math.min(endTrimMaxPx, Math.max(endTrimMinPx, trimDeltaSV.value + e.changeX));
+        const raw = Math.min(endTrimMaxPx, Math.max(endTrimMinPx, e.translationX));
         // Same magnetic snap + detent grammar as the start handle.
         const targets = trimSnapEndSV.value;
         const snapIdx = nearestTrimSnapIndex(targets, raw, TRIM_SNAP_PX, endTrimMinPx, endTrimMaxPx);
@@ -360,12 +356,13 @@ export const ClipThumb = React.memo(function ClipThumb({
         liveEditKindSV.value = CLIP_EDIT_TRIM_END;
         runOnJS(beginTimelineGesture)(`trim-end:${clip.id}`);
       })
-      .onEnd(() => {
+      .onEnd((_event, success) => {
         'worklet';
+        if (!success) return;
         const deltaMs = pxToMs(trimDeltaSV.value);
-        if (onTrimCommit) runOnJS(onTrimCommit)('end', deltaMs);
+        if (!onTrimCommit || deltaMs === 0) return;
+        runOnJS(onTrimCommit)('end', deltaMs, activeSnapIdxSV.value >= 0);
         runOnJS(haptic.light)();
-        trimDeltaSV.value = 0;
       })
       .onFinalize(() => {
         'worklet';
@@ -428,8 +425,9 @@ export const ClipThumb = React.memo(function ClipThumb({
           runOnJS(haptic.selection)();
         }
       })
-      .onEnd(() => {
+      .onEnd((_event, success) => {
         'worklet';
+        if (!success) return;
         const deltaMs = slipDeltaSV.value * msPerPx;
         if (onSlipCommit && Math.abs(deltaMs) > 1) runOnJS(onSlipCommit)(deltaMs);
         runOnJS(haptic.light)();
@@ -516,8 +514,9 @@ export const ClipThumb = React.memo(function ClipThumb({
           }
         }
       })
-      .onEnd(() => {
+      .onEnd((_event, success) => {
         'worklet';
+        if (!success) return;
         const totalDelta = dragXSV.value;
         isDraggingSV.value = reducedMotion ? 0 : withSpring(0, { damping: 18, stiffness: 220 });
         dragXSV.value = 0;
@@ -552,11 +551,8 @@ export const ClipThumb = React.memo(function ClipThumb({
         zIndex: 100,
       };
     }
-    const visualWidth = width + trimDeltaSV.value;
-    return {
-      width: Math.max(24, visualWidth),
-      transform: [{ translateX: -Math.max(0, trimDeltaSV.value) }],
-    };
+    const preview = clipTrimPreviewBounds(width, liveEditKindSV.value, trimDeltaSV.value);
+    return { width: preview.width, transform: [{ translateX: preview.offset }] };
   });
 
   // ── Accessibility adjust actions ──────────────────────────────────

@@ -171,7 +171,7 @@ export interface Folder {
 }
 
 export class CreatorDraftService {
-  static async saveDraft(doc: CreatorDocument): Promise<void> {
+  static async saveDraft(doc: CreatorDocument): Promise<CreatorDocument> {
     const snapshot = JSON.parse(JSON.stringify(doc)) as CreatorDocument;
     if (!safeValidateDocument(snapshot).success) throw new Error('Invalid draft document');
     if (!/^[A-Za-z0-9_-]+$/.test(snapshot.id)) throw new Error('Invalid draft ID');
@@ -241,6 +241,7 @@ export class CreatorDraftService {
       await queue?.clearRecoveryModel().catch((error) =>
         console.warn('[CreatorDraftService] Recovery checkpoint failed:', error),
       );
+      return persisted;
     });
   }
 

@@ -28,10 +28,10 @@ import { namespaceT } from '../../i18n/i18n';
 export type PublishState =
   | { tag: 'review' }
   | { tag: 'saving' }
-  | { tag: 'uploading'; progress: number }
+  | { tag: 'uploading'; jobIds: readonly string[]; cancelling?: boolean }
   | { tag: 'processing' }
   | { tag: 'publishing' }
-  | { tag: 'error'; message: string; reason: PublishFailureReason; canRetry: boolean; canSaveDraft: boolean }
+  | { tag: 'error'; message: string; reason: PublishFailureReason; canRetry: boolean; canSaveDraft: boolean; uploadJobIds?: readonly string[] }
   | { tag: 'success'; publishedId: string }
   | { tag: 'scheduled'; dueAt: string }
   | { tag: 'unknown'; detail: string; reason: PublishFailureReason }
@@ -49,13 +49,6 @@ export interface CreatorPublishSheetProps {
   onOpenPreview?: () => void;
 }
 
-// ── Feature flag ───────────────────────────────────────────────────
-// When true, uploads flow through the durable UploadManager (resumable,
-// persisted, auto-retry). When false, falls back to the sequential
-// foreground `mediaUploadPipeline`.
-export const USE_UPLOAD_MANAGER = true;
-
-// ── Local URI scanning (mirrors mediaUploadPipeline for UploadManager path) ──
 // Derived from walkMediaReferences so the upload gate can never drift from
 // the coverage contract — any media-bearing field the server walks is
 // uploaded here.

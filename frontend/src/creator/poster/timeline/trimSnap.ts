@@ -1,15 +1,9 @@
 // ───────────────────────────────────────────────────────────────────────────
 // trimSnap — live snap targets for timeline trim drags.
 //
-// The commit path (useClipOps.handleTrim) already snaps a released trim to
-// the playhead (±150ms), to a same-source neighbour's trim boundary, and
-// quantizes to the project frame grid. This module computes the SAME targets
-// up front, expressed in the drag's pixel space, so ClipThumb can pull the
-// edge magnetically and fire a detent haptic while the finger is still
-// down — the CapCut/Edits feel. The commit path stays the authority: a
-// snapped release lands exactly on its target, where the commit-time snap
-// is idempotent.
-//
+// The displayed detent is selected in drag coordinates and handed to the
+// document operation as a signed timeline delta. Source bounds are checked
+// again during commit; free movement is quantized to the frame grid.
 // Targets are `trimDeltaSV` pixel deltas (0 = no drag). Conversion mirrors
 // handleTrim exactly:
 //   timelineDeltaMs = px / pxPerMs          (wall-clock ms)
@@ -206,64 +200,6 @@ export function nearestTrimSnapIndex(
     if (d < bestDist) {
       bestDist = d;
       best = i;
-    }
-  }
-  return best;
-}
-
-/**
- * Commit-path beat snap (GAP-EDT-07): nearest beat marker to
- * `targetSourceMs` within `radiusMs`, or null.
- *
- * This mirrors handleTrim's existing snap family (playhead ±SNAP_MS,
- * same-source neighbour ±SNAP_MS, then frame quantization): the radius is
- * the same wall-clock-style constant in SOURCE ms, the comparison is
- * strict (`< radius`, same as the playhead snap), and ties keep the
- * earlier marker because markers are ascending. The live drag path needs
- * no equivalent helper — beat targets already ride the pixel-space target
- * arrays via `computeTrimSnapTargetsPx`'s optional `beatMarkersMs`.
- */
-/**
- * Commit-path music beat snap (GAP-EDT-07 timeline half): nearest
- * TIMELINE-space beat marker to `targetMs` within `radiusMs`, or null.
- * Same contract as `nearestBeatSourceMs` (strict `< radius`, ties keep
- * the earlier marker because markers are ascending) — only the space
- * differs: these instants are absolute timeline ms mapped from the
- * placed music track, so the comparison happens where the finger moves.
- */
-export function nearestTimelineBeatMs(
-  markers: readonly number[],
-  targetMs: number,
-  radiusMs: number,
-): number | null {
-  let best: number | null = null;
-  let bestDist = radiusMs;
-  for (let i = 0; i < markers.length; i++) {
-    const m = markers[i];
-    if (!Number.isFinite(m)) continue;
-    const d = Math.abs(m - targetMs);
-    if (d < bestDist) {
-      bestDist = d;
-      best = m;
-    }
-  }
-  return best;
-}
-
-export function nearestBeatSourceMs(
-  markers: readonly number[],
-  targetSourceMs: number,
-  radiusMs: number,
-): number | null {
-  let best: number | null = null;
-  let bestDist = radiusMs;
-  for (let i = 0; i < markers.length; i++) {
-    const m = markers[i];
-    if (!Number.isFinite(m)) continue;
-    const d = Math.abs(m - targetSourceMs);
-    if (d < bestDist) {
-      bestDist = d;
-      best = m;
     }
   }
   return best;

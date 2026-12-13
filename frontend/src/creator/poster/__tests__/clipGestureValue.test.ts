@@ -16,10 +16,23 @@ import {
   CLIP_EDIT_TRIM_START,
   clipGesturePxToWallMs,
   clipLiveBoundaryMs,
+  clipTrimPreviewBounds,
   clipSlipSourceMsPerPx,
   formatClipLiveTimecode,
   type ClipLiveEditSample,
 } from '../timeline/clipGestureValue';
+
+describe('clip trim preview geometry', () => {
+  it('moves the leading edge in the same direction as the committed trim', () => {
+    expect(clipTrimPreviewBounds(200, CLIP_EDIT_TRIM_START, 30)).toEqual({ width: 170, offset: 30 });
+    expect(clipTrimPreviewBounds(200, CLIP_EDIT_TRIM_START, -30)).toEqual({ width: 230, offset: -30 });
+  });
+
+  it('holds the leading edge in place when trimming the far edge', () => {
+    expect(clipTrimPreviewBounds(200, CLIP_EDIT_TRIM_END, 30)).toEqual({ width: 230, offset: 0 });
+    expect(clipTrimPreviewBounds(200, CLIP_EDIT_TRIM_END, -30)).toEqual({ width: 170, offset: 0 });
+  });
+});
 
 function sample(overrides: Partial<ClipLiveEditSample> = {}): ClipLiveEditSample {
   return {

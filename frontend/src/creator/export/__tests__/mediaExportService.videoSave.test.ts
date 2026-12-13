@@ -136,6 +136,41 @@ describe('startOnDeviceVideoSave — the session', () => {
     expect(request.outputHeight % 2).toBe(0);
   });
 
+  it('never delivers a smaller frame under HD than under Standard', async () => {
+    exportVideoMock.mockImplementation(() => ({ promise: Promise.resolve(verifiedFile), cancel: vi.fn() }));
+    // The premium tier is sold as "Higher resolution — larger file, longer
+    // export". It has to actually be larger at every aspect ratio this app
+    // authors, not just the landscape one the HD box was first drawn for.
+    // A 1920x1080 HD box is height-bound for portrait content and landed a
+    // 9:16 canvas at 606x1080 — 36% fewer pixels than the 758x1350 the
+    // Standard tier produced.
+    const aspects = [9 / 16, 4 / 5, 1, 3 / 4, 16 / 9];
+    for (const aspectRatio of aspects) {
+      const doc = {
+        ...lookDoc([mediaLayer()]),
+        canvas: { aspectRatio, background: { type: 'color', value: 'transparent' } },
+      } as CreatorDocument;
+
+      exportVideoMock.mockClear();
+      await startOnDeviceVideoSave(doc, 'page_1', { quality: 'feed', jobId: 'j-feed' }).promise;
+      const feed = exportVideoMock.mock.calls[0]![0] as { outputWidth: number; outputHeight: number };
+
+      exportVideoMock.mockClear();
+      await startOnDeviceVideoSave(doc, 'page_1', { quality: 'hd', jobId: 'j-hd' }).promise;
+      const hd = exportVideoMock.mock.calls[0]![0] as { outputWidth: number; outputHeight: number };
+
+      const feedPixels = feed.outputWidth * feed.outputHeight;
+      const hdPixels = hd.outputWidth * hd.outputHeight;
+      expect(
+        hdPixels,
+        `HD (${hd.outputWidth}x${hd.outputHeight}) must not undersell Standard (${feed.outputWidth}x${feed.outputHeight}) at aspect ${aspectRatio.toFixed(3)}`,
+      ).toBeGreaterThan(feedPixels);
+      // Encoders want even dimensions on both tiers.
+      expect(hd.outputWidth % 2).toBe(0);
+      expect(hd.outputHeight % 2).toBe(0);
+    }
+  });
+
   it('refuses a composition the contract cannot express, naming the cause', async () => {
     const started = startOnDeviceVideoSave(lookDoc([mediaLayer({ fadeInMs: 250 })]), 'page_1', { quality: 'feed', jobId: 'j' });
     await expect(started.promise).rejects.toEqual({ type: 'not_supported', cause: 'audio_edit_unsupported' });

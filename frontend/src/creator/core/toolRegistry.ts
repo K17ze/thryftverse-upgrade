@@ -86,6 +86,24 @@ export interface ToolDefinition {
   /** When true, the tool renders at 40% opacity and ignores presses. */
   disabled?: boolean;
   /**
+   * True while the tool's own async work is in flight (pixel analysis,
+   * segmentation, transcription, an export).
+   *
+   * This exists because `onPress` is `() => void` — the contract cannot
+   * await, so a tool that kicks off real work has no way to tell the rail
+   * it is busy. Without this flag the rail renders the tool as idle, the
+   * press is swallowed by the handler's own re-entrancy guard, and the user
+   * gets no feedback at all: a control that looks tappable and does nothing
+   * (AGENTS.md §13 — "a button that does nothing while async work runs is
+   * broken"). The rail renders it with the button's loading treatment and
+   * declines the press.
+   *
+   * Distinct from `disabled`: `disabled` is a permanent "not available here"
+   * state; `busy` is temporary "working on it". A busy tool is not
+   * unavailable, it is occupied.
+   */
+  busy?: boolean;
+  /**
    * NEW: whether the tool is currently active/selected in the composition.
    * Drives the selected-state visual treatment via `selectedStyle`.
    */

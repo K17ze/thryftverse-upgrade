@@ -23,28 +23,28 @@ import {
   publishFailureCode,
   toPublishFlowError } from './publishErrors';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
-import { uploadAllLocalMedia } from '../core/upload/mediaUploadPipeline';
 import { detectMimeType } from '../core/upload';
 import type { UseUploadManagerResult } from '../core/upload/useUploadManager';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import type { useMotionConfig } from '../../hooks/useMotionConfig';
 import {
   REVIEW_STATE,
-  USE_UPLOAD_MANAGER,
   scanDocumentForLocalUris,
   replaceUriInDoc,
   humanizeUploadError,
+  type LocalMediaRef,
   type PublishState } from './publishWorkflowShared';
 
 export interface UploadLocalMediaParams {
   document: CreatorDocument;
-  uploadManager: UseUploadManagerResult;
+  uploadManager: Pick<UseUploadManagerResult, 'queueUpload' | 'waitForCompletion' | 'cancelJob'>;
   signal: AbortSignal;
   progressWidth: SharedValue<number>;
   reduceMotion: boolean;
   spring: ReturnType<typeof useMotionConfig>['spring'];
   setPublishState: (state: PublishState) => void;
   canContinue?: () => boolean;
+  cancelJobsRequested?: () => boolean;
 }
 
 /**
@@ -61,137 +61,69 @@ export async function uploadLocalMediaForPublish({
   reduceMotion,
   spring,
   setPublishState,
-  canContinue = () => true }: UploadLocalMediaParams): Promise<CreatorDocument | null> {
-  if (!canContinue()) return null;
-  setPublishState({ tag: 'uploading', progress: uploadManager.progress });
-  // The progress bar starts at 0.15 (upload range start). Real
-  // byte progress is synced via the useEffect above — the bar
-  // advances only when XMLHttpRequest confirms bytes sent.
+  canContinue = () => true,
+  cancelJobsRequested = () => false,
+}: UploadLocalMediaParams): Promise<CreatorDocument | null> {
+  const active = () => !signal.aborted && canContinue();
+  if (!active()) return null;
+
+  const jobs = new Map<string, LocalMediaRef>();
+  setPublishState({ tag: 'uploading', jobIds: [] });
   progressWidth.value = reduceMotion ? 0.15 : withSpring(0.15, spring.entrance);
 
-  if (USE_UPLOAD_MANAGER) {
-    // ── Durable UploadManager path ──
-    // Queue each local URI as a persistent upload job, then wait
-    // for all jobs to reach a terminal state. Jobs persist to
-    // AsyncStorage and retry with exponential backoff on network
-    // failures. The current transport is **retryable** (whole-file
-    // re-upload on failure with real byte progress). Multipart
-    // (resumable at the part level) is fully supported end-to-end:
-    // the backend exposes initiate/parts/complete/abort endpoints
-    // and multipart completion creates the same media_asset +
-    // processing job + ingest pipeline as single-PUT — see
-    // MultipartUploader.ts and uploads.ts.
-    const localRefs = scanDocumentForLocalUris(document);
-    const projectId = document.id;
-
-    for (const ref of localRefs) {
-      if (!canContinue()) return null;
-      const assetId = `${ref.layerId}::${ref.field}`;
-      // Detect the correct MIME type from the file extension +
-      // asset-type hint. Never image/* for video.
-      const mimeType = detectMimeType(ref.currentUri, ref.assetType);
-      await uploadManager.queueUpload({
-        projectId,
-        assetId,
+  try {
+    for (const ref of scanDocumentForLocalUris(document)) {
+      const jobId = await uploadManager.queueUpload({
+        projectId: document.id,
+        assetId: `${ref.layerId}::${ref.field}`,
         localPath: ref.currentUri,
-        mimeType,
+        mimeType: detectMimeType(ref.currentUri, ref.assetType),
         assetType: ref.assetType,
         maxRetries: 5,
-        folder: document.type === 'look' ? 'looks' : 'posters' });
-      if (!canContinue()) return null;
+        folder: document.type === 'look' ? 'looks' : 'posters',
+      });
+      jobs.set(jobId, ref);
+      if (!active()) return null;
+      setPublishState({ tag: 'uploading', jobIds: [...jobs.keys()] });
     }
 
-    // Wait for all jobs to complete (or fail). Real progress is
-    // reflected via uploadManager.progress (0–1). The wait is
-    // bounded by the publish abort controller — without it a
-    // connectivity drop re-queues in-flight jobs and the wait
-    // never settles, pinning the sheet in 'uploading' forever.
-    if (!canContinue()) return null;
-    const finalJobs = await uploadManager.waitForCompletion({
-      signal,
-    });
+    const finalJobs = await uploadManager.waitForCompletion({ signal, jobIds: [...jobs.keys()] });
+    if (!active()) return null;
 
-    // An aborted wait resolves with whatever jobs existed — the
-    // cancel path already reset the sheet; bail without throwing.
-    if (signal.aborted || !canContinue()) {
-      return null;
-    }
-
-    // Check for failures — but only among the jobs this send owns.
-    // Ownership is the manager's dedup tuple (assetId + localPath): a
-    // stale failed/paused job for an asset the document no longer
-    // references must not surface as this publish's failure — the
-    // send-veto guard reports those before send instead.
-    const ownedKeys = new Set(
-      localRefs.map((r) => `${r.layerId}::${r.field}::${r.currentUri}`),
-    );
-    const ownedJobs = finalJobs.filter(
-      (j) => ownedKeys.has(`${j.assetId}::${j.localPath}`),
-    );
-    const failedJobs = ownedJobs.filter((j) => j.status === 'failed');
-    if (failedJobs.length > 0) {
-      throw new PublishFlowError(
-        'media_upload',
-        humanizeUploadError(failedJobs[0].error),
-      );
-    }
-
-    // A wait that resolved without failures but with unsettled
-    // jobs (paused mid-publish, or parked offline) must not slip
-    // through — the doc still holds local URIs the server cannot
-    // read, and proceeding would publish a broken projection.
-    const unsettled = ownedJobs.filter((j) => j.status !== 'completed');
-    if (unsettled.length > 0) {
-      throw unsettled.some((j) => j.status === 'paused')
-        ? new PublishFlowError(
-            'media_upload_paused',
-            'An upload was paused. Resume it and try publishing again.',
-            { messageKey: 'publish.uploadPaused' },
-          )
-        : new PublishFlowError(
-            'media_upload',
-            'Uploads did not finish. Check your connection and try again.',
-            { messageKey: 'publish.uploadsUnfinished' },
-          );
-    }
-
-    // Replace local URIs in the document with remote URLs. Only the jobs
-    // this send owns may substitute — a stale completed job from a
-    // previous session shares the assetId (layerId::field) but points at
-    // media the document no longer references, and applying it would
-    // overwrite a swapped layer URI with the old upload.
+    const results = new Map(finalJobs.map((job) => [job.id, job]));
     let workingDoc = document;
-    for (const job of ownedJobs) {
-      if (job.status === 'completed' && job.remoteUrl) {
-        // Parse layerId and field from assetId
-        const sepIdx = job.assetId.lastIndexOf('::');
-        const layerId = job.assetId.substring(0, sepIdx);
-        const field = job.assetId.substring(sepIdx + 2);
-        workingDoc = replaceUriInDoc(
-          workingDoc,
-          layerId,
-          field,
-          job.remoteUrl,
-          job,
+    for (const [jobId, ref] of jobs) {
+      const job = results.get(jobId);
+      if (job?.status === 'failed') {
+        throw new PublishFlowError('media_upload', humanizeUploadError(job.error));
+      }
+      if (job?.status === 'paused') {
+        throw new PublishFlowError(
+          'media_upload_paused',
+          'An upload was paused. Resume it and try publishing again.',
+          { messageKey: 'publish.uploadPaused' },
         );
       }
+      if (job?.status !== 'completed' || !job.remoteUrl || !job.finalizationId) {
+        throw new PublishFlowError(
+          'media_upload',
+          'Uploads did not finish. Check your connection and try again.',
+          { messageKey: 'publish.uploadsUnfinished' },
+        );
+      }
+      workingDoc = replaceUriInDoc(workingDoc, ref.layerId, ref.field, job.remoteUrl, job);
     }
 
-    // Upload complete — advance to 0.7 (end of upload range).
     progressWidth.value = reduceMotion ? 0.7 : withSpring(0.7, spring.entrance);
     return workingDoc;
-  }
-
-  // ── Legacy foreground pipeline path ──
-  const uploadedDoc = await uploadAllLocalMedia(document, (progress) => {
-    if (progress.total > 0) {
-      const fraction = (progress.completed + 1) / progress.total;
-      // Map upload fraction into the 0.3–0.7 range
-      const mappedFraction = 0.3 + fraction * 0.4;
-      progressWidth.value = reduceMotion ? mappedFraction : withSpring(mappedFraction, spring.entrance);
+  } finally {
+    // A user cancellation can arrive while queueUpload is saving its row.
+    // Wait for that enqueue to resolve so its job is also covered. Leaving
+    // the editor aborts the wait but preserves the durable jobs for recovery.
+    if (cancelJobsRequested()) {
+      await Promise.allSettled([...jobs.keys()].map((id) => uploadManager.cancelJob(id, true)));
     }
-  }, undefined, { signal });
-  return signal.aborted || !canContinue() ? null : uploadedDoc;
+  }
 }
 
 /**

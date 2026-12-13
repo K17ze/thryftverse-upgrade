@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import NetInfo from '@react-native-community/netinfo';
 import { UploadJobStore } from './UploadJobStore';
 import { UploadManager } from './UploadManager';
-import type { QueueUploadParams, UploadJob, UploadEventListener, ProjectProgress } from './UploadTypes';
+import type { QueueUploadParams, UploadJob, UploadEventListener, ProjectProgress, UploadWaitOptions } from './UploadTypes';
 import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../../../lib/accountScope';
 
 /**
@@ -137,7 +137,7 @@ export interface UseUploadManagerResult {
   queueUpload: (params: QueueParams) => Promise<string>;
   pauseJob: (jobId: string) => void;
   resumeJob: (jobId: string) => Promise<void>;
-  cancelJob: (jobId: string) => Promise<void>;
+  cancelJob: (jobId: string, pendingOnly?: boolean) => Promise<void>;
   retryJob: (jobId: string) => Promise<void>;
   isProjectComplete: boolean;
   /**
@@ -148,10 +148,7 @@ export interface UseUploadManagerResult {
    * them the wait can hang indefinitely when a connectivity drop
    * re-queues in-flight jobs (queued is not a settled state).
    */
-  waitForCompletion: (opts?: {
-    signal?: AbortSignal;
-    timeoutMs?: number;
-  }) => Promise<UploadJob[]>;
+  waitForCompletion: (opts?: UploadWaitOptions) => Promise<UploadJob[]>;
   /** Aggregate progress snapshot for the active project. */
   projectProgress: ProjectProgress;
   /** Remove all completed/failed jobs for the active project from storage. */
@@ -168,10 +165,10 @@ export interface UseUploadManagerResult {
  * Progress is computed from **real bytes**: `sum(progress * sizeBytes) /
  * sum(sizeBytes)`. No fake interpolation, no stage percentages.
  */
-export function useUploadManager(projectId?: string): UseUploadManagerResult {
+export function useUploadManager(projectId?: string, jobIds?: readonly string[]): UseUploadManagerResult {
   const accountScope = useSyncExternalStore(subscribeAccountScope, getAccountScope, getAccountScope);
   const manager = getSharedManager();
-  const [jobSnapshot, setJobSnapshot] = useState<{ generation: number; jobs: UploadJob[] }>({ generation: -1, jobs: [] });
+  const [jobSnapshot, setJobSnapshot] = useState<{ generation: number; projectId?: string; jobs: UploadJob[] }>({ generation: -1, jobs: [] });
   const [tick, setTick] = useState(0);
   const tickRef = useRef(0);
   const lastUpdateRef = useRef(0);
@@ -193,30 +190,21 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
   }, []);
 
   useEffect(() => {
-    const listener: UploadEventListener = () => forceUpdate();
+    const listener: UploadEventListener = (event) => {
+      if (event.type === 'progress') {
+        forceUpdate();
+      } else {
+        setTick(++tickRef.current);
+      }
+    };
     const unsubscribe = manager.subscribe(listener);
     // Reconcile persisted upload state on the first mount of any
     // useUploadManager consumer. The guard inside ensureReconciledOnStartup
     // makes this a no-op after the first call, so multiple consumers
     // mounting in the same session don't trigger redundant reconciliation.
     void ensureReconciledOnStartup();
-    // Seed initial job list from the store.
-    void (async () => {
-      const scope = accountScope;
-      if (projectId) {
-        const snapshot = await manager.getJobs(projectId);
-        if (isAccountScopeCurrent(scope)) setJobSnapshot({ generation: scope.generation, jobs: snapshot });
-      } else {
-        // Live manager snapshot; the store's load path intentionally turns
-        // transient states into queued after process death.
-        const all = await manager.getAllJobs();
-        if (isAccountScopeCurrent(scope)) setJobSnapshot({ generation: scope.generation, jobs: all });
-      }
-    })().catch(() => {
-      // Keep the last snapshot while a storage read is unavailable.
-    });
     return unsubscribe;
-  }, [manager, projectId, forceUpdate, accountScope]);
+  }, [manager, forceUpdate]);
 
   // Refresh the job snapshot whenever we re-render (post-event).
   useEffect(() => {
@@ -227,7 +215,7 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
         ? await manager.getJobs(projectId)
         : await manager.getAllJobs();
       if (!cancelled && isAccountScopeCurrent(scope)) {
-        setJobSnapshot({ generation: scope.generation, jobs: snapshot });
+        setJobSnapshot({ generation: scope.generation, projectId, jobs: snapshot });
       }
     })().catch(() => {
       // Keep the last snapshot while a storage read is unavailable.
@@ -237,10 +225,16 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
     };
   }, [manager, projectId, tick, accountScope]);
 
-  const filteredJobs = useMemo(
-    () => jobSnapshot.generation === accountScope.generation ? jobSnapshot.jobs : [],
-    [jobSnapshot, accountScope.generation],
-  );
+  const selectedIds = useMemo(() => jobIds && new Set(jobIds), [jobIds]);
+  const filteredJobs = useMemo(() => {
+    if (jobSnapshot.generation !== accountScope.generation || jobSnapshot.projectId !== projectId) return [];
+    if (!selectedIds) return jobSnapshot.jobs;
+    const byId = new Map(jobSnapshot.jobs.map((job) => [job.id, job]));
+    return [...selectedIds].flatMap((id) => {
+      const job = byId.get(id);
+      return job ? [job] : [];
+    });
+  }, [jobSnapshot, accountScope.generation, projectId, selectedIds]);
 
   const isUploading = useMemo(
     () =>
@@ -280,8 +274,9 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
     let total = 0;
     let uploaded = 0;
     for (const j of filteredJobs) {
-      total += j.sizeBytes;
-      uploaded += j.progress * j.sizeBytes;
+      const sizeBytes = j.preparedSource?.sizeBytes ?? j.sizeBytes;
+      total += sizeBytes;
+      uploaded += j.progress * sizeBytes;
     }
     return {
       progress: total > 0 ? Math.min(1, uploaded / total) : 0,
@@ -304,7 +299,7 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
   // Rolling throughput + ETA — read live each render (tick bumps on every
   // progress event, throttled to ~10fps above).
   const { bytesPerSecond, etaSeconds } = projectId
-    ? manager.getTransferStats(projectId)
+    ? manager.getTransferStats(projectId, selectedIds)
     : { bytesPerSecond: undefined, etaSeconds: undefined };
 
   const isProjectComplete = useMemo(
@@ -327,11 +322,14 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
     (jobId: string) => manager.resumeJob(jobId),
     [manager],
   );
-  const cancelJob = useCallback((jobId: string) => manager.cancelJob(jobId), [manager]);
+  const cancelJob = useCallback(
+    (jobId: string, pendingOnly?: boolean) => manager.cancelJob(jobId, pendingOnly),
+    [manager],
+  );
   const retryJob = useCallback((jobId: string) => manager.retryJob(jobId), [manager]);
 
   const waitForCompletion = useCallback(
-    (opts?: { signal?: AbortSignal; timeoutMs?: number }) =>
+    (opts?: UploadWaitOptions) =>
       manager.waitForProjectCompletion(projectId ?? '', undefined, opts),
     [manager, projectId],
   );

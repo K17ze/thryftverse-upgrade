@@ -25,7 +25,6 @@ vi.mock('../../../canvas/CreatorCanvas', () => ({
   },
 }));
 vi.mock('../../../controls/LayerFloatingMenu', () => ({ LayerFloatingMenu: () => null }));
-vi.mock('../../../surfaces/TrashZone', () => ({ TrashZone: () => null }));
 vi.mock('../../../tools/text/InlineTextEditor', () => ({ InlineTextEditor: () => null }));
 
 async function mount(multiSelectMode = false, selectedLayerIds: string[] = [], editingTextLayerId: string | null = null) {
@@ -37,7 +36,6 @@ async function mount(multiSelectMode = false, selectedLayerIds: string[] = [], e
   function Probe() {
     const haptic = useHaptic();
     const manipulation = useSharedValue(0);
-    const trash = useSharedValue(0);
     return <LookCanvasStage
       canvasVerticalOffset={0} canvasHorizontalOffset={0} canvasViewRef={React.createRef<View>()}
       document={document} page={document.pages[0]} canvasWidth={320} canvasHeight={400}
@@ -48,7 +46,7 @@ async function mount(multiSelectMode = false, selectedLayerIds: string[] = [], e
       haptic={haptic} setMultiSelectMode={vi.fn()} selectLayers={selectLayers}
       handleMultiDragStart={vi.fn()} handleMultiDragCommit={vi.fn()} removeLayer={vi.fn()}
       showSafeZone={false} insets={{ top: 0, bottom: 0, left: 0, right: 0 }}
-      manipulationActiveSV={manipulation} setIsManipulating={vi.fn()} isInTrashZoneSV={trash}
+      manipulationActiveSV={manipulation} setIsManipulating={vi.fn()}
       floatingMenuVisible={false} isManipulating={false} floatingMenuActions={[]}
       floatingMenuPos={{ x: 0, y: 0 }} editingTextLayerId={editingTextLayerId} updateLayer={vi.fn()} addLayer={vi.fn()}
       screenWidth={390} screenHeight={844} isLoadingSourceLook={false} isLoadingDraft={false}

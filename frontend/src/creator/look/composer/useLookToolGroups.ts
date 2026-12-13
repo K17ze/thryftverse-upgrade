@@ -76,7 +76,7 @@ export function useLookToolGroups({
   } = textActions;
   const { handleMultiFront, handleMultiBack, handleMultiAlign, handleMultiDistribute } = multi;
   const { handleMultiDelete } = multiActions;
-  const { handleAutoAdjust } = effects;
+  const { handleAutoAdjust, isAutoAdjusting } = effects;
   const { t } = useAppTranslation('creator');
 
   const activeToolContext: ToolContext = useMemo(
@@ -98,6 +98,7 @@ export function useLookToolGroups({
         handleReplaceMedia,
         handleAdjustAction,
         handleAutoAdjust,
+        isAutoAdjusting,
         handleEffectsAction,
         handleReorderLayer,
         handleDuplicateLayer,
@@ -133,6 +134,7 @@ export function useLookToolGroups({
       handleReplaceMedia,
       handleAdjustAction,
       handleAutoAdjust,
+      isAutoAdjusting,
       handleEffectsAction,
       handleReorderLayer,
       handleDuplicateLayer,

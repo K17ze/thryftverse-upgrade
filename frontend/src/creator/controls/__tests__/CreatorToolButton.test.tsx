@@ -9,8 +9,10 @@ import React from 'react';
 import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
+import { ActivityIndicator } from 'react-native';
 
 import { CreatorToolButton } from '../CreatorToolButton';
+import { AnimatedPressable } from '../../../components/AnimatedPressable';
 
 const colors = {
   textPrimary: '#111111', textSecondary: '#666666', textMuted: '#999999',
@@ -54,6 +56,34 @@ function renderButton(props: Partial<React.ComponentProps<typeof CreatorToolButt
   });
   return tree;
 }
+
+describe('CreatorToolButton busy state', () => {
+  // A busy tool is occupied, not broken. The glyph slot used to render
+  // nothing while loading, which left an empty cell — the control looked
+  // like it had lost its icon rather than like it was working. The spinner
+  // occupies the glyph's own box so the cell neither blanks nor shifts.
+  it('keeps the glyph slot occupied while busy', () => {
+    const tree = renderButton({ loading: true });
+    const spinner = tree.root.findByType(ActivityIndicator);
+    expect(spinner).toBeTruthy();
+  });
+
+  it('shows no spinner while idle', () => {
+    const tree = renderButton({ loading: false });
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+
+  it('reports the busy state to assistive tech as disabled', () => {
+    const tree = renderButton({ loading: true });
+    const pressable = tree.root.findByType(AnimatedPressable);
+    expect(pressable.props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it('does not report a merely-disabled tool as busy', () => {
+    const tree = renderButton({ disabled: true, loading: false });
+    expect(tree.root.findAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+});
 
 describe('CreatorToolButton pinned indicator', () => {
   // react-native-web forwards testID onto the rendered host as well as the

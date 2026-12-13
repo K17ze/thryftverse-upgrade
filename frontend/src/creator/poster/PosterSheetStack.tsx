@@ -176,6 +176,9 @@ export interface PosterSheetStackProps {
   /** True while `computeAutoAdjust` runs its real pixel analysis — drives
    *  the button's loading state so a press during analysis is impossible. */
   isAutoAdjusting: boolean;
+  /** Whether the applied auto-adjust came from real pixel analysis (`null`
+   *  = none has run yet). Drives the "Auto" vs "Enhance" label. */
+  autoAdjustWasReal: boolean | null;
   currentAdjustments: Partial<Omit<AdjustNode, 'type'>>;
   handleEffectAdjustChange: (parameter: string, value: number) => void;
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
@@ -278,6 +281,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     autoAdjustActive,
     handleAutoAdjust,
     isAutoAdjusting,
+    autoAdjustWasReal,
     currentAdjustments,
     handleEffectAdjustChange,
     handleEffectAdjustCommit,
@@ -412,6 +416,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         autoAdjustActive={autoAdjustActive}
         handleAutoAdjust={handleAutoAdjust}
         isAutoAdjusting={isAutoAdjusting}
+        autoAdjustWasReal={autoAdjustWasReal}
         currentAdjustments={currentAdjustments}
         handleEffectAdjustChange={handleEffectAdjustChange}
         handleEffectAdjustCommit={handleEffectAdjustCommit}

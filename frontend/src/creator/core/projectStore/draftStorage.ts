@@ -50,7 +50,7 @@ export interface CreatorDraftStorageHandle {
   readonly crashJournal: CrashJournal;
   assertCurrent(): void;
   persistOwnedDraft(document: CreatorDocument): Promise<CreatorDocument>;
-  saveDraft(document: CreatorDocument): Promise<void>;
+  saveDraft(document: CreatorDocument): Promise<CreatorDocument>;
   loadDraft(id: string): Promise<CreatorDocument | null>;
   resumeDraft(id: string): Promise<DraftResumeResult>;
   evaluateDraftEligibility(id: string): Promise<DraftEligibilityResult>;
@@ -252,9 +252,9 @@ function createScopedHandle(scope: AccountScope, origin: CreatorDraftStorageOrig
     async saveDraft(document) {
       if (origin.kind === 'legacy-device') {
         assertCurrent();
-        await CreatorDraftService.saveDraft(document);
+        const persisted = await CreatorDraftService.saveDraft(document);
         assertCurrent();
-        return;
+        return persisted;
       }
       const snapshot = JSON.parse(JSON.stringify(document)) as CreatorDocument;
       if (!safeValidateDocument(snapshot).success) throw new Error('Invalid draft document');
@@ -301,6 +301,7 @@ function createScopedHandle(scope: AccountScope, origin: CreatorDraftStorageOrig
         assertCurrent();
         await updateIndex(persisted);
         await recoveryQueue?.clearRecoveryModel().catch(error => console.warn('[CreatorDraftStorage] Recovery checkpoint failed:', error));
+        return persisted;
       });
     },
     async loadDraft(id) {

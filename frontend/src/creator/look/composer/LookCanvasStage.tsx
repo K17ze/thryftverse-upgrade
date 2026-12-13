@@ -13,7 +13,6 @@ import type { CreatorDocument, CreatorLayer, CreatorPage } from '../../core/proj
 import { CreatorCanvas, isFullBleedMediaLayer, type CreatorCanvasProps } from '../../canvas/CreatorCanvas';
 import { useLayerPinning } from '../../canvas/useLayerPinning';
 import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../controls/LayerFloatingMenu';
-import { TrashZone } from '../../surfaces/TrashZone';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
 import { buildPosterTextLayer } from '../../canvas/buildPosterTextLayer';
 import { commitTextEdit, type TextLayer } from '../../core/projectStore/composition';
@@ -57,7 +56,6 @@ export function LookCanvasStage({
   insets,
   manipulationActiveSV,
   setIsManipulating,
-  isInTrashZoneSV,
   floatingMenuVisible,
   isManipulating,
   floatingMenuActions,
@@ -105,7 +103,6 @@ export function LookCanvasStage({
   insets: EdgeInsets;
   manipulationActiveSV: SharedValue<number>;
   setIsManipulating: CreatorCanvasProps['onManipulationChange'];
-  isInTrashZoneSV: SharedValue<number>;
   floatingMenuVisible: boolean;
   isManipulating: boolean;
   floatingMenuActions: LayerFloatingMenuAction[];
@@ -218,30 +215,14 @@ export function LookCanvasStage({
             onMultiDragStart={handleMultiDragStart}
             onMultiDragCommit={handleMultiDragCommit}
             onLayerDelete={removeLayer}
-            onTrashZoneEnter={() => {
-              // One taptic event for one moment. This used to fire medium AND
-              // warning back-to-back on the same rising edge — a double buzz — and
-              // because `warning` is the one haptic class useHaptic exempts from
-              // Reduce Motion, a Reduce Motion user felt a different tone for the
-              // same event. The poster tray that mirrors this surface fires one.
-              haptic.medium();
-            }}
             showSafeZone={showSafeZone}
             safeZoneTop={safeZoneInsets(insets).top}
             safeZoneBottom={safeZoneInsets(insets).bottom}
             manipulationActiveSV={manipulationActiveSV}
             onManipulationChange={setIsManipulating}
-            isInTrashZoneSV={isInTrashZoneSV}
             pinArmedLayerId={pinning.pinArmedLayerId}
             onPinCommit={pinning.handlePinCommit}
             onPinDisarm={pinning.disarmPin}
-          />
-
-          {/* Drag-to-trash overlay — fades in during layer drag, highlights
-              when the dragged layer enters the bottom zone. Visual-only. */}
-          <TrashZone
-            manipulationActiveSV={manipulationActiveSV}
-            isInTrashZoneSV={isInTrashZoneSV}
           />
 
           {/* ── Floating z-order / context menu for the selected layer ── */}

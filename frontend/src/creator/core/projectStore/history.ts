@@ -56,6 +56,7 @@ export class HistoryStack {
     // preview state instead of silently reverting it too. When the commit
     // carries the same previewKey it finalizes the preview: one entry,
     // baseline → committed.
+    const previousTop = this.undoStack[this.undoStack.length - 1];
     if (this.pendingPreview) {
       const preview = this.pendingPreview;
       this.pendingPreview = null;
@@ -68,11 +69,13 @@ export class HistoryStack {
           }
         }
       }
-      this.redoStack = [];
       this.coalesceBarrier = true;
     }
     const top = this.undoStack[this.undoStack.length - 1];
-    if (doc === top.document) return;
+    if (doc === top.document) {
+      if (top !== previousTop) this.redoStack = [];
+      return;
+    }
     const coalesceKey = coalesce === false ? undefined : typeof coalesce === 'string' ? coalesce : label;
     if (coalesceKey !== undefined && !this.coalesceBarrier && top.coalesceKey === coalesceKey
       && top.label === label && top.document.id === doc.id
@@ -94,10 +97,9 @@ export class HistoryStack {
   /** Records an uncommitted live preview so the next undo discards it
       instead of popping the last committed entry. `previewKey` identifies
       which commit finalizes this preview (e.g. the slider's property key).
-      Branches off the current state, so the redo stack is cleared. */
+      Redo is suspended until the preview is committed or discarded. */
   notePreview(doc: CreatorDocument, previewKey: string): void {
     this.pendingPreview = { doc, key: previewKey };
-    this.redoStack = [];
   }
 
   hasPendingPreview(): boolean {
@@ -109,7 +111,7 @@ export class HistoryStack {
   }
 
   canRedo(): boolean {
-    return this.redoStack.length > 0;
+    return this.pendingPreview === null && this.redoStack.length > 0;
   }
 
   undo(): HistoryRestore | null {
@@ -129,7 +131,7 @@ export class HistoryStack {
   }
 
   redo(): HistoryRestore | null {
-    if (this.redoStack.length === 0) return null;
+    if (!this.canRedo()) return null;
     const entry = this.redoStack.pop()!;
     this.coalesceBarrier = true;
     this.undoStack.push(entry);
@@ -154,7 +156,7 @@ export class HistoryStack {
   }
 
   getRedoLabel(): string | null {
-    if (this.redoStack.length === 0) return null;
+    if (!this.canRedo()) return null;
     return this.redoStack[this.redoStack.length - 1].label;
   }
 }

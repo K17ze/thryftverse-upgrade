@@ -76,36 +76,36 @@ export function AutoAdjustButton({
 
   // Icon + label swap based on state.
   //
-  // The wording comes from the locale catalogue. Only `Applied` and `Auto` can
-  // actually appear in this app today: neither call site passes `isLoading` or
-  // `isRealAnalysis`, so the analyzing and preset branches below are copy for
-  // states the shipped app does not produce, and they stay untranslated rather
-  // than shipping strings no reader would ever see. Wiring the async state is
-  // the open gap — `handleAutoAdjust` awaits real pixel analysis in both the
-  // poster and the Look, yet no caller reports it as busy.
+  // Every branch is reachable now that both composers report the async state:
+  // `handleAutoAdjust` awaits real pixel analysis, so the analyzing branch
+  // appears while it runs, and the preset branch appears when the analysis
+  // could not read the image and a curated preset was applied instead. That
+  // second branch is the honest one — a preset must never be presented as
+  // measured ("Auto"), which is why `isRealAnalysis` is wired rather than
+  // defaulted away (AGENTS.md §11).
   const label = isLoading
-    ? 'Analyzing…'
+    ? t('effects.analyzing')
     : showingApplied
       ? t('effects.applied')
       : isRealAnalysis
         ? t('effects.auto')
-        : 'Enhance';
+        : t('effects.enhance');
 
   const accentColor = active ? colors.brand : colors.textSecondary;
 
   const accessibilityLabel = isRealAnalysis
     ? t('effects.autoLabel')
-    : 'Enhance — curated preset';
+    : t('effects.enhanceLabel');
 
   const accessibilityHint = isLoading
-    ? 'Analyzing image…'
+    ? t('effects.analyzingHint')
     : active
       ? isRealAnalysis
         ? t('effects.autoRemoveHint')
-        : 'Remove enhance preset'
+        : t('effects.enhanceRemoveHint')
       : isRealAnalysis
         ? t('effects.autoApplyHint')
-        : 'Apply enhance preset';
+        : t('effects.enhanceApplyHint');
 
   return (
     <AnimatedPressable

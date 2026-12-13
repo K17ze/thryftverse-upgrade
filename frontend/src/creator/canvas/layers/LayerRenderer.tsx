@@ -31,7 +31,7 @@ import type { ProjectedClip } from '../../core/playback';
 import { getLayerCategoryLabel } from '../../core/projectStore/composition/layerCategories';
 import { GestureBadge } from '../GestureBadge';
 import type { VideoPlayerRef } from './layerContentShared';
-import { normaliseDegrees } from './layerGeometry';
+import { normaliseDegrees, type LayerTrashTarget } from './layerGeometry';
 import { motionClipDurationMs } from '../../../../modules/thryft-media-export/src/motionEffects';
 import { renderLayerContent, getLayerRadius } from './renderLayerContent';
 import { useLayerTransformSync } from './useLayerTransformSync';
@@ -115,10 +115,7 @@ export interface LayerRendererProps {
    *  overlay at stage level so guides aren't displaced by this layer's
    *  transform. null hides the overlay. */
   onGuidesChange?: (guides: { vertical: number[]; horizontal: number[]; center: boolean } | null) => void;
-  /** Shared value set to 1 while the dragged layer is in the trash zone. */
-  isInTrashZoneSV?: SharedValue<number>;
-  /** Fires when the dragged layer's center enters the trash zone. */
-  onTrashZoneEnter?: (layerId: string) => void;
+  trashTargetSV?: SharedValue<LayerTrashTarget | null>;
   /** When true, media layers render without effects (compare-to-original). */
   compareOriginal?: boolean;
   /** ALL page layers (incl. hidden) — pin target lookup for `layer.pin`. */
@@ -167,8 +164,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   manipulationActiveSV,
   onManipulationChange,
   onGuidesChange,
-  isInTrashZoneSV,
-  onTrashZoneEnter,
+  trashTargetSV,
   compareOriginal,
   pinTargetLayers,
   pinHoverSV,
@@ -203,10 +199,6 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const handleScale = useSharedValue(0.8);
   // Gesture lift shadow — increases during active gesture
   const liftSV = useSharedValue(0);
-  // Trash-zone drag-to-delete — tracks whether the dragged layer's center
-  // was inside the trash zone on the previous update, so we only fire the
-  // enter haptic / callback on the rising edge (not every frame).
-  const wasInTrashZoneSV = useSharedValue(0);
   const didSnap = useSharedValue(0);
   // Last gesture-badge value emitted to JS — dedupe so badge updates only
   // cross the bridge when the displayed number actually changes.
@@ -271,8 +263,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     manipulationActiveSV,
     onManipulationChange,
     onGuidesChange,
-    isInTrashZoneSV,
-    onTrashZoneEnter,
+    trashTargetSV,
     pinArmed,
     pinHoverSV,
     pinTargets: pinGestureTargets,
@@ -286,7 +277,6 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     startScale,
     startRotation,
     liftSV,
-    wasInTrashZoneSV,
     didSnap,
     lastBadgeSV,
     setShowGuides,

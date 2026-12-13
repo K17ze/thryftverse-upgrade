@@ -22,9 +22,9 @@ import {
   getPendingAttemptForSend,
   savePublicationAttempt,
   updatePublicationAttemptState,
+  type PublicationAttempt,
 } from './publicationAttemptStore';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
-import { hasLocalUris } from '../core/upload/mediaUploadPipeline';
 import { useUploadManager } from '../core/upload';
 import {
   validateDocumentStructure,
@@ -45,7 +45,6 @@ import {
 import { PublishFlowError } from './publishErrors';
 import {
   evaluatePublishVetos,
-  uploadReadinessVeto,
   type PublishVeto } from './publishGuards';
 import {
   uploadLocalMediaForPublish,
@@ -81,7 +80,7 @@ export type { PublishState, CreatorPublishSheetProps };
 // are plain functions in publishExecution.ts; shared types and pure
 // helpers are in publishWorkflowShared.ts.
 export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSheetProps) {
-  const { accountBinding, isPublishingAccountCurrent, document, saveDraft, setDocument, updateMetadataLive } = useCreator();
+  const { accountBinding, isPublishingAccountCurrent, document, saveDraft, saveDraftSnapshot, setDocument, updateMetadataLive } = useCreator();
   const currentUser = useStore((s) => s.currentUser);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, resolvedTheme } = useAppTheme();
@@ -90,12 +89,12 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const { spring } = useMotionConfig();
-  // UploadManager hook — provides durable, resumable uploads with real
-  // byte-level progress. When USE_UPLOAD_MANAGER is true, the publish flow
-  // queues local media through this manager instead of the legacy
-  // foreground pipeline.
-  const uploadManager = useUploadManager(document.id);
   const [publishState, setPublishState] = useState<PublishState>(REVIEW_STATE);
+  const uploadManager = useUploadManager(
+    document.id,
+    publishState.tag === 'uploading' ? publishState.jobIds
+      : publishState.tag === 'error' ? publishState.uploadJobIds : undefined,
+  );
   // Persisted publication attempt ID — generated once per publish attempt,
   // used as the idempotency key and for unknown-outcome recovery. A new
   // attempt (retry, re-publish after edit) generates a new ID. Persisted
@@ -113,6 +112,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const serverDocMetaRef = useRef<CreatorDocumentSaveResult | null>(null);
   const publishGuardRef = useRef(new PublishGuard());
   const publishAbortRef = useRef<AbortController | null>(null);
+  const cancelUploadRef = useRef<(() => void) | null>(null);
   const publishSessionRef = useRef({ documentId: document.id, generation: 0, mounted: true });
   if (publishSessionRef.current.documentId !== document.id) {
     publishSessionRef.current = { documentId: document.id, generation: publishSessionRef.current.generation + 1, mounted: true };
@@ -127,11 +127,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   // Convenience accessor — the current tag, for switch-style checks.
   const stage = publishState.tag;
 
-  // ── Smooth progress bar (UI-thread animated) ────────────────────
-  // During the upload stage, the bar reflects **real transmitted bytes**
-  // (uploadManager.progress, 0–1) mapped into the 0.15–0.7 range of the
-  // overall publish flow. No fake interpolation — the bar advances only
-  // when actual bytes are confirmed sent by XMLHttpRequest.onprogress.
+  // Animation for document checks and server publishing.
   const progressWidth = useSharedValue(0);
 
   useEffect(() => {
@@ -179,17 +175,12 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const progressAnimatedStyle = useAnimatedStyle(() => ({
     width: `${progressWidth.value * 100}%` }));
 
-  // Stage-driven effects — progress sync, haptics, sheet-open haptic,
-  // success auto-close, upload-job cleanup, attempt reconciliation on
-  // mount, and the AppState background-upload warning. Same order as
-  // the original inline effects.
+  // Stage feedback, successful cleanup, and recovery.
   usePublishUploadMonitor({
     stage,
     visible,
     onClose,
     uploadManager,
-    progressWidth,
-    reduceMotion,
     haptic,
     showToast,
     setPublishState,
@@ -228,10 +219,9 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     haptic,
     saveDraft,
     onClose,
-    uploadManager,
     progressWidth,
     publishGuardRef,
-    publishAbortRef,
+    cancelUploadRef,
     setPublishState,
     setPublicationAttemptId,
     setScheduleAttemptId,
@@ -243,12 +233,33 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const vetoMessage = useCallback((veto: PublishVeto): string => {
     if (veto.message) return veto.message;
     switch (veto.reason) {
-      case 'uploads_in_flight': return t('publish.veto.uploadsInFlight');
-      case 'uploads_unresolved': return t('publish.veto.uploadsUnresolved');
       case 'tool_busy': return t('publish.veto.toolBusy');
       case 'invalid_duration': return t('publish.veto.invalidDuration');
     }
   }, [t]);
+
+  const showPendingAttempt = useCallback((attempt: PublicationAttempt) => {
+    const detail = t('publish.previousAttemptPending');
+    if (attempt.commandType === 'schedule') {
+      setScheduleAttemptId(attempt.attemptId);
+      setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail });
+    } else {
+      setPublicationAttemptId(attempt.attemptId);
+      setPublishState({ tag: 'unknown', reason: 'publication_pending', detail });
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (!visible || stage !== 'review' || !isCurrentEditor()) return;
+    const scope = getAccountScope();
+    let cancelled = false;
+    void getPendingAttemptForSend(document.id, scope).then((attempt) => {
+      if (cancelled || !attempt || !isAccountScopeCurrent(scope) || !isCurrentEditor()
+        || publishGuardRef.current.isInFlight) return;
+      showPendingAttempt(attempt);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [document.id, isCurrentEditor, showPendingAttempt, stage, visible]);
 
   const handlePublish = useCallback(async () => {
     const attemptScope = getAccountScope();
@@ -264,16 +275,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       if (attemptScope.ownerId === null) showToast(t('publish.review.signInToPublish'), 'info');
       return;
     }
-    // ── Send-veto evaluation (send-guard parity) ──────────────────
-    // Registered mid-edit tools, then the built-in upload readiness
-    // guard, can veto send while their state is unresolved — Snap's
-    // ISnapEditorActionGuard contract. A vetoed send never touches the
-    // submission guard or the attempt record: no request was sent.
-    const veto = evaluatePublishVetos()[0]
-      ?? uploadReadinessVeto(
-        uploadManager.jobs,
-        scanDocumentForLocalUris(document),
-      );
+    const veto = evaluatePublishVetos()[0];
     if (veto) {
       haptic.warning();
       showToast(vetoMessage(veto), 'info');
@@ -325,9 +327,22 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       // and the legacy foreground pipeline both live in
       // publishExecution.ts — a null return means the wait was aborted
       // and the cancel path already reset the sheet.
-      if (hasLocalUris(document)) {
-        const uploadedDoc = await uploadLocalMediaForPublish({
-          document,
+      if (scanDocumentForLocalUris(document).length > 0) {
+        let cancelRequested = false;
+        const cancel = () => {
+          if (cancelRequested || !isAttemptCurrent()) return;
+          cancelRequested = true;
+          abortController.abort();
+          setPublishState((current) => current.tag === 'uploading'
+            ? { ...current, cancelling: true }
+            : current);
+        };
+        cancelUploadRef.current = cancel;
+        setPublishState({ tag: 'uploading', jobIds: [] });
+        const uploadedDoc = await saveDraftSnapshot(document).catch(() => {
+          throw new PublishFlowError('draft_save', t('publish.draftSaveFailed'));
+        }).then((persisted) => uploadLocalMediaForPublish({
+          document: persisted,
           uploadManager,
           signal: abortController.signal,
           progressWidth,
@@ -335,10 +350,16 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
           spring,
           setPublishState,
           canContinue: isAttemptCurrent,
+          cancelJobsRequested: () => cancelRequested,
+        })).finally(() => {
+          if (cancelUploadRef.current === cancel) cancelUploadRef.current = null;
         });
         if (!isAttemptCurrent()) return;
         if (!uploadedDoc) {
           publishGuardRef.current.reset();
+          progressWidth.value = 0;
+          setPublicationAttemptId('');
+          setPublishState(REVIEW_STATE);
           return;
         }
         workingDoc = uploadedDoc;
@@ -537,18 +558,11 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       }
     } catch (err: unknown) {
       if (!isAttemptCurrent()) return;
+      publishGuardRef.current.fail();
       if (err instanceof PublicationAttemptPendingError) {
-        const pending = err.attempt;
-        if (pending.commandType === 'schedule') {
-          setScheduleAttemptId(pending.attemptId);
-          setPublishState({ tag: 'scheduleUnknown', reason: 'publication_pending', detail: t('publish.previousAttemptPending') });
-        } else {
-          setPublicationAttemptId(pending.attemptId);
-          setPublishState({ tag: 'unknown', reason: 'publication_pending', detail: t('publish.previousAttemptPending') });
-        }
+        showPendingAttempt(err.attempt);
         return;
       }
-      publishGuardRef.current.fail();
       // All error→state mapping lives in publishExecution.ts — abort →
       // review, 409 document conflict → conflict UI, async-failed → error,
       // async-timeout → scheduleUnknown, network-after-send →
@@ -563,14 +577,25 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         attemptId,
         schedAttemptId,
         accountScope: attemptScope,
-        setPublishState,
+        setPublishState: (next) => setPublishState((current) => current.tag === 'uploading' && next.tag === 'error'
+          ? { ...next, uploadJobIds: current.jobIds }
+          : next),
         serverDocMetaRef,
         t: (key: string) => t(key),
       });
     }
-  }, [isPublishingAccountCurrent, document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme, t]);
+  }, [isPublishingAccountCurrent, document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme, saveDraftSnapshot, showPendingAttempt, t]);
 
   const handleRetry = useCallback(() => {
+    // A retry while a publish is genuinely in flight IS a second concurrent
+    // send — the one thing PublishGuard exists to prevent. `reset()` clears
+    // `inFlight` unconditionally, so calling it here would let a rapid
+    // double-tap on this button start two handlePublish coroutines that both
+    // pass `begin()`; the attempt store would still catch the duplicate, but
+    // only after the second one had already redone the upload work. Only a
+    // settled attempt may be re-armed — a failed one has already run
+    // `fail()`, which is what makes this button reachable at all.
+    if (publishGuardRef.current.isInFlight) return;
     haptic.medium();
     setPublishState(REVIEW_STATE);
     progressWidth.value = 0;

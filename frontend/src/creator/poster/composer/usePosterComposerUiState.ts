@@ -88,10 +88,6 @@ export function usePosterComposerUiState({
   // CreatorCanvas's gesture handlers (1 = manipulating, 0 = idle).
   const manipulationActiveSV = useSharedValue(0);
   const [isManipulating, setIsManipulating] = useState(false);
-  // Drag-to-trash: set to 1 by CreatorCanvas while the dragged layer's
-  // center is inside the bottom trash zone. Drives the TrashZone overlay
-  // highlight.
-  const isInTrashZoneSV = useSharedValue(0);
   // Frame-swipe gesture state. These MUST be shared values, not captured
   // `let` closure variables: react-native-worklets 0.10 captures closure
   // variables by value and cannot serialize `let` reassignment inside a
@@ -172,7 +168,6 @@ export function usePosterComposerUiState({
     manipulationActiveSV,
     isManipulating,
     setIsManipulating,
-    isInTrashZoneSV,
     frameSwipeStartXSV,
     frameSwipeStartYSV,
     frameSwipeLockedDirSV,

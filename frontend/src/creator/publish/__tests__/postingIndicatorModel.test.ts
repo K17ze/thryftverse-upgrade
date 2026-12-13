@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   derivePostingIndicatorModel,
+  resolvePostingDraft,
   FAILED_SURFACE_MS,
   POSTED_DISPLAY_MS,
   PUBLISH_TAIL_MS,
@@ -235,20 +236,31 @@ describe('derivePostingIndicatorModel', () => {
     expect(m.labelKey).toBe('publish.scheduledTitle');
   });
 
-  it('keeps the indicator up through the document-save tail window', () => {
+  it('offers the draft when upload receipts exist before the publication request', () => {
     const m = derivePostingIndicatorModel(
       input({
-        jobs: [makeJob('a', 'completed', { progress: 1, updatedAt: NOW - 2_000 })],
+        jobs: [makeJob('a', 'completed', {
+          progress: 1,
+          updatedAt: NOW - 2_000,
+          remoteUrl: 'https://files.example.com/photo.jpg',
+          finalizationId: 'receipt-a',
+        })],
       }),
     );
-    expect(m.phase).toBe('confirming');
+    expect(m.phase).toBe('uploaded');
+    expect(m.tap).toEqual({ kind: 'openDraft', documentId: 'doc-1', documentType: 'poster' });
     expect(m.revalidateAt).toBe(NOW - 2_000 + PUBLISH_TAIL_MS);
   });
 
-  it('hides once the publish tail lapses with no attempt — the publish died silently', () => {
+  it('leaves older uploaded drafts to the library after the feed window expires', () => {
     const m = derivePostingIndicatorModel(
       input({
-        jobs: [makeJob('a', 'completed', { progress: 1, updatedAt: NOW - PUBLISH_TAIL_MS - 1 })],
+        jobs: [makeJob('a', 'completed', {
+          progress: 1,
+          updatedAt: NOW - PUBLISH_TAIL_MS,
+          remoteUrl: 'https://files.example.com/photo.jpg',
+          finalizationId: 'receipt-a',
+        })],
       }),
     );
     expect(m.visible).toBe(false);
@@ -287,6 +299,53 @@ describe('derivePostingIndicatorModel', () => {
     expect(withVideo.thumb).toEqual({ kind: 'draft', documentId: 'doc-1', preferVideoGlyph: true });
   });
 
+  it('shows progress and a thumbnail from the same draft the row opens', () => {
+    const other = makeJob('old-photo', 'uploading', {
+      progress: 0.95, updatedAt: NOW - 1000, sizeBytes: 10_000, projectId: 'other',
+    });
+    const current = makeJob('new-video', 'uploading', {
+      progress: 0.25, mimeType: 'video/mp4',
+    });
+    const m = derivePostingIndicatorModel(input({ jobs: [other, current] }));
+    expect(m.pct).toBe(25);
+    expect(m.thumb).toEqual({ kind: 'draft', documentId: 'doc-1', preferVideoGlyph: true });
+    expect(m.tap).toEqual({ kind: 'openDraft', documentId: 'doc-1', documentType: 'poster' });
+  });
+
+  it('only retries failed uploads for the draft represented by the row', () => {
+    const m = derivePostingIndicatorModel(input({
+      jobs: [
+        makeJob('old', 'failed', { projectId: 'other', updatedAt: NOW - 1000 }),
+        makeJob('current', 'failed'),
+      ],
+    }));
+    expect(m.documentId).toBe('doc-1');
+    expect(m.tap).toEqual({ kind: 'retryJobs', jobIds: ['current'] });
+  });
+
+  it('uses the publication record when a previous media upload is still in the queue', () => {
+    const attempt = makeAttempt({ state: 'committed', targetId: 'pub-9', lastCheckedAt: new Date(NOW - 1000).toISOString() });
+    const m = derivePostingIndicatorModel(input({ jobs: [makeJob('stale', 'failed')], recentAttempts: [attempt] }));
+    expect(m.phase).toBe('posted');
+    expect(m.tap).toEqual({ kind: 'none' });
+  });
+
+  it('makes a stale sending attempt actionable without scheduling a zero-delay refresh', () => {
+    const attempt = makeAttempt({ requestStartedAt: new Date(NOW - SENDING_STALE_MS).toISOString() });
+    const m = derivePostingIndicatorModel(input({ pendingAttempts: [attempt] }));
+    expect(m.phase).toBe('unknownOutcome');
+    expect(m.revalidateAt).toBeNull();
+  });
+
+  it('keeps an unresolved send ahead of upload failures for the same draft', () => {
+    const attempt = makeAttempt({ state: 'unknown' });
+    const m = derivePostingIndicatorModel(input({
+      jobs: [makeJob('stale', 'failed')], pendingAttempts: [attempt],
+    }));
+    expect(m.phase).toBe('unknownOutcome');
+    expect(m.tap.kind).toBe('checkAndOpenDraft');
+  });
+
   it('maps the upload folder to the draft document type for navigation', () => {
     const look = derivePostingIndicatorModel(
       input({ jobs: [makeJob('a', 'uploading', { folder: 'looks' })] }),
@@ -297,5 +356,24 @@ describe('derivePostingIndicatorModel', () => {
       input({ jobs: [makeJob('a', 'uploading', { folder: 'posters' })] }),
     );
     expect(poster.documentType).toBe('poster');
+  });
+});
+
+describe('resolvePostingDraft', () => {
+  const draft = { id: 'doc-1', type: 'poster' as const, title: 'Draft', updatedAt: new Date(NOW).toISOString() };
+  const owned = { origin: { kind: 'account' as const, ownerId: 'owner-a' }, drafts: [draft] };
+  const legacy = { origin: { kind: 'legacy-device' as const }, drafts: [draft] };
+
+  it('keeps the stored origin of an account or legacy draft', () => {
+    expect(resolvePostingDraft(draft.id, draft.type, [owned])).toEqual({ origin: owned.origin, draft });
+    expect(resolvePostingDraft(draft.id, draft.type, [legacy])).toEqual({ origin: legacy.origin, draft });
+  });
+
+  it('leaves ambiguous, unavailable, or quarantined drafts to the library', () => {
+    expect(resolvePostingDraft(draft.id, draft.type, [owned, legacy])).toBeNull();
+    expect(resolvePostingDraft(draft.id, 'look', [owned])).toBeNull();
+    expect(resolvePostingDraft(draft.id, draft.type, [
+      { ...owned, drafts: [{ ...draft, quarantinedAt: draft.updatedAt }] },
+    ])).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ import type {
   PreparedUploadSource,
   QueueUploadParams,
   ProjectProgress,
+  UploadWaitOptions,
 } from './UploadTypes';
 import { MULTIPART_THRESHOLD_BYTES, STALL_THRESHOLD_MS } from './UploadTypes';
 
@@ -469,24 +470,23 @@ export class UploadManager {
    * `cancelled` row can never resurrect; if it survives, retention
    * purges it like any other settled job.
    */
-  async cancelJob(jobId: string): Promise<void> {
+  async cancelJob(jobId: string, pendingOnly = false): Promise<void> {
     if (!this.isActive()) return;
     await this.hydrate();
     if (!this.isActive()) return;
+    const job = this.jobsCache.get(jobId);
+    if (pendingOnly && (!job || job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled')) return;
     const controller = this.activeUploads.get(jobId);
     // Same contract as pauseJob — abort in place; processJob's finally
     // owns the removal so a concurrent resume can never double-drive.
     if (controller) controller.abort();
-    const job = this.jobsCache.get(jobId);
-    // Persist the terminal marker unconditionally — the row may exist on
-    // disk without being in the hydrated cache, and updateJob is a no-op
-    // when no row exists at all.
-    await this.jobStore.updateJob(jobId, { status: 'cancelled' });
-    if (!this.isActive()) return;
     const snapshot = job
       ? { ...job, status: 'cancelled' as const, updatedAt: Date.now() }
       : undefined;
     if (snapshot) this.jobsCache.set(jobId, snapshot);
+    // Persist the terminal marker before releasing the job's resources.
+    await this.jobStore.updateJob(jobId, { status: 'cancelled' });
+    if (!this.isActive()) return;
     // Abort the multipart session if one exists.
     if (snapshot?.session) {
       await this.multipartUploader.abort(snapshot.session, snapshot.localPath);
@@ -724,7 +724,7 @@ export class UploadManager {
   async waitForProjectCompletion(
     projectId: string,
     intervalMs = 250,
-    opts?: { signal?: AbortSignal; timeoutMs?: number },
+    opts?: UploadWaitOptions,
   ): Promise<UploadJob[]> {
     if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
     // First, make sure the queue is processing.
@@ -732,11 +732,17 @@ export class UploadManager {
 
     const deadline = opts?.timeoutMs !== undefined ? Date.now() + opts.timeoutMs : undefined;
 
+    const selectedIds = opts?.jobIds && new Set(opts.jobIds);
+    const readJobs = async () => {
+      const jobs = await this.getJobs(projectId);
+      return selectedIds ? jobs.filter((job) => selectedIds.has(job.id)) : jobs;
+    };
+
     // Poll until all jobs are settled.
     // eslint-disable-next-line no-constant-condition
     while (true) {
       if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
-      const jobs = await this.getJobs(projectId);
+      const jobs = await readJobs();
       if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
       if (jobs.length === 0) return jobs;
       const allSettled = jobs.every(
@@ -752,7 +758,7 @@ export class UploadManager {
       } catch {
         if (!this.isActive()) throw new Error('Upload account changed while waiting for completion.');
         // Aborted mid-poll — return the latest list per the contract.
-        return this.getJobs(projectId);
+        return readJobs();
       }
     }
   }
@@ -806,7 +812,36 @@ export class UploadManager {
         || job.status === 'cancelled') {
         this.jobsCache.delete(job.id);
         await this.jobStore.removeJob(job.id);
+        await this.releasePreparedSource(job);
       }
+    }
+  }
+
+  /**
+   * Delete the prepare-phase temp file once its job is gone.
+   *
+   * Normalization re-encodes an image into a cache-dir temp so a resumed or
+   * retried upload can pick up the exact bytes it already prepared
+   * (`preparedSourceUsable` gates reuse on that file existing). While the job
+   * record lives, that file is load-bearing and must not be touched. Once the
+   * job is terminal and removed, nothing can reference it again — so it is
+   * deleted here rather than left for the OS to evict whenever it likes. On a
+   * content-creation app that re-encodes every photo it publishes, the
+   * difference between "evicted eventually" and "freed now" is real disk.
+   *
+   * Only the prepared copy is removed, never the source the user picked:
+   * `preparedSource.uri` is always a manipulator output, and the original
+   * lives on `localPath`. A non-file URI (remote, data:, a Photos reference)
+   * is not ours to delete, so it is left alone.
+   */
+  private async releasePreparedSource(job: UploadJob): Promise<void> {
+    const uri = job.preparedSource?.uri;
+    if (!uri || !uri.startsWith('file://')) return;
+    try {
+      await FileSystem.deleteAsync(uri, { idempotent: true });
+    } catch {
+      // Best-effort. The OS reclaims cache-dir files regardless; failing to
+      // pre-empt that must never surface as a job or publish error.
     }
   }
 
@@ -1605,12 +1640,13 @@ export class UploadManager {
    * rolling throughput and an ETA derived from real remaining bytes.
    * Returns undefineds when no rate is known — never a fabricated value.
    */
-  getTransferStats(projectId: string): { bytesPerSecond?: number; etaSeconds?: number } {
+  getTransferStats(projectId: string, jobIds?: ReadonlySet<string>): { bytesPerSecond?: number; etaSeconds?: number } {
     let rate = 0;
     let remaining = 0;
     let hasRate = false;
     for (const job of this.jobsCache.values()) {
-      if (job.projectId !== projectId) continue;
+      if (job.projectId !== projectId || (jobIds && !jobIds.has(job.id))) continue;
+      if (jobIds && (job.status === 'queued' || job.status === 'initiating' || job.status === 'stalled')) return {};
       if (job.status !== 'uploading') continue;
       const snap = this.progressSnapshots.get(job.id);
       if (snap?.bytesPerSecond !== undefined) {

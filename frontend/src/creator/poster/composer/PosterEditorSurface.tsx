@@ -261,7 +261,6 @@ export function PosterEditorSurface({
         videoPlayerRef={ui.videoPlayerRef}
         manipulationActiveSV={ui.manipulationActiveSV}
         setIsManipulating={ui.setIsManipulating}
-        isInTrashZoneSV={ui.isInTrashZoneSV}
         compareOriginal={ui.compareOriginal}
         setCompareOriginal={ui.setCompareOriginal}
         floatingMenuVisible={canvas.floatingMenuVisible}
@@ -579,6 +578,7 @@ export function PosterEditorSurface({
         autoAdjustActive={effects.autoAdjustActive}
         handleAutoAdjust={effects.handleAutoAdjust}
         isAutoAdjusting={effects.isAutoAdjusting}
+        autoAdjustWasReal={effects.autoAdjustWasReal}
         currentAdjustments={effects.currentAdjustments}
         handleEffectAdjustChange={effects.handleEffectAdjustChange}
         handleEffectAdjustCommit={effects.handleEffectAdjustCommit}

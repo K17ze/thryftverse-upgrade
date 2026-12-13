@@ -30,6 +30,8 @@ import { getCanvasLabel, getCanvasLayerForAction, handleCanvasAccessibilityActio
 import { SafeZoneOverlay } from './SafeZoneOverlay';
 import type { VideoPlayerRef } from './layers/layerContentShared';
 import { LayerRenderer, type MultiDragChannel, type LayerPositionRegistry } from './layers/LayerRenderer';
+import type { LayerTrashTarget } from './layers/layerGeometry';
+import { TrashZone } from '../surfaces/TrashZone';
 import { AlignmentGuides } from './layers/AlignmentGuides';
 import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
@@ -138,17 +140,7 @@ export interface CreatorCanvasProps {
   /** Mirrors manipulation state to React-owned chrome so hit testing changes
    *  in the same gesture lifecycle as the Reanimated fade. */
   onManipulationChange?: (active: boolean) => void;
-  /** Shared value the canvas sets to 1 while the actively dragged layer's
-   *  center is inside the bottom trash zone, 0 when outside/idle. The parent
-   *  renders the TrashZone overlay driven by this value. */
-  isInTrashZoneSV?: SharedValue<number>;
-  /** Fires when the dragged layer's center enters the trash zone (with the
-   *  layer id). Used by the parent to trigger a medium haptic. */
-  onTrashZoneEnter?: (layerId: string) => void;
-  /** Object pinning — the layer id whose next pan drag is a pin attempt
-   *  (armed via the floating menu's "Pin to object"). While armed, the
-   *  drag hit-tests sibling layers on the UI thread; releasing over one
-   *  calls onPinCommit. Canvas background press clears the armed state. */
+  /** Layer whose next drag is a pin attempt. A canvas press clears it. */
   pinArmedLayerId?: string | null;
   /** Fired when an armed pin drag releases over a target layer:
    *  (pinnedLayerId, targetLayerId, dropX, dropY) with drop coords
@@ -194,8 +186,6 @@ export function CreatorCanvas({
   videoPlayerRef,
   manipulationActiveSV,
   onManipulationChange,
-  isInTrashZoneSV,
-  onTrashZoneEnter,
   pinArmedLayerId,
   onPinCommit,
   onPinDisarm }: CreatorCanvasProps) {
@@ -234,6 +224,7 @@ export function CreatorCanvas({
   // keeps its own gestures), otherwise this one is used. useLayerGestures
   // writes it on the UI thread; AlignmentGuides reads it there too.
   const localManipulationActiveSV = useSharedValue(0);
+  const trashTargetSV = useSharedValue<LayerTrashTarget | null>(null);
   const canvasManipulationActiveSV = manipulationActiveSV ?? localManipulationActiveSV;
 
   // ── Multi-select drag channel (UI thread) ────────────────────────
@@ -506,8 +497,7 @@ export function CreatorCanvas({
           manipulationActiveSV={canvasManipulationActiveSV}
           onManipulationChange={onManipulationChange}
           onGuidesChange={handleGuidesChange}
-          isInTrashZoneSV={isInTrashZoneSV}
-          onTrashZoneEnter={onTrashZoneEnter}
+          trashTargetSV={trashTargetSV}
           compareOriginal={compareOriginal}
           pinTargetLayers={page.layers}
           pinHoverSV={pinHoverSV}
@@ -555,6 +545,14 @@ export function CreatorCanvas({
           composeActiveSV={canvasManipulationActiveSV}
           smartGuides={{ vertical: guideOverlay.vertical, horizontal: guideOverlay.horizontal }}
           centerGuideVisible={guideOverlay.center}
+        />
+      )}
+      {mode === 'edit' && onLayerDelete && (
+        <TrashZone
+          canvasWidth={canvasWidth}
+          canvasHeight={canvasHeight}
+          targetSV={trashTargetSV}
+          zIndex={1 + (visibleLayers[visibleLayers.length - 1]?.zIndex ?? 0)}
         />
       )}
     </GestureHandlerRootView>

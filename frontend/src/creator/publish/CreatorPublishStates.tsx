@@ -1,5 +1,6 @@
 import React, { useMemo, useEffect } from 'react';
 import { View, Text } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -9,6 +10,8 @@ import { Motion } from '../../theme/motionTokens';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { SheetScrollView } from '../shared/SheetScrollView';
+import type { UploadJob } from '../core/upload/UploadTypes';
 
 function humanizePublishError(error: string, fallback: string): string {
   if (!error || /\b[45]\d{2}\b/.test(error) || /error[: ]|exception|abort|failed to fetch|network request failed/i.test(error)) {
@@ -20,12 +23,10 @@ interface SharingStateViewProps {
   colors: ThemeColors;
   stage: 'uploading' | 'processing' | 'publishing';
   progressAnimatedStyle: ReturnType<typeof useAnimatedStyle>;
-  progressWidth: SharedValue<number>;
+  progress: number;
+  jobs: readonly UploadJob[];
+  cancelling: boolean;
   onCancel?: () => void;
-  /** True when uploads are in the server-confirmation phase (bytes done, awaiting DB row + moderation). */
-  isConfirming?: boolean;
-  /** True when an upload has stalled (no progress for an extended period). */
-  isStalled?: boolean;
   /** True when the queue is parked because there is no usable connection. */
   isOffline?: boolean;
   /** Rolling ETA in seconds — shown only while a real rate is known. */
@@ -36,38 +37,35 @@ export function SharingStateView({
   colors,
   stage,
   progressAnimatedStyle,
-  progressWidth,
+  progress,
+  jobs,
+  cancelling,
   onCancel,
-  isConfirming,
-  isStalled,
   isOffline,
   etaSeconds }: SharingStateViewProps) {
   const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const showCancel = stage === 'uploading' && !!onCancel;
-  const pct = Math.min(100, Math.max(0, Math.round(progressWidth.value * 100)));
-
-  // Truthful phase label — distinguishes "bytes transferring" from
-  // "server confirming" from "stalled". Never shows 100% until the
-  // server has confirmed the DB row + moderation (AGENTS.md §11).
-  const phaseLabel = useMemo(() => {
-    if (stage !== 'uploading') return t('publish.sharing');
-    // Parked queue (no route or captive portal) takes precedence over a
-    // stall — the bytes aren't moving because nothing can leave the device.
-    if (isOffline) return t('publish.waitingForConnection');
-    if (isStalled) return t('publish.takingLonger');
-    if (isConfirming) return t('publish.confirming');
-    return t('publish.uploadingPct', { pct });
-  }, [stage, isOffline, isStalled, isConfirming, pct, t]);
+  const transferring = jobs.some((job) => job.status === 'uploading' && job.phase !== 'preparing');
+  const isConfirming = jobs.some((job) => job.status === 'confirming');
+  const isStalled = jobs.some((job) => job.status === 'stalled');
+  const pct = Math.floor(progress * 100);
+  const phaseLabel = stage !== 'uploading' ? t('publish.sharing')
+    : cancelling ? t('common:mediaUpload.cancelling')
+    : isOffline ? t('publish.waitingForConnection')
+    : isStalled ? t('publish.takingLonger')
+    : transferring ? t('publish.uploadingPct', { pct: Math.min(pct, 99) })
+    : isConfirming ? t('publish.confirming')
+    : t('common:mediaUpload.preparing');
 
   // Time-remaining sublabel — only while a measured rate exists, so it
   // never appears fabricated during confirmation or stalls.
   const etaLabel = useMemo(() => {
-    if (stage !== 'uploading' || isOffline || isStalled || isConfirming || etaSeconds === undefined) return null;
+    if (stage !== 'uploading' || cancelling || isOffline || isStalled || isConfirming || etaSeconds === undefined) return null;
     if (etaSeconds < 5) return t('publish.etaFewSeconds');
     if (etaSeconds < 60) return t('publish.etaSeconds', { seconds: etaSeconds });
     return t('publish.etaMinutes', { minutes: Math.ceil(etaSeconds / 60) });
-  }, [stage, isOffline, isStalled, isConfirming, etaSeconds, t]);
+  }, [stage, cancelling, isOffline, isStalled, isConfirming, etaSeconds, t]);
 
   return (
     <View style={localStyles.progressState}>
@@ -75,9 +73,9 @@ export function SharingStateView({
         style={localStyles.progressBarTrack}
         accessibilityRole="progressbar"
         accessibilityLabel={t('publish.sharing')}
-        accessibilityValue={{ min: 0, max: 100, now: pct }}
+        accessibilityValue={stage === 'uploading' ? { min: 0, max: 100, now: pct } : { text: phaseLabel }}
       >
-        <Reanimated.View style={[localStyles.progressBarFill, progressAnimatedStyle]} />
+        <Reanimated.View style={[localStyles.progressBarFill, stage === 'uploading' ? { width: `${pct}%` } : progressAnimatedStyle]} />
       </View>
       {/* Phase transitions (bytes → confirming → stalled) are the whole
           point of this surface — announce them, don't leave a screen
@@ -93,9 +91,14 @@ export function SharingStateView({
           {etaLabel}
         </Text>
       )}
+      {stage === 'uploading' && jobs.length > 0 && (
+        <UploadRows jobs={jobs} offline={Boolean(isOffline)} styles={localStyles} />
+      )}
       {showCancel && (
         <AnimatedPressable
           onPress={onCancel}
+          disabled={cancelling}
+          accessibilityState={{ disabled: cancelling, busy: cancelling }}
           style={localStyles.cancelUploadBtn}
           accessibilityLabel={t('publish.cancelUpload')}
           accessibilityHint={t('publish.cancelUploadHint')}
@@ -105,6 +108,61 @@ export function SharingStateView({
           <Text style={localStyles.cancelUploadText}>{t('common:buttons.cancel')}</Text>
         </AnimatedPressable>
       )}
+    </View>
+  );
+}
+
+function UploadRows({ jobs, offline, styles }: {
+  jobs: readonly UploadJob[];
+  offline: boolean;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <SheetScrollView style={styles.uploadList} nestedScrollEnabled>
+      {jobs.map((job, index) => (
+        <UploadProgressRow key={job.id} job={job} position={index + 1} offline={offline} styles={styles} />
+      ))}
+    </SheetScrollView>
+  );
+}
+
+function UploadProgressRow({ job, position, offline, styles }: {
+  job: UploadJob;
+  position: number;
+  offline: boolean;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const { t } = useAppTranslation('creator');
+  const image = job.mimeType.startsWith('image/');
+  const video = job.mimeType.startsWith('video/');
+  const kind = image ? t('common:mediaUpload.photo')
+    : video ? t('common:mediaUpload.video') : t('common:mediaUpload.audio');
+  const pct = Math.min(99, Math.floor(job.progress * 100));
+  const status = job.status;
+  const label = status === 'completed' ? t('common:mediaUpload.uploadComplete')
+    : status === 'failed' ? t('common:mediaUpload.failed')
+    : status === 'paused' ? t('common:mediaUpload.paused')
+    : offline ? t('common:mediaUpload.waitingForConnection')
+    : status === 'stalled' ? t('publish.takingLonger')
+    : status === 'confirming' ? t('common:mediaUpload.processing')
+    : job.phase === 'preparing' ? t('common:mediaUpload.preparing')
+    : status === 'uploading' ? t('publish.uploadingPct', { pct })
+    : t('common:mediaUpload.queued');
+
+  return (
+    <View style={styles.uploadRow} accessible accessibilityLabel={`${kind} ${position}, ${label}`}>
+      <View style={styles.uploadThumbnail}>
+        {image ? (
+          <Image source={{ uri: job.localPath }} style={styles.uploadImage} contentFit="cover" accessible={false} />
+        ) : (
+          <AppIcon name={video ? 'videocam-outline' : 'musical-note-outline'} size="sm" color="textSecondary" decorative />
+        )}
+      </View>
+      <View style={styles.uploadText}>
+        <Text style={styles.progressSubLabel}>{kind} {position}</Text>
+        <Text style={status === 'failed' ? [styles.progressSubLabel, styles.uploadFailed] : styles.progressSubLabel}>{label}</Text>
+      </View>
+      {status === 'completed' && <AppIcon concept="check" size="sm" color="textSecondary" decorative />}
     </View>
   );
 }
@@ -120,6 +178,8 @@ interface ErrorStateViewProps {
   colors: ThemeColors;
   reduceMotion: boolean;
   errorMessage: string;
+  uploadJobs?: readonly UploadJob[];
+  uploadsOffline?: boolean;
   canRetry: boolean;
   canSaveDraft: boolean;
   onRetry: () => void;
@@ -133,6 +193,8 @@ export function ErrorStateView({
   colors,
   reduceMotion,
   errorMessage,
+  uploadJobs,
+  uploadsOffline = false,
   canRetry,
   canSaveDraft,
   onRetry,
@@ -161,6 +223,7 @@ export function ErrorStateView({
       <AppIcon name="alert" size="lg" color="dangerText" decorative />
       <Text style={localStyles.errorTitle}>{t('publish.errorTitle')}</Text>
       <Text style={localStyles.errorDetail}>{humanizePublishError(errorMessage, t('publish.genericError'))}</Text>
+      {!!uploadJobs?.length && <UploadRows jobs={uploadJobs} offline={uploadsOffline} styles={localStyles} />}
       {canRetry && (
         <AnimatedPressable
           onPress={onRetry}

@@ -35,7 +35,7 @@ import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CachedImage } from '../../components/CachedImage';
 import { useUploadManager } from '../core/upload/useUploadManager';
-import { CreatorDraftService } from '../core/projectStore/drafts';
+import { createCreatorDraftStorage } from '../core/projectStore/draftStorage';
 import {
   getPendingAttempts,
   getSettledAttemptsSince,
@@ -46,10 +46,11 @@ import {
 import {
   derivePostingIndicatorModel,
   FAILED_SURFACE_MS,
+  resolvePostingDraft,
   type PostingIndicatorModel,
 } from './postingIndicatorModel';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
-import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope } from '../../lib/accountScope';
+import { getAccountScope, isAccountScopeCurrent, subscribeAccountScope, type AccountScope } from '../../lib/accountScope';
 
 /** Row geometry — 36pt thumb matches the compact media grammar used by
  *  rail tiles and draft rows; the bar is the 3px slim track grammar. This
@@ -72,6 +73,19 @@ export interface PostingIndicatorProps {
 }
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
+
+async function loadPostingDraft(scope: AccountScope, documentId: string, documentType: 'look' | 'poster') {
+  if (!scope.ownerId || !isAccountScopeCurrent(scope)) return null;
+  const storages = [
+    createCreatorDraftStorage(scope),
+    createCreatorDraftStorage(scope, { kind: 'legacy-device' }),
+  ];
+  const libraries = await Promise.all(storages.map(async (storage) => ({
+    origin: storage.origin,
+    drafts: await storage.listDrafts(),
+  })));
+  return isAccountScopeCurrent(scope) ? resolvePostingDraft(documentId, documentType, libraries) : null;
+}
 
 export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   const { colors } = useAppTheme();
@@ -99,7 +113,11 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   const pendingAttempts = attemptSnapshot.generation === accountScope.generation ? attemptSnapshot.pending : [];
   const recentAttempts = attemptSnapshot.generation === accountScope.generation ? attemptSnapshot.settled : [];
   const [tick, setTick] = useState(0);
-  const [draftThumbUri, setDraftThumbUri] = useState<string | null>(null);
+  const [draftThumb, setDraftThumb] = useState<{
+    scope: AccountScope; documentId: string; uri: string | undefined;
+  } | null>(null);
+  const openingDraft = useRef(false);
+  const [isOpeningDraft, setIsOpeningDraft] = useState(false);
   const dismissedFailuresRef = useRef<Set<string>>(new Set());
 
   // Attempt-store subscription + mount reconciliation. Reconcile once
@@ -108,17 +126,19 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   // previously reconciliation only ran inside the publish sheet's hook.
   useEffect(() => {
     let cancelled = false;
+    let latestRead = 0;
     const reload = async () => {
+      const read = ++latestRead;
       const [pending, settled] = await Promise.all([
         getPendingAttempts(accountScope),
         getSettledAttemptsSince(FAILED_SURFACE_MS, accountScope),
       ]);
-      if (cancelled || !isAccountScopeCurrent(accountScope)) return;
+      if (cancelled || read !== latestRead || !isAccountScopeCurrent(accountScope)) return;
       setAttemptSnapshot({ generation: accountScope.generation, pending, settled });
     };
-    void reload();
+    void reload().catch(() => {});
     void reconcilePublicationAttempts(accountScope).then(reload).catch(() => {});
-    const unsub = subscribePublicationAttempts(() => void reload());
+    const unsub = subscribePublicationAttempts(() => void reload().catch(() => {}));
     return () => {
       cancelled = true;
       unsub();
@@ -157,23 +177,16 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   // (video bytes, attempt-only posts). The draft index stores the
   // poster frame for video layers — the honest artifact image.
   const thumbDocumentId = model.thumb.kind === 'draft' ? model.thumb.documentId : null;
+  const thumbDocumentType = model.documentType;
   useEffect(() => {
-    // Reset on every docId change so a previous document's frame never
-    // stands in for a post it doesn't belong to.
-    setDraftThumbUri(null);
-    if (!thumbDocumentId) return undefined;
+    if (!thumbDocumentId || !thumbDocumentType) return;
     let cancelled = false;
-    void CreatorDraftService.listDrafts()
-      .then((drafts) => {
-        if (cancelled) return;
-        const meta = drafts.find((d) => d.id === thumbDocumentId);
-        setDraftThumbUri(meta?.thumbnailUri ?? null);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [thumbDocumentId]);
+    void loadPostingDraft(accountScope, thumbDocumentId, thumbDocumentType).then((result) => {
+      if (cancelled || !isAccountScopeCurrent(accountScope)) return;
+      setDraftThumb({ scope: accountScope, documentId: thumbDocumentId, uri: result?.draft.thumbnailUri });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [accountScope, thumbDocumentId, thumbDocumentType]);
 
   // ── Entrance / dismissal motion ──
   // A user-dismissed failure stays down for the session — the failed
@@ -234,13 +247,26 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   }, [model.failureKey, haptic]);
 
   const openDraft = useCallback(
-    (documentId: string, documentType: 'look' | 'poster') => {
-      (rootNavigation ?? navigation).navigate('CreatorStudio', {
-        type: documentType,
-        draftId: documentId,
-      });
+    async (documentId: string, documentType: 'look' | 'poster', checkResult = false) => {
+      if (openingDraft.current || !isAccountScopeCurrent(accountScope)) return;
+      openingDraft.current = true;
+      setIsOpeningDraft(true);
+      try {
+        const result = await loadPostingDraft(accountScope, documentId, documentType).catch(() => null);
+        if (!isAccountScopeCurrent(accountScope) || !navigation.isFocused()) return;
+        const target = rootNavigation ?? navigation;
+        if (checkResult) void reconcilePublicationAttempts(accountScope).catch(() => {});
+        if (result) {
+          target.navigate('CreatorStudio', { type: result.draft.type, draftId: result.draft.id, draftOrigin: result.origin });
+        } else {
+          target.navigate('CreatorDraftList');
+        }
+      } finally {
+        openingDraft.current = false;
+        setIsOpeningDraft(false);
+      }
     },
-    [rootNavigation, navigation],
+    [accountScope, rootNavigation, navigation],
   );
 
   const handlePress = useCallback(() => {
@@ -254,18 +280,13 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
         for (const id of action.jobIds) void resumeJob(id);
         return;
       case 'openDraft':
-        openDraft(action.documentId, action.documentType);
-        return;
       case 'checkAndOpenDraft':
-        // The honest "finish posting" verb: ask the server what landed
-        // before the user republishes — a real check, never a blind retry.
-        void reconcilePublicationAttempts(accountScope).catch(() => {});
-        openDraft(action.documentId, action.documentType);
+        void openDraft(action.documentId, action.documentType, action.kind === 'checkAndOpenDraft');
         return;
       case 'none':
         return;
     }
-  }, [model.tap, haptic, retryJob, resumeJob, openDraft, accountScope]);
+  }, [model.tap, haptic, retryJob, resumeJob, openDraft]);
 
   const containerStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -285,9 +306,12 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
   const failed = model.phase === 'failed';
   const terminal = model.phase === 'posted' || model.phase === 'scheduled';
   const interactive = model.tap.kind !== 'none';
+  const showProgress = !terminal && model.phase !== 'uploaded';
   const isVideoThumb = model.thumb.kind === 'draft' && model.thumb.preferVideoGlyph;
   const thumbUri =
-    model.thumb.kind === 'image' ? model.thumb.uri : draftThumbUri;
+    model.thumb.kind === 'image' ? model.thumb.uri
+      : draftThumb?.scope === accountScope && draftThumb.documentId === thumbDocumentId ? draftThumb.uri
+      : undefined;
 
   const a11yHint =
     model.tap.kind === 'retryJobs' ? t('publish.posting.failedHint')
@@ -310,12 +334,13 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
         <AnimatedPressable
           style={styles.touch}
           onPress={interactive ? handlePress : undefined}
-          disabled={!interactive}
+          disabled={!interactive || isOpeningDraft}
+          accessibilityState={{ busy: isOpeningDraft, disabled: !interactive || isOpeningDraft }}
           accessibilityRole={interactive ? 'button' : undefined}
           accessibilityLabel={label}
           accessibilityHint={a11yHint}
           accessibilityValue={
-            !terminal && !failed
+            showProgress && !failed
               ? { min: 0, max: 100, now: Math.round(model.progress * 100) }
               : undefined
           }
@@ -346,7 +371,7 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
             >
               {label}
             </Text>
-            {!terminal ? (
+            {showProgress ? (
               <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Reanimated.View
                   style={[styles.fill, failed ? styles.fillDanger : null, fillStyle]}
@@ -359,6 +384,8 @@ export function PostingIndicator({ topOffset }: PostingIndicatorProps) {
             <AppIcon name="alert-circle-outline" size="sm" color="dangerText" decorative />
           ) : terminal ? (
             <AppIcon concept="check" size="sm" color="successText" decorative />
+          ) : model.phase === 'uploaded' ? (
+            <AppIcon name="chevron-forward" size="sm" color="textMuted" decorative />
           ) : null}
         </AnimatedPressable>
 

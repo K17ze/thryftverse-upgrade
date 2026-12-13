@@ -120,7 +120,7 @@ export interface TimelineState {
 }
 
 export type TimelineOperation =
-  | { type: 'trim'; clipId: string; edge: 'start' | 'end'; deltaMs: number }
+  | { type: 'trim'; clipId: string; edge: 'start' | 'end'; deltaMs: number; snapped?: boolean }
   | { type: 'slip'; clipId: string; deltaMs: number }
   | { type: 'split'; clipId: string; atMs: number }
   | { type: 'delete'; clipId: string }

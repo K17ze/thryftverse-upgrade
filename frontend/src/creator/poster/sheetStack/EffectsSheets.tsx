@@ -48,6 +48,11 @@ interface EffectsSheetsProps {
    *  (required, not optional: a forgotten busy flag is the exact defect
    *  this prop exists to prevent). */
   isAutoAdjusting: boolean;
+  /** Whether the applied auto-adjust came from real pixel analysis. `null`
+   *  means none has run yet — the button then keeps its honest default
+   *  rather than claiming analysis that has not happened. A curated-preset
+   *  fallback must be labelled "Enhance", never "Auto" (AGENTS.md §11). */
+  autoAdjustWasReal: boolean | null;
   currentAdjustments: Partial<Omit<AdjustNode, 'type'>>;
   handleEffectAdjustChange: (parameter: string, value: number) => void;
   handleEffectAdjustCommit: (parameter: string, value: number) => void;
@@ -81,6 +86,7 @@ export function EffectsSheets({
   autoAdjustActive,
   handleAutoAdjust,
   isAutoAdjusting,
+  autoAdjustWasReal,
   currentAdjustments,
   handleEffectAdjustChange,
   handleEffectAdjustCommit,
@@ -193,6 +199,7 @@ export function EffectsSheets({
                 <AutoAdjustButton
                   isActive={autoAdjustActive}
                   isLoading={isAutoAdjusting}
+                  isRealAnalysis={autoAdjustWasReal ?? true}
                   onApply={handleAutoAdjust}
                 />
               </View>

@@ -42,6 +42,7 @@ export interface UseAutosaveOptions {
 export interface UseAutosave {
   autosaveStatus: AutosaveStatus;
   saveDraft: () => Promise<void>;
+  saveDraftSnapshot: (reviewedDocument?: CreatorDocument) => Promise<CreatorDocument>;
   retryAutosave: () => Promise<void>;
   /** Explicitly preserve a snapshot as an unassigned device-local copy. */
   saveDeviceRecoveryCopy: () => Promise<void>;
@@ -73,10 +74,10 @@ export function useAutosave({
     if (mountedRef.current) setAutosaveStatus(status);
   }, []);
 
-  const saveDraft = useCallback((): Promise<void> => {
+  const saveDraftSnapshot = useCallback((reviewedDocument?: CreatorDocument): Promise<CreatorDocument> => {
     // Bind an explicit save to the document visible when it was requested,
     // even when it must wait behind another persistence operation.
-    const requestedId = documentRef.current.id;
+    const requestedId = reviewedDocument?.id ?? documentRef.current.id;
     const scope = getAccountScope();
     const ensureCurrent = () => {
       if (draftStorage === null || !isAccountScopeCurrent(scope) || (isDraftSessionCurrent && !isDraftSessionCurrent())) {
@@ -94,10 +95,12 @@ export function useAutosave({
         // resolves; a newer revision must never be marked saved by an old one.
         while (documentRef.current.id === id) {
           const snapshot = documentRef.current;
+          if (reviewedDocument && snapshot !== reviewedDocument) throw new DraftDocumentChangedDuringSaveError();
           const serialized = JSON.stringify(snapshot);
           ensureCurrent();
-          if (draftStorage) await draftStorage.saveDraft(snapshot);
-          else await CreatorDraftService.saveDraft(snapshot);
+          const persisted = draftStorage
+            ? await draftStorage.saveDraft(snapshot)
+            : await CreatorDraftService.saveDraft(snapshot);
           ensureCurrent();
           if (documentRef.current.id !== id) throw new DraftDocumentChangedDuringSaveError();
           lastSavedDocRef.current = serialized;
@@ -106,8 +109,9 @@ export function useAutosave({
           if (mountedRef.current) setIsDirty(false);
           updateStatus('saved');
           CreatorAnalytics.draftSave(snapshot.type);
-          return;
+          return persisted;
         }
+        throw new DraftDocumentChangedDuringSaveError();
       } catch (error) {
         // Delete-undo window: the draft is leaving, so the write is
         // skipped rather than failed — no 'failed' toast for an expected
@@ -127,6 +131,8 @@ export function useAutosave({
     queueRef.current = result.catch(() => {});
     return result;
   }, [documentRef, draftStorage, isDraftSessionCurrent, lastSavedDocRef, setIsDirty, updateStatus]);
+
+  const saveDraft = useCallback(async () => { await saveDraftSnapshot(); }, [saveDraftSnapshot]);
 
   // Latest-callback refs so the scheduler (created once) always invokes
   // the current saveDraft/updateStatus closures.
@@ -216,7 +222,7 @@ export function useAutosave({
     } catch (error) {
       return Promise.reject(error);
     }
-    const operation = CreatorDraftService.saveDraft(copy).finally(() => {
+    const operation = CreatorDraftService.saveDraft(copy).then(() => undefined).finally(() => {
       if (recoveryCopyRef.current === operation) recoveryCopyRef.current = null;
     });
     recoveryCopyRef.current = operation;
@@ -245,5 +251,5 @@ export function useAutosave({
     };
   }, [retryAutosave, documentRef, lastSavedDocRef]);
 
-  return { autosaveStatus, saveDraft, retryAutosave, saveDeviceRecoveryCopy };
+  return { autosaveStatus, saveDraft, saveDraftSnapshot, retryAutosave, saveDeviceRecoveryCopy };
 }

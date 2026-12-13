@@ -106,8 +106,9 @@ describe('native draft durability', () => {
       pin: { layerId: media.id, anchor: { x: 0.5, y: 0.5 } }, payload: { text: 'Editable caption' } });
     const adjustment = CreatorLayerSchema.parse({ id: 'grade', type: 'adjustment', payload: { effects: [], scope: { clipIds: [media.id] } } });
     document.pages[0].layers = [media, caption, adjustment];
-    await CreatorDraftService.saveDraft(document);
+    const persisted = await CreatorDraftService.saveDraft(document);
     const original = (await CreatorDraftService.loadDraft(document.id))!;
+    expect(original.pages[0].layers[0].payload).toEqual(persisted.pages[0].layers[0].payload);
     const snapshot = JSON.stringify(original);
     const copy = duplicateDocument(original, 'A'.repeat(120));
     expect(copy.metadata.title).toHaveLength(120);
@@ -142,7 +143,7 @@ describe('native draft durability', () => {
     if (layer.type !== 'draw') throw new Error('Expected drawing');
     const commit = vi.fn();
     const session = new DrawingEditSession({ read: () => document, preview: next => { document = next; },
-      persist: () => CreatorDraftService.saveDraft(document), commit }, document.pages[0].id, { ...layer, payload: { ...layer.payload, strokes: [] } }, false);
+      persist: async () => { await CreatorDraftService.saveDraft(document); }, commit }, document.pages[0].id, { ...layer, payload: { ...layer.payload, strokes: [] } }, false);
     session.preview(layer); await session.checkpoint();
     disk.files.delete(source);
     const reopened = (await CreatorDraftService.loadDraft(document.id))!;

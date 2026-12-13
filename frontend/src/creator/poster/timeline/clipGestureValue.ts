@@ -4,8 +4,8 @@
  *
  * While a trim or slip gesture drives a clip, a compact chip floating over
  * the thumb shows the boundary the finger is moving toward — the same
- * source-ms value the commit path will write (before frame-quantize and
- * snap, which only land on release). Every function here is a worklet so
+ * source-ms value as the released trim, before frame quantization for a
+ * free drag. Every function here is a worklet so
  * the readout updates on the UI thread with zero JS hops per frame — the
  * same pattern Playhead's scrub bubble uses for its timecode.
  *
@@ -65,6 +65,19 @@ export function clipSlipSourceMsPerPx(
     return pxPerMs > 0 ? sourceWindowMs / durationMs / pxPerMs : 0;
   }
   return widthPx > 0 ? sourceWindowMs / widthPx : 0;
+}
+
+/** Preview width and position for a signed timeline displacement. */
+export function clipTrimPreviewBounds(width: number, kind: number, deltaPx: number) {
+  'worklet';
+  if (kind === CLIP_EDIT_TRIM_START) {
+    const nextWidth = Math.max(24, width - deltaPx);
+    return { width: nextWidth, offset: width - nextWidth };
+  }
+  return {
+    width: Math.max(24, width + (kind === CLIP_EDIT_TRIM_END ? deltaPx : 0)),
+    offset: 0,
+  };
 }
 
 /** Everything the live readout needs, read from shared values + props. */

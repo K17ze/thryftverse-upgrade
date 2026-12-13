@@ -15,7 +15,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CreatorLayer, EffectNode } from '../core/projectStore/composition';
 import type { AdjustNode, AdjustParameterId } from '../tools/effects';
-import { ADJUST_PARAM_MAP, computeAutoAdjust, isAutoAdjustNode } from '../tools/effects';
+import { ADJUST_PARAM_MAP, computeAutoAdjust, isAutoAdjustNode, isFallbackPreset } from '../tools/effects';
 import {
   buildFilterEffectNode,
   resolveFilterSelection,
@@ -312,6 +312,19 @@ export function useLookEffects(
   // usePosterEffects.
   const autoAdjustBusyRef = useRef(false);
   const [isAutoAdjusting, setIsAutoAdjusting] = useState(false);
+  // Whether the last applied auto-adjust came from real pixel analysis.
+  // `null` = no auto-adjust has run in this session yet. Parity with
+  // usePosterEffects.
+  const [autoAdjustWasReal, setAutoAdjustWasReal] = useState<boolean | null>(null);
+
+  // Whether the applied auto-adjust was measured or preset — read from the
+  // DOCUMENT, not from call memory, so a draft reopened after a relaunch is
+  // still labelled honestly. Parity with usePosterEffects.
+  const autoAdjustIsReal = useMemo(() => {
+    const adjust = currentEffects.find((n) => n.type === 'adjust');
+    if (!adjust || !isAutoAdjustNode(adjust)) return autoAdjustWasReal ?? true;
+    return !isFallbackPreset(adjust);
+  }, [currentEffects, autoAdjustWasReal]);
 
   const handleAutoAdjust = useCallback(async () => {
     if (!selectedMediaLayer || autoAdjustBusyRef.current) return;
@@ -332,7 +345,8 @@ export function useLookEffects(
     autoAdjustBusyRef.current = true;
     setIsAutoAdjusting(true);
     try {
-      const autoNode = await computeAutoAdjust(effectsSourceUri);
+      const { node: autoNode, realAnalysis } = await computeAutoAdjust(effectsSourceUri);
+      setAutoAdjustWasReal(realAnalysis);
       const newEffects: EffectNode[] = [
         ...currentEffects.filter((n) => n.type !== 'adjust'),
         autoNode,
@@ -415,6 +429,9 @@ export function useLookEffects(
     autoAdjustActive,
     handleAutoAdjust,
     isAutoAdjusting,
+    /** Whether the applied auto-adjust came from real pixel analysis.
+     *  Derived from the document, so it stays truthful across a relaunch. */
+    autoAdjustWasReal: autoAdjustIsReal,
     handleAIEffectApply,
     handleAIEffectRemove,
   };

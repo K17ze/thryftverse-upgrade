@@ -34,6 +34,7 @@ import {
   FILTER_PRESETS,
   computeAutoAdjust,
   isAutoAdjustNode,
+  isFallbackPreset,
 } from '../tools/effects';
 import {
   buildFilterEffectNode,
@@ -421,6 +422,24 @@ export function usePosterEffects(
   // would otherwise start two analyses whose results race).
   const autoAdjustBusyRef = useRef(false);
   const [isAutoAdjusting, setIsAutoAdjusting] = useState(false);
+  // Whether the last applied auto-adjust came from real pixel analysis.
+  // `null` = no auto-adjust has run in this session yet, so the label falls
+  // back to the honest default rather than claiming analysis that has not
+  // happened. Set from the computeAutoAdjust result — never from a global.
+  const [autoAdjustWasReal, setAutoAdjustWasReal] = useState<boolean | null>(null);
+
+  // Whether the applied auto-adjust was measured or preset — read from the
+  // DOCUMENT, not from call memory. `autoAdjustWasReal` is volatile: it
+  // resets to null on relaunch, so a draft reopened with a curated preset
+  // still on the layer would otherwise be labelled "Auto", claiming an
+  // analysis that ran in a previous session. The node itself is durable and
+  // says which it is (AGENTS.md §11). Call state only decides the label for
+  // a layer that has no auto-adjust node yet.
+  const autoAdjustIsReal = useMemo(() => {
+    const adjust = currentEffects.find((n) => n.type === 'adjust');
+    if (!adjust || !isAutoAdjustNode(adjust)) return autoAdjustWasReal ?? true;
+    return !isFallbackPreset(adjust);
+  }, [currentEffects, autoAdjustWasReal]);
 
   const handleAutoAdjust = useCallback(async () => {
     if (!selectedMediaLayer || autoAdjustBusyRef.current) return;
@@ -437,7 +456,8 @@ export function usePosterEffects(
     autoAdjustBusyRef.current = true;
     setIsAutoAdjusting(true);
     try {
-      const autoNode = await computeAutoAdjust(effectsSourceUri);
+      const { node: autoNode, realAnalysis } = await computeAutoAdjust(effectsSourceUri);
+      setAutoAdjustWasReal(realAnalysis);
       const newEffects: EffectNode[] = [
         ...currentEffects.filter((n) => n.type !== 'adjust'),
         autoNode,
@@ -549,6 +569,9 @@ export function usePosterEffects(
     handleAIEffectRemove,
     handleAutoAdjust,
     isAutoAdjusting,
+    /** Whether the applied auto-adjust came from real pixel analysis.
+     *  Derived from the document, so it stays truthful across a relaunch. */
+    autoAdjustWasReal: autoAdjustIsReal,
     filterHudName,
     filterHudAnimatedStyle,
     cycleFilter,

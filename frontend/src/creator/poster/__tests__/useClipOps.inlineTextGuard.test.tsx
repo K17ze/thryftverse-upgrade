@@ -3,8 +3,54 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { baseLayer, createEmptyDocument } from '../../core/projectStore/composition';
 import { useClipOps } from '../useClipOps';
-import type { PlaybackState } from '../../core/playback';
 import type { UseClipOpsResult } from '../useClipOps';
+
+describe('useClipOps trim commit', () => {
+  it('persists the visible snap point and skips a trim with no movement', () => {
+    const document = createEmptyDocument('poster');
+    document.canvas.fps = 30;
+    document.pages[0].layers = [{
+      ...baseLayer('clip-1', 0),
+      type: 'media',
+      payload: {
+        mediaUri: 'file:///clip.mp4', mediaType: 'video', videoDurationMs: 4000,
+        trimStartMs: 200, trimEndMs: 3000, speed: 1, contentFit: 'cover', opacity: 1,
+      },
+    }];
+    const commitDocument = vi.fn();
+    let ops!: UseClipOpsResult;
+    function Harness() {
+      ops = useClipOps({
+        document,
+        timelineClips: [{
+          id: 'clip-1', mediaType: 'video', durationMs: 2800, trimStartMs: 200, trimEndMs: 3000,
+          speed: 1, sourceDurationMs: 4000,
+        }] as Parameters<typeof useClipOps>[0]['timelineClips'],
+        clipPageIndices: [0],
+        commitDocument,
+        removeLayer: vi.fn(),
+        haptic: {} as Parameters<typeof useClipOps>[0]['haptic'],
+        show: vi.fn(),
+        activePageIndex: 0,
+        setActivePageIndex: vi.fn(),
+        setSelectedClipId: vi.fn(),
+        setEditingLayer: vi.fn(),
+        setPickerMode: vi.fn(),
+        selectedLayer: null,
+      });
+      return null;
+    }
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(<Harness />); });
+    act(() => ops.handleTrim({ type: 'trim', clipId: 'clip-1', edge: 'start', deltaMs: 0 }));
+    expect(commitDocument).not.toHaveBeenCalled();
+    act(() => ops.handleTrim({ type: 'trim', clipId: 'clip-1', edge: 'start', deltaMs: -83, snapped: true }));
+    expect(commitDocument).toHaveBeenCalledOnce();
+    expect(commitDocument.mock.calls[0][0].pages[0].layers[0].payload).toMatchObject({ trimStartMs: 117, trimEndMs: 3000 });
+    act(() => renderer.unmount());
+  });
+});
 
 describe('useClipOps inline text guard', () => {
   it('does not duplicate a page or move clip selection during an inline text edit', () => {
@@ -40,7 +86,6 @@ describe('useClipOps inline text guard', () => {
           trimStartMs: 0, trimEndMs: 10000, speed: 1,
         }] as never,
         clipPageIndices: [0],
-        playbackState: { currentTimeMs: 0 } as PlaybackState,
         commitDocument,
         removeLayer: vi.fn(),
         haptic: { light: vi.fn(), medium: vi.fn(), error: vi.fn() } as never,
@@ -83,7 +128,6 @@ describe('useClipOps inline text guard', () => {
         document: createEmptyDocument('poster'),
         timelineClips: [{ id: 'clip-1' }] as never,
         clipPageIndices: [0],
-        playbackState: { currentTimeMs: 0 } as PlaybackState,
         commitDocument,
         removeLayer,
         haptic: { light: vi.fn(), medium: vi.fn(), error: vi.fn() } as never,
@@ -141,7 +185,6 @@ describe('useClipOps inline text guard', () => {
         document,
         timelineClips: [clip] as never,
         clipPageIndices: [0],
-        playbackState: { currentTimeMs: 5000 } as PlaybackState,
         commitDocument,
         removeLayer: vi.fn(),
         haptic: { light: vi.fn(), medium: vi.fn(), error: vi.fn() } as never,

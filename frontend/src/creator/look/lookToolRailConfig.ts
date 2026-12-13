@@ -41,6 +41,10 @@ export interface LookToolRailParams {
   handleReplaceMedia: (layer: CreatorLayer) => void;
   handleAdjustAction: () => void;
   handleAutoAdjust: () => void;
+  /** True while auto-adjust's pixel analysis runs. The rail's auto tool
+   *  reports it as `busy` so the control shows work instead of swallowing
+   *  the tap (AGENTS.md §13). Parity with the poster rail. */
+  isAutoAdjusting?: boolean;
   handleEffectsAction: () => void;
   handleReorderLayer: (id: string, direction: 'forward' | 'backward') => void;
   handleDuplicateLayer: (id: string) => void;
@@ -213,6 +217,7 @@ function buildLookMediaGroup(params: LookToolRailParams): ToolGroup {
     handleReplaceMedia,
     handleAdjustAction,
     handleAutoAdjust,
+    isAutoAdjusting = false,
     handleEffectsAction,
     handleReorderLayer,
     handleDuplicateLayer,
@@ -287,6 +292,9 @@ function buildLookMediaGroup(params: LookToolRailParams): ToolGroup {
         icon: 'bulb-outline',
         glyph: 'enhance',
         onPress: handleAutoAdjust,
+        // Awaits real pixel analysis — the rail must show that work rather
+        // than render an idle button whose tap the hook then swallows.
+        busy: isAutoAdjusting,
         accessibilityLabel: t('look.toolRail.auto'),
         accessibilityHint: t('look.toolRail.autoHint'),
         hapticFeedback: 'medium',

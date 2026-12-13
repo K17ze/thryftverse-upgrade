@@ -1,116 +1,60 @@
-/**
- * TrashZone — drag-to-delete overlay (Snapchat/Instagram pattern).
- *
- * Hidden by default. Fades in when a layer manipulation gesture is active
- * (driven by `manipulationActiveSV`), and highlights when the dragged
- * layer's center enters the zone (driven by `isInTrashZoneSV`).
- *
- * The affordance is a small bottom-centre pill, matching the hit zone in
- * useLayerGestures (TRASH_ZONE_Y_MIN / TRASH_ZONE_X_RADIUS): delete arms
- * only over the pill, not anywhere in the bottom band where captions
- * and tags normally live.
- *
- * Visual-only — `pointerEvents="none"` so it never intercepts the
- * in-progress pan gesture. The actual deletion is committed by
- * CreatorCanvas's pan gesture `.onEnd()` handler.
- */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import Reanimated, {
-  useAnimatedStyle,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated';
-import { useAppTheme } from '../../theme/ThemeContext';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Motion } from '../../theme/motionTokens';
-import { Space, Radius } from '../../theme/designTokens';
+import Reanimated, { useAnimatedStyle, withTiming, type SharedValue } from 'react-native-reanimated';
 import { AppIcon } from '../../components/common/AppIcon';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Radius } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Motion } from '../../theme/motionTokens';
+import { useAppTheme } from '../../theme/ThemeContext';
+import { getLayerTrashBounds, type LayerTrashTarget } from '../canvas/layers/layerGeometry';
 
-export interface TrashZoneProps {
-  manipulationActiveSV: SharedValue<number>;
-  isInTrashZoneSV: SharedValue<number>;
+interface TrashZoneProps {
+  canvasWidth: number;
+  canvasHeight: number;
+  targetSV: SharedValue<LayerTrashTarget | null>;
+  zIndex: number;
 }
 
-export function TrashZone({ manipulationActiveSV, isInTrashZoneSV }: TrashZoneProps) {
-  const reducedMotion = useReducedMotion();
+export function TrashZone({ canvasWidth, canvasHeight, targetSV, zIndex }: TrashZoneProps) {
   const { colors } = useAppTheme();
-  const { t } = useAppTranslation('creator');
-
-  const containerStyle = useAnimatedStyle(() => {
-    const active = manipulationActiveSV.value === 1;
+  const reducedMotion = useReducedMotion();
+  const bounds = getLayerTrashBounds(canvasWidth, canvasHeight);
+  const targetStyle = useAnimatedStyle(() => {
+    const target = targetSV.value;
     return {
-      opacity: withTiming(active ? 1 : 0, {
-        duration: reducedMotion ? 0 : Motion.duration.fast,
-        easing: Motion.easing.entrance,
-      }),
-      pointerEvents: 'none' as const,
+      opacity: target ? 1 : 0,
+      backgroundColor: target?.armed ? colors.danger : colors.mediaOverlayScrim,
     };
   });
+  const glyphStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: withTiming(targetSV.value?.armed ? 1.12 : 1, {
+      duration: reducedMotion ? Motion.duration.instant : Motion.duration.touch,
+      easing: Motion.easing.entrance,
+    }) }],
+  }));
 
-  const bandStyle = useAnimatedStyle(() => {
-    const inside = isInTrashZoneSV.value === 1;
-    return {
-      opacity: withTiming(inside ? 1 : 0.6, {
-        duration: reducedMotion ? 0 : Motion.duration.touch,
-        easing: Motion.easing.entrance,
-      }),
-    };
-  });
-
-  const iconWrapStyle = useAnimatedStyle(() => {
-    const inside = isInTrashZoneSV.value === 1;
-    return {
-      transform: [
-        { scale: withTiming(inside ? 1.18 : 1, {
-          duration: reducedMotion ? Motion.duration.instant : Motion.duration.normal,
-          easing: Motion.easing.entrance,
-        }) },
-      ],
-    };
-  });
-
+  // Layer options provide the accessible Delete action. This indicator
+  // only responds to a drag and never takes touch or accessibility focus.
   return (
-    <Reanimated.View style={[styles.overlay, containerStyle]} pointerEvents="none">
-      <Reanimated.View
-        style={[styles.band, bandStyle, { backgroundColor: colors.dangerSubtle }]}
-        accessibilityLabel={t('trashZone.a11y')}
-        accessibilityHint={t('trashZone.hint')}
-        accessibilityLiveRegion="polite"
-      >
-        <Reanimated.View style={iconWrapStyle}>
-          <AppIcon
-            name="trash"
-            size={IconSize.lg}
-            color="dangerText"
-            opticalCenter={true}
-            accessible={false}
-          />
-        </Reanimated.View>
+    <Reanimated.View
+      style={[styles.target, bounds, { zIndex }, targetStyle]}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Reanimated.View style={glyphStyle}>
+        <AppIcon name="trash" size={IconSize.lg} colorRole="scrim" opticalCenter accessible={false} />
       </Reanimated.View>
     </Reanimated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  target: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 46,
-    alignItems: 'center',
-  },
-  // Small bottom-centre pill — mirrors the ~64–80pt hot-zone the gesture
-  // engine arms, instead of a full-width strip that swallowed captions.
-  band: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Space.xl,
-    paddingVertical: Space.md,
-    marginBottom: Space.lg,
     borderRadius: Radius.full,
   },
 });

@@ -208,13 +208,30 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
     };
   }, [inviteUserId]);
 
+  // The success line must be evidenced by the server receipt, not merely
+  // by a 2xx. DELETE /collaborators answers 200 with removed: 0 when there
+  // was no active row to remove (already removed elsewhere) — claiming
+  // "Removed" there is a fabricated success (charter §11). Any body that
+  // says ok: false is likewise not an effect. Fail closed: no-effect
+  // results render the failure notice; the refresh below still reconciles
+  // the list with the server either way.
+  const hasServerEffect = (result: unknown): boolean => {
+    if (!result || typeof result !== 'object') return true;
+    const { ok, removed } = result as { ok?: unknown; removed?: unknown };
+    if (ok === false) return false;
+    if (typeof removed === 'number' && removed === 0) return false;
+    return true;
+  };
+
   const run = async (work: () => Promise<unknown>, successText: string) => {
     setBusy(true);
     setNotice(null);
     try {
-      await work();
+      const result = await work();
       await Promise.all([refresh(), refreshCredentials()]);
-      setNotice({ tone: 'success', text: successText });
+      setNotice(hasServerEffect(result)
+        ? { tone: 'success', text: successText }
+        : { tone: 'error', text: t('publish.tools.actionFailed') });
     } catch {
       setNotice({ tone: 'error', text: t('publish.tools.actionFailed') });
     } finally {

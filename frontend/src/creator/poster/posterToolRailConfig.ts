@@ -166,6 +166,10 @@ export interface BuildPosterToolRailInput {
   handleAdjustAction: () => void;
   /** Toggles auto-adjust on the selected media. */
   handleAutoAdjust: () => void;
+  /** True while auto-adjust's pixel analysis runs. The rail's `auto` tool
+   *  reports it as `busy` so the control shows work instead of swallowing
+   *  the tap (AGENTS.md §13). */
+  isAutoAdjusting?: boolean;
 
   // ── Multi-select handlers (poster-multi-select context) ──
   /** Brings all selected layers to the front of the z-order. */
@@ -236,6 +240,7 @@ export function buildPosterToolRail({
   handleCutoutAction,
   handleAdjustAction,
   handleAutoAdjust,
+  isAutoAdjusting = false,
   handleMultiFront,
   handleMultiBack,
   handleMultiDelete,
@@ -419,7 +424,10 @@ export function buildPosterToolRail({
       // canvas through the same evaluator the exporter samples.
       mk('motion', t('poster.toolRail.motion'), 'pulse-outline', () => { haptic.light(); openSheet('motion'); }, t('poster.toolRail.motion'), t('poster.toolRail.motionHint'), 'keyframe'),
       ...(!isVideoMedia ? [
-        mk('auto', t('poster.toolRail.auto'), 'bulb-outline', handleAutoAdjust, t('poster.toolRail.auto'), t('poster.toolRail.autoHint'), 'enhance'),
+        // Auto-adjust awaits real pixel analysis — the only rail tool here
+        // that does. Report it busy so the button shows the work rather than
+        // looking idle while its own re-entrancy guard eats the tap.
+        { ...mk('auto', t('poster.toolRail.auto'), 'bulb-outline', handleAutoAdjust, t('poster.toolRail.auto'), t('poster.toolRail.autoHint'), 'enhance'), busy: isAutoAdjusting },
         ...(cutoutSupported ? [mk('cutout', t('poster.toolRail.cutout'), 'cut-outline', handleCutoutAction, t('poster.toolRail.cutout'), t('poster.toolRail.cutoutHint'), 'cutout')] : []),
         mk('animation', t('poster.toolRail.animation'), 'analytics-outline', () => { haptic.light(); openSheet('keyframes'); }, t('poster.toolRail.animation'), t('poster.toolRail.animationHint'), 'keyframe'),
       ] : [
