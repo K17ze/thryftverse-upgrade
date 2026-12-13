@@ -353,6 +353,12 @@ const FLOOR_REGISTER = [
   // registered LookCommentsSheet/MoodboardCommentsSheet inputs — the field padding
   // supplies the touch area, the 44 floor is the declared minimum, not a row box.
   'creator/poster/sheetStack/CaptionsSheet.tsx autoEditInput', // auto-caption segment text input — compact inline field, not a full-width row
+  // 2026-12-13: the profile wardrobe storefront's utility rail links. The
+  // rail receded to a quiet text row (b746d468); each link declares the 44pt
+  // inline-control floor as its own box so the quiet text never becomes a
+  // sub-target — the same closure ProfileHero's seam stats use. The row adds
+  // no chrome; the links are inline text controls, not full-width rows.
+  'components/profile/ProfileUtilityRail.tsx link', // profile utility-rail text link — compact 44pt inline control in a quiet text row
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };
