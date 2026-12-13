@@ -33,6 +33,11 @@ import {
   projectMediaPlaceholder,
   type MediaPlaceholderSource,
 } from '../lib/media/mediaPlaceholder.js';
+// The look-visibility SQL mirror is owned by the looks routes (which import
+// the private-profile policy from users.ts). Feed queries that select looks
+// must reuse it — a feed is the widest back door around a private profile,
+// so every looks selection here carries the same viewer-scoped gate.
+import { lookVisibilityConditionSql } from './looks.js';
 
 type FeedRouteDependencies = {
   app: FastifyInstance;
@@ -351,6 +356,17 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     try {
     const now = Date.now();
 
+    // Viewer-scoped visibility: the same SQL mirror GET /looks uses, so
+    // followers-tier and private-tier looks — and any private-profile
+    // creator's looks — cannot reach a feed through the back door. Public
+    // route with optional auth: anonymous callers get the anonymous leg
+    // (public looks of public profiles only).
+    const feedLooksViewerId = request.authUser?.userId ?? null;
+    const feedLooksParams: unknown[] = feedLooksViewerId ? [feedLooksViewerId] : [];
+    const feedLooksVisibility = lookVisibilityConditionSql(
+      feedLooksViewerId ? feedLooksParams.length : null
+    );
+
     const realLooksResult = await db.query<{
       id: string;
       creator_id: string;
@@ -360,15 +376,18 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       created_at: string;
     }>(
       `
-        SELECT id, creator_id, title,
-               COALESCE(poster_url, media_url) AS media_url,
-               ${mediaAssetPlaceholderByIdSql('looks.media_asset_id')} AS cover_media,
-               created_at
-        FROM looks
-        WHERE status = 'published'
-        ORDER BY created_at DESC
+        SELECT l.id, l.creator_id, l.title,
+               COALESCE(l.poster_url, l.media_url) AS media_url,
+               ${mediaAssetPlaceholderByIdSql('l.media_asset_id')} AS cover_media,
+               l.created_at
+        FROM looks l
+        LEFT JOIN users u ON u.id = l.creator_id
+        WHERE l.status = 'published'
+          AND ${feedLooksVisibility}
+        ORDER BY l.created_at DESC
         LIMIT 12
-      `
+      `,
+      feedLooksParams
     );
 
     const realLooks = realLooksResult.rows.map((row, idx) => {
@@ -411,10 +430,11 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
 
     const viewerUserId = request.authUser?.userId ?? null;
     // Each source query carries its own parameter list: the listings query
-    // binds cursor + viewer + limit, while posters/looks bind only
-    // cursor + limit. Sharing one array would leave unreferenced $N slots
-    // Postgres cannot type (42P18) — and the listings-qualified cursor
-    // clause is invalid in the posters/looks FROM scope.
+    // binds cursor + viewer + limit, posters bind only cursor + limit, and
+    // looks bind cursor + (viewer for the visibility gate) + limit. Sharing
+    // one array would leave unreferenced $N slots Postgres cannot type
+    // (42P18) — and the listings-qualified cursor clause is invalid in the
+    // posters/looks FROM scope.
     const listingsParams: unknown[] = cursor ? [cursor] : [];
     const listingsCursorClause = cursor ? `AND listings.created_at < $1` : '';
     // Bidirectional block exclusion in-SQL (not post-LIMIT, which would
@@ -436,9 +456,20 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
 
     const tailParams: unknown[] = cursor ? [cursor] : [];
     const postersCursorClause = cursor ? `AND posters.created_at < $1` : '';
-    const looksCursorClause = cursor ? `AND looks.created_at < $1` : '';
     tailParams.push(limit);
     const tailLimitSlot = `$${tailParams.length}`;
+
+    // Looks bind their own list: cursor, then the viewer slot for the
+    // visibility mirror, then the limit.
+    const looksParams: unknown[] = cursor ? [cursor] : [];
+    const looksCursorClause = cursor ? `AND l.created_at < $${looksParams.length + 1}` : '';
+    let looksViewerParam: number | null = null;
+    if (viewerUserId) {
+      looksParams.push(viewerUserId);
+      looksViewerParam = looksParams.length;
+    }
+    looksParams.push(limit);
+    const looksLimitSlot = `$${looksParams.length}`;
 
     const listingsResult = await readDb.query<{
       id: string;
@@ -523,17 +554,19 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       created_at: string;
     }>(
       `
-        SELECT id, creator_id, title,
-               COALESCE(poster_url, media_url) AS media_url,
-               ${mediaAssetPlaceholderByIdSql('looks.media_asset_id')} AS cover_media,
-               created_at
-        FROM looks
-        WHERE status = 'published'
+        SELECT l.id, l.creator_id, l.title,
+               COALESCE(l.poster_url, l.media_url) AS media_url,
+               ${mediaAssetPlaceholderByIdSql('l.media_asset_id')} AS cover_media,
+               l.created_at
+        FROM looks l
+        LEFT JOIN users u ON u.id = l.creator_id
+        WHERE l.status = 'published'
+          AND ${lookVisibilityConditionSql(looksViewerParam)}
           ${looksCursorClause}
-        ORDER BY created_at DESC
-        LIMIT ${tailLimitSlot}
+        ORDER BY l.created_at DESC
+        LIMIT ${looksLimitSlot}
       `,
-      tailParams
+      looksParams
     );
 
     type HomeFeedItemType = 'listing' | 'poster' | 'look';
@@ -809,8 +842,8 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       ? `AND l.created_at < $2`
       : `AND l.created_at > NOW() - INTERVAL '7 days'`;
     const looksCursorCondition = cursor
-      ? `AND lk.created_at < $2`
-      : `AND lk.created_at > NOW() - INTERVAL '7 days'`;
+      ? `AND l.created_at < $2`
+      : `AND l.created_at > NOW() - INTERVAL '7 days'`;
     const cursorParams = cursor ? [request.authUser.userId, cursor, limit] : [request.authUser.userId, limit];
 
     // Union of listings and looks from followed users
@@ -845,15 +878,17 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       created_at: string;
     }>(
       `
-        SELECT lk.id, lk.creator_id, lk.title,
-               COALESCE(lk.poster_url, lk.media_url) AS media_url,
-               lk.created_at
-        FROM looks lk
-        JOIN user_follows uf ON uf.following_id = lk.creator_id
+        SELECT l.id, l.creator_id, l.title,
+               COALESCE(l.poster_url, l.media_url) AS media_url,
+               l.created_at
+        FROM looks l
+        LEFT JOIN users u ON u.id = l.creator_id
+        JOIN user_follows uf ON uf.following_id = l.creator_id
         WHERE uf.follower_id = $1
-          AND lk.status = 'published'
+          AND l.status = 'published'
+          AND ${lookVisibilityConditionSql(1)}
           ${looksCursorCondition}
-        ORDER BY lk.created_at DESC
+        ORDER BY l.created_at DESC
         LIMIT $${cursorParams.length}
       `,
       cursorParams
@@ -1169,9 +1204,23 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
 
     const genericCursorCondition = cursorCreatedAt ? `AND created_at < $1` : '';
 
-    const looksParams: Array<string | number> = cursorCreatedAt
+    // posters + moodboards share one parameter list (cursor?, overfetch).
+    const sharedSourceParams: Array<string | number> = cursorCreatedAt
       ? [cursorCreatedAt, overfetch]
       : [overfetch];
+    const sharedSourceLimitSlot = `$${sharedSourceParams.length}`;
+
+    // Looks bind their own list: cursor, then the viewer slot for the
+    // visibility mirror, then the overfetch limit.
+    const discoverViewerId = request.authUser?.userId ?? null;
+    const looksParams: Array<string | number> = cursorCreatedAt ? [cursorCreatedAt] : [];
+    const looksCursorCondition = cursorCreatedAt ? `AND l.created_at < $${looksParams.length + 1}` : '';
+    let looksViewerParam: number | null = null;
+    if (discoverViewerId) {
+      looksParams.push(discoverViewerId);
+      looksViewerParam = looksParams.length;
+    }
+    looksParams.push(overfetch);
     const looksLimitSlot = `$${looksParams.length}`;
 
     const looksResult = await readDb.query<{
@@ -1183,14 +1232,16 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       created_at: string;
     }>(
       `
-        SELECT id, creator_id, title,
-               COALESCE(poster_url, media_url) AS media_url,
-               ${mediaAssetPlaceholderByIdSql('looks.media_asset_id')} AS cover_media,
-               created_at
-        FROM looks
-        WHERE status = 'published'
-          ${genericCursorCondition}
-        ORDER BY created_at DESC
+        SELECT l.id, l.creator_id, l.title,
+               COALESCE(l.poster_url, l.media_url) AS media_url,
+               ${mediaAssetPlaceholderByIdSql('l.media_asset_id')} AS cover_media,
+               l.created_at
+        FROM looks l
+        LEFT JOIN users u ON u.id = l.creator_id
+        WHERE l.status = 'published'
+          AND ${lookVisibilityConditionSql(looksViewerParam)}
+          ${looksCursorCondition}
+        ORDER BY l.created_at DESC
         LIMIT ${looksLimitSlot}
       `,
       looksParams
@@ -1215,9 +1266,9 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         WHERE status = 'published'
           ${genericCursorCondition}
         ORDER BY created_at DESC
-        LIMIT ${looksLimitSlot}
+        LIMIT ${sharedSourceLimitSlot}
       `,
-      looksParams
+      sharedSourceParams
     );
 
     const moodboardsResult = await readDb.query<{
@@ -1249,9 +1300,9 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         WHERE m.visibility = 'public'
           ${genericCursorCondition.replace('created_at', 'm.created_at')}
         ORDER BY m.created_at DESC
-        LIMIT ${looksLimitSlot}
+        LIMIT ${sharedSourceLimitSlot}
       `,
-      looksParams
+      sharedSourceParams
     );
 
     // ── Build candidate pool ─────────────────────────────────────────────
@@ -1494,7 +1545,6 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // reasonCode 'paid_placement' — it is not scored by the organic
     // freshness/quality curve.
     let responseItems: DiscoveryUnit[] = items;
-    const discoverViewerId = request.authUser?.userId ?? null;
     try {
       const organicListingIds = new Set(
         placed.filter((c) => c.type === 'listing').map((c) => c.id)

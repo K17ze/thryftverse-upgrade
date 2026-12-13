@@ -29,6 +29,16 @@ import { appendDomainEvent } from '../lib/domainOutbox.js';
 //   web/src/lib/contracts/syndicate.ts — same shapes (its session store is
 //   the reference for the join/top-up/withdraw semantics enforced here).
 //
+// Members privacy projection: GET /co-own/syndicates and GET
+// /co-own/syndicates/:id are public discovery routes (index.ts allowlists
+// them). The serialized members[] list carries per-member userId and
+// contributionGbp — member-only data — so the public projection replaces it
+// with pool-level aggregates (memberCount, totalContributionsGbp). The full
+// list is returned only when the viewer is the pool's organizer or a member
+// of that pool (the owner UI needs it); every mutation response is
+// serialized for its authenticated actor, who is always the organizer or a
+// member by the time it serializes.
+//
 // Money posture: a contribution is a real wallet movement, not a promise.
 // The committed GBP converts to 1ZE units at the same versioned GBP→1ZE
 // settlement quote co-own reservations and DvP trades use
@@ -240,11 +250,25 @@ function serializeExecutionRow(row: SyndicateExecutionRow) {
   };
 }
 
+// Members privacy projection (see the file header): the members[] list
+// carries per-member userId and contributionGbp — member-only data. The
+// public reads (discovery list, pool detail) pass the viewer's userId when
+// one is present; the full list is emitted only for the organizer or a
+// member of that pool. Everyone else gets pool-level aggregates. When the
+// list is withheld, `members` is OMITTED, not emptied — an empty array
+// would falsely report a pool with no members; memberCount carries the
+// truth either way, so both viewer classes read one consistent shape.
 function serializeSyndicate(
   row: SyndicateRow,
   members: SyndicateMemberRow[],
-  executions: SyndicateExecutionRow[]
+  executions: SyndicateExecutionRow[],
+  viewerUserId?: string | null
 ) {
+  const isOrganizer = viewerUserId != null && viewerUserId === row.creator_user_id;
+  const isMember =
+    viewerUserId != null && members.some((m) => m.user_id === viewerUserId);
+  const includeMemberDetail = isOrganizer || isMember;
+
   return {
     id: row.id,
     name: row.name,
@@ -257,7 +281,11 @@ function serializeSyndicate(
     maxContributionGbp: round2(Number(row.max_contribution_gbp)),
     termsNote: row.terms_note ?? null,
     status: row.status,
-    members: members.map(serializeMemberRow),
+    // Pool-level aggregates — present for every viewer.
+    memberCount: members.length,
+    totalContributionsGbp: pooledGbp(members),
+    // Member detail — organizer and members only.
+    members: includeMemberDetail ? members.map(serializeMemberRow) : undefined,
     executions: executions.map(serializeExecutionRow),
     createdAt: toIso(row.created_at),
     // C1: lifecycle deadlines — null on pools created before migration 396
@@ -410,7 +438,8 @@ async function loadExecutions(
 
 async function serializeSyndicateById(
   queryable: DbQueryable,
-  syndicateId: string
+  syndicateId: string,
+  viewerUserId?: string | null
 ): Promise<Record<string, unknown> | null> {
   const row = await loadSyndicateRow(queryable, syndicateId);
   if (!row) return null;
@@ -418,7 +447,12 @@ async function serializeSyndicateById(
     loadMembers(queryable, [syndicateId]),
     loadExecutions(queryable, [syndicateId]),
   ]);
-  return serializeSyndicate(row, members.get(syndicateId) ?? [], executions.get(syndicateId) ?? []);
+  return serializeSyndicate(
+    row,
+    members.get(syndicateId) ?? [],
+    executions.get(syndicateId) ?? [],
+    viewerUserId
+  );
 }
 
 // ── Pool math (mirrors web/src/lib/contracts/syndicate.ts and the mobile
@@ -726,11 +760,20 @@ app.get('/co-own/syndicates', async (request) => {
     loadExecutions(db, ids),
   ]);
 
+  // Public discovery route — per-pool members projection: each row carries
+  // member detail only for a viewer who is that pool's organizer or member;
+  // everyone else (including guests) gets pool-level aggregates only.
+  const viewerUserId = request.authUser?.userId ?? null;
   return {
     ok: true,
     nextCursor: hasMore ? Buffer.from(String(offset + limit)).toString('base64') : null,
     items: pageRows.map((row) =>
-      serializeSyndicate(row, membersByPool.get(row.id) ?? [], executionsByPool.get(row.id) ?? [])
+      serializeSyndicate(
+        row,
+        membersByPool.get(row.id) ?? [],
+        executionsByPool.get(row.id) ?? [],
+        viewerUserId
+      )
     ),
   };
 });
@@ -838,17 +881,26 @@ app.post('/co-own/syndicates', async (request, reply) => {
     client.release();
   }
 
-  const syndicate = await serializeSyndicateById(db, syndicateId);
+  // The creator is the organizer — the response carries the full members
+  // projection for them.
+  const syndicate = await serializeSyndicateById(db, syndicateId, userId);
   reply.code(201);
   return { ok: true, syndicate };
 });
 
 // GET /co-own/syndicates/:id — pool detail with members and order history.
+// Public route: member detail (userId + per-member contributionGbp) is
+// returned only to the organizer or a pool member; guests and non-members
+// get pool-level aggregates only.
 app.get('/co-own/syndicates/:syndicateId', async (request, reply) => {
   const paramsSchema = z.object({ syndicateId: z.string().min(2).max(128) });
   const { syndicateId } = paramsSchema.parse(request.params);
 
-  const syndicate = await serializeSyndicateById(db, syndicateId);
+  const syndicate = await serializeSyndicateById(
+    db,
+    syndicateId,
+    request.authUser?.userId ?? null
+  );
   if (!syndicate) {
     reply.code(404);
     return { ok: false, error: 'Syndicate not found', code: 'SYNDICATE_NOT_FOUND' };
@@ -1157,7 +1209,10 @@ app.post('/co-own/syndicates/:syndicateId/contributions', async (request, reply)
       });
     }
 
-    const serialized = await serializeSyndicateById(client, syndicateId);
+    // The actor is a member by this point (a valid contribution either
+    // folded into an existing membership or inserted one above), so the
+    // response carries the full members projection for them.
+    const serialized = await serializeSyndicateById(client, syndicateId, userId);
     const responseBody = { ok: true as const, syndicate: serialized, funded };
     await client.query(
       `UPDATE coown_syndicate_contributions SET response_body = $2::jsonb, updated_at = NOW() WHERE id = $1`,
@@ -1402,7 +1457,9 @@ app.post('/co-own/syndicates/:syndicateId/withdrawals', async (request, reply) =
       note: `@${member.username} withdrew their commitment.`,
     });
 
-    const serialized = await serializeSyndicateById(client, syndicateId);
+    // The actor's membership was verified above — the response carries the
+    // full members projection for them.
+    const serialized = await serializeSyndicateById(client, syndicateId, userId);
     const responseBody = { ok: true as const, syndicate: serialized };
     await client.query(
       `UPDATE coown_syndicate_withdrawals SET response_body = $2::jsonb, updated_at = NOW() WHERE id = $1`,
@@ -1768,7 +1825,8 @@ app.post('/co-own/syndicates/:syndicateId/execute', async (request, reply) => {
       deduplicationKey: `coown_syndicate_executed_${syndicateId}`,
     });
 
-    const serialized = await serializeSyndicateById(client, syndicateId);
+    // Organizer-only route — the response carries the full members projection.
+    const serialized = await serializeSyndicateById(client, syndicateId, userId);
     await client.query('COMMIT');
     reply.code(200);
     return { ok: true, syndicate: serialized };
@@ -1828,7 +1886,8 @@ app.post('/co-own/syndicates/:syndicateId/dissolve', async (request, reply) => {
       actorUserId: userId,
     });
 
-    const serialized = await serializeSyndicateById(client, syndicateId);
+    // Organizer-only route — the response carries the full members projection.
+    const serialized = await serializeSyndicateById(client, syndicateId, userId);
     await client.query('COMMIT');
     reply.code(200);
     return { ok: true, syndicate: serialized };

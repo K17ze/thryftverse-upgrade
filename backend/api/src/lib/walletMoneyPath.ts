@@ -1078,6 +1078,48 @@ export function onezeAmountToUnits(amount: number): number {
   return units;
 }
 
+// ─── Wallet-ledger settlement status projection ──────────────────────────────
+//
+// The wallet_ledger table is an immutable journal: rows carry no status column
+// because a committed double-entry leg has no lifecycle. The one exception is
+// the withdrawal reservation (kind WITHDRAWAL_RESERVED, ref_type 'withdrawal',
+// ref_id = withdrawals.id): the reserve debit IS the spend decision, and the
+// withdrawal's live state (withdrawals.status — RESERVED → PAID_OUT | FAILED |
+// REVERSED, workerRuntime canTransitionWithdrawalStatus) decides whether that
+// movement ultimately settled. The ledger route joins the live row and states
+// the settlement status here so the client chip renders the outcome instead of
+// a frozen journal label — the Coinbase TransactionStatusChip semantics
+// (pending row becomes complete) without denormalising a status column onto
+// the journal and risking drift against withdrawals.status.
+//
+// Fail-closed: only the reservation row is the ledger face of the withdrawal
+// (it carries the amount; the SETTLED/REVERSED legs are marker/refund rows
+// whose own kinds already state what they are), an orphaned ref or a status
+// this build does not know projects null — the client renders no chip.
+
+export type WalletLedgerSettlementStatus = 'pending' | 'complete' | 'failed' | 'canceled';
+
+const WITHDRAWAL_SETTLEMENT_BY_STATUS: Readonly<Record<string, WalletLedgerSettlementStatus>> = {
+  RESERVED: 'pending',
+  PAID_OUT: 'complete',
+  FAILED: 'failed',
+  REVERSED: 'canceled',
+};
+
+export function resolveWalletLedgerSettlementStatus(input: {
+  kind: string;
+  refType: string | null;
+  withdrawalStatus: string | null;
+}): WalletLedgerSettlementStatus | null {
+  if (input.kind !== 'WITHDRAWAL_RESERVED' || input.refType !== 'withdrawal') {
+    return null;
+  }
+  if (!input.withdrawalStatus) {
+    return null;
+  }
+  return WITHDRAWAL_SETTLEMENT_BY_STATUS[input.withdrawalStatus] ?? null;
+}
+
 // ─── Convert-1ZE-to-fiat quote ───────────────────────────────────────────────
 // Single source of truth for the convert quote. Both the preview branch and
 // the execution branch of POST /wallet/convert-1ze-to-fiat call this — a

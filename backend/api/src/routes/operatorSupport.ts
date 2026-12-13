@@ -1,7 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { logger } from '../lib/logger.js';
+import { resolveWorkforceToken } from '../lib/workforceAuth.js';
+import { authorize, recordAuthzDecision, type PolicyContext } from '../lib/opsPolicy.js';
 import {
   getCase,
   appendCaseEvent,
@@ -135,6 +137,64 @@ const actionReviewBodySchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Operator authorization guard
+// ---------------------------------------------------------------------------
+//
+// The /ops/support module is an operator surface, not a consumer surface: it
+// lists customer support cases (customer PII), replies to customers, assigns
+// cases, resolves them with refund dispositions, and approves or rejects
+// consequential (S4) action proposals. Gating these on a logged-in consumer
+// userId let ANY authenticated user exercise all of it.
+//
+// The gate mirrors the ops console plane (routes/opsConsole.ts):
+//   1. The bearer token must be a workforce token (audience
+//      "thryftverse-ops") — consumer JWTs are cryptographically rejected by
+//      the jose verifier because the audience doesn't match.
+//   2. The workforce principal must hold an active grant for the route's
+//      permission, evaluated by the deny-by-default policy engine
+//      (lib/opsPolicy.ts). Seeded operator roles keep working unchanged:
+//      role_support_ops holds cases.read / cases.assign / cases.decide.
+//
+// Permission mapping — existing workforce_permissions actions only, so no
+// new permission rows (and no migration) are needed for seeded roles:
+//   reads (queues, case list, case audit trail)   → cases.read
+//   assignment                                     → cases.assign
+//   customer-facing / state-changing actions
+//   (reply, request-information, resolve) and
+//   consequential action approve / reject         → cases.decide
+//   internal notes                                → cases.read (the ops
+//   console maps case notes to cases.read too)
+//
+// Operator identity is the workforce principal id — never the consumer
+// userId. Case events, assignments and message authors are stamped with the
+// principal that acted, so the audit trail names a real operator.
+//
+// index.ts exempts /ops/support/ from the consumer preHandler (same posture
+// as /ops/v1/), so this module's guard is the only auth on these routes —
+// a missing or consumer-scoped token never reaches a handler body.
+
+type SupportOperatorGuard =
+  | { allowed: true; principalId: string }
+  | {
+      allowed: false;
+      body: {
+        ok: false;
+        error: string;
+        code: string;
+        requiresStepUp?: boolean;
+        riskTier?: string;
+      };
+    };
+
+async function resolveOpsPrincipal(request: FastifyRequest) {
+  const authHeader = request.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return null;
+  }
+  return resolveWorkforceToken(authHeader.slice(7));
+}
+
+// ---------------------------------------------------------------------------
 // Route registration
 // ---------------------------------------------------------------------------
 
@@ -144,15 +204,72 @@ export const registerOperatorSupportRoutes = ({
   createApiError,
   queueUserNotification,
 }: OperatorSupportRouteDependencies) => {
+  const requireSupportOperator = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    action: string,
+    options?: { caseId?: string },
+  ): Promise<SupportOperatorGuard> => {
+    const token = await resolveOpsPrincipal(request);
+    if (!token) {
+      if (request.authUser?.userId) {
+        // Authenticated consumer, not a workforce operator: credentials were
+        // presented and rejected on role grounds — 403, not 401.
+        reply.code(403);
+        return {
+          allowed: false,
+          body: {
+            ok: false,
+            error: 'Forbidden: support operator role required',
+            code: 'OPERATOR_ROLE_REQUIRED',
+          },
+        };
+      }
+      reply.code(401);
+      return {
+        allowed: false,
+        body: { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' },
+      };
+    }
+
+    const ctx: PolicyContext = {
+      principal: token.principal,
+      session: token.session,
+      permissions: token.permissions,
+      grants: token.grants,
+      action,
+      legalEntity: token.principal.legalEntity,
+      caseId: options?.caseId,
+    };
+
+    const decision = await authorize(db, ctx);
+    // Recorded for monitoring/anomaly detection — same as the ops console.
+    await recordAuthzDecision(db, decision, ctx);
+
+    if (decision.decision === 'deny') {
+      // 423 Locked signals step-up authentication is required to proceed.
+      // 403 Forbidden signals a permanent denial (insufficient permission).
+      const statusCode = decision.requiresStepUp ? 423 : 403;
+      reply.code(statusCode);
+      return {
+        allowed: false,
+        body: {
+          ok: false,
+          error: decision.reason,
+          code: 'OPERATOR_PERMISSION_DENIED',
+          requiresStepUp: decision.requiresStepUp,
+          riskTier: decision.riskTier,
+        },
+      };
+    }
+
+    return { allowed: true, principalId: token.principal.id };
+  };
   // ── 1. GET /ops/support/queues ────────────────────────────────────────
   app.get('/ops/support/queues', async (request, reply) => {
-    // TODO: operator RBAC — this endpoint needs a dedicated operator scope,
-    // not just a logged-in userId. For now we gate on authenticated identity.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.read');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     // Aggregate counts per assigned_team. Teams with no cases are not
     // returned, which is acceptable for an operator queue overview.
@@ -197,12 +314,9 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 2. GET /ops/support/cases ─────────────────────────────────────────
   app.get('/ops/support/cases', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.read');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const query = caseListQuerySchema.parse(request.query);
     const pageLimit = query.limit ?? 50;
@@ -264,12 +378,9 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 3. POST /ops/support/cases/:id/assign ─────────────────────────────
   app.post('/ops/support/cases/:id/assign', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.assign');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = caseIdParamsSchema.parse(request.params);
     const body = assignCaseBodySchema.parse(request.body);
@@ -311,12 +422,9 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 4. POST /ops/support/cases/:id/reply ──────────────────────────────
   app.post('/ops/support/cases/:id/reply', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.decide');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = caseIdParamsSchema.parse(request.params);
     const body = replyBodySchema.parse(request.body);
@@ -411,12 +519,9 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 5. POST /ops/support/cases/:id/note ───────────────────────────────
   app.post('/ops/support/cases/:id/note', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.read');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = caseIdParamsSchema.parse(request.params);
     const body = noteBodySchema.parse(request.body);
@@ -449,12 +554,9 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 6. POST /ops/support/cases/:id/request-information ────────────────
   app.post('/ops/support/cases/:id/request-information', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.decide');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = caseIdParamsSchema.parse(request.params);
     const body = requestInformationBodySchema.parse(request.body);
@@ -529,12 +631,9 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 7. POST /ops/support/cases/:id/resolve ────────────────────────────
   app.post('/ops/support/cases/:id/resolve', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.decide');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = caseIdParamsSchema.parse(request.params);
     const body = resolveCaseBodySchema.parse(request.body);
@@ -603,14 +702,11 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 8. POST /ops/support/actions/:id/approve ──────────────────────────
   app.post('/ops/support/actions/:id/approve', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
     // S4 (consequential) actions require explicit operator approval before
     // they can be executed.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.decide');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = actionIdParamsSchema.parse(request.params);
     const body = actionReviewBodySchema.parse(request.body);
@@ -668,14 +764,11 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 9. POST /ops/support/actions/:id/reject ───────────────────────────
   app.post('/ops/support/actions/:id/reject', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
     // S4 (consequential) actions can be rejected by an operator, preventing
     // execution entirely.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.decide');
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { id } = actionIdParamsSchema.parse(request.params);
     const body = actionReviewBodySchema.parse(request.body);
@@ -733,12 +826,11 @@ export const registerOperatorSupportRoutes = ({
 
   // ── 10. GET /ops/support/audit/:caseId ────────────────────────────────
   app.get('/ops/support/audit/:caseId', async (request, reply) => {
-    // TODO: operator RBAC — needs operator scope, not just userId.
-    const operatorId = request.authUser?.userId;
-    if (!operatorId) {
-      reply.code(401);
-      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
-    }
+    const guard = await requireSupportOperator(request, reply, 'cases.read', {
+      caseId: (request.params as { caseId?: string })?.caseId,
+    });
+    if (!guard.allowed) return guard.body;
+    const operatorId = guard.principalId;
 
     const { caseId } = auditCaseParamsSchema.parse(request.params);
 

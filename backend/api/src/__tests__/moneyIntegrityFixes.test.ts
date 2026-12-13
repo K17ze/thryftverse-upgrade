@@ -486,12 +486,15 @@ test('wallet ledger: keyset cursor bound on the BIGSERIAL id', () => {
     ledgerSection.includes('cursor: z.string().regex(/^\\d+$/).optional()'),
     'the ledger must accept an opaque numeric cursor',
   );
+  // The query carries the wl alias since the withdrawals LEFT JOIN (G1
+  // settlement projection) — the keyset contract is unchanged: a strict
+  // id < cursor bound on the BIGSERIAL id, no offset.
   assert.ok(
-    ledgerSection.includes('AND ($4::bigint IS NULL OR id < $4::bigint)'),
+    ledgerSection.includes('AND ($4::bigint IS NULL OR wl.id < $4::bigint)'),
     'the ledger must bound id < cursor — a strict keyset, no offset',
   );
   assert.ok(
-    ledgerSection.includes('ORDER BY id DESC'),
+    ledgerSection.includes('ORDER BY wl.id DESC'),
     'descending id order must hold for the keyset bound to work',
   );
   assert.ok(

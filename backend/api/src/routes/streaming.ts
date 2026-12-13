@@ -577,11 +577,42 @@ const fetchCurrentLotRow = async (
   return result.rows[0] ?? null;
 };
 
-const mapChatRow = (row: LiveShoppingChatMessageRow) => ({
+/** Wire projection options for a live-chat row.
+ *
+ *  Privacy contract: the stored `user_name` column is NOT wire-safe — the
+ *  send path has always written the author's raw user id into it, so it must
+ *  never be emitted. The display handle is the eBay-grammar mask computed
+ *  from the author's real username (the same contract as the bid wire), and
+ *  the raw author id is revealed only to an entitled reader: the author
+ *  themselves (own-row detection, held-row rendering) or a moderation
+ *  entitlement holder (host/admin, who needs the id to mute/kick). */
+type ChatRowProjectionOptions = {
+  /** The author's username joined from users — the raw material for the
+   *  masked handle. Missing degrades to 'u***', never to a raw id. */
+  username?: string | null;
+  /** The requesting viewer's id — the row keeps the author id only when it
+   *  matches (self-detection for the author's own rows). */
+  selfUserId?: string | null;
+  /** True for a reader entitled to moderate the room (host/admin) — every
+   *  row keeps its author id so the host console can target mute/kick. */
+  revealAuthorId?: boolean;
+};
+
+const mapChatRow = (
+  row: LiveShoppingChatMessageRow,
+  opts: ChatRowProjectionOptions = {},
+) => ({
   id: row.id,
   sessionId: row.session_id,
-  userId: row.user_id,
-  userName: row.user_name,
+  // Fail-closed: null means "not entitled to this identity", never a raw-id
+  // passthrough. Subscribers use the null for nothing — the wire never emits
+  // a user id as an enumeration channel.
+  userId:
+    opts.revealAuthorId === true ||
+    (opts.selfUserId != null && row.user_id === opts.selfUserId)
+      ? row.user_id
+      : null,
+  userName: maskBidderHandle(opts.username),
   message: row.message,
   type: row.type,
   isSeller: row.is_seller,
@@ -589,20 +620,71 @@ const mapChatRow = (row: LiveShoppingChatMessageRow) => ({
   createdAt: row.created_at,
 });
 
-const mapCurrentLotRow = (row: LiveShoppingCurrentLotRow) => ({
+/** The author usernames for a set of chat rows — one bounded users read.
+ *  The masked-handle raw material; a missing row simply masks as 'u***'. */
+const fetchUsernamesByIds = async (
+  db: Pool,
+  userIds: readonly string[],
+): Promise<Map<string, string | null>> => {
+  const unique = [...new Set(userIds)];
+  if (unique.length === 0) return new Map();
+  const result = await db.query<{ id: string; username: string | null }>(
+    `SELECT id, username FROM users WHERE id = ANY($1::text[])`,
+    [unique],
+  );
+  return new Map(result.rows.map((row) => [row.id, row.username]));
+};
+
+/** A single author username — the send-path and pin-path lookup. */
+const fetchUsernameById = async (
+  db: Pool,
+  userId: string,
+): Promise<string | null> => {
+  const result = await db.query<{ username: string | null }>(
+    `SELECT username FROM users WHERE id = $1 LIMIT 1`,
+    [userId],
+  );
+  return result.rows[0]?.username ?? null;
+};
+
+/** Entitlement projection for the current-lot read — the same fail-closed
+ *  rule mapChatRow applies: the raw winner/leader/order ids reveal only to
+ *  the person they name. The checkout path (winner's order link) and the
+ *  "am I leading" self-check read the id ON THE CALLER'S OWN entitled
+ *  response, so every call site passes the requesting user as `selfUserId`;
+ *  every other reader gets null and the masked handle for identity. */
+type CurrentLotProjectionOptions = {
+  selfUserId?: string | null;
+};
+
+const mapCurrentLotRow = (
+  row: LiveShoppingCurrentLotRow,
+  opts: CurrentLotProjectionOptions = {},
+) => {
+  const selfId = opts.selfUserId ?? null;
+  // The order link belongs to the winner's checkout — entitlement rides the
+  // winner identity (an order id can never equal a user id, so gating the
+  // order on the winner check is the only honest self-test).
+  const isWinner =
+    row.lot_winner_id != null && row.lot_winner_id === selfId;
+  return {
   sessionId: row.session_id,
   listingId: row.listing_id,
   lotNumber: row.lot_number,
   currentPrice: Number(row.current_price),
   bidCount: row.bid_count,
   updatedAt: row.updated_at,
-  // Authoritative live_lots linkage — the pinned-product identity and the
-  // winner/settlement fields the checkout path needs.
+  // Authoritative live_lots linkage — the pinned-product identity. The
+  // winner/settlement ids are entitlement-projected (see options above);
+  // lotId is a lot identity, not a user identity, and stays public.
   lotId: row.lot_id ?? null,
   lotStatus: row.lot_status ?? null,
-  winnerId: row.lot_winner_id ?? null,
-  orderId: row.lot_order_id ?? null,
-  highBidderId: row.high_bidder_id ?? null,
+  winnerId: isWinner ? row.lot_winner_id : null,
+  orderId: isWinner ? row.lot_order_id : null,
+  highBidderId:
+    row.high_bidder_id != null && row.high_bidder_id === selfId
+      ? row.high_bidder_id
+      : null,
   // eBay-grammar masked handle for the CURRENT high bidder — the dock's
   // "· bidder m***e" line. NULL until a bid lands; 'u***' when the bidder
   // has no username row (never the raw user id).
@@ -639,7 +721,8 @@ const mapCurrentLotRow = (row: LiveShoppingCurrentLotRow) => ({
     row.lot_shipping_payer === 'seller' || row.lot_postage_free_shipping === true
       ? 0
       : null,
-});
+  };
+};
 
 // ── Discovery enrichment ─────────────────────────────────────────────
 
@@ -1917,16 +2000,50 @@ export const registerStreamingRoutes = ({
         [messageId, sessionId, userId, userName, message, isSeller, moderationState],
       );
 
-      const chatMessage = mapChatRow(result.rows[0]);
+      // The author's username is the masked-handle raw material — one bounded
+      // users read. The stored user_name (a raw user id) never reaches the
+      // wire; see mapChatRow.
+      const senderUsername = await fetchUsernameById(db, userId);
+      // The send response belongs to the author — their own row keeps their
+      // own id (held-row rendering and self-detection read it).
+      const chatMessage = mapChatRow(result.rows[0], {
+        username: senderUsername,
+        selfUserId: userId,
+      });
 
       // Quarantined messages are not broadcast to the room — they exist for
       // review but must not reach viewers before that review completes.
       if (moderationState === "visible") {
+        // Privacy projection split: the room copy carries NO author id (the
+        // host is excluded from it), while the host — the one subscriber
+        // entitled to moderate — receives the same row through a targeted
+        // delivery with the author id intact (mute/kick need it). The host
+        // copy is unsequenced on purpose: the per-topic replay buffer is
+        // readable by every session subscriber via /realtime/replay, so a
+        // sequenced id-bearing copy there would re-leak what the room copy
+        // hides. The host recovers any missed row from the chat snapshot
+        // refetch on reconnect.
+        const roomMessage = mapChatRow(result.rows[0], {
+          username: senderUsername,
+        });
+        const hostMessage = mapChatRow(result.rows[0], {
+          username: senderUsername,
+          revealAuthorId: true,
+        });
         void publishRealtimeEvent({
           topic: liveSessionTopic(sessionId),
           type: "live.chat.message",
-          payload: { message: chatMessage },
+          payload: { message: roomMessage },
+          excludeUserIds: [row.host_user_id],
           seq: true,
+          version: 1,
+        });
+        void publishRealtimeEvent({
+          topic: liveSessionTopic(sessionId),
+          type: "live.chat.message",
+          payload: { message: hostMessage },
+          userId: row.host_user_id,
+          seq: false,
           version: 1,
         });
       } else {
@@ -1983,14 +2100,33 @@ export const registerStreamingRoutes = ({
         : viewerId ? [sessionId, limit, viewerId] : [sessionId, limit],
     );
 
-    const messages = result.rows.map(mapChatRow).reverse();
+    // Privacy projection context: the session row is read first so the
+    // author-id reveal follows the same moderation entitlement the
+    // moderation routes enforce — the host (or an admin) needs author ids
+    // to act on viewer rows; every other reader gets the null projection.
+    const sessionRow = await fetchSessionRow(db, sessionId);
+    const mayRevealAuthorIds =
+      sessionRow != null &&
+      viewerId != null &&
+      isSessionHostOrAdmin(sessionRow, viewerId, request);
+    const usernames = await fetchUsernamesByIds(
+      db,
+      result.rows.map((row) => row.user_id),
+    );
+    const projectRow = (row: LiveShoppingChatMessageRow) =>
+      mapChatRow(row, {
+        username: usernames.get(row.user_id) ?? null,
+        selfUserId: viewerId,
+        revealAuthorId: mayRevealAuthorIds,
+      });
+
+    const messages = result.rows.map(projectRow).reverse();
 
     // Pinned message (host-set, session metadata) — resolve the
     // referenced row so clients receive the same mapped shape the
     // live.chat.pinned event carries. A message quarantined after being
     // pinned no longer resolves: the reference stays stored but reads
     // back null rather than surfacing unreviewed content.
-    const sessionRow = await fetchSessionRow(db, sessionId);
     const pinnedRef = sessionRow ? readPinnedMessage(sessionRow) : null;
     let pinnedMessage: ReturnType<typeof mapChatRow> | null = null;
     if (pinnedRef) {
@@ -2001,7 +2137,7 @@ export const registerStreamingRoutes = ({
         [pinnedRef.messageId, sessionId],
       );
       pinnedMessage = pinnedResult.rows[0]
-        ? mapChatRow(pinnedResult.rows[0])
+        ? projectRow(pinnedResult.rows[0])
         : null;
     }
 
@@ -2147,7 +2283,14 @@ export const registerStreamingRoutes = ({
         ],
       );
 
-      const pinnedMessage = mapChatRow(target);
+      // The pin broadcast reaches every subscriber — masked-handle
+      // projection, no author id (the pin banner is display-only; the host
+      // moderates from the chat list, whose rows carry ids under the
+      // host-scoped chat projection).
+      const pinnedAuthorUsername = await fetchUsernameById(db, target.user_id);
+      const pinnedMessage = mapChatRow(target, {
+        username: pinnedAuthorUsername,
+      });
 
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
@@ -2293,11 +2436,17 @@ export const registerStreamingRoutes = ({
         ],
       );
 
+      // Privileged delivery: the moderated viewer is the only recipient —
+      // the room copy would let any subscriber enumerate who gets moderated.
+      // Unsequenced on purpose so the id-bearing payload never lands in the
+      // per-topic replay buffer that /realtime/replay exposes to every
+      // session subscriber.
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: "live.viewer.muted",
         payload: { sessionId, userId: targetUserId },
-        seq: true,
+        userId: targetUserId,
+        seq: false,
         version: 1,
       });
       auditViewerModeration(db, {
@@ -2341,11 +2490,15 @@ export const registerStreamingRoutes = ({
         [sessionId, targetUserId],
       );
 
+      // Privileged delivery to the acted-upon viewer only, unsequenced so
+      // the payload never enters the subscriber-readable replay buffer —
+      // same rule as the mute/kick events.
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: "live.viewer.unmuted",
         payload: { sessionId, userId: targetUserId },
-        seq: true,
+        userId: targetUserId,
+        seq: false,
         version: 1,
       });
       auditViewerModeration(db, {
@@ -2400,11 +2553,16 @@ export const registerStreamingRoutes = ({
         activeViewersBySession.delete(sessionId);
       }
 
+      // Privileged delivery: the kicked viewer is the only recipient — the
+      // ejection beat is theirs, and a room-wide copy would publish who was
+      // removed. Unsequenced so the payload never enters the
+      // subscriber-readable replay buffer (same rule as mute/unmute).
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: "live.viewer.kicked",
         payload: { sessionId, userId: targetUserId },
-        seq: true,
+        userId: targetUserId,
+        seq: false,
         version: 1,
       });
       if (wasPresent) {
@@ -2491,9 +2649,19 @@ export const registerStreamingRoutes = ({
     // Re-read through the live_lots join so the emitted current-lot state
     // carries the authoritative closes_at/extension_count countdown fields.
     const refreshed = await fetchCurrentLotRow(db, sessionId);
-    const currentLot = refreshed
-      ? mapCurrentLotRow(refreshed)
-      : mapCurrentLotRow(result.rows[0]);
+    // The host's own response keeps the entitled projection (the host is the
+    // requester); the room broadcast is the anonymous projection — a re-pin
+    // event must not publish the outgoing lot's winner/leader ids to every
+    // subscriber.
+    const hostLot = refreshed
+      ? mapCurrentLotRow(refreshed, { selfUserId: userId })
+      : mapCurrentLotRow(result.rows[0], { selfUserId: userId });
+    const roomLot = {
+      ...hostLot,
+      winnerId: null,
+      orderId: null,
+      highBidderId: null,
+    };
     const previousLotNumber = existing?.lot_number ?? -1;
 
     void publishRealtimeEvent({
@@ -2502,13 +2670,13 @@ export const registerStreamingRoutes = ({
       payload: {
         previousLotIndex: previousLotNumber,
         newLotIndex: lotNumber,
-        lot: currentLot,
+        lot: roomLot,
       },
       seq: true,
       version: 1,
     });
 
-    return { ok: true, lot: currentLot };
+    return { ok: true, lot: hostLot };
   });
 
   // ── Current lot: get current lot state ──
@@ -2519,7 +2687,15 @@ export const registerStreamingRoutes = ({
     if (!row) {
       return { ok: true, lot: null };
     }
-    return { ok: true, lot: mapCurrentLotRow(row) };
+    // Entitlement projection: the winner/leader read their OWN ids back
+    // (checkout link, self lead-check); every other reader — including
+    // anonymous — gets the null projection plus the masked handle.
+    return {
+      ok: true,
+      lot: mapCurrentLotRow(row, {
+        selfUserId: request.authUser?.userId ?? null,
+      }),
+    };
   });
 
   // ── In-stream bids: place a bid on the current lot ──
@@ -2551,7 +2727,11 @@ export const registerStreamingRoutes = ({
     };
     const replayResponse = async (priorBid: LiveShoppingBidReplayRow) => {
       const lotRow = await fetchCurrentLotRow(db, sessionId);
-      const lotState = lotRow ? mapCurrentLotRow(lotRow) : null;
+      // The replay is the bidder's own response — the entitled projection
+      // (their own winner/lead ids), never another user's.
+      const lotState = lotRow
+        ? mapCurrentLotRow(lotRow, { selfUserId: userId })
+        : null;
       // The replayed bid echoes the same masked-handle contract the live
       // path emits — a retried bid must not read back as a raw user id.
       const handleRow = await db.query<{ username: string | null }>(
@@ -2945,7 +3125,9 @@ export const registerStreamingRoutes = ({
       await client.query("COMMIT");
 
       const updatedLot = updated.rows[0] ?? projection;
-      const lotState = updatedLot ? mapCurrentLotRow(updatedLot) : {
+      // The bidder's own response — entitled projection (their own ids).
+      // The room broadcast below strips the id fields separately.
+      const lotState = updatedLot ? mapCurrentLotRow(updatedLot, { selfUserId: userId }) : {
         sessionId,
         listingId: lockedLot.listing_id,
         lotNumber,
@@ -2980,6 +3162,12 @@ export const registerStreamingRoutes = ({
         usernameById.get(proxyPlan.leadingBidderId),
       );
 
+      // Wire contract: the broadcast carries the masked-handle projection
+      // ONLY — no raw bidder/leader/outbid user ids. The room is public to
+      // every subscriber, and an id on this event is an enumeration channel;
+      // the bidder's own id travels solely in their POST/replay response.
+      // The outbid notification below still addresses the displaced party
+      // server-side — it reads proxyPlan directly, not this payload.
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: "live.bid.placed",
@@ -2990,23 +3178,29 @@ export const registerStreamingRoutes = ({
             sessionId,
             listingId: lockedLot.listing_id,
             lotNumber,
-            bidderId: userId,
-            bidderName,
             bidderHandleMasked,
             amount,
             maxBid: proxyPlan.rows[0].maxBidGbp,
             isProxy: proxyPlan.rows[0].isProxy,
             createdAt,
           },
-          lot: lotState,
+          // The room's lot aggregate drops the raw id fields — the masked
+          // leader handle carries the identity, and the ids belong to the
+          // bidder's own response only. undefined serializes away, so a
+          // client's `!== undefined` merge reads them as absent.
+          lot: {
+            ...lotState,
+            highBidderId: undefined,
+            winnerId: undefined,
+            orderId: undefined,
+          },
           newCurrentPrice: lotState.currentPrice,
           newBidCount: lotState.bidCount,
           // Post-resolution leadership — proxy defence/advance can move the
           // lead beyond the submitted amount or straight past the bidder.
-          leadingBidderId: proxyPlan.leadingBidderId,
+          // Masked only, for the same reason the placer's handle is.
           leadingBidderHandleMasked: lotState.bidderHandleMasked,
           defenceFired: proxyPlan.defenceFired,
-          outbidUserId: proxyPlan.outbidUserId,
         },
         seq: true,
         version: 1,
@@ -3202,6 +3396,8 @@ export const registerStreamingRoutes = ({
       return {
         ok: true,
         status: "acknowledged" as const,
+        // Bidder-scoped recovery read — the lot rides the caller's entitled
+        // projection (their own ids only).
         bid: {
           id: bid.id,
           sessionId: bid.session_id,
@@ -3217,7 +3413,9 @@ export const registerStreamingRoutes = ({
           rejectionCode: bid.rejection_code ?? null,
           createdAt: bid.created_at,
         },
-        lot: lotRow ? mapCurrentLotRow(lotRow) : null,
+        lot: lotRow
+          ? mapCurrentLotRow(lotRow, { selfUserId: userId })
+          : null,
       };
     },
   );

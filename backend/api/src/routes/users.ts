@@ -101,6 +101,60 @@ function encodeUserSearchCursor(row: { match_tier: number; username: string }): 
   return Buffer.from(JSON.stringify({ tier: row.match_tier, username: row.username })).toString('base64');
 }
 
+// ── Profile social-content privacy gate ─────────────────────────────
+/**
+ * The one privacy predicate for social content on a profile surface: the
+ * owner always sees their own profile, a public profile is open, and a
+ * private profile hides its social content (Looks, creations) and follow
+ * graph from non-followers. Shared by the profile aggregate, follow-counts,
+ * followers and following — and imported by the looks routes, which must
+ * honour the same rule — so every surface agrees on what "gated" means.
+ * Fail-closed: callers that cannot read the target's `private_profile`
+ * (a missing users row) must pass `privateProfile: true`.
+ */
+export function canViewPrivateSocialContent(input: {
+  isSelf: boolean;
+  privateProfile: boolean;
+  isFollowing: boolean;
+}): boolean {
+  return input.isSelf || !input.privateProfile || input.isFollowing;
+}
+
+/**
+ * Loads the privacy-gate inputs for a profile surface that does not already
+ * hold the users row — follow-counts, followers, following. One query: the
+ * target's private flag plus whether the viewer follows them. Fail-closed:
+ * a missing users row (unknown or deleted target) reads as private, so an
+ * unknown target receives the gated projection, never the raw follow graph.
+ */
+async function loadSocialPrivacyGate(
+  readDb: Pool,
+  targetUserId: string,
+  viewerUserId: string | null
+): Promise<{ isSelf: boolean; privateProfile: boolean; isFollowing: boolean; canViewSocialContent: boolean }> {
+  const result = await readDb.query<{ private_profile: boolean | null; is_following: boolean | null }>(
+    `SELECT u.private_profile,
+            EXISTS (
+              SELECT 1 FROM user_follows uf
+              WHERE uf.follower_id = $2 AND uf.following_id = u.id
+            ) AS is_following
+     FROM users u
+     WHERE u.id = $1
+     LIMIT 1`,
+    [targetUserId, viewerUserId]
+  );
+  const row = result.rows[0];
+  const isSelf = viewerUserId !== null && viewerUserId === targetUserId;
+  const privateProfile = row ? row.private_profile === true : true;
+  const isFollowing = row?.is_following === true;
+  return {
+    isSelf,
+    privateProfile,
+    isFollowing,
+    canViewSocialContent: canViewPrivateSocialContent({ isSelf, privateProfile, isFollowing }),
+  };
+}
+
 export const registerUserRoutes = ({
   app,
   db,
@@ -1849,7 +1903,9 @@ app.get('/users/:userId/profile', async (request, reply) => {
   // remain visible because they are commerce-obligated (DSA traceability).
   // Self-viewers see everything regardless of the private preference.
   const isPrivate = user.private_profile === true;
-  const canViewSocialContent = isSelf || !isPrivate || isFollowing;
+  // One predicate, shared with follow-counts / followers / following and the
+  // looks routes — see canViewPrivateSocialContent.
+  const canViewSocialContent = canViewPrivateSocialContent({ isSelf, privateProfile: isPrivate, isFollowing });
   const canViewShop = true; // Shop is always visible (commerce obligation)
 
   // â”€â”€ Compute stats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2093,6 +2149,16 @@ app.get('/users/:userId/follow-counts', async (request, reply) => {
   const paramsSchema = z.object({ userId: z.string().min(2) });
   const { userId } = paramsSchema.parse(request.params);
 
+  // Privacy gate — a private profile's follow graph is hidden from
+  // non-followers (one predicate with the profile aggregate). The gated
+  // projection zeroes both counts, mirroring the aggregate's gated stats:
+  // the same shape a genuinely empty profile returns, so the gate discloses
+  // nothing beyond what the aggregate already withholds.
+  const gate = await loadSocialPrivacyGate(readDb, userId, request.authUser?.userId ?? null);
+  if (!gate.canViewSocialContent) {
+    return { ok: true, followerCount: 0, followingCount: 0 };
+  }
+
   const result = await readDb.query<{ followers: string; following: string }>(
     `SELECT
        (SELECT COUNT(*)::text FROM user_follows WHERE following_id = $1) AS followers,
@@ -2115,6 +2181,17 @@ app.get('/users/:userId/followers', async (request, reply) => {
   });
   const { userId } = paramsSchema.parse(request.params);
   const { limit, cursor } = querySchema.parse(request.query ?? {});
+
+  const viewerUserId = request.authUser?.userId ?? null;
+
+  // Privacy gate — a private profile's follower roster is hidden from
+  // non-followers (one predicate with the profile aggregate). The gated
+  // projection is the empty-roster shape, not an error: the gate is
+  // disclosed through the aggregate's viewer block, not a status code.
+  const gate = await loadSocialPrivacyGate(readDb, userId, viewerUserId);
+  if (!gate.canViewSocialContent) {
+    return { items: [], nextCursor: null };
+  }
 
   const conditions: string[] = ['f.following_id = $1'];
   const args: unknown[] = [userId];
@@ -2146,7 +2223,6 @@ app.get('/users/:userId/followers', async (request, reply) => {
 
   // Resolve isFollowing for the authenticated viewer so the client can
   // derive FollowButton state from server data instead of mutation vars.
-  const viewerUserId = request.authUser?.userId;
   let followingSet = new Set<string>();
   if (viewerUserId && rows.length > 0) {
     const followingResult = await readDb.query<{ following_id: string }>(
@@ -2176,6 +2252,16 @@ app.get('/users/:userId/following', async (request, reply) => {
   });
   const { userId } = paramsSchema.parse(request.params);
   const { limit, cursor } = querySchema.parse(request.query ?? {});
+
+  const viewerUserId = request.authUser?.userId ?? null;
+
+  // Privacy gate — a private profile's following roster is hidden from
+  // non-followers (one predicate with the profile aggregate). The gated
+  // projection is the empty-roster shape, not an error.
+  const gate = await loadSocialPrivacyGate(readDb, userId, viewerUserId);
+  if (!gate.canViewSocialContent) {
+    return { items: [], nextCursor: null };
+  }
 
   const conditions: string[] = ['f.follower_id = $1'];
   const args: unknown[] = [userId];
@@ -2207,7 +2293,6 @@ app.get('/users/:userId/following', async (request, reply) => {
 
   // Resolve isFollowing for the authenticated viewer so the client can
   // derive FollowButton state from server data instead of mutation vars.
-  const viewerUserId = request.authUser?.userId;
   let followingSet = new Set<string>();
   if (viewerUserId && rows.length > 0) {
     const followingResult = await readDb.query<{ following_id: string }>(

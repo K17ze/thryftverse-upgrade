@@ -140,6 +140,7 @@ import {
   materializeMintOperationForPaymentIntent,
   planCommerceOrderRefundRecovery,
   refundOnezeInternalWalletDebit,
+  resolveWalletLedgerSettlementStatus,
 } from './lib/walletMoneyPath.js';
 import {
   computeMintQuoteMac,
@@ -536,6 +537,11 @@ import {
   type PdpReturnPolicy,
 } from './lib/listingCommerceFields.js';
 import { parseSellerSustainabilityTags } from '../../../packages/contracts/sustainabilityTags.js';
+import {
+  buildCheckoutReviewTree,
+  isCheckoutReviewTreeEnabled,
+} from './lib/checkoutReviewTree.js';
+import type { CheckoutReviewTree } from '../../../packages/contracts/checkoutReview.js';
 import { checkFraudNonBlocking } from './lib/fraudDetection.js';
 import { FraudShadowScoringService } from './lib/fraudShadowScoring.js';
 import { evaluateRisk, recordEntityLink, recordExecution } from './lib/riskDecision.js';
@@ -1766,11 +1772,12 @@ function isPublicRoute(method: string, path: string) {
     return true;
   }
 
-  // Ops console routes use a separate workforce identity plane (JWT audience
-  // "thryftverse-ops") and their own deny-by-default authorization middleware.
-  // Consumer auth must not interfere â€” these routes are public to the consumer
-  // preHandler but gated by workforce auth inside the route module.
-  if (path.startsWith('/ops/v1/')) {
+  // Ops console and operator-support routes use a separate workforce identity
+  // plane (JWT audience "thryftverse-ops") and their own deny-by-default
+  // authorization middleware. Consumer auth must not interfere â€” these routes
+  // are public to the consumer preHandler but gated by workforce auth inside
+  // the route module (routes/opsConsole.ts, routes/operatorSupport.ts).
+  if (path.startsWith('/ops/v1/') || path.startsWith('/ops/support/')) {
     return true;
   }
 
@@ -2272,6 +2279,9 @@ interface WalletLedgerRow {
   ref_type: string | null;
   ref_id: string | null;
   anchor_value_in_inr: number | string | null;
+  /** Live withdrawals.status for withdrawal-linked rows (LEFT JOIN in the
+   *  ledger route) — null for every other row or an orphaned ref. */
+  withdrawal_status: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
 }
@@ -2506,6 +2516,15 @@ function toWalletLedgerPayload(row: WalletLedgerRow, fiatCurrency = 'GBP') {
     kind: row.kind,
     refType: row.ref_type,
     refId: row.ref_id,
+    // Settlement state of the withdrawal this row belongs to — stated by the
+    // live withdrawals.status row the route joined, null for every other kind
+    // (a committed journal leg has no lifecycle) and for an orphaned ref.
+    // The client chip is fail-closed on null: no status, no chip.
+    settlementStatus: resolveWalletLedgerSettlementStatus({
+      kind: row.kind,
+      refType: row.ref_type,
+      withdrawalStatus: row.withdrawal_status,
+    }),
     anchorValueInInr,
     goldRateInrPerG: anchorValueInInr,
     metadata: row.metadata,
@@ -18852,6 +18871,18 @@ app.get('/listings/:listingId', async (request, reply) => {
   // under-shoots by 1p wherever the true fee lands on a half penny, so a
   // displayed fee must come from the shared function, never a re-type.
   const buyerProtectionFee = calculateCommercePlatformChargeGbp(itemPrice);
+  // Fail-closed trust (§37.5): the protection claim renders only when a published
+  // buyer-protection policy row exists (seeded by migration 405). No row, no claim —
+  // the projection never asserts the programme from a hardcoded constant.
+  const protectionPolicyRow = await readDb
+    .query<{ title: string; summary: string }>(
+      `SELECT title, summary FROM policy_documents
+        WHERE policy_key = 'buyer_protection' AND status = 'published' LIMIT 1`,
+    )
+    .then((r) => r.rows[0] ?? null);
+  const protectionPolicy = protectionPolicyRow
+    ? { available: true as const, label: protectionPolicyRow.title, summary: protectionPolicyRow.summary }
+    : null;
   const estimatedTotal = Number((itemPrice + buyerProtectionFee).toFixed(2));
 
   // Per spec 04_DIRECT Â§5: backend-backed engagement summary.
@@ -19043,12 +19074,7 @@ app.get('/listings/:listingId', async (request, reply) => {
       shippingPayer: row.shipping_payer,
       shippingOptions: row.shipping_options ?? null,
       sellerPolicies,
-      protectionPolicy: {
-        available: true,
-        label: 'Buyer Protection',
-        summary:
-          'Items covered by Thryftverse Buyer Protection. If your item doesn\u2019t arrive or doesn\u2019t match the description, you may be eligible for a refund.',
-      },
+      protectionPolicy,
       returnPolicy: resolvePdpReturnPolicy(row.return_policy),
       authenticity,
     },
@@ -26214,24 +26240,30 @@ app.get('/wallet/1ze/:userId/ledger', async (request, reply) => {
     const result = await client.query<WalletLedgerRow>(
       `
         SELECT
-          id,
-          wallet_id,
-          tx_id,
-          asset,
-          amount::text,
-          balance_after::text,
-          currency,
-          kind,
-          ref_type,
-          ref_id,
-            anchor_value_in_inr::text,
-          metadata,
-          created_at::text
-        FROM wallet_ledger
-        WHERE wallet_id = $1
-          AND ($2 = 'ALL' OR asset = $2)
-          AND ($4::bigint IS NULL OR id < $4::bigint)
-        ORDER BY id DESC
+          wl.id,
+          wl.wallet_id,
+          wl.tx_id,
+          wl.asset,
+          wl.amount::text,
+          wl.balance_after::text,
+          wl.currency,
+          wl.kind,
+          wl.ref_type,
+          wl.ref_id,
+            wl.anchor_value_in_inr::text,
+          wl.metadata,
+          wl.created_at::text,
+          -- Live settlement state for withdrawal-linked rows: the reserve
+          -- debit's outcome lives on the withdrawals row, never denormalised
+          -- onto the journal. LEFT JOIN keeps non-withdrawal rows whole.
+          w.status AS withdrawal_status
+        FROM wallet_ledger wl
+        LEFT JOIN withdrawals w
+          ON wl.ref_type = 'withdrawal' AND w.id = wl.ref_id
+        WHERE wl.wallet_id = $1
+          AND ($2 = 'ALL' OR wl.asset = $2)
+          AND ($4::bigint IS NULL OR wl.id < $4::bigint)
+        ORDER BY wl.id DESC
         LIMIT $3
       `,
       // limit + 1 row is the hasMore probe — id is the BIGSERIAL PK so
@@ -34502,6 +34534,15 @@ app.post('/shipping/quote', async (request, reply) => {
       quotes: [],
       customs,
       unavailableReason: 'Shipping quote not available for your region',
+      // R4 — flag on means the projection field is always present: an honest
+      // empty tree when no recommended quote exists to evidence a node, so
+      // "flag on, nothing to project" is never confused with "flag off".
+      // Client behaviour is identical either way: the tree applies only
+      // while the selected quote is the one it was composed from, and with
+      // no quote there is nothing to match — today's render runs.
+      ...(isCheckoutReviewTreeEnabled(process.env)
+        ? { reviewTree: buildCheckoutReviewTree({ listingTitle: null, sellerUsername: null, quote: null }) }
+        : {}),
     };
   }
 
@@ -34614,6 +34655,92 @@ app.post('/shipping/quote', async (request, reply) => {
 
   const recommendedQuote = quotes[0] ?? null;
 
+  // D2 v1 — server-composed review-section tree (campaign decision D2).
+  // Additive projection only: no existing field changes. The flag is read
+  // from the environment AT REQUEST TIME (not cached at boot) and is off by
+  // default — off means `reviewTree` is absent entirely and clients render
+  // today's client-composed path. The extra reads run only when the flag is
+  // on, so the default path executes exactly the SQL it did before.
+  // R4: with the flag ON the field is always present — an honest empty tree
+  // when no recommended quote exists to evidence a node — so "flag on,
+  // nothing to project" is never confused with "flag off". Client behaviour
+  // is identical either way: the tree applies only while the selected quote
+  // is the one it was composed from, and no tree ever matches a checkout
+  // with no quote.
+  let reviewTree: CheckoutReviewTree | null = null;
+  if (isCheckoutReviewTreeEnabled(process.env)) {
+    if (recommendedQuote) {
+      let listingTitle: string | null = null;
+      let sellerUsername: string | null = null;
+      if (payload.listingId) {
+        const reviewListing = await db.query<{
+          title: string | null;
+          seller_username: string | null;
+        }>(
+          `SELECT l.title, u.username AS seller_username
+             FROM listings l
+             LEFT JOIN users u ON u.id = l.seller_id
+             WHERE l.id = $1
+             LIMIT 1`,
+          [payload.listingId]
+        );
+        listingTitle = reviewListing.rows[0]?.title ?? null;
+        sellerUsername = reviewListing.rows[0]?.seller_username ?? null;
+      }
+      // D2 review R1 — the bound order's frozen facts when this checkout has
+      // one: the reservation link (this buyer + this listing → a 'created'
+      // order) is what binds a checkout attempt to an order, and these are
+      // the same fields the flag-off screen reads (the order's frozen
+      // postage model + the order-resolved listing title). Buyer-scoped:
+      // another buyer's order facts never surface here. Display-only — the
+      // quote's numbers and the order write are untouched.
+      let reviewBoundOrder: { postageModel: string | null; listingTitle: string | null } | null = null;
+      if (payload.listingId) {
+        const boundOrderRow = await db.query<{
+          postage_model: string | null;
+          listing_title: string | null;
+        }>(
+          `SELECT o.postage_model, l.title AS listing_title
+             FROM listing_checkout_reservations r
+             JOIN orders o ON o.id = r.order_id
+             LEFT JOIN listings l ON l.id = o.listing_id
+            WHERE r.listing_id = $1
+              AND r.buyer_id = $2
+              AND r.status = 'active'
+              AND o.status = 'created'
+            ORDER BY o.created_at DESC
+            LIMIT 1`,
+          [payload.listingId, actorUserId]
+        );
+        const boundRow = boundOrderRow.rows[0];
+        if (boundRow) {
+          reviewBoundOrder = {
+            postageModel: boundRow.postage_model ?? null,
+            listingTitle: boundRow.listing_title ?? null,
+          };
+        }
+      }
+      reviewTree = buildCheckoutReviewTree({
+        listingTitle,
+        sellerUsername,
+        boundOrder: reviewBoundOrder,
+        quote: {
+          carrierLabel: recommendedQuote.label,
+          etaMinDays: recommendedQuote.etaMinDays,
+          etaMaxDays: recommendedQuote.etaMaxDays,
+          buyerPostageGbp: recommendedQuote.buyerPostageGbp,
+          shippingPayer: recommendedQuote.shippingPayer,
+          tracking: recommendedQuote.tracking,
+          live: recommendedQuote.live,
+        },
+      });
+    } else {
+      // R4 — honest empty tree: the flag is on and the response is real,
+      // but no recommended quote exists to evidence a node.
+      reviewTree = buildCheckoutReviewTree({ listingTitle: null, sellerUsername: null, quote: null });
+    }
+  }
+
   return {
     ok: true,
     source: quoteResult.source,
@@ -34622,6 +34749,9 @@ app.post('/shipping/quote', async (request, reply) => {
     recommendedQuote,
     quotes,
     customs,
+    // Flag off → the key is not present at all (not null), so an old client
+    // never sees a field it does not know.
+    ...(reviewTree ? { reviewTree } : {}),
   };
 });
 

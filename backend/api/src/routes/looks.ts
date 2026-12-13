@@ -9,6 +9,10 @@ import {
   projectMediaPlaceholder,
   type MediaPlaceholderSource,
 } from '../lib/media/mediaPlaceholder.js';
+// The private-profile privacy policy is owned by the profile surface
+// (users.ts). The looks routes must honour the same predicate, so a private
+// creator's content cannot be reached through a look list or a look detail.
+import { canViewPrivateSocialContent } from './users.js';
 
 type LookRouteDependencies = {
   app: FastifyInstance;
@@ -294,6 +298,7 @@ const LOOK_SELECT_COLUMNS = `
     SELECT 1 FROM seller_trust_evidence ste
     WHERE ste.seller_id = l.creator_id
       AND ste.code IN ('identity_checked', 'trader_verified')
+      AND ste.state = 'active'
       AND (ste.expires_at IS NULL OR ste.expires_at > NOW())
   ) AS creator_verified
 `;
@@ -515,8 +520,25 @@ type LookAccessRow = {
   creator_id: string;
   status: 'draft' | 'published' | 'archived';
   visibility: 'public' | 'followers' | 'private';
+  /** The creator's private_profile flag; NULL when the creator row is missing. */
+  creator_private: boolean | null;
+  /** Whether the viewer follows the look's creator. */
+  viewer_follows_creator: boolean;
 };
 
+/**
+ * The one look-visibility predicate, shared by every look route that resolves
+ * access to a single look (detail, like, save, comment, repost). Mirrors
+ * lookVisibilityConditionSql exactly:
+ *
+ *  - the creator's own looks are always accessible (any status/visibility);
+ *  - otherwise the creator's private-profile gate applies — a private profile
+ *    hides its social content from non-followers, the same rule as the
+ *    profile aggregate's canViewPrivateSocialContent — and then the per-look
+ *    tier: public = anyone, followers = followers only, private = the creator.
+ *
+ * Fail-closed: a missing creator row (NULL) reads as private.
+ */
 function canViewerAccessLook(
   look: LookAccessRow,
   viewerUserId: string | null
@@ -524,7 +546,48 @@ function canViewerAccessLook(
   if (viewerUserId && look.creator_id === viewerUserId) {
     return true;
   }
-  return look.status === 'published' && look.visibility === 'public';
+  if (look.status !== 'published') {
+    return false;
+  }
+  // The self leg is handled above, so the predicate runs with isSelf: false.
+  const gate = canViewPrivateSocialContent({
+    isSelf: false,
+    privateProfile: look.creator_private !== false,
+    isFollowing: look.viewer_follows_creator,
+  });
+  if (!gate) return false;
+  if (look.visibility === 'public') return true;
+  if (look.visibility === 'followers') return look.viewer_follows_creator;
+  return false;
+}
+
+/**
+ * The one SQL visibility predicate for look lists (creator tab, global feed,
+ * related looks). Mirrors canViewerAccessLook exactly — same legs, same
+ * order: own looks, then the creator's private-profile gate, then the
+ * per-look tier. Requires the query to LEFT JOIN users as `u` on
+ * l.creator_id (both list queries do). `viewerParamIndex` is the 1-based
+ * placeholder holding the viewer id; `null` (anonymous) drops the own-leg
+ * and every follow check. Fail-closed on a missing creator row: the FK makes
+ * an orphan look unreachable in production, the guard keeps the predicate
+ * honest.
+ */
+export function lookVisibilityConditionSql(viewerParamIndex: number | null): string {
+  const viewer = viewerParamIndex === null ? null : `$${viewerParamIndex}`;
+  const follows = viewer
+    ? `EXISTS (SELECT 1 FROM user_follows uf WHERE uf.follower_id = ${viewer} AND uf.following_id = l.creator_id)`
+    : 'FALSE';
+  const ownLeg = viewer ? `l.creator_id = ${viewer} OR ` : '';
+  return `(
+    ${ownLeg}(
+      (u.id IS NOT NULL AND u.private_profile IS NOT TRUE)
+      OR ${follows}
+    )
+    AND (
+      l.visibility = 'public'
+      OR (l.visibility = 'followers' AND ${follows})
+    )
+  )`;
 }
 
 async function getAccessibleLook(
@@ -533,8 +596,17 @@ async function getAccessibleLook(
   viewerUserId: string | null
 ): Promise<LookAccessRow | null> {
   const result = await db.query<LookAccessRow>(
-    `SELECT id, creator_id, status, visibility FROM looks WHERE id = $1 LIMIT 1`,
-    [lookId]
+    `SELECT l.id, l.creator_id, l.status, l.visibility,
+            u.private_profile AS creator_private,
+            EXISTS (
+              SELECT 1 FROM user_follows uf
+              WHERE uf.follower_id = $1 AND uf.following_id = l.creator_id
+            ) AS viewer_follows_creator
+     FROM looks l
+     LEFT JOIN users u ON u.id = l.creator_id
+     WHERE l.id = $2
+     LIMIT 1`,
+    [viewerUserId, lookId]
   );
   const row = result.rows[0];
   if (!row) return null;
@@ -813,10 +885,10 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     } else {
       conditions.push(`l.status = 'published'`);
       if (viewerUserId) {
-        conditions.push(`(l.visibility = 'public' OR l.creator_id = $${args.length + 1})`);
+        conditions.push(lookVisibilityConditionSql(args.length + 1));
         args.push(viewerUserId);
       } else {
-        conditions.push(`l.visibility = 'public'`);
+        conditions.push(lookVisibilityConditionSql(null));
       }
     }
 
@@ -1259,10 +1331,10 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     }
 
     if (viewerUserId) {
-      conditions.push(`(l.visibility = 'public' OR l.creator_id = $${argIdx++})`);
+      conditions.push(lookVisibilityConditionSql(argIdx++));
       args.push(viewerUserId);
     } else {
-      conditions.push(`l.visibility = 'public'`);
+      conditions.push(lookVisibilityConditionSql(null));
     }
 
     // Rank key: (tag overlap DESC, created_at DESC, id DESC). The cursor
@@ -1458,6 +1530,7 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
             SELECT 1 FROM seller_trust_evidence ste
             WHERE ste.seller_id = c.author_id
               AND ste.code IN ('identity_checked', 'trader_verified')
+              AND ste.state = 'active'
               AND (ste.expires_at IS NULL OR ste.expires_at > NOW())
           ) AS author_verified,
           COALESCE(lc.like_count, '0') AS like_count,
@@ -1573,6 +1646,7 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
             SELECT 1 FROM seller_trust_evidence ste
             WHERE ste.seller_id = c.author_id
               AND ste.code IN ('identity_checked', 'trader_verified')
+              AND ste.state = 'active'
               AND (ste.expires_at IS NULL OR ste.expires_at > NOW())
           ) AS author_verified
         FROM look_comments c

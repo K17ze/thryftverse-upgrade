@@ -12,6 +12,7 @@ import {
   listingEditPatchSchema,
 } from '../lib/listingPatch.js';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
+import { loadListingMedia, listingImageUrls } from '../lib/media/listingMediaProjection.js';
 import {
   PROGRAM_CRITERIA,
   evaluateSellerProgramQualification,
@@ -1403,6 +1404,86 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
     };
 
     return { ok: true, overview };
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // GET /seller/listings — the caller's OWN listing rows, owner-scoped.
+  //
+  // The buyer-facing reads (/feed/home, GET /listings browse) are ranked,
+  // published projections: ranking, dedupe and pagination can drop a
+  // seller's own piece from them, so a surface where the seller acts on
+  // their inventory (the auction launch picker) must not read through a
+  // buyer feed. This route answers one question only — "what does the
+  // caller own" — with `seller_id = <caller>` and no buyer-side predicate.
+  // Drafts are included: the row's own status is the claim, and the
+  // auction picker applies its own eligibility rule on top. Deleted rows
+  // are never a seller's inventory.
+  //
+  // The wire shape mirrors GET /listings rows (camelCase, same field names)
+  // so clients map it through the same listing mapper they already use.
+  // ════════════════════════════════════════════════════════════════════════
+  app.get('/seller/listings', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const sellerId = request.authUser.userId;
+
+    const result = await readDb.query<{
+      id: string;
+      seller_id: string;
+      title: string;
+      description: string;
+      price_gbp: number | string;
+      image_url: string | null;
+      status: string;
+      category: string | null;
+      subcategory: string | null;
+      brand: string | null;
+      size: string | null;
+      condition: string | null;
+      original_price_gbp: number | string | null;
+      created_at: string;
+    }>(
+      `
+        SELECT
+          l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
+          l.status, l.category, l.subcategory, l.brand, l.size, l.condition,
+          l.original_price_gbp, l.created_at
+        FROM listings l
+        WHERE l.seller_id = $1 AND l.status != 'deleted'
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT 200
+      `,
+      [sellerId],
+    );
+
+    const mediaByListing = await loadListingMedia(
+      readDb,
+      result.rows.map((row) => row.id),
+    );
+
+    return {
+      ok: true,
+      items: result.rows.map((row) => ({
+        id: row.id,
+        sellerId: row.seller_id,
+        title: row.title,
+        description: row.description,
+        priceGbp: Number(row.price_gbp),
+        imageUrl: row.image_url,
+        images: listingImageUrls(mediaByListing.get(row.id), row.image_url),
+        status: row.status,
+        category: row.category,
+        subcategory: row.subcategory,
+        brand: row.brand,
+        size: row.size,
+        condition: row.condition,
+        originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
+        createdAt: row.created_at,
+      })),
+    };
   });
 
   // ════════════════════════════════════════════════════════════════════════

@@ -1796,7 +1796,14 @@ describe('masked bidder handle', () => {
       undefined,
     );
     const lot = (result as { lot: { bidderHandleMasked: string | null; highBidderId: string | null } }).lot;
-    assert.equal(lot.highBidderId, 'bidder-1');
+    // Privacy projection update (raw-id wire closure): this pin used to
+    // assert `lot.highBidderId === 'bidder-1'` — the raw leader id rode the
+    // public current-lot read for every reader. The read is now an
+    // entitlement projection: a reader who is not the leader gets null and
+    // the masked handle carries the identity. The leader's OWN entitled
+    // response keeping their own id is covered by
+    // streamingPrivacyProjection.test.ts.
+    assert.equal(lot.highBidderId, null, 'a non-leader reader gets no raw leader id');
     assert.equal(lot.bidderHandleMasked, 'c***m');
   });
 });
