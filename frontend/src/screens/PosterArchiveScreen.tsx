@@ -31,7 +31,7 @@ import {
   updatePosterHighlight,
   deletePosterHighlight,
   POSTER_HIGHLIGHT_TITLE_MAX } from '../services/postersApi';
-import type { PosterStory, PosterHighlight } from '../services/postersApi';
+import { resolvePosterStoryCoverFrame, type PosterStory, type PosterHighlight } from '../services/postersApi';
 import { CachedImage } from '../components/CachedImage';
 import { isVideoUrl } from '../utils/posterPhysics';
 import { isStoryLive } from '../creator/core/playback/posterPlayback';
@@ -125,12 +125,13 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     return stories;
   }, [stories, filter]);
 
-  // Client-side search — matches firstFrame.caption and item.title (case-insensitive, partial word).
+  // Client-side search — matches the cover frame's caption (what the tile
+  // displays) and item.title (case-insensitive, partial word).
   const filteredBySearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return filteredStories;
     return filteredStories.filter((s) => {
-      const caption = s.frames[0]?.caption?.toLowerCase() ?? '';
+      const caption = resolvePosterStoryCoverFrame(s).caption?.toLowerCase() ?? '';
       const title = 'title' in s && typeof s.title === 'string' ? s.title.toLowerCase() : '';
       return caption.includes(q) || title.includes(q);
     });
@@ -148,7 +149,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     const owned = savedStories.filter((s) => savedPosterStoryIds.includes(s.id));
     const q = searchQuery.trim().toLowerCase();
     if (!q) return owned;
-    return owned.filter((s) => (s.frames[0]?.caption ?? '').toLowerCase().includes(q));
+    return owned.filter((s) => (resolvePosterStoryCoverFrame(s).caption ?? '').toLowerCase().includes(q));
   }, [savedStories, savedPosterStoryIds, searchQuery]);
 
   const listData: ArchiveListItem[] =
@@ -288,7 +289,9 @@ export default function PosterArchiveScreen({ navigation }: Props) {
   }, [haptic, t, show]);
 
   const renderStoryItem = useCallback(({ item }: { item: PosterStory }) => {
-    const firstFrame = item.frames[0];
+    // The tile leads with the creator's chosen cover frame — the same
+    // frame the home rail and the published story lead with.
+    const firstFrame = resolvePosterStoryCoverFrame(item);
     const now = Date.now();
     // Live = active AND unexpired. An active story past expiresAt reads
     // "Expired", not a dishonest "0h left".

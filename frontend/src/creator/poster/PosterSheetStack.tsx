@@ -164,6 +164,10 @@ export interface PosterSheetStackProps {
   removePage: (pageIndex: number) => void;
   reorderPages: (from: number, to: number) => void;
   setActivePageIndex: (index: number) => void;
+  /** History-backed metadata write — the frame menu's "Set as cover"
+   *  action records coverPageIndex through the same undo stack as every
+   *  other document edit. */
+  updateMetadata: (updates: Partial<CreatorDocument['metadata']>) => void;
 
   // ── Effects sheet ──
   showEffectsSheet: boolean;
@@ -273,6 +277,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
     removePage,
     reorderPages,
     setActivePageIndex,
+    updateMetadata,
     showEffectsSheet,
     selectedMediaLayer,
     effectsSourceUri,
@@ -398,6 +403,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         removePage={removePage}
         reorderPages={reorderPages}
         setActivePageIndex={setActivePageIndex}
+        updateMetadata={updateMetadata}
       />
       <EffectsSheets
         styles={styles}

@@ -115,3 +115,82 @@ describe('usePageOps duplicatePage timeline placement', () => {
     editor.unmount();
   });
 });
+
+describe('usePageOps cover maintenance', () => {
+  // The cover is an index into `pages` — every page mutation must keep it
+  // naming the page the user chose. A cover that silently points at a
+  // different page after a delete/reorder/split is the draft tile, the
+  // publish review and the published story all rendering the wrong frame.
+  function docWithCover(coverPageIndex: number | undefined): CreatorDocument {
+    const doc = createEmptyDocument('poster');
+    doc.pages = [
+      { id: 'page_a', layers: [] },
+      { id: 'page_b', layers: [] },
+      { id: 'page_c', layers: [] },
+    ];
+    if (coverPageIndex !== undefined) doc.metadata.coverPageIndex = coverPageIndex;
+    return doc;
+  }
+
+  it('clears the cover when the cover page is deleted', () => {
+    const editor = mount(docWithCover(1));
+    act(() => editor.read().ops.removePage(1));
+    expect(editor.read().document.metadata.coverPageIndex).toBeUndefined();
+    expect(editor.read().document.pages).toHaveLength(2);
+    editor.unmount();
+  });
+
+  it('shifts a later cover left when an earlier page is deleted', () => {
+    const editor = mount(docWithCover(2));
+    act(() => editor.read().ops.removePage(0));
+    expect(editor.read().document.metadata.coverPageIndex).toBe(1);
+    editor.unmount();
+  });
+
+  it('keeps an earlier cover unchanged when a later page is deleted', () => {
+    const editor = mount(docWithCover(0));
+    act(() => editor.read().ops.removePage(2));
+    expect(editor.read().document.metadata.coverPageIndex).toBe(0);
+    editor.unmount();
+  });
+
+  it('shifts the cover right when a page is duplicated before it', () => {
+    const editor = mount(docWithCover(1));
+    act(() => editor.read().ops.duplicatePage(0));
+    // Clone lands at index 1; the cover page moved from 1 to 2.
+    expect(editor.read().document.metadata.coverPageIndex).toBe(2);
+    editor.unmount();
+  });
+
+  it('shifts the cover right when a page is inserted before it', () => {
+    const editor = mount(docWithCover(2));
+    act(() => editor.read().ops.insertPage({ id: 'page_new', layers: [] }, 0));
+    expect(editor.read().document.metadata.coverPageIndex).toBe(3);
+    editor.unmount();
+  });
+
+  it('follows the cover page through a reorder', () => {
+    // [a,b,c] cover=c(2); move a(0)→2 → [b,c,a]; c is now at index 1.
+    const editor = mount(docWithCover(2));
+    act(() => editor.read().ops.reorderPages(0, 2));
+    expect(editor.read().document.metadata.coverPageIndex).toBe(1);
+    editor.unmount();
+  });
+
+  it('maps the cover to its destination when the cover page is moved', () => {
+    // [a,b,c] cover=b(1); move b(1)→0 → [b,a,c]; b is now at index 0.
+    const editor = mount(docWithCover(1));
+    act(() => editor.read().ops.reorderPages(1, 0));
+    expect(editor.read().document.metadata.coverPageIndex).toBe(0);
+    editor.unmount();
+  });
+
+  it('leaves an unset cover unset through every mutation', () => {
+    const editor = mount(docWithCover(undefined));
+    act(() => editor.read().ops.duplicatePage(0));
+    act(() => editor.read().ops.removePage(0));
+    act(() => editor.read().ops.reorderPages(0, 1));
+    expect(editor.read().document.metadata.coverPageIndex).toBeUndefined();
+    editor.unmount();
+  });
+});

@@ -12603,7 +12603,13 @@
       "duplicateHint": "Creates a copy of this frame",
       "delete": "Delete",
       "deleteA11y": "Delete frame",
-      "deleteHint": "Removes this frame"
+      "deleteHint": "Removes this frame",
+      "setCover": "Set as cover",
+      "setCoverA11y": "Set frame {{index}} as the cover",
+      "setCoverHint": "This frame represents your poster in feeds and drafts",
+      "coverSelected": "Cover selected",
+      "coverSelectedA11y": "Frame {{index}} is the cover",
+      "coverSelectedHint": "This frame already represents your poster"
     },
     "pinning": {
       "commitLabel": "Pin to object",
@@ -12617,6 +12623,7 @@
       "deletedAnnounce": "Frame {{index}} deleted",
       "frameA11y": "Frame {{index}}",
       "frameA11yActive": "Frame {{index}}, active",
+      "frameCoverA11y": "Frame {{index}}, cover",
       "movedAnnounce": "Frame moved to position {{position}}",
       "optionsAction": "Frame options",
       "stripA11y": "Frame strip",

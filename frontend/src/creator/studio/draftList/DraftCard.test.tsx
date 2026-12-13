@@ -119,3 +119,39 @@ it('disables editor actions when the caller marks them unavailable', () => {
   const controls = tree.root.findAll(node => typeof node.type === 'string' && node.props.accessibilityRole === 'button');
   expect(controls.map(node => node.props.disabled)).toEqual([true, true, false]);
 });
+
+it('renders the chosen cover page, not the first page', () => {
+  const doc = createEmptyDocument('poster');
+  doc.pages = [
+    { id: 'page_first', layers: [] },
+    { id: 'page_cover', layers: [] },
+    { id: 'page_last', layers: [] },
+  ];
+  doc.metadata.coverPageIndex = 1;
+  renderCard({ doc });
+  const canvas = tree.root.findByType(CreatorCanvas);
+  expect(canvas.props.page.id).toBe('page_cover');
+});
+
+it('falls back to the first page when no cover is chosen', () => {
+  const doc = createEmptyDocument('poster');
+  doc.pages = [
+    { id: 'page_first', layers: [] },
+    { id: 'page_second', layers: [] },
+  ];
+  renderCard({ doc });
+  const canvas = tree.root.findByType(CreatorCanvas);
+  expect(canvas.props.page.id).toBe('page_first');
+});
+
+it('clamps a stale cover index instead of crashing', () => {
+  const doc = createEmptyDocument('poster');
+  doc.pages = [
+    { id: 'page_first', layers: [] },
+    { id: 'page_second', layers: [] },
+  ];
+  doc.metadata.coverPageIndex = 9;
+  renderCard({ doc });
+  const canvas = tree.root.findByType(CreatorCanvas);
+  expect(canvas.props.page.id).toBe('page_second');
+});

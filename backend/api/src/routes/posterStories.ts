@@ -17,6 +17,75 @@ type PosterStoryRouteDependencies = {
 };
 
 /**
+ * The story's cover — the frame that represents it wherever a single frame
+ * stands in for the whole (home rail artwork, archive tile, share preview).
+ *
+ * Resolved from the stored composition document's `metadata.coverPageIndex`
+ * — the creator's choice in the publish review, which until now propagated
+ * nowhere: every consumer led with `frames[0]` regardless of the chosen
+ * cover. Frame identity is the page id (the publication projection inserts
+ * one `posters` row per page keyed by the page id), so the cover is matched
+ * by page id first, with the stored index as the positional fallback for
+ * documents whose frame rows predate that identity guarantee.
+ *
+ * Fail-closed: an unparseable document, a missing page, or an out-of-range
+ * index all resolve to the lead frame — never a fabricated cover, never a
+ * crash on a story list.
+ */
+export function resolveStoryCover(
+  compositionDocument: unknown,
+  frames: Array<{ id: string; mediaUrl: string; posterUrl: string | null }>,
+): { coverFrameId: string | null; coverUrl: string | null } {
+  const lead = frames[0] ?? null;
+  if (!lead) return { coverFrameId: null, coverUrl: null };
+
+  const fallback = (): { coverFrameId: string; coverUrl: string | null } => ({
+    coverFrameId: lead.id,
+    coverUrl: lead.posterUrl ?? (lead.mediaUrl || null),
+  });
+
+  if (!compositionDocument || typeof compositionDocument !== 'object') return fallback();
+  const metadata = (compositionDocument as { metadata?: unknown }).metadata;
+  if (!metadata || typeof metadata !== 'object') return fallback();
+  const coverPageIndex = (metadata as { coverPageIndex?: unknown }).coverPageIndex;
+  if (
+    typeof coverPageIndex !== 'number'
+    || !Number.isInteger(coverPageIndex)
+    || coverPageIndex < 0
+  ) {
+    return fallback();
+  }
+
+  // Prefer identity: the page at the stored index names the frame whose id
+  // is that page's id. Positional fallback covers legacy frame rows whose
+  // ids do not match the document's page ids.
+  const pages = (compositionDocument as { pages?: unknown }).pages;
+  if (Array.isArray(pages)) {
+    const page = pages[coverPageIndex];
+    const pageId = page && typeof page === 'object'
+      ? (page as { id?: unknown }).id
+      : undefined;
+    if (typeof pageId === 'string') {
+      const match = frames.find((frame) => frame.id === pageId);
+      if (match) {
+        return {
+          coverFrameId: match.id,
+          coverUrl: match.posterUrl ?? (match.mediaUrl || null),
+        };
+      }
+    }
+  }
+  const positional = frames[coverPageIndex];
+  if (positional) {
+    return {
+      coverFrameId: positional.id,
+      coverUrl: positional.posterUrl ?? (positional.mediaUrl || null),
+    };
+  }
+  return fallback();
+}
+
+/**
  * Register poster stories / frames / stickers / highlights routes
  * (extracted verbatim from index.ts — registration order preserved by the
  * call site in index.ts):
@@ -281,6 +350,11 @@ async function enrichPosterStory(
     uniqueViewerCount = Number(totalViews.rows[0]?.count ?? 0);
   }
 
+  // The creator's chosen cover — resolved from the stored document so
+  // every consumer (home rail, archive, share preview) leads with the
+  // same frame instead of silently defaulting to the first one.
+  const cover = resolveStoryCover(storyRow.composition_document, frames);
+
   return {
     id: storyRow.id,
     creatorId: storyRow.creator_id,
@@ -298,6 +372,8 @@ async function enrichPosterStory(
     compositionDocument: storyRow.composition_document ?? undefined,
     contentType: (storyRow as Record<string, unknown>).content_type ?? 'media',
     moodboardId: (storyRow as Record<string, unknown>).moodboard_id ?? null,
+    coverFrameId: cover.coverFrameId,
+    coverUrl: cover.coverUrl,
     frames,
     seenByViewer: viewedFrameCount > 0,
     viewedFrameCount,

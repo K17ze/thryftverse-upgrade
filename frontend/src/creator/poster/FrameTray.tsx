@@ -60,6 +60,10 @@ const TRASH_ARM_DISTANCE = 72;
 export interface FrameTrayProps {
   pages: CreatorPage[];
   activePageIndex: number;
+  /** The document's chosen cover page (metadata.coverPageIndex) — the thumb
+   *  that represents the poster in drafts, feeds and the published story
+   *  carries a quiet cover mark. Null/absent = no explicit cover chosen. */
+  coverPageIndex?: number | null;
   onSelectPage: (index: number) => void;
   onLongPressPage: (index: number) => void;
   onAddPage: () => void;
@@ -79,6 +83,8 @@ interface FrameThumbProps {
   pageCount: number;
   page: CreatorPage;
   isActive: boolean;
+  /** This thumb is the document's chosen cover. */
+  isCover: boolean;
   videoInfoOpen: boolean;
   dragFrom: SharedValue<number>;
   dragTarget: SharedValue<number>;
@@ -111,6 +117,7 @@ function FrameThumb({
   pageCount,
   page,
   isActive,
+  isCover,
   videoInfoOpen,
   dragFrom,
   dragTarget,
@@ -260,10 +267,12 @@ function FrameThumb({
       <Animated.View style={[styles.thumbTarget, animStyle]}>
         <AnimatedPressable
           onPress={() => onSelect(index)}
-          
-          accessibilityLabel={isActive
-            ? t('frameTray.frameA11yActive', { index: index + 1 })
-            : t('frameTray.frameA11y', { index: index + 1 })}
+
+          accessibilityLabel={isCover
+            ? t('frameTray.frameCoverA11y', { index: index + 1 })
+            : (isActive
+              ? t('frameTray.frameA11yActive', { index: index + 1 })
+              : t('frameTray.frameA11y', { index: index + 1 }))}
           accessibilityHint={t('frameTray.thumbHint')}
           accessibilityRole="button"
           accessibilityState={{ selected: isActive }}
@@ -288,6 +297,18 @@ function FrameThumb({
             ) : (
               <View style={styles.thumbPlaceholder}>
                 <AppIcon concept="image" size="sm" color="scrimTextSecondary" decorative />
+              </View>
+            )}
+            {/* Cover mark — the frame that represents the poster. One quiet
+                glyph on a scrim; the active outline and duration badge keep
+                their own corners, so this never stacks chrome on chrome. */}
+            {isCover && (
+              <View
+                style={[styles.coverMark, { backgroundColor: colors.mediaOverlayScrim }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <AppIcon concept="star" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}
             {/* Video duration marker — tappable to show trim info */}
@@ -329,6 +350,7 @@ function FrameThumb({
 export function FrameTray({
   pages,
   activePageIndex,
+  coverPageIndex,
   onSelectPage,
   onLongPressPage,
   onAddPage,
@@ -493,6 +515,7 @@ export function FrameTray({
             pageCount={pages.length}
             page={page}
             isActive={i === activePageIndex}
+            isCover={coverPageIndex === i}
             videoInfoOpen={videoInfoFrameIndex === i}
             dragFrom={dragFrom}
             dragTarget={dragTarget}
@@ -582,6 +605,13 @@ const styles = StyleSheet.create({
     gap: Space.xxs,
     paddingHorizontal: Space.xs,
     paddingVertical: Space.xxs,
+    borderRadius: RadiusRoleValue.compactControl },
+  coverMark: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: RadiusRoleValue.compactControl },
   durationText: {
     fontSize: TypographyV2.meta.size,

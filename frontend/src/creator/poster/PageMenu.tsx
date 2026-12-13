@@ -23,12 +23,17 @@ export interface PageMenuProps {
   pageIndex: number;
   pageCount: number;
   currentDuration: number;
+  /** Whether this page is the document's chosen cover (metadata.coverPageIndex). */
+  isCover: boolean;
   onClose: () => void;
   onSetDuration: (ms: number) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onMoveLeft: () => void;
   onMoveRight: () => void;
+  /** Marks this page as the cover — the frame that represents the poster
+   *  in drafts, feeds and the published story. */
+  onSetCover: () => void;
 }
 
 // ── Duration presets ───────────────────────────────────────────────
@@ -45,18 +50,24 @@ export function PageMenu({
   pageIndex,
   pageCount,
   currentDuration,
+  isCover,
   onClose,
   onSetDuration,
   onDuplicate,
   onDelete,
   onMoveLeft,
-  onMoveRight }: PageMenuProps) {
+  onMoveRight,
+  onSetCover }: PageMenuProps) {
   const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const canMoveLeft = pageIndex > 0;
   const canMoveRight = pageIndex < pageCount - 1;
   const canDelete = pageCount > 1;
+  // A single-page document's cover is trivially its only page — the control
+  // would do nothing, so it is not rendered (AGENTS.md §11: no control that
+  // performs no action).
+  const showCoverAction = pageCount > 1;
 
   return (
     <SheetContainer visible={true} onClose={onClose} maxHeight={0.6}>
@@ -91,6 +102,34 @@ export function PageMenu({
             );
           })}
         </View>
+
+        {/* Cover — which frame represents the poster. Only meaningful for
+            multi-frame documents; a single frame is its own cover. */}
+        {showCoverAction && (
+          <View style={styles.pageSheetActions}>
+            <AnimatedPressable
+              onPress={() => { if (!isCover) { haptic.selection(); onSetCover(); } }}
+              disabled={isCover}
+              style={[styles.pageSheetActionBtn, { backgroundColor: isCover ? colors.brandSubtle : colors.surfaceAlt }]}
+              accessibilityLabel={isCover
+                ? t('pageMenu.coverSelectedA11y', { index: pageIndex + 1 })
+                : t('pageMenu.setCoverA11y', { index: pageIndex + 1 })}
+              accessibilityHint={isCover ? t('pageMenu.coverSelectedHint') : t('pageMenu.coverHint')}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isCover, selected: isCover }}
+            >
+              <AppIcon
+                concept={isCover ? 'check' : 'star'}
+                size="standard"
+                color="textPrimary"
+                decorative
+              />
+              <Text style={[styles.pageSheetActionLabel, { color: colors.textPrimary }]}>
+                {isCover ? t('pageMenu.coverSelected') : t('pageMenu.setCover')}
+              </Text>
+            </AnimatedPressable>
+          </View>
+        )}
 
         {/* Reorder */}
         <Text style={[styles.pageSheetLabel, { color: colors.textSecondary, marginTop: Space.md }]}>{t('pageMenu.order')}</Text>

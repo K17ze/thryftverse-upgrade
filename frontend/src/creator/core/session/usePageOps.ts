@@ -2,6 +2,11 @@ import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../projectStore/composition';
 import { updateLayerInPage } from '../projectStore/composition';
+import {
+  remapCoverForInsertion,
+  remapCoverForRemoval,
+  remapCoverForReorder,
+} from '../projectStore/composition/coverSelection';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { reflowOverlayTimeRanges } from '../projectStore/composition/timelineDocOps';
 import { projectedPageSpanMs } from '../playback/TimelineProjector';
@@ -89,8 +94,13 @@ export function usePageOps({
       // timeline — reflow their stored overlay timeRanges so they track
       // the new position (same as reorderPages). The clone is skipped by
       // the reflow: its layers were already placed by timeShiftMs above.
+      // The cover index shifts with its page (insertion at index + 1).
       const doc = {
         ...reflowOverlayTimeRanges(prev, { ...prev, pages: newPages }),
+        metadata: {
+          ...prev.metadata,
+          coverPageIndex: remapCoverForInsertion(prev.metadata.coverPageIndex, index + 1),
+        },
         updatedAt: new Date().toISOString(),
       };
       pushHistory(doc, namespaceT('creator')('composer.history.duplicatePage'), false);
@@ -109,8 +119,13 @@ export function usePageOps({
       newPages.splice(toIndex, 0, moved);
       // Reorder shifts every moved page's absolute timeline window — reflow
       // stored overlay timeRanges so they track their page's new position.
+      // The cover index follows its page through the move.
       const doc = {
         ...reflowOverlayTimeRanges(prev, { ...prev, pages: newPages }),
+        metadata: {
+          ...prev.metadata,
+          coverPageIndex: remapCoverForReorder(prev.metadata.coverPageIndex, fromIndex, toIndex),
+        },
         updatedAt: new Date().toISOString(),
       };
       pushHistory(doc, namespaceT('creator')('composer.history.reorderPages'), false);
@@ -142,7 +157,16 @@ export function usePageOps({
       const clampedIndex = Math.max(0, Math.min(index, prev.pages.length));
       const newPages = [...prev.pages];
       newPages.splice(clampedIndex, 0, page);
-      const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
+      // The cover index shifts with its page past the insertion point.
+      const doc = {
+        ...prev,
+        pages: newPages,
+        metadata: {
+          ...prev.metadata,
+          coverPageIndex: remapCoverForInsertion(prev.metadata.coverPageIndex, clampedIndex),
+        },
+        updatedAt: new Date().toISOString(),
+      };
       pushHistory(doc, namespaceT('creator')('composer.history.insertPage'), false);
       setIsDirty(true);
       return doc;
@@ -171,9 +195,16 @@ export function usePageOps({
   const removePage = useCallback((index: number) => {
     setDocumentState((prev) => {
       if (prev.pages.length <= 1) return prev;
+      // Deleting the cover page clears the choice — the read-side resolver
+      // then falls back to the first page instead of rendering whatever
+      // page the stale index happens to land on.
       const doc = {
         ...prev,
         pages: prev.pages.filter((_, i) => i !== index),
+        metadata: {
+          ...prev.metadata,
+          coverPageIndex: remapCoverForRemoval(prev.metadata.coverPageIndex, index),
+        },
         updatedAt: new Date().toISOString(),
       };
       pushHistory(doc, namespaceT('creator')('composer.history.removePage'), false);

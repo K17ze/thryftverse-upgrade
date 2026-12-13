@@ -16,3 +16,4 @@ export * from './textLayerFit';
 export * from './mediaBuilders';
 export * from './captionCues';
 export * from './captionTranscription';
+export * from './coverSelection';

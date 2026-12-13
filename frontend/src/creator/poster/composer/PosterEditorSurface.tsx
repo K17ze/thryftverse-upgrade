@@ -170,6 +170,7 @@ export function PosterEditorSurface({
     reorderLayer,
     updateLayer,
     updatePageDuration,
+    updateMetadata,
     duplicatePage,
     removePage,
     reorderPages,
@@ -463,6 +464,7 @@ export function PosterEditorSurface({
         <FrameTray
           pages={document.pages}
           activePageIndex={activePageIndex}
+          coverPageIndex={document.metadata.coverPageIndex}
           onSelectPage={(i) => goToPage(i)}
           onLongPressPage={(i) => ui.setPageMenuIndex(i)}
           onAddPage={toolActions.handleAddFrame}
@@ -566,6 +568,7 @@ export function PosterEditorSurface({
         pageCount={pageCount}
         setPageMenuIndex={ui.setPageMenuIndex}
         updatePageDuration={updatePageDuration}
+        updateMetadata={updateMetadata}
         duplicatePage={ui.editingTextLayerId ? (() => {}) : duplicatePage}
         removePage={ui.editingTextLayerId ? (() => {}) : removePage}
         reorderPages={ui.editingTextLayerId ? (() => {}) : reorderPages}

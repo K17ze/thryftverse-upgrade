@@ -22,6 +22,7 @@ import type { DraftLibraryItem } from './useDraftLibrary';
 import { formatRelativeTime } from '../../../utils/dateFormat';
 import { CreatorCanvas } from '../../canvas/CreatorCanvas';
 import type { CreatorDocument } from '../../core/projectStore/composition';
+import { resolveCoverPage } from '../../core/projectStore/composition/coverSelection';
 import type { createStyles } from './draftListStyles';
 
 // Chrome floating on arbitrary draft imagery — media-overlay roles are
@@ -62,6 +63,13 @@ export function DraftCard({
   const { t } = useAppTranslation('creator');
   const quarantined = !!item.quarantinedAt;
 
+  // The draft's cover page — the frame the creator chose to represent the
+  // draft (publish review's cover strip), clamped into bounds. Falls back
+  // to the first page when no cover was chosen. The tile must show the
+  // same frame the published story will lead with, not whichever page
+  // happens to sort first.
+  const coverPage = doc ? resolveCoverPage(doc) : null;
+
   // Fit the complete authored composition inside the grid's square media
   // well. The two-column list is row-based, so variable-height media would
   // leave large gaps beside drafts with a different aspect ratio.
@@ -87,11 +95,11 @@ export function DraftCard({
     >
       {/* ── Media well ─────────────────────────────────────────── */}
       <View style={[styles.draftMediaWell, { height: mediaHeight, backgroundColor: colors.surfaceAlt }]}>
-        {doc?.pages[0] ? (
+        {doc && coverPage ? (
           <View style={{ width: thumbWidth, height: fittedThumbHeight }}>
             <CreatorCanvas
               document={doc}
-              page={doc.pages[0]}
+              page={coverPage}
               canvasWidth={thumbWidth}
               canvasHeight={fittedThumbHeight}
               mode="view"
@@ -118,7 +126,7 @@ export function DraftCard({
 
         {/* Quarantine badge — unreadable drafts are never presented as
             ordinary empty drafts; the warning rides on the media. */}
-        {quarantined && doc?.pages[0] && (
+        {quarantined && coverPage && (
           <View
             style={styles.draftBadge}
             accessibilityElementsHidden

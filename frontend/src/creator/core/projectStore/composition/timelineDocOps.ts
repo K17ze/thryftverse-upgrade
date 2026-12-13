@@ -32,6 +32,10 @@
 
 import type { CreatorDocument, CreatorLayer, CreatorPage } from './index';
 import { updateLayerInPage } from './index';
+import {
+  remapCoverForInsertion,
+  remapCoverForRemoval,
+} from './coverSelection';
 import { projectedPageSpanMs } from '../../playback/TimelineProjector';
 import { createStableId } from '../../../../utils/createStableId';
 import {
@@ -242,7 +246,16 @@ export function splitPageClip(
     transitionDurationMs: undefined,
   };
   pages.splice(pageIndex + 1, 0, newPage);
-  next = { ...next, pages };
+  // The split inserts a page at pageIndex + 1 — the cover index shifts
+  // with its page so it keeps naming the page the user chose.
+  next = {
+    ...next,
+    pages,
+    metadata: {
+      ...next.metadata,
+      coverPageIndex: remapCoverForInsertion(next.metadata.coverPageIndex, pageIndex + 1),
+    },
+  };
 
   return { document: next, secondClipLayerId, newPageId };
 }
@@ -302,7 +315,16 @@ export function duplicateClipPage(
   const pages = [...doc.pages];
   pages.splice(pageIndex + 1, 0, newPage);
   return {
-    document: { ...doc, pages },
+    document: {
+      ...doc,
+      pages,
+      // The clone lands at pageIndex + 1 — the cover index shifts with
+      // its page past the insertion point.
+      metadata: {
+        ...doc.metadata,
+        coverPageIndex: remapCoverForInsertion(doc.metadata.coverPageIndex, pageIndex + 1),
+      },
+    },
     duplicateClipLayerId,
     newPageId,
   };
@@ -326,6 +348,12 @@ export function deleteClipPage(
   return {
     ...doc,
     pages: doc.pages.filter((_, i) => i !== pageIndex),
+    // Deleting the cover page clears the choice — the read-side resolver
+    // falls back to the first page instead of a stale index.
+    metadata: {
+      ...doc.metadata,
+      coverPageIndex: remapCoverForRemoval(doc.metadata.coverPageIndex, pageIndex),
+    },
   };
 }
 

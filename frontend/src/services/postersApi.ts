@@ -188,10 +188,33 @@ export interface PosterStory {
   contentType?: 'media' | 'moodboard';
   /** Linked moodboard ID when contentType === 'moodboard'. */
   moodboardId?: string | null;
+  /** The creator's chosen cover frame — the frame that represents the
+   *  story wherever a single frame stands in for the whole (home rail
+   *  artwork, archive tile). Resolved server-side from the document's
+   *  coverPageIndex; null/absent → lead with the first frame. */
+  coverFrameId?: string | null;
+  /** Still preview URL of the cover frame (poster JPEG for video, the
+   *  media itself for images). Absent when the cover frame has no still. */
+  coverUrl?: string | null;
 }
 
 export interface PosterStoryListResponse {
   items: PosterStory[];
+}
+
+/**
+ * The frame that represents a story: the creator's chosen cover when the
+ * server resolved one, otherwise the lead frame. Every representational
+ * surface — home rail artwork, archive tile, share preview — must lead with
+ * the same frame the creator picked in the publish review, not whichever
+ * frame happens to sort first. Playback order is unaffected: the viewer
+ * still plays frames in sequence.
+ */
+export function resolvePosterStoryCoverFrame(story: PosterStory): PosterFrame {
+  const cover = story.coverFrameId
+    ? story.frames.find((frame) => frame.id === story.coverFrameId)
+    : undefined;
+  return cover ?? story.frames[0];
 }
 
 // ── Sticker registry ────────────────────────────────────────────────
