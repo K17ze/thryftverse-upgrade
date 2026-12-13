@@ -221,6 +221,27 @@ export function minorUnitsToMajor(minor: string | number, currency: string): num
 }
 
 /**
+ * Clamp a typed decimal string to the currency's minor-unit exponent, dropping
+ * (truncating — never rounding up) any excess fractional digits.
+ *
+ * A money input must not accept more decimal places than the currency settles
+ * in: "10.505" is not a valid GBP amount, and letting it reach
+ * `majorToMinorUnits` silently mis-converts it — the binary-float product
+ * (10.505 × 100 = 1050.4999…) lands below the intended minor value, so the
+ * typed digits and the charged amount disagree. Truncation is the safe
+ * direction: it can never charge more than the user's digits represent. A
+ * 0-decimal currency (JPY, KRW) keeps no fractional part and no decimal point.
+ */
+export function clampCurrencyDecimalInput(value: string, currency: string): string {
+  const maxDecimals = currencyMinorExponent(currency);
+  const dot = value.indexOf('.');
+  if (dot === -1) return value;
+  if (maxDecimals === 0) return value.slice(0, dot);
+  if (value.length - dot - 1 <= maxDecimals) return value;
+  return value.slice(0, dot + 1 + maxDecimals);
+}
+
+/**
  * Format a minor-unit amount for display. Uses the CURRENCIES meta symbol
  * and locale when the currency is one of the nine supported codes; falls
  * back to "123.45 CODE" for anything the registry does not know.

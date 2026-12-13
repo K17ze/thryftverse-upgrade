@@ -44,6 +44,7 @@ import {
   getCurrencyBalances,
   getFxQuote,
   majorToMinorUnits,
+  clampCurrencyDecimalInput,
   type FxQuotePayload,
   type WalletCurrencyPocket } from '../services/fxApi';
 import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
@@ -655,7 +656,12 @@ export default function WalletExchangeScreen() {
                   value={amount}
                   onChangeText={(value) => {
                     haptic.selection();
-                    setAmount(sanitizeDecimalInput(value));
+                    // Clamp to the source currency's decimal places as the digits
+                    // arrive, so an over-precise amount ("10.505" for a 2-dp
+                    // currency) can never reach the quote and be silently
+                    // mis-converted — the typed digits and the charged amount must
+                    // always agree.
+                    setAmount(clampCurrencyDecimalInput(sanitizeDecimalInput(value), sourceCurrency));
                   }}
                   onFocus={() => haptic.light()}
                   keyboardType="decimal-pad"
