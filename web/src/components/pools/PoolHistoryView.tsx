@@ -119,7 +119,9 @@ export function PoolHistoryView() {
     const assetById = new Map((assetsQ.data ?? []).map((a) => [a.id, a]));
     const out: FeedRow[] = [];
     for (const s of syndicatesQ.data ?? []) {
-      if (!user || !s.members.some((m) => m.userId === user.id)) continue;
+      // History lists the pools the viewer is in — a withheld roster means
+      // the wire says they are not one, so the pool is honestly skipped.
+      if (!user || !(s.members?.some((m) => m.userId === user.id))) continue;
       for (const e of s.executions) {
         out.push({ execution: e, syndicate: s, asset: assetById.get(s.assetId) });
       }

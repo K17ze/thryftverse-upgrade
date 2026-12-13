@@ -25,9 +25,11 @@ export const POOL_ROW_GRID =
   'lg:grid-cols-[minmax(0,1.5fr)_9rem_minmax(0,11rem)_6rem_1.5rem]';
 
 /** Overlapping member faces — organizer first, then join order; the rest
- * fold into a quiet +N. Faces only, no chrome circles. */
-function MemberAvatarStack({ members }: { members: SyndicateMember[] }) {
-  if (members.length === 0) return null;
+ * fold into a quiet +N. Faces only, no chrome circles. A withheld roster
+ * (public projection) renders nothing — faces are per-member data the
+ * aggregate cannot stand in for. */
+function MemberAvatarStack({ members }: { members: SyndicateMember[] | undefined }) {
+  if (!members || members.length === 0) return null;
   const faces = [...members]
     .sort((a, b) => (a.role === 'organizer' ? 0 : 1) - (b.role === 'organizer' ? 0 : 1))
     .slice(0, MAX_FACES);
@@ -98,7 +100,7 @@ export function PoolRow({
             <div className="mt-1.5 flex items-center gap-2.5 lg:hidden">
               <MemberAvatarStack members={syndicate.members} />
               <p className="min-w-0 truncate text-meta text-text-muted tnum">
-                {gbp(pooledGbp(syndicate))} of {gbp(target)} · {syndicate.members.length}/
+                {gbp(pooledGbp(syndicate))} of {gbp(target)} · {syndicate.memberCount}/
                 {syndicate.memberCap} members
                 {member ? ` · Your share ${sharePct!.toFixed(1)}%` : ''}
               </p>
@@ -110,7 +112,7 @@ export function PoolRow({
         <div className="hidden items-center gap-2.5 lg:flex">
           <MemberAvatarStack members={syndicate.members} />
           <span className="text-meta text-text-muted tnum">
-            {syndicate.members.length}/{syndicate.memberCap}
+            {syndicate.memberCount}/{syndicate.memberCap}
           </span>
         </div>
 

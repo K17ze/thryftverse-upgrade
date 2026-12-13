@@ -155,6 +155,13 @@ export interface CoOwnSyndicateReadContract {
   termsNote?: string | null;
   status: CoOwnSyndicateStatusContract;
   members?: CoOwnSyndicateMemberContract[];
+  /** Public-projection aggregates. The privacy projection withholds `members`
+   *  entirely on public reads; pool-level facts live here so discovery surfaces
+   *  render honest counts without a roster. Members and the organizer still
+   *  receive the full roster; these keys are absent only on pre-aggregate
+   *  backends, which clients backfill from real member rows — never fabricated. */
+  memberCount?: number;
+  totalContributionsGbp?: number;
   executions?: CoOwnSyndicateExecutionContract[];
   createdAt: string;
   /** C1 lifecycle deadlines (ISO-8601). `fundingDeadline` is stamped at

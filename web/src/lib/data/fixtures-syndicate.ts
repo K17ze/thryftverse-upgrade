@@ -51,7 +51,11 @@ function contribution(
   };
 }
 
-export const SYNDICATES: Syndicate[] = [
+// Fixture pools carry the full projection (roster + aggregates). The
+// aggregates are derived from the roster rows here — the same derivation
+// the backend serializer applies — so the fixture never drifts from the
+// wire shape (memberCount = members.length, pooled = sum of commitments).
+const POOL_FIXTURES: Array<Omit<Syndicate, 'memberCount' | 'totalContributionsGbp'>> = [
   // ── Open, viewer is a member ───────────────────────────────────────
   // £4,350 pooled of £5,700 (40 units × £142.50) — four members in, room
   // for four more and £1,350 left to fund.
@@ -217,6 +221,18 @@ export const SYNDICATES: Syndicate[] = [
     createdAt: '2026-08-28T10:40:00Z',
   },
 ];
+
+function withPoolAggregates(pool: Omit<Syndicate, 'memberCount' | 'totalContributionsGbp'>): Syndicate {
+  const members = pool.members ?? [];
+  return {
+    ...pool,
+    memberCount: members.length,
+    totalContributionsGbp:
+      Math.round(members.reduce((sum, m) => sum + m.contributionGbp, 0) * 100) / 100,
+  };
+}
+
+export const SYNDICATES: Syndicate[] = POOL_FIXTURES.map(withPoolAggregates);
 
 export function syndicateById(id: string): Syndicate | undefined {
   return SYNDICATES.find((s) => s.id === id);

@@ -47,7 +47,13 @@ import type {
 
 type SyndicateMemberApi = CoOwnSyndicateMemberContract;
 type SyndicateExecutionApi = CoOwnSyndicateExecutionContract;
-type SyndicateApi = CoOwnSyndicateReadContract;
+/** The wire projection carries pool-level aggregates alongside the shared
+ *  read contract — the runtime parser passes them through unvalidated, so
+ *  they're declared here as the boundary's own knowledge of the shape. */
+type SyndicateApi = CoOwnSyndicateReadContract & {
+  memberCount?: number;
+  totalContributionsGbp?: number;
+};
 
 // ── Boundary mapping — parse once here, never in components ───────────
 
@@ -76,7 +82,12 @@ function mapExecution(row: SyndicateExecutionApi): SyndicateExecution {
   };
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 function mapSyndicate(row: SyndicateApi): Syndicate {
+  // undefined roster = withheld by the members privacy projection — kept
+  // undefined, never defaulted to [] (which would claim an empty pool).
+  const members = row.members ? row.members.map(mapMember) : undefined;
   return {
     id: row.id,
     name: row.name,
@@ -89,14 +100,64 @@ function mapSyndicate(row: SyndicateApi): Syndicate {
     maxContributionGbp: row.maxContributionGbp,
     termsNote: row.termsNote ?? null,
     status: row.status,
-    members: (row.members ?? []).map(mapMember),
+    members,
     executions: (row.executions ?? []).map(mapExecution),
     createdAt: String(row.createdAt),
+    // Pool aggregates — the serializer emits them for every viewer. The
+    // member-row fallbacks cover pre-aggregate backends, where members[]
+    // was always full and carries the same truth (memberCount IS
+    // members.length; pooled IS their sum). Never fabricates a figure.
+    memberCount: Number.isFinite(row.memberCount)
+      ? (row.memberCount as number)
+      : (members ? members.length : 0),
+    totalContributionsGbp: Number.isFinite(row.totalContributionsGbp)
+      ? (row.totalContributionsGbp as number)
+      : (members ? round2(members.reduce((sum, m) => sum + m.contributionGbp, 0)) : 0),
     fundingDeadline: row.fundingDeadline ?? null,
     fundedAt: row.fundedAt ?? null,
     executionDeadline: row.executionDeadline ?? null,
     fundedPriceGbp: row.fundedPriceGbp ?? null,
   };
+}
+
+// ── Members privacy projection (backend/api/src/routes/coOwnSyndicates.ts) ──
+// Public reads omit members[] for viewers who are neither organizer nor
+// member and emit pool-level aggregates instead. The contract parser
+// defaults an omitted roster to [] — which would claim the pool has no
+// members — so capture the withholding from the raw payload before the
+// parser runs (it mutates items in place), then restore the omission on
+// the parsed payload so mapSyndicate sees `members === undefined` exactly
+// when the wire withheld it.
+
+interface SyndicatePayloadShape {
+  items?: SyndicateApi[];
+  syndicate?: SyndicateApi;
+}
+
+function collectRawSyndicateRows(payload: unknown): Record<string, unknown>[] {
+  const rows: Record<string, unknown>[] = [];
+  if (typeof payload !== 'object' || payload === null) return rows;
+  const record = payload as Record<string, unknown>;
+  if (Array.isArray(record.items)) {
+    rows.push(...record.items.filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null));
+  }
+  if (typeof record.syndicate === 'object' && record.syndicate !== null) rows.push(record.syndicate as Record<string, unknown>);
+  return rows;
+}
+
+function idsWithholdingMemberRoster(payload: unknown): Set<string> {
+  const ids = new Set<string>();
+  for (const row of collectRawSyndicateRows(payload)) {
+    if (typeof row.id === 'string' && row.members === undefined) ids.add(row.id);
+  }
+  return ids;
+}
+
+function restoreWithheldMemberRosters(parsed: SyndicatePayloadShape, withheld: Set<string>): void {
+  const rows = [...(parsed.items ?? []), ...(parsed.syndicate ? [parsed.syndicate] : [])];
+  for (const row of rows) {
+    if (withheld.has(row.id)) delete (row as { members?: SyndicateMemberApi[] }).members;
+  }
 }
 
 function toQuery(params: Record<string, string | number | undefined | null>) {
@@ -127,7 +188,10 @@ export async function fetchSyndicates(
   } = {},
   signal?: AbortSignal,
 ): Promise<SyndicatesPage> {
-  const payload = parseCoOwnSyndicatePageResponse<SyndicateApi>(await fetchJson<unknown>(`/co-own/syndicates${toQuery(params)}`, undefined, { signal }));
+  const raw = await fetchJson<unknown>(`/co-own/syndicates${toQuery(params)}`, undefined, { signal });
+  const withheld = idsWithholdingMemberRoster(raw);
+  const payload = parseCoOwnSyndicatePageResponse<SyndicateApi>(raw);
+  restoreWithheldMemberRosters(payload, withheld);
   return {
     items: (payload.items ?? []).map(mapSyndicate),
     nextCursor: payload.nextCursor,
@@ -142,11 +206,14 @@ export async function fetchSyndicate(
   signal?: AbortSignal,
 ): Promise<Syndicate | null> {
   try {
-    const payload = parseCoOwnSyndicateResponse<SyndicateApi>(await fetchJson<unknown>(
+    const raw = await fetchJson<unknown>(
       `/co-own/syndicates/${encodeURIComponent(syndicateId)}`,
       undefined,
       { signal },
-    ));
+    );
+    const withheld = idsWithholdingMemberRoster(raw);
+    const payload = parseCoOwnSyndicateResponse<SyndicateApi>(raw);
+    restoreWithheldMemberRosters(payload, withheld);
     return payload.ok && payload.syndicate ? mapSyndicate(payload.syndicate) : null;
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 404) return null;

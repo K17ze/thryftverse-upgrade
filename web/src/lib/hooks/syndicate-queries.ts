@@ -49,7 +49,7 @@ const tick = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 function seedSyndicates(): Syndicate[] {
   return SYNDICATES.map((s) => ({
     ...s,
-    members: s.members.map((m) => ({ ...m })),
+    members: s.members?.map((m) => ({ ...m })),
     executions: s.executions.map((e) => ({ ...e })),
   }));
 }
@@ -251,6 +251,8 @@ export function useSyndicateActions() {
         termsNote: input.termsNote?.trim() ? input.termsNote.trim() : null,
         status: 'open',
         members: [],
+        memberCount: 0,
+        totalContributionsGbp: 0,
         executions: [
           {
             id: `${id}-e0`,
@@ -332,20 +334,21 @@ export function useSyndicateActions() {
       }
 
       const now = new Date().toISOString();
-      const wasMember = target.members.some((m) => m.userId === actor.id);
+      const wasMember = target.members?.some((m) => m.userId === actor.id) ?? false;
       const closesPool = amountGbp >= remainingGbp(target, asset) - 0.005;
 
       update((current) =>
         current.map((s) => {
           if (s.id !== syndicateId) return s;
+          const roster = s.members ?? [];
           const members: SyndicateMember[] = wasMember
-            ? s.members.map((m) =>
+            ? roster.map((m) =>
                 m.userId === actor.id
                   ? { ...m, contributionGbp: Math.round((m.contributionGbp + amountGbp) * 100) / 100 }
                   : m,
               )
             : [
-                ...s.members,
+                ...roster,
                 {
                   id: `${s.id}-m${Date.now().toString(36)}`,
                   userId: actor.id,
@@ -382,7 +385,15 @@ export function useSyndicateActions() {
                 ]
               : []),
           ];
-          return { ...s, members, executions };
+          // The aggregates track the roster in the session store — the
+          // same derivation the backend serializer applies.
+          return {
+            ...s,
+            members,
+            executions,
+            memberCount: members.length,
+            totalContributionsGbp: round2(members.reduce((sum, m) => sum + m.contributionGbp, 0)),
+          };
         }),
       );
 

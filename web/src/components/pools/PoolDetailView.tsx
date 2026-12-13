@@ -144,7 +144,7 @@ export function PoolDetailView({ id }: { id: string }) {
             </span>
             <span aria-hidden="true" className="text-text-muted">·</span>
             <span className="tnum">
-              {syndicate.members.length}/{syndicate.memberCap} members
+              {syndicate.memberCount}/{syndicate.memberCap} members
             </span>
             <span aria-hidden="true" className="text-text-muted">·</span>
             <span>Opened {formatDate(syndicate.createdAt)}</span>
@@ -232,7 +232,7 @@ export function PoolDetailView({ id }: { id: string }) {
             >
               Members
               <span className="tnum normal-case tracking-normal">
-                {syndicate.members.length} of {syndicate.memberCap}
+                {syndicate.memberCount} of {syndicate.memberCap}
               </span>
             </h2>
             <MemberList syndicate={syndicate} asset={asset} viewerId={user?.id ?? null} />

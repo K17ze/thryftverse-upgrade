@@ -102,6 +102,33 @@ test('the page parser preserves lifecycle fields on every item, not just the fir
   assert.equal(page.nextCursor, 'cursor_2');
 });
 
+test('the members privacy projection survives the parse — aggregates pass through, a withheld roster stays detectable', () => {
+  // The public projection (backend/api/src/routes/coOwnSyndicates.ts) omits
+  // members[] for non-member viewers and emits pool-level aggregates for
+  // everyone. The parser defaults the omission to [] (older consumers read
+  // .length) but must NOT drop the aggregate keys — the client boundaries
+  // capture the withholding from the raw payload before parsing and rely on
+  // memberCount/totalContributionsGbp surviving verbatim.
+  const withheld = syndicateFixture({ memberCount: 7, totalContributionsGbp: 4350 });
+  const parsedWithheld = parseCoOwnSyndicateResponse({ ok: true, syndicate: withheld });
+  assert.equal(parsedWithheld.syndicate.memberCount, 7);
+  assert.equal(parsedWithheld.syndicate.totalContributionsGbp, 4350);
+  assert.deepEqual(parsedWithheld.syndicate.members, []);
+
+  const full = syndicateFixture({
+    memberCount: 1,
+    totalContributionsGbp: 10.25,
+    members: [{
+      id: 'm_1', userId: 'user_1', username: 'organizer', role: 'organizer',
+      contributionGbp: 10.25, joinedAt: '2026-10-30T00:00:00.000Z',
+    }],
+  });
+  const parsedFull = parseCoOwnSyndicateResponse({ ok: true, syndicate: full });
+  assert.equal(parsedFull.syndicate.memberCount, 1);
+  assert.equal(parsedFull.syndicate.totalContributionsGbp, 10.25);
+  assert.equal(parsedFull.syndicate.members.length, 1);
+});
+
 test('pre-migration payloads without the lifecycle keys still parse — optionality is wire reality', () => {
   const parsed = parseCoOwnSyndicateResponse({ ok: true, syndicate: syndicateFixture() });
   assert.equal(parsed.syndicate.fundingDeadline, undefined);

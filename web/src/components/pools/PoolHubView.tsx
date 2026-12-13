@@ -101,7 +101,9 @@ export function PoolHubView() {
     const yours: Syndicate[] = [];
     const discover: Syndicate[] = [];
     for (const s of syndicatesQ.data ?? []) {
-      const isMember = user ? s.members.some((m) => m.userId === user.id) : false;
+      // A withheld roster means the wire says this viewer is not a member
+      // of the pool — the aggregate carries no membership to detect.
+      const isMember = user ? (s.members?.some((m) => m.userId === user.id) ?? false) : false;
       (isMember ? yours : discover).push(s);
     }
     discover.sort((a, b) => {

@@ -21,6 +21,17 @@ export function MemberList({
   viewerId: string | null;
 }) {
   const executed = syndicate.status === 'executed';
+  // The roster is withheld on public projections (the backend's members
+  // privacy projection). The section header already carries the truthful
+  // memberCount; say so plainly rather than claim an empty roster or
+  // fabricate members from the aggregate.
+  if (!syndicate.members) {
+    return (
+      <p className="py-6 text-body text-text-secondary">
+        The member roster is only visible to the pool&rsquo;s members — the count above is the pool total.
+      </p>
+    );
+  }
   const sorted = [...syndicate.members].sort(
     (a, b) =>
       (a.role === 'organizer' ? 0 : 1) - (b.role === 'organizer' ? 0 : 1) ||

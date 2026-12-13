@@ -98,6 +98,7 @@ the `.d.ts`, implemented in the `.js`, exercised by `*.test.ts` against
 | File | Surface | Serializer source |
 | --- | --- | --- |
 | `chat.d.ts` | conversations, messages, read state | chat routes |
+| `checkoutReview.d.ts` | checkout review-section server-driven component tree (D2 v1, flag-gated additive field on POST /shipping/quote) | `lib/checkoutReviewTree.ts` + `index.ts` shipping/quote route |
 | `coown.d.ts` / `coownWindow.d.ts` | co-own assets, orders, syndicates, windows | `routes/coOwn*.ts` |
 | `listingTemplates.d.ts` | listing template CRUD + schema | listing-template routes |
 | `notifications.d.ts` | notification events, preferences | notification routes |

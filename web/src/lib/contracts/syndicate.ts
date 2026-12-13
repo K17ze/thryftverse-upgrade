@@ -44,16 +44,24 @@ export type SyndicateMember = CoOwnSyndicateMemberContract;
  * refunds and milestones, recorded chronologically on the wire. */
 export type SyndicateExecution = CoOwnSyndicateExecutionContract;
 
-/** The pool as the web surfaces hold it — the canonical wire projection
- *  with members/executions/termsNote narrowed from optional to required:
- *  the serializer always emits them and the service boundary
- *  (api/services/syndicates.ts mapSyndicate) always materializes them.
- *  The C1/C4 lifecycle fields stay optional — absent on payloads written
- *  before migration 396 shipped the columns. */
+/** The pool as the web surfaces hold it — executions/termsNote narrowed
+ *  from optional to required (the serializer always emits them and the
+ *  service boundary api/services/syndicates.ts mapSyndicate materializes
+ *  them). members is NOT narrowed: the backend's members privacy
+ *  projection omits the roster for viewers who are neither the organizer
+ *  nor a member, and emits pool-level aggregates instead. `undefined`
+ *  means "withheld by the wire" — never an empty pool. The C1/C4
+ *  lifecycle fields stay optional — absent on payloads written before
+ *  migration 396 shipped the columns. */
 export interface Syndicate extends CoOwnSyndicateReadContract {
   termsNote: string | null;
-  members: SyndicateMember[];
+  /** Per-member roster — organizer and members only. */
+  members?: SyndicateMember[];
   executions: SyndicateExecution[];
+  /** Pool-level aggregates — emitted for every viewer. The honest source
+   *  for "N members" and "£X pooled" on public surfaces. */
+  memberCount: number;
+  totalContributionsGbp: number;
 }
 
 /** Creation bounds — kept narrow so pools stay group buys, not solo
@@ -76,9 +84,13 @@ export function targetTotalGbp(s: Syndicate, asset: CoOwnAsset): number {
   return round2(s.unitsTarget * asset.unitPriceGbp);
 }
 
-/** Sum of member commitments. */
+/** Sum of member commitments. The pool aggregate the wire emits for every
+ *  viewer is the truth — it survives even when the member roster is
+ *  withheld from a public projection. The member-row sum is a fallback for
+ *  pre-aggregate payloads only; it never stands in for a withheld roster. */
 export function pooledGbp(s: Syndicate): number {
-  return round2(s.members.reduce((sum, m) => sum + m.contributionGbp, 0));
+  if (Number.isFinite(s.totalContributionsGbp)) return round2(s.totalContributionsGbp);
+  return round2((s.members ?? []).reduce((sum, m) => sum + m.contributionGbp, 0));
 }
 
 /** Funding gap before the buy can execute. */
@@ -119,13 +131,18 @@ export function isDeadlinePassed(s: Syndicate, asset: CoOwnAsset, now: number = 
   return Number.isFinite(t) && t <= now;
 }
 
-/** The cap gates joining — existing members can still top up. */
+/** The cap gates joining — existing members can still top up. Counts from
+ *  the pool aggregate (present for every viewer); the roster length is a
+ *  pre-aggregate fallback only. */
 export function isMemberCapReached(s: Syndicate): boolean {
-  return s.members.length >= s.memberCap;
+  const count = Number.isFinite(s.memberCount) ? s.memberCount : (s.members?.length ?? 0);
+  return count >= s.memberCap;
 }
 
 export function memberByUserId(s: Syndicate, userId: string): SyndicateMember | undefined {
-  return s.members.find((m) => m.userId === userId);
+  // Undefined when the roster is withheld — the aggregate carries no
+  // per-member data, and one is never synthesized.
+  return s.members?.find((m) => m.userId === userId);
 }
 
 /** A member's share of the pooled buy — contribution over the pool

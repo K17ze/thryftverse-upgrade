@@ -60,7 +60,7 @@ function entry(partial: Omit<SyndicateExecution, 'id' | 'at'>): SyndicateExecuti
 function seedSyndicates(): Syndicate[] {
   return SYNDICATES.map((s) => ({
     ...s,
-    members: s.members.map((m) => ({ ...m })),
+    members: s.members?.map((m) => ({ ...m })),
     executions: s.executions.map((e) => ({ ...e })),
   }));
 }
@@ -129,24 +129,30 @@ export function usePoolLifecycle() {
       );
 
       queryClient.setQueryData<Syndicate[]>([...SYNDICATES_KEY], (old) =>
-        (old ?? seedSyndicates()).map((s) =>
-          s.id === pool.id
-            ? {
-                ...s,
-                members: s.members.filter((m) => m.userId !== userId),
-                executions: [
-                  ...s.executions,
-                  entry({
-                    kind: 'refund',
-                    actorUsername: member.username,
-                    amountGbp: member.contributionGbp,
-                    units: null,
-                    note: `@${member.username} withdrew their commitment.`,
-                  }),
-                ],
-              }
-            : s,
-        ),
+        (old ?? seedSyndicates()).map((s) => {
+          if (s.id !== pool.id) return s;
+          // The withdrawn row leaves the roster — the aggregates track it,
+          // the same derivation the backend serializer applies.
+          const members = s.members?.filter((m) => m.userId !== userId);
+          return {
+            ...s,
+            members,
+            memberCount: members ? members.length : s.memberCount,
+            totalContributionsGbp: members
+              ? Math.round(members.reduce((sum, m) => sum + m.contributionGbp, 0) * 100) / 100
+              : s.totalContributionsGbp,
+            executions: [
+              ...s.executions,
+              entry({
+                kind: 'refund',
+                actorUsername: member.username,
+                amountGbp: member.contributionGbp,
+                units: null,
+                note: `@${member.username} withdrew their commitment.`,
+              }),
+            ],
+          };
+        }),
       );
       creditSyndicateRefund(queryClient, userId, pool, refundGbp);
       return { ok: true };
