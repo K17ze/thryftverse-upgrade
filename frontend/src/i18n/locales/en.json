@@ -79,6 +79,11 @@
     "searchPlaceholder": "Search...",
     "noResults": "No results found",
     "mediaUpload": {
+      "openDraft": "Open draft",
+      "audio": "audio",
+      "failed": "Upload failed",
+      "paused": "Paused",
+      "cancelling": "Cancelling…",
       "preparing": "Preparing file",
       "processing": "Processing",
       "queued": "Queued for upload",
@@ -201,7 +206,12 @@
       "forYouErrorTitle": "Couldn't load your feed",
       "forYouEmptyTitle": "Nothing picked for you yet",
       "forYouEmptySubtitle": "Your feed builds as you browse and save.",
-      "filteredTitle": "No matches for “{{label}}”"
+      "filteredTitle": "No matches for “{{label}}”",
+      "filterA11y": "Filter feed",
+      "filterHint": "Opens interest filters",
+      "filterActiveA11y": "Filter feed, current filter: {{label}}",
+      "signalActive": "Filtered by {{label}}",
+      "signalClear": "Clear"
     },
     "poster": {
       "fallback": "Poster"
@@ -1700,6 +1710,7 @@
       "emptySoldTitle": "{{username}} hasn't sold anything… yet",
       "emptySoldBody": "Check back later.",
       "emptyLooksTitle": "{{username}} hasn't published any Looks… yet",
+      "gatedLooksTitle": "{{username}}'s Looks are only visible to approved followers",
       "emptyBoardsTitle": "{{username}} hasn't created any Boards… yet",
       "emptyBoardsBody": "",
       "emptyLooksBody": "",
@@ -4721,7 +4732,11 @@
           "posted": "Posted",
           "reserved": "Reserved",
           "settled": "Settled",
-          "reversed": "Reversed"
+          "reversed": "Reversed",
+          "pending": "Pending",
+          "complete": "Complete",
+          "failed": "Failed",
+          "canceled": "Canceled"
         },
         "date": "Date",
         "type": "Type",
@@ -9819,7 +9834,8 @@
       "error": "Couldn't load your dashboard. Check your connection and try again.",
       "errorRecovery": "Check your connection and try again.",
       "offline": "You're offline. Your dashboard will sync when you reconnect.",
-      "stale": "Your dashboard may be outdated. Refresh to see the latest."
+      "stale": "Your dashboard may be outdated. Refresh to see the latest.",
+      "caseGone": "This return is no longer open. It may have been settled, withdrawn or escalated."
     },
     "profile": {
       "loading": "Loading profile",
@@ -10430,6 +10446,12 @@
       "autoLabel": "Auto color correction",
       "autoRemoveHint": "Remove auto color correction",
       "autoApplyHint": "Apply one-tap color correction",
+      "analyzing": "Analyzing…",
+      "analyzingHint": "Analyzing photo…",
+      "enhance": "Enhance",
+      "enhanceLabel": "Enhance with a curated preset",
+      "enhanceRemoveHint": "Remove the enhance preset",
+      "enhanceApplyHint": "Apply a curated enhance preset",
       "empty": "Select a photo",
       "item": {
         "autoEnhance": {

@@ -65,6 +65,11 @@
     "off": "Aus",
     "none": "Keine",
     "mediaUpload": {
+      "openDraft": "Entwurf öffnen",
+      "audio": "Audio",
+      "failed": "Upload fehlgeschlagen",
+      "paused": "Pausiert",
+      "cancelling": "Wird abgebrochen…",
       "processing": "Verarbeitung",
       "uploadComplete": "Upload abgeschlossen",
       "photo": "Foto",
@@ -4078,6 +4083,12 @@
       "autoLabel": "Automatische Farbkorrektur",
       "autoRemoveHint": "Automatische Farbkorrektur entfernen",
       "autoApplyHint": "Farbkorrektur mit einem Tipp anwenden",
+      "analyzing": "Wird analysiert…",
+      "analyzingHint": "Foto wird analysiert…",
+      "enhance": "Optimieren",
+      "enhanceLabel": "Mit einer kuratierten Voreinstellung optimieren",
+      "enhanceRemoveHint": "Optimierungs-Voreinstellung entfernen",
+      "enhanceApplyHint": "Wendet eine kuratierte Optimierungs-Voreinstellung an",
       "empty": "Foto auswählen",
       "item": {
         "autoEnhance": {

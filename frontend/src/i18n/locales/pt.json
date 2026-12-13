@@ -65,6 +65,11 @@
     "off": "Desativado",
     "none": "Nenhum",
     "mediaUpload": {
+      "openDraft": "Abrir rascunho",
+      "audio": "áudio",
+      "failed": "Falha no envio",
+      "paused": "Em pausa",
+      "cancelling": "A cancelar…",
       "processing": "Processando",
       "uploadComplete": "Envio concluído",
       "photo": "foto",
@@ -4193,6 +4198,12 @@
       "autoLabel": "Correção automática de cor",
       "autoRemoveHint": "Remove a correção automática de cor",
       "autoApplyHint": "Aplica uma correção de cor com um toque",
+      "analyzing": "Analisando…",
+      "analyzingHint": "Analisando a foto…",
+      "enhance": "Melhorar",
+      "enhanceLabel": "Melhorar com uma predefinição",
+      "enhanceRemoveHint": "Remove a predefinição de melhoria",
+      "enhanceApplyHint": "Aplica uma predefinição de melhoria",
       "empty": "Selecione uma foto",
       "item": {
         "autoEnhance": {

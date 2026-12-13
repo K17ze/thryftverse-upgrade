@@ -66,6 +66,11 @@
     "off": "关",
     "none": "无",
     "mediaUpload": {
+      "openDraft": "打开草稿",
+      "audio": "音频",
+      "failed": "上传失败",
+      "paused": "已暂停",
+      "cancelling": "正在取消…",
       "processing": "处理中",
       "uploadComplete": "上传完成",
       "photo": "照片",
@@ -3980,6 +3985,12 @@
       "autoLabel": "自动色彩校正",
       "autoRemoveHint": "移除自动色彩校正",
       "autoApplyHint": "一键应用色彩校正",
+      "analyzing": "分析中…",
+      "analyzingHint": "正在分析照片…",
+      "enhance": "优化",
+      "enhanceLabel": "使用精选预设优化",
+      "enhanceRemoveHint": "移除优化预设",
+      "enhanceApplyHint": "应用精选优化预设",
       "empty": "选择一张照片",
       "item": {
         "autoEnhance": {

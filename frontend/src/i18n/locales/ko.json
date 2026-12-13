@@ -66,6 +66,11 @@
     "off": "꺼짐",
     "none": "없음",
     "mediaUpload": {
+      "openDraft": "초안 열기",
+      "audio": "오디오",
+      "failed": "업로드 실패",
+      "paused": "일시 중지됨",
+      "cancelling": "취소 중…",
       "processing": "처리 중",
       "uploadComplete": "업로드 완료",
       "photo": "사진",
@@ -3980,6 +3985,12 @@
       "autoLabel": "자동 색 보정",
       "autoRemoveHint": "자동 색 보정을 제거합니다",
       "autoApplyHint": "한 번의 탭으로 색 보정을 적용합니다",
+      "analyzing": "분석 중…",
+      "analyzingHint": "사진을 분석 중…",
+      "enhance": "보정",
+      "enhanceLabel": "추천 프리셋으로 보정",
+      "enhanceRemoveHint": "보정 프리셋 제거",
+      "enhanceApplyHint": "추천 보정 프리셋을 적용합니다",
       "empty": "사진을 선택하세요",
       "item": {
         "autoEnhance": {

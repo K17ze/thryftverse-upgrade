@@ -64,6 +64,11 @@
     "off": "Nonaktif",
     "none": "Tidak ada",
     "mediaUpload": {
+      "openDraft": "Buka draf",
+      "audio": "audio",
+      "failed": "Unggahan gagal",
+      "paused": "Dijeda",
+      "cancelling": "Membatalkan…",
       "processing": "Memproses",
       "uploadComplete": "Unggahan selesai",
       "photo": "foto"
@@ -3932,6 +3937,12 @@
       "autoLabel": "Koreksi warna otomatis",
       "autoRemoveHint": "Menghapus koreksi warna otomatis",
       "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
+      "analyzing": "Menganalisis…",
+      "analyzingHint": "Menganalisis foto…",
+      "enhance": "Tingkatkan",
+      "enhanceLabel": "Tingkatkan dengan preset pilihan",
+      "enhanceRemoveHint": "Hapus preset peningkatan",
+      "enhanceApplyHint": "Menerapkan preset peningkatan pilihan",
       "empty": "Pilih foto",
       "item": {
         "autoEnhance": {

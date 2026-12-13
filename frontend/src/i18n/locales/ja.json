@@ -65,6 +65,11 @@
     "off": "オフ",
     "none": "なし",
     "mediaUpload": {
+      "openDraft": "下書きを開く",
+      "audio": "音声",
+      "failed": "アップロード失敗",
+      "paused": "一時停止中",
+      "cancelling": "キャンセル中…",
       "processing": "処理中",
       "uploadComplete": "アップロード完了",
       "photo": "写真",
@@ -3978,6 +3983,12 @@
       "autoLabel": "自動色補正",
       "autoRemoveHint": "自動色補正を取り除きます",
       "autoApplyHint": "ワンタップで色を自動補正します",
+      "analyzing": "分析中…",
+      "analyzingHint": "写真を分析中…",
+      "enhance": "補正",
+      "enhanceLabel": "精选プリセットで補正",
+      "enhanceRemoveHint": "補正プリセットを削除",
+      "enhanceApplyHint": "精选補正プリセットを適用します",
       "empty": "写真を選択してください",
       "item": {
         "autoEnhance": {

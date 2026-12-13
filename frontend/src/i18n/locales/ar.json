@@ -66,6 +66,11 @@
     "off": "معطّل",
     "none": "لا شيء",
     "mediaUpload": {
+      "openDraft": "فتح المسودة",
+      "audio": "صوت",
+      "failed": "تعذّر الرفع",
+      "paused": "متوقف مؤقتًا",
+      "cancelling": "جارٍ الإلغاء…",
       "processing": "قيد المعالجة",
       "uploadComplete": "اكتمل الرفع",
       "photo": "صورة",
@@ -4180,6 +4185,12 @@
       "autoLabel": "تصحيح الألوان التلقائي",
       "autoRemoveHint": "يزيل تصحيح الألوان التلقائي",
       "autoApplyHint": "يطبِّق تصحيح الألوان بلمسة واحدة",
+      "analyzing": "جارٍ التحليل…",
+      "analyzingHint": "جارٍ تحليل الصورة…",
+      "enhance": "تحسين",
+      "enhanceLabel": "تحسين باستخدام إعداد جاهز",
+      "enhanceRemoveHint": "إزالة إعداد التحسين",
+      "enhanceApplyHint": "تطبيق إعداد تحسين جاهز",
       "empty": "اختر صورة",
       "item": {
         "autoEnhance": {

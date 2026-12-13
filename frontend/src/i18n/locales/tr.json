@@ -66,6 +66,11 @@
     "off": "Kapalı",
     "none": "Yok",
     "mediaUpload": {
+      "openDraft": "Taslağı aç",
+      "audio": "ses",
+      "failed": "Yükleme başarısız",
+      "paused": "Duraklatıldı",
+      "cancelling": "İptal ediliyor…",
       "processing": "İşleniyor",
       "uploadComplete": "Yükleme tamamlandı",
       "photo": "fotoğraf"
@@ -4013,6 +4018,12 @@
       "autoLabel": "Otomatik renk düzeltme",
       "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
       "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
+      "analyzing": "Analiz ediliyor…",
+      "analyzingHint": "Fotoğraf analiz ediliyor…",
+      "enhance": "İyileştir",
+      "enhanceLabel": "Seçilmiş hazır ayarla iyileştir",
+      "enhanceRemoveHint": "İyileştirme hazır ayarını kaldır",
+      "enhanceApplyHint": "Seçilmiş iyileştirme hazır ayarını uygular",
       "empty": "Bir fotoğraf seçin",
       "item": {
         "autoEnhance": {

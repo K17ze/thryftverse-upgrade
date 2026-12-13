@@ -66,6 +66,11 @@
     "off": "Выкл",
     "none": "Нет",
     "mediaUpload": {
+      "openDraft": "Открыть черновик",
+      "audio": "аудио",
+      "failed": "Не удалось загрузить",
+      "paused": "Приостановлено",
+      "cancelling": "Отмена…",
       "processing": "Обработка",
       "uploadComplete": "Загрузка завершена",
       "photo": "фото",
@@ -4130,6 +4135,12 @@
       "autoLabel": "Автоматическая цветокоррекция",
       "autoRemoveHint": "Убирает автоматическую цветокоррекцию",
       "autoApplyHint": "Применяет цветокоррекцию в одно касание",
+      "analyzing": "Анализ…",
+      "analyzingHint": "Анализируем фото…",
+      "enhance": "Улучшить",
+      "enhanceLabel": "Улучшить готовым пресетом",
+      "enhanceRemoveHint": "Убрать пресет улучшения",
+      "enhanceApplyHint": "Применяет готовый пресет улучшения",
       "empty": "Выберите фотографию",
       "item": {
         "autoEnhance": {
