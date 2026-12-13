@@ -167,7 +167,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   scrim: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.42)',
+    // The themed modal scrim — the same ground DocumentReviewSheet,
+    // GroupMediaSourceSheet and BottomSheet state. A literal alpha here
+    // drifted from the theme and failed the no-hardcoded-color gate.
+    backgroundColor: colors.overlay,
   },
   sheet: {
     maxHeight: '72%',

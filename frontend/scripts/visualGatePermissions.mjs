@@ -76,7 +76,6 @@ export const EXEMPT_SURFACE_PATTERNS = [
   // and it is the one worth re-checking before adding anything here.
   /MediaStage/,
   /MediaRail/,
-  /MediaMosaic/,
   /MediaPreview/,
   /ListingMedia/,
   /LookMedia/,
