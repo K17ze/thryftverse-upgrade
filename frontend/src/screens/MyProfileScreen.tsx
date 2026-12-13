@@ -279,22 +279,20 @@ export default function MyProfileScreen() {
     setShowPassportModal(true);
   };
 
+  // Storefront utility entries — quiet middot text row (ProfileUtilityRail).
+  // Labels and hints come from the catalogue only; the Co-own count is the
+  // single real value here and is composed into its accessibility label.
   const utilityItems = React.useMemo(
     () => [
       {
-        icon: 'storefront-outline' as const,
         label: tt('utility.sellerHub'),
-        value: 'Commerce & Ops',
         onPress: () => { haptic.light(); navigation.navigate('SellerHub'); },
-        accessibilityLabel: tt('accessibility.sellerHub'),
-        accessibilityHint: 'Open Seller Hub for Orders, Wallet, Analytics, and Closet' },
+        accessibilityLabel: tt('accessibility.sellerHub') },
       {
-        icon: 'timer-outline' as const,
         label: tt('utility.auctions'),
         onPress: () => { haptic.light(); navigation.navigate('AuctionHome'); },
         accessibilityLabel: tt('accessibility.browseAuctions') },
       {
-        icon: 'layers-outline' as const,
         label: tt('utility.coOwn'),
         value: coOwnHoldings.length > 0 ? tt('utility.assetsCount', { count: coOwnHoldings.length }) : undefined,
         onPress: () => { haptic.light(); navigation.navigate('CoOwnHub'); },

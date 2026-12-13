@@ -1,13 +1,11 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface UtilityItem {
-  icon: string;
   label: string;
   value?: string;
   onPress: () => void;
@@ -15,96 +13,85 @@ interface UtilityItem {
   accessibilityHint?: string;
 }
 
-// Item box + snap interval share one geometry so the rail can't drift:
-// snap = item width + the gap between items.
-const ITEM_WIDTH = Space.xxl + Space.xxl + Space.xs;
-const ITEM_SNAP = ITEM_WIDTH + Space.sm;
-
+/**
+ * Storefront utility entries — one quiet middot-separated text row.
+ *
+ * The seller's commerce destinations (Seller Hub, Auctions, Co-own) live
+ * here, but they are utility chrome on a wardrobe-first surface, not
+ * merchandise. The previous tile band drew three equal-weight boxes with
+ * icons and stacked labels between the identity hero and the closet —
+ * equal-weight containers are the assembled-surface tell, and the band
+ * pushed the seller's own inventory ~60pt below the fold.
+ *
+ * The row now uses the grammar this design system already publishes for
+ * compact metadata (Design.md asset-dossier-ribbon): fragments are
+ * middot-separated text, not pills or tiles. Every destination keeps its
+ * own 44pt press target and accessible label; a real count (Co-own
+ * assets) stays as a quiet suffix and is composed into the label for
+ * screen readers. No icons, no containers, no colour coding — the row
+ * recedes in the squint test and the wardrobe owns the first viewport.
+ */
 export function ProfileUtilityRail({ items }: { items: UtilityItem[] }) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const scrollRef = React.useRef<ScrollView>(null);
 
-  React.useEffect(() => {
-    scrollRef.current?.scrollTo({ x: 0, animated: false });
-  }, [items.length]);
+  if (items.length === 0) return null;
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={styles.content}
-        decelerationRate="fast"
-        snapToInterval={ITEM_SNAP}
-        snapToAlignment="start"
-      >
-        {items.map((item) => {
-          // Items with a value (Closet: "5 items", Co-own: "3 assets") get
-          // slightly more visual weight — the value uses brandSubtle tint to
-          // signal "this tile carries data". Items without values stay neutral.
-          const hasValue = Boolean(item.value);
-          return (
+    <View style={styles.row}>
+      {items.map((item, index) => (
+        <React.Fragment key={item.label}>
+          {index > 0 ? (
+            <Text style={styles.dot} accessible={false}>·</Text>
+          ) : null}
           <AnimatedPressable
-            key={item.label}
-            style={styles.item}
+            style={styles.link}
             onPress={item.onPress}
-            activeOpacity={0.68}
-            scaleValue={0.97}
-            hapticFeedback="light"
+            activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel={item.accessibilityLabel}
+            accessibilityLabel={
+              item.value
+                ? `${item.accessibilityLabel}, ${item.value}`
+                : item.accessibilityLabel
+            }
             accessibilityHint={item.accessibilityHint}
           >
-            <AppIcon name={item.icon} size="md" color={hasValue ? 'brand' : 'textPrimary'} decorative />
-            <Text style={styles.label} numberOfLines={1}>
-              {item.label}
+            <Text style={styles.linkText} numberOfLines={1}>
+              {item.value ? `${item.label} ${item.value}` : item.label}
             </Text>
-            {item.value ? (
-              <Text style={[styles.value, hasValue && styles.valueWithData]} numberOfLines={1}>
-                {item.value}
-              </Text>
-            ) : (
-              <View style={styles.valuePlaceholder} />
-            )}
           </AnimatedPressable>
-          );
-        })}
-      </ScrollView>
+        </React.Fragment>
+      ))}
     </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  container: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border },
-  content: {
-    paddingHorizontal: Space.md,
-    gap: Space.sm },
-  item: {
-    width: ITEM_WIDTH,
-    minHeight: Space.xxl + Space.xxl - Space.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.xsSm },
-  label: {
-    color: colors.textPrimary,
-    fontFamily: Typography.family.semibold,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight },
-  value: {
-    color: colors.textMuted,
-    fontFamily: Typography.family.regular,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight },
-  valueWithData: {
-    color: colors.brand,
-    fontFamily: Typography.family.semibold },
-  valuePlaceholder: {
-    height: Space.smMd } });
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      paddingHorizontal: Space.md,
+    },
+    // Each link declares the 44pt inline-control floor as its own box —
+    // the same closure ProfileHero's seam stats use — so the quiet text
+    // never becomes a sub-target. The row itself adds no chrome.
+    link: {
+      minHeight: Control.hit,
+      justifyContent: 'center',
+    },
+    linkText: {
+      color: colors.textSecondary,
+      fontFamily: TypographyV2.meta.fontFamily,
+      fontSize: TypographyV2.meta.size,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+    },
+    dot: {
+      color: colors.textMuted,
+      fontFamily: TypographyV2.meta.fontFamily,
+      fontSize: TypographyV2.meta.size,
+      marginHorizontal: Space.sm,
+    },
+  });
 }
