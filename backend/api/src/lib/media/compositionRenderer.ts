@@ -36,8 +36,11 @@ import { fetchReceiptMediaSource } from '../receiptMediaSource.js';
 import { runFfmpeg, runFfmpegStreaming } from './ffmpeg.js';
 // Bounds and easing set for the speed curve, from the same vendored copy the
 // frontend imports (`frontend/modules/thryft-media-export/src/speedCurve.ts`).
-// The two files are byte-identical and a mirror test in the frontend suite
-// (`creator/__tests__/speedCurveMirror.test.ts`) fails if they drift.
+// The two files are byte-identical; the drift gate is the frontend suite's
+// `creator/__tests__/speedCurveContract.test.ts`, which byte-compares the
+// copies and pins the FREEZE_SPEED-below-SPEED_MIN sampling semantics.
+// (This comment once cited a `speedCurveMirror.test.ts` that never existed —
+// the contract test has always been the real gate; see that file's header.)
 import { FREEZE_SPEED, SPEED_MAX } from './speedCurve.js';
 import { StreamingMultipartUpload } from './streamingUpload.js';
 import { probeMedia } from './ffprobe.js';

@@ -202,7 +202,7 @@ async function getAccessiblePosterFrame(
 async function enrichPosterFrames(
   storyId: string,
   viewerUserId: string | null
-): Promise<Array<Record<string, unknown>>> {
+) {
   const framesResult = await db.query<{
     id: string;
     media_url: string;

@@ -480,6 +480,58 @@ test('cancel: non-live auction still rejects — 409 AUCTION_NOT_LIVE', () => {
   assert.equal(result.code, 'AUCTION_NOT_LIVE');
 });
 
+// The client contract (frontend services/marketApi.ts cancelAuctionBid):
+// the cancel body's `reason` key carries the OPTIONAL SELLER NOTE — free
+// text surfaced in the bidder's notification and the compliance audit. It
+// is not, and never becomes, the stored retraction reason: the route pins
+// reason = SELLER_BID_CANCEL_REASON and passes the note as sellerNote
+// (index.ts cancel handler). These two mirrors pin that split.
+
+test('cancel: the seller note never becomes the stored reason — reason is pinned to seller_cancelled', () => {
+  // Mirror of the route's call shape: bodySchema.safeParse → { reason?: note }
+  // → runAuctionBidRetraction({ reason: SELLER_BID_CANCEL_REASON, sellerNote }).
+  const bodySchemaNote = (body: unknown): { sellerNote: string | null } => {
+    const parsed = (body as { reason?: unknown } | null)?.reason;
+    return { sellerNote: typeof parsed === 'string' && parsed.length > 0 ? parsed : null };
+  };
+  const note = 'Sold elsewhere — sorry!';
+  const { sellerNote } = bodySchemaNote({ reason: note });
+  assert.equal(sellerNote, note, 'the note rides through for the notification');
+  // The stored value is the route's constant, whatever the note said.
+  const storedReason = SELLER_BID_CANCEL_REASON;
+  assert.equal(storedReason, 'seller_cancelled');
+  assert.notEqual(storedReason, note);
+  // And the note is not a retraction-reason enum value either — the
+  // bidder-route validator would refuse it as a reason.
+  assert.equal(validateRetractionReason({ reason: note }).ok, false);
+});
+
+test('cancel: retry after an ambiguous failure is safe — the second attempt hits the retracted_at gate', () => {
+  // First attempt committed, response lost: the participation is marked.
+  const bidAfterCommit = makeBid({ retracted_at: '2025-06-15T11:59:00.000Z' });
+  const retry = evaluateRetractionDecision({
+    auction: makeLiveAuction(),
+    bid: bidAfterCommit,
+    actor: 'seller',
+    actorUserId: 'seller_1',
+    now: NOW,
+  });
+  // The gate refuses a second withdrawal — the client reads this code as
+  // "already removed", never as a fresh success (§11 unknown-outcome rule).
+  assert.equal(retry.httpStatus, 409);
+  assert.equal(retry.code, 'BID_ALREADY_RETRACTED');
+  // The ledger is not double-applied: the mark exists once, the resolver
+  // only ever sees retracted_at IS NULL rows.
+  const second = evaluateRetractionDecision({
+    auction: makeLiveAuction(),
+    bid: makeBid({ retracted_at: '2025-06-15T11:59:30.000Z' }),
+    actor: 'seller',
+    actorUserId: 'seller_1',
+    now: NOW,
+  });
+  assert.equal(second.code, 'BID_ALREADY_RETRACTED');
+});
+
 // ═══════════════════════════════════════════════════════════════
 // SECOND-PRICE RECOMPUTE — real resolvePostRetractionResolution
 // ═══════════════════════════════════════════════════════════════

@@ -1170,12 +1170,25 @@ export const registerCreatorPublicationRoutes = ({
   });
 
   // ── C2PA content credentials (P2.14) ────────────────────────────────
+  //
+  // REA 2026-12-14 (Instagram 454.0.0.54.77, com.meta.genai.c2pa.*):
+  // Instagram's C2PA path is a native signed write — ProvenanceSigner /
+  // AndroidKeystoreProvenanceSigner feeding a JNI writer whose
+  // ProvenanceWriteStatus enum carries an explicit failure taxonomy
+  // (NO_SIGNER, SIGNING_ERROR, SOURCE_MANIFEST_INVALID, …). The client
+  // never posts an arbitrary JSON blob and has it accepted as a credential.
+  // ThryftVerse ships no signer and no verifier here, so the honest
+  // contract is: validate the manifest STRUCTURE server-side with specific
+  // 400 reasons, store it as recorded-and-unverified, and never let a
+  // response or a badge imply verification no code path performs —
+  // migration 207's verified/verified_at columns are set by nobody today.
 
   // POST /media/:assetId/content-credentials
-  // Attach C2PA 2.4 content credentials to a media asset. This is called
-  // after AI enhancement or editing to record the provenance manifest.
+  // Record a C2PA-format content credential manifest for a media asset.
+  // The manifest is stored as client-asserted, unverified data: the server
+  // checks its structure and bounds, not its signature.
   const c2paBodySchema = z.object({
-    manifest: z.record(z.unknown()),
+    manifest: z.unknown(),
     specVersion: z.string().default('2.4'),
     claimGenerator: z.string().default('Thryftverse'),
     source: z.enum(['platform', 'imported', 'third_party']).default('platform'),
@@ -1184,10 +1197,104 @@ export const registerCreatorPublicationRoutes = ({
     signatureFingerprint: z.string().optional(),
   });
 
+  const C2PA_MANIFEST_MAX_BYTES = 64 * 1024;
+  const C2PA_SPEC_VERSION_PATTERN = /^\d{1,2}\.\d{1,2}$/;
+  const C2PA_FINGERPRINT_PATTERN = /^[0-9a-fA-F][0-9a-fA-F:.-]{7,199}$/;
+
+  /** Validate the credential body's structure. Returns the first honest
+   *  reason the manifest is not storable, or null when it is. Known keys
+   *  are type- and length-checked; unknown manifest keys are tolerated
+   *  (manifest formats evolve) but the serialised size is bounded so the
+   *  table cannot be filled with junk. */
+  const validateC2paCredentialBody = (body: {
+    manifest?: unknown;
+    specVersion: string;
+    claimGenerator: string;
+    assertionTypes: string[];
+    signatureFingerprint?: string;
+  }): string | null => {
+    const { manifest, specVersion, claimGenerator, assertionTypes, signatureFingerprint } = body;
+
+    // `z.unknown()` types the parsed field as optional; a missing manifest
+    // is rejected here with the same specific reason as a non-object one.
+    if (manifest === null || manifest === undefined || typeof manifest !== 'object' || Array.isArray(manifest)) {
+      return 'manifest must be a JSON object describing the credential';
+    }
+    const manifestRecord = manifest as Record<string, unknown>;
+
+    let serialized: string;
+    try {
+      serialized = JSON.stringify(manifestRecord);
+    } catch {
+      return 'manifest must be JSON-serializable';
+    }
+    if (serialized.length > C2PA_MANIFEST_MAX_BYTES) {
+      return `manifest exceeds the ${C2PA_MANIFEST_MAX_BYTES}-byte limit`;
+    }
+
+    const title = manifestRecord.title;
+    if (title !== undefined && (typeof title !== 'string' || title.trim().length === 0 || title.length > 200)) {
+      return 'manifest.title must be a non-empty string of at most 200 characters';
+    }
+
+    const actions = manifestRecord.actions;
+    if (actions !== undefined) {
+      if (!Array.isArray(actions)) {
+        return 'manifest.actions must be an array of action entries';
+      }
+      if (actions.length > 32) {
+        return 'manifest.actions accepts at most 32 entries';
+      }
+      for (const entry of actions) {
+        if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+          return 'each manifest.actions entry must be an object';
+        }
+        const action = (entry as Record<string, unknown>).action;
+        if (typeof action !== 'string' || action.trim().length === 0 || action.length > 100) {
+          return 'each manifest.actions entry needs a non-empty action of at most 100 characters';
+        }
+        const softwareAgent = (entry as Record<string, unknown>).softwareAgent;
+        if (softwareAgent !== undefined && (typeof softwareAgent !== 'string' || softwareAgent.length > 200)) {
+          return 'manifest.actions softwareAgent must be a string of at most 200 characters';
+        }
+      }
+    }
+
+    if (!C2PA_SPEC_VERSION_PATTERN.test(specVersion)) {
+      return "specVersion must look like '2.4' (major.minor)";
+    }
+    if (claimGenerator.trim().length === 0 || claimGenerator.length > 200) {
+      return 'claimGenerator must be a non-empty string of at most 200 characters';
+    }
+    if (assertionTypes.length > 32) {
+      return 'assertionTypes accepts at most 32 entries';
+    }
+    for (const assertionType of assertionTypes) {
+      if (assertionType.trim().length === 0 || assertionType.length > 100) {
+        return 'each assertionTypes entry must be a non-empty string of at most 100 characters';
+      }
+    }
+    if (signatureFingerprint !== undefined && !C2PA_FINGERPRINT_PATTERN.test(signatureFingerprint)) {
+      return 'signatureFingerprint must be a hex fingerprint of 8–200 characters';
+    }
+    return null;
+  };
+
   app.post('/media/:assetId/content-credentials', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     const { assetId } = z.object({ assetId: z.string().min(2).max(200) }).parse(request.params);
-    const body = c2paBodySchema.parse(request.body);
+    const parsed = c2paBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      reply.code(400);
+      return { ok: false, error: 'Credential body is not a valid object with the expected fields' };
+    }
+    const body = parsed.data;
+
+    const rejection = validateC2paCredentialBody(body);
+    if (rejection) {
+      reply.code(400);
+      return { ok: false, error: rejection };
+    }
 
     // Verify the asset belongs to the actor.
     const assetResult = await db.query<{ owner_id: string }>(
@@ -1215,7 +1322,13 @@ export const registerCreatorPublicationRoutes = ({
                       claim_generator = EXCLUDED.claim_generator,
                       assertion_types = EXCLUDED.assertion_types,
                       has_ai_disclosure = EXCLUDED.has_ai_disclosure,
-                      signature_fingerprint = EXCLUDED.signature_fingerprint`,
+                      signature_fingerprint = EXCLUDED.signature_fingerprint,
+                      -- Honest storage semantics: a replaced manifest is a
+                      -- new client-asserted record. Any verification state
+                      -- a future path may have set belongs to the OLD
+                      -- manifest and must not survive the swap.
+                      verified = FALSE,
+                      verified_at = NULL`,
       [
         credentialId,
         assetId,
@@ -1235,11 +1348,18 @@ export const registerCreatorPublicationRoutes = ({
       mediaAssetId: assetId,
       specVersion: body.specVersion,
       hasAiDisclosure: body.hasAiDisclosure,
+      // Fail-closed honesty: nothing in this codebase verifies a manifest,
+      // so the receipt says so instead of leaving `verified` implicit.
+      verified: false,
     };
   });
 
   // GET /media/:assetId/content-credentials
-  // Get the C2PA content credentials for a media asset.
+  // Get the recorded C2PA-format credential manifests for a media asset.
+  // `verified`/`verifiedAt` report stored state only: no code path in this
+  // server verifies a manifest (no signer, no verifier), so every row reads
+  // back unverified until a real verification path exists and writes it.
+  // The frontend must not render the word "verified" from anything else.
   app.get('/media/:assetId/content-credentials', async (request, reply) => {
     const { assetId } = z.object({ assetId: z.string().min(2).max(200) }).parse(request.params);
 
