@@ -30,6 +30,15 @@ export interface DiscoveryCompositionCandidate {
 }
 
 export const DISCOVER_MAX_CONSECUTIVE_SAME_TYPE = 3;
+/**
+ * Hard ceiling on a same-type run under relaxation. Tier 1 of the relaxation
+ * ladder yields to the consecutive-type cap so the seller cap stays intact —
+ * but unbounded, that degenerates into a wall of one type (measured: ten
+ * consecutive looks on a two-type pool). Twice the soft cap tolerates a long
+ * run when the constraints genuinely corner the mixer, and no more.
+ */
+export const DISCOVER_MAX_CONSECUTIVE_SAME_TYPE_HARD =
+  DISCOVER_MAX_CONSECUTIVE_SAME_TYPE * 2;
 export const DISCOVER_MAX_SELLER_RATIO = 0.3;
 export const DISCOVER_FRESHNESS_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const DISCOVER_FRESHNESS_FLOOR_FIRST_N = 10;
@@ -73,6 +82,29 @@ export function scoreDiscoverListingCandidate(
 }
 
 /**
+ * Would placing `candidate` from `sellerId` push that seller's share of the
+ * projected page over the concentration cap?
+ *
+ * The cap binds on the share the page WOULD have after this placement. The
+ * previous check read the pre-placement share (current / projected) against
+ * the cap, so a seller sitting just under 30% could still be placed again and
+ * cross it — measured 5/14 = 35.7% from one seller on a mixed-type pool.
+ * Below 1/ratio placements the cap cannot bind without emptying the page (a
+ * single item is already over 30%), so the first few placements stay exempt —
+ * the same best-effort window the old check had, now without the leak.
+ */
+function isSellerCapBlocked(
+  sellerId: string | null,
+  currentSellerCount: number,
+  projectedListingCount: number,
+): boolean {
+  if (!sellerId) return false;
+  const capCanBind = projectedListingCount * DISCOVER_MAX_SELLER_RATIO >= 1;
+  return capCanBind &&
+    (currentSellerCount + 1) / projectedListingCount > DISCOVER_MAX_SELLER_RATIO;
+}
+
+/**
  * Greedily places up to `limit` candidates under the composition constraints.
  * Pure: sorts a copy (the input array is not mutated), reads `opts.now` for
  * the freshness window, and augments `reasonCodes` with composition context
@@ -99,60 +131,76 @@ export function composeDiscoveryPage<T extends DiscoveryCompositionCandidate>(
   let consecutiveCount = 0;
   let freshPlacedInFirstN = 0;
 
+  const isTypeBlocked = (candidate: T): boolean =>
+    candidate.type === consecutiveType &&
+    consecutiveCount >= DISCOVER_MAX_CONSECUTIVE_SAME_TYPE;
+
+  const sellerCountOf = (candidate: T): number =>
+    candidate.sellerId ? sellerCounts.get(candidate.sellerId) ?? 0 : 0;
+
+  const isSellerBlocked = (candidate: T): boolean =>
+    isSellerCapBlocked(
+      candidate.sellerId,
+      sellerCountOf(candidate),
+      placed.length + 1,
+    );
+
+  /** The freshness floor: in the first N placements, a non-fresh candidate
+   *  yields to any fresh one that is still available. */
+  const isFreshnessBlocked = (candidate: T): boolean => {
+    if (placed.length >= DISCOVER_FRESHNESS_FLOOR_FIRST_N || freshPlacedInFirstN > 0) {
+      return false;
+    }
+    const isFresh =
+      now - new Date(candidate.createdAt).getTime() < DISCOVER_FRESHNESS_WINDOW_MS;
+    if (isFresh) return false;
+    return remaining.some(
+      (c) => now - new Date(c.createdAt).getTime() < DISCOVER_FRESHNESS_WINDOW_MS,
+    );
+  };
+
   while (placed.length < limit && remaining.length > 0) {
     let pickedIndex = -1;
 
+    // Main scan: the highest-scored candidate that satisfies every constraint.
     for (let i = 0; i < remaining.length; i++) {
-      const candidate = remaining[i];
-
-      // Constraint 1: max consecutive same-type
       if (
-        candidate.type === consecutiveType &&
-        consecutiveCount >= DISCOVER_MAX_CONSECUTIVE_SAME_TYPE
+        !isTypeBlocked(remaining[i]) &&
+        !isSellerBlocked(remaining[i]) &&
+        !isFreshnessBlocked(remaining[i])
       ) {
-        continue;
+        pickedIndex = i;
+        break;
       }
+    }
 
-      // Constraint 2: max 30% same-seller listings in the page
-      if (candidate.sellerId) {
-        const currentSellerCount = sellerCounts.get(candidate.sellerId) ?? 0;
-        const projectedListingCount = placed.length + 1;
-        if (
-          currentSellerCount / projectedListingCount >=
-          DISCOVER_MAX_SELLER_RATIO
-        ) {
-          continue;
-        }
-      }
-
-      // Constraint 3: freshness floor — if we're in the first N and no fresh
-      // item has been placed yet, prefer a fresh candidate.
-      if (
-        placed.length < DISCOVER_FRESHNESS_FLOOR_FIRST_N &&
-        freshPlacedInFirstN === 0
-      ) {
-        const isFresh =
-          now - new Date(candidate.createdAt).getTime() <
-          DISCOVER_FRESHNESS_WINDOW_MS;
-        if (!isFresh) {
-          // Skip non-fresh candidates only if there's still a fresh one available
-          const hasFreshRemaining = remaining.some(
-            (c) =>
-              now - new Date(c.createdAt).getTime() <
-              DISCOVER_FRESHNESS_WINDOW_MS,
-          );
-          if (hasFreshRemaining) {
-            continue;
+    // No candidate satisfied every constraint. Relax in order of least harm —
+    // the feed must never starve, but a relaxed page still keeps the
+    // constraints that protect marketplace fairness:
+    //   Tier 1 — candidates blocked ONLY by the consecutive-type cap, and
+    //     only while the run stays under the hard ceiling. Placing one keeps
+    //     the seller cap intact: a type run is monotony, seller concentration
+    //     is a fairness defect, and the blind top-scorer relaxation always
+    //     fed the dominant seller through the gap.
+    //   Tier 2 — the highest-scored remaining candidate (the original
+    //     behaviour) when even tier 1 is empty.
+    if (pickedIndex === -1) {
+      const runWouldStayBounded =
+        consecutiveCount + 1 <= DISCOVER_MAX_CONSECUTIVE_SAME_TYPE_HARD;
+      if (runWouldStayBounded) {
+        for (let i = 0; i < remaining.length; i++) {
+          const candidate = remaining[i];
+          if (
+            isTypeBlocked(candidate) &&
+            !isSellerBlocked(candidate) &&
+            !isFreshnessBlocked(candidate)
+          ) {
+            pickedIndex = i;
+            break;
           }
         }
       }
-
-      pickedIndex = i;
-      break;
     }
-
-    // If no candidate satisfied all constraints, relax: pick the
-    // highest-scored remaining candidate to avoid starving the feed.
     if (pickedIndex === -1) {
       pickedIndex = 0;
     }

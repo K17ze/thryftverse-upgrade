@@ -10,6 +10,7 @@ import {
   composeDiscoveryPage,
   scoreDiscoverListingCandidate,
   DISCOVER_MAX_CONSECUTIVE_SAME_TYPE,
+  DISCOVER_MAX_CONSECUTIVE_SAME_TYPE_HARD,
   DISCOVER_MAX_SELLER_RATIO,
 } from './discoveryComposition.js';
 
@@ -122,9 +123,117 @@ describe('composeDiscoveryPage', () => {
     }
     const placed = composeDiscoveryPage(candidates, { limit: 14, now: NOW });
     const bulkCount = placed.filter((c) => c.sellerId === 'bulk').length;
+    // The cap binds on the share the page WOULD have after a placement —
+    // no slack. The old pre-placement check leaked one item past the cap
+    // (the assertion used to carry a `+ 1` to accommodate it).
     assert.ok(
-      bulkCount <= Math.ceil(placed.length * DISCOVER_MAX_SELLER_RATIO) + 1,
+      bulkCount <= Math.ceil(placed.length * DISCOVER_MAX_SELLER_RATIO),
       `bulk seller placed ${bulkCount}/${placed.length}`,
+    );
+  });
+
+  it('seller cap holds when a dominant high-scorer corners the mixer (regression)', () => {
+    // The measured leak: a mixed-type pool where one seller owns every
+    // high-scoring listing. The pre-placement share check let the mixer
+    // place that seller to 5/14 = 35.7%; the blind top-scorer relaxation
+    // then fed them through every constraint gap. The post-placement cap
+    // plus tier-1 relaxation (yield to the type cap, never the seller cap)
+    // holds the share under 30% even in this cornered shape.
+    const candidates: TestCandidate[] = [];
+    for (let i = 0; i < 12; i++) {
+      candidates.push(candidate({
+        id: `bulk-${i}`, type: 'listing', sellerId: 'bulk',
+        score: 0.95 - i * 0.01, createdAt: daysAgo(0),
+      }));
+    }
+    for (let i = 0; i < 12; i++) {
+      candidates.push(candidate({
+        id: `look-${i}`, type: 'look', sellerId: `other-${i}`,
+        score: 0.5 - i * 0.01, createdAt: daysAgo(0),
+      }));
+    }
+    const placed = composeDiscoveryPage(candidates, { limit: 14, now: NOW });
+    const bulkCount = placed.filter((c) => c.sellerId === 'bulk').length;
+    assert.ok(
+      bulkCount / placed.length <= DISCOVER_MAX_SELLER_RATIO,
+      `bulk seller placed ${bulkCount}/${placed.length} = ${(bulkCount / placed.length * 100).toFixed(1)}%`,
+    );
+    assert.equal(placed.length, 14, 'the feed never starves under relaxation');
+  });
+
+  it('relaxed type runs stay under the hard ceiling', () => {
+    // Tier-1 relaxation yields to the consecutive-type cap so the seller cap
+    // survives — but unbounded, that degenerates into a wall of one type.
+    // The hard ceiling bounds the run; beyond it the blind top-scorer
+    // relaxation resumes so the page still fills.
+    const candidates: TestCandidate[] = [];
+    for (let i = 0; i < 12; i++) {
+      candidates.push(candidate({
+        id: `bulk-${i}`, type: 'listing', sellerId: 'bulk',
+        score: 0.95 - i * 0.01, createdAt: daysAgo(0),
+      }));
+    }
+    for (let i = 0; i < 12; i++) {
+      candidates.push(candidate({
+        id: `look-${i}`, type: 'look', sellerId: `other-${i}`,
+        score: 0.5 - i * 0.01, createdAt: daysAgo(0),
+      }));
+    }
+    const placed = composeDiscoveryPage(candidates, { limit: 14, now: NOW });
+    let maxRun = 1;
+    let run = 1;
+    for (let i = 1; i < placed.length; i++) {
+      if (placed[i].type === placed[i - 1].type) {
+        run++;
+        maxRun = Math.max(maxRun, run);
+      } else {
+        run = 1;
+      }
+    }
+    assert.ok(
+      maxRun <= DISCOVER_MAX_CONSECUTIVE_SAME_TYPE_HARD,
+      `relaxed run reached ${maxRun}, hard ceiling is ${DISCOVER_MAX_CONSECUTIVE_SAME_TYPE_HARD}`,
+    );
+  });
+
+  it('realistic mixed-type pool holds the seller cap with natural type rhythm', () => {
+    // Production shape: four content types, one seller with 20 high-scoring
+    // listings against 40 from distinct sellers. The page must hold 30%
+    // without manufacturing long runs — the constraints should rarely need
+    // relaxation here.
+    const types = ['listing', 'look', 'poster', 'moodboard'];
+    const candidates: TestCandidate[] = [];
+    for (let i = 0; i < 20; i++) {
+      candidates.push(candidate({
+        id: `bulk-${i}`, type: types[i % 4], sellerId: 'bulk',
+        score: 0.9 - i * 0.01, createdAt: daysAgo(0),
+      }));
+    }
+    for (let i = 0; i < 40; i++) {
+      candidates.push(candidate({
+        id: `other-${i}`, type: types[i % 4], sellerId: `other-${i}`,
+        score: 0.5 - i * 0.005, createdAt: daysAgo(0),
+      }));
+    }
+    const placed = composeDiscoveryPage(candidates, { limit: 20, now: NOW });
+    const bulkCount = placed.filter((c) => c.sellerId === 'bulk').length;
+    assert.ok(
+      bulkCount / placed.length <= DISCOVER_MAX_SELLER_RATIO,
+      `bulk seller placed ${bulkCount}/${placed.length}`,
+    );
+    let maxRun = 1;
+    let run = 1;
+    for (let i = 1; i < placed.length; i++) {
+      if (placed[i].type === placed[i - 1].type) {
+        run++;
+        maxRun = Math.max(maxRun, run);
+      } else {
+        run = 1;
+      }
+    }
+    assert.ok(
+      maxRun <= DISCOVER_MAX_CONSECUTIVE_SAME_TYPE,
+      `natural pool should not need relaxation runs (max ${maxRun})`,
     );
   });
 
