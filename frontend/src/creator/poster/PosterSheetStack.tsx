@@ -365,6 +365,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
         setShowTextColorPicker={setShowTextColorPicker}
         colorRecents={colorRecents}
         commitRecentColor={commitRecentColor}
+        playheadMs={playheadMs}
       />
       {showCaptions && (
         <CaptionsSheet

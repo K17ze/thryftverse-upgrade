@@ -76,6 +76,7 @@ export { AlphaSlider } from './AlphaSlider';
 export { HexColorField } from './HexColorField';
 export { NumericColorFields } from './NumericColorFields';
 export { Eyedropper } from './Eyedropper';
+export type { SamplingSource } from './Eyedropper';
 export { RecentColors } from './RecentColors';
 export { ProjectPalette } from './ProjectPalette';
 export { GradientEditor } from './GradientEditor';

@@ -139,7 +139,7 @@ describe('CreatorToolRegistry — action guards', () => {
   });
 
   it('returns the first veto in registry order and stops evaluating', () => {
-    const later = vi.fn((action: 'send' | 'export' | 'exit') =>
+    const later = vi.fn((action: 'send' | 'export') =>
       action === 'send' ? guardVeto('later veto') : GUARD_ALLOWED,
     );
     const registry = new CreatorToolRegistry<TestHost>();
@@ -156,7 +156,7 @@ describe('CreatorToolRegistry — action guards', () => {
     });
     expect(later).not.toHaveBeenCalled();
     // A different guarded action the blocker does not veto falls through.
-    expect(registry.evaluateGuards('exit', host)).toBe(GUARD_ALLOWED);
+    expect(registry.evaluateGuards('export', host)).toBe(GUARD_ALLOWED);
   });
 });
 

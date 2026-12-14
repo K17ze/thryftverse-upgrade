@@ -30,6 +30,7 @@ import {
   toHexString,
   type CreatorColor,
   type RecentColor,
+  type SamplingSource,
 } from '../../color';
 import { textFillFor } from '../../core/projectStore/composition';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -72,6 +73,60 @@ interface MediaToolSheetsProps {
   setShowTextColorPicker: (v: boolean) => void;
   colorRecents: RecentColor[];
   commitRecentColor: (color: CreatorColor) => void;
+  /** Composition playhead (ms) — the eyedropper's video frame signal. */
+  playheadMs: number;
+}
+
+/**
+ * The composition media the color eyedropper samples. Preference order:
+ * the selected layer when it is media, else the full-bleed media layer
+ * (the canvas surface), else the first visible media layer.
+ *
+ * For video, `frameMs` projects the playhead onto the source with the
+ * layer's own fields — trim start plus elapsed time inside the layer's
+ * visible window at the layer's playback speed. It is the best frame
+ * signal available at this seam; the sampler seeks the decoder to it
+ * once at activation, so the sampled frame is the frame at the playhead,
+ * never frame zero or a thumbnail.
+ */
+function samplingSourceFor(
+  document: CreatorDocument,
+  selectedLayer: CreatorLayer | null,
+  playheadMs: number,
+): SamplingSource | undefined {
+  const mediaLayers: Extract<CreatorLayer, { type: 'media' }>[] = [];
+  for (const page of document.pages) {
+    for (const layer of page.layers) {
+      if (layer.type === 'media' && !layer.hidden) mediaLayers.push(layer);
+    }
+  }
+  if (mediaLayers.length === 0) return undefined;
+  const selected = selectedLayer?.type === 'media' ? selectedLayer : null;
+  const fullBleed = mediaLayers.find((layer) => layer.width >= 1 && layer.height >= 1);
+  const layer = selected ?? fullBleed ?? mediaLayers[0]!;
+  const payload = layer.payload;
+  if (payload.mediaType !== 'video') {
+    return { uri: payload.mediaUri, kind: 'image' };
+  }
+  const windowStart = (layer as { timeRange?: { startMs?: number } }).timeRange?.startMs ?? 0;
+  const elapsed = Math.max(0, playheadMs - windowStart);
+  const speed = payload.speed ?? 1;
+  return {
+    uri: payload.mediaUri,
+    kind: 'video',
+    frameMs: (payload.trimStartMs ?? 0) + elapsed * speed,
+  };
+}
+
+/** Every visible media URI — feeds the palette-swatch extraction path. */
+function mediaUrisFor(document: CreatorDocument): string[] {
+  const uris: string[] = [];
+  for (const page of document.pages) {
+    for (const layer of page.layers) {
+      if (layer.type === 'media' && !layer.hidden) uris.push(layer.payload.mediaUri);
+    }
+  }
+  return uris;
 }
 
 /** A page's media thumbnail for the rail's frame-pair preview: the video
@@ -110,7 +165,8 @@ export function MediaToolSheets({
   showTextColorPicker,
   setShowTextColorPicker,
   colorRecents,
-  commitRecentColor }: MediaToolSheetsProps) {
+  commitRecentColor,
+  playheadMs }: MediaToolSheetsProps) {
   const { t } = useAppTranslation('creator');
   // Frame-pair thumbnails for the transition rail's live previews — the
   // tile animates the user's own outgoing/incoming frames when both exist.
@@ -452,6 +508,8 @@ export function MediaToolSheets({
             mode="expanded"
             recents={colorRecents}
             onCommitRecent={commitRecentColor}
+            mediaUris={mediaUrisFor(document)}
+            samplingSource={samplingSourceFor(document, selectedLayer, playheadMs)}
             accessibilityLabel={t('poster.tools.textColorA11y')}
             accessibilityHint={t('poster.tools.textColorHint')}
           />

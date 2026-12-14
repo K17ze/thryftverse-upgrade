@@ -96,6 +96,14 @@ export interface CreatorColorPickerProps {
   projectPalette?: ProjectPaletteEntry[];
   /** Media URIs for eyedropper and media palette */
   mediaUris?: string[];
+  /**
+   * The composition media for the spatial eyedropper. When provided (and
+   * Skia is available) the eyedropper trigger opens a full-screen pixel
+   * sampler over this media; when absent the eyedropper keeps its
+   * palette-swatch behaviour. `frameMs` is the currently displayed frame
+   * time for video sources.
+   */
+  samplingSource?: import('./Eyedropper').SamplingSource;
   /** Called when a color is committed and should be added to recents */
   onCommitRecent?: (color: CreatorColor) => void;
   /** Style override */
@@ -117,6 +125,7 @@ export function CreatorColorPicker({
   recents = [],
   projectPalette = [],
   mediaUris = [],
+  samplingSource,
   onCommitRecent,
   style,
   accessibilityLabel,
@@ -259,6 +268,7 @@ export function CreatorColorPicker({
           <Eyedropper
             mediaUris={mediaUris}
             onPick={handleEyedropperPick}
+            samplingSource={samplingSource}
             style={styles.compactEyedropper}
           />
 
@@ -350,6 +360,7 @@ export function CreatorColorPicker({
         <Eyedropper
           mediaUris={mediaUris}
           onPick={handleEyedropperPick}
+          samplingSource={samplingSource}
         />
 
         {/* Recents */}

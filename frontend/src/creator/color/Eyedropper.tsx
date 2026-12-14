@@ -1,64 +1,29 @@
 /**
- * Eyedropper — color sampling tool for the CreatorColorPicker.
+ * Eyedropper — the color sampling tool for the CreatorColorPicker
+ * (spec 04_COLOR_SYSTEM_ZERO_GAP §3).
  *
- * Per spec 04_COLOR_SYSTEM_ZERO_GAP §3:
- * Sample the actual composition:
- * - Skia/canvas snapshot or GPU readback strategy;
- * - magnifying loupe;
- * - crosshair;
- * - current pixel preview;
- * - light haptic on commit;
- * - video samples current displayed frame.
+ * ── What ships ──
+ * With a `samplingSource` the trigger opens the full-screen spatial sampler
+ * (`SpatialSampler`): the decoded image — or, for video, the frame currently
+ * displayed at the playhead — under a magnifying loupe, one commit per
+ * release, palette swatches as the always-present a11y fallback.
  *
- * Alternative accessibility path: expose dominant/media palette swatches
- * without spatial sampling.
+ * Without a sampling source the component keeps its historical behaviour:
+ * an inline panel of dominant-colour swatches extracted from the media (the
+ * spec's accessibility alternative path). Hosts that have not wired a
+ * sampling source still get that panel, unchanged.
  *
- * ── Current implementation ──
- * The full spatial eyedropper (canvas pixel sampling) requires platform-
- * specific GPU readback via Skia. This is documented below for future
- * implementation. For now, the eyedropper button activates a media-palette
- * mode that shows dominant color swatches extracted from the current
- * media. This is the accessibility alternative path from the spec.
- *
- * ── Full eyedropper architecture (future Skia implementation) ──
- *
- * 1. SNAPSHOT: Use Skia's `Surface.makeImageSnapshot()` to capture the
- *    current composition canvas as an SkImage. For video, sample the
- *    current displayed frame via `expo-video`'s frame API.
- *
- * 2. READBACK: Use `SkImage.readPixels(0, 0, width, height)` to get a
- *    Uint8Array of pixel data (RGBA). This runs on the UI thread.
- *
- * 3. LOUPE: Render a magnifying loupe overlay using a Skia Canvas that
- *    shows a zoomed-in region of the snapshot around the user's finger.
- *    The loupe is a circular clip with a 5x-8x zoom factor.
- *
- * 4. CROSSHAIR: Draw a 1px crosshair at the center of the loupe using
- *    Skia `Path` with `strokeWidth=1` and a contrasting color (white
- *    with black outline or vice versa, determined by local luminance).
- *
- * 5. GESTURE: Use `Gesture.Pan()` from RNGH. On `onChange`, read the
- *    pixel at `(e.x, e.y)` from the snapshot data. Update a shared
- *    value with the sampled color for real-time loupe preview.
- *
- * 6. COMMIT: On `onEnd`, fire `Haptics.impactAsync(Light)` and call
- *    `onCommit(sampledColor)`. This creates one undo entry.
- *
- * 7. CANCEL: A dedicated close button or tap outside the sampling area
- *    cancels eyedropper mode without committing.
- *
- * 8. PERFORMANCE: The snapshot is taken once when eyedropper mode
- *    activates. Pixel reads during drag are O(1) array lookups.
- *    The loupe is rendered via Skia on the UI thread for 60fps.
- *
- * 9. PLATFORM NOTES:
- *    - iOS: Skia GPU readback works via Metal.
- *    - Android: Skia GPU readback works via Vulkan/OpenGL ES.
- *    - Web: Use canvas `getImageData()` as a fallback.
- *    - expo-pixel-sampler (community lib) provides synchronous pixel
- *      sampling if Skia readback is unavailable.
+ * ── Skia resolution ──
+ * Skia is resolved here, not imported statically: this module sits on the
+ * color chain that tests and Skia-less surfaces load, and a static import
+ * would break them (the native module needs TurboModuleRegistry). The
+ * bundle path resolves synchronously through `require` (the MediaPalette
+ * pattern); elsewhere an async dynamic import stands in, and the trigger
+ * degrades to the palette path until — or unless — it resolves. The
+ * sampler mounts only once the namespace exists, which is what keeps
+ * `useVideo` inside SpatialSampler an unconditional hook call.
  */
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -69,40 +34,92 @@ import {
 } from 'react-native';
 import { AppIcon } from '../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../controls/CreatorGlyph';
-import { Space, Radius, Typography, Stroke, Control, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Control, HitSlop, IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { extractMediaPalette, fallbackPalette } from './MediaPalette';
 import { toHexString } from './ColorMath';
+import { SpatialSampler } from './SpatialSampler';
+import type { SamplingSource } from './spatialSampling';
 import type { CreatorColor, MediaPaletteEntry } from './ColorTypes';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 
-// ── Props ────────────────────────────────────────────────────────────
+// Type-only: erased at runtime, so this module never reaches the native
+// Skia runtime through a harness that lacks it.
+type SkiaModule = typeof import('@shopify/react-native-skia');
+
+/** Synchronous namespace resolution for the bundle path (Metro/CommonJS).
+ *  Returns null wherever `require` is unavailable or the native module is
+ *  not loadable — the caller then tries the async path. */
+function loadSkiaSync(): SkiaModule | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod: unknown = require('@shopify/react-native-skia');
+    if (mod && typeof mod === 'object' && 'Skia' in mod) {
+      return mod as SkiaModule;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// Re-exported so existing `from './Eyedropper'` import sites keep working.
+export type { SamplingSource };
+
 interface EyedropperProps {
-  /** Media URIs to extract colors from (e.g. canvas image layers) */
+  /** Media URIs for the palette-swatch path (dominant-colour extraction). */
   mediaUris: string[];
-  /** Called when a color is picked from the media palette */
+  /** Called when a color is picked — spatially or from the palette. */
   onPick: (color: CreatorColor) => void;
+  /**
+   * The composition media for the spatial sampler. When absent the
+   * eyedropper keeps its palette-panel behaviour.
+   */
+  samplingSource?: SamplingSource;
   /** Style override */
   style?: ViewStyle | ViewStyle[];
 }
 
 // ── Component ────────────────────────────────────────────────────────
-export function Eyedropper({
-  mediaUris,
-  onPick,
-  style }: EyedropperProps) {
+export function Eyedropper({ mediaUris, onPick, samplingSource, style }: EyedropperProps) {
   const { t } = useAppTranslation('creator');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useEyedropperStyles(colors);
 
+  // ── Skia resolution: sync in the bundle, async elsewhere ───────────
+  const [skiaNamespace, setSkiaNamespace] = useState<SkiaModule | null>(() => loadSkiaSync());
+  useEffect(() => {
+    if (skiaNamespace) return;
+    let cancelled = false;
+    void import('@shopify/react-native-skia')
+      .then((mod) => {
+        if (!cancelled && mod && typeof mod === 'object' && 'Skia' in mod) {
+          setSkiaNamespace(mod as SkiaModule);
+        }
+      })
+      .catch(() => {
+        // Skia-less environment: the palette path serves. Honest
+        // degradation, never a fabricated sampler.
+      });
+    return () => { cancelled = true; };
+  }, [skiaNamespace]);
+
+  // ── Palette-panel state (no sampling source — historical path) ────
   const [active, setActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [palette, setPalette] = useState<MediaPaletteEntry[]>([]);
+
+  // ── Spatial sampler state ──────────────────────────────────────────
+  const [samplerOpen, setSamplerOpen] = useState(false);
+  const canSampleSpatially = Boolean(samplingSource && skiaNamespace);
+
+  const closeSampler = useCallback(() => {
+    setSamplerOpen(false);
+  }, []);
 
   const handleActivate = useCallback(async () => {
     haptic.light();
@@ -126,7 +143,7 @@ export function Eyedropper({
     }
   }, [mediaUris, haptic]);
 
-  const handlePick = useCallback((color: CreatorColor) => {
+  const handlePalettePick = useCallback((color: CreatorColor) => {
     haptic.light();
     onPick(color);
   }, [haptic, onPick]);
@@ -137,29 +154,89 @@ export function Eyedropper({
     setPalette([]);
   }, [haptic]);
 
-  if (!active) {
+  // ── Render ─────────────────────────────────────────────────────────
+  if (samplerOpen && samplingSource && skiaNamespace) {
     return (
-      <AnimatedPressable
-        onPress={handleActivate}
-        style={StyleSheet.flatten([styles.trigger, style])}
-        accessibilityLabel={t('color.eyedropper')}
-        accessibilityHint={t('color.eyedropperHint')}
-        accessibilityRole="button"
-      >
-        {/* Truthfulness: this control opens a dominant-colour swatch panel,
-            not a spatial pixel sampler. The palette glyph and EN label name
-            the real outcome (REA parity NEW-3). */}
-        <CreatorGlyph name="palette" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
-      </AnimatedPressable>
+      <SpatialSampler
+        skia={skiaNamespace}
+        source={samplingSource}
+        onPick={onPick}
+        onClose={closeSampler}
+      />
     );
   }
 
+  if (!samplerOpen) {
+    // With a sampling source the trigger opens the spatial sampler; the
+    // glyph and label name that outcome. Without one the trigger opens
+    // the palette panel, exactly as before.
+    if (canSampleSpatially && samplingSource) {
+      return (
+        <AnimatedPressable
+          onPress={() => {
+            haptic.light();
+            setSamplerOpen(true);
+          }}
+          style={StyleSheet.flatten([styles.trigger, style])}
+          accessibilityLabel={t('color.sampleColor')}
+          accessibilityHint={t('color.sampleColorHint')}
+          accessibilityRole="button"
+        >
+          <CreatorGlyph name="eyedropper" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
+        </AnimatedPressable>
+      );
+    }
+    if (!active) {
+      return (
+        <AnimatedPressable
+          onPress={handleActivate}
+          style={StyleSheet.flatten([styles.trigger, style])}
+          accessibilityLabel={t('color.eyedropper')}
+          accessibilityHint={t('color.eyedropperHint')}
+          accessibilityRole="button"
+        >
+          {/* Truthfulness: without a sampling source this control opens a
+              dominant-colour swatch panel, not a spatial pixel sampler. The
+              palette glyph and EN label name the real outcome (REA parity
+              NEW-3). */}
+          <CreatorGlyph name="palette" size={IconGrammar.standard} color={colors.textSecondary} strokeWidth={IONICONS_MATCH_STROKE} />
+        </AnimatedPressable>
+      );
+    }
+    return (
+      <PalettePanel
+        loading={loading}
+        palette={palette}
+        onPick={handlePalettePick}
+        onCancel={handleCancel}
+        style={style}
+      />
+    );
+  }
+
+  // samplerOpen but no source/namespace resolved yet — render nothing
+  // rather than a dead surface. (Unreachable in practice: the trigger only
+  // opens when both exist.)
+  return null;
+}
+
+// ── Inline palette panel (historical path, unchanged behaviour) ──────
+function PalettePanel(props: {
+  loading: boolean;
+  palette: MediaPaletteEntry[];
+  onPick: (color: CreatorColor) => void;
+  onCancel: () => void;
+  style?: ViewStyle | ViewStyle[];
+}) {
+  const { t } = useAppTranslation('creator');
+  const { colors } = useAppTheme();
+  const styles = useEyedropperStyles(colors);
   return (
-    <View style={[styles.panel, style]}>
+    <View style={[styles.panel, props.style]}>
       <View style={styles.panelHeader}>
         <Text style={styles.panelTitle}>{t('color.pickFromMedia')}</Text>
         <AnimatedPressable
-          onPress={handleCancel}
+          onPress={props.onCancel}
           hitSlop={HitSlop.around(IconGrammar.metadata)}
           accessibilityLabel={t('color.closeEyedropper')}
           accessibilityHint={t('color.closeEyedropperHint')}
@@ -169,7 +246,7 @@ export function Eyedropper({
         </AnimatedPressable>
       </View>
 
-      {loading ? (
+      {props.loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="small" color={colors.brand} />
           <Text style={styles.loadingText}>{t('color.extractingColors')}</Text>
@@ -180,10 +257,10 @@ export function Eyedropper({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.swatchRow}
         >
-          {palette.map((entry, index) => (
+          {props.palette.map((entry, index) => (
             <AnimatedPressable
               key={`eyedropper-${index}`}
-              onPress={() => handlePick(entry.color)}
+              onPress={() => props.onPick(entry.color)}
               style={[
                 styles.swatch,
                 { backgroundColor: toHexString(entry.color) },
@@ -194,7 +271,7 @@ export function Eyedropper({
               hitSlop={HitSlop.around(Control.chrome)}
             />
           ))}
-          {palette.length === 0 && (
+          {props.palette.length === 0 && (
             <Text style={styles.emptyText}>{t('color.noColorsExtracted')}</Text>
           )}
         </ScrollView>
