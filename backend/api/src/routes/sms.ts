@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { sendSms } from '../lib/sms/smsProvider.js';
 import {
@@ -131,7 +132,9 @@ export const registerSmsRoutes = ({
       };
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    // Cryptographic randomness — a security code an attacker could forecast
+    // from observed outputs defeats the factor it guards.
+    const code = String(randomInt(100000, 1000000));
     const result = await sendSecurityCode(payload.phoneNumber, code);
 
     if (!result.success) {

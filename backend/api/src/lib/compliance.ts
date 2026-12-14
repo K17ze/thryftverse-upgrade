@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
 export type ComplianceMarket = 'co-own' | 'auctions' | 'wallet' | 'p2p';
@@ -340,7 +340,9 @@ export function resolveClientIp(
 
 export function createComplianceId(prefix: string): string {
   const ts = Date.now();
-  const nonce = Math.floor(Math.random() * 1_000_000).toString().padStart(6, '0');
+  // Compliance record identifiers must not be guessable — a predictable
+  // nonce lets an attacker enumerate or forge regulatory record ids.
+  const nonce = String(randomInt(0, 1_000_000)).padStart(6, '0');
   return `${prefix}_${ts}_${nonce}`;
 }
 

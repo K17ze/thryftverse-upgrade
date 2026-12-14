@@ -431,7 +431,11 @@ export const registerAccountSecurityRoutes = ({
           };
         }
 
-        const challengeCode = Math.floor(100000 + Math.random() * 900000).toString();
+        // Cryptographic randomness: this is an account-recovery OTP on a
+        // compromised-account path. Math.random's Mersenne Twister is
+        // predictable from observed outputs — an attacker who sees enough
+        // codes can forecast the next one and take the account back.
+        const challengeCode = String(crypto.randomInt(100000, 1000000));
         await redis.set(challengeKey, JSON.stringify({
           caseId,
           userId: incident.userId,
