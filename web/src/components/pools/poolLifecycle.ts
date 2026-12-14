@@ -31,7 +31,7 @@ import type { CoOwnAsset } from '@/lib/contracts/coown';
 import { CO_OWN_ASSETS } from '@/lib/data/fixtures-coown';
 import { SYNDICATES } from '@/lib/data/fixtures-syndicate';
 import { DATA_MODE } from '@/lib/api/client';
-import { parseApiError } from '@/lib/api/http';
+import { ApiRequestError, parseApiError } from '@/lib/api/http';
 import * as syndicatesService from '@/lib/api/services/syndicates';
 import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 import { walletKeys } from '@/components/wallet/walletKeys';
@@ -43,6 +43,24 @@ import {
 
 const SYNDICATES_KEY = ['syndicates'] as const;
 const SYNDICATE_KEY = (id: string) => ['syndicate', id] as const;
+
+/**
+ * The execute route answers a pool that is no longer open with 409
+ * SYNDICATE_NOT_OPEN — including the ambiguous case where this attempt's
+ * POST committed but its response was lost, and the retry meets the pool
+ * it already moved. Pinning the exact envelope (status + code) keeps the
+ * resolve-as-success recovery from firing on an unrelated 409
+ * (not-funded, not-organizer). Mirrors the native classifier in
+ * frontend/src/components/coown/syndicate/syndicateDomain.ts.
+ */
+export function isSyndicateNotOpenError(error: unknown): boolean {
+  return error instanceof ApiRequestError
+    && error.status === 409
+    && typeof error.details === 'object'
+    && error.details !== null
+    && !Array.isArray(error.details)
+    && (error.details as { code?: unknown }).code === 'SYNDICATE_NOT_OPEN';
+}
 
 let counter = 0;
 const nextId = (prefix: string) =>
@@ -163,7 +181,9 @@ export function usePoolLifecycle() {
      * have no order book to fill against; their funded state is the
      * settlement story already). The backend fills from the asset's
      * primary allocation, allocates units pro-rata and refunds each
-     * member's unspent escrow, all in one transaction.
+     * member's unspent escrow, all in one transaction. An execute whose
+     * response was lost after commit is resolved by re-reading the pool
+     * (see the P2 note in the catch below) — never as a failure.
      */
     async execute(pool: Syndicate): Promise<LifecycleResult> {
       if (DATA_MODE !== 'live') {
@@ -176,6 +196,25 @@ export function usePoolLifecycle() {
         applyLiveUpdate(updated, true);
         return { ok: true };
       } catch (error) {
+        // P2 (2026-12-14 audit): an execute whose response was lost after
+        // commit meets 409 SYNDICATE_NOT_OPEN on retry — showing that as a
+        // failure would call a succeeded money-move a failure. The 409 is
+        // resolved by re-reading the pool: executed => the buy did run,
+        // which resolves as success; anything else is an honest failure
+        // with the caches refreshed to the pool's real state.
+        if (isSyndicateNotOpenError(error)) {
+          const current = await syndicatesService.fetchSyndicate(pool.id).catch(() => null);
+          if (current?.status === 'executed') {
+            // The pooled buy did run — the reply was what was lost.
+            applyLiveUpdate(current, true);
+            return { ok: true };
+          }
+          // The pool moved past open without this execute succeeding
+          // (dissolved, gone): refresh so the panel renders the real
+          // state, then fail honestly.
+          if (current) queryClient.setQueryData(SYNDICATE_KEY(current.id), current);
+          void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
+        }
         return {
           ok: false,
           reason: parseApiError(error, 'The pooled buy failed — try again.').message,

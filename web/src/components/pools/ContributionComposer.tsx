@@ -4,9 +4,17 @@
  * Contribution composer — the join/commit surface of a pool. Amount in,
  * live share of the pooled buy out, then commit. Every non-open phase
  * degrades to a quiet notice; guests get the soft signup wall on commit.
+ *
+ * P1 (2026-12-14 audit): a contribution runs through the persisted-intent
+ * lifecycle (lib/hooks/syndicate-queries.ts) — the idempotency key belongs
+ * to the intent, so a lost response retries under the SAME key. An
+ * unconfirmed outcome is a state, not a failure: the amount survives, the
+ * intent is stated, and "Check result" resolves it by replay. A cold start
+ * (reload, reopened tab) with a pending intent restores the amount and
+ * resolves it the same way — never with a fresh key.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
@@ -24,7 +32,12 @@ import {
   syndicatePhase,
   unitsForContribution,
 } from '@/lib/contracts/syndicate';
-import { useSyndicateActions, type ContributeIssue } from '@/lib/hooks/syndicate-queries';
+import {
+  peekContributionIntent,
+  useSyndicateActions,
+  type ContributeIssue,
+  type SyndicateContributionIntent,
+} from '@/lib/hooks/syndicate-queries';
 import { useWalletData } from '@/components/wallet/useWalletData';
 import { useSession } from '@/lib/session/SessionProvider';
 
@@ -51,11 +64,112 @@ export function ContributionComposer({
 }) {
   const { user, isGuest } = useSession();
   const { requireAuth, wall } = useSignupWall();
-  const { contribute } = useSyndicateActions();
+  const { contribute, resolveContribution } = useSyndicateActions();
   const { data: wallet } = useWalletData();
   const { show } = useToast();
   const [raw, setRaw] = useState('');
   const [touched, setTouched] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  // P1 — an unresolved persisted intent for this pool (submitted with a
+  // lost response, or found on a cold start). Drives the restored amount
+  // and the confirming / check-result row.
+  const [pendingIntent, setPendingIntent] = useState<SyndicateContributionIntent | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const actor = user
+    ? { id: user.id, username: user.username, displayName: null, avatar: user.avatar }
+    : null;
+
+  /** Fold one lifecycle outcome into the composer's visible state — the
+   *  single place an outcome becomes UI, so the cold start, the commit and
+   *  the check-result action can never drift apart. */
+  const applyOutcome = (result: Awaited<ReturnType<typeof contribute>>) => {
+    if (!mounted.current) return;
+    if (result.ok) {
+      setPendingIntent(null);
+      // A confirmed commit is the only thing that consumes the amount.
+      setRaw('');
+      setTouched(false);
+      show(
+        result.funded
+          ? 'Committed — the pool is fully funded'
+          : 'Contribution committed — debited from your wallet',
+        'success',
+      );
+      return;
+    }
+    if ('outcome' in result) {
+      if (result.outcome === 'ignored') return;
+      if (result.outcome === 'unconfirmed') {
+        // §37.7 unknown outcome — a state, not a failure. The intent and
+        // its key persist; the row below offers the same-key resolve.
+        setPendingIntent(result.intent);
+        show('Your contribution couldn’t be confirmed — check the result.', 'info');
+        return;
+      }
+      if (result.outcome === 'pending') {
+        setPendingIntent(result.intent);
+        setRaw(String(result.intent.amountGbp));
+        show('Your last contribution is still being confirmed — check the result first.', 'info');
+        return;
+      }
+    }
+    // Definite rejection or a pool-rule verdict — the intent is dead or
+    // was never ambiguous; state the reason, keep the amount for a
+    // correction.
+    setPendingIntent(null);
+    show(
+      result.issue === 'insufficient_funds'
+        ? 'Not enough in your wallet to commit that amount'
+        : 'Contribution not accepted — check the pool rules',
+      'error',
+    );
+  };
+
+  // Cold start: a persisted intent from an abandoned or killed session is
+  // restored and resolved by replaying the SAME key — the server's replay
+  // check answers with the stored response when the original committed,
+  // so this is a lookup of the person's own intent, never a fresh one.
+  useEffect(() => {
+    if (DATA_MODE !== 'live' || !actor) return;
+    const intent = peekContributionIntent(actor.id, syndicate.id);
+    if (!intent) return;
+    setPendingIntent(intent);
+    setRaw(String(intent.amountGbp));
+    setResolving(true);
+    void resolveContribution(syndicate.id, actor)
+      .then(applyOutcome)
+      .catch((error: unknown) => {
+        if (mounted.current) {
+          show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
+        }
+      })
+      .finally(() => {
+        if (mounted.current) setResolving(false);
+      });
+    // The effect is keyed on the pool and the resolved identity; actor and
+    // the action closures are stable enough for one mount-time resolve.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syndicate.id, actor?.id, DATA_MODE]);
+
+  const checkResult = async () => {
+    if (!actor || resolving || submitting) return;
+    setResolving(true);
+    try {
+      applyOutcome(await resolveContribution(syndicate.id, actor));
+    } catch (error) {
+      if (mounted.current) {
+        show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
+      }
+    } finally {
+      if (mounted.current) setResolving(false);
+    }
+  };
 
   const phase = syndicatePhase(syndicate, asset);
   const member = user ? memberByUserId(syndicate, user.id) : undefined;
@@ -110,36 +224,18 @@ export function ContributionComposer({
       return;
     }
     if (!requireAuth('purchase')) return;
-    if (!user) return;
-    let result: Awaited<ReturnType<typeof contribute>>;
+    if (!user || !actor) return;
+    if (submitting || resolving) return;
+    setSubmitting(true);
     try {
-      result = await contribute(syndicate.id, amount, {
-        id: user.id,
-        username: user.username,
-        displayName: null,
-        avatar: user.avatar,
-      });
+      applyOutcome(await contribute(syndicate.id, amount, actor));
     } catch (error) {
-      show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
-      return;
+      if (mounted.current) {
+        show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
+      }
+    } finally {
+      if (mounted.current) setSubmitting(false);
     }
-    if (!result.ok) {
-      show(
-        result.issue === 'insufficient_funds'
-          ? 'Not enough in your wallet to commit that amount'
-          : 'Contribution not accepted — check the pool rules',
-        'error',
-      );
-      return;
-    }
-    setRaw('');
-    setTouched(false);
-    show(
-      result.funded
-        ? 'Committed — the pool is fully funded'
-        : 'Contribution committed — debited from your wallet',
-      'success',
-    );
   };
 
   if (phase === 'executed') {
@@ -228,15 +324,42 @@ export function ContributionComposer({
         </p>
       ) : null}
 
+      {/* P1 — an unresolved persisted intent: the amount above is the
+          restored one. While resolving, the replay of the SAME key is in
+          flight; once it lands ambiguous, this row is the §37.7 "check
+          result" treatment — the intent is never re-fired with a new key
+          and never claimed as settled. */}
+      {pendingIntent ? (
+        <div className="mt-2 flex items-start justify-between gap-3 text-meta" role="status">
+          <span className="text-text-secondary">
+            {resolving
+              ? 'Confirming your last contribution…'
+              : 'Your last contribution couldn’t be confirmed. Check the result before committing again.'}
+          </span>
+          {!resolving ? (
+            <button
+              type="button"
+              className="shrink-0 font-semibold text-text-primary underline underline-offset-2 disabled:opacity-50"
+              disabled={submitting || resolving}
+              onClick={() => void checkResult()}
+            >
+              Check result
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <Button
         variant="primary"
         size="md"
         fullWidth
         className="mt-4"
-        disabled={amount == null || (touched && issue != null)}
+        disabled={amount == null || (touched && issue != null) || submitting || resolving}
         onClick={commit}
       >
-        {isGuest ? 'Sign in to join' : member ? 'Add funds' : 'Join this pool'}
+        {submitting || resolving
+          ? 'Confirming…'
+          : isGuest ? 'Sign in to join' : member ? 'Add funds' : 'Join this pool'}
       </Button>
       {wall}
     </div>

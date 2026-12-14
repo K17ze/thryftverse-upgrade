@@ -25,8 +25,9 @@ import {
 import { CO_OWN_ASSETS } from '@/lib/data/fixtures-coown';
 import { SYNDICATES } from '@/lib/data/fixtures-syndicate';
 import { DATA_MODE } from '@/lib/api/client';
-import { ApiRequestError } from '@/lib/api/http';
+import { ApiRequestError, parseApiError } from '@/lib/api/http';
 import * as syndicatesService from '@/lib/api/services/syndicates';
+import { sessionEpoch, sessionIdentityIsCurrent } from '@/lib/session/identityEpoch';
 import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 import {
   fetchWallet,
@@ -130,7 +131,271 @@ export type ContributeIssue = ContributionIssue | 'insufficient_funds';
 
 export type ContributeResult =
   | { ok: true; funded: boolean }
-  | { ok: false; issue: ContributeIssue };
+  | { ok: false; issue: ContributeIssue }
+  /** §37.7 unknown outcome (P1): the POST may have committed while its
+   *  response was lost. Never a success, never a plain failure — the
+   *  persisted intent and its key survive for a same-key resolve. */
+  | { ok: false; outcome: 'unconfirmed'; intent: SyndicateContributionIntent }
+  /** A different-amount intent for this pool is unresolved — resolving it
+   *  comes before committing anything else. */
+  | { ok: false; outcome: 'pending'; intent: SyndicateContributionIntent }
+  /** The session moved on mid-flight, or an identical attempt is already
+   *  in flight — there is nothing honest to present. */
+  | { ok: false; outcome: 'ignored' };
+
+// ── Persisted contribution intent (P1 — 2026-12-14 audit) ──────────────
+//
+// The attempt key belongs to the intent, not to the attempt: the
+// { syndicateId, amountGbp, idempotencyKey, createdAt } intent is
+// persisted BEFORE the POST, a confirmed commit clears it, an ambiguous
+// outcome keeps the SAME key, and a cold start (reload, reopened tab)
+// resolves by replaying it. Before this, every attempt minted a fresh
+// `newSyndicateAttemptKey()` — a contribution whose response was lost
+// after commit retried under a NEW key, the backend's replay check
+// (which answers only the SAME (syndicate, user, key), before any
+// validation) found no row, and the escrow was debited twice. The
+// native twin of this lifecycle is
+// frontend/src/services/syndicateContributionAttempt.ts — same contract,
+// same outcome union, so both stacks pin the same acceptance criteria.
+// The web storage/session rules follow web/src/lib/api/orderWriteAttempt.ts
+// (definite-vs-ambiguous classification, in-flight guard, identity epoch).
+
+export interface SyndicateContributionIntent {
+  version: 1;
+  ownerId: string;
+  syndicateId: string;
+  amountGbp: number;
+  idempotencyKey: string;
+  createdAt: string;
+}
+
+export type SyndicateContributionAction =
+  | { kind: 'submit'; amountGbp: number }
+  | { kind: 'resolve' };
+
+export type SyndicateContributionOutcome =
+  | { status: 'confirmed'; syndicate: Syndicate; funded: boolean; intent: SyndicateContributionIntent }
+  | { status: 'rejected'; error: unknown; intent: SyndicateContributionIntent | null }
+  | { status: 'unconfirmed'; intent: SyndicateContributionIntent }
+  | { status: 'pending'; intent: SyndicateContributionIntent }
+  | { status: 'none' }
+  | { status: 'ignored' }
+  | { status: 'store_unavailable' };
+
+/** One intent per (owner, pool) — the same cardinality as the native
+ *  lifecycle. Account-scoped so another session never reads this one's
+ *  pending money intent. */
+export function syndicateContributionIntentKey(ownerId: string, syndicateId: string): string {
+  return `thryft.web.syndicate-contribution-attempt.v1:${encodeURIComponent(ownerId)}:${encodeURIComponent(syndicateId)}`;
+}
+
+export type ContributionIntentRead =
+  | { status: 'none' }
+  | { status: 'intent'; intent: SyndicateContributionIntent }
+  /** Local data exists but cannot be decoded — it cannot tell us whether
+   *  an earlier write was sent, so no fresh key may be fired over it. */
+  | { status: 'corrupt' };
+
+function validIntent(record: unknown, ownerId: string, syndicateId: string): record is SyndicateContributionIntent {
+  const value = record as Partial<SyndicateContributionIntent> | null;
+  return !!value && typeof value === 'object'
+    && value.version === 1
+    && value.ownerId === ownerId
+    && value.syndicateId === syndicateId
+    && typeof value.amountGbp === 'number' && Number.isFinite(value.amountGbp) && value.amountGbp > 0
+    && typeof value.idempotencyKey === 'string'
+    && value.idempotencyKey.length >= 8 && value.idempotencyKey.length <= 140
+    && typeof value.createdAt === 'string';
+}
+
+export function readContributionIntent(
+  storage: Storage,
+  ownerId: string,
+  syndicateId: string,
+): ContributionIntentRead {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(syndicateContributionIntentKey(ownerId, syndicateId));
+  } catch {
+    return { status: 'none' };
+  }
+  if (!raw) return { status: 'none' };
+  try {
+    const record: unknown = JSON.parse(raw);
+    if (!validIntent(record, ownerId, syndicateId)) return { status: 'corrupt' };
+    return { status: 'intent', intent: record };
+  } catch {
+    return { status: 'corrupt' };
+  }
+}
+
+/** Clear the intent — but only when the stored key still matches the one
+ *  being confirmed, so a newer intent written meanwhile survives. */
+export function clearContributionIntent(
+  storage: Storage,
+  ownerId: string,
+  syndicateId: string,
+  idempotencyKey: string,
+): void {
+  try {
+    const stored = readContributionIntent(storage, ownerId, syndicateId);
+    if (stored.status === 'intent' && stored.intent.idempotencyKey === idempotencyKey) {
+      storage.removeItem(syndicateContributionIntentKey(ownerId, syndicateId));
+    }
+  } catch {
+    // The original key remains recoverable if storage cleanup fails.
+  }
+}
+
+/** The persisted intent for the composer's cold start, or null. */
+export function peekContributionIntent(
+  ownerId: string,
+  syndicateId: string,
+  storage: Storage = defaultContributionStore(),
+): SyndicateContributionIntent | null {
+  if (!ownerId || !storage) return null;
+  const read = readContributionIntent(storage, ownerId, syndicateId);
+  return read.status === 'intent' ? read.intent : null;
+}
+
+/** localStorage when usable; a session-memory shim when it is not. The
+ *  shim keeps the invariant that matters in-session (a retry replays the
+ *  SAME key) and degrades only cross-reload recovery — never minting a
+ *  fresh key over a possibly-committed write. */
+const memoryStore = new Map<string, string>();
+const memoryShim: Storage = {
+  getItem: (key) => memoryStore.get(key) ?? null,
+  setItem: (key, value) => void memoryStore.set(key, value),
+  removeItem: (key) => void memoryStore.delete(key),
+  key: (index) => [...memoryStore.keys()][index] ?? null,
+  clear: () => memoryStore.clear(),
+  get length() {
+    return memoryStore.size;
+  },
+};
+
+export function defaultContributionStore(): Storage {
+  if (typeof window === 'undefined') return memoryShim;
+  try {
+    const probe = '__thryft_contribution_probe__';
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    return window.localStorage;
+  } catch {
+    return memoryShim;
+  }
+}
+
+/**
+ * Definite vs ambiguous — the double-debit decision, shared with
+ * orderWriteAttempt's rule and extended for this money surface: 401/403
+ * are answered by gates that run BEFORE the backend's replay check (a
+ * stored row would have been replayed instead), so they prove nothing
+ * about a committed contribution and must not clear the intent.
+ */
+function isDefiniteContributionRejection(error: unknown): boolean {
+  if (!(error instanceof ApiRequestError)) return false;
+  const { status } = parseApiError(error);
+  if (status === undefined || status >= 500) return false;
+  if (status === 401 || status === 403 || status === 408 || status === 429) return false;
+  return status >= 400;
+}
+
+/** In-flight guard: a double click must not fire two POSTs for one intent. */
+const inFlightContributions = new Set<string>();
+
+export interface LiveContributionDeps {
+  submit: (
+    syndicateId: string,
+    amountGbp: number,
+    idempotencyKey: string,
+  ) => Promise<{ syndicate: Syndicate; funded: boolean }>;
+  /** The identity guard — false when the session moved on mid-flight. */
+  isCurrent?: () => boolean;
+}
+
+/**
+ * The persisted-intent lifecycle for one live contribution attempt.
+ * Storage and the wire are injected so the parity suite can pin the
+ * contract without a browser or a backend.
+ */
+export async function runLiveSyndicateContribution(
+  storage: Storage,
+  actor: { id: string },
+  target: { syndicateId: string },
+  action: SyndicateContributionAction,
+  deps: LiveContributionDeps,
+): Promise<SyndicateContributionOutcome> {
+  const ownerId = actor.id;
+  if (!ownerId || !target.syndicateId) return { status: 'ignored' };
+  const isCurrent = deps.isCurrent ?? (() => true);
+  if (!isCurrent()) return { status: 'ignored' };
+  const flightKey = `${ownerId}:${target.syndicateId}`;
+  if (inFlightContributions.has(flightKey)) return { status: 'ignored' };
+  inFlightContributions.add(flightKey);
+  try {
+    const read = readContributionIntent(storage, ownerId, target.syndicateId);
+    if (read.status === 'corrupt') return { status: 'store_unavailable' };
+    let intent = read.status === 'intent' ? read.intent : null;
+
+    if (action.kind === 'submit') {
+      if (intent) {
+        // Same amount → resume: the persisted key IS the retry. Different
+        // amount → resolve the pending intent before anything else.
+        if (Math.abs(intent.amountGbp - action.amountGbp) > 0.005) {
+          return { status: 'pending', intent };
+        }
+      } else {
+        const amountGbp = Math.round(action.amountGbp * 100) / 100;
+        if (!Number.isFinite(amountGbp) || amountGbp <= 0) {
+          return { status: 'rejected', error: null, intent: null };
+        }
+        intent = {
+          version: 1,
+          ownerId,
+          syndicateId: target.syndicateId,
+          amountGbp,
+          idempotencyKey: syndicatesService.newSyndicateAttemptKey(),
+          createdAt: new Date().toISOString(),
+        };
+        // Persisted BEFORE the POST — a kill or a reload between here and
+        // the response leaves a resolvable intent, not a lost key.
+        try {
+          storage.setItem(
+            syndicateContributionIntentKey(ownerId, target.syndicateId),
+            JSON.stringify(intent),
+          );
+        } catch {
+          return { status: 'store_unavailable' };
+        }
+      }
+    } else if (!intent) {
+      return { status: 'none' };
+    }
+
+    if (!isCurrent()) return { status: 'ignored' };
+    const { idempotencyKey, amountGbp, syndicateId } = intent;
+    try {
+      const result = await deps.submit(syndicateId, amountGbp, idempotencyKey);
+      if (!isCurrent()) return { status: 'ignored' };
+      clearContributionIntent(storage, ownerId, syndicateId, idempotencyKey);
+      return { status: 'confirmed', syndicate: result.syndicate, funded: result.funded, intent };
+    } catch (error) {
+      if (!isCurrent()) return { status: 'ignored' };
+      if (isDefiniteContributionRejection(error)) {
+        // The server answered past its replay check and found no row for
+        // this key — the commitment definitively did not commit. Clear the
+        // dead intent so a corrected amount starts a fresh one.
+        clearContributionIntent(storage, ownerId, syndicateId, idempotencyKey);
+        return { status: 'rejected', error, intent };
+      }
+      // Ambiguous — the SAME key stays persisted for retry/resolve.
+      return { status: 'unconfirmed', intent };
+    }
+  } finally {
+    inFlightContributions.delete(flightKey);
+  }
+}
 
 let counter = 0;
 const nextId = (prefix: string) =>
@@ -279,8 +544,11 @@ export function useSyndicateActions() {
      *
      * Settlement: fixture mode debits the 1ZE pocket using its documented
      * GBP/USD anchor rate and records a 1ZE ledger entry. Live mode is a real
-     * 1ZE escrow debit — the server answers rule violations with the same `issue`
-     * union the local check produces, and the returned pool refreshes
+     * 1ZE escrow debit through the persisted-intent lifecycle (P1): the key
+     * belongs to the intent, a lost response retries under the SAME key, and
+     * an ambiguous outcome is reported as one — never a success, never a
+     * plain failure. The server answers rule violations with the same `issue`
+     * union the local check produces, and a confirmed commit refreshes
      * the detail + list caches and the wallet surfaces it debited.
      */
     async contribute(
@@ -289,27 +557,50 @@ export function useSyndicateActions() {
       actor: SyndicateActor,
     ): Promise<ContributeResult> {
       if (DATA_MODE === 'live') {
-        try {
-          const result = await syndicatesService.contributeToSyndicate(syndicateId, {
-            amountGbp,
-            idempotencyKey: syndicatesService.newSyndicateAttemptKey(),
-          });
-          queryClient.setQueryData(SYNDICATE_KEY(syndicateId), result.syndicate);
-          void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
-          invalidateWalletSurfaces(queryClient);
-          return { ok: true, funded: result.funded };
-        } catch (error) {
-          const issue = syndicatesService.syndicateIssueFromError(error);
-          if (issue) return { ok: false, issue };
-          if (syndicatesService.isInsufficientFundsError(error)) {
-            return { ok: false, issue: 'insufficient_funds' };
+        const epoch = sessionEpoch();
+        const outcome = await runLiveSyndicateContribution(
+          defaultContributionStore(),
+          actor,
+          { syndicateId },
+          { kind: 'submit', amountGbp },
+          {
+            submit: (id, amount, key) =>
+              syndicatesService.contributeToSyndicate(id, { amountGbp: amount, idempotencyKey: key }),
+            isCurrent: () => sessionIdentityIsCurrent(actor.id, epoch),
+          },
+        );
+        switch (outcome.status) {
+          case 'confirmed':
+            queryClient.setQueryData(SYNDICATE_KEY(syndicateId), outcome.syndicate);
+            void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
+            invalidateWalletSurfaces(queryClient);
+            return { ok: true, funded: outcome.funded };
+          case 'unconfirmed':
+            return { ok: false, outcome: 'unconfirmed', intent: outcome.intent };
+          case 'pending':
+            return { ok: false, outcome: 'pending', intent: outcome.intent };
+          case 'store_unavailable':
+            throw new Error(
+              'This device couldn’t verify your last contribution — check the pool before committing again.',
+            );
+          case 'ignored':
+          case 'none':
+            // The session moved on, or nothing was pending — present nothing.
+            return { ok: false, outcome: 'ignored' };
+          case 'rejected': {
+            const error = outcome.error;
+            const issue = syndicatesService.syndicateIssueFromError(error);
+            if (issue) return { ok: false, issue };
+            if (syndicatesService.isInsufficientFundsError(error)) {
+              return { ok: false, issue: 'insufficient_funds' };
+            }
+            // A gone pool is the same verdict the local rules give a
+            // closed one — anything else throws for the caller to toast.
+            if (error instanceof ApiRequestError && error.status === 404) {
+              return { ok: false, issue: 'pool_closed' };
+            }
+            throw error ?? new Error('Contribution not accepted');
           }
-          // A gone pool is the same verdict the local rules give a
-          // closed one — anything else throws for the caller to toast.
-          if (error instanceof ApiRequestError && error.status === 404) {
-            return { ok: false, issue: 'pool_closed' };
-          }
-          throw error;
         }
       }
       const list = queryClient.getQueryData<Syndicate[]>(SYNDICATES_KEY) ?? seedSyndicates();
@@ -425,6 +716,64 @@ export function useSyndicateActions() {
         };
       });
       return { ok: true, funded: closesPool };
+    },
+
+    /**
+     * Resolve the pool's persisted contribution intent (P1) — the
+     * "check result" action behind an unconfirmed outcome. Replays the
+     * SAME key with no client-side validation: the backend's replay check
+     * answers with the stored response when the original committed, and a
+     * fresh attempt when it did not — so this is never a second
+     * commitment and never a new key. Live mode only; fixture contributions
+     * are local cache writes with no ambiguous outcomes.
+     */
+    async resolveContribution(
+      syndicateId: string,
+      actor: SyndicateActor,
+    ): Promise<ContributeResult> {
+      if (DATA_MODE !== 'live') return { ok: false, outcome: 'ignored' };
+      const epoch = sessionEpoch();
+      const outcome = await runLiveSyndicateContribution(
+        defaultContributionStore(),
+        actor,
+        { syndicateId },
+        { kind: 'resolve' },
+        {
+          submit: (id, amount, key) =>
+            syndicatesService.contributeToSyndicate(id, { amountGbp: amount, idempotencyKey: key }),
+          isCurrent: () => sessionIdentityIsCurrent(actor.id, epoch),
+        },
+      );
+      switch (outcome.status) {
+        case 'confirmed':
+          queryClient.setQueryData(SYNDICATE_KEY(syndicateId), outcome.syndicate);
+          void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
+          invalidateWalletSurfaces(queryClient);
+          return { ok: true, funded: outcome.funded };
+        case 'unconfirmed':
+          return { ok: false, outcome: 'unconfirmed', intent: outcome.intent };
+        case 'pending':
+          return { ok: false, outcome: 'pending', intent: outcome.intent };
+        case 'store_unavailable':
+          throw new Error(
+            'This device couldn’t verify your last contribution — check the pool before committing again.',
+          );
+        case 'ignored':
+        case 'none':
+          return { ok: false, outcome: 'ignored' };
+        case 'rejected': {
+          const error = outcome.error;
+          const issue = syndicatesService.syndicateIssueFromError(error);
+          if (issue) return { ok: false, issue };
+          if (syndicatesService.isInsufficientFundsError(error)) {
+            return { ok: false, issue: 'insufficient_funds' };
+          }
+          if (error instanceof ApiRequestError && error.status === 404) {
+            return { ok: false, issue: 'pool_closed' };
+          }
+          throw error ?? new Error('Contribution not accepted');
+        }
+      }
     },
   };
 }

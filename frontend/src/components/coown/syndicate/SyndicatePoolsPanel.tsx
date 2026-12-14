@@ -182,12 +182,91 @@ export function SyndicatePoolsPanel({
     void load('initial');
   }, [load]);
 
+  const refreshDetail = React.useCallback(async () => {
+    if (!selectedId) return;
+    try {
+      const syndicate = await fetchSyndicateById(selectedId);
+      setDetail(syndicate);
+      setPools((prev) => prev.map((p) => (p.id === syndicate.id ? syndicate : p)));
+    } catch {
+      // Detail refresh is best-effort — the list reload covers staleness.
+    }
+  }, [selectedId]);
+
+  /**
+   * One contribution attempt through the persisted-intent lifecycle
+   * (services/syndicateContributionAttempt.ts). The key belongs to the
+   * intent: a retry, or a cold start, replays the SAME key — so a
+   * response lost after commit can never debit the escrow twice, and an
+   * ambiguous outcome is never told as a failure or a success. The typed
+   * amount is cleared only on a confirmed commit.
+   */
+  const runContribution = React.useCallback(async (
+    syndicateId: string,
+    action: SyndicateContributionAction,
+  ) => {
+    const scope = getAccountScope();
+    setBusy('contribute');
+    if (action.kind === 'resolve') setResolvingIntent(true);
+    try {
+      const outcome = await runSyndicateContribution(scope, { syndicateId }, action);
+      switch (outcome.status) {
+        case 'confirmed':
+          setPendingIntent(null);
+          // Confirmed commit — now, and only now, the amount is consumed.
+          setAmountInput('');
+          show(
+            outcome.funded ? t('pools.contribute.recordedFunded') : t('pools.contribute.recorded'),
+            'success',
+          );
+          await refreshDetail();
+          await load('refresh');
+          break;
+        case 'rejected':
+          // Definite: the server proved no commitment exists for this key.
+          // The amount stays so the person can correct it; the next tap
+          // starts a fresh intent.
+          setPendingIntent(null);
+          show(parseApiError(outcome.error, t('pools.errors.contributeFallback')).message, 'error');
+          break;
+        case 'unconfirmed':
+          // §37.7 unknown outcome — a state, not a success and not a plain
+          // failure. The intent (and its key) persists; the composer keeps
+          // the amount and offers the check-result action.
+          setPendingIntent(outcome.intent);
+          show(t('pools.contribute.checkBody'), 'info');
+          break;
+        case 'pending':
+          // A different-amount intent is unresolved — restore it and say
+          // why the new amount can't fire yet.
+          setPendingIntent(outcome.intent);
+          setAmountInput(String(outcome.intent.amountGbp));
+          show(t('pools.contribute.checkBody'), 'info');
+          break;
+        case 'store_unavailable':
+          // The device can't verify a previous write — firing a fresh one
+          // could double-commit. Fail closed with the honest reason.
+          show(t('pools.contribute.storeUnavailable'), 'error');
+          break;
+        case 'none':
+        case 'ignored':
+          // Nothing to resolve, or the account/in-flight guard spoke — the
+          // outcome belongs to another session or already settled.
+          break;
+      }
+    } finally {
+      setBusy(null);
+      setResolvingIntent(false);
+    }
+  }, [load, refreshDetail, show, t]);
+
   const openDetail = React.useCallback(async (syndicateId: string) => {
     setSelectedId(syndicateId);
     setDetail(null);
     setDetailAsset(null);
     setDetailError(null);
     setAmountInput('');
+    setPendingIntent(null);
     setDetailLoading(true);
     try {
       const syndicate = await fetchSyndicateById(syndicateId);
@@ -204,12 +283,25 @@ export function SyndicatePoolsPanel({
           setDetailAsset(null);
         }
       }
+      // P1 cold start: the app was killed mid-contribute, or an earlier
+      // attempt's outcome was never resolved. Restore the amount and
+      // resolve by replaying the SAME key — the server's replay check
+      // answers with the stored response when the original committed, so
+      // this is a lookup of the person's own persisted intent, never a
+      // fresh commitment and never a new key.
+      const scope = getAccountScope();
+      const intent = scope.ownerId ? peekContributionIntent(scope, syndicateId) : null;
+      if (intent) {
+        setAmountInput(String(intent.amountGbp));
+        setPendingIntent(intent);
+        void runContribution(syndicateId, { kind: 'resolve' });
+      }
     } catch (err) {
       setDetailError(err instanceof Error ? err.message : t('pools.errors.loadPool'));
     } finally {
       setDetailLoading(false);
     }
-  }, [assetsById, t]);
+  }, [assetsById, runContribution, t]);
 
   const closeDetail = React.useCallback(() => {
     setSelectedId(null);
@@ -217,28 +309,20 @@ export function SyndicatePoolsPanel({
     setDetailAsset(null);
     setDetailError(null);
     setAmountInput('');
+    setPendingIntent(null);
   }, []);
-
-  const refreshDetail = React.useCallback(async () => {
-    if (!selectedId) return;
-    try {
-      const syndicate = await fetchSyndicateById(selectedId);
-      setDetail(syndicate);
-      setPools((prev) => prev.map((p) => (p.id === syndicate.id ? syndicate : p)));
-    } catch {
-      // Detail refresh is best-effort — the list reload covers staleness.
-    }
-  }, [selectedId]);
 
   /**
    * Runs a pool action and propagates it: the open pool is re-read, the list
    * is re-read, so the row on the hub and this panel agree. A failure is
    * rethrown rather than swallowed into a toast — the caller states it where the
-   * person acted. A confirmation states it inline in the sheet with the retry
-   * still live; the inline contribute control states it as a toast.
+   * person acted, and a confirmation states it inline in the sheet with the
+   * retry still live. Contributions no longer route through here: they own a
+   * persisted-intent lifecycle (runContribution) that resolves ambiguous
+   * outcomes instead of re-firing them.
    */
   const runAction = React.useCallback(async (
-    kind: 'contribute' | 'withdraw' | 'execute' | 'dissolve',
+    kind: 'withdraw' | 'execute' | 'dissolve',
     fn: () => Promise<unknown>,
     successMessage: string,
   ) => {
@@ -270,18 +354,11 @@ export function SyndicatePoolsPanel({
       show(copy[issue] ?? t('pools.errors.contributeFallback'), 'error');
       return;
     }
-    const key = createStableId('syn_contrib');
     // The inline control owns its own failure: no confirmation sheet is open to
-    // carry it, so the reason goes to the toast.
-    void runAction(
-      'contribute',
-      () => contributeToSyndicate(detail.id, amount, key).then((r) => r.syndicate),
-      amount >= remainingGbp(detail, detailAsset) - 0.005
-        ? t('pools.contribute.recordedFunded')
-        : t('pools.contribute.recorded'),
-    ).catch((err) => show(parseApiError(err, t('pools.errors.generic')).message, 'error'));
-    setAmountInput('');
-  }, [amountInput, detail, detailAsset, runAction, show, userId, t]);
+    // carry it, so runContribution states every outcome — success, definite
+    // rejection, or the §37.7 unknown outcome — where the person acted.
+    void runContribution(detail.id, { kind: 'submit', amountGbp: amount });
+  }, [amountInput, detail, detailAsset, runContribution, show, userId, t]);
 
   const handleWithdraw = React.useCallback(() => {
     if (!detail || !userId) return;
@@ -314,13 +391,43 @@ export function SyndicatePoolsPanel({
       confirmLabel: t('pools.execute.confirm'),
       cancelLabel: t('pools.execute.notYet'),
       failureCopy: t('pools.errors.generic'),
-      onConfirm: () => runAction(
-        'execute',
-        () => executeSyndicate(detail.id),
-        t('pools.execute.done'),
-      ),
+      onConfirm: async () => {
+        try {
+          await runAction(
+            'execute',
+            () => executeSyndicate(detail.id),
+            t('pools.execute.done'),
+          );
+        } catch (err) {
+          // P2 — the ambiguous execute. This POST may have committed while
+          // its response was lost; the retry then meets 409
+          // SYNDICATE_NOT_OPEN ("Pool is executed — it cannot be
+          // executed"). Showing that as a failure would tell the person a
+          // succeeded money-move failed. Re-read the pool and render its
+          // actual state: executed ⇒ the buy did run — resolve as success
+          // with the pool's own copy. Anything else (dissolved, gone) is
+          // an honest failure, and the caches refresh so the panel never
+          // renders a pool the server has already moved past.
+          if (isSyndicateNotOpenError(err)) {
+            let pool: Syndicate | null = null;
+            try {
+              pool = await fetchSyndicateById(detail.id);
+            } catch {
+              pool = null;
+            }
+            if (pool?.status === 'executed') {
+              show(t('pools.execute.done'), 'success');
+              await refreshDetail();
+              await load('refresh');
+              return;
+            }
+            await Promise.allSettled([refreshDetail(), load('refresh')]);
+          }
+          throw err;
+        }
+      },
     });
-  }, [confirmation, detail, detailAsset, runAction, t, userId]);
+  }, [confirmation, detail, detailAsset, load, refreshDetail, runAction, show, t, userId]);
 
   const handleDissolve = React.useCallback(() => {
     if (!detail || !userId) return;
@@ -389,6 +496,14 @@ export function SyndicatePoolsPanel({
         amountInput={amountInput}
         onAmountChange={setAmountInput}
         busy={busy}
+        pendingContribution={
+          pendingIntent
+            ? { amountGbp: pendingIntent.amountGbp, resolving: resolvingIntent }
+            : null
+        }
+        onCheckContribution={() => {
+          if (detail) void runContribution(detail.id, { kind: 'resolve' });
+        }}
         onBack={closeDetail}
         onOpenAsset={onOpenAsset}
         onContribute={handleContribute}
@@ -484,6 +599,8 @@ function PoolDetail({
   amountInput,
   onAmountChange,
   busy,
+  pendingContribution,
+  onCheckContribution,
   onBack,
   onOpenAsset,
   onContribute,
@@ -501,6 +618,9 @@ function PoolDetail({
   amountInput: string;
   onAmountChange: (value: string) => void;
   busy: 'contribute' | 'withdraw' | 'execute' | 'dissolve' | null;
+  /** P1 — an unresolved persisted contribution intent for this pool. */
+  pendingContribution: { amountGbp: number; resolving: boolean } | null;
+  onCheckContribution: () => void;
   onBack: () => void;
   onOpenAsset?: (assetId: string) => void;
   onContribute: () => void;
@@ -701,6 +821,38 @@ function PoolDetail({
                           ? t('pools.issues.overRemaining', { remaining: formatCoOwnGbp(remaining) })
                           : t('pools.issues.closed')}
                 </Text>
+              ) : null}
+              {/* P1 — an unresolved persisted intent: the amount above is the
+                  restored one. While resolving, the replay of the SAME key is
+                  in flight; once it lands ambiguous, this row is the §37.7
+                  "check result" treatment — the intent is never re-fired with
+                  a new key and never claimed as settled. */}
+              {pendingContribution ? (
+                <View style={styles.pendingRow} accessibilityRole="alert">
+                  <Text style={[styles.pendingText, { color: colors.textSecondary }]}>
+                    {pendingContribution.resolving
+                      ? t('pools.contribute.confirming')
+                      : t('pools.contribute.checkBody')}
+                  </Text>
+                  {!pendingContribution.resolving ? (
+                    <AnimatedPressable
+                      onPress={onCheckContribution}
+                      disabled={busy != null}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('pools.contribute.checkA11y')}
+                      accessibilityState={{ disabled: busy != null }}
+                    >
+                      <Text
+                        style={[
+                          styles.pendingAction,
+                          { color: colors.brand, opacity: busy != null ? 0.5 : 1 },
+                        ]}
+                      >
+                        {t('pools.contribute.checkResult')}
+                      </Text>
+                    </AnimatedPressable>
+                  ) : null}
+                </View>
               ) : null}
               <ActionButton
                 label={busy === 'contribute' ? t('pools.actions.committing') : member ? t('pools.actions.addToCommitment') : t('pools.actions.joinPool')}
@@ -1037,6 +1189,25 @@ const styles = StyleSheet.create({
   issueText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
+  },
+  // The unresolved-intent row: quiet status text + one text action. No card,
+  // no pill — the composer already owns this block's containment.
+  pendingRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: Space.smPlus,
+    marginTop: Space.xxs,
+  },
+  pendingText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+  },
+  pendingAction: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    paddingVertical: Space.xxs,
   },
   actionStack: { gap: Space.sm, marginTop: Space.xs },
   actionButton: {
