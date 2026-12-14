@@ -242,6 +242,20 @@ export default function CreateAuctionScreen() {
   // fired once at submit time.
   const [fieldTouched, setFieldTouched] = useState<Partial<Record<AuctionDraftField, boolean>>>({});
   const [launchAttempted, setLaunchAttempted] = useState(false);
+  // Live draft validity — same rules the launch path enforces, evaluated on
+  // every keystroke so fields can flag themselves and the dock can gate.
+  // Declared here, ahead of every consumer: the draft-persistence effect
+  // below reads it in its dependency array, which evaluates at render time.
+  const draftFields = useMemo(
+    () => ({
+      startingBidInput,
+      reservePriceInput,
+      buyNowEnabled,
+      buyNowInput,
+      minIncrementInput,
+    }),
+    [startingBidInput, reservePriceInput, buyNowEnabled, buyNowInput, minIncrementInput],
+  );
   // One idempotency key per draft fingerprint: a retried launch after a
   // failed request must reuse the same key, and a materially changed draft
   // must get a fresh one — regenerating on every attempt defeats the
@@ -407,8 +421,13 @@ export default function CreateAuctionScreen() {
     if (!restoreSettledRef.current || resultData) return;
     // The snapshot is built from this render's values — the timeout fires
     // with exactly the draft the seller paused on, never a later one.
+    // Without a named owner this session manages no record — it neither
+    // writes nor deletes (a guest deep-linking here must not erase the
+    // owner's draft).
     const persistable = isAuctionDraftPersistable(draftFields, selectedListingId);
-    const write = persistable && sellerId
+    const write: (() => void) | null = !sellerId
+      ? null
+      : persistable
       ? () => {
           const fingerprint = auctionDraftFingerprint(draftFields, {
             listingId: selectedListingId,
@@ -687,18 +706,6 @@ export default function CreateAuctionScreen() {
     });
   }, [startInMinutes, t]);
 
-  // Live draft validity — same rules the launch path enforces, evaluated on
-  // every keystroke so fields can flag themselves and the dock can gate.
-  const draftFields = useMemo(
-    () => ({
-      startingBidInput,
-      reservePriceInput,
-      buyNowEnabled,
-      buyNowInput,
-      minIncrementInput,
-    }),
-    [startingBidInput, reservePriceInput, buyNowEnabled, buyNowInput, minIncrementInput],
-  );
   // What the bid step will really be. Resolved through the shared bid-increment authority in GBP —
   // the currency a lot is stored and bid in — because the price tiers are GBP-denominated and the
   // seller's own step is a FLOOR: the app never lets a lot be outbid by less than the tier for its

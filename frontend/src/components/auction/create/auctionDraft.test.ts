@@ -6,7 +6,10 @@ import {
   buildAuctionPayloadAmounts,
   resolveAuctionBidStepPreview,
   auctionDraftFingerprint,
-  type AuctionDraftFields } from './auctionDraft';
+  isAuctionDraftPersistable,
+  parseAuctionDraftSnapshot,
+  type AuctionDraftFields,
+  type AuctionDraftSnapshot } from './auctionDraft';
 
 const baseFields: AuctionDraftFields = {
   startingBidInput: '100',
@@ -213,5 +216,96 @@ describe('auctionDraftFingerprint', () => {
     const a = auctionDraftFingerprint(baseFields, extra);
     expect(a).not.toBe(auctionDraftFingerprint(baseFields, { ...extra, listingId: 'l2' }));
     expect(a).not.toBe(auctionDraftFingerprint(baseFields, { ...extra, durationHours: 12 }));
+  });
+});
+
+// ── Launch-draft durability ─────────────────────────────────────────
+// The persisted record is the draft the screen holds plus the
+// (fingerprint → idempotency-key) pairing. The writer only keeps a draft
+// that names a piece and a parseable bid; the reader refuses anything it
+// cannot fully account for — another seller's record, a future version, a
+// malformed number — because a coerced guess would ride into the launch
+// path as if the seller had typed it.
+
+describe('launch-draft persistence', () => {
+  const timing = {
+    listingId: 'listing-1',
+    startInMinutes: 30,
+    durationHours: 24,
+    antiSnipingMode: 'tight' as const,
+  };
+
+  function snapshot(overrides: Partial<AuctionDraftSnapshot> = {}): AuctionDraftSnapshot {
+    return {
+      v: 1,
+      sellerId: 'seller-1',
+      fields: baseFields,
+      ...timing,
+      fingerprint: auctionDraftFingerprint(baseFields, timing),
+      idempotencyKey: 'key-1',
+      savedAt: 1_733_100_000_000,
+      ...overrides,
+    };
+  }
+
+  it('isAuctionDraftPersistable requires a piece and a parseable starting bid', () => {
+    expect(isAuctionDraftPersistable(baseFields, 'listing-1')).toBe(true);
+    expect(isAuctionDraftPersistable(baseFields, '')).toBe(false);
+    expect(isAuctionDraftPersistable({ ...baseFields, startingBidInput: '' }, 'listing-1')).toBe(false);
+    expect(isAuctionDraftPersistable({ ...baseFields, startingBidInput: 'abc' }, 'listing-1')).toBe(false);
+    expect(isAuctionDraftPersistable({ ...baseFields, startingBidInput: '0' }, 'listing-1')).toBe(false);
+  });
+
+  it('the persisted fingerprint is the launch path’s own fingerprint for the same draft', () => {
+    // The pairing survives a restart only if the restored record carries
+    // the fingerprint the launch path will recompute for the restored
+    // fields — one spelling of the rule, two call sites.
+    const stored = snapshot();
+    expect(stored.fingerprint).toBe(auctionDraftFingerprint(stored.fields, timing));
+  });
+
+  it('round-trips a well-formed record for its own seller', () => {
+    const stored = snapshot();
+    const parsed = parseAuctionDraftSnapshot(JSON.parse(JSON.stringify(stored)), 'seller-1');
+    expect(parsed).toEqual(stored);
+  });
+
+  it('refuses another seller’s record', () => {
+    expect(parseAuctionDraftSnapshot(snapshot(), 'seller-2')).toBeNull();
+    expect(parseAuctionDraftSnapshot(snapshot(), null)).toBeNull();
+    expect(parseAuctionDraftSnapshot(snapshot(), undefined)).toBeNull();
+  });
+
+  it('refuses a record from a future shape or a broken one', () => {
+    expect(parseAuctionDraftSnapshot({ ...snapshot(), v: 2 }, 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot('not an object', 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot(null, 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot({ ...snapshot(), durationHours: -3 }, 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot({ ...snapshot(), durationHours: '24' }, 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot({ ...snapshot(), antiSnipingMode: 'relaxed' }, 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot({ ...snapshot(), idempotencyKey: '' }, 'seller-1')).toBeNull();
+    expect(parseAuctionDraftSnapshot({ ...snapshot(), fingerprint: '' }, 'seller-1')).toBeNull();
+  });
+
+  it('refuses a record that is no longer a draft the launch path would accept', () => {
+    // No piece, or a bid that no longer parses — nothing to restore.
+    expect(parseAuctionDraftSnapshot(snapshot({ listingId: '' }), 'seller-1')).toBeNull();
+    expect(
+      parseAuctionDraftSnapshot(
+        snapshot({ fields: { ...baseFields, startingBidInput: 'oops' } }),
+        'seller-1',
+      ),
+    ).toBeNull();
+  });
+
+  it('keeps the money fields as the seller typed them — parsing belongs to validation', () => {
+    // The restore must not normalise '12,50' into '12.5' behind the
+    // seller's back; the keystroke validation pass owns interpretation.
+    const fields = { ...baseFields, startingBidInput: '12,50', minIncrementInput: '4' };
+    const parsed = parseAuctionDraftSnapshot(
+      snapshot({ fields, fingerprint: auctionDraftFingerprint(fields, timing) }),
+      'seller-1',
+    );
+    expect(parsed?.fields.startingBidInput).toBe('12,50');
   });
 });
