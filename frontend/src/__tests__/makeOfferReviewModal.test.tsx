@@ -19,6 +19,7 @@ describe('offer review modal', () => {
     act(() => { renderer = TestRenderer.create(<MakeOfferReviewSheet
       isCounterOffer={false} previousOffer={undefined} itemImageUri={undefined} title="Jacket"
       price={100} numericOfferGbp={80} platformChargeGbp={4} total={84} expiryHours={24}
+      message=""
       errorMsg="" isSubmitting={false} counterpartyHandle={null} counterpartyStanding={null}
       counterpartyPauseLine={null} onMessageSeller={vi.fn()} onDismiss={onDismiss}
       onRetry={vi.fn()} onConfirm={vi.fn()} />); });
@@ -31,6 +32,7 @@ describe('offer review modal', () => {
     act(() => { renderer.update(<MakeOfferReviewSheet
       isCounterOffer={false} previousOffer={undefined} itemImageUri={undefined} title="Jacket"
       price={100} numericOfferGbp={80} platformChargeGbp={4} total={84} expiryHours={24}
+      message=""
       errorMsg="" isSubmitting counterpartyHandle={null} counterpartyStanding={null}
       counterpartyPauseLine={null} onMessageSeller={vi.fn()} onDismiss={onDismiss}
       onRetry={vi.fn()} onConfirm={vi.fn()} />); });

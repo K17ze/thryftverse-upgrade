@@ -74,6 +74,22 @@ export function isLikerOffer(offer: ListingOffer): boolean {
 }
 
 /**
+ * The optional note the round's author wrote alongside this offer, or null
+ * when none was attached. The server stores the note as
+ * `metadata.offerMessage` (the create/counter routes fold the submitted
+ * `message` into the row's metadata) and `mapRow` returns metadata on every
+ * offer read, so this is the read side of the same fact the composer writes.
+ * A note that is not a string, or is only whitespace, states no note — the
+ * row renders nothing rather than an empty quote.
+ */
+export function readOfferMessage(offer: ListingOffer): string | null {
+  const raw = offer.metadata?.offerMessage;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
  * Compact "£18 you · £24 Alice" history line for the rounds before this
  * one. Returns null when there is no earlier round — the row then renders
  * no history line at all.

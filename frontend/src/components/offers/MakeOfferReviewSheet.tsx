@@ -20,6 +20,10 @@ export interface MakeOfferReviewSheetProps {
   platformChargeGbp: number;
   total: number;
   expiryHours: number;
+  /** The note the author attached to this offer, shown back before it is
+   *  sent — the commitment step states everything the record will carry.
+   *  Rendered only when a note was actually written. */
+  message: string;
   errorMsg: string;
   isSubmitting: boolean;
   /** The counterparty this offer is addressed to, stated at the moment of commitment:
@@ -49,6 +53,7 @@ export function MakeOfferReviewSheet({
   platformChargeGbp,
   total,
   expiryHours,
+  message,
   errorMsg,
   isSubmitting,
   counterpartyHandle,
@@ -162,6 +167,23 @@ export function MakeOfferReviewSheet({
             {t('offers:make.review.validFor', { hours: expiryHours })}
           </Text>
         </View>
+
+        {/* The note the author attached — quoted back as theirs before the
+            offer is committed, because after this step it is part of the
+            record the other party reads. Absent when no note was written. */}
+        {message.trim() ? (
+          <View style={styles.reviewMessageBlock}>
+            <Text style={[styles.reviewMessageLabel, { color: colors.textMuted }]}>
+              {t('offers:make.review.messageLabel', { defaultValue: 'Your message' })}
+            </Text>
+            <Text
+              style={[styles.reviewMessageText, { color: colors.textSecondary }]}
+              numberOfLines={4}
+            >
+              {message.trim()}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Summary rows */}
         <View style={[styles.reviewSummaryRow, { borderBottomColor: colors.borderSubtle }]}>

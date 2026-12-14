@@ -64,7 +64,9 @@ export interface ListingOffer extends CheckoutHoldFacts {
   conversationId: string | null;
   parentOfferId: string | null;
   /** Server-authored metadata — `metadata.source === 'offer_to_likers'`
-   *  marks the seller's fan-out to wishlist likers. */
+   *  marks the seller's fan-out to wishlist likers. `metadata.offerMessage`
+   *  is the optional note the round's author wrote alongside it (eBay "add a
+   *  message" parity); it is null/absent when no note was attached. */
   metadata: Record<string, unknown>;
   offeredByUserId: string;
   /** The order this offer is bound to once accepted — lets offer surfaces
@@ -137,6 +139,11 @@ export interface CreateListingOfferInput {
   conversationId?: string;
   idempotencyKey: string;
   metadata?: Record<string, unknown>;
+  /** The optional note the author writes alongside this opening offer. The
+   *  server stores it as `metadata.offerMessage` and every offer read returns
+   *  it there. Omit it (or send an empty string) to attach no note. The server
+   *  caps it at 500 trimmed characters and rejects a longer one. */
+  message?: string;
 }
 
 /** `POST /offers/:id/counter` request body. */
@@ -145,6 +152,9 @@ export interface CounterListingOfferInput {
   expiryHours?: number;
   conversationId?: string;
   idempotencyKey: string;
+  /** The optional note the author writes alongside this counter. Stored and
+   *  returned exactly as {@link CreateListingOfferInput.message}. */
+  message?: string;
 }
 
 /** Seller-authored fan-out (`POST /listings/:id/offers-to-likers`). The

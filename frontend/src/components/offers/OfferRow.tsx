@@ -13,7 +13,7 @@ import { formatTime } from '../../utils/dateFormat';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
-import { isLikerOffer, offerAuthorId } from './offerChains';
+import { isLikerOffer, offerAuthorId, readOfferMessage } from './offerChains';
 import { IconSize } from '../../theme/iconTokens';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
@@ -349,6 +349,11 @@ export function OfferRow({
     ? formatOfferTimeLeft(offer.expiresAt, nowMs, t)
     : null;
   const awaitingMyResponse = !ownMove;
+  // The note the round's author attached to this offer, when they wrote one.
+  // It is part of the offer record (`metadata.offerMessage`), rendered here
+  // as the author's words — never a badge, never a chip, just the note they
+  // wrote, at the strength of a secondary line.
+  const message = readOfferMessage(offer);
 
   const metaParts: string[] = [authorLabel];
   if (offer.counterRound > 0) metaParts.push(t('offers:row.round', { round: offer.counterRound }));
@@ -373,7 +378,7 @@ export function OfferRow({
         : null;
   const holdLapsed = hold.state === 'lapsed';
 
-  const a11y = `${listingTitle ?? t('offers:row.listingFallback')} — ${direction === 'received' ? t('offers:row.from') : t('offers:row.to')} ${counterpartyLabel}, offer ${amount}, ${statusWord}, ${metaParts.join(', ')}${timeLeft ? `, ${timeLeft}` : ''}${holdMessage ? `, ${holdMessage}` : ''}`;
+  const a11y = `${listingTitle ?? t('offers:row.listingFallback')} — ${direction === 'received' ? t('offers:row.from') : t('offers:row.to')} ${counterpartyLabel}, offer ${amount}, ${statusWord}, ${metaParts.join(', ')}${timeLeft ? `, ${timeLeft}` : ''}${holdMessage ? `, ${holdMessage}` : ''}${message ? `, ${t('offers:row.message', { defaultValue: 'Message' })}: ${message}` : ''}`;
 
   return (
     <View style={styles.row}>
@@ -407,6 +412,18 @@ export function OfferRow({
               {` · ${metaParts.join(' · ')}`}
             </Text>
           </View>
+          {message ? (
+            // The author's own note, quoted at secondary strength. Two lines
+            // is what a row can carry; the full note is one tap away in the
+            // negotiation thread the row opens.
+            <Text
+              style={styles.message}
+              numberOfLines={2}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            >
+              {message}
+            </Text>
+          ) : null}
           {isReconciling ? (
             // Unknown-outcome marker (§37.7): the lifecycle tap's response
             // was dropped — the row is quiet-checking, not silently pending.
@@ -600,6 +617,16 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted,
       fontVariant: ['tabular-nums'],
+    },
+    // The offer note: the author's words at meta strength, one step above the
+    // muted history line — a note someone wrote is content, not a footnote.
+    message: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textSecondary,
+      marginTop: Space.xxs,
     },
     // Same shape as OrderHoldNotice: an icon that is not announced on its own,
     // and text that stays legible at large system text.

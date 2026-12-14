@@ -20,6 +20,10 @@ export interface OfferTerms {
   conversationId?: string;
   source?: 'detail_sheet' | 'initial';
   originalPriceGbp?: number;
+  /** The optional note the author attached to this offer. Persisted with the
+   *  attempt so an idempotent replay re-sends the identical note, and so the
+   *  recovery path can state what was actually submitted. */
+  message?: string;
 }
 
 export interface ListingOfferAttempt extends OfferTerms {
@@ -42,7 +46,8 @@ function validTerms(terms: Record<string, unknown>): boolean {
       && terms.conversationId.length >= 2 && terms.conversationId.length <= 120))
     && (terms.source === undefined || terms.source === 'detail_sheet' || terms.source === 'initial')
     && (terms.originalPriceGbp === undefined || (typeof terms.originalPriceGbp === 'number'
-      && Number.isFinite(terms.originalPriceGbp) && terms.originalPriceGbp >= 0));
+      && Number.isFinite(terms.originalPriceGbp) && terms.originalPriceGbp >= 0))
+    && (terms.message === undefined || (typeof terms.message === 'string' && terms.message.length <= 500));
 }
 
 export function decodeOfferAttempt(raw: string | undefined, ownerId: string, target: OfferTarget): ListingOfferAttempt | null {
@@ -104,7 +109,7 @@ export async function runOfferAttempt(
       return { status: 'ignored' };
     }
     if (!isAccountScopeCurrent(scope)) return { status: 'ignored' };
-    const { idempotencyKey, offerPriceGbp, expiryHours, conversationId, source, originalPriceGbp } = attempt;
+    const { idempotencyKey, offerPriceGbp, expiryHours, conversationId, source, originalPriceGbp, message } = attempt;
     const confirm = (offer: ListingOffer): OfferAttemptResult => {
       if (!isAccountScopeCurrent(scope)) return { status: 'ignored' };
       if (!offer.id || offer.offeredByUserId !== ownerId || offer.listingId !== target.listingId
@@ -123,7 +128,7 @@ export async function runOfferAttempt(
     }
 
     try {
-      const input = { idempotencyKey, offerPriceGbp, expiryHours, conversationId };
+      const input = { idempotencyKey, offerPriceGbp, expiryHours, conversationId, message };
       const offer = target.parentOfferId
         ? await counterListingOfferOnApi(target.parentOfferId, input, scope)
         : await createListingOfferOnApi({

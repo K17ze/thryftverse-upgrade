@@ -80,6 +80,10 @@ export interface MakeOfferSubmissionResult {
   setShowReview: Dispatch<SetStateAction<boolean>>;
   expiryHours: number;
   setExpiryHours: Dispatch<SetStateAction<number>>;
+  /** The optional note the author is composing with this offer. Sent with the
+   *  create/counter call and stored by the server as `metadata.offerMessage`. */
+  message: string;
+  setMessage: Dispatch<SetStateAction<string>>;
   handleOfferChange: (value: string) => void;
   applyQuickOffer: (percentage: number) => void;
   handleReviewOffer: () => void;
@@ -148,6 +152,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const ownerId = getAccountScope().ownerId;
   const isSubmitting = attempt.isWorking;
   const [expiryHours, setExpiryHours] = useState(48);
+  const [message, setMessage] = useState('');
   const [showReview, setShowReview] = useState(false);
   const [confirmedOffer, setConfirmedOffer] = useState<ListingOffer | null>(null);
   const confirmedOfferRef = useRef<ListingOffer | null>(null);
@@ -167,6 +172,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     setChatResolutionFailed(false);
     setIsRetryingConfirmedOfferChat(false);
     setErrorMsg('');
+    setMessage('');
     setShowReview(false);
   }, [ownerId, itemId, parentOfferId]);
   // Latest server-quoted offer floor (GBP). Refreshed by the debounced
@@ -480,6 +486,10 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
       conversationId: routeConversationId,
       source: isCounterOffer ? undefined : 'initial',
       originalPriceGbp: price,
+      // An empty/whitespace note is not sent — the server's min(1) rule would
+      // otherwise reject it, and "no note" is a different fact from "an empty
+      // note". Trimmed to what the author actually wrote.
+      message: message.trim() || undefined,
     }));
   };
 
@@ -523,6 +533,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     setShowReview,
     expiryHours,
     setExpiryHours,
+    message,
+    setMessage,
     handleOfferChange,
     applyQuickOffer,
     handleReviewOffer,

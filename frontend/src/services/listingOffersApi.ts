@@ -106,6 +106,11 @@ export async function createListingOfferOnApi(
         conversationId: input.conversationId,
         idempotencyKey: input.idempotencyKey,
         metadata: input.metadata ?? {},
+        // The optional note travels as a top-level field; the route folds it
+        // into `metadata.offerMessage` (listingOffers.ts create). An empty or
+        // whitespace-only note is not sent at all — the server's
+        // `z.string().trim().min(1)` would otherwise reject the empty string.
+        ...(input.message && input.message.trim() ? { message: input.message.trim() } : {}),
       }),
     },
     { immediateWrite: true, accountScope: scope },
@@ -120,6 +125,8 @@ export async function counterListingOfferOnApi(
     expiryHours?: number;
     conversationId?: string;
     idempotencyKey: string;
+    /** The optional note the author writes alongside this counter. */
+    message?: string;
   },
   scope?: AccountScope,
 ): Promise<ListingOffer> {
@@ -133,6 +140,8 @@ export async function counterListingOfferOnApi(
         expiryHours: input.expiryHours ?? 48,
         conversationId: input.conversationId,
         idempotencyKey: input.idempotencyKey,
+        // Same rule as create: only a non-empty trimmed note is sent.
+        ...(input.message && input.message.trim() ? { message: input.message.trim() } : {}),
       }),
     },
     { immediateWrite: true, accountScope: scope },

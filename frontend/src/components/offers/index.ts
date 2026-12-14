@@ -24,10 +24,12 @@ export {
   offerAuthorId,
   isLikerOffer,
   chainHistorySummary,
+  readOfferMessage,
 } from './offerChains';
 export { MakeOfferItemSummary, type MakeOfferItemSummaryProps } from './MakeOfferItemSummary';
 export { MakeOfferPriceSection, type MakeOfferPriceSectionProps } from './MakeOfferPriceSection';
 export { MakeOfferExpirySection, type MakeOfferExpirySectionProps } from './MakeOfferExpirySection';
+export { MakeOfferMessageSection, OFFER_MESSAGE_MAX_LENGTH, type MakeOfferMessageSectionProps } from './MakeOfferMessageSection';
 export { MakeOfferSummarySection, type MakeOfferSummarySectionProps } from './MakeOfferSummarySection';
 export { MakeOfferErrorBlock, type MakeOfferErrorBlockProps } from './MakeOfferErrorBlock';
 export { MakeOfferReviewSheet, type MakeOfferReviewSheetProps } from './MakeOfferReviewSheet';

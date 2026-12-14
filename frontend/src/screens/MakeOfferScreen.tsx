@@ -11,6 +11,7 @@ import {
   MakeOfferItemSummary,
   MakeOfferPriceSection,
   MakeOfferExpirySection,
+  MakeOfferMessageSection,
   MakeOfferSummarySection,
   MakeOfferErrorBlock,
   MakeOfferReviewSheet,
@@ -100,6 +101,8 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     setShowReview,
     expiryHours,
     setExpiryHours,
+    message,
+    setMessage,
     handleOfferChange,
     applyQuickOffer,
     handleReviewOffer,
@@ -268,6 +271,13 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           onSelect={(hours) => { setExpiryHours(hours); haptics.tap(); }}
         />
 
+        {/* The optional note that travels with the offer (eBay "add a message"
+            parity). It is part of the offer record — stored as
+            metadata.offerMessage and read back on every surface that renders
+            this round — so it is composed here, beside the terms it explains,
+            and shown back in the review step before it is sent. */}
+        <MakeOfferMessageSection value={message} onChange={setMessage} />
+
         <MakeOfferSummarySection
           numericOfferGbp={numericOfferGbp}
           platformChargeGbp={platformChargeGbp}
@@ -312,6 +322,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           platformChargeGbp={platformChargeGbp}
           total={total}
           expiryHours={expiryHours}
+          message={message}
           errorMsg={errorMsg}
           isSubmitting={isSubmitting}
           counterpartyHandle={counterpartyHandle}

@@ -178,6 +178,44 @@ export const makeOfferScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     marginTop: Space.sm },
+  // ── Optional offer message (eBay "add a message" parity) ──
+  // A quiet field on the flat canvas: surface fill applied inline at the call
+  // site, one hairline-to-1pt border (the field boundary is the input's job),
+  // body type. No card, no pill chrome — it sits between the expiry chips and
+  // the summary like every other section on this screen.
+  messageSection: {
+    paddingTop: Space.lg,
+    paddingBottom: Space.xs },
+  messageInput: {
+    borderRadius: Radius.lg,
+    borderWidth: Stroke.standard,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.smPlus,
+    minHeight: 96,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily },
+  messageCounter: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    alignSelf: 'flex-end',
+    marginTop: Space.xs,
+    fontVariant: ['tabular-nums'] },
+  // ── Review sheet: the note the author attached ──
+  // The commitment step shows the note back before it is sent — the same
+  // words the other party will read, stated as the author's.
+  reviewMessageBlock: {
+    marginTop: Space.md,
+    gap: Space.xxs },
+  reviewMessageLabel: {
+    fontSize: TypographyV2.label.size,
+    fontFamily: TypographyV2.label.fontFamily,
+    letterSpacing: TypographyV2.label.letterSpacing,
+    textTransform: 'uppercase' },
+  reviewMessageText: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily },
   // ── Summary section ──
   summarySection: {
     paddingTop: Space.lg },
