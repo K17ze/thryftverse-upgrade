@@ -536,10 +536,12 @@ describe('renderComposition — video path', () => {
     expect(args).toContain('-filter_complex');
     const fc = args[args.indexOf('-filter_complex') + 1] as string;
     // The motion overlay folds into the animated media path: per-frame
-    // scale (eval=frame) and staircase position expressions sampled from
-    // the shared evaluator — not a static transform.
+    // scale (eval=frame) and frame-indexed staircase expressions sampled
+    // from the shared evaluator — not a static transform. The emitter walks
+    // a frame clock (t*fps+ε), not a seconds-based between() (see
+    // keyframeEvaluator.samplesToStaircaseExpr).
     expect(fc).toContain('eval=frame');
-    expect(fc).toContain('between(t,');
+    expect(fc).toContain('lt(t*');
     expect(fc).toContain('overlay=');
   });
 
@@ -1510,9 +1512,10 @@ describe('renderComposition — keyframed layers', () => {
     expect(allArgs).not.toContain('drawtext');
     // A keyframed layer is its own looped input, one frame per output frame.
     expect(args).toContain('-loop');
-    // Position is the same sampled staircase the preview evaluates, now
+    // Position is the same frame-indexed sampled staircase the preview
+    // evaluates (frame clock t*fps+ε, not a seconds-based between()), now
     // applied to the centre of the text raster instead of to drawn glyphs.
-    expect(allArgs).toMatch(/overlay=x='\(\(?if\(between\(t,/);
+    expect(allArgs).toMatch(/overlay=x='\(\(?if\(lt\(t\*/);
     // Opacity keyframes fold the static layer opacity into the alpha stage.
     expect(allArgs).toMatch(/a='alpha\(X,Y\)\*\(0\.4000\)\*1\.000'/);
     // The raster itself carries the authored face and colour.

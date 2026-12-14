@@ -144,10 +144,10 @@ export function ChatTransactionStrip({ listingId }: ChatTransactionStripProps) {
     if (terminal) return null;
     if (isSeller && normalised === 'paid' && shipByDate) {
       const dateLabel = new Date(shipByDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      if (shipByOverdue) return t('orders.list.deadlineOverdue');
-      if (shipByDaysLeft === 0) return t('orders.list.deadlineToday');
-      if (shipByDaysLeft === 1) return t('orders.list.deadlineTomorrow', { date: dateLabel });
-      return t('orders.list.deadlineBy', { date: dateLabel });
+      if (shipByOverdue) return t('orders:list.deadlineOverdue');
+      if (shipByDaysLeft === 0) return t('orders:list.deadlineToday');
+      if (shipByDaysLeft === 1) return t('orders:list.deadlineTomorrow', { date: dateLabel });
+      return t('orders:list.deadlineBy', { date: dateLabel });
     }
     if (!isSeller && etaWindow && isInTransitStatus(normalised)) {
       return t('orders.eta', { window: etaWindow });

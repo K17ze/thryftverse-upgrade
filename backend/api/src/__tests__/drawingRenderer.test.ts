@@ -59,7 +59,11 @@ describe('real drawing pixel rendering', () => {
     const curve = layer([{ ...stroke(), points: [{ x: 0.2, y: 0.8 }, { x: 0.5, y: 0.2 }, { x: 0.8, y: 0.8 }] }]);
     expect(await renderDrawingLayer(curve, 100, 100)).toEqual(await renderDrawingLayer(curve, 100, 100));
   });
-  it.each([{ tool: 'emoji' }, { sourceWidth: 0 }, { points: [{}] }])('refuses invalid or unsupported brush input %j', async invalid => {
+  // `tool: 'emoji'` is no longer in this list: emoji became a supported
+  // tool, and a stroke whose emoji fields were never stored renders at the
+  // documented defaults (pinned in emojiDrawingRenderer.test.ts — legacy
+  // strokes must keep drawing, not refuse).
+  it.each([{ sourceWidth: 0 }, { points: [{}] }])('refuses invalid or unsupported brush input %j', async invalid => {
     await expect(renderDrawingLayer(layer([{ ...stroke(), ...invalid }]), 100, 100)).rejects.toThrow();
   });
 });

@@ -145,21 +145,27 @@ describe('samplesToStaircaseExpr', () => {
     expect(samplesToStaircaseExpr([0.5, 0.5, 0.5], 30)).toBe('0.5000');
   });
 
-  it('emits a between() staircase for changing runs', () => {
-    // Two runs: 0 for frames 0–29 (t<1s), then 1.
+  it('emits a frame-indexed staircase for changing runs', () => {
+    // Two runs: 0 for frames 0–29 (t<1s), then 1. The emitter walks a
+    // frame clock (t*fps+ε), not a seconds-based between(): between() is
+    // inclusive at both ends, so `between(t,0,1)` would hand frame 30 —
+    // whose sample is already 1 — the previous run's value. The frame
+    // clock reproduces the sampled per-frame values exactly, which is the
+    // contract the preview↔export parity header states.
     const expr = samplesToStaircaseExpr(
       [...new Array(30).fill(0), ...new Array(30).fill(1)],
       30,
     );
-    expect(expr).toBe('if(between(t,0.0000,1.0000),0.0000,1.0000)');
+    expect(expr).toBe('if(lt(t*30+0.000001,30),0.0000,1.0000)');
   });
 
-  it('nests runs so the tail value is the fallback', () => {
+  it('nests runs over a balanced tree so the tail value is the fallback', () => {
     const expr = samplesToStaircaseExpr([0, 0.5, 1], 1);
-    // 1fps: three 1-second runs → innermost fallback is the last value.
+    // 1fps: three 1-second runs → split at the middle run, innermost
+    // fallback is the last value.
     expect(expr).toBe(
-      'if(between(t,0.0000,1.0000),0.0000,' +
-      'if(between(t,1.0000,2.0000),0.5000,1.0000))',
+      'if(lt(t*1+0.000001,1),0.0000,' +
+      'if(lt(t*1+0.000001,2),0.5000,1.0000))',
     );
   });
 });

@@ -120,6 +120,8 @@ const isMediaQuery = (text: string) =>
   text.includes('FROM listing_images') || text.includes('FROM media_derivatives');
 const isPromotedServingQuery = (text: string) =>
   text.includes('FROM listing_promotions p') && text.includes('spend_day = CURRENT_DATE');
+const isSellerStandingQuery = (text: string) =>
+  text.includes('FROM listings l') && text.includes('INNER JOIN users u') && text.includes('ANY($1::text[])');
 const isImpressionInsert = (text: string) =>
   text.includes('INSERT INTO promotion_impressions');
 
@@ -146,6 +148,23 @@ function fakeDb(organicCount: number, promotedCount: number) {
       if (isMediaQuery(text)) return empty<T>();
       if (isPromotedServingQuery(text)) {
         const rows = Array.from({ length: promotedCount }, (_, i) => promotedRow(i + 1));
+        return { rows, rowCount: rows.length } as unknown as QueryResult<T>;
+      }
+      if (isSellerStandingQuery(text)) {
+        // The blend's batched reputation read (resolveListingSellerStandings):
+        // one row per requested listing id carrying the published-review
+        // aggregate the sponsored card states. Without these rows the blend
+        // fails closed per unit — a sponsored card may not be served while
+        // its standing is unreadable — and the response degrades to
+        // organic-only, which would pin the wrong contract.
+        const ids = Array.isArray(params?.[0]) ? (params[0] as string[]) : [];
+        const rows = ids.map((id) => ({
+          listing_id: id,
+          seller_id: 'usr_ad',
+          seller_username: 'sponsored_seller',
+          avg_rating: '4.80',
+          review_count: '120',
+        }));
         return { rows, rowCount: rows.length } as unknown as QueryResult<T>;
       }
       return empty<T>();
