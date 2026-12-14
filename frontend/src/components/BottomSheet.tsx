@@ -19,7 +19,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useModalFocusManagement } from '../hooks/useModalFocusManagement';
 import { Motion } from '../theme/motionTokens';
-import { SheetChrome, sheetFrameFor } from '../theme/sheetChrome';
+import { SheetChrome, sheetContentWidthFor, sheetFrameFor } from '../theme/sheetChrome';
 import { useAppTheme } from '../theme/ThemeContext';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { LiquidGlassBackdrop } from './LiquidGlassBackdrop';
@@ -150,6 +150,10 @@ export function BottomSheet({
   const baseConfig = VARIANT_CONFIGS[variant];
   const variantConfig = baseConfig;
   const sheetFrame = sheetFrameFor(windowWidth);
+  // The sheet IS its content container: the width goes through the named
+  // content-width authority (same value as sheetFrame.width at the default
+  // cap), so the host cannot drift back to a literal width (sheetChromeHosts).
+  const sheetContentWidth = sheetContentWidthFor(windowWidth);
   const styles = React.useMemo(
     () => createStyles(colors, variantConfig),
     [colors, variantConfig],
@@ -292,7 +296,7 @@ export function BottomSheet({
           style={[
             styles.sheet,
             {
-              width: sheetFrame.width,
+              width: sheetContentWidth,
               left: sheetFrame.left,
               right: sheetFrame.right,
               height: sheetHeight + insets.bottom,

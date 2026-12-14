@@ -190,11 +190,14 @@ const UN_TOKENIZED_CEILINGS: Record<number, number> = {
   //            120 with no published shape for a field that grows with content (wave-71 measurement,
   //            .flagship/metrics/field-height-owners-wave71.json). Naming the sites keeps them visible until
   //            that shape exists; it does not make the debt smaller.
+  //   96 ×2 - CatalogImportItemScreen:813 (modalInput), makeOfferScreenStyles:194 (messageInput).
+  //            The second site (5a74d83f) is the make-offer message composer joining the same
+  //            multiline-composer class — a field that grows with content, not a row.
   40: 8, 56: 1, 72: 5, 64: 5, 38: 4, 80: 4, 88: 4, 104: 4, 50: 2, 24: 2, 74: 2, 76: 2, 100: 2,
   120: 2, 200: 2,
   // No entry for 0, on purpose: a zero min-height is a layout floor and is named or refused through
   // LAYOUT_FLOOR_REGISTER, not counted as a family.
-  14: 1, 20: 1, 22: 1, 26: 1, 28: 1, 34: 1, 54: 1, 90: 1, 96: 1, 156: 1,
+  14: 1, 20: 1, 22: 1, 26: 1, 28: 1, 34: 1, 54: 1, 90: 1, 96: 2, 156: 1,
   228: 1, 520: 1,
 };
 
