@@ -260,6 +260,130 @@ export function auctionDraftFingerprint(fields: AuctionDraftFields, extra: {
   ].join('|');
 }
 
+// ── Launch-draft durability ──────────────────────────────────────────
+// The launch draft (piece, timing, price ladder, reserve, Buy Now, anti-
+// sniping policy) plus the (fingerprint → idempotency-key) pairing lived in
+// useState/useRef only: a killed or backgrounded screen lost the draft, and
+// — worse — lost the key that makes a retried launch after an ambiguous
+// outcome safe. The persisted record below is the same draft the screen
+// holds, keyed by the seller and stamped with the CURRENT fingerprint so a
+// restored draft launches under the key the route already saw for it.
+
+/** Anti-sniping presets the create screen offers — the persisted mode must
+ *  be one of them (a renamed/removed preset must not restore). */
+export type AuctionAntiSnipingMode = 'standard' | 'tight' | 'off';
+
+/** Trailing-edge debounce for draft writes — the sell department's rhythm
+ *  (useSellDraftPersistence): one write per typing pause, not per keystroke. */
+export const AUCTION_DRAFT_PERSIST_DEBOUNCE_MS = 400;
+
+/** AsyncStorage key for the launch draft. One record, guarded by the
+ *  sellerId inside it — a second seller on the device never restores the
+ *  first seller's draft (parseAuctionDraftSnapshot refuses the mismatch). */
+export const AUCTION_DRAFT_STORAGE_KEY = '@thryftverse/auction_create_draft';
+
+export interface AuctionDraftSnapshot {
+  /** Record version — a future shape bump must not restore as this one. */
+  v: 1;
+  /** The seller the draft belongs to; restore refuses any other reader. */
+  sellerId: string;
+  fields: AuctionDraftFields;
+  listingId: string;
+  startInMinutes: number;
+  durationHours: number;
+  antiSnipingMode: AuctionAntiSnipingMode;
+  /** Fingerprint of the fields above — the launch path mints the idempotency
+   *  key per fingerprint, so the persisted pair is what keeps a retry of the
+   *  same draft on the same key after a restart. */
+  fingerprint: string;
+  /** The key the launch path would send for `fingerprint`. */
+  idempotencyKey: string;
+  savedAt: number;
+}
+
+/**
+ * The record's own gate: a draft is worth persisting when it names a piece
+ * and carries a starting bid that parses. A screen with no selection holds
+ * no recoverable intent — persisting it would only resurrect noise.
+ */
+export function isAuctionDraftPersistable(
+  fields: AuctionDraftFields,
+  listingId: string,
+): boolean {
+  if (!listingId) return false;
+  const startingBid = parseMoneyInput(fields.startingBidInput);
+  return startingBid !== null && startingBid > 0;
+}
+
+/**
+ * Defensive read side. The record is this app's own write, but storage is
+ * shared surface: a hand-edited, stale-version or other-seller record must
+ * come back as null (the screen simply opens clean), never as coerced state
+ * the launch path would then trust. Money fields ride back verbatim as text
+ * — parsing belongs to the validation pass that already runs on every
+ * keystroke — while the numbers the end-time math depends on must be real.
+ */
+export function parseAuctionDraftSnapshot(
+  raw: unknown,
+  readerSellerId: string | null | undefined,
+): AuctionDraftSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+  if (record.v !== 1) return null;
+  if (typeof record.sellerId !== 'string' || !record.sellerId) return null;
+  if (!readerSellerId || record.sellerId !== readerSellerId) return null;
+
+  const fields = record.fields as Record<string, unknown> | undefined;
+  if (!fields || typeof fields !== 'object') return null;
+  const draftFields: AuctionDraftFields = {
+    startingBidInput: typeof fields.startingBidInput === 'string' ? fields.startingBidInput : '',
+    reservePriceInput: typeof fields.reservePriceInput === 'string' ? fields.reservePriceInput : '',
+    buyNowEnabled: fields.buyNowEnabled === true,
+    buyNowInput: typeof fields.buyNowInput === 'string' ? fields.buyNowInput : '',
+    minIncrementInput: typeof fields.minIncrementInput === 'string' ? fields.minIncrementInput : '',
+  };
+
+  const listingId = typeof record.listingId === 'string' ? record.listingId : '';
+  const startInMinutes = record.startInMinutes;
+  const durationHours = record.durationHours;
+  if (
+    typeof startInMinutes !== 'number' || !Number.isFinite(startInMinutes) || startInMinutes < 0 ||
+    typeof durationHours !== 'number' || !Number.isFinite(durationHours) || durationHours <= 0
+  ) {
+    return null;
+  }
+  if (
+    record.antiSnipingMode !== 'standard' &&
+    record.antiSnipingMode !== 'tight' &&
+    record.antiSnipingMode !== 'off'
+  ) {
+    return null;
+  }
+  if (
+    typeof record.fingerprint !== 'string' || !record.fingerprint ||
+    typeof record.idempotencyKey !== 'string' || !record.idempotencyKey
+  ) {
+    return null;
+  }
+
+  // A restored draft must be a draft the launch path would accept as
+  // meaningful — the same gate the writer applies.
+  if (!isAuctionDraftPersistable(draftFields, listingId)) return null;
+
+  return {
+    v: 1,
+    sellerId: record.sellerId,
+    fields: draftFields,
+    listingId,
+    startInMinutes,
+    durationHours,
+    antiSnipingMode: record.antiSnipingMode,
+    fingerprint: record.fingerprint,
+    idempotencyKey: record.idempotencyKey,
+    savedAt: typeof record.savedAt === 'number' && Number.isFinite(record.savedAt) ? record.savedAt : 0,
+  };
+}
+
 /**
  * Picker eligibility — only listings that can actually carry an auction belong in the piece sheet.
  * The rule is the shared listing vocabulary's answer (packages/domain/listingStatus.js), asserted

@@ -19,7 +19,13 @@ import {
   type PublicationContext,
   type PublicationStage,
 } from '../../services/listingPublication';
-import { patchListingOnApi, type ListingShippingOptionsInput } from '../../services/listingsApi';
+import {
+  patchListingOnApi,
+  fetchListingByIdFromApi,
+  type ListingShippingOptionsInput,
+} from '../../services/listingsApi';
+import { parseApiError } from '../../lib/apiClient';
+import { suppressSellDraftPersistence } from './useSellDraftPersistence';
 import {
   validateListingAttributes,
   type ListingAttributes,
@@ -40,6 +46,29 @@ const safeMark = (name: string) => {
     performance.mark(name);
   }
 };
+
+/**
+ * Owner-frozen listing states for the sell composer.
+ *
+ * Both states refuse every owner status transition (risk_pending is an
+ * operator hold with an empty transition row; 'scheduled' has no owner
+ * transitions at all — the scheduled publication sweep owns activation),
+ * and POST /listing-images only accepts draft/active rows, so neither a
+ * media attach nor a PATCH can succeed on them. A resume that meets one
+ * must render the honest state (under review / queued) and leave the row
+ * to the server — writing into it 409s and the retry loops forever with
+ * "Tap Publish to retry attaching media" copy.
+ */
+function isOwnerFrozenListingStatus(status: string | undefined | null): boolean {
+  return status === 'risk_pending' || status === 'scheduled';
+}
+
+/** Honest refusal copy for a frozen row, per state. */
+function frozenListingRefusalCopy(status: string): string {
+  return status === 'risk_pending'
+    ? 'This listing is under review. It cannot be changed until the review resolves.'
+    : 'This listing is queued to go live. Manage its schedule from the listing itself.';
+}
 
 interface ListingPublishPipelineParams {
   listingMode: ListingMode;
@@ -174,6 +203,13 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
    * failed publish attempt's context (in-session resume) or the persisted
    * server-draft linkage restored with the sell draft. Returns null when no
    * server-side listing exists yet.
+   *
+   * REA grounding (Depop_2.415.apk, rea 6.3.0 / jadx 0.7.1): the APK loads
+   * (com.depop, 33,628 classes) but the jadx class inventory is corrupted
+   * ("duplicated or differs from the loaded class count"), so Draft /
+   * ListingDraft / Publish / Resume class inspection returned no evidence —
+   * the draft/recovery model below is derived from this codebase's server
+   * contract, not from artifact evidence.
    */
   const serverRecoveryContext = useCallback((): PublicationContext | null => {
     if (recoveryRef.current?.listingId) return recoveryRef.current;
@@ -188,6 +224,42 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     }
     return null;
   }, [sellDraft.serverListingId, sellDraft.serverPublication]);
+
+  /**
+   * Fresh server state for a resumed listing row, read BEFORE any write the
+   * resume would make. It decides two things the persisted context cannot:
+   *
+   *  - `status`: the owner-frozen states (risk_pending / scheduled — see
+   *    isOwnerFrozenListingStatus) refuse every owner transition and media
+   *    attach, so the resume must render the honest state instead of
+   *    writing into a 409. The persisted `listingStatus` is only the
+   *    fallback: the row may have moved since it was written.
+   *  - `updatedAt`: the optimistic-concurrency token the PATCH enforces
+   *    (409 LISTING_STALE when the row moved). Sending it keeps a resumed
+   *    re-save from silently clobbering newer EditListing edits made on
+   *    another device — the same guard useEditListingSave sends.
+   *
+   * Fails open: a failed read yields null — the caller proceeds with the
+   * persisted status and no concurrency token (the pre-fix behaviour)
+   * rather than blocking a publish on a flaky GET.
+   */
+  const fetchResumedRow = useCallback(
+    async (listingId: string): Promise<{ status?: string; updatedAt?: string | null } | null> => {
+      try {
+        const res = await fetchListingByIdFromApi(listingId);
+        if (res.ok && res.listing) {
+          return {
+            status: res.listing.status,
+            updatedAt: res.listing.updatedAt ?? res.listing.createdAt ?? null,
+          };
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
 
   /** Auto-relist cap for the wire — omitted entirely when the surface
    *  doesn't carry the toggle, so flows without it never write a floor. */
@@ -250,6 +322,12 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       ctx: PublicationContext,
       prevAttachedAssetIds: string[],
       targetStatus: 'active' | 'draft',
+      /** Optimistic-concurrency token — the `updatedAt` read when the
+       *  resumed row was fetched. The backend refuses the write (409
+       *  LISTING_STALE) when the row moved since, so a resumed re-save can
+       *  never silently clobber newer edits. Omitted when the fresh read
+       *  failed (fail-open — the pre-guard behaviour). */
+      expectedUpdatedAt?: string | null,
     ) => {
       const listingId = ctx.listingId!;
       const attId = (assetId: string) => `${listingId}_att_${assetId}`;
@@ -286,6 +364,9 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
         acceptsOffers,
         status: targetStatus,
+        // Optimistic concurrency — see the parameter doc. Present only when
+        // the resume fetched a fresh token; the server enforces it.
+        ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
         // FE1 commerce fields — nullable `scheduledAt` clears a pending
         // go-live on re-save ('' → null); attributes travel only when the
         // map survives registry validation (an incomplete required-schema
@@ -442,6 +523,50 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     const recovery = serverRecoveryContext();
     const resumedServerListing = recovery?.listingCreated === true && !!recovery.listingId;
     const prevAttachedAssetIds = recovery ? [...recovery.attachedAssetIds] : [];
+
+    // Read the resumed row's FRESH state before any write: the status
+    // decides whether the owner may write at all, and updatedAt is the
+    // concurrency token the PATCH enforces (see fetchResumedRow).
+    let resumedRow: { status?: string; updatedAt?: string | null } | null = null;
+    if (resumedServerListing) {
+      resumedRow = await fetchResumedRow(recovery!.listingId!);
+    }
+    const recoveredStatus = resumedRow?.status ?? recovery?.listingStatus;
+
+    // Owner-frozen row (risk hold / queued schedule): every write this
+    // resume would make is refused by the server, so writing into it is
+    // the retry-trap — the attach/PATCH 409s, the failure copy says "tap
+    // Publish to retry", and the loop never ends while the honest
+    // under-review/queued state never shows. Render that state instead:
+    // route to the same outcome surface a fresh create lands on for these
+    // statuses (it states the state per status), and leave the row to the
+    // server — the risk review or the scheduled sweep owns it from here.
+    if (resumedServerListing && isOwnerFrozenListingStatus(recoveredStatus)) {
+      recoveryRef.current = null;
+      setPublicationStage('completed');
+      // Suppress the persistence hook's unmount flush BEFORE clearing —
+      // otherwise the stale pending patch resurrects the draft as a zombie
+      // (old fields, empty media) when replace() unmounts this screen.
+      suppressSellDraftPersistence();
+      clearSellDraft();
+      setMediaDraftItems([]);
+      queue.reset();
+      safeMark('listing:create:complete');
+      navigation.replace('ListingSuccess', {
+        listingId: recovery!.listingId,
+        title: trimmedTitle,
+        price: numericPrice,
+        categoryId: category,
+        photoUri: recovery?.coverImageUrl,
+        // The recovered status is the whole point: the outcome surface
+        // renders 'risk_pending' as under review and 'scheduled' as queued.
+        status: recoveredStatus,
+      });
+      isPublishingRef.current = false;
+      setIsPublishing(false);
+      return;
+    }
+
     const result = await executePublication(
       {
         mode: listingMode === 'auction' ? 'auction' : 'sell_now',
@@ -481,18 +606,45 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     // A resumed server draft was created as 'draft' — the media step does
     // not transition it. PATCH the same row to 'active' with the current
     // field values so the backend's activation gate (completeness, media
-    // readiness, risk/moderation) is the single source of truth.
+    // readiness, risk/moderation) is the single source of truth. The PATCH
+    // carries the fresh `updatedAt` so a row edited elsewhere 409s instead
+    // of being silently overwritten.
     let committedStatus: string | undefined = result.status;
+    // Set when the failure came from the post-create PATCH rather than the
+    // media step — the generic "tap Publish to retry attaching media"
+    // appendage would be false for it (nothing is left to attach, and a
+    // refused status write 409s again on retry).
+    let postCreateWriteFailed = false;
     if (result.ok && result.listingId && resumedServerListing) {
       setPublicationStage('creating_listing');
       try {
         const patched = await patchListingOnApi(
           result.listingId,
-          buildServerPatch(result.context, prevAttachedAssetIds, 'active'),
+          buildServerPatch(result.context, prevAttachedAssetIds, 'active', resumedRow?.updatedAt),
         );
         committedStatus = patched.status ?? committedStatus;
       } catch (e) {
-        const msg = e instanceof Error ? e.message : tListing('create.errorPublishFailed');
+        // parseApiError, not e.message: ApiRequestError's own message is
+        // the transport line ("Request failed (409) for https://…"), the
+        // exact shape listingPublication documents as unsafe to show.
+        // Known conflict codes get copy the seller can act on; anything
+        // else keeps the server's own text.
+        const parsed = parseApiError(e, tListing('create.errorPublishFailed'));
+        let msg: string;
+        if (parsed.code === 'LISTING_STALE') {
+          // The row moved since the resume read — another device/session
+          // edited it. Never silently overwrite: prompt for a rebase and
+          // keep the local draft intact so the seller's work is not lost.
+          msg = 'This listing changed while you were editing. Reload it before publishing again.';
+        } else if (parsed.code === 'LISTING_STATUS_HELD') {
+          // The row entered risk hold between the resume read and this
+          // write. State the hold; the next attempt's fresh read routes
+          // to the honest under-review outcome instead of looping.
+          msg = 'This listing is under review. It cannot be published until the review resolves.';
+        } else {
+          msg = parsed.message;
+        }
+        postCreateWriteFailed = true;
         result.context.lastError = msg;
         result.context.stage = 'failed_recoverable';
         result.ok = false;
@@ -503,6 +655,12 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     if (result.ok && result.listingId) {
       recoveryRef.current = null;
       setPublicationStage('completed');
+      // Suppress the persistence hook's unmount flush BEFORE clearing the
+      // store draft: replace() unmounts this screen, and the hook's
+      // cleanup would otherwise re-commit its stale pending patch — the
+      // draft reappears as a zombie (old fields, empty media) on the next
+      // visit. See suppressSellDraftPersistence.
+      suppressSellDraftPersistence();
       clearSellDraft();
       setMediaDraftItems([]);
       queue.reset();
@@ -556,7 +714,13 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       }
       const rawMsg = result.error ?? 'Failed to publish. Try again.';
       let msg = rawMsg;
-      if (result.context.offlineQueued) {
+      if (postCreateWriteFailed) {
+        // The media step succeeded; the refusal came from the post-create
+        // field/status write. "Tap Publish to retry attaching media" would
+        // be false — and for LISTING_STALE / LISTING_STATUS_HELD a retry
+        // 409s again — so the mapped message stands alone.
+        msg = rawMsg;
+      } else if (result.context.offlineQueued) {
         msg = rawMsg;
       } else if (isOffline && !result.context.listingCreated) {
         msg = 'You appear to be offline. Check your connection and try again.';
@@ -569,7 +733,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, tListing]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -617,12 +781,38 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     isPublishingRef.current = true;
     setIsSavingDraft(true);
     setErrorMsg(null);
-    setPublicationStage('uploading_media');
 
     const queue = uploadQueueRef.current;
     const recovery = serverRecoveryContext();
     const resumed = recovery?.listingCreated === true && !!recovery.listingId;
     const prevAttachedAssetIds = recovery ? [...recovery.attachedAssetIds] : [];
+
+    // Fresh row state before any write — same rule as the publish path:
+    // the status decides whether the owner may write at all, and
+    // updatedAt is the concurrency token the PATCH enforces.
+    let resumedRow: { status?: string; updatedAt?: string | null } | null = null;
+    if (resumed) {
+      resumedRow = await fetchResumedRow(recovery!.listingId!);
+    }
+    const recoveredStatus = resumedRow?.status ?? recovery?.listingStatus;
+
+    // Owner-frozen row (risk hold / queued schedule): the server refuses
+    // owner transitions AND media attachment on it, so a re-save cannot
+    // complete — and buildServerPatch must not drag a status transition
+    // into it (a scheduled row has no owner transitions at all; the
+    // sweep owns activation). Refuse honestly and keep the local draft:
+    // the seller may await the review or manage the schedule elsewhere.
+    // The stage stays 'idle' — nothing is uploading and nothing failed
+    // mid-flight; this is a truthful state, not a recoverable failure.
+    if (resumed && isOwnerFrozenListingStatus(recoveredStatus)) {
+      setErrorMsg(frozenListingRefusalCopy(recoveredStatus!));
+      haptics.warning();
+      isPublishingRef.current = false;
+      setIsSavingDraft(false);
+      return false;
+    }
+
+    setPublicationStage('uploading_media');
 
     try {
       const result = await executePublication(
@@ -681,11 +871,14 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
       // Re-saving an existing server draft — create was skipped, so the
       // stored row still holds the old fields. PATCH them (status stays
-      // 'draft'); media manifest keeps order/removals/cover truthful.
+      // 'draft'; the frozen-status guard above already excluded the rows
+      // that refuse it); media manifest keeps order/removals/cover
+      // truthful. The fresh updatedAt guards against clobbering edits
+      // made elsewhere since the resume read.
       if (resumed) {
         await patchListingOnApi(
           result.listingId,
-          buildServerPatch(result.context, prevAttachedAssetIds, 'draft'),
+          buildServerPatch(result.context, prevAttachedAssetIds, 'draft', resumedRow?.updatedAt),
         );
       }
 
@@ -695,7 +888,15 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       haptics.success();
       return true;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : tListing('create.draftSaveFailed');
+      // parseApiError, not e.message — the transport line ("Request failed
+      // (409) for https://…") is never user copy (same rule as publish).
+      const parsed = parseApiError(e, tListing('create.draftSaveFailed'));
+      let msg = parsed.message;
+      if (parsed.code === 'LISTING_STALE') {
+        msg = 'This listing changed while you were editing. Reload it before saving again.';
+      } else if (parsed.code === 'LISTING_STATUS_HELD') {
+        msg = 'This listing is under review. It cannot be changed until the review resolves.';
+      }
       setPublicationStage('failed_recoverable');
       setErrorMsg(msg);
       haptics.error();
@@ -707,7 +908,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // saved draft does not read as a publish outcome.
       setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
     }
-  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, fetchResumedRow, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
 
   return {
     isPublishing,

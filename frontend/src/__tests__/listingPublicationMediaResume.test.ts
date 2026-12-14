@@ -29,6 +29,18 @@ const listingApiMock = vi.hoisted(() => ({
   createListingImageOnApi: vi.fn(async () => ({})),
 }));
 
+// The publication path stats every not-yet-uploaded local URI before
+// queueing it (a restored draft's file can be gone after a process death).
+// The native bridge is unavailable under node, so the check is mocked:
+// default 'readable' keeps the existing cases on the upload path, and the
+// dead-URI case flips it per test.
+const fileSystemMock = vi.hoisted(() => ({
+  getInfoAsync: vi.fn(),
+}));
+vi.mock('expo-file-system/legacy', () => ({
+  getInfoAsync: fileSystemMock.getInfoAsync,
+}));
+
 vi.mock('../lib/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/apiClient')>();
   return {
@@ -138,6 +150,9 @@ describe('publication media resume', () => {
   beforeEach(() => {
     listingApiMock.createListingOnApi.mockClear();
     listingApiMock.createListingImageOnApi.mockClear();
+    // Default: every local URI is readable — the pre-check behaviour.
+    fileSystemMock.getInfoAsync.mockReset();
+    fileSystemMock.getInfoAsync.mockResolvedValue({ exists: true });
   });
 
   it('re-uploads an asset the restored draft calls uploaded but the queue has no record of', async () => {
@@ -231,5 +246,42 @@ describe('publication media resume', () => {
 
     expect(result.ok).toBe(false);
     expect(result.error).toBe('Price must be at least £1');
+  });
+
+  it('names the re-pick action when a restored draft\'s local file is gone', async () => {
+    // A picked URI can die between pick and publish (Android content://
+    // grants expire with the process; cache files get evicted). Re-adding
+    // the dead URI would fail the same way forever with generic "N upload(s)
+    // failed" copy — the honest failure states the media is gone and sends
+    // the seller to re-pick, and the dead URI is never queued at all.
+    fileSystemMock.getInfoAsync.mockResolvedValue({ exists: false });
+    const queue = makeQueue();
+
+    const result = await executePublication(
+      input([draftItem({ status: 'draft' })]),
+      asQueue(queue),
+    );
+
+    // No upload attempt is burned on a source the filesystem cannot read.
+    expect(queue.addAssets).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('could not be recovered');
+    expect(result.error).toContain('pick fresh copies');
+    expect(result.error).not.toBe('1 upload(s) failed. Try again to finish saving.');
+  });
+
+  it('keeps uploading when the readability check itself fails (fail-open)', async () => {
+    // A stat-call hiccup must never tell a seller their live photos are
+    // gone — an unreadable check degrades to the pre-check behaviour.
+    fileSystemMock.getInfoAsync.mockRejectedValue(new Error('stat failed'));
+    const queue = makeQueue();
+
+    const result = await executePublication(
+      input([draftItem({ status: 'draft' })]),
+      asQueue(queue),
+    );
+
+    expect(queue.addAssets).toHaveBeenCalledTimes(1);
+    expect(result.ok).toBe(true);
   });
 });

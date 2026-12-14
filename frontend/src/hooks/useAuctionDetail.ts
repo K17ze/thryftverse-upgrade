@@ -26,6 +26,7 @@ import {
   removeFromWatchlist,
   listAuctions,
   retractAuctionBid,
+  cancelAuctionBid,
   fetchAuctionPaymentStatus,
   RetractBidError,
   type AuctionDetail,
@@ -226,6 +227,18 @@ export interface UseAuctionDetailResult {
   requestRetractBid: (bid: AuctionBidActivity) => void;
   dismissRetractBid: () => void;
   confirmRetractBid: (reason: BidRetractionReason) => Promise<void>;
+
+  // ── Seller bid removal (POST …/bids/:bidId/cancel — the seller's act
+  // on a bidder's row; the stored reason is pinned server-side) ──
+  /** The bid row the remove sheet is open against; null closes it. */
+  removeBidTarget: AuctionBidActivity | null;
+  /** Server-declared failure mapped to honest copy — reads back inside
+   *  the sheet, never as a toast that assumes the seller can still act. */
+  removeBidError: string | null;
+  isRemovingBid: boolean;
+  requestRemoveBid: (bid: AuctionBidActivity) => void;
+  dismissRemoveBid: () => void;
+  confirmRemoveBid: (note?: string) => Promise<void>;
 }
 
 export function useAuctionDetail(
@@ -282,6 +295,12 @@ export function useAuctionDetail(
   const [retractTarget, setRetractTarget] = React.useState<AuctionBidActivity | null>(null);
   const [retractError, setRetractError] = React.useState<string | null>(null);
   const [isRetractingBid, setIsRetractingBid] = React.useState(false);
+  // Seller bid removal — the same withdrawal route core, actor 'seller'.
+  // The optional note is courtesy copy for the bidder's notification; the
+  // stored retracted_reason ('seller_cancelled') never comes from here.
+  const [removeBidTarget, setRemoveBidTarget] = React.useState<AuctionBidActivity | null>(null);
+  const [removeBidError, setRemoveBidError] = React.useState<string | null>(null);
+  const [isRemovingBid, setIsRemovingBid] = React.useState(false);
 
   const serverNowRef = React.useRef<string | null>(null);
   const { secondClock, minuteClock, resync, needsResync, resyncFailed, markResyncFailed, clearResyncFailed } =
@@ -665,7 +684,11 @@ export function useAuctionDetail(
     return () => clearInterval(interval);
   }, [pollIntervalMs, isLive, isUpcoming, fetchDetail, isSubmittingBid, isSubmittingPreBid, isBuyNowLoading]);
 
-  // Compound haptic feedback for viewer-state transitions. Fires once on
+  // Viewer-state transition haptics (outbid / won) do NOT fire here — this
+  // hook owns data, not sensation. They live in useAuctionDetailPresentation
+  // (HapticPatterns.outbid / auctionWon), the layer that already resolves
+  // viewerState per HAPTIC_GRAMMAR.md's outcome classification.
+
   const handleRefresh = () => {
     setRefreshing(true);
     void fetchDetail();
@@ -871,8 +894,21 @@ export function useAuctionDetail(
       await fetchDetail();
       show(t('auction.detail.highestBidAccepted'), 'success');
     } catch (err) {
-      const parsed = parseApiError(err, t('auction.detail.acceptHighestFailed'));
-      show(parsed.message, 'error');
+      /* A thrown error is not proof the accept failed. This lot sits in a
+       * post-end state where pollIntervalMs is 0 — a request that committed
+       * and lost its response would read "failed" on a screen that never
+       * refreshes again. Re-read first and derive the copy from the
+       * authoritative state (the reconcileWinnerPayment grammar): from
+       * 'reserve_not_met' the only transition to 'awaiting_payment' is this
+       * accept binding the winner, so that state IS the committed outcome —
+       * a known-success, not a fabricated one. */
+      const refreshed = await fetchDetail();
+      if (refreshed?.auction.lifecycle === 'awaiting_payment') {
+        show(t('auction.detail.highestBidAccepted'), 'success');
+      } else {
+        const parsed = parseApiError(err, t('auction.detail.acceptHighestFailed'));
+        show(parsed.message, 'error');
+      }
     } finally {
       setIsAcceptHighestBidLoading(false);
     }
@@ -1031,8 +1067,25 @@ export function useAuctionDetail(
       await fetchDetail();
       show(t('auction.detail.secondChanceDeclined'), 'info');
     } catch (err) {
-      const parsed = parseApiError(err, t('auction.detail.secondChanceDeclineFailed'));
-      show(parsed.message, 'error');
+      /* Same unknown-outcome discipline as handleAcceptHighestBid, on the
+       * offer chain's own authoritative signal: a committed decline moves
+       * `secondChanceOfferedTo` off this viewer (next recipient, or the
+       * relist outcome nulls it). A response lost after that commit would
+       * otherwise read "failed" forever on a state this screen never
+       * polls — so the re-read decides: the chain advanced past me means
+       * the decline took; the offer still naming me means it did not, and
+       * the server's message reads back (a retry is safe — the route still
+       * finds me the named recipient and accepts the decline). */
+      const refreshed = await fetchDetail();
+      const stillRecipient =
+        refreshed?.auction.secondChanceOfferedTo != null &&
+        refreshed.auction.secondChanceOfferedTo === currentUser?.id;
+      if (refreshed && !stillRecipient) {
+        show(t('auction.detail.secondChanceDeclined'), 'info');
+      } else {
+        const parsed = parseApiError(err, t('auction.detail.secondChanceDeclineFailed'));
+        show(parsed.message, 'error');
+      }
     } finally {
       setIsDeclineSecondChanceLoading(false);
     }
@@ -1156,6 +1209,75 @@ export function useAuctionDetail(
     }
   }, [auction, retractTarget, isRetractingBid, show, fetchDetail, t]);
 
+  // ── Seller bid removal ──
+  // The seller removes a bidder's bid on their own live auction. The route
+  // withdraws the bidder's whole participation (same core as the bidder's
+  // retract), re-resolves the standing price second-price over the survivors
+  // and notifies the bidder — the ledger repaints through the
+  // `auction.bid.retracted` handler above without waiting on this call.
+
+  const requestRemoveBid = React.useCallback((bid: AuctionBidActivity) => {
+    setRemoveBidError(null);
+    setRemoveBidTarget(bid);
+  }, []);
+
+  const dismissRemoveBid = React.useCallback(() => {
+    if (isRemovingBid) return;
+    setRemoveBidTarget(null);
+    setRemoveBidError(null);
+  }, [isRemovingBid]);
+
+  /** POST /auctions/:id/bids/:bidId/cancel with the optional bidder note.
+   *  Failure grammar: the route's codes read back INSIDE the sheet (the
+   *  seller is still deciding there, not reading a toast over a decision
+   *  already made). An unknown-outcome — the request committed and the
+   *  response was lost — is re-read before anything is claimed: success is
+   *  shown only when the authoritative detail proves the row withdrawn, and
+   *  a retry is always safe because the route's retracted_at gate refuses a
+   *  second withdrawal of the same participation (BID_ALREADY_RETRACTED). */
+  const confirmRemoveBid = React.useCallback(async (note?: string) => {
+    const target = removeBidTarget;
+    if (!auction || !target || isRemovingBid) return;
+    setIsRemovingBid(true);
+    setRemoveBidError(null);
+    try {
+      await cancelAuctionBid(auction.id, target.id, note);
+      setRemoveBidTarget(null);
+      show(t('auction.removeBid.removed'), 'success');
+      await fetchDetail();
+    } catch (err) {
+      const parsed = parseApiError(err, t('auction.removeBid.failed'));
+      const code = err instanceof RetractBidError ? err.code : parsed.code;
+      if (code === 'BID_ALREADY_RETRACTED') {
+        // The route's gate: the participation was withdrawn between the
+        // sheet opening and this commit — the seller's earlier attempt
+        // landed, or the bidder withdrew. Re-read so the ledger shows the
+        // truth; the seller's own action is not re-claimed as a fresh
+        // success (unknown-outcome is not success, §11).
+        setRemoveBidTarget(null);
+        show(t('auction.removeBid.alreadyRemoved'), 'info');
+        await fetchDetail();
+      } else if (code === 'AUCTION_NOT_LIVE') {
+        setRemoveBidError(t('auction.removeBid.errorNotLive'));
+      } else {
+        // Uncoded or unexpected failure — possibly an unknown outcome.
+        // The authoritative re-read decides: a withdrawn row proves the
+        // removal took; anything else reads the server's message back and
+        // leaves the retry safe.
+        const refreshed = await fetchDetail();
+        const row = refreshed?.bidActivity?.find((entry) => entry.id === target.id);
+        if (row?.retractedAt) {
+          setRemoveBidTarget(null);
+          show(t('auction.removeBid.removed'), 'success');
+        } else {
+          setRemoveBidError(parsed.message);
+        }
+      }
+    } finally {
+      setIsRemovingBid(false);
+    }
+  }, [auction, removeBidTarget, isRemovingBid, show, fetchDetail, t]);
+
   return {
     auction,
     bidActivity,
@@ -1219,5 +1341,11 @@ export function useAuctionDetail(
     requestRetractBid,
     dismissRetractBid,
     confirmRetractBid,
+    removeBidTarget,
+    removeBidError,
+    isRemovingBid,
+    requestRemoveBid,
+    dismissRemoveBid,
+    confirmRemoveBid,
   };
 }

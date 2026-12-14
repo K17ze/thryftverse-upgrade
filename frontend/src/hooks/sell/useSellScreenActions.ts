@@ -20,6 +20,7 @@ import {
 import {
   convertPickerAsset,
   convertCaptureUri,
+  materializePickedAssets,
   validateMediaAssets,
   type ListingMediaDraftItem,
   type MediaEditResult,
@@ -286,7 +287,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         selectionLimit: Math.max(1, mediaSpec.maxCount - mediaDraftItems.length),
         quality: 0.9 });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        const assets = result.assets.map(convertPickerAsset);
+        // Materialize provider grants (content://) into app-owned cache at
+        // pick time — a draft persisted with a raw grant dies with the
+        // process on Android. Fail-open: a failed copy keeps the grant.
+        const assets = await materializePickedAssets(result.assets.map(convertPickerAsset));
         const existing = buildExistingMediaList(mediaDraftItems);
         const appended = processValidatedAssets(
           assets, existing, specValidationOptions(mediaSpec), appendPhotoAsset, setErrorMsg);

@@ -35,6 +35,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { Control, LetterSpacing, Radius, RowGeometry, Space, Stroke, ThumbSize } from '../../../theme/designTokens';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirmation } from '../../../hooks/useConfirmation';
+import { getAccountScope } from '../../../lib/accountScope';
 import { parseApiError } from '../../../lib/apiClient';
 import { createStableId } from '../../../utils/createStableId';
 import { getCategoryFocalPoint } from '../../../utils/media';
@@ -42,7 +43,12 @@ import { formatCoOwnGbp, formatRatePercent } from '../../../utils/currency';
 import { readerLocale } from '../../../utils/readerLocale';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import {
-  contributeToSyndicate,
+  peekContributionIntent,
+  runSyndicateContribution,
+  type SyndicateContributionAction,
+  type SyndicateContributionIntent,
+} from '../../../services/syndicateContributionAttempt';
+import {
   dissolveSyndicate,
   executeSyndicate,
   fetchCoOwnAssetById,
@@ -58,6 +64,7 @@ import {
   activeDeadlineIso,
   checkContribution,
   isDeadlinePassed,
+  isSyndicateNotOpenError,
   memberByUserId,
   pooledGbp,
   poolProgressPct,
@@ -127,6 +134,11 @@ export function SyndicatePoolsPanel({
   const [detailError, setDetailError] = React.useState<string | null>(null);
   const [amountInput, setAmountInput] = React.useState('');
   const [busy, setBusy] = React.useState<'contribute' | 'withdraw' | 'execute' | 'dissolve' | null>(null);
+  // P1 — the persisted contribution intent for the open pool, when one is
+  // unresolved (submitted, response lost, or resolved-but-ambiguous). Drives
+  // the composer's confirming/check-result row and the restored amount.
+  const [pendingIntent, setPendingIntent] = React.useState<SyndicateContributionIntent | null>(null);
+  const [resolvingIntent, setResolvingIntent] = React.useState(false);
   // Every money-moving confirmation on this panel goes through one surface.
   const confirmation = useConfirmation();
 

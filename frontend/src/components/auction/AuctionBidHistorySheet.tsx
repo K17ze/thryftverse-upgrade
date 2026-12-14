@@ -46,6 +46,11 @@ interface Props {
    *  surface that renders one for the seller has to know it is reading as the seller. */
   viewerIsSeller: boolean;
   onRetractBid?: (bid: AuctionBidActivity) => void;
+  /** The seller's row action — remove a bidder's bid on this lot. Offered only when the caller is
+   *  the seller and bidding is open; the route re-derives both regardless (seller gate before the
+   *  bid lookup, live-only, not window-bound), so a non-seller viewer never sees the control even
+   *  if this is wired. */
+  onRemoveBid?: (bid: AuctionBidActivity) => void;
 }
 
 /**
@@ -71,6 +76,7 @@ export function AuctionBidHistorySheet({
   status,
   viewerIsSeller,
   onRetractBid,
+  onRemoveBid,
 }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('commerce');
@@ -123,6 +129,20 @@ export function AuctionBidHistorySheet({
         !row.isRetracted &&
         !!onRetractBid &&
         serverCanRetract !== false;
+      // The seller's own act, on the bidder's rows. eBay's reference app
+      // carries no seller-side cancel at all — its bid history (REA,
+      // viewitem.bidhistory: BidHistoryActivity + RetractCard rows) is the
+      // bidder's retraction record — so this action is the platform's
+      // extension of the same withdrawal route, and its gate mirrors the
+      // route's own: seller identity + live window only. The seller path is
+      // not bound by the bidder's retraction window (backend
+      // runAuctionBidRetraction skips evaluateBidRetractionWindow for
+      // actor='seller'), so no bid-terms read gates this control.
+      const canRemoveBid =
+        biddingOpen &&
+        viewerIsSeller &&
+        !row.isRetracted &&
+        !!onRemoveBid;
       // What a struck row may say — who the evidence says acted, and whether there is a reason to
       // state — is decided by the ledger authority from the row's own value, not by a local label map.
       const retraction = row.isRetracted
@@ -222,6 +242,20 @@ export function AuctionBidHistorySheet({
                 </Text>
               </Pressable>
             )}
+            {canRemoveBid && (
+              <Pressable
+                testID={`bid-history-row-${bid.id}-remove`}
+                onPress={() => onRemoveBid?.(bid)}
+                hitSlop={HitSlop.around(IconSize.sm)}
+                style={({ pressed }) => pressed && { opacity: 0.5 }}
+                accessibilityRole="button"
+                accessibilityLabel={copy.removeAccessibilityLabel(row.amountText)}
+              >
+                <Text style={[styles.retractLabel, { color: colors.textSecondary }]}>
+                  {copy.removeLabel}
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
       );
@@ -231,6 +265,7 @@ export function AuctionBidHistorySheet({
       colors,
       copy,
       formatFromFiat,
+      onRemoveBid,
       onRetractBid,
       serverCanRetract,
       serverNow,

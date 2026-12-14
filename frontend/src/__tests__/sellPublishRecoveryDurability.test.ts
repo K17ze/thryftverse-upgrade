@@ -19,10 +19,16 @@
  *   - publish failure with only a reserved id (offline-queued create) persists
  *     NOTHING — fail-closed, no fabricated server state;
  *   - a later session resumes against the SAME row: existingRecovery carries
- *     the persisted id, activation PATCHes to 'active' (never recreates), and
- *     success clears the draft so the linkage cannot outlive the listing;
+ *     the persisted id, activation PATCHes to 'active' (never recreates) with
+ *     the fresh `expectedUpdatedAt` concurrency token, and success clears the
+ *     draft so the linkage cannot outlive the listing;
  *   - a draft-save PATCH failure after the create still leaves the linkage
- *     durable (persisted before the PATCH, not after).
+ *     durable (persisted before the PATCH, not after);
+ *   - the zombie draft: publish success clears the store draft and unmounts
+ *     the screen — the persistence hook's unmount flush must NOT re-commit
+ *     its stale pending patch (old fields, empty media) back into the store.
+ *     This test mounts useSellDraftPersistence alongside the pipeline so the
+ *     flush path is actually exercised; before the suppression fix it failed.
  */
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -42,6 +48,7 @@ const mocks = vi.hoisted(() => {
     storeState,
     executePublication: vi.fn(),
     patchListingOnApi: vi.fn(),
+    fetchListingByIdFromApi: vi.fn(),
     show: vi.fn(),
   };
 });
@@ -55,6 +62,7 @@ vi.mock('../services/listingPublication', () => ({
 }));
 vi.mock('../services/listingsApi', () => ({
   patchListingOnApi: mocks.patchListingOnApi,
+  fetchListingByIdFromApi: mocks.fetchListingByIdFromApi,
 }));
 vi.mock('../context/ToastContext', () => ({
   useToast: () => ({ show: mocks.show }),
@@ -79,9 +87,11 @@ vi.mock('expo-image-picker', () => ({
 }));
 
 import { useListingPublishPipeline } from '../hooks/sell/useListingPublishPipeline';
+import { useSellDraftPersistence } from '../hooks/sell/useSellDraftPersistence';
 import type { PublicationContext } from '../services/listingPublication';
 
 type PublishPipelineParams = Parameters<typeof useListingPublishPipeline>[0];
+type PersistenceValues = Parameters<typeof useSellDraftPersistence>[0];
 
 const setMediaDraftItems = vi.fn();
 const setErrors = vi.fn();
@@ -152,6 +162,66 @@ function makeParams(): PublishPipelineParams {
   };
 }
 
+// ── Persistence-hook fixtures (zombie-draft test) ──
+
+function makePersistenceValues(
+  over: Partial<PersistenceValues> = {},
+): PersistenceValues {
+  return {
+    title: 'Vintage denim jacket',
+    desc: 'A well-loved vintage denim jacket in great condition.',
+    price: '25',
+    originalPrice: '',
+    minOfferPct: '25',
+    acceptsOffers: true,
+    brand: '',
+    size: 'M',
+    condition: 'good',
+    category: 'cat_women',
+    subcategory: '',
+    tags: [],
+    sustainabilityTags: [],
+    listingMode: 'sell_now',
+    shippingMethod: null,
+    shippingPayer: null,
+    dispatchDays: null,
+    deliveryEstimate: null,
+    localPickup: false,
+    returnPolicy: null,
+    startingBid: '',
+    reservePrice: '',
+    auctionDurationHours: 0,
+    coOwnEnabled: false,
+    shareCountInput: '',
+    sharePriceInput: '',
+    offeringWindowHours: 0,
+    authPhotos: [],
+    attributes: {},
+    scheduledAt: '',
+    autoRelist: false,
+    mediaDraftItems: [
+      { id: 'a1', uri: 'file:///a1.jpg', kind: 'image', source: 'local', status: 'draft' },
+    ],
+    ...over,
+  } as PersistenceValues;
+}
+
+// The persistence hook's setter bag — every dispatch is a no-op spy; the
+// zombie path is driven through the store mock and the unmount flush, not
+// through real React state.
+const persistenceSetters = Object.fromEntries(
+  [
+    'setMediaDraftItems', 'setTitle', 'setDesc', 'setPrice', 'setOriginalPrice',
+    'setMinOfferPct', 'setAcceptsOffers', 'setBrand', 'setSize', 'setCondition',
+    'setCategory', 'setSubcategory', 'setTags', 'setSustainabilityTags',
+    'setListingMode', 'setShippingMethod', 'setShippingPayer', 'setDispatchDays',
+    'setDeliveryEstimate', 'setLocalPickup', 'setReturnPolicy', 'setStartingBid',
+    'setReservePrice', 'setAuctionDurationHours', 'setCoOwnEnabled',
+    'setShareCountInput', 'setSharePriceInput', 'setOfferingWindowHours',
+    'setAuthPhotos', 'setAttributes', 'setScheduledAt', 'setAutoRelist',
+  ].map((name) => [name, vi.fn()]),
+) as unknown as Parameters<typeof useSellDraftPersistence>[1];
+
 // ── House renderHook (mirrors hooks/wallet/useConvertSubmission.test.ts) ──
 function renderHook<TResult>(render: () => TResult) {
   const result = { current: undefined as unknown as TResult };
@@ -180,6 +250,16 @@ beforeEach(() => {
   mocks.storeState.sellDraft = {};
   mocks.executePublication.mockReset();
   mocks.patchListingOnApi.mockReset();
+  mocks.fetchListingByIdFromApi.mockReset();
+  // Default: a plain resumable 'draft' row with a stable concurrency token.
+  mocks.fetchListingByIdFromApi.mockResolvedValue({
+    ok: true,
+    listing: {
+      status: 'draft',
+      updatedAt: '2026-12-14T09:00:00.000Z',
+      createdAt: '2026-12-14T08:00:00.000Z',
+    },
+  });
   mocks.show.mockReset();
   setMediaDraftItems.mockClear();
   setErrors.mockClear();
@@ -299,10 +379,16 @@ describe('sell publish recovery durability', () => {
       | undefined;
     expect(resumeInput?.existingRecovery?.listingId).toBe('listing_9');
     expect(resumeInput?.existingRecovery?.listingCreated).toBe(true);
-    // The resumed row is PATCHed to 'active' — not recreated.
+    // The resumed row is PATCHed to 'active' — not recreated — carrying the
+    // fresh concurrency token the resume read, so a row edited elsewhere
+    // 409s instead of being silently overwritten.
+    expect(mocks.fetchListingByIdFromApi).toHaveBeenCalledWith('listing_9');
     expect(mocks.patchListingOnApi).toHaveBeenCalledWith(
       'listing_9',
-      expect.objectContaining({ status: 'active' }),
+      expect.objectContaining({
+        status: 'active',
+        expectedUpdatedAt: '2026-12-14T09:00:00.000Z',
+      }),
     );
     // Success clears the draft — the linkage must not outlive the listing.
     expect(mocks.storeState.sellDraft).toEqual({});
@@ -351,5 +437,64 @@ describe('sell publish recovery durability', () => {
     const draft = mocks.storeState.sellDraft as { serverPublication?: PublicationContext };
     expect(draft.serverPublication?.clientPublicationId).toBe('pub_new');
     expect(setErrorMsg).toHaveBeenCalledWith('patch boom');
+  });
+
+  it('does not resurrect the draft when publish success clears it and the screen unmounts', async () => {
+    // Zombie-draft regression: publish success clears the store draft, then
+    // navigation.replace unmounts the screen. The persistence hook's unmount
+    // flush must NOT re-commit its stale pending patch — that resurrected the
+    // draft with the old fields and empty media on the next visit. This test
+    // mounts useSellDraftPersistence ALONGSIDE the pipeline (the durability
+    // harness above never did, which is why the regression shipped): the
+    // edit arms the pending patch, the publish clears the store, and the
+    // unmount must leave the store empty.
+    mocks.executePublication.mockResolvedValue({
+      ok: true,
+      listingId: 'listing_9',
+      status: 'active',
+      context: makeContext({
+        listingId: 'listing_9',
+        listingCreated: true,
+        stage: 'completed',
+        listingStatus: 'active',
+        coverImageUrl: 'https://cdn.example/a1.jpg',
+      }),
+    });
+
+    const valuesRef = { current: makePersistenceValues() };
+    let testRenderer!: TestRenderer.ReactTestRenderer;
+    const pipeline = {
+      current: undefined as unknown as ReturnType<typeof useListingPublishPipeline>,
+    };
+    function ZombieHarness() {
+      useSellDraftPersistence(valuesRef.current, persistenceSetters);
+      pipeline.current = useListingPublishPipeline(makeParams());
+      return null;
+    }
+    act(() => {
+      testRenderer = TestRenderer.create(React.createElement(ZombieHarness));
+    });
+
+    // The mount commit persisted the restored values; a user edit now arms
+    // the pending patch that the unmount flush would write.
+    expect(mocks.storeState.sellDraft).not.toEqual({});
+    valuesRef.current = makePersistenceValues({ title: 'Edited jacket' });
+    act(() => {
+      testRenderer.update(React.createElement(ZombieHarness));
+    });
+
+    // Publish succeeds: the pipeline suppresses the persistence generation,
+    // clears the store draft, and replaces the screen.
+    await act(async () => {
+      await pipeline.current.handlePublish();
+    });
+    expect(mocks.storeState.sellDraft).toEqual({});
+
+    // Unmount (the replace): the stale pending patch must be discarded, not
+    // flushed — the store stays cleared.
+    act(() => {
+      testRenderer.unmount();
+    });
+    expect(mocks.storeState.sellDraft).toEqual({});
   });
 });

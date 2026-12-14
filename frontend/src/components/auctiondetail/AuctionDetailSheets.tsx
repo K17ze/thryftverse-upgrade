@@ -17,6 +17,7 @@ import { ConfirmationSheet } from '../ConfirmationSheet';
 import { AuctionOverflowSheet } from '../auction/AuctionOverflowSheet';
 import { AuctionBidHistorySheet } from '../auction/AuctionBidHistorySheet';
 import { AuctionRetractBidSheet } from '../auction/AuctionRetractBidSheet';
+import { AuctionRemoveBidSheet } from '../auction/AuctionRemoveBidSheet';
 import { AuctionRulesSheet } from '../auction/AuctionRulesSheet';
 import { AuctionSellerActions } from '../auction/AuctionSellerActions';
 import { useAuctionBidTerms } from '../auction/AuctionBidTermsContext';
@@ -100,6 +101,14 @@ interface Props {
   isRetractingBid: boolean;
   onDismissRetract: () => void;
   onConfirmRetract: (reason: BidRetractionReason) => void;
+  // Seller bid removal — the seller's act on a bidder's row, with the
+  // same sheet-owned error grammar.
+  onRemoveBid: (bid: AuctionBidActivity) => void;
+  removeBidTarget: AuctionBidActivity | null;
+  removeBidError: string | null;
+  isRemovingBid: boolean;
+  onDismissRemove: () => void;
+  onConfirmRemove: (note?: string) => void;
 }
 
 /**
@@ -161,6 +170,12 @@ export function AuctionDetailSheets({
   isRetractingBid,
   onDismissRetract,
   onConfirmRetract,
+  onRemoveBid,
+  removeBidTarget,
+  removeBidError,
+  isRemovingBid,
+  onDismissRemove,
+  onConfirmRemove,
 }: Props) {
   const navigation = useNavigation<NavT>();
   const { t } = useAppTranslation('commerce');
@@ -299,6 +314,7 @@ export function AuctionDetailSheets({
         status={auctionStatus}
         viewerIsSeller={isSeller}
         onRetractBid={onRetractBid}
+        onRemoveBid={onRemoveBid}
       />
 
       {/* ── Retract confirm — rendered after the history sheet so it
@@ -310,6 +326,18 @@ export function AuctionDetailSheets({
         formatFromFiat={formatFromFiat}
         onDismiss={onDismissRetract}
         onConfirm={onConfirmRetract}
+      />
+
+      {/* ── Seller remove-bid confirm — same stacking as the bidder's
+          retract sheet; the two acts can never target the same row (the
+          seller is not a bidder on their own lot). ── */}
+      <AuctionRemoveBidSheet
+        bid={removeBidTarget}
+        pending={isRemovingBid}
+        error={removeBidError}
+        formatFromFiat={formatFromFiat}
+        onDismiss={onDismissRemove}
+        onConfirm={onConfirmRemove}
       />
 
       <AuctionSellerActions

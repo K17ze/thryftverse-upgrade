@@ -240,6 +240,10 @@ export function resolveAuctionBidLedgerCopy(): {
   automatic: string;
   retractLabel: string;
   retractAccessibilityLabel: (amount: string) => string;
+  /** The seller's row action — a different act on a different row: the
+   *  bidder retracts their own bid; the seller removes the bidder's. */
+  removeLabel: string;
+  removeAccessibilityLabel: (amount: string) => string;
 } {
   const t = namespaceT('commerce');
   return {
@@ -260,6 +264,9 @@ export function resolveAuctionBidLedgerCopy(): {
     retractLabel: t(auctionCopyKey('bidHistory.retract')),
     retractAccessibilityLabel: (amount: string) =>
       t(auctionCopyKey('bidHistory.retractA11y'), { amount }),
+    removeLabel: t(auctionCopyKey('bidHistory.remove')),
+    removeAccessibilityLabel: (amount: string) =>
+      t(auctionCopyKey('bidHistory.removeA11y'), { amount }),
   };
 }
 

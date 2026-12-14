@@ -6,6 +6,7 @@
  */
 
 import type { MarketCoOwnAsset, Syndicate, SyndicateMember } from '../../../services/marketApi';
+import { ApiRequestError, isRecord } from '../../../lib/apiClient';
 
 /** Render lifecycle — what a member actually sees. */
 export type SyndicatePhase = 'open' | 'funded' | 'executed' | 'dissolved';
@@ -136,4 +137,24 @@ export function checkContribution(
   if ((existing?.contributionGbp ?? 0) + amountGbp > s.maxContributionGbp + 0.005) return 'above_max';
   if (amountGbp > remainingGbp(s, asset) + 0.005) return 'over_remaining';
   return null;
+}
+
+// ── Terminal-state errors (P2, 2026-12-14 audit) ────────────────────────
+
+/**
+ * The execute route answers a pool that is no longer open with 409
+ * SYNDICATE_NOT_OPEN — including the ambiguous case where THIS attempt's
+ * POST committed but its response was lost, and the retry meets the pool
+ * it already moved ("Pool is executed — it cannot be executed"). Telling
+ * the person that failed would call a succeeded money-move a failure
+ * (§37.7: unknown outcome is a state, not a failure). The caller must
+ * re-read the pool and render its actual state — executed ⇒ the buy did
+ * run. This classifier pins the exact envelope (status + code) so the
+ * recovery never fires on an unrelated 409 (not-funded, not-organizer).
+ */
+export function isSyndicateNotOpenError(error: unknown): boolean {
+  return error instanceof ApiRequestError
+    && error.status === 409
+    && isRecord(error.details)
+    && error.details.code === 'SYNDICATE_NOT_OPEN';
 }

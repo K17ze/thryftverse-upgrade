@@ -501,7 +501,11 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
                   <Text style={{ color: colors.textMuted, fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight }}>
                     {t('publish.tools.credentialLine', {
                       version: credential.specVersion,
-                      status: credential.verified ? t('publish.tools.verified') : t('publish.tools.unverified'),
+                      // Fail-closed copy: the server records manifests but
+                      // verifies nothing (no signer, no verifier), so the
+                      // false branch says "recorded, not verified" rather
+                      // than a bare "unverified" that implies a check ran.
+                      status: credential.verified ? t('publish.tools.verified') : t('publish.tools.recordedUnverified'),
                       ai: credential.hasAiDisclosure ? t('publish.tools.aiDisclosed') : t('publish.tools.noAiDisclosure'),
                     })}
                   </Text>
@@ -527,11 +531,14 @@ export function CreatorPublicationTools({ document }: { document: CreatorDocumen
                         assertionTypes: ['c2pa.actions'],
                         hasAiDisclosure: discloseAi,
                       }),
-                    t('publish.tools.credentialsAttached'),
+                    t('publish.tools.credentialsRecorded'),
                   )
                 }
                 accessibilityLabel={t('publish.tools.attachCredentials')}
-                accessibilityHint={t('publish.tools.attachCredentialsHint')}
+                // Honest hint: the server records the manifest structure and
+                // stores it unverified — it attests no C2PA signature, so the
+                // copy must not claim it "adds a C2PA content credential".
+                accessibilityHint={t('publish.tools.attachCredentialsHintRecorded')}
                 hapticFeedback="light"
                 style={{ minHeight: IconHitTarget.preferred, justifyContent: 'center' }}
               >

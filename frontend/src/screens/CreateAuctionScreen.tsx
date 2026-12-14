@@ -56,12 +56,19 @@ import {
   selectPickerListings,
   buildAuctionPrefillSeed,
   resolveAuctionBidStepPreview,
+  isAuctionDraftPersistable,
+  parseAuctionDraftSnapshot,
+  AUCTION_DRAFT_PERSIST_DEBOUNCE_MS,
+  AUCTION_DRAFT_STORAGE_KEY,
+  type AuctionAntiSnipingMode,
   type AuctionDraftField,
   type AuctionDraftErrorKey,
+  type AuctionDraftSnapshot,
   type AuctionPickerPiece,
 } from '../components/auction/create/auctionDraft';
 import { MAX_SELLER_BID_INCREMENT_GBP } from '../../../packages/domain/auctionBidIncrement';
 import { haptics } from '../utils/haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'CreateAuction'>;
@@ -226,7 +233,7 @@ export default function CreateAuctionScreen() {
   // accepted the block; the UI only ever sent nothing (platform
   // defaults). Presets map onto the wire contract verbatim; 'off' is
   // the Whatnot-style sudden-death choice.
-  const [antiSnipingMode, setAntiSnipingMode] = useState<'standard' | 'tight' | 'off'>('standard');
+  const [antiSnipingMode, setAntiSnipingMode] = useState<AuctionAntiSnipingMode>('standard');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stage, setStage] = useState<0 | 1>(0); // 0: Drop & Schedule, 1: Economics & Ladder
   const [showItemPicker, setShowItemPicker] = useState(false);
@@ -327,6 +334,181 @@ export default function CreateAuctionScreen() {
     }
   }, [buyNowInput, fromGbpToDisplay, selectedListing, startingBidInput]);
 
+  // ── Launch-draft durability ────────────────────────────────────────
+  // The draft above — piece, timing, price ladder, reserve, Buy Now,
+  // anti-sniping policy — plus the (fingerprint → idempotency-key) pairing
+  // now persists: a killed or backgrounded screen restores instead of
+  // starting clean, and a launch retried after a restart keeps the key the
+  // route already saw for that exact draft (the restart-safe half of the
+  // unknown-outcome story this screen's reconcile pass starts in-session).
+  // The record is seller-guarded, versioned and shape-checked on the way
+  // back in (parseAuctionDraftSnapshot) — an unreadable record opens clean.
+
+  const [draftRestored, setDraftRestored] = useState(false);
+  // Autosave must not race the restore read: until the restore attempt has
+  // settled, the screen's state is still the empty default and writing it
+  // would erase the saved draft.
+  const restoreSettledRef = useRef(false);
+  const draftWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDraftWriteRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (restoreSettledRef.current) return;
+    // A route-provided piece or sell-form prefill is the seller's fresh
+    // intent for this entry — a saved draft must not overwrite it.
+    if (initialListingId || route.params?.auctionPrefill) {
+      restoreSettledRef.current = true;
+      return;
+    }
+    // Without a named owner there is no sellerId to guard the record with.
+    if (!sellerId) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(AUCTION_DRAFT_STORAGE_KEY);
+        if (cancelled || !raw) return;
+        const snapshot = parseAuctionDraftSnapshot(JSON.parse(raw), sellerId);
+        if (!snapshot) return;
+
+        setSelectedListingId(snapshot.listingId);
+        setStartInMinutes(snapshot.startInMinutes);
+        setDurationHours(snapshot.durationHours);
+        setStartingBidInput(snapshot.fields.startingBidInput);
+        setReservePriceInput(snapshot.fields.reservePriceInput);
+        setBuyNowEnabled(snapshot.fields.buyNowEnabled);
+        setBuyNowInput(snapshot.fields.buyNowInput);
+        setMinIncrementInput(snapshot.fields.minIncrementInput);
+        setAntiSnipingMode(snapshot.antiSnipingMode);
+        // Seed the piece-defaults guard: the restored prices belong to the
+        // restored piece, and the defaults pass must not recompute them
+        // over from the piece's catalogue price.
+        defaultsForRef.current = snapshot.listingId;
+        // Seed the idempotency pairing — the persisted key is the one the
+        // launch path would send for this exact draft. Rotating it here
+        // would defeat the restart-safe retry the record exists for.
+        fingerprintRef.current = snapshot.fingerprint;
+        idempotencyKeyRef.current = snapshot.idempotencyKey;
+        setDraftRestored(true);
+      } catch {
+        // An unreadable or wrong-shaped record is not a draft — the
+        // screen opens clean rather than guessing at its contents.
+      } finally {
+        if (!cancelled) restoreSettledRef.current = true;
+      }
+    })();
+    return () => { cancelled = true; };
+    // Params are fixed for the lifetime of this route entry (same rule the
+    // prefill seed above applies).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialListingId, sellerId]);
+
+  useEffect(() => {
+    if (!restoreSettledRef.current || resultData) return;
+    // The snapshot is built from this render's values — the timeout fires
+    // with exactly the draft the seller paused on, never a later one.
+    const persistable = isAuctionDraftPersistable(draftFields, selectedListingId);
+    const write = persistable && sellerId
+      ? () => {
+          const fingerprint = auctionDraftFingerprint(draftFields, {
+            listingId: selectedListingId,
+            startInMinutes,
+            durationHours,
+            antiSnipingMode,
+          });
+          // Same rotation rule the launch path enforces: a materially
+          // changed draft never rides the previous draft's key. Doing it
+          // here (not only at launch) keeps the persisted pair consistent
+          // at every moment — which is what makes the pairing survivable
+          // across a restart.
+          if (fingerprintRef.current !== fingerprint) {
+            fingerprintRef.current = fingerprint;
+            idempotencyKeyRef.current = createStableId();
+          }
+          const snapshot: AuctionDraftSnapshot = {
+            v: 1,
+            sellerId,
+            fields: draftFields,
+            listingId: selectedListingId,
+            startInMinutes,
+            durationHours,
+            antiSnipingMode,
+            fingerprint,
+            idempotencyKey: idempotencyKeyRef.current,
+            savedAt: Date.now(),
+          };
+          void AsyncStorage.setItem(
+            AUCTION_DRAFT_STORAGE_KEY,
+            JSON.stringify(snapshot),
+          ).catch(() => {
+            // A failed draft write is not a failed screen — the launch
+            // path never depends on this record.
+          });
+        }
+      : // A draft that lost its piece or its bid holds nothing worth
+        // keeping — drop the record so a dead piece never resurrects.
+        () => {
+          void AsyncStorage.removeItem(AUCTION_DRAFT_STORAGE_KEY).catch(() => undefined);
+        };
+
+    pendingDraftWriteRef.current = write;
+    if (draftWriteTimerRef.current) clearTimeout(draftWriteTimerRef.current);
+    draftWriteTimerRef.current = setTimeout(() => {
+      draftWriteTimerRef.current = null;
+      const pending = pendingDraftWriteRef.current;
+      pendingDraftWriteRef.current = null;
+      pending?.();
+    }, AUCTION_DRAFT_PERSIST_DEBOUNCE_MS);
+  }, [
+    selectedListingId,
+    startInMinutes,
+    durationHours,
+    startingBidInput,
+    reservePriceInput,
+    buyNowEnabled,
+    buyNowInput,
+    minIncrementInput,
+    antiSnipingMode,
+    draftFields,
+    resultData,
+    sellerId,
+  ]);
+
+  // Unmount: flush the tail of a fast edit so the last pause is never lost
+  // inside the debounce window (the sell department's own rule).
+  useEffect(() => {
+    return () => {
+      if (draftWriteTimerRef.current) {
+        clearTimeout(draftWriteTimerRef.current);
+        draftWriteTimerRef.current = null;
+      }
+      pendingDraftWriteRef.current?.();
+      pendingDraftWriteRef.current = null;
+    };
+  }, []);
+
+  /** "Start fresh" — the explicit end of a restored draft: the record is
+   *  deleted and the form returns to the same defaults the screen opens
+   *  with. The seller chose to lose it; the surface says so and does it. */
+  const discardRestoredDraft = useCallback(() => {
+    void AsyncStorage.removeItem(AUCTION_DRAFT_STORAGE_KEY).catch(() => undefined);
+    setDraftRestored(false);
+    setSelectedListingId(initialListingId);
+    setStartInMinutes(0);
+    setDurationHours(auctionPrefillSeed.durationHours ?? 6);
+    setStartingBidInput(auctionPrefillSeed.startingBidInput ?? '');
+    setReservePriceInput(auctionPrefillSeed.reservePriceInput ?? '');
+    setBuyNowEnabled(true);
+    setBuyNowInput('');
+    setMinIncrementInput('');
+    setAntiSnipingMode('standard');
+    defaultsForRef.current = initialListingId || null;
+    fingerprintRef.current = '';
+    idempotencyKeyRef.current = createStableId();
+    setFieldTouched({});
+    setLaunchAttempted(false);
+  }, [auctionPrefillSeed, initialListingId]);
+
   // Quick preset shortcuts for starting bid
   const applyStartingBidRatio = useCallback((ratio: number) => {
     if (!selectedListing) return;
@@ -394,6 +576,17 @@ export default function CreateAuctionScreen() {
      *  way, and the seller should not get a lesser confirmation because their response
      *  was lost on the way back. */
     const completeLaunch = (auctionId: string) => {
+      // The draft was consumed by the launch — cancel any pending autosave
+      // and delete the record so this form does not offer to restore a lot
+      // that already exists.
+      if (draftWriteTimerRef.current) {
+        clearTimeout(draftWriteTimerRef.current);
+        draftWriteTimerRef.current = null;
+      }
+      pendingDraftWriteRef.current = null;
+      void AsyncStorage.removeItem(AUCTION_DRAFT_STORAGE_KEY).catch(() => undefined);
+      setDraftRestored(false);
+
       const startLabel =
         startInMinutes === 0
           ? t('auction.create.liveImmediately')
@@ -669,6 +862,33 @@ export default function CreateAuctionScreen() {
           )
         ) : (
           <>
+            {/* Restored-draft notice — a statement about the form's own
+                state, set apart by a hairline rather than a surface, and
+                paired with the way out ("Start fresh"). It appears exactly
+                once, on the entry where a draft was actually restored, and
+                disappears the moment the seller acts on either side. */}
+            {draftRestored && !resultData && (
+              <View
+                testID="auction-draft-restored"
+                style={[styles.draftRestoredRow, { borderBottomColor: colors.border }]}
+              >
+                <Text style={[styles.draftRestoredText, { color: colors.textSecondary }]}>
+                  {t('auction.create.draftRestored')}
+                </Text>
+                <Pressable
+                  onPress={discardRestoredDraft}
+                  hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('auction.create.draftDiscardCta')}
+                  accessibilityHint={t('auction.create.draftDiscardHint')}
+                >
+                  <Text style={[styles.draftDiscardText, { color: colors.brand }]}>
+                    {t('auction.create.draftDiscardCta')}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
             {/* ══════════════════════════════════════════════
                 PIECE SELECTION & TIMING
                ══════════════════════════════════════════════ */}
@@ -1408,6 +1628,29 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     stageContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.md,
+    },
+    // The restored-draft line sits on the section keyline like the content
+    // below it, closed by a hairline — a fact about the form, not a panel.
+    draftRestoredRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: Space.md,
+      paddingHorizontal: Space.md,
+      paddingTop: Space.sm,
+      paddingBottom: Space.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    draftRestoredText: {
+      flex: 1,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: Typography.family.regular,
+    },
+    draftDiscardText: {
+      fontSize: TypographyV2.label.size,
+      lineHeight: TypographyV2.label.lineHeight,
+      fontFamily: Typography.family.semibold,
     },
     emptyWrap: {
       paddingTop: Space.xxl,

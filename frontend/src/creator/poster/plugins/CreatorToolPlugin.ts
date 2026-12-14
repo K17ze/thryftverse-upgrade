@@ -35,8 +35,8 @@
  * |                                        | 'effects') → PosterToolRailDock              |         |
  * | topFloatingActionBarItem               | PosterTopBar (undo/redo/overflow/save)       | Snap-only for now — top bar stays screen-owned |
  * | floatingEditingUIItem                  | LayerFloatingMenu / InlineTextEditor         | Snap-only for now — reserved |
- * | ISnapEditorActionGuard                 | actionGuard → evaluateGuards() for           | Adopted — 'send' is the MusicSendGuardPlugin analog; 'export' complements exportability; 'exit' is the RecoveryExitGuard analog |
- * | (MusicSendGuardPlugin)                 | 'send' / 'export' / 'exit'                   |         |
+ * | ISnapEditorActionGuard                 | actionGuard → evaluateGuards() for           | Contracted — 'send' (MusicSendGuardPlugin analog) and 'export' (complements exportability) are typed and tested; no plugin registers a guard yet and no composer calls evaluateGuards yet. There is no 'exit' guard: composer back handling (usePosterTopBarActions / useLookBackGuard) plus useAutosave already close the unsaved-work window, so the RecoveryExitGuard analog that once lived here was removed as duplicate machinery (2026-12-14). |
+ * | (MusicSendGuardPlugin)                 | 'send' / 'export'                            |         |
  * | ISnapEditorOrdered                     | `order` on plugin + contribution             | Adopted — deterministic ordering, not array position |
  * | snapDocMigrator                        | migrateDocument hook                         | Contracted — ProjectMigrations stays the single writer; plugins may chain per-tool migrations through the registry |
  * | postSnapdocConversionProcessor         | viewerAdapters / renderedViewDocument        | Snap-only — export projection stays centralized |
@@ -91,9 +91,11 @@ export type CreatorGuardedAction =
   /** Publishing / send sheet commit. Snap: MusicSendGuardPlugin vetoes send. */
   | 'send'
   /** Draft or authored export. Complements the exportability gate. */
-  | 'export'
-  /** Leaving the composer. Snap: RecoveryExitGuard analog. */
-  | 'exit';
+  | 'export';
+  // No 'exit' member: leaving the composer is guarded by the composers'
+  // own back handling (dirty → Save Draft / Discard / Keep Editing sheet)
+  // plus autosave and the unmount flush — a plugin-level exit veto would
+  // duplicate shipped policy (see the ADR table above).
 
 /** The verdict a plugin's actionGuard returns for a guarded action. */
 export type CreatorGuardVerdict =
@@ -196,6 +198,12 @@ export interface CreatorToolPlugin<THost = unknown> {
   /**
    * ISnapEditorActionGuard — veto a guarded action while this tool's
    * state is unresolved. Evaluated in registry order; first veto wins.
+   *
+   * Status: contracted and unit-tested, but no production plugin
+   * registers a guard yet — the first expected user is a media-pick
+   * tool that must block 'send' mid-pick. Do not wire a call site
+   * speculatively; the registry method and this field are the whole
+   * surface until a real guard lands.
    */
   readonly actionGuard?: (action: CreatorGuardedAction, host: THost) => CreatorGuardVerdict;
   /** Tool session began (e.g. an editing mode opened). */

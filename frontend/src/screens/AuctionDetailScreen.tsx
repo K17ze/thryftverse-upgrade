@@ -132,6 +132,12 @@ export default function AuctionDetailScreen() {
     requestRetractBid,
     dismissRetractBid,
     confirmRetractBid,
+    removeBidTarget,
+    removeBidError,
+    isRemovingBid,
+    requestRemoveBid,
+    dismissRemoveBid,
+    confirmRemoveBid,
   } = useAuctionDetail(auctionId, {
     openBidSheet: shouldOpenBidSheet,
     initialBidAmount,
@@ -546,6 +552,12 @@ export default function AuctionDetailScreen() {
         isRetractingBid={isRetractingBid}
         onDismissRetract={dismissRetractBid}
         onConfirmRetract={confirmRetractBid}
+        onRemoveBid={requestRemoveBid}
+        removeBidTarget={removeBidTarget}
+        removeBidError={removeBidError}
+        isRemovingBid={isRemovingBid}
+        onDismissRemove={dismissRemoveBid}
+        onConfirmRemove={confirmRemoveBid}
       />
     </Reanimated.View>
     </AuctionBidTermsProvider>

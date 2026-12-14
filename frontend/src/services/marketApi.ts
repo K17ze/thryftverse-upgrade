@@ -1769,6 +1769,65 @@ export async function retractAuctionBid(
   }
 }
 
+/** Seller bid-removal result — the same post-withdrawal echo the bidder's
+ *  retract returns (shared route core, backend index.ts runAuctionBidRetraction). */
+export interface CancelAuctionBidResult {
+  ok: true;
+  /** Null only on backends predating the echo — the contract always
+   *  emits the post-removal state. */
+  auction: RetractAuctionBidEcho | null;
+}
+
+/**
+ * Seller bid removal — POST /auctions/:auctionId/bids/:bidId/cancel.
+ *
+ * eBay grounding (REA, eBay 6.280.0.4, JADX sha 6e5eacf5): the reference
+ * app models retraction as a RECORD inside its bid-history feature
+ * (`com.ebay.mobile.viewitem.bidhistory` — RetractCard{user, bidTime,
+ * retractAmount, retractReason, retractTime}, all server strings), and
+ * carries no seller-side cancel class at all; the seller's removal here is
+ * the platform extension the shared route core already serves, stored as
+ * retracted_reason='seller_cancelled' — never client-supplied. The client's
+ * only free-text is the optional note, which the route surfaces in the
+ * bidder's notification and the compliance audit and nowhere else.
+ *
+ * Withdrawal is participation-scoped like the bidder's retract: every live
+ * row the bidder owns on the auction comes out, and the standing price
+ * re-resolves second-price over the survivors (resolvePostRetractionResolution).
+ * Retry after an ambiguous failure is safe: the route's retracted_at gate
+ * refuses a second withdrawal of the same participation with
+ * BID_ALREADY_RETRACTED, so a lost response can never double-apply.
+ *
+ * Errors (via the shared RetractBidError): 401 unauthenticated, 403
+ * {code:'SELLER_RESTRICTED'} (the seller gate runs before the bid lookup —
+ * a non-seller cannot probe bid ids), 404, 409 {code:'AUCTION_NOT_LIVE'} /
+ * {code:'BID_ALREADY_RETRACTED'}.
+ */
+export async function cancelAuctionBid(
+  auctionId: string,
+  bidId: number | string,
+  note?: string,
+): Promise<CancelAuctionBidResult> {
+  const trimmedNote = note?.trim();
+  try {
+    const payload = await fetchJson<AuctionRetractBidResponseContract>(
+      `/auctions/${encodeURIComponent(auctionId)}/bids/${encodeURIComponent(bidId)}/cancel`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // The wire key is `reason`, but on this route it is the optional
+        // seller NOTE (route schema: string 1–500, optional) — the stored
+        // retracted_reason is pinned server-side to 'seller_cancelled'.
+        body: JSON.stringify(trimmedNote ? { reason: trimmedNote } : {}),
+      }
+    );
+    return { ok: true, auction: payload.auction ?? null };
+  } catch (err) {
+    const parsed = parseApiError(err, 'The bid could not be removed');
+    throw new RetractBidError(parsed.message, parsed.code, parsed.status);
+  }
+}
+
 // ── Dev mock fallback for Co-Own assets ──
 // Used only when ENABLE_RUNTIME_MOCKS is true and the backend is unreachable.
 // Follows the same pattern as getAuctionHome() dev mock fallback.

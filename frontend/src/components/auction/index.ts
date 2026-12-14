@@ -20,6 +20,7 @@ export { AuctionTerminalResult } from './AuctionTerminalResult';
 export { AuctionOverflowSheet } from './AuctionOverflowSheet';
 export { AuctionBidHistorySheet } from './AuctionBidHistorySheet';
 export { AuctionRetractBidSheet } from './AuctionRetractBidSheet';
+export { AuctionRemoveBidSheet } from './AuctionRemoveBidSheet';
 export { AuctionRulesSheet } from './AuctionRulesSheet';
 export { AuctionBidLadderPreview } from './AuctionBidLadderPreview';
 export { AuctionBidTermsProvider, useAuctionBidTerms } from './AuctionBidTermsContext';

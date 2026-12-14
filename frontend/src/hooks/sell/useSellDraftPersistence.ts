@@ -27,6 +27,30 @@ import {
  */
 export const SELL_DRAFT_PERSIST_DEBOUNCE_MS = 400;
 
+/**
+ * Zombie-draft suppression.
+ *
+ * Publish success clears the store draft and `navigation.replace`s away,
+ * but the persistence hook's unmount flush would then re-commit its stale
+ * pendingRef — the draft reappears with the old fields and empty media
+ * (a zombie resurrection). The publish pipeline calls
+ * `suppressSellDraftPersistence()` BEFORE clearing; commits for the hook
+ * generation that was live at suppress time are then dropped and the
+ * pending patch discarded.
+ *
+ * Generation-token design: the counter is module-level (the two hooks are
+ * separate instances with no shared ref), and each hook instance snapshots
+ * the counter at mount. A commit is dropped only when the counter has moved
+ * since THAT instance mounted — so a Sell screen re-entered after the
+ * suppress snapshots the bumped counter and persists normally, regardless
+ * of react-navigation's mount-before-unmount ordering on replace().
+ */
+let draftPersistGeneration = 0;
+
+export function suppressSellDraftPersistence(): void {
+  draftPersistGeneration += 1;
+}
+
 /** The value bag this hook persists — form fields + the media list.
  *  `photos` is deliberately absent: it is derived inside
  *  `buildSellDraftPatch` from `mediaDraftItems` (single media source). */
@@ -105,6 +129,12 @@ export function useSellDraftPersistence(
 
   const [draftSavedVisible, setDraftSavedVisible] = useState(false);
   const draftSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // The suppress-generation this instance mounted under. commitPersist
+  // drops its write when the module counter has moved since — i.e. when a
+  // publish success externally cleared the draft this instance was
+  // mirroring (see suppressSellDraftPersistence above).
+  const mountedGenerationRef = useRef(draftPersistGeneration);
 
   // Signature of the draft this hook last wrote to the store, and the local
   // values snapshot at that moment — together they define "untouched".
@@ -278,6 +308,13 @@ export function useSellDraftPersistence(
     (flashSaved: boolean) => {
       const pending = pendingRef.current;
       if (!pending) return;
+      // Externally cleared (publish succeeded and suppressed this
+      // generation): discard the pending patch — never resurrect the
+      // draft with stale fields and empty media on the unmount flush.
+      if (draftPersistGeneration !== mountedGenerationRef.current) {
+        pendingRef.current = null;
+        return;
+      }
       pendingRef.current = null;
       updateSellDraft(pending.patch);
       lastPersistedSigRef.current = sellDraftSignature(pending.patch);

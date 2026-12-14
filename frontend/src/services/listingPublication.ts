@@ -126,6 +126,42 @@ function isOfflineQueuedError(e: unknown): boolean {
 }
 
 /**
+ * Whether a persisted local URI can still be read at publish time.
+ *
+ * A picked URI can die between pick and publish: Android `content://`
+ * grants expire with the process, and cache files can be evicted. The
+ * upload then fails on an unreadable source and every retry re-adds the
+ * same dead URI — a loop with generic "N upload(s) failed" copy. This
+ * check runs BEFORE queueing so a verified-dead URI never burns an upload
+ * attempt, and the failure copy can state the truth (the media is gone;
+ * the seller must pick it again).
+ *
+ * Fail-closed on the verdict, fail-open on the check: only a `file://`
+ * URI that the filesystem confirms absent is 'dead'. `content://` /
+ * `ph://` URIs have no cheap verification here, and any error in the
+ * check itself yields 'unknown' — a live draft is never told its photos
+ * are gone because a stat call hiccuped.
+ *
+ * `expo-file-system/legacy` is imported lazily on purpose: this module
+ * sits on test module graphs that do not mock the native bridge, and a
+ * failed import degrades to 'unknown' (the pre-check behaviour) instead
+ * of breaking every importer.
+ */
+async function checkLocalUriReadability(uri: string): Promise<'readable' | 'dead' | 'unknown'> {
+  if (!isLocalUri(uri)) return 'readable';
+  if (!uri.startsWith('file://')) return 'unknown';
+  try {
+    const FileSystem = await import('expo-file-system/legacy');
+    // Legacy expo-file-system has no existsAsync; getInfoAsync().exists is
+    // the repo-wide probe (same call creator/core/upload uses).
+    const info = await FileSystem.getInfoAsync(uri);
+    return info.exists ? 'readable' : 'dead';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
  * Build resolved media from the queue result map, reading live queue state
  * rather than stale React closures.
  */
@@ -179,6 +215,14 @@ export async function executePublication(
     },
     attachedAssetIds: [...(input.existingRecovery?.attachedAssetIds ?? [])],
     coverImageUrl: input.existingRecovery?.coverImageUrl,
+    // The committed status MUST survive a resume: the persisted recovery
+    // context carries it (useListingPublishPipeline persists listingStatus
+    // with the server-draft linkage), and dropping it here made a resumed
+    // 'risk_pending' row look statusless — the caller then PATCHed
+    // status:'active' against a held row (409 LISTING_STATUS_HELD) and the
+    // retry looped forever instead of rendering the honest under-review
+    // state. The create response's status is the truth; a resume inherits it.
+    listingStatus: input.existingRecovery?.listingStatus,
     lastError: undefined,
   };
 
@@ -221,21 +265,35 @@ export async function executePublication(
         queueResults.get(m.id)?.state !== 'uploaded'
     );
 
+    // Verified-dead local URIs (a restored draft whose source file or
+    // picker grant is gone) are split out before queueing: re-adding a URI
+    // the filesystem cannot read fails the same way forever. They stay
+    // unresolved so the failure copy below can name the re-pick action.
+    const deadAssetIds = new Set<string>();
     if (itemsToUpload.length > 0) {
-      queue.addAssets(
-        itemsToUpload.map((m) => ({
-          id: m.id,
-          uri: m.uri,
-          fileName: m.fileName ?? 'unknown',
-          mimeType: m.mimeType ?? 'image/jpeg',
-          kind: m.kind,
-          fileSize: m.fileSize,
-          width: m.width,
-          height: m.height,
-          durationMs: m.durationMs,
-        }))
+      const readability = await Promise.all(
+        itemsToUpload.map((m) => checkLocalUriReadability(m.uri)),
       );
-      await queue.run();
+      for (let i = 0; i < itemsToUpload.length; i++) {
+        if (readability[i] === 'dead') deadAssetIds.add(itemsToUpload[i].id);
+      }
+      const queueable = itemsToUpload.filter((m) => !deadAssetIds.has(m.id));
+      if (queueable.length > 0) {
+        queue.addAssets(
+          queueable.map((m) => ({
+            id: m.id,
+            uri: m.uri,
+            fileName: m.fileName ?? 'unknown',
+            mimeType: m.mimeType ?? 'image/jpeg',
+            kind: m.kind,
+            fileSize: m.fileSize,
+            width: m.width,
+            height: m.height,
+            durationMs: m.durationMs,
+          }))
+        );
+        await queue.run();
+      }
     }
 
     // Read resolved state directly from the queue — never from stale closures.
@@ -255,6 +313,15 @@ export async function executePublication(
       (m) => m.source === 'local' && !ctx.uploadedMediaByAssetId[m.id]
     );
     if (unresolvedLocals.length > 0) {
+      // A dead source is not a transient upload failure — retrying cannot
+      // help, and "try again" copy would send the seller into the same
+      // loop. State the recoverable action instead: remove or re-pick.
+      const deadCount = unresolvedLocals.filter((m) => deadAssetIds.has(m.id)).length;
+      if (deadCount > 0) {
+        return fail(
+          `${deadCount} photo(s) could not be recovered after the app closed — remove them or pick fresh copies to finish saving.`,
+        );
+      }
       return fail(`${unresolvedLocals.length} upload(s) failed. Try again to finish saving.`);
     }
 

@@ -147,6 +147,69 @@ export function convertPickerAsset(asset: ImagePicker.ImagePickerAsset): MediaUp
   };
 }
 
+/** App-owned cache directory for draft media materialized at pick time. */
+const SELL_DRAFT_MEDIA_DIR = 'sell-draft-media';
+
+/**
+ * Copy picked assets whose URI is a provider grant (`content://`) into the
+ * app-owned cache, so a draft's media survives a process death.
+ *
+ * Android `content://` picker grants die with the process: a draft persisted
+ * with a raw grant can never upload after a kill, and every retry re-adds
+ * the dead URI with generic "N upload(s) failed" copy. Materializing at pick
+ * time replaces the grant with a real file path the upload pipeline can read
+ * in any later session. `file://` URIs (camera captures, iOS picker copies)
+ * are already app-owned and pass through untouched.
+ *
+ * Fail open at every step: no content:// assets, a failed module import, a
+ * missing cache directory, or a per-asset copy error all keep the original
+ * URI — a working-now grant beats nothing, and the publish path's
+ * readability check (listingPublication.checkLocalUriReadability) states
+ * the truth if the source dies anyway.
+ *
+ * `expo-file-system/legacy` is imported lazily: this module sits on many
+ * departments' test module graphs, and a top-level native-bridge import
+ * would force every one of them to mock it.
+ */
+export async function materializePickedAssets(
+  assets: MediaUploadAsset[],
+): Promise<MediaUploadAsset[]> {
+  if (!assets.some((a) => a.uri.startsWith('content://'))) return assets;
+  const FileSystem = await import('expo-file-system/legacy').catch(() => null);
+  if (!FileSystem) return assets;
+  const cacheDir = FileSystem.cacheDirectory;
+  if (!cacheDir) return assets;
+  const dir = `${cacheDir}${SELL_DRAFT_MEDIA_DIR}/`;
+  try {
+    const info = await FileSystem.getInfoAsync(dir);
+    if (!info.exists) {
+      await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+    }
+  } catch {
+    // Best effort — a copyAsync failure below still fails open per asset.
+  }
+  const materialized: MediaUploadAsset[] = [];
+  for (const asset of assets) {
+    if (!asset.uri.startsWith('content://')) {
+      materialized.push(asset);
+      continue;
+    }
+    // Keep the picker-resolved extension (generateFileName guarantees a
+    // valid one) so downstream MIME inference stays truthful.
+    const ext = asset.fileName.includes('.')
+      ? asset.fileName.slice(asset.fileName.lastIndexOf('.'))
+      : '.jpg';
+    const dest = `${dir}${asset.id}${ext}`;
+    try {
+      await FileSystem.copyAsync({ from: asset.uri, to: dest });
+      materialized.push({ ...asset, uri: dest });
+    } catch {
+      materialized.push(asset);
+    }
+  }
+  return materialized;
+}
+
 /* ── validation ── */
 export interface MediaValidationOptions {
   maxTotalCount?: number;
