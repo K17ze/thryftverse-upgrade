@@ -16,7 +16,7 @@ import { SharedTransitionView } from '../SharedTransitionView';
 import { DoubleTapHeart } from '../DoubleTapHeart';
 import { MediaPreview as CanonicalMediaPreview } from '../MediaPreview';
 import { useStore } from '../../store/useStore';
-import { useHaptic } from '../../hooks/useHaptic';
+import { useToast } from '../../context/ToastContext';
 import { useProductSave } from '../../hooks/useProductSave';
 import { SaveToCollectionModal } from '../ui/SaveToCollectionModal';
 import { useSignupWall } from '../../hooks/useSignupWall';
@@ -76,7 +76,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
   const isWishlisted = useStore((state) =>
     item.routeId ? state.isWishlisted(item.routeId) : false
   );
-  const haptic = useHaptic();
+  const { show: showToast } = useToast();
   const { requireAuth } = useSignupWall();
   const [organizing, setOrganizing] = React.useState(false);
   const organize = React.useCallback(() => {
@@ -101,12 +101,15 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
   }, [measurementKey]);
 
   const handleDoubleTapLike = React.useCallback(() => {
-    if (item.routeId && !isWishlisted) {
-      // Double-tap adds a like; the bookmark owns collection saves.
-      void setWishlisted(item.routeId, true).catch(() => undefined);
-      haptic.patterns.like();
-    }
-  }, [item.routeId, isWishlisted, setWishlisted, haptic]);
+    if (!item.routeId) return;
+    // Double-tap toggles the like; the bookmark owns collection saves.
+    // The store action is optimistic and intent-journaled, with a
+    // superseded guard that keeps rapid taps idempotent. Feedback (haptic +
+    // burst) is owned by DoubleTapHeart — no second haptic here. A rejected
+    // write gets the same honest failure treatment as this tile's save.
+    void setWishlisted(item.routeId, !isWishlisted)
+      .catch(() => { showToast(t('looks:social.likeFailed'), 'error'); });
+  }, [item.routeId, isWishlisted, setWishlisted, showToast, t]);
 
   const handleSavePress = (event?: { stopPropagation: () => void }) => {
     event?.stopPropagation();

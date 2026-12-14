@@ -1,6 +1,17 @@
 /**
- * DoubleTapHeart - Instagram-style double-tap to like
- * Shows animated heart overlay on double tap
+ * DoubleTapHeart — double-tap gesture + affirm feedback for a media tile.
+ *
+ * Contract (callers uphold):
+ *  - `onLike` fires on EVERY double-tap; the caller owns the like/unlike
+ *    decision. This component no longer gates the action on `isLiked` —
+ *    gating made the like one-way (no path back from the feed) and replayed
+ *    the affirm burst over no-ops.
+ *  - This component owns the single semantic haptic per action: the like
+ *    pattern for the affirm, a light tap for the cancel. Callers must not
+ *    add a second haptic (the home card used to — every like pulsed twice).
+ *  - The heart burst plays on the affirm only; the cancel is
+ *    feedback-light. Asymmetric grammar per §27.9 S1 — the same split
+ *    LookLikeBadge ships for its fill moment.
  */
 import React, { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -22,9 +33,11 @@ import { Motion } from '../theme/motionTokens';
 import { ZIndex } from '../theme/designTokens';
 
 interface Props {
-  /** Whether the item is already liked */
+  /** Pre-toggle membership. Decides the feedback direction: unliked → this
+   *  double-tap affirms (burst + like haptic); liked → it cancels (light
+   *  haptic, no burst). */
   isLiked: boolean;
-  /** Callback when like is triggered */
+  /** Called on every double-tap; the caller toggles like/unlike. */
   onLike: () => void;
   /** Children to render inside the gesture detector */
   children: React.ReactNode;
@@ -45,12 +58,17 @@ export function DoubleTapHeart({
   const heartOpacity = useSharedValue(0);
 
   const triggerLike = useCallback(() => {
-    if (!isLiked) {
-      haptic.patterns.like();
-      onLike();
-    }
+    const affirms = !isLiked;
+    onLike();
 
-    if (reducedMotionEnabled) {
+    // One semantic haptic per action, owned here: the affirm earns the like
+    // pattern; the cancel gets a light tap.
+    if (affirms) haptic.patterns.like(); else haptic.light();
+
+    // The burst belongs to the affirm only — replaying it over an already
+    // liked item (or an unlike) would celebrate an action that did not
+    // happen.
+    if (reducedMotionEnabled || !affirms) {
       return;
     }
 
