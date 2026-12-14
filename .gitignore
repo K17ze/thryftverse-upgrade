@@ -111,6 +111,9 @@ output/
 # .flagship/ is campaign scratch/evidence — fully local, never tracked.
 .flagship/
 
+# Reference application APKs are local reverse-engineering inputs.
+/reference/REFERENCE apks TO REVERSE ENGINEER/
+
 # Nested duplicate directory
 thryftverse-upgrade/
 
