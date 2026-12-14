@@ -540,6 +540,20 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // Recovery context is authoritative at failure time — no stale reads.
       recoveryRef.current = result.context;
       setPublicationStage('failed_recoverable');
+      // Durability — a publish that survives interruption. The in-memory
+      // recovery context dies with this component instance: an app kill, an
+      // Expo reload, or an unmount before retry would lose it, and the next
+      // Publish — handed no existingRecovery — would mint a TWIN listing row
+      // (executePublication cold-starts with listingCreated: false and
+      // generates a fresh listing id). When the server already confirmed a
+      // row for this attempt, persist the same resumable linkage Save draft
+      // writes, so any later session resumes against the SAME listing and
+      // attaches only what is missing. Fail-closed: only when listingCreated
+      // is true — an offline-queued create holds a reserved id but no server
+      // row, and linking to it would fabricate server state.
+      if (result.context.listingCreated && result.context.listingId) {
+        persistServerDraftLinkage(result.context);
+      }
       const rawMsg = result.error ?? 'Failed to publish. Try again.';
       let msg = rawMsg;
       if (result.context.offlineQueued) {
@@ -555,7 +569,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch, tListing]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, tListing]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -647,10 +661,23 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       if (!result.ok || !result.listingId) {
         recoveryRef.current = result.context;
         setPublicationStage('failed_recoverable');
+        // Same durability rule as the publish path: a server-confirmed row
+        // must outlive this component instance, or the next save mints a twin
+        // draft. Fail-closed on listingCreated — a reserved id alone is not
+        // a server row.
+        if (result.context.listingCreated && result.context.listingId) {
+          persistServerDraftLinkage(result.context);
+        }
         setErrorMsg(result.error ?? tListing('create.draftSaveFailed'));
         haptics.error();
         return false;
       }
+
+      // Durability first: the server row exists now. Persist the resumable
+      // linkage BEFORE the resumed PATCH so a PATCH failure — or an app kill
+      // between the two awaits — still leaves the next save/publish resuming
+      // against the same row instead of minting a twin draft.
+      persistServerDraftLinkage(result.context);
 
       // Re-saving an existing server draft — create was skipped, so the
       // stored row still holds the old fields. PATCH them (status stays
@@ -662,7 +689,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         );
       }
 
-      persistServerDraftLinkage(result.context);
       recoveryRef.current = null;
       setPublicationStage('completed');
       showToast(tListing('create.draftSavedToAccount'), 'success');
