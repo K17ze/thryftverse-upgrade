@@ -22,6 +22,8 @@ import {
   useMakeOfferSubmission } from '../hooks/offers';
 import { useSellerTrust } from '../platform/product/useListingQueries';
 import { AppButton } from '../components/ui/AppButton';
+import { AppIcon } from '../components/common/AppIcon';
+import { CachedImage } from '../components/CachedImage';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -138,6 +140,34 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
   const { formatFromFiat } = useFormattedPrice();
   const currentUserId = useStore((state) => state.currentUser?.id);
 
+  // The outcome states (confirmation pending, offer sent) both resolve the
+  // same question — "what did I just do, and to what?" — so both carry the
+  // item's identity in the row grammar the compose phase already uses: the
+  // 56pt thumbnail beside the title. Reference grounding (eBay 6.280.0.4
+  // DEX): the success and decline outcomes are dedicated experiences
+  // (UnifiedOfferSuccessActivity, BestOfferSioSuccessContainerBinding,
+  // BestOfferDeclineExperienceBinding) that keep the item in frame — an
+  // outcome screen that forgets what it is about reads as a toast, not a
+  // state. The amount stays the dominant object below it.
+  const itemIdentity = (
+    <View style={styles.itemSummary}>
+      <View style={[styles.itemThumb, { backgroundColor: colors.surfaceAlt }]}>
+        {itemImageUri ? (
+          <CachedImage uri={itemImageUri} style={styles.itemThumbImage} contentFit="cover" />
+        ) : (
+          <AppIcon name="shirt-outline" size="lg" color="textMuted" decorative />
+        )}
+      </View>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={2}
+        style={[styles.itemTitle, { color: colors.textPrimary }]}
+      >
+        {title}
+      </Text>
+    </View>
+  );
+
   if (recovery && !confirmedOffer) {
     return (
       <FlagshipScreen
@@ -149,10 +179,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
         />}
         contentStyle={styles.content}
       >
-        <Text accessibilityRole="header" style={{ color: colors.textPrimary, fontFamily: TypographyV2.sectionTitle.fontFamily,
-          fontSize: TypographyV2.sectionTitle.size, lineHeight: TypographyV2.sectionTitle.lineHeight }}>
-          {title}
-        </Text>
+        {itemIdentity}
         <OfferAttemptRecovery {...recovery} />
         <AppButton title={t('offers:make.action.viewOffers')} variant="secondary" size="lg"
           onPress={() => navigation.navigate('Offers', { listingId: itemId, segment: 'sent' })} />
@@ -174,18 +201,8 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
-        <View style={{ flex: 1, paddingHorizontal: Space.md, paddingTop: Space.xl, gap: Space.md }}>
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: colors.textPrimary,
-              fontSize: TypographyV2.sectionTitle.size,
-              lineHeight: TypographyV2.sectionTitle.lineHeight,
-              fontFamily: TypographyV2.sectionTitle.fontFamily,
-            }}
-          >
-            {title}
-          </Text>
+        <View style={{ flex: 1, paddingHorizontal: Space.md, paddingTop: Space.md, gap: Space.md }}>
+          {itemIdentity}
           <Text
             style={{
               color: colors.textPrimary,

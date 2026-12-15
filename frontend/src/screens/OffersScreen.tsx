@@ -47,7 +47,7 @@ import {
   offerAnswerIsStale,
   type OfferRowAction,
 } from '../components/offers/OfferRow';
-import { chainHistorySummary, offerAuthorId } from '../components/offers/offerChains';
+import { negotiationRounds, offerAuthorId } from '../components/offers/offerChains';
 import {
   acceptListingOfferOnApi,
   cancelListingOfferOnApi,
@@ -455,32 +455,14 @@ export default function OffersScreen() {
     [currentUserId, counterpartyNames, t],
   );
 
-  // Round/actor labels for the counter chain. The author of a round is
-  // `offeredByUserId` — rendered as "you" when it's the viewer, else the
-  // resolved counterparty name, else an honest role word. Never a
-  // fabricated name.
-  const authorLabelFor = useCallback(
-    (authorId: string, offer: ListingOffer): string => {
-      if (authorId === currentUserId) return t('offers:role.you');
-      const name = counterpartyNames.get(authorId);
-      if (name) return name;
-      return authorId === offer.sellerId ? t('offers:role.seller') : t('offers:role.buyer');
-    },
-    [currentUserId, counterpartyNames, t],
-  );
-
   // The server returns every counter round as its own row. A row deep in a
-  // negotiation shows the prior rounds as a compact history line — the
-  // round/actor history the contract actually carries.
-  const chainSummaryFor = useCallback(
-    (offer: ListingOffer) =>
-      chainHistorySummary(
-        offer,
-        offers ?? [],
-        (gbp) => formatFromFiat(gbp, 'GBP', { displayMode: 'fiat' }),
-        (authorId) => authorLabelFor(authorId, offer),
-      ),
-    [offers, formatFromFiat, authorLabelFor],
+  // negotiation carries the whole progression (oldest first, this row
+  // included) so OfferRow can draw the chain rail — the round/actor
+  // history the contract actually carries, scannable rather than a
+  // truncated footnote.
+  const chainFor = useCallback(
+    (offer: ListingOffer) => negotiationRounds(offer, offers ?? []),
+    [offers],
   );
 
   const visibleOffers = segment === 'received' ? receivedOffers : sentOffers;
@@ -704,7 +686,7 @@ export default function OffersScreen() {
         listingTitle={listingMeta.get(item.listingId)?.title}
         listingImageUri={listingMeta.get(item.listingId)?.image ?? null}
         counterpartyLabel={counterpartyLabel(item)}
-        chainSummary={chainSummaryFor(item)}
+        chain={chainFor(item)}
         nowMs={nowMs}
         isActing={actingOfferId !== null}
         isReconciling={reconcilingOfferIds.has(item.id)}
@@ -712,7 +694,7 @@ export default function OffersScreen() {
         onAction={handleAction}
       />
     ),
-    [segment, currentUserId, listingMeta, counterpartyLabel, chainSummaryFor, nowMs, actingOfferId, reconcilingOfferIds, handleRowPress, handleAction],
+    [segment, currentUserId, listingMeta, counterpartyLabel, chainFor, nowMs, actingOfferId, reconcilingOfferIds, handleRowPress, handleAction],
   );
 
   const emptyState = (() => {

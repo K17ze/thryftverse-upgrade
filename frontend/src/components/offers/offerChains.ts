@@ -90,9 +90,48 @@ export function readOfferMessage(offer: ListingOffer): string | null {
 }
 
 /**
+ * One round of a negotiation, shaped for the row's chain rail.
+ *
+ * Reference grounding (Depop 2.415 DEX, rea 6.3.0): the buyer counter list
+ * renders one item binding per round state — ItemCounterOfferBuyerSent /
+ * Accepted / Countered / Rejected / SoldBinding — over a shared
+ * BuyerCounterOfferCommonBinder, so the chain is the row's content, not a
+ * footnote under it. eBay 6.280.0.4 composes the same fact as
+ * OfferStatusItem + OfferStatusHeaderModule per card. Both surfaces make
+ * the round progression (who moved, to what amount) scannable at a glance;
+ * this is the data half of that grammar for our flat list.
+ */
+export interface ChainRound {
+  id: string;
+  amountGbp: number;
+  /** The user id that authored this round — compared against the viewer to
+   *  name the actor ("you" vs the resolved counterparty). */
+  authorId: string;
+  /** True for the round this row is rendering. */
+  isCurrent: boolean;
+}
+
+/**
+ * Every round of this row's negotiation, oldest first, this row included —
+ * the full progression the chain rail draws. The backend caps the depth
+ * (smartSellPolicy: counterRound >= 3 stops further counters), so a chain
+ * is short by contract; the rail still truncates defensively.
+ */
+export function negotiationRounds(offer: ListingOffer, all: ListingOffer[]): ChainRound[] {
+  return negotiationRows(offer, all).map((row) => ({
+    id: row.id,
+    amountGbp: row.offerPriceGbp,
+    authorId: offerAuthorId(row),
+    isCurrent: row.id === offer.id,
+  }));
+}
+
+/**
  * Compact "£18 you · £24 Alice" history line for the rounds before this
  * one. Returns null when there is no earlier round — the row then renders
- * no history line at all.
+ * no history line at all. Kept as the module's compact string projection of
+ * the chain — callers that need one line (not the structured rail the row
+ * draws) read the negotiation through this.
  */
 export function chainHistorySummary(
   offer: ListingOffer,

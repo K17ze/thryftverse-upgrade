@@ -13,7 +13,7 @@ import { formatTime } from '../../utils/dateFormat';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
-import { isLikerOffer, offerAuthorId, readOfferMessage } from './offerChains';
+import { isLikerOffer, offerAuthorId, readOfferMessage, type ChainRound } from './offerChains';
 import { IconSize } from '../../theme/iconTokens';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
@@ -283,11 +283,13 @@ export interface OfferRowProps {
   /** Resolved counterparty display name, or an honest role fallback. */
   counterpartyLabel: string;
   /**
-   * Pre-computed "£18 you · £24 Alice" line for the rounds before this
-   * row in its counter chain (see offerChains.chainHistorySummary).
-   * Null when the row opens the negotiation.
+   * The full progression of this row's negotiation, oldest first, this row
+   * included (see offerChains.negotiationRounds). The row draws the earlier
+   * rounds as a scannable chain rail — amount + actor per round, arrows
+   * between them — because the movement of a negotiation is the decision
+   * input, not a footnote. Null/empty when the row opens the negotiation.
    */
-  chainSummary?: string | null;
+  chain?: ChainRound[] | null;
   /** Server-anchored clock (see `serverNow` on the offers list response) so
    *  every row in the list counts down from the same instant the backend
    *  evaluated them at. */
@@ -307,12 +309,30 @@ export interface OfferRowProps {
 }
 
 /**
+ * The most recent earlier rounds the rail shows before collapsing the rest
+ * behind an "N earlier" prefix. The backend caps counter depth at 3
+ * (smartSellPolicy), so this covers real chains in full; the cap is a
+ * defensive floor for width, not a data limit.
+ */
+const MAX_RAIL_PRIOR_ROUNDS = 2;
+
+/**
  * Flat offer row for the Offers surface. Hairline-separated list row —
- * no card, no pill chrome. Status is a single glyph + word in a semantic
- * colour; money is tabular-nums; expiry counts down against a shared clock.
- * The meta line names the actor who made this move (the server returns a
- * row per counter round, so "who" is data, not direction), and a second
- * muted line carries the prior rounds when this row sits on a chain.
+ * no card, no pill chrome. The offer amount is the row's dominant object
+ * (trailing, largest money role in the row, tabular-nums): this is a list
+ * of offers, and the amount is what the reader decides on. Status is a
+ * single glyph + word in a semantic colour; expiry counts down against a
+ * shared clock. The meta line names the actor who made this move (the
+ * server returns a row per counter round, so "who" is data, not direction).
+ *
+ * Chain grammar: a row on a negotiation draws the earlier rounds as one
+ * scannable rail — "£40 you → £45 Alice" — receding at meta weight while
+ * the current amount holds the dominant slot. Reference grounding (Depop
+ * 2.415 DEX): the buyer counter list renders one item binding per round
+ * state over a shared binder, so round progression is row content; eBay
+ * 6.280.0.4 does the same with OfferStatusItem per card. The trailing
+ * amount is the chain's landing point — the rail states the movement,
+ * the anchor states the value, and neither number is drawn twice.
  */
 export function OfferRow({
   offer,
@@ -321,7 +341,7 @@ export function OfferRow({
   listingTitle,
   listingImageUri,
   counterpartyLabel,
-  chainSummary,
+  chain,
   nowMs,
   isActing,
   isReconciling,
@@ -355,6 +375,17 @@ export function OfferRow({
   // wrote, at the strength of a secondary line.
   const message = readOfferMessage(offer);
 
+  // The chain rail carries the movement: every round before this one,
+  // oldest first. The current round is the trailing amount — drawing it a
+  // second time in the rail would state the same number twice.
+  const priorRounds = (chain ?? []).filter((round) => !round.isCurrent);
+  const railOverflow = Math.max(0, priorRounds.length - MAX_RAIL_PRIOR_ROUNDS);
+  const railRounds = priorRounds.slice(-MAX_RAIL_PRIOR_ROUNDS);
+  const roundActorLabel = (authorId: string) =>
+    authorId === currentUserId ? t('offers:role.you') : counterpartyLabel;
+  const roundAmountLabel = (gbp: number) =>
+    formatFromFiat(gbp, 'GBP', { displayMode: 'fiat' });
+
   const metaParts: string[] = [authorLabel];
   if (offer.counterRound > 0) metaParts.push(t('offers:row.round', { round: offer.counterRound }));
   if (status === 'pending' && !awaitingMyResponse) metaParts.push(t('offers:row.awaitingReply'));
@@ -378,7 +409,18 @@ export function OfferRow({
         : null;
   const holdLapsed = hold.state === 'lapsed';
 
-  const a11y = `${listingTitle ?? t('offers:row.listingFallback')} — ${direction === 'received' ? t('offers:row.from') : t('offers:row.to')} ${counterpartyLabel}, offer ${amount}, ${statusWord}, ${metaParts.join(', ')}${timeLeft ? `, ${timeLeft}` : ''}${holdMessage ? `, ${holdMessage}` : ''}${message ? `, ${t('offers:row.message', { defaultValue: 'Message' })}: ${message}` : ''}`;
+  // The rail is content, so it is announced: the earlier rounds it shows,
+  // and the count it collapsed when the chain runs longer than the rail.
+  const railA11y = railRounds.length > 0
+    ? `${t('offers:row.historyLabel')} ${[
+        ...(railOverflow > 0
+          ? [t('offers:row.earlierCount', { defaultValue: '{{count}} earlier', count: railOverflow })]
+          : []),
+        ...railRounds.map((round) => `${roundAmountLabel(round.amountGbp)} ${roundActorLabel(round.authorId)}`),
+      ].join(', ')}`
+    : '';
+
+  const a11y = `${listingTitle ?? t('offers:row.listingFallback')} — ${direction === 'received' ? t('offers:row.from') : t('offers:row.to')} ${counterpartyLabel}, offer ${amount}, ${statusWord}, ${metaParts.join(', ')}${railA11y ? `, ${railA11y}` : ''}${timeLeft ? `, ${timeLeft}` : ''}${holdMessage ? `, ${holdMessage}` : ''}${message ? `, ${t('offers:row.message', { defaultValue: 'Message' })}: ${message}` : ''}`;
 
   return (
     <View style={styles.row}>
@@ -452,10 +494,37 @@ export function OfferRow({
               </Text>
             </View>
           ) : null}
-          {chainSummary ? (
-            <Text style={styles.history} numberOfLines={1}>
-              {`${t('offers:row.historyLabel')} ${chainSummary}`}
-            </Text>
+          {railRounds.length > 0 ? (
+            // The counter chain, scannable: amount + actor per earlier
+            // round with a hairline arrow between moves, receding at meta
+            // weight while the trailing amount holds the dominant slot.
+            <View
+              style={styles.chainRail}
+              accessible
+              accessibilityLabel={railA11y}
+            >
+              {railOverflow > 0 ? (
+                <Text style={styles.chainOverflow}>
+                  {t('offers:row.earlierCount', { defaultValue: '{{count}} earlier', count: railOverflow })}
+                </Text>
+              ) : null}
+              {railRounds.map((round, index) => (
+                <React.Fragment key={round.id}>
+                  {index > 0 ? (
+                    <AppIcon
+                      name="arrow-forward"
+                      size="micro"
+                      color="textMuted"
+                      accessible={false}
+                      decorative
+                    />
+                  ) : null}
+                  <Text style={styles.chainRound} numberOfLines={1}>
+                    {`${roundAmountLabel(round.amountGbp)} ${roundActorLabel(round.authorId)}`}
+                  </Text>
+                </React.Fragment>
+              ))}
+            </View>
           ) : null}
           {holdMessage ? (
             <View
@@ -611,15 +680,29 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textSecondary,
     },
-    history: {
+    // The chain rail: one line, arrows between moves, earlier rounds a
+    // step below the dominant amount. A round the rail collapsed behind
+    // the prefix reads as muted metadata — it is history, not the decision.
+    chainRail: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      marginTop: Space.xxs,
+    },
+    chainRound: {
+      flexShrink: 1,
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontVariant: ['tabular-nums'],
     },
-    // The offer note: the author's words at meta strength, one step above the
-    // muted history line — a note someone wrote is content, not a footnote.
+    chainOverflow: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+    },
+    // The offer note: the author's words at meta strength — a note someone
+    // wrote is content, not a footnote.
     message: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
@@ -648,10 +731,14 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'flex-end',
       gap: Space.xxs,
     },
+    // The row's dominant object. A list of offers is read by its amounts —
+    // priceList is the published card/row money role, one clear step above
+    // the title's bodyStrong, so the thumbnail test reads a column of
+    // prices, not a column of identical text rows.
     amount: {
-      fontSize: TypographyV2.bodyStrong.size,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      fontSize: TypographyV2.priceList.size,
+      lineHeight: TypographyV2.priceList.lineHeight,
+      fontFamily: TypographyV2.priceList.fontFamily,
       color: colors.textPrimary,
       fontVariant: ['tabular-nums'],
     },

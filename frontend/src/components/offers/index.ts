@@ -21,10 +21,12 @@ export {
   negotiationKey,
   negotiationRows,
   priorChainRows,
+  negotiationRounds,
   offerAuthorId,
   isLikerOffer,
   chainHistorySummary,
   readOfferMessage,
+  type ChainRound,
 } from './offerChains';
 export { MakeOfferItemSummary, type MakeOfferItemSummaryProps } from './MakeOfferItemSummary';
 export { MakeOfferPriceSection, type MakeOfferPriceSectionProps } from './MakeOfferPriceSection';

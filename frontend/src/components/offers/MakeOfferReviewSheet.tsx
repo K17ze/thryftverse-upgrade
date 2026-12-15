@@ -142,25 +142,18 @@ export function MakeOfferReviewSheet({
           <Text style={[styles.reviewAmountValue, { color: colors.brand }]}>
             {formatFromFiat(numericOfferGbp, 'GBP')}
           </Text>
+          {/* Where the negotiation came from — one quiet fact line. The new
+              amount is already the dominant object directly above; restating
+              it in a compare column drew the same number twice in one panel
+              (the reference review steps state the commitment once). */}
           {isCounterOffer && previousOffer != null && (
-            <View style={[styles.reviewCompareRow, { borderTopColor: colors.borderSubtle }]}>
-              <View style={styles.reviewCompareItem}>
-                <Text style={[styles.reviewCompareLabel, { color: colors.textMuted }]}>
-                  {t('offers:make.review.previous')}
-                </Text>
-                <Text style={[styles.reviewCompareValue, { color: colors.textSecondary }]}>
-                  {formatFromFiat(previousOffer, 'GBP')}
-                </Text>
-              </View>
-              <AppIcon name="arrow-forward" size="sm" color="textMuted" accessible={false} />
-              <View style={styles.reviewCompareItem}>
-                <Text style={[styles.reviewCompareLabel, { color: colors.textMuted }]}>
-                  {t('offers:make.review.newOffer')}
-                </Text>
-                <Text style={[styles.reviewCompareValue, { color: colors.brand }]}>
-                  {formatFromFiat(numericOfferGbp, 'GBP')}
-                </Text>
-              </View>
+            <View style={[styles.reviewPrevRow, { borderTopColor: colors.borderSubtle }]}>
+              <Text style={[styles.reviewPrevLabel, { color: colors.textMuted }]}>
+                {t('offers:make.review.previous')}
+              </Text>
+              <Text style={[styles.reviewPrevValue, { color: colors.textSecondary }]}>
+                {formatFromFiat(previousOffer, 'GBP')}
+              </Text>
             </View>
           )}
           <Text style={[styles.reviewExpiry, { color: colors.textMuted }]}>

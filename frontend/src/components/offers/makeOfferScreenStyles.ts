@@ -203,15 +203,16 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontVariant: ['tabular-nums'] },
   // ── Review sheet: the note the author attached ──
   // The commitment step shows the note back before it is sent — the same
-  // words the other party will read, stated as the author's.
+  // words the other party will read, stated as the author's. The label is a
+  // quiet annotation, not an uppercase eyebrow: the sheet spends its one
+  // eyebrow on the amount, and a quoted note does not need shouting.
   reviewMessageBlock: {
     marginTop: Space.md,
     gap: Space.xxs },
   reviewMessageLabel: {
-    fontSize: TypographyV2.label.size,
-    fontFamily: TypographyV2.label.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing,
-    textTransform: 'uppercase' },
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily },
   reviewMessageText: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -366,24 +367,27 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.display.size,
     fontFamily: TypographyV2.display.fontFamily,
     fontVariant: ['tabular-nums'] },
-  reviewCompareRow: {
+  // ── Review sheet: the counter's previous round ──
+  // One quiet fact line under the dominant amount — where the negotiation
+  // came from. The old two-column compare restated the new amount the box
+  // was already showing at display size; the reference review step
+  // (Depop's counter drawer, eBay's review experience) does not repeat the
+  // number it is committing to, so the rail states the movement once.
+  reviewPrevRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.md,
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: Space.xs,
     marginTop: Space.md,
     paddingTop: Space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'transparent' },
-  reviewCompareItem: {
-    alignItems: 'center',
-    flex: 1 },
-  reviewCompareLabel: {
+  reviewPrevLabel: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily },
+  reviewPrevValue: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginBottom: Space.xxs },
-  reviewCompareValue: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontVariant: ['tabular-nums'] },
   reviewExpiry: {
     fontSize: TypographyV2.meta.size,

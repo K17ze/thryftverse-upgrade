@@ -1,8 +1,6 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { IconSize } from '../../theme/iconTokens';
-import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, HitSlop, MediaTile } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -10,6 +8,17 @@ import type { RecommendationLook } from '../../platform/product';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { PressPresets } from '../../hooks/usePremiumPressFeedback';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+
+/* REA grounding (rea 6.3.0 / JADX 0.7.1 on the shipped APKs): both
+ * references carry the community-styled rail under a product page as one
+ * title line above a media-only horizontal cell — Pinterest 14.43.0
+ * `board_section_carousel_pin_image` (carousel cells are the image plus a
+ * quiet meta line; the DEX string pool carries no decorative subtitle
+ * strings for such rails), Instagram 454.0.0 `SavedCollectionGridItemViewBinder`
+ * / `LithoCollectionItem` media trees. The object is the label: no eyebrow
+ * glyph, no explanatory subtitle. Evidence: DEX string pools read from the
+ * APK zips (Instagram resources are hashed; class strings read directly). */
 
 export interface SeenInLooksRailProps {
   items: RecommendationLook[];
@@ -24,6 +33,7 @@ const RailItemSeparator = React.memo(function RailItemSeparator() {
 
 export function SeenInLooksRail({ items, onPressItem, onSeeAll }: SeenInLooksRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // FlashList v2 performance: memoized renderItem prevents full re-render of
@@ -35,7 +45,8 @@ export function SeenInLooksRail({ items, onPressItem, onSeeAll }: SeenInLooksRai
         style={styles.lookCard}
         onPress={() => onPressItem(item)}
         {...PressPresets.card}
-        accessibilityLabel={`Look: ${item.title}`}
+        accessibilityLabel={t('seenInLooks.itemA11y', { title: item.title })}
+        accessibilityHint={t('seenInLooks.openHint')}
         accessibilityRole="button"
       >
         <View style={styles.lookImageWrap}>
@@ -61,33 +72,28 @@ export function SeenInLooksRail({ items, onPressItem, onSeeAll }: SeenInLooksRai
         ) : null}
       </AnimatedPressable>
     ),
-    [styles, onPressItem],
+    [styles, onPressItem, t],
   );
 
   if (items.length === 0) return null;
 
   return (
     <View style={styles.container}>
+      {/* One title line, no eyebrow glyph, no subtitle — the look covers are
+          the story. "See all" only when a real destination exists. */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <AppIcon concept="eye" size={IconSize.sm} color={colors.textMuted} accessible={false} />
-          <Text style={styles.title}>Seen in Looks</Text>
-        </View>
+        <Text style={styles.title}>{t('seenInLooks.title')}</Text>
         {onSeeAll && items.length > 2 ? (
           <Pressable
             onPress={onSeeAll}
-            hitSlop={HitSlop.around(IconSize.xs)}
-            accessibilityLabel="See all Looks"
+            hitSlop={HitSlop.around(12)}
+            accessibilityLabel={t('seenInLooks.seeAllA11y')}
             accessibilityRole="button"
           >
-            <View style={styles.seeAllRow}>
-              <Text style={styles.seeAll}>See all</Text>
-              <AppIcon concept="forward" size={IconSize.xs} color={colors.textMuted} accessible={false} />
-            </View>
+            <Text style={styles.seeAll}>{t('seenInLooks.seeAll')}</Text>
           </Pressable>
         ) : null}
       </View>
-      <Text style={styles.subtitle}>Styled by the community</Text>
 
       <FlashList
         data={items}
@@ -108,34 +114,20 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.lg },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: Space.md },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs },
+    paddingHorizontal: Space.md,
+    marginBottom: Space.sm },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     lineHeight: TypographyV2.sectionTitle.lineHeight,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary },
-  seeAllRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs },
   seeAll: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted },
-  subtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    paddingHorizontal: Space.md,
-    marginBottom: Space.sm },
   listContent: {
     paddingHorizontal: Space.md },
   lookCard: {
