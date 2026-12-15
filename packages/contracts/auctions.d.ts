@@ -361,11 +361,13 @@ export interface AuctionDetailContract extends AuctionListItemContract {
  *  string ('u***'/'unknown' fallbacks), never null. `auctionId` is
  *  emitted by the /bids route; the detail window omits it (the auction
  *  id is the route param). `retractedReason` is projected only to the
- *  bidder and the seller — null for everyone else. */
+ *  bidder and the seller — null for everyone else. `bidderId` is owner-only
+ *  (the privacy projection nulls it for third parties; consumers compare it
+ *  against the viewer id, where null resolves as "not you"). */
 export interface AuctionBidActivityContract {
   id: number;
   auctionId?: string;
-  bidderId: string;
+  bidderId: string | null;
   bidderUsername: string;
   amountGbp: number;
   createdAt: string;

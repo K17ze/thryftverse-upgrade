@@ -40965,7 +40965,15 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
     items: pageRows.map((row) => ({
       id: row.id,
       auctionId: row.auction_id,
-      bidderId: row.bidder_id,
+      // Contract: the raw bidder id is the bid owner's OWN row only — null
+      // for every other viewer. A raw id here would let anyone resolve the
+      // bidder through the public GET /users/:userId/profile and defeat the
+      // masked handle below; lib/bidderHandle.ts exists precisely so "a
+      // leaked id [is never] what this prevents", and the live-lot ledger
+      // (routes/liveLotEngine.ts) refuses raw bidder_id on the same grammar.
+      // Clients compare `row.bidderId === viewerId` for the "You" mark, so
+      // null still resolves as "not you" — nothing else consumes it.
+      bidderId: viewerUserId === row.bidder_id ? row.bidder_id : null,
       // Masked at the source (G-02): everyone but the viewer sees the
       // eBay-shape alias; the viewer's own row stays whole so the UI
       // can say "You". bidActivity is masked identically.
@@ -41541,9 +41549,15 @@ app.post('/auctions/:auctionId/bids', {
         // G19: bidId + auctionSequence let clients dedupe their own echo
         // and detect ledger gaps; currentBidGbp is the POST-RESOLUTION
         // price (auto-defence/advance can move it beyond amountGbp).
+        // No bidderId — the topic is public and the retraction broadcast
+        // already states the rule: unmasking the bidder here leaks the
+        // identity the masked ledger exists to protect. The bidder learns
+        // their bid via the POST echo; the seller via their private
+        // notification (which carries the id); everyone else reads the
+        // masked handle from the ledger/detail refetch. No client on
+        // either surface reads this field from the event.
         bidId,
         auctionSequence: bidAuctionSequence,
-        bidderId,
         amountGbp,
         currentBidGbp: resolvedCurrentBidGbp,
         bidCount: nextBidCount,
@@ -43737,7 +43751,10 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     },
     bidActivity: bidsResult.rows.map((b) => ({
       id: b.id,
-      bidderId: b.bidder_id,
+      // Contract: raw bidder id is the bid owner's own row only (same
+      // projection as GET /auctions/:auctionId/bids) — a raw id to third
+      // parties would defeat the masked handle via the public profile read.
+      bidderId: viewerUserId === b.bidder_id ? b.bidder_id : null,
       bidderUsername: maskBidderHandle(b.bidder_username, {
         isViewer: viewerUserId === b.bidder_id,
       }),
