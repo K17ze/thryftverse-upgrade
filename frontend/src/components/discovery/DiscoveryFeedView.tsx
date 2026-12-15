@@ -259,7 +259,10 @@ export function DiscoveryFeedView({
   const categoryBar = (
     // Category pills — horizontal scroll, dynamically driven by the user's
     // algorithm. Wrapped in a ScrollView so 8+ pills scroll on narrow
-    // screens with a partial next pill visible at the edge.
+    // screens; every chip draws the same hairline-outlined resting pill as
+    // the search-intent chips (one chip grammar per screen — see
+    // `categoryPillVisual`), so an overflowing rail cuts a partial pill at
+    // the edge and reads as scrollable rather than broken.
     <View style={styles.categoryBar}>
       <ScrollView
         horizontal
@@ -347,7 +350,29 @@ export function DiscoveryFeedView({
     );
   }
 
+  // Filtered-empty — ONE honest recovery per state, never two competing
+  // actions. The truth the state carries decides the action:
+  //   - the server still has more pages for this selection → continue the
+  //     query (load more; a failed continuation page offers its own retry,
+  //     the identical request);
+  //   - the selection is exhausted → widen back to All.
+  // The earlier shape stacked "Browse all" plus a separate load-more row —
+  // two actions for one absence, and the row's grammar duplicated the state
+  // block's. The category bar above stays mounted in every branch so the
+  // selection that caused the emptiness is still recoverable by tapping it.
   if (showFilteredEmpty) {
+    const canContinue = hasMore && !isOffline && (pageError ? Boolean(onRetryPage) : Boolean(onEndReached));
+    const filteredEmptyAction = canContinue
+      ? {
+          label: t(pageError ? 'common:buttons.retry' : isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems'),
+          onPress: (pageError ? onRetryPage : onEndReached) as () => void,
+          busy: isLoadingMore,
+        }
+      : {
+          label: t('feed.browseAll'),
+          onPress: () => onCategoryChange('All'),
+          busy: false,
+        };
     return (
       <View style={styles.skeletonWrap}>
         {categoryBar}
@@ -357,19 +382,10 @@ export function DiscoveryFeedView({
           icon="bag-handle-outline"
           title={t(hasMore ? 'feed.filteredPageEmptyTitle' : 'feed.filteredEmptyTitle', { category: activeCategory.toLowerCase() })}
           subtitle={t(hasMore ? 'feed.filteredPageEmptySubtitle' : 'feed.filteredEmptySubtitle')}
-          actionLabel={t('feed.browseAll')}
-          onAction={() => onCategoryChange('All')}
+          actionLabel={filteredEmptyAction.label}
+          onAction={filteredEmptyAction.onPress}
+          busy={filteredEmptyAction.busy}
         />
-        {hasMore && (pageError ? onRetryPage : onEndReached) && !isOffline && (
-          <AnimatedPressable onPress={pageError ? onRetryPage : onEndReached} disabled={isLoadingMore} accessibilityRole="button"
-            accessibilityLabel={t(pageError ? 'common:buttons.retry' : 'feed.loadMoreItems')} accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
-            style={{ minHeight: Control.hit, alignItems: 'center', justifyContent: 'center' }}
-            // No neighbouring target here, so derive the remainder from the 44pt
-            // box this row draws and reach the 48pt target instead of resting at the floor.
-            activeOpacity={0.6} hitSlop={HitSlop.around(Control.hit)}>
-            <Text style={styles.clearFiltersText}>{t(pageError ? 'common:buttons.retry' : isLoadingMore ? 'feed.loadingMoreItems' : 'feed.loadMoreItems')}</Text>
-          </AnimatedPressable>
-        )}
         </View>
       </View>
     );

@@ -30,7 +30,7 @@ import { HorizontalRail } from '../components/HorizontalRail';
 import { PinterestMasonryGrid } from '../components/discover/PinterestMasonryGrid';
 import { DISCOVERY_GRID_PADDING } from '../presentation/unifiedDiscoveryStyles';
 import { MasonrySkeleton } from '../components/skeletons/MasonrySkeleton';
-import { FilterAppliedRail, type AppliedFilterChip } from '../components/filters/FilterAppliedRail';
+import type { AppliedFilterChip } from '../components/filters/FilterAppliedRail';
 import type { SortOption } from '../components/filters/filterTypes';
 import { SortOptionsMenu } from '../components/filters/SortOptionsMenu';
 import { passesBrowseFilters, sortBrowseListings } from '../hooks/browse/browseListingFilter';
@@ -322,6 +322,19 @@ export default function CategoryDetailScreen() {
         filterPillTextActive: {
           color: colors.textPrimary,
           fontFamily: Typography.family.semibold },
+        // Trailing "Clear all" inside the refinement band — a quiet text
+        // action, not another pill (the filter sheet's draft rail and the
+        // discovery results intent band draw the same trailing grammar).
+        // Padding-sized, no declared box: the band row owns the target floor.
+        refineClearBtn: {
+          paddingHorizontal: Space.sm,
+          paddingVertical: Space.xs,
+          justifyContent: 'center' },
+        refineClearText: {
+          color: colors.brand,
+          fontSize: TypographyV2.body.size,
+          lineHeight: TypographyV2.body.lineHeight,
+          fontFamily: Typography.family.semibold },
         // Result count — the honest "N shown" that used to be the header's
         // second subtitle, pinned to the band's trailing edge as meta text.
         countText: {
@@ -348,9 +361,13 @@ export default function CategoryDetailScreen() {
     [colors]
   );
 
-  // Applied-filter chips for the rail under the filter bar — the same
-  // grammar the filter sheet's draft rail and the discovery results chips
-  // use: one removable chip per committed facet value, trailing Clear all.
+  // Applied-filter chips — one removable chip per committed facet value,
+  // rendered INSIDE the refinement band below (not on a rail of their own):
+  // Design.md "Search, filter and category placement" allows one horizontal
+  // intent band above the first result, and a stacked filter row ahead of the
+  // media is a registered defect trigger. Same removable-chip grammar as the
+  // filter sheet's draft rail and the discovery results intent band (eBay
+  // `refinement_selected` + `refine_list_item_clear_all`), trailing Clear all.
   const appliedChips = React.useMemo<AppliedFilterChip[]>(() => {
     const chips: AppliedFilterChip[] = [];
     const fiat = { displayMode: 'fiat' as const };
@@ -557,12 +574,18 @@ export default function CategoryDetailScreen() {
           </HorizontalRail>
         ) : null}
 
-        {/* Refinement band — the filter and sort triggers, with the honest
-            "N shown" count at the trailing edge. Both describe the same result
-            set, so they share one line instead of the count riding under the
-            title as a second subtitle. The band is absent when it has nothing
-            to act on (a plain empty or failed category), so the state block is
-            the only thing in that viewport rather than competing with controls. */}
+        {/* Refinement band — THE one intent band on this page: the filter and
+            sort triggers, every applied facet as a removable chip, trailing
+            Clear all, and the honest "N shown" count at the band's trailing
+            edge. All of it describes the same result set, so it shares one
+            line — the subcategory rail above is navigation, this band is the
+            only refinement row between the header and the first media (a
+            second applied-chips rail used to stack here, which Design.md
+            "Search, filter and category placement" registers as a defect:
+            "never wrap chips into two or three irregular rows above the
+            first result"). The band is absent when it has nothing to act on
+            (a plain empty or failed category), so the state block is the only
+            thing in that viewport rather than competing with controls. */}
         {showRefinementChrome ? (
           <View style={styles.refineBar}>
             <HorizontalRail contentContainerStyle={styles.refineRow} showsHorizontalScrollIndicator={false}>
@@ -606,24 +629,46 @@ export default function CategoryDetailScreen() {
                 </Text>
                 <AppIcon concept={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size="xs" color={browseFilters.sort !== 'Recommended' ? 'textPrimary' : 'textMuted'} decorative />
               </AnimatedPressable>
-              {browseFilters.condition !== 'Any' && (
+              {/* Applied facet values — the chip IS the remove button, so every
+                  visible affordance performs a real state change (same rule as
+                  the discovery results intent band). The applied set includes
+                  the condition, so it renders here once as a removable chip —
+                  the band used to also draw a separate condition pill that
+                  restated the same selection (one selection, one chip; Design.md
+                  "never place the same category in the header, a chip, a
+                  section title and a card badge"). Sheet access to the
+                  condition lives on the Filter pill above. */}
+              {appliedChips.map((chip) => (
                 <AnimatedPressable
+                  key={chip.key}
                   style={[styles.filterPill, styles.filterPillActive]}
                   hitSlop={HitSlop.around(Control.chrome)}
-                  onPress={() =>
-                    navigation.navigate('Filter', {
-                      categoryId: category.id,
-                      subcategoryId: narrowedSectionId,
-                      title: categoryDisplayName })}
+                  onPress={chip.onRemove}
                   activeOpacity={0.85}
                   scaleValue={0.97}
+                  hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel={browseT('filterBar.conditionA11y')}
-                  accessibilityHint={browseT('filterBar.conditionSelectedHint', { condition: browseFilters.condition })}
+                  accessibilityLabel={chip.a11yRemoveLabel}
                 >
-                  <Text style={[styles.filterPillText, styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} numberOfLines={1}>{browseFilters.condition}</Text>
+                  <Text style={[styles.filterPillText, styles.filterPillTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} numberOfLines={1}>{chip.label}</Text>
+                  <AppIcon name="close" size="xs" color="textSecondary" accessible={false} />
                 </AnimatedPressable>
-              )}
+              ))}
+              {appliedChips.length > 0 ? (
+                <AnimatedPressable
+                  style={styles.refineClearBtn}
+                  hitSlop={HitSlop.around(Control.chrome)}
+                  onPress={handleClearFilters}
+                  activeOpacity={0.6}
+                  hapticFeedback="light"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('applied.clearAllA11y')}
+                >
+                  <Text style={styles.refineClearText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} numberOfLines={1}>
+                    {t('applied.clearAll')}
+                  </Text>
+                </AnimatedPressable>
+              ) : null}
             </HorizontalRail>
             {listingCountText ? (
               <Text
@@ -637,10 +682,6 @@ export default function CategoryDetailScreen() {
             ) : null}
           </View>
         ) : null}
-
-        {/* Committed-filter chips — same rail grammar as the filter sheet's
-            draft rail; self-hides when no facet is applied. */}
-        <FilterAppliedRail chips={appliedChips} onClearAll={handleClearFilters} />
 
         {sortMenuOpen ? (
           <SortOptionsMenu
@@ -715,15 +756,17 @@ export default function CategoryDetailScreen() {
             />
           </View>
         ) : hasAnyFiltering ? (
-          // Filtered-empty — friendly, not an error: the applied facets explain
-          // the absence and clearing them is the way back to the wall.
+          // Filtered-empty — friendly, not an error: the state block names the
+          // absence, and the recovery lives ONCE in the refinement band above,
+          // which is mounted in exactly this state (applied facets imply
+          // `hasAnyFiltering`): each applied chip is removable and the band
+          // trails a Clear all. A second "Clear all" button here would restate
+          // the band's action — one absence, one recovery control.
           <View style={styles.emptyWrap}>
             <EmptyState
               icon="filter-outline"
               title={t('noMatchTitle')}
               subtitle={t('noMatchHint')}
-              ctaLabel={t('clearAll')}
-              onCtaPress={handleClearFilters}
             />
           </View>
         ) : (

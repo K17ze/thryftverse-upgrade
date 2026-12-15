@@ -10,6 +10,7 @@ import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 import { HomeLookBreak } from './HomeLookBreak';
 import { homeFeedPlaybackKey, isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
+import { editorialRowWidth } from './homeFeedEditorial';
 export { isLookMarker, isSupportMarker } from '../../presentation/homeFeedComposition';
 export type { FeedDataItem, LookFeedMarker } from '../../presentation/homeFeedComposition';
 
@@ -110,10 +111,12 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
       if (isLookMarker(item)) {
         return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} gridInset={gridInset} />;
       }
-      // Featured tiles span both columns — pass the full row width so the
-      // media and identity/price scale up for the editorial rhythm break.
+      // Editorial tiles span the full row — pass the row width resolved by
+      // the shared formula (homeFeedEditorial) so the loading skeleton
+      // reserves the dominant object's exact geometry and the two can never
+      // drift apart by a rounding pixel.
       const tileWidth = item.featured
-        ? Math.floor(windowWidth - gridEdgeMargin * 2)
+        ? editorialRowWidth(gridTileWidth, feedColumns)
         : gridTileWidth;
       return (
         <View style={styles.flashListItem}>
@@ -129,7 +132,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
         </View>
       );
     },
-    [supportingContent, gridTileWidth, windowWidth, gridInset, gridEdgeMargin, formatPrice, onTilePress, onTileLongPress, onHideTile, activePlaybackKey],
+    [supportingContent, gridTileWidth, windowWidth, gridInset, feedColumns, formatPrice, onTilePress, onTileLongPress, onHideTile, activePlaybackKey],
   );
 
   return (

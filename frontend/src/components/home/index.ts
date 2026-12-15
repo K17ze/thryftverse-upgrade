@@ -12,3 +12,10 @@ export type { HomeFeedHeaderProps, FeedMode } from './HomeFeedHeader';
 export { HomeMasonryFeed } from './HomeMasonryFeed';
 export type { HomeMasonryFeedProps, FeedDataItem, LookFeedMarker } from './HomeMasonryFeed';
 export { isLookMarker, extractFeedImageUri } from './HomeMasonryFeed';
+export {
+  HERO_MEDIA_HEIGHT_RATIO,
+  editorialRowWidth,
+  heroMediaHeight,
+  isEditorialIndex,
+  toEditorialTile,
+} from './homeFeedEditorial';

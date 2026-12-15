@@ -689,12 +689,16 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
     expect(all).toHaveLength(1);
     act(() => all[0].props.onPress());
     expect(onCategoryChange).toHaveBeenCalledWith('All');
-    const more = findByA11yLabel(renderer.root, 'Load more items');
-    expect(more).toHaveLength(1);
-    act(() => more[0].props.onPress());
-    expect(onEndReached).toHaveBeenCalledOnce();
+    // One honest recovery for the filtered absence (2026-12-15 rails pass):
+    // while the server still has pages for this selection, the single state
+    // action continues the query — the old stacked "Browse all" + load-more
+    // row offered two competing actions for one absence.
     const state = renderer.root.findByType('FlagshipState' as unknown as React.ElementType);
     expect(state.props.title).toBe('No shoes in these items');
+    expect(state.props.actionLabel).toBe('Load more items');
+    act(() => state.props.onAction());
+    expect(onEndReached).toHaveBeenCalledOnce();
+    expect(findByA11yLabel(renderer.root, 'Load more items')).toHaveLength(0);
     act(() => renderer.unmount());
   });
 
@@ -722,12 +726,15 @@ describe('DiscoveryFeedView — per-module failure attribution (FRESH-10)', () =
         listingsError: 'page request failed', onEndReached, onRetryPage, onRetryListings,
       })} />);
     });
-    const retry = findByA11yLabel(renderer.root, 'Retry');
-    expect(retry).toHaveLength(1);
-    act(() => retry[0].props.onPress());
+    // The failed continuation is the single state action (2026-12-15 rails
+    // pass) — no second labelled row, and it retries only the failed page.
+    const state = renderer.root.findByType('FlagshipState' as unknown as React.ElementType);
+    expect(state.props.actionLabel).toBe('Retry');
+    act(() => state.props.onAction());
     expect(onRetryPage).toHaveBeenCalledOnce();
     expect(onEndReached).not.toHaveBeenCalled();
     expect(onRetryListings).not.toHaveBeenCalled();
+    expect(findByA11yLabel(renderer.root, 'Retry')).toHaveLength(0);
     act(() => renderer.unmount());
   });
 

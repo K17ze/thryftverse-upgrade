@@ -18,6 +18,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useWindowGutter } from '../../hooks/useBreakpoint';
 import { pageStateNamesThisLoadFailure } from './feedStatusPolicy';
+import { editorialRowWidth, heroMediaHeight } from './homeFeedEditorial';
 import { useBackendData } from '../../context/BackendDataContext';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 
@@ -262,27 +263,39 @@ export function HomeFeedHeader({
     // as columns rise. Always reserving three full rows filled a 5-column
     // window with fifteen shimmer blocks.
     const skeletonRows = gridColumns <= 3 ? 3 : 2;
+    // The loaded feed opens with the full-span editorial hero
+    // (homeFeedEditorial.isEditorialIndex(0)), so the skeleton reserves the
+    // same dominant block first — through the same width/height formula the
+    // masonry renders with — and data landing never shifts the first
+    // viewport's geometry.
+    const heroWidth = editorialRowWidth(gridTileWidth, gridColumns);
     return (
-      <View style={styles.exploreLoadingGrid}>
-        {Array.from({ length: gridColumns }).map((_, columnIndex) => (
-          <View key={`feed_loading_col_${columnIndex}`} style={styles.exploreLoadingColumn}>
-            {Array.from({ length: skeletonRows }).map((_, rowIndex) => {
-              const ratioIndex = columnIndex * skeletonRows + rowIndex;
-              const ratio = FeedLayout.skeletonHeightRatios[ratioIndex % FeedLayout.skeletonHeightRatios.length];
-              return (
-                <View key={`feed_loading_${columnIndex}_${rowIndex}`} style={styles.skeletonTileWrap}>
-                  {/* Media block reserves the tile's real ratio at the real
-                      radius; the single line under it matches the title row the
-                      loaded card actually draws. The retired second line
-                      reserved a price row that rides the media scrim, so the
-                      skeleton was ~22pt taller per tile than the content. */}
-                  <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
-                  <PremiumSkeletonTile width="78%" height={14} borderRadius={RadiusRoleValue.compactControl} />
-                </View>
-              );
-            })}
-          </View>
-        ))}
+      <View style={styles.exploreLoadingWrap}>
+        <View style={styles.skeletonHeroWrap}>
+          <PremiumSkeletonTile width="100%" height={heroMediaHeight(heroWidth)} borderRadius={Radius.xl} />
+          <PremiumSkeletonTile width="52%" height={14} borderRadius={RadiusRoleValue.compactControl} />
+        </View>
+        <View style={styles.exploreLoadingGrid}>
+          {Array.from({ length: gridColumns }).map((_, columnIndex) => (
+            <View key={`feed_loading_col_${columnIndex}`} style={styles.exploreLoadingColumn}>
+              {Array.from({ length: skeletonRows }).map((_, rowIndex) => {
+                const ratioIndex = columnIndex * skeletonRows + rowIndex;
+                const ratio = FeedLayout.skeletonHeightRatios[ratioIndex % FeedLayout.skeletonHeightRatios.length];
+                return (
+                  <View key={`feed_loading_${columnIndex}_${rowIndex}`} style={styles.skeletonTileWrap}>
+                    {/* Media block reserves the tile's real ratio at the real
+                        radius; the single line under it matches the title row the
+                        loaded card actually draws. The retired second line
+                        reserved a price row that rides the media scrim, so the
+                        skeleton was ~22pt taller per tile than the content. */}
+                    <PremiumSkeletonTile width="100%" height={Math.round(gridTileWidth * ratio)} borderRadius={Radius.xl} />
+                    <PremiumSkeletonTile width="78%" height={14} borderRadius={RadiusRoleValue.compactControl} />
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
       </View>
     );
   };
@@ -673,6 +686,10 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary },
+  // Hero block + column grid share the feed's 8pt rhythm (FeedLayout.gridGap
+  // is the cell's own paddingBottom, so the reserved rows keep it too).
+  exploreLoadingWrap: {
+    gap: Space.sm },
   exploreLoadingGrid: {
     flexDirection: 'row',
     paddingHorizontal: gutter,
@@ -682,5 +699,10 @@ const createStyles = (colors: ThemeColors, gutter: number) => StyleSheet.create(
     gap: Space.sm },
   // Skeleton tile wrapper: media-only silhouette matching the reduced tile.
   skeletonTileWrap: {
+    gap: Space.xs },
+  // Hero block wrapper: the grid's edge rails on the dominant block, so the
+  // skeleton and the loaded hero land on the same keyline.
+  skeletonHeroWrap: {
+    paddingHorizontal: gutter,
     gap: Space.xs },
 });

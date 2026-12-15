@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -14,14 +14,32 @@ import '../../i18n/i18n';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ============================================================================
-// SEARCH HEADER — one 44-48pt band: transparent Back target, one field and
-// the single trailing Refine affordance (Pinterest search = Back + field +
-// Refine; HIG search-fields = Search icon + Clear + scope/filter access).
-// No filled container and no separate chrome row: the field's only resting
-// boundary is a 1pt baseline that darkens on focus, the camera stays mounted
-// at the field's trailing edge even with a query (Clear is also available),
-// and FlagshipScreen's own scroll hairline separates the header once the feed
-// moves.
+// SEARCH HEADER — one 44–48pt band: transparent Back target, the published
+// search capsule and the single trailing Refine affordance (Pinterest search
+// = Back + field + Refine; HIG search-fields = Search icon + Clear +
+// scope/filter access).
+//
+// The field is AppSearchBar's own contained capsule — surface fill, Radius.xl
+// corners, a 1pt `borderInteractive` boundary that taps to 1.5pt on focus and
+// the 48pt `ChromeGeometry.searchField` height (Pinterest
+// `comp_searchfield_rounding` = 16dp / `comp_searchfield_minimum_height` =
+// 48dp, cited on the primitive). This screen is search-led, so per Design.md
+// "Search, filter and category placement" the query is the central DOMINANT
+// input; a baseline-only text line read as a caption, not an input, and it
+// made this the only search surface in the app stripped of the shared capsule
+// (ChatTopBar's 2026-11 comment records the identical repair: a stripped
+// field "reads as a stripped-down field next to every other search surface").
+// The earlier flat-field note here claimed Depop/Instagram grammar — a
+// misattribution; both references contain the search field.
+//
+// REA 2026-12-15 (Pinterest 14.43.0, rea CLI 6.3.0 / JADX 0.7.1, sha256
+// 30d373a5…): the reference package names the search field as a contained
+// component — `res/layout/gestalt_searchfield.xml`,
+// `gestalt_static_search_bar.xml`, `mtrl_search_view.xml`.
+//
+// The camera stays mounted at the field's trailing edge even with a query
+// (Clear is also available), and FlagshipScreen's own scroll hairline
+// separates the header once the feed moves.
 // ============================================================================
 
 interface Props {
@@ -50,12 +68,6 @@ export function DiscoverySearchHeader({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('search');
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
-  const [isFocused, setIsFocused] = useState(false);
-
-  const handleFocusChange = (focused: boolean) => {
-    setIsFocused(focused);
-    onSearchFocusChange(focused);
-  };
 
   return (
     <View style={styles.headerRow}>
@@ -71,21 +83,22 @@ export function DiscoverySearchHeader({
       >
         <AppIcon concept="back" size={IconSize.lg} color="textPrimary" accessible={false} />
       </AnimatedPressable>
-      <View style={[styles.searchFieldWrap, isFocused && styles.searchFieldWrapFocused]}>
+      {/* The field owns its own focus treatment (boundary weight) inside the
+          primitive; the wrapper only claims the band's remaining width. */}
+      <View style={styles.searchFieldSlot}>
         <AppSearchBar
           placeholder={t('placeholderEverything')}
           value={query}
           onChangeText={onQueryChange}
           // AppSearchBar clears via onChangeText without dismissing focus.
           onCameraPress={onVisualSearch}
-          containerStyle={styles.searchField}
           inputProps={{
             autoCapitalize: 'none',
             autoCorrect: false,
             maxLength: 120,
             returnKeyType: 'search',
-            onFocus: () => handleFocusChange(true),
-            onBlur: () => handleFocusChange(false),
+            onFocus: () => onSearchFocusChange(true),
+            onBlur: () => onSearchFocusChange(false),
             onSubmitEditing: onSubmitSearch }}
         />
       </View>

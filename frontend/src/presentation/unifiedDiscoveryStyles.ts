@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 import type { ThemeColors } from '../theme/ThemeContext';
-import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../theme/designTokens';
+import { Control, FontFamily, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 /**
@@ -58,29 +58,24 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       height: Control.hit,
       alignItems: 'center',
       justifyContent: 'center' },
-    // Search header — ONE quiet row: back glyph + a single-line field. No
-    // filled container (Depop/Instagram grammar): the only field boundary
-    // is a 1pt baseline that darkens on focus, and FlagshipScreen's own
-    // scroll hairline owns separation once the feed moves.
+    // Search header — ONE row: back glyph + the published search capsule +
+    // the trailing Refine action. This screen is search-led, so the capsule
+    // (AppSearchBar's own contained field — surface fill, Radius.xl, 1pt
+    // boundary, 48pt `ChromeGeometry.searchField`; Pinterest
+    // `comp_searchfield_rounding` = 16dp / `comp_searchfield_minimum_height`
+    // = 48dp) is the dominant input per Design.md "Search, filter and
+    // category placement" #2. The former flat baseline-only override made
+    // this the only search surface in the app without the capsule.
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: Space.sm,
       paddingLeft: Space.xs,
       paddingRight: Space.md },
-    searchFieldWrap: {
-      flex: 1,
-      borderBottomWidth: Stroke.standard,
-      borderBottomColor: colors.borderSubtle },
-    searchFieldWrapFocused: {
-      borderBottomColor: colors.textPrimary },
-    // Flattens AppSearchBar's boxed container — glyph + a single line of
-    // type on the canvas instead of a grey rounded rectangle.
-    searchField: {
-      backgroundColor: 'transparent',
-      borderRadius: Radius.none,
-      borderWidth: 0,
-      paddingHorizontal: 0,
-      paddingVertical: 0 },
+    // The field slot claims the band's remaining width; the capsule's own
+    // container (fill, boundary, focus weight) is never overridden here.
+    searchFieldSlot: {
+      flex: 1 },
     // Header Refine action — the one trailing affordance in the search band
     // (Pinterest "Refine"; HIG scope/filter access from the search field).
     // Uses the registered 44pt square `headerBtn` box; text label carries the
@@ -137,12 +132,18 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     intentChipTextActive: {
       color: colors.textInverse,
       fontFamily: FontFamily.semibold },
-    // Category pills — the Pinterest refinement-chip grammar: ONE 44pt
-    // interaction band (`categoryPill`, the Pressable) wrapping a 32–36pt
-    // visible selected pill (`categoryPillVisual`). Unselected refinements
-    // stay as labels on the canvas; only the current choice gets containment.
-    // Personalised chips are marked by the brand dot, not another fill. The band owns only its top gap — the
-    // following module's margin (hero) or feedStartSpace owns the
+    // Category pills — the refinement-chip grammar: ONE 44pt interaction
+    // band (`categoryPill`, the Pressable) wrapping a 32–36pt visible pill
+    // (`categoryPillVisual`). Every chip draws the same hairline-outlined
+    // resting pill as this screen's search-intent chips
+    // (`intentChipVisual`) — one chip grammar per surface, the way the
+    // references draw refinement rails (REA 2026-12-15, Pinterest 14.43.0:
+    // `search_typeahead_recent_search_pill.xml`, refine-chip resources; a
+    // rail of outlined pills also cuts an honest partial pill at the screen
+    // edge when it overflows, which reads as "scroll for more" — bare text
+    // labels cut mid-glyph and read as broken). Personalised chips are
+    // marked by the brand dot, not another fill. The band owns only its top
+    // gap — the following module's margin (hero) or feedStartSpace owns the
     // chips→content gap so it stays ≤8pt with no stacked double-padding.
     categoryBar: {
       paddingTop: 0 },
@@ -151,16 +152,19 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       paddingHorizontal: DISCOVERY_GRID_PADDING,
       gap: Space.xs,
       alignItems: 'center' },
-    // 44pt hit band — invisible chrome: no fill, no outline, just the
-    // centred slot the visible pill sits in. `minHeight: Control.hit` keeps
-    // the registered compact-pill floor; the pill itself is `chrome`-scale.
+    // 44pt hit band — invisible chrome: the band is the target, the pill
+    // inside it is the shape. `minHeight: Control.hit` keeps the registered
+    // compact-pill floor.
     categoryPill: {
       minHeight: Control.hit,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: Space.xxs },
-    // Only selection receives a visible shape; plain labels keep the rail
-    // quiet so the media remains the first-viewport anchor.
+    // Resting: hairline outline on a transparent fill (1px is the reference
+    // stroke for an outlined control — designTokens `Stroke.standard`'s
+    // rationale). Selected: ink fill + inverse label. The outline is the
+    // chip's own boundary, not a card around content — media still owns the
+    // first viewport.
     categoryPillVisual: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -172,7 +176,8 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: 'transparent',
-      borderWidth: 0 },
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border },
     categoryPillActive: {
       backgroundColor: colors.textPrimary,
       borderColor: colors.textPrimary },

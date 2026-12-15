@@ -63,6 +63,7 @@ import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedIma
 import { resolveCachedImageSourceUri } from '../components/CachedImage';
 import { HomeFeedFooter } from '../components/home/HomeFeedFooter';
 import { composeHomeFeed, firstViewableHomeClip } from '../presentation/homeFeedComposition';
+import { isEditorialIndex, toEditorialTile } from '../components/home/homeFeedEditorial';
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
 import { useRecentlyViewedListings } from '../hooks/useRecentlyViewed';
 import { HomeFeedHeader, type FeedMode } from '../components/home/HomeFeedHeader';
@@ -507,22 +508,12 @@ export default function HomeScreen() {
   // and price below media so the feed reads as visual commerce, not
   // a passive image board. Identity synthesis follows doc 46 precedence.
   //
-  // Asymmetric editorial rhythm (spec 11): 6-12 normal tiles, one larger
-  // featured unit, continue feed. We use a deterministic-but-varied pattern
-  // so the rhythm doesn't read as mechanical every-8th. The sequence is
-  // [7, 9, 6, 10, 8] repeating — average 8, range 6-10, never identical
-  // twice in a row. This breaks the uniform grid silhouette without being
-  // random (randomness would cause layout jumps on data refresh).
-  const FEATURED_RHYTHM = [7, 9, 6, 10, 8];
-  const computeFeatured = React.useCallback((index: number) => {
-    let pos = 0;
-    let i = index;
-    while (i >= FEATURED_RHYTHM[pos % FEATURED_RHYTHM.length]) {
-      i -= FEATURED_RHYTHM[pos % FEATURED_RHYTHM.length];
-      pos++;
-    }
-    return i === FEATURED_RHYTHM[pos % FEATURED_RHYTHM.length] - 1;
-  }, []);
+  // Editorial rhythm (components/home/homeFeedEditorial — the single source
+  // of truth shared with the masonry and the loading skeleton): index 0 opens
+  // as the full-span hero, the dominant object above the fold; later featured
+  // breaks follow the varied 6–10 block rhythm so the grid never reads as a
+  // uniform card field. The hero is a composition decision over the serve's
+  // own top unit — nothing is invented or reordered to fill the slot.
 
   // Within-page dedupe helper — serves can repeat an id across sources;
   // a duplicated listing must never render twice in the grid.
@@ -545,10 +536,8 @@ export default function HomeScreen() {
         isSaved: savedProducts.includes(listing.id),
         currency: currencyCode,
         followedSellerIds: followedSellerIdsSet }),
-    ).map((vm, index) => ({
-      ...vm,
-      featured: computeFeatured(index) }));
-  }, [followingFeed.listings, savedProducts, followedSellerIdsSet, computeFeatured, dedupeListings]);
+    ).map((vm, index) => (isEditorialIndex(index) ? toEditorialTile(vm) : vm));
+  }, [followingFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings]);
 
   // For You feed: transform personalised recommendations into discovery VMs
   const forYouExploreData = React.useMemo<HomeDiscoveryItemVM[]>(() => {
@@ -557,10 +546,8 @@ export default function HomeScreen() {
         isSaved: savedProducts.includes(listing.id),
         currency: currencyCode,
         followedSellerIds: followedSellerIdsSet }),
-    ).map((vm, index) => ({
-      ...vm,
-      featured: computeFeatured(index) }));
-  }, [forYouFeed.listings, savedProducts, followedSellerIdsSet, computeFeatured, dedupeListings]);
+    ).map((vm, index) => (isEditorialIndex(index) ? toEditorialTile(vm) : vm));
+  }, [forYouFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings]);
 
   // For You mode uses personalised recommendations. When the feed is empty
   // or errored, we do NOT silently substitute general listings. The empty/
@@ -644,8 +631,11 @@ export default function HomeScreen() {
   const feedGridData = React.useMemo<FeedDataItem[]>(() => {
     if (showFeedLoadingSkeleton || showFollowingLoading || showForYouLoading) return [];
     if (activeFeedData.length === 0) return [];
-    return composeHomeFeed(applyHiddenFilter([...activeFeedData], hiddenIds), feedLooks, hasSupportingContent);
-  }, [hasSupportingContent, activeFeedData, feedLooks, hiddenIds, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading]);
+    // The resolved ladder count travels with the composition: full-span
+    // markers (support rail, looks break) are parity-checked against the
+    // live column count so they never strand a half row beside the hero.
+    return composeHomeFeed(applyHiddenFilter([...activeFeedData], hiddenIds), feedLooks, hasSupportingContent, gridColumns);
+  }, [hasSupportingContent, activeFeedData, feedLooks, hiddenIds, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading, gridColumns]);
 
   const feedScroll = useHomeFeedScrollRestoration({
     feedMode,
