@@ -62,7 +62,6 @@ export function FilterChipsBar({
             accessibilityRole="button"
             accessibilityLabel={`Remove filter ${chip.label}`}
             scaleValue={0.97}
-            hapticFeedback="light"
           >
             <Text style={styles.filterChipText} numberOfLines={1}>{chip.label}</Text>
             <AppIcon concept="close" size={IconSize.xs} color="textSecondary" decorative />

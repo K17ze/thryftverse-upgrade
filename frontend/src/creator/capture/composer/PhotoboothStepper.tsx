@@ -8,6 +8,7 @@ import Reanimated, {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { Radius, Stroke, Space, Typography } from '../../../theme/designTokens';
+import { Motion } from '../../../theme/motionTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -56,7 +57,7 @@ export function PhotoboothStepper({
       pulse.value = 1;
       return;
     }
-    pulse.value = withRepeat(withTiming(0.55, { duration: 450 }), -1, true);
+    pulse.value = withRepeat(withTiming(0.55, { duration: Motion.duration.slower }), -1, true);
     return () => cancelAnimation(pulse);
   }, [pulse, reducedMotion]);
 

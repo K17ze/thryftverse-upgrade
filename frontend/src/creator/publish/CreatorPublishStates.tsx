@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../components/common/AppIcon';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Space } from '../../theme/designTokens';
+import { PressScale, Space } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
@@ -230,7 +230,7 @@ export function ErrorStateView({
           style={localStyles.retryBtn}
           accessibilityLabel={t('publish.retryPublish')}
           accessibilityHint={t('publish.retryPublishHint')}
-          scaleValue={0.95}
+          scaleValue={PressScale.tap}
         >
           <Text style={localStyles.retryBtnText}>{t('common:buttons.retry')}</Text>
         </AnimatedPressable>

@@ -498,8 +498,9 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onStart(() => {
         'worklet';
         // Reduced motion: the lift collapses to an instant state change —
-        // no spring travel (AGENTS.md §17, §27.2).
-        isDraggingSV.value = reducedMotion ? 1 : withSpring(1, { damping: 18, stiffness: 220 });
+        // no spring travel (AGENTS.md §17, §27.2). The lift/settle physics
+        // are the published `reorder` token, not a bespoke triple.
+        isDraggingSV.value = reducedMotion ? 1 : withSpring(1, Motion.spring.reorder);
         dragStartX.value = dragXSV.value;
         runOnJS(beginTimelineGesture)(`reorder:${clip.id}`);
       })
@@ -518,7 +519,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         'worklet';
         if (!success) return;
         const totalDelta = dragXSV.value;
-        isDraggingSV.value = reducedMotion ? 0 : withSpring(0, { damping: 18, stiffness: 220 });
+        isDraggingSV.value = reducedMotion ? 0 : withSpring(0, Motion.spring.reorder);
         dragXSV.value = 0;
         if (onDragReorder) runOnJS(onDragReorder)(clip.id, totalDelta);
         runOnJS(haptic.light)();

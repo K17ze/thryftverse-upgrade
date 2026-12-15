@@ -17,7 +17,7 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Typography, Control } from '../../theme/designTokens';
+import { PressScale, Space, Radius, Typography, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { EditorCanvas } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -403,7 +403,7 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
           accessibilityLabel={t('composer.publish')}
           accessibilityHint={t('composer.publishHint')}
           accessibilityState={{ disabled: isOffline || isPreparing }}
-          scaleValue={0.95}
+          scaleValue={PressScale.tap}
           disabled={isOffline || isPreparing}
         >
           <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>

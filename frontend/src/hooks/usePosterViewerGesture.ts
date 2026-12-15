@@ -318,20 +318,21 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
           // Swipe-down to dismiss (primary exit gesture per IG/Snapchat)
           if (dy > 0 && Math.abs(dy) > Math.abs(dx)) {
             if (dy > DISMISS_THRESHOLD || e.velocityY > DISMISS_VELOCITY) {
-              // Animate off-screen then dismiss
-              dismissTranslateY.value = withSpring(SCREEN_HEIGHT, {
-                damping: 18,
-                stiffness: 200,
-                mass: 0.8,
-              });
-              dismissScale.value = withSpring(0.85, {
-                damping: 18,
-                stiffness: 200,
-              });
-              dismissOpacity.value = withSpring(0, {
-                damping: 18,
-                stiffness: 200,
-              });
+              // Animate off-screen then dismiss. Timing + token durations —
+              // the same exit grammar `useItemDetailDismiss` uses, so the
+              // two full-screen viewers dismiss identically. This branch
+              // carried bespoke springs ({18, 200, 0.8}) and no
+              // reduced-motion branch; under reduced motion the values jump
+              // to their finals and the pop proceeds without travel.
+              if (reducedMotion) {
+                dismissTranslateY.value = SCREEN_HEIGHT;
+                dismissScale.value = 0.85;
+                dismissOpacity.value = 0;
+              } else {
+                dismissTranslateY.value = withTiming(SCREEN_HEIGHT, { duration: Motion.duration.slow });
+                dismissScale.value = withTiming(0.85, { duration: Motion.duration.slow });
+                dismissOpacity.value = withTiming(0, { duration: Motion.duration.normal });
+              }
               runOnJS(handleSwipeDismiss)();
               return;
             }

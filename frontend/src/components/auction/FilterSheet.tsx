@@ -50,8 +50,10 @@ export const FilterSheet = memo(function FilterSheet({
   const { formatFromFiat } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  // Draft filter/sort/price changes are S0 state changes — silent by rule
+  // (AGENTS §27.9: "filter chip toggle, sort order — no haptic"). The commit
+  // haptic lives on Apply below, where the user's hand means something.
   const toggleCategory = useCallback((cat: string) => {
-    haptics.tap();
     setDraftBrowse((prev) => {
       const has = prev.categories.includes(cat);
       return {
@@ -63,17 +65,14 @@ export const FilterSheet = memo(function FilterSheet({
   }, [setDraftBrowse]);
 
   const setSort = useCallback((sort: AuctionBrowseSort) => {
-    haptics.tap();
     setDraftBrowse((prev) => ({ ...prev, sort }));
   }, [setDraftBrowse]);
 
   const applyPricePreset = useCallback((preset: { min?: number; max?: number }) => {
-    haptics.tap();
     setDraftBrowse((prev) => ({ ...prev, priceMin: preset.min, priceMax: preset.max }));
   }, [setDraftBrowse]);
 
   const clearPrice = useCallback(() => {
-    haptics.tap();
     setDraftBrowse((prev) => ({ ...prev, priceMin: undefined, priceMax: undefined }));
   }, [setDraftBrowse]);
 
@@ -107,7 +106,12 @@ export const FilterSheet = memo(function FilterSheet({
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.filterApplyBtn, pressed && styles.filterOptionPressed]}
-            onPress={onApply}
+            onPress={() => {
+              // The deliberate commit — S2. This is where the filter sheet's
+              // haptic belongs; the draft toggles above are silent (S0).
+              haptics.press();
+              onApply();
+            }}
             accessibilityRole="button"
             accessibilityLabel={
               facetsLoading

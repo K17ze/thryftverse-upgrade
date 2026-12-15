@@ -13,9 +13,10 @@
  * closures those gates cannot see — agreements BETWEEN two published tables.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { PressScale, State, FontSize, Stroke, Radius } from '../theme/designTokens';
+import { PressPresets } from '../hooks/usePremiumPressFeedback';
 import { StrokeRoleValue } from '../theme/surfaceRadiusRules';
 import { Motion } from '../theme/motionTokens';
 import { CORE_TOKENS } from '../theme/coreTokens.generated';
@@ -153,5 +154,112 @@ describe('radius grammar — the role table reads the one ladder', () => {
     // rungs the role table leans on most.
     expect(Radius.sheet).toBe(CORE_TOKENS.radius.sheet);
     expect(Radius.full).toBe(CORE_TOKENS.radius.full);
+  });
+});
+
+// ============================================================================
+// 2026-12-15 motion convergence closure — press presets, spring authority,
+// out-of-band press depths, and S0-silent filter haptics.
+// ============================================================================
+
+/** Every production .ts/.tsx under src/, skipping tests and node_modules. */
+function productionSources(): { rel: string; full: string }[] {
+  const root = join(__dirname, '..');
+  const out: { rel: string; full: string }[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+        walk(full);
+      } else if (/\.(tsx|ts)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+        out.push({ rel: relative(root, full).replace(/\\/g, '/'), full });
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+
+describe('press presets — the rung table is the only press authority', () => {
+  it('PressPresets name PressScale rungs instead of re-deriving literals', () => {
+    // The defect: the presets published their own depths — a primary button
+    // at 0.985 (the *card* rung, while buttons press at 0.97) and rows at
+    // 0.985 while FlatRow and InboxConversationRow press rows at 0.98. One
+    // interaction, two answers; the rungs are the answers.
+    expect(PressPresets.card.scaleValue).toBe(PressScale.tap);
+    expect(PressPresets.primaryButton.scaleValue).toBe(PressScale.tap);
+    expect(PressPresets.tabItem.scaleValue).toBe(PressScale.tap);
+    expect(PressPresets.listRow.scaleValue).toBe(PressScale.standard);
+    expect(PressPresets.destructive.scaleValue).toBe(PressScale.standard);
+  });
+
+  it('the icon preset is tint-only and silent — utility/icon targets get no scale and no haptic', () => {
+    // Its consumers are the fullscreen viewer's close (S0) and like/save
+    // (S1 — "icon swap, no haptic") per AGENTS §27.9. A scale or a baked
+    // haptic returning here re-fires them on every icon press in the app.
+    expect(PressPresets.iconButton.scaleValue).toBe(1);
+    expect(PressPresets.iconButton.hapticFeedback).toBe('none');
+  });
+
+  it('the dead intensity hook and its out-of-band emphatic rung are gone', () => {
+    // usePremiumPressFeedback had zero consumers and published emphatic:
+    // 0.95, below the 0.97 floor. Its return would re-create a second press
+    // authority next to PressScale.
+    const file = src('hooks/usePremiumPressFeedback.ts');
+    expect(file).not.toContain('INTENSITY_MAP');
+    expect(file).not.toContain('export function usePremiumPressFeedback');
+  });
+
+  it('no production surface presses below the published 0.97 floor', () => {
+    // 0.95 (publish retry / preview CTAs) and 0.9 (LUT remove glyph) were
+    // below the band; a 0.995 row was effectively no feedback at all.
+    // Over-band values are deliberately not scanned: the edge-to-edge hero's
+    // 0.99 is a documented optical exception (DiscoveryFeedView), and
+    // `scaleValue={1}` is the published no-scale row pattern.
+    const offenders = productionSources()
+      .filter(({ full }) => /scaleValue=\{0\.(?:[0-8]|9[0-6]?)\}/.test(readFileSync(full, 'utf8')))
+      .map(({ rel }) => rel);
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('spring grammar — the token layer is the only spring authority', () => {
+  it('no production file outside motionTokens carries an inline damping literal', () => {
+    // The defect: ClipThumb's reorder lift and the poster viewer's
+    // swipe-dismiss commit each carried bespoke {damping, stiffness}
+    // triples next to published tokens built for the same job
+    // (spring.reorder; the exit timing grammar). A bespoke triple is a
+    // spring nobody owns — AGENTS §27.3: "Do not create a bespoke spring
+    // per screen."
+    const offenders = productionSources()
+      .filter(({ rel, full }) =>
+        rel !== 'theme/motionTokens.ts' && /damping:\s*\d/.test(readFileSync(full, 'utf8')))
+      .map(({ rel }) => rel);
+    expect(offenders).toEqual([]);
+  });
+
+  it('the poster viewer commit-dismiss follows the item-detail exit grammar', () => {
+    // The defect: bespoke springs and no reduced-motion branch on the
+    // swipe-to-dismiss commit, while useItemDetailDismiss — the other
+    // full-screen viewer — exits on token timing with a reduced-motion
+    // branch. The closure: Motion.duration rungs and an instant-jump
+    // branch so the two viewers dismiss identically.
+    const file = src('hooks/usePosterViewerGesture.ts');
+    expect(file).toContain('Motion.duration.slow');
+    expect(file).toMatch(/if \(reducedMotion\) \{[\s\S]{0,200}dismissTranslateY\.value = SCREEN_HEIGHT/);
+  });
+});
+
+describe('filter haptics — S0 state changes are silent', () => {
+  it('filter chips, badge removal and draft toggles carry no haptic', () => {
+    // AGENTS §27.9 names "filter chip toggle, sort order" as S0 — silent.
+    // The commit haptic belongs on the sheet's Apply (S2 — deliberate
+    // commit), not on every draft toggle on the way there.
+    expect(src('components/auctionhome/FilterChipsBar.tsx')).not.toContain('hapticFeedback');
+    expect(src('components/browse/BrowseActiveFilterBadges.tsx')).not.toContain('useHaptic');
+    const sheet = src('components/auction/FilterSheet.tsx');
+    expect(sheet).not.toContain('haptics.tap()');
+    expect(sheet).toContain('haptics.press()');
   });
 });

@@ -6,7 +6,6 @@ import { LetterSpacing, Radius, Space, Typography, AvatarSize } from '../../them
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { PressPresets } from '../../hooks/usePremiumPressFeedback';
 
 export interface PartyStripData {
   id: string;

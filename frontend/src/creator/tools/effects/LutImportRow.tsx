@@ -14,7 +14,7 @@ import { AnimatedPressable } from '../../../components/AnimatedPressable';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { CreatorGlyph, IONICONS_MATCH_STROKE } from '../../controls/CreatorGlyph';
 import { IconSize } from '../../../theme/iconTokens';
-import { Control, FontFamily, FontSize, Space } from '../../../theme/designTokens';
+import { Control, FontFamily, FontSize, PressScale, Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -84,7 +84,7 @@ export function LutImportRow({ appliedSize, onImport, onRemove, rowStyle, labelS
             accessibilityRole="button"
             accessibilityLabel={t('effects.lut.remove')}
             accessibilityHint={t('effects.lut.removeHint')}
-            scaleValue={0.9}
+            scaleValue={PressScale.icon}
           >
             <AppIcon concept="close" size={IconSize.xs} color="textMuted" decorative />
           </AnimatedPressable>

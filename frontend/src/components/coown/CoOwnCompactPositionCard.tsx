@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens';
+import { LetterSpacing, PressScale, Radius, Space, ThumbSize } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -100,7 +100,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
     <AnimatedPressable
       onPress={onPress}
       style={[styles.row, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
-      scaleValue={0.995}
+      scaleValue={PressScale.standard}
       activeOpacity={0.92}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${formatFullCount(unitsOwned)} units, ${ownershipPct != null ? `${formatRatePercent(percentNumberToRatio(ownershipPct), 2)} ownership, ` : ''}${state === 'available' ? `value ${valueText}` : `${state} ${valueText}`}${changeText ? `, ${gainDirection} ${changeText}` : ''}${attentionLabel ? `, ${attentionLabel}` : ''}`}

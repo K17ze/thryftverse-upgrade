@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when this row mounts outside the app shell (tests, previews).
@@ -34,7 +33,6 @@ export function BrowseActiveFilterBadges({
   updateBrowseFilters,
   onClearAll,
   onRemoveQuery }: BrowseActiveFilterBadgesProps) {
-  const haptic = useHaptic();
   const { t } = useAppTranslation('browse');
   const { formatFromFiat } = useFormattedPrice();
 
@@ -130,7 +128,8 @@ export function BrowseActiveFilterBadges({
               <Pressable
                 style={styles.activeBadgeClose}
                 onPress={() => {
-                  haptic.light();
+                  // Removing a filter chip is an S0 state change — silent
+                  // by rule (AGENTS §27.9).
                   badge.onRemove?.();
                 }}
                 accessibilityRole="button"
