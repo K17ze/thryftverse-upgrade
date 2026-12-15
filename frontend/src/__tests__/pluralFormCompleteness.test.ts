@@ -352,6 +352,17 @@ const AWAITING_THEIR_SCREEN = [
   // from the BundleBag screen's own count semantics (selectedItems.length - 1) and the Milestone-6
   // copy record; es/fr/de await the bag surface's translation pass.
   'commerce.bag.restStayInBag',
+  // The seller-hub counters and the moodboard sheet item count (e7c15a6d). English-only copy in
+  // all twelve other catalogues — the seller-hub surface's own translation pass brings its plural
+  // pairs (ordersMeta / draftCount / ordersStillDue / windowsClosed) and the moodboard sheet's
+  // itemCount together, as one surface, not as five isolated pairs inside twelve files that still
+  // read English everywhere else on those surfaces. Until then every catalogue falls back to the
+  // English pair by design.
+  'moodboard.sheets.itemCount',
+  'myProfile.sellerHub.analytics.ordersMeta',
+  'myProfile.sellerHub.listings.draftCount',
+  'myProfile.sellerHub.notices.ordersStillDue',
+  'myProfile.sellerHub.returnCases.windowsClosed',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>
