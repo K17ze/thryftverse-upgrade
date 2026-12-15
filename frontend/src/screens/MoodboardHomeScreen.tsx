@@ -35,34 +35,16 @@ import {
   fetchMoodboards,
   fetchPublicMoodboards,
   type Moodboard } from '../services/moodboardApi';
+import { collageSlots } from '../components/moodboard/collageSlots';
+import { formatRelativeTime } from '../components/moodboard/relativeTime';
 import { useFeatureFlag } from '../analytics';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 // ── Helpers ──
-/**
- * Relative-time formatter for "last updated" metadata.
- * Returns compact strings: "now", "3d", "2w", "1mo", "1y".
- */
-function formatRelativeTime(isoTimestamp: string): string {
-  const ts = Date.parse(isoTimestamp);
-  if (isNaN(ts)) return '';
-  const diff = Date.now() - ts;
-  const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return 'now';
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d`;
-  const weeks = Math.floor(days / 7);
-  if (weeks < 5) return `${weeks}w`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months}mo`;
-  const years = Math.floor(days / 365);
-  return `${years}y`;
-}
+// Relative-time metadata formatting lives in components/moodboard/relativeTime
+// (copy-catalogue units, tested against the English bundle).
 
 // ── Layout constants ──
 const USER_CARD_WIDTH = 200;
@@ -71,7 +53,7 @@ const MASONRY_GAP = Space.sm;
 const MASONRY_COLUMN_COUNT = 2;
 const MASONRY_PADDING = Space.md;
 
-// Gap between items in the 2×2 cover collage (inset between collage tiles) —
+// Seam between cover-collage tiles (the inset between composed slots) —
 // Pinterest's own board covers use a 2dp seam (board_section_inter_item_margin).
 const COLLAGE_GAP = Space.xxs;
 
@@ -79,8 +61,17 @@ const COLLAGE_GAP = Space.xxs;
 const MASONRY_ASPECT_RATIOS = [1.2, 1.0, 1.35, 0.95] as const;
 
 // ---------------------------------------------------------------------------
-// Moodboard cover collage — 2-4 item preview composed as a mini collage
+// Moodboard cover collage — the board cover composed as a real object
 // ---------------------------------------------------------------------------
+/* REA grounding (Pinterest 14.43.0 via rea 6.3.0 / JADX 0.7.1, DEX string
+ * pool; evidence ev_3da80d9c9ba1add6…): the board cover is a purpose-built
+ * rendered object, not a stamped grid — `OneBoardGridExpandedView`,
+ * `MiniBoardGridExpandedView`, `board_cover_image`, `board.has_custom_cover`
+ * (the board models cover composition explicitly). A 2x2 grid padded with
+ * empty cells for a 2- or 3-item board read as missing content; the
+ * composition ladder in `collageSlots` (1 full bleed / 2 stacked halves /
+ * 3 L-arrangement / 4 quadrants) tiles the cover exactly so every board
+ * reads as an authored cover. */
 const CoverCollage = React.memo(function CoverCollage({
   moodboard,
   width,
@@ -127,19 +118,27 @@ const CoverCollage = React.memo(function CoverCollage({
     );
   }
 
-  // 2-4 items: compose a 2x2 grid collage
-  const halfW = (width - COLLAGE_GAP) / 2;
-  const halfH = (height - COLLAGE_GAP) / 2;
+  // 2-4 items: composed slots (stacked halves / L / quadrants) — the cover
+  // tiles exactly, with COLLAGE_GAP seams reading as deliberate grid lines
+  // over the surfaceAlt behind them.
+  const slots = collageSlots(items.length, width, height, COLLAGE_GAP);
 
   return (
-    <View style={{ width, height, flexDirection: 'row', flexWrap: 'wrap' }}>
-      {Array.from({ length: 4 }).map((_, i) => {
-        const img = items[i];
-        if (!img) {
-          return <View key={i} style={{ width: halfW, height: halfH, backgroundColor: colors.surfaceAlt }} />;
-        }
+    <View style={{ width, height }} accessible={false}>
+      {slots.map((slot) => {
+        const img = items[slot.index];
+        if (!img) return null;
         return (
-          <View key={img.id} style={{ width: halfW, height: halfH, overflow: 'hidden' }}>
+          <View
+            key={img.id}
+            style={{
+              position: 'absolute',
+              left: slot.left,
+              top: slot.top,
+              width: slot.width,
+              height: slot.height,
+              overflow: 'hidden' }}
+          >
             <CachedImage
               uri={img.imageUri}
               style={{ width: '100%', height: '100%' } as ImageStyle}
@@ -148,7 +147,7 @@ const CoverCollage = React.memo(function CoverCollage({
               blurhash={img.blurhash ?? undefined}
               previewUri={img.lqip ?? undefined}
               focalPoint={img.focalPoint ?? undefined}
-              downscaleWidth={Math.ceil(halfW)}
+              downscaleWidth={Math.ceil(Math.max(slot.width, slot.height))}
               accessible={false}
             />
           </View>
@@ -197,7 +196,7 @@ const UserMoodboardCard = React.memo(function UserMoodboardCard({
             <>
               <Text style={styles.userCardMetaDot}>·</Text>
               <Text style={styles.userCardUpdated} numberOfLines={1}>
-                {formatRelativeTime(moodboard.updatedAt)}
+                {formatRelativeTime(moodboard.updatedAt, t)}
               </Text>
             </>
           ) : null}

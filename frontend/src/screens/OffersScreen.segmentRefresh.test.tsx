@@ -76,7 +76,7 @@ vi.mock('../components/offers/OfferRow', () => ({
   nextOfferTickMs: () => null,
   offerAnswerIsStale: () => false,
 }));
-vi.mock('../components/offers/offerChains', () => ({ chainHistorySummary: () => null, offerAuthorId: () => 'buyer-1' }));
+vi.mock('../components/offers/offerChains', () => ({ negotiationRounds: () => [], offerAuthorId: () => 'buyer-1' }));
 vi.mock('../components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../components/SkeletonLoader', () => ({ SkeletonLoader: () => null }));
 vi.mock('../components/OfflineBanner', () => ({ OfflineBanner: () => null }));
