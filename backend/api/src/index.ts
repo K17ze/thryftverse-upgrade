@@ -141,6 +141,9 @@ import {
   planCommerceOrderRefundRecovery,
   refundOnezeInternalWalletDebit,
   resolveWalletLedgerSettlementStatus,
+  walletIdempotencyKeysAvailable,
+  writeWalletSnapshotWithIdempotency,
+  releaseReserveHoldOnce,
 } from './lib/walletMoneyPath.js';
 import {
   computeMintQuoteMac,
@@ -21662,6 +21665,11 @@ app.post('/wallets/:userId/snapshot', async (request, reply) => {
     availableGbp: z.number().nonnegative(),
     pendingGbp: z.number().nonnegative().default(0),
     currency: z.string().length(3).default('GBP'),
+    // Optional client-reserved key (Coinbase client_order_id grammar — the
+    // repo's attempt-key contract): a client that persists the key with the
+    // attempt can retry safely and get the original receipt back instead of
+    // a second snapshot row. Absent key keeps the plain append behaviour.
+    idempotencyKey: z.string().min(8).max(140).optional(),
   });
 
   const { userId } = paramsSchema.parse(request.params);
@@ -21683,21 +21691,90 @@ app.post('/wallets/:userId/snapshot', async (request, reply) => {
     aad
   );
 
-  const result = await db.query<{ id: number; created_at: string }>(
-    `
-      INSERT INTO wallet_secure_snapshots (user_id, ciphertext, key_version)
-      VALUES ($1, $2, $3)
-      RETURNING id, created_at
-    `,
-    [userId, encrypted.ciphertext, encrypted.keyVersion]
-  );
+  if (!payload.idempotencyKey) {
+    const result = await db.query<{ id: number; created_at: string }>(
+      `
+        INSERT INTO wallet_secure_snapshots (user_id, ciphertext, key_version)
+        VALUES ($1, $2, $3)
+        RETURNING id, created_at
+      `,
+      [userId, encrypted.ciphertext, encrypted.keyVersion]
+    );
 
-  reply.code(201);
-  return {
-    ok: true,
-    id: result.rows[0].id,
-    createdAt: result.rows[0].created_at,
-  };
+    reply.code(201);
+    return {
+      ok: true,
+      id: result.rows[0].id,
+      createdAt: result.rows[0].created_at,
+    };
+  }
+
+  // Keyed path: claim the key on wallet_idempotency_keys inside the same
+  // transaction as the snapshot append (INSERT ... ON CONFLICT DO NOTHING
+  // claim, then complete with the real receipt). A retry of the same key
+  // replays the stored receipt; a different payload under the same key is
+  // rejected as IDEMPOTENCY_KEY_REUSED.
+  if (!(await walletIdempotencyKeysAvailable(db))) {
+    // Fail closed: dropping the client's replay intent would answer a retry
+    // with a second write while the client believes dedupe was honoured.
+    reply.code(503);
+    return {
+      ok: false,
+      error: 'Idempotency receipt storage is unavailable. Run migrations first.',
+      code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
+    };
+  }
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+
+    const result = await writeWalletSnapshotWithIdempotency(client, {
+      userId,
+      ciphertext: encrypted.ciphertext,
+      keyVersion: encrypted.keyVersion,
+      idempotencyKey: payload.idempotencyKey,
+      requestHash: hashWalletIdempotencyPayload({
+        userId,
+        balanceGbp: payload.balanceGbp,
+        availableGbp: payload.availableGbp,
+        pendingGbp: payload.pendingGbp,
+        currency: payload.currency,
+      }),
+    });
+
+    await client.query('COMMIT');
+
+    if (result.status === 'replay') {
+      return result.responsePayload;
+    }
+    if (result.status === 'in_progress') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'A wallet snapshot with this idempotency key is still in progress. Retry to fetch the result.',
+        code: 'IDEMPOTENCY_IN_PROGRESS',
+      };
+    }
+
+    reply.code(201);
+    return result.responsePayload;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    const apiError = getApiError(error);
+    if (apiError) {
+      reply.code(statusCodeForApiError(apiError.code));
+      return {
+        ok: false,
+        error: apiError.message,
+        code: apiError.code,
+        details: apiError.details,
+      };
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 });
 
 // â”€â”€ Seller wallet: pending vs available balance â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -28149,53 +28226,23 @@ app.post('/ops/payouts/reserve-release-sweep', async (request, reply) => {
     try {
       await client.query('BEGIN');
 
-      // Credit the held amount back to seller_payable.
-      const sellerPayableAccountId = await ensureLedgerAccount(
+      // State-guarded claim: releaseReserveHoldOnce flips the hold's
+      // released_at with `WHERE released_at IS NULL` BEFORE any ledger leg
+      // posts, so overlapping or retried sweeps credit seller_payable for a
+      // given hold exactly once (the previous legs-first + unconditional
+      // release order double-credited under a race).
+      const releasedHold = await releaseReserveHoldOnce(
         client,
-        'user',
-        hold.user_id,
-        'seller_payable'
+        Number(hold.id),
+        { ensureLedgerAccount, appendLedgerEntry }
       );
-      const reserveAccountId = await ensureLedgerAccount(
-        client,
-        'platform',
-        'platform',
-        'reserve_hold'
-      );
-
-      const heldAmount = Number(hold.held_amount_gbp);
-      await appendLedgerEntry(client, {
-        accountId: reserveAccountId,
-        counterpartyAccountId: sellerPayableAccountId,
-        direction: 'debit',
-        amountGbp: heldAmount,
-        sourceType: 'reserve_release',
-        sourceId: String(hold.id),
-        lineType: 'reserve_release',
-        metadata: { orderId: hold.order_id, holdId: hold.id },
-      });
-      await appendLedgerEntry(client, {
-        accountId: sellerPayableAccountId,
-        counterpartyAccountId: reserveAccountId,
-        direction: 'credit',
-        amountGbp: heldAmount,
-        sourceType: 'reserve_release',
-        sourceId: String(hold.id),
-        lineType: 'reserve_release',
-        metadata: { orderId: hold.order_id, holdId: hold.id },
-      });
-
-      await client.query(
-        `UPDATE payout_reserve_holds SET released_at = NOW() WHERE id = $1`,
-        [hold.id]
-      );
+      if (!releasedHold) {
+        await client.query('ROLLBACK');
+        continue;
+      }
 
       await client.query('COMMIT');
-      released.push({
-        holdId: Number(hold.id),
-        userId: hold.user_id,
-        amountGbp: heldAmount,
-      });
+      released.push(releasedHold);
     } catch (error) {
       await client.query('ROLLBACK');
       request.log.error({ err: error, holdId: hold.id }, 'Reserve release failed');

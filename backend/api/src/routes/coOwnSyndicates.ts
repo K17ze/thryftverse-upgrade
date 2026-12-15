@@ -13,6 +13,12 @@ import {
   resolveCoOwnSettlementRateContext,
 } from '../lib/pricingEngine.js';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
+import {
+  claimWalletIdempotencyKey,
+  completeWalletIdempotencyClaim,
+  hashWalletIdempotencyPayload,
+  walletIdempotencyKeysAvailable,
+} from '../lib/walletMoneyPath.js';
 
 // ── Co-Own syndicates (pooled group buys) ─────────────────────────────
 // Wire contract (identical on both clients):
@@ -781,6 +787,15 @@ app.get('/co-own/syndicates', async (request) => {
 // POST /co-own/syndicates — open a pool. The creator becomes the first
 // member with role 'organizer' (their committed total stays 0 until they
 // contribute, like every other member).
+//
+// Optional idempotencyKey: pool opening is the intent the contribution
+// attempt-key grammar protects, and a double-tap on "Open pool" must not
+// mint two pools. With a key the create is claimed on wallet_idempotency_keys
+// inside the create transaction (INSERT ... ON CONFLICT DO NOTHING + stored
+// response replay — the same claim-before-mutate discipline the contribution
+// rows use), so a retried POST replays the original pool instead of opening
+// a second one. Without a key the behaviour is unchanged: creators may open
+// multiple pools, so no natural key is imposed.
 app.post('/co-own/syndicates', async (request, reply) => {
   const bodySchema = z.object({
     name: z.string().trim().min(1).max(SYNDICATE_NAME_MAX_LENGTH),
@@ -790,6 +805,7 @@ app.post('/co-own/syndicates', async (request, reply) => {
     minContributionGbp: z.number().positive(),
     maxContributionGbp: z.number().positive(),
     termsNote: z.string().trim().max(SYNDICATE_TERMS_MAX_LENGTH).nullable().optional(),
+    idempotencyKey: z.string().min(8).max(140).optional(),
   });
 
   const userId = resolveAuthenticatedUserId(request);
@@ -833,9 +849,57 @@ app.post('/co-own/syndicates', async (request, reply) => {
   const memberId = createRuntimeId('synm');
   const executionId = createRuntimeId('sye');
 
+  const requestHash = payload.idempotencyKey
+    ? hashWalletIdempotencyPayload({
+        name: payload.name,
+        assetId: payload.assetId,
+        memberCap: payload.memberCap,
+        unitsTarget: payload.unitsTarget,
+        minContributionGbp: roundTo(payload.minContributionGbp, 4),
+        maxContributionGbp: roundTo(payload.maxContributionGbp, 4),
+        termsNote: payload.termsNote?.trim() ? payload.termsNote.trim() : null,
+      })
+    : null;
+
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+
+    if (payload.idempotencyKey && requestHash) {
+      if (!(await walletIdempotencyKeysAvailable(client))) {
+        // Fail closed: silently ignoring the client's replay intent would
+        // open a second pool on retry while the client believes dedupe held.
+        await client.query('ROLLBACK');
+        reply.code(503);
+        return {
+          ok: false,
+          error: 'Idempotency receipt storage is unavailable. Run migrations first.',
+          code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
+        };
+      }
+
+      const claim = await claimWalletIdempotencyKey(client, {
+        userId,
+        operation: 'syndicate_create',
+        idempotencyKey: payload.idempotencyKey,
+        requestHash,
+      });
+
+      if (claim.status === 'replay') {
+        await client.query('COMMIT');
+        return claim.responsePayload;
+      }
+      if (claim.status === 'in_progress') {
+        await client.query('COMMIT');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'A pool creation with this idempotency key is still in progress. Retry to fetch the result.',
+          code: 'IDEMPOTENCY_IN_PROGRESS',
+        };
+      }
+    }
+
     await client.query(
       `
         INSERT INTO coown_syndicates (
@@ -873,19 +937,44 @@ app.post('/co-own/syndicates', async (request, reply) => {
       `,
       [executionId, syndicateId, userId, `Pool opened by @${creatorUsername}.`]
     );
+
+    // The creator is the organizer — the response carries the full members
+    // projection for them. Serialized inside the transaction so the stored
+    // replay receipt commits atomically with the pool rows.
+    const syndicate = await serializeSyndicateById(client, syndicateId, userId);
+    const responseBody: Record<string, unknown> = { ok: true, syndicate };
+
+    if (payload.idempotencyKey && requestHash) {
+      await completeWalletIdempotencyClaim(client, {
+        userId,
+        operation: 'syndicate_create',
+        idempotencyKey: payload.idempotencyKey,
+        requestHash,
+        responsePayload: responseBody,
+      });
+    }
+
     await client.query('COMMIT');
+    reply.code(201);
+    return responseBody;
   } catch (error) {
     await client.query('ROLLBACK');
+    const apiError = getApiError(error);
+    if (apiError) {
+      // IDEMPOTENCY_KEY_REUSED / claim conflicts are domain answers, not
+      // crashes — surface them with their status instead of a generic 500.
+      reply.code(apiError.statusCode ?? 500);
+      return {
+        ok: false,
+        error: apiError.message,
+        code: apiError.code,
+        details: apiError.details,
+      };
+    }
     throw error;
   } finally {
     client.release();
   }
-
-  // The creator is the organizer — the response carries the full members
-  // projection for them.
-  const syndicate = await serializeSyndicateById(db, syndicateId, userId);
-  reply.code(201);
-  return { ok: true, syndicate };
 });
 
 // GET /co-own/syndicates/:id — pool detail with members and order history.

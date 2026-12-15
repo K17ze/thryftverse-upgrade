@@ -21,7 +21,10 @@ import {
 } from '../lib/fxEngine.js';
 import {
   applyWalletLedgerDelta,
+  claimWalletIdempotencyKey,
+  completeWalletIdempotencyClaim,
   hashWalletIdempotencyPayload,
+  walletIdempotencyKeysAvailable,
 } from '../lib/walletMoneyPath.js';
 import {
   BENEFICIARY_ACCOUNT_TYPES,
@@ -896,6 +899,14 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
 
   // ── Beneficiaries ──
 
+  // POST /users/:userId/beneficiaries — a beneficiary is a payout
+  // destination, so a duplicated row is a duplicated payee. Optional
+  // idempotencyKey: with a key the insert is claimed on
+  // wallet_idempotency_keys inside the create transaction (INSERT ... ON
+  // CONFLICT DO NOTHING + stored response replay), so a retried POST
+  // replays the original beneficiary instead of minting a second row —
+  // the client may then retry ambiguous outcomes safely (the frontend
+  // transfersApi previously had to disable auto-retry for this write).
   app.post('/users/:userId/beneficiaries', async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const paramsSchema = z.object({ userId: z.string().min(2) });
@@ -906,6 +917,7 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
         currency: z.string().trim().toUpperCase().length(3).regex(/^[A-Z]{3}$/),
         accountType: z.enum(BENEFICIARY_ACCOUNT_TYPES),
         fields: z.record(z.unknown()).default({}),
+        idempotencyKey: z.string().min(8).max(140).optional(),
       });
       const { userId } = paramsSchema.parse(request.params);
       const payload = bodySchema.parse(request.body ?? {});
@@ -940,9 +952,56 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
         });
       }
 
+      const requestHash = payload.idempotencyKey
+        ? hashWalletIdempotencyPayload({
+            userId: actorUserId,
+            displayName: payload.displayName,
+            legalName: payload.legalName ?? null,
+            countryCode: payload.countryCode,
+            currency: beneficiaryCurrency,
+            accountType: payload.accountType,
+            fields: validation.normalizedFields,
+          })
+        : null;
+
       const client = await db.connect();
       try {
         await client.query('BEGIN');
+
+        if (payload.idempotencyKey && requestHash) {
+          if (!(await walletIdempotencyKeysAvailable(client))) {
+            // Fail closed: silently ignoring the client's replay intent
+            // would mint a duplicate payee on retry.
+            await client.query('ROLLBACK');
+            reply.code(503);
+            return {
+              ok: false,
+              error: 'Idempotency receipt storage is unavailable. Run migrations first.',
+              code: 'IDEMPOTENCY_STORE_UNAVAILABLE',
+            };
+          }
+
+          const claim = await claimWalletIdempotencyKey(client, {
+            userId: actorUserId,
+            operation: 'beneficiary_create',
+            idempotencyKey: payload.idempotencyKey,
+            requestHash,
+          });
+
+          if (claim.status === 'replay') {
+            await client.query('COMMIT');
+            return claim.responsePayload;
+          }
+          if (claim.status === 'in_progress') {
+            await client.query('COMMIT');
+            reply.code(409);
+            return {
+              ok: false,
+              error: 'A beneficiary creation with this idempotency key is still in progress. Retry to fetch the result.',
+              code: 'IDEMPOTENCY_IN_PROGRESS',
+            };
+          }
+        }
 
         const inserted = await client.query<BeneficiaryRow>(
           `
@@ -974,9 +1033,24 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
           ]
         );
 
+        const responseBody: Record<string, unknown> = {
+          ok: true,
+          beneficiary: serializeBeneficiary(inserted.rows[0]),
+        };
+
+        if (payload.idempotencyKey && requestHash) {
+          await completeWalletIdempotencyClaim(client, {
+            userId: actorUserId,
+            operation: 'beneficiary_create',
+            idempotencyKey: payload.idempotencyKey,
+            requestHash,
+            responsePayload: responseBody,
+          });
+        }
+
         await client.query('COMMIT');
         reply.code(201);
-        return { ok: true, beneficiary: serializeBeneficiary(inserted.rows[0]) };
+        return responseBody;
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;

@@ -8371,6 +8371,40 @@ app.post('/co-own/assets/:assetId/verification-demand', async (request, reply) =
   let demand: CoOwnVerificationDemandRow;
   try {
     await client.query('BEGIN');
+
+    // One pending demand per (holder, asset, type): a double-tap retry must
+    // not create two pending demands — each one bumps the asset counter,
+    // opens a recourse event and notifies the issuer. The advisory xact lock
+    // serializes concurrent creations for this exact triple (a read-then-
+    // insert check alone races under READ COMMITTED); the pending check then
+    // answers a retry with an honest 409 instead of a second demand.
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+      [`coown-verification-demand:${assetId}:${requesterId}:${body.demandType}`]
+    );
+    const existingPending = await client.query<{ id: string }>(
+      `
+        SELECT id
+        FROM coown_verification_demands
+        WHERE asset_id = $1
+          AND requested_by = $2
+          AND demand_type = $3
+          AND status = 'pending'
+        LIMIT 1
+      `,
+      [assetId, requesterId, body.demandType]
+    );
+    if (existingPending.rowCount) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'A pending verification demand of this type already exists for this asset',
+        code: 'VERIFICATION_DEMAND_ALREADY_PENDING',
+        demandId: Number(existingPending.rows[0]!.id),
+      };
+    }
+
     const inserted = await client.query<CoOwnVerificationDemandRow>(
       `
         INSERT INTO coown_verification_demands (

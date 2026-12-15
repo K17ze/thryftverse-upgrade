@@ -6,6 +6,8 @@ import {
   unitsToOnezeAmount,
   ONEZE_UNITS_PER_IZE,
   type DbQueryable,
+  type LedgerAccountCode,
+  type LedgerOwnerType,
   type WalletRow,
 } from './workerHelpers.js';
 import {
@@ -974,6 +976,183 @@ export async function completeWalletIdempotencyClaim(
       { operation: input.operation }
     );
   }
+}
+
+/**
+ * Availability gate for the claim table. Routes that accept an optional
+ * client idempotencyKey must fail CLOSED when the receipt table is missing:
+ * silently dropping the key would answer a retry with a second write while
+ * the client believes its replay intent was honoured.
+ */
+export async function walletIdempotencyKeysAvailable(client: DbQueryable): Promise<boolean> {
+  const result = await client.query<{ exists: boolean }>(
+    `SELECT to_regclass('public.wallet_idempotency_keys') IS NOT NULL AS exists`
+  );
+  return Boolean(result.rows[0]?.exists);
+}
+
+// ─── Wallet snapshot persistence (claim-before-write) ───────────────────────
+// POST /wallets/:userId/snapshot appends an encrypted balance snapshot. With
+// a client idempotencyKey the append is claimed on wallet_idempotency_keys
+// inside the same transaction (claim-before-mutate discipline), so a retried
+// POST replays the original receipt instead of stacking a second snapshot
+// row. Without a key the plain append is unchanged — snapshots are an
+// append-only log the GET reads latest-of, so an unkeyed duplicate is
+// redundant, never a double movement.
+
+export type WalletSnapshotWriteResult =
+  | { status: 'replay'; responsePayload: Record<string, unknown> }
+  | { status: 'in_progress' }
+  | { status: 'written'; responsePayload: Record<string, unknown> };
+
+export async function writeWalletSnapshotWithIdempotency(
+  client: DbQueryable,
+  input: {
+    userId: string;
+    ciphertext: string;
+    keyVersion: number;
+    idempotencyKey: string;
+    requestHash: string;
+  }
+): Promise<WalletSnapshotWriteResult> {
+  const claim = await claimWalletIdempotencyKey(client, {
+    userId: input.userId,
+    operation: 'wallet_snapshot',
+    idempotencyKey: input.idempotencyKey,
+    requestHash: input.requestHash,
+  });
+
+  if (claim.status === 'replay') {
+    return { status: 'replay', responsePayload: claim.responsePayload };
+  }
+  if (claim.status === 'in_progress') {
+    return { status: 'in_progress' };
+  }
+
+  const inserted = await client.query<{ id: number; created_at: string }>(
+    `
+      INSERT INTO wallet_secure_snapshots (user_id, ciphertext, key_version)
+      VALUES ($1, $2, $3)
+      RETURNING id, created_at
+    `,
+    [input.userId, input.ciphertext, input.keyVersion]
+  );
+
+  const responsePayload: Record<string, unknown> = {
+    ok: true,
+    id: Number(inserted.rows[0]!.id),
+    createdAt: inserted.rows[0]!.created_at,
+  };
+
+  await completeWalletIdempotencyClaim(client, {
+    userId: input.userId,
+    operation: 'wallet_snapshot',
+    idempotencyKey: input.idempotencyKey,
+    requestHash: input.requestHash,
+    responsePayload,
+  });
+
+  return { status: 'written', responsePayload };
+}
+
+// ─── Reserve hold release (state-guarded claim) ──────────────────────────────
+// payout_reserve_holds rows are released exactly once: the claim UPDATE
+// carries `released_at IS NULL` in its WHERE clause, so a concurrent or
+// retried sweep blocks on the row lock and then sees zero rows — it posts
+// no ledger legs for a hold another transaction already released. Callers
+// MUST run this inside their own transaction. The previous sweep order
+// (legs appended first, then an unconditional release UPDATE) double-
+// credited seller_payable when two sweeps raced the same hold.
+
+export interface ReserveHoldReleaseDeps {
+  ensureLedgerAccount: (
+    client: DbQueryable,
+    ownerType: LedgerOwnerType,
+    ownerId: string,
+    accountCode: LedgerAccountCode,
+    currency?: string
+  ) => Promise<number>;
+  appendLedgerEntry: (
+    client: DbQueryable,
+    input: {
+      accountId: number;
+      counterpartyAccountId: number;
+      direction: 'debit' | 'credit';
+      amountGbp?: number;
+      sourceType: string;
+      sourceId: string;
+      lineType: string;
+      metadata?: Record<string, unknown>;
+    }
+  ) => Promise<void>;
+}
+
+export async function releaseReserveHoldOnce(
+  client: DbQueryable,
+  holdId: number,
+  deps: ReserveHoldReleaseDeps
+): Promise<{ holdId: number; userId: string; amountGbp: number } | null> {
+  // Claim first — the conditional UPDATE flips released_at exactly once;
+  // a hold already released by a concurrent/earlier sweep yields zero rows
+  // and NO ledger legs are posted.
+  const claimed = await client.query<{
+    id: number;
+    user_id: string;
+    order_id: string;
+    held_amount_gbp: string;
+  }>(
+    `
+      UPDATE payout_reserve_holds
+      SET released_at = NOW()
+      WHERE id = $1
+        AND released_at IS NULL
+      RETURNING id, user_id, order_id, held_amount_gbp::text AS held_amount_gbp
+    `,
+    [holdId]
+  );
+
+  const row = claimed.rows[0];
+  if (!row) {
+    return null;
+  }
+
+  // Credit the held amount back to seller_payable.
+  const sellerPayableAccountId = await deps.ensureLedgerAccount(
+    client,
+    'user',
+    row.user_id,
+    'seller_payable'
+  );
+  const reserveAccountId = await deps.ensureLedgerAccount(
+    client,
+    'platform',
+    'platform',
+    'reserve_hold'
+  );
+
+  const heldAmount = Number(row.held_amount_gbp);
+  await deps.appendLedgerEntry(client, {
+    accountId: reserveAccountId,
+    counterpartyAccountId: sellerPayableAccountId,
+    direction: 'debit',
+    amountGbp: heldAmount,
+    sourceType: 'reserve_release',
+    sourceId: String(row.id),
+    lineType: 'reserve_release',
+    metadata: { orderId: row.order_id, holdId: row.id },
+  });
+  await deps.appendLedgerEntry(client, {
+    accountId: sellerPayableAccountId,
+    counterpartyAccountId: reserveAccountId,
+    direction: 'credit',
+    amountGbp: heldAmount,
+    sourceType: 'reserve_release',
+    sourceId: String(row.id),
+    lineType: 'reserve_release',
+    metadata: { orderId: row.order_id, holdId: row.id },
+  });
+
+  return { holdId: Number(row.id), userId: row.user_id, amountGbp: heldAmount };
 }
 
 // ─── P2P transfer context policy ─────────────────────────────────────────────

@@ -9,41 +9,40 @@ scanner cannot see).
 
 | Mechanism | Routes |
 |---|---|
-| unguarded | 235 |
-| state-machine | 61 |
+| unguarded | 231 |
+| state-machine | 62 |
 | on-conflict | 49 |
 | state-machine+locked-update | 38 |
 | on-conflict+state-machine | 27 |
 | idempotency-key+state-machine+locked-update | 24 |
 | idempotency-key+on-conflict+state-machine+locked-update | 16 |
-| locked-update | 14 |
+| locked-update | 13 |
 | idempotency-key | 13 |
-| idempotency-key+state-machine | 10 |
+| idempotency-key+state-machine | 12 |
 | on-conflict+state-machine+locked-update | 8 |
 | idempotency-key+on-conflict | 8 |
+| idempotency-key+locked-update | 6 |
 | on-conflict+locked-update | 6 |
-| idempotency-key+locked-update | 5 |
-| idempotency-key+on-conflict+state-machine | 3 |
+| idempotency-key+on-conflict+state-machine | 4 |
 | idempotency-key+on-conflict+locked-update | 1 |
 
 ## Money-path routes with no detected idempotency mechanism
 
-- `POST /ops/auctions/sweep` — index.ts:14055
-- `POST /ops/co-own/order-expiry/sweep` — index.ts:14068
-- `POST /wallets/:userId/snapshot` — index.ts:21658
-- `POST /ops/oneze/mint/:operationId/retry` — index.ts:23275
-- `POST /wallet/1ze/withdrawals/:withdrawalId/execute` — index.ts:25797
-- `POST /wallet/1ze/reconcile` — index.ts:26563
-- `POST /users/:userId/payment-methods` — index.ts:27066
-- `PATCH /users/:userId/payment-methods/:paymentMethodId` — index.ts:27164
-- `DELETE /users/:userId/payment-methods/:paymentMethodId` — index.ts:27258
-- `PUT /users/:userId/payout-schedule` — index.ts:27833
-- `POST /ops/payouts/reserve-release-sweep` — index.ts:28115
-- `POST /admin/payouts/:requestId/reject` — index.ts:30211
-- `POST /orders/:orderId/parcel/events` — index.ts:36665
-- `POST /auctions/:auctionId/bids/:bidId/retract` — index.ts:42078
-- `POST /auctions/:auctionId/bids/:bidId/cancel` — index.ts:42140
-- `DELETE /auctions/:auctionId/watch` — index.ts:43943
+- `POST /ops/auctions/sweep` — index.ts:14058
+- `POST /ops/co-own/order-expiry/sweep` — index.ts:14071
+- `POST /ops/oneze/mint/:operationId/retry` — index.ts:23352
+- `POST /wallet/1ze/withdrawals/:withdrawalId/execute` — index.ts:25874
+- `POST /wallet/1ze/reconcile` — index.ts:26640
+- `POST /users/:userId/payment-methods` — index.ts:27143
+- `PATCH /users/:userId/payment-methods/:paymentMethodId` — index.ts:27241
+- `DELETE /users/:userId/payment-methods/:paymentMethodId` — index.ts:27335
+- `PUT /users/:userId/payout-schedule` — index.ts:27910
+- `POST /ops/payouts/reserve-release-sweep` — index.ts:28192
+- `POST /admin/payouts/:requestId/reject` — index.ts:30258
+- `POST /orders/:orderId/parcel/events` — index.ts:36712
+- `POST /auctions/:auctionId/bids/:bidId/retract` — index.ts:42125
+- `POST /auctions/:auctionId/bids/:bidId/cancel` — index.ts:42187
+- `DELETE /auctions/:auctionId/watch` — index.ts:43990
 - `POST /chat/conversations/:conversationId/transfer-ownership` — routes/chat.ts:5195
 - `DELETE /co-own/price-alerts/:id` — routes/coOwn.ts:867
 - `PATCH /co-own/price-alerts/:id` — routes/coOwn.ts:885
@@ -53,8 +52,6 @@ scanner cannot see).
 - `POST /co-own/assets/:assetId/issues` — routes/coOwn.ts:2547
 - `POST /co-own/assets/:assetId/trust/refresh-appraisal` — routes/coOwn.ts:8035
 - `POST /co-own/assets/:assetId/trust/review-claim` — routes/coOwn.ts:8178
-- `POST /co-own/assets/:assetId/verification-demand` — routes/coOwn.ts:8332
-- `POST /co-own/syndicates` — routes/coOwnSyndicates.ts:784
 - `POST /orders/:orderId/impact` — routes/impact.ts:168
 - `POST /v2/payments/customers/session` — routes/v2.ts:41
 - `POST /v2/payments/orders/:orderId/sheet` — routes/v2.ts:309
@@ -65,116 +62,116 @@ scanner cannot see).
 
 | Method | Path | Mechanism | Location |
 |---|---|---|---|
-| POST | `/ops/auctions/sweep` | unguarded | index.ts:14055 |
-| POST | `/ops/co-own/order-expiry/sweep` | unguarded | index.ts:14068 |
-| POST | `/ops/reconciliation/run` | unguarded | index.ts:14081 |
-| POST | `/ops/seller-first-sale-reviews/:reviewId/action` | state-machine | index.ts:14252 |
-| POST | `/ops/escrow/release-sweep` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:14293 |
-| POST | `/ops/platform-revenue/sweep` | unguarded | index.ts:14533 |
-| POST | `/ops/alerts/run` | unguarded | index.ts:14582 |
-| POST | `/ops/oneze/reconcile` | unguarded | index.ts:14622 |
-| POST | `/ops/oneze/attest` | unguarded | index.ts:14643 |
-| POST | `/ops/oneze/fx-sync` | unguarded | index.ts:14664 |
-| POST | `/ops/oneze/auto-adjust` | unguarded | index.ts:14694 |
-| PATCH | `/compliance/profile/:userId` | state-machine | index.ts:14941 |
-| POST | `/compliance/dac7/:userId` | on-conflict, state-machine | index.ts:15125 |
-| POST | `/compliance/kyc/sessions` | state-machine | index.ts:15351 |
-| POST | `/compliance/kyc/webhooks/stripe` | on-conflict, state-machine | index.ts:15570 |
-| POST | `/compliance/kyc/webhook` | on-conflict, state-machine | index.ts:15828 |
-| POST | `/compliance/aml/evaluate` | unguarded | index.ts:16174 |
-| POST | `/compliance/aml/alerts/:alertId/review` | on-conflict, state-machine | index.ts:16317 |
-| POST | `/compliance/jurisdiction/rules` | on-conflict | index.ts:16520 |
-| POST | `/compliance/jurisdiction/eligibility` | unguarded | index.ts:16608 |
-| POST | `/compliance/consents/documents` | on-conflict | index.ts:16694 |
-| POST | `/compliance/consents/accept` | on-conflict | index.ts:16789 |
-| POST | `/users/me/export/async` | unguarded | index.ts:17249 |
-| DELETE | `/users/me` | state-machine | index.ts:17366 |
-| POST | `/listings` | on-conflict, state-machine, locked-update | index.ts:18031 |
-| POST | `/listings/:listingId/questions` | unguarded | index.ts:19311 |
-| POST | `/listings/:listingId/questions/:questionId/answer` | unguarded | index.ts:19390 |
-| PATCH | `/listings/:listingId` | unguarded | index.ts:20099 |
-| POST | `/listings/:listingId/revisions` | unguarded | index.ts:20100 |
-| DELETE | `/listings/:listingId` | state-machine | index.ts:21008 |
-| POST | `/listing-images` | locked-update | index.ts:21311 |
-| POST | `/listing-images/:imageId/verify-poster` | unguarded | index.ts:21370 |
-| POST | `/listings/:listingId/media/freeze` | unguarded | index.ts:21411 |
-| POST | `/listings/:listingId/media/unfreeze` | unguarded | index.ts:21437 |
-| POST | `/agent-runs/:runId/cancel` | state-machine | index.ts:21620 |
-| POST | `/wallets/:userId/snapshot` | unguarded | index.ts:21658 |
-| POST | `/update-pricing` | unguarded | index.ts:22185 |
-| POST | `/update-anchor` | unguarded | index.ts:22291 |
-| POST | `/admin/1ze/fx-rate` | unguarded | index.ts:22364 |
-| POST | `/adjust-spread` | unguarded | index.ts:22444 |
-| POST | `/wallet/1ze/mint/quote` | idempotency-key, state-machine | index.ts:22666 |
-| POST | `/ops/oneze/mint/:operationId/retry` | unguarded | index.ts:23275 |
-| POST | `/wallet/1ze/mint` | idempotency-key, state-machine | index.ts:23320 |
-| POST | `/wallet/1ze/burn` | idempotency-key, state-machine, locked-update | index.ts:23651 |
-| POST | `/wallet/convert-1ze-to-fiat` | idempotency-key, state-machine, locked-update | index.ts:24067 |
-| POST | `/wallet/buy-1ze` | idempotency-key, state-machine | index.ts:24494 |
-| POST | `/wallet/1ze/transfer` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:24725 |
-| POST | `/wallet/1ze/withdrawals/quote` | idempotency-key, state-machine | index.ts:25203 |
-| POST | `/wallet/1ze/withdrawals/:withdrawalId/accept` | idempotency-key, state-machine | index.ts:25501 |
-| POST | `/wallet/1ze/withdrawals/:withdrawalId/execute` | unguarded | index.ts:25797 |
-| POST | `/wallet/1ze/withdrawals/:withdrawalId/fail` | state-machine | index.ts:25875 |
-| POST | `/wallet/1ze/reconcile` | unguarded | index.ts:26563 |
-| POST | `/users/:userId/addresses` | locked-update | index.ts:26791 |
-| DELETE | `/users/:userId/addresses/:addressId` | unguarded | index.ts:26881 |
-| POST | `/users/:userId/payment-methods` | unguarded | index.ts:27066 |
-| PATCH | `/users/:userId/payment-methods/:paymentMethodId` | unguarded | index.ts:27164 |
-| DELETE | `/users/:userId/payment-methods/:paymentMethodId` | unguarded | index.ts:27258 |
-| POST | `/users/:userId/payout-accounts` | on-conflict, state-machine | index.ts:27564 |
-| PUT | `/users/:userId/payout-schedule` | unguarded | index.ts:27833 |
-| POST | `/ops/payouts/schedule-sweep` | idempotency-key, state-machine, locked-update | index.ts:27909 |
-| POST | `/ops/payouts/reserve-release-sweep` | unguarded | index.ts:28115 |
-| POST | `/users/:userId/stripe-connect/account` | idempotency-key | index.ts:28215 |
-| POST | `/users/:userId/stripe-connect/onboarding-link` | unguarded | index.ts:28285 |
-| POST | `/users/:userId/kyc-fallback` | unguarded | index.ts:28486 |
-| POST | `/users/:userId/payout-requests` | idempotency-key, state-machine, locked-update | index.ts:28771 |
-| POST | `/users/:userId/payout-requests/:requestId/status` | state-machine | index.ts:29254 |
-| POST | `/admin/reconciliation/three-way-run` | state-machine | index.ts:29548 |
-| POST | `/admin/reconciliation/safeguarding-check` | state-machine | index.ts:29597 |
-| POST | `/admin/payouts/:requestId/review` | state-machine | index.ts:29698 |
-| POST | `/admin/payouts/:requestId/approve` | state-machine | index.ts:29850 |
-| POST | `/admin/payouts/:requestId/reject` | unguarded | index.ts:30211 |
-| POST | `/admin/orders/:orderId/force-status` | locked-update | index.ts:30308 |
-| POST | `/payments/intents` | idempotency-key, state-machine, locked-update | index.ts:30697 |
-| POST | `/payments/intents/:intentId/confirm` | state-machine, locked-update | index.ts:31937 |
-| POST | `/payments/intents/:intentId/refunds` | idempotency-key, state-machine, locked-update | index.ts:32164 |
-| POST | `/payments/disputes/:disputeId/evidence` | state-machine, locked-update | index.ts:32665 |
-| POST | `/payments/webhooks/mock` | on-conflict | index.ts:32812 |
-| POST | `/payouts/webhooks/mock` | on-conflict | index.ts:32992 |
-| POST | `/webhooks/:provider` | on-conflict, state-machine | index.ts:33166 |
-| POST | `/ops/webhooks/retry-sweep` | state-machine, locked-update | index.ts:34084 |
-| POST | `/shipping/serviceability` | unguarded | index.ts:34291 |
-| POST | `/shipping/quote` | state-machine | index.ts:34370 |
-| POST | `/webhooks/shipping/:carrier` | unguarded | index.ts:35000 |
-| POST | `/shipping/webhooks/:carrier` | unguarded | index.ts:35001 |
-| POST | `/orders` | idempotency-key, state-machine, locked-update | index.ts:35107 |
-| PATCH | `/orders/:orderId/checkout` | on-conflict, state-machine, locked-update | index.ts:35934 |
-| POST | `/orders/:orderId/pay` | state-machine | index.ts:36450 |
-| POST | `/orders/:orderId/parcel/events` | unguarded | index.ts:36665 |
-| POST | `/orders/:orderId/protection/claim` | state-machine | index.ts:38180 |
-| POST | `/orders/:orderId/cancel` | on-conflict, state-machine, locked-update | index.ts:38305 |
-| POST | `/orders/:orderId/ship` | state-machine, locked-update | index.ts:38432 |
-| POST | `/orders/:orderId/deliver` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:38555 |
-| POST | `/orders/:orderId/dispatch-extension` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:38858 |
-| POST | `/orders/:orderId/dispatch-extension/respond` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:39032 |
-| POST | `/orders/:orderId/refund` | state-machine, locked-update | index.ts:39173 |
-| POST | `/auctions` | idempotency-key, state-machine, locked-update | index.ts:40515 |
-| POST | `/auctions/:auctionId/bids` | idempotency-key, state-machine, locked-update | index.ts:40952 |
-| POST | `/auctions/:auctionId/bids/:bidId/retract` | unguarded | index.ts:42078 |
-| POST | `/auctions/:auctionId/bids/:bidId/cancel` | unguarded | index.ts:42140 |
-| POST | `/auctions/:auctionId/prebids` | idempotency-key, locked-update | index.ts:42207 |
-| DELETE | `/auctions/:auctionId/prebids/mine` | locked-update | index.ts:42617 |
-| POST | `/auctions/:auctionId/buy-now` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:42785 |
-| POST | `/auctions/:auctionId/watch` | on-conflict | index.ts:43915 |
-| DELETE | `/auctions/:auctionId/watch` | unguarded | index.ts:43943 |
-| PATCH | `/creator/documents/:documentId/schedule` | state-machine | index.ts:44629 |
+| POST | `/ops/auctions/sweep` | unguarded | index.ts:14058 |
+| POST | `/ops/co-own/order-expiry/sweep` | unguarded | index.ts:14071 |
+| POST | `/ops/reconciliation/run` | unguarded | index.ts:14084 |
+| POST | `/ops/seller-first-sale-reviews/:reviewId/action` | state-machine | index.ts:14255 |
+| POST | `/ops/escrow/release-sweep` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:14296 |
+| POST | `/ops/platform-revenue/sweep` | unguarded | index.ts:14536 |
+| POST | `/ops/alerts/run` | unguarded | index.ts:14585 |
+| POST | `/ops/oneze/reconcile` | unguarded | index.ts:14625 |
+| POST | `/ops/oneze/attest` | unguarded | index.ts:14646 |
+| POST | `/ops/oneze/fx-sync` | unguarded | index.ts:14667 |
+| POST | `/ops/oneze/auto-adjust` | unguarded | index.ts:14697 |
+| PATCH | `/compliance/profile/:userId` | state-machine | index.ts:14944 |
+| POST | `/compliance/dac7/:userId` | on-conflict, state-machine | index.ts:15128 |
+| POST | `/compliance/kyc/sessions` | state-machine | index.ts:15354 |
+| POST | `/compliance/kyc/webhooks/stripe` | on-conflict, state-machine | index.ts:15573 |
+| POST | `/compliance/kyc/webhook` | on-conflict, state-machine | index.ts:15831 |
+| POST | `/compliance/aml/evaluate` | unguarded | index.ts:16177 |
+| POST | `/compliance/aml/alerts/:alertId/review` | on-conflict, state-machine | index.ts:16320 |
+| POST | `/compliance/jurisdiction/rules` | on-conflict | index.ts:16523 |
+| POST | `/compliance/jurisdiction/eligibility` | unguarded | index.ts:16611 |
+| POST | `/compliance/consents/documents` | on-conflict | index.ts:16697 |
+| POST | `/compliance/consents/accept` | on-conflict | index.ts:16792 |
+| POST | `/users/me/export/async` | unguarded | index.ts:17252 |
+| DELETE | `/users/me` | state-machine | index.ts:17369 |
+| POST | `/listings` | on-conflict, state-machine, locked-update | index.ts:18034 |
+| POST | `/listings/:listingId/questions` | unguarded | index.ts:19314 |
+| POST | `/listings/:listingId/questions/:questionId/answer` | unguarded | index.ts:19393 |
+| PATCH | `/listings/:listingId` | unguarded | index.ts:20102 |
+| POST | `/listings/:listingId/revisions` | unguarded | index.ts:20103 |
+| DELETE | `/listings/:listingId` | state-machine | index.ts:21011 |
+| POST | `/listing-images` | locked-update | index.ts:21314 |
+| POST | `/listing-images/:imageId/verify-poster` | unguarded | index.ts:21373 |
+| POST | `/listings/:listingId/media/freeze` | unguarded | index.ts:21414 |
+| POST | `/listings/:listingId/media/unfreeze` | unguarded | index.ts:21440 |
+| POST | `/agent-runs/:runId/cancel` | state-machine | index.ts:21623 |
+| POST | `/wallets/:userId/snapshot` | idempotency-key, on-conflict, state-machine | index.ts:21661 |
+| POST | `/update-pricing` | unguarded | index.ts:22262 |
+| POST | `/update-anchor` | unguarded | index.ts:22368 |
+| POST | `/admin/1ze/fx-rate` | unguarded | index.ts:22441 |
+| POST | `/adjust-spread` | unguarded | index.ts:22521 |
+| POST | `/wallet/1ze/mint/quote` | idempotency-key, state-machine | index.ts:22743 |
+| POST | `/ops/oneze/mint/:operationId/retry` | unguarded | index.ts:23352 |
+| POST | `/wallet/1ze/mint` | idempotency-key, state-machine | index.ts:23397 |
+| POST | `/wallet/1ze/burn` | idempotency-key, state-machine, locked-update | index.ts:23728 |
+| POST | `/wallet/convert-1ze-to-fiat` | idempotency-key, state-machine, locked-update | index.ts:24144 |
+| POST | `/wallet/buy-1ze` | idempotency-key, state-machine | index.ts:24571 |
+| POST | `/wallet/1ze/transfer` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:24802 |
+| POST | `/wallet/1ze/withdrawals/quote` | idempotency-key, state-machine | index.ts:25280 |
+| POST | `/wallet/1ze/withdrawals/:withdrawalId/accept` | idempotency-key, state-machine | index.ts:25578 |
+| POST | `/wallet/1ze/withdrawals/:withdrawalId/execute` | unguarded | index.ts:25874 |
+| POST | `/wallet/1ze/withdrawals/:withdrawalId/fail` | state-machine | index.ts:25952 |
+| POST | `/wallet/1ze/reconcile` | unguarded | index.ts:26640 |
+| POST | `/users/:userId/addresses` | locked-update | index.ts:26868 |
+| DELETE | `/users/:userId/addresses/:addressId` | unguarded | index.ts:26958 |
+| POST | `/users/:userId/payment-methods` | unguarded | index.ts:27143 |
+| PATCH | `/users/:userId/payment-methods/:paymentMethodId` | unguarded | index.ts:27241 |
+| DELETE | `/users/:userId/payment-methods/:paymentMethodId` | unguarded | index.ts:27335 |
+| POST | `/users/:userId/payout-accounts` | on-conflict, state-machine | index.ts:27641 |
+| PUT | `/users/:userId/payout-schedule` | unguarded | index.ts:27910 |
+| POST | `/ops/payouts/schedule-sweep` | idempotency-key, state-machine, locked-update | index.ts:27986 |
+| POST | `/ops/payouts/reserve-release-sweep` | unguarded | index.ts:28192 |
+| POST | `/users/:userId/stripe-connect/account` | idempotency-key | index.ts:28262 |
+| POST | `/users/:userId/stripe-connect/onboarding-link` | unguarded | index.ts:28332 |
+| POST | `/users/:userId/kyc-fallback` | unguarded | index.ts:28533 |
+| POST | `/users/:userId/payout-requests` | idempotency-key, state-machine, locked-update | index.ts:28818 |
+| POST | `/users/:userId/payout-requests/:requestId/status` | state-machine | index.ts:29301 |
+| POST | `/admin/reconciliation/three-way-run` | state-machine | index.ts:29595 |
+| POST | `/admin/reconciliation/safeguarding-check` | state-machine | index.ts:29644 |
+| POST | `/admin/payouts/:requestId/review` | state-machine | index.ts:29745 |
+| POST | `/admin/payouts/:requestId/approve` | state-machine | index.ts:29897 |
+| POST | `/admin/payouts/:requestId/reject` | unguarded | index.ts:30258 |
+| POST | `/admin/orders/:orderId/force-status` | locked-update | index.ts:30355 |
+| POST | `/payments/intents` | idempotency-key, state-machine, locked-update | index.ts:30744 |
+| POST | `/payments/intents/:intentId/confirm` | state-machine, locked-update | index.ts:31984 |
+| POST | `/payments/intents/:intentId/refunds` | idempotency-key, state-machine, locked-update | index.ts:32211 |
+| POST | `/payments/disputes/:disputeId/evidence` | state-machine, locked-update | index.ts:32712 |
+| POST | `/payments/webhooks/mock` | on-conflict | index.ts:32859 |
+| POST | `/payouts/webhooks/mock` | on-conflict | index.ts:33039 |
+| POST | `/webhooks/:provider` | on-conflict, state-machine | index.ts:33213 |
+| POST | `/ops/webhooks/retry-sweep` | state-machine, locked-update | index.ts:34131 |
+| POST | `/shipping/serviceability` | unguarded | index.ts:34338 |
+| POST | `/shipping/quote` | state-machine | index.ts:34417 |
+| POST | `/webhooks/shipping/:carrier` | unguarded | index.ts:35047 |
+| POST | `/shipping/webhooks/:carrier` | unguarded | index.ts:35048 |
+| POST | `/orders` | idempotency-key, state-machine, locked-update | index.ts:35154 |
+| PATCH | `/orders/:orderId/checkout` | on-conflict, state-machine, locked-update | index.ts:35981 |
+| POST | `/orders/:orderId/pay` | state-machine | index.ts:36497 |
+| POST | `/orders/:orderId/parcel/events` | unguarded | index.ts:36712 |
+| POST | `/orders/:orderId/protection/claim` | state-machine | index.ts:38227 |
+| POST | `/orders/:orderId/cancel` | on-conflict, state-machine, locked-update | index.ts:38352 |
+| POST | `/orders/:orderId/ship` | state-machine, locked-update | index.ts:38479 |
+| POST | `/orders/:orderId/deliver` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:38602 |
+| POST | `/orders/:orderId/dispatch-extension` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:38905 |
+| POST | `/orders/:orderId/dispatch-extension/respond` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:39079 |
+| POST | `/orders/:orderId/refund` | state-machine, locked-update | index.ts:39220 |
+| POST | `/auctions` | idempotency-key, state-machine, locked-update | index.ts:40562 |
+| POST | `/auctions/:auctionId/bids` | idempotency-key, state-machine, locked-update | index.ts:40999 |
+| POST | `/auctions/:auctionId/bids/:bidId/retract` | unguarded | index.ts:42125 |
+| POST | `/auctions/:auctionId/bids/:bidId/cancel` | unguarded | index.ts:42187 |
+| POST | `/auctions/:auctionId/prebids` | idempotency-key, locked-update | index.ts:42254 |
+| DELETE | `/auctions/:auctionId/prebids/mine` | locked-update | index.ts:42664 |
+| POST | `/auctions/:auctionId/buy-now` | idempotency-key, on-conflict, state-machine, locked-update | index.ts:42832 |
+| POST | `/auctions/:auctionId/watch` | on-conflict | index.ts:43962 |
+| DELETE | `/auctions/:auctionId/watch` | unguarded | index.ts:43990 |
+| PATCH | `/creator/documents/:documentId/schedule` | state-machine | index.ts:44676 |
 | DELETE | `/account-security/sessions/:id` | unguarded | routes/accountSecurity.ts:187 |
 | POST | `/account-security/sessions/revoke-others` | unguarded | routes/accountSecurity.ts:231 |
 | POST | `/account-security/incidents` | unguarded | routes/accountSecurity.ts:270 |
 | POST | `/account-security/recovery/:id/challenges` | unguarded | routes/accountSecurity.ts:383 |
-| POST | `/account-security/incidents/:id/restore` | unguarded | routes/accountSecurity.ts:646 |
+| POST | `/account-security/incidents/:id/restore` | unguarded | routes/accountSecurity.ts:650 |
 | POST | `/ai/classify-image` | unguarded | routes/aiTruth.ts:141 |
 | POST | `/analytics/events/batch` | unguarded | routes/analytics.ts:80 |
 | DELETE | `/analytics/events/user/:userId` | unguarded | routes/analytics.ts:148 |
@@ -282,13 +279,13 @@ scanner cannot see).
 | POST | `/co-own/assets/:assetId/promote` | state-machine | routes/coOwn.ts:7955 |
 | POST | `/co-own/assets/:assetId/trust/refresh-appraisal` | unguarded | routes/coOwn.ts:8035 |
 | POST | `/co-own/assets/:assetId/trust/review-claim` | unguarded | routes/coOwn.ts:8178 |
-| POST | `/co-own/assets/:assetId/verification-demand` | unguarded | routes/coOwn.ts:8332 |
-| POST | `/co-own/assets/:assetId/verification-demand/:demandId/respond` | state-machine | routes/coOwn.ts:8507 |
-| POST | `/co-own/syndicates` | unguarded | routes/coOwnSyndicates.ts:784 |
-| POST | `/co-own/syndicates/:syndicateId/contributions` | idempotency-key, on-conflict, state-machine | routes/coOwnSyndicates.ts:915 |
-| POST | `/co-own/syndicates/:syndicateId/withdrawals` | idempotency-key, state-machine | routes/coOwnSyndicates.ts:1264 |
-| POST | `/co-own/syndicates/:syndicateId/execute` | idempotency-key, on-conflict, state-machine, locked-update | routes/coOwnSyndicates.ts:1518 |
-| POST | `/co-own/syndicates/:syndicateId/dissolve` | state-machine | routes/coOwnSyndicates.ts:1854 |
+| POST | `/co-own/assets/:assetId/verification-demand` | state-machine | routes/coOwn.ts:8332 |
+| POST | `/co-own/assets/:assetId/verification-demand/:demandId/respond` | state-machine | routes/coOwn.ts:8541 |
+| POST | `/co-own/syndicates` | idempotency-key, state-machine | routes/coOwnSyndicates.ts:799 |
+| POST | `/co-own/syndicates/:syndicateId/contributions` | idempotency-key, on-conflict, state-machine | routes/coOwnSyndicates.ts:1004 |
+| POST | `/co-own/syndicates/:syndicateId/withdrawals` | idempotency-key, state-machine | routes/coOwnSyndicates.ts:1353 |
+| POST | `/co-own/syndicates/:syndicateId/execute` | idempotency-key, on-conflict, state-machine, locked-update | routes/coOwnSyndicates.ts:1607 |
+| POST | `/co-own/syndicates/:syndicateId/dissolve` | state-machine | routes/coOwnSyndicates.ts:1943 |
 | POST | `/creator/analytics/events` | on-conflict | routes/creatorAnalytics.ts:375 |
 | POST | `/creator/analytics/earnings/payout` | idempotency-key, on-conflict, state-machine, locked-update | routes/creatorAnalytics.ts:965 |
 | POST | `/creator/documents` | state-machine, locked-update | routes/creatorDocuments.ts:652 |
@@ -305,7 +302,7 @@ scanner cannot see).
 | PATCH | `/creator/documents/:documentId/collaborators/:userId` | unguarded | routes/creatorPublications.ts:941 |
 | POST | `/creator/documents/:documentId/presence` | on-conflict | routes/creatorPublications.ts:1046 |
 | DELETE | `/creator/documents/:documentId/presence` | unguarded | routes/creatorPublications.ts:1134 |
-| POST | `/media/:assetId/content-credentials` | on-conflict | routes/creatorPublications.ts:1187 |
+| POST | `/media/:assetId/content-credentials` | on-conflict | routes/creatorPublications.ts:1283 |
 | POST | `/creator/documents/:documentId/transcriptions` | unguarded | routes/creatorTranscriptions.ts:51 |
 | POST | `/exception-queue` | unguarded | routes/exceptionQueue.ts:167 |
 | POST | `/exception-queue/:exceptionId/assign` | state-machine | routes/exceptionQueue.ts:379 |
@@ -321,12 +318,12 @@ scanner cannot see).
 | POST | `/fraud/labels` | unguarded | routes/fraudDetection.ts:895 |
 | POST | `/admin/fraud/shadow/load` | unguarded | routes/fraudShadow.ts:196 |
 | POST | `/admin/fraud/shadow/unload` | unguarded | routes/fraudShadow.ts:254 |
-| POST | `/wallet/fx/quotes` | idempotency-key, locked-update | routes/fxWallet.ts:706 |
-| POST | `/wallet/fx/quotes/:quoteId/execute` | locked-update | routes/fxWallet.ts:808 |
-| POST | `/users/:userId/beneficiaries` | unguarded | routes/fxWallet.ts:899 |
-| DELETE | `/users/:userId/beneficiaries/:beneficiaryId` | state-machine | routes/fxWallet.ts:1026 |
-| POST | `/transfers` | idempotency-key, on-conflict, state-machine, locked-update | routes/fxWallet.ts:1079 |
-| POST | `/transfers/:transferId/cancel` | locked-update | routes/fxWallet.ts:1485 |
+| POST | `/wallet/fx/quotes` | idempotency-key, locked-update | routes/fxWallet.ts:709 |
+| POST | `/wallet/fx/quotes/:quoteId/execute` | idempotency-key, locked-update | routes/fxWallet.ts:811 |
+| POST | `/users/:userId/beneficiaries` | idempotency-key, state-machine | routes/fxWallet.ts:910 |
+| DELETE | `/users/:userId/beneficiaries/:beneficiaryId` | state-machine | routes/fxWallet.ts:1100 |
+| POST | `/transfers` | idempotency-key, on-conflict, state-machine, locked-update | routes/fxWallet.ts:1153 |
+| POST | `/transfers/:transferId/cancel` | locked-update | routes/fxWallet.ts:1559 |
 | POST | `/galleria/collections` | state-machine | routes/galleria.ts:327 |
 | POST | `/galleria/editorials` | state-machine | routes/galleria.ts:456 |
 | POST | `/orders/:orderId/impact` | unguarded | routes/impact.ts:168 |
@@ -429,24 +426,24 @@ scanner cannot see).
 | POST | `/posters/:posterId/tags` | on-conflict | routes/posters.ts:428 |
 | DELETE | `/posters/:posterId/tags/:tagId` | unguarded | routes/posters.ts:501 |
 | POST | `/posters/:posterId/tags/:tagId/click` | unguarded | routes/posters.ts:523 |
-| POST | `/poster-stories/moodboard` | unguarded | routes/posterStories.ts:312 |
-| POST | `/poster-stories` | on-conflict, state-machine, locked-update | routes/posterStories.ts:388 |
-| POST | `/poster-frames/:frameId/view` | on-conflict | routes/posterStories.ts:955 |
-| POST | `/poster-frames/:frameId/reaction` | on-conflict | routes/posterStories.ts:991 |
-| DELETE | `/poster-frames/:frameId/reaction` | unguarded | routes/posterStories.ts:1047 |
-| POST | `/poster-frames/:frameId/replies` | unguarded | routes/posterStories.ts:1067 |
-| POST | `/poster-stickers/:stickerId/vote` | on-conflict | routes/posterStories.ts:1157 |
-| POST | `/poster-stickers/:stickerId/poll-vote` | on-conflict | routes/posterStories.ts:1229 |
-| POST | `/poster-stickers/:stickerId/quiz-vote` | on-conflict | routes/posterStories.ts:1303 |
-| POST | `/poster-stickers/:stickerId/answer` | unguarded | routes/posterStories.ts:1384 |
-| POST | `/poster-stories/:storyId/archive` | state-machine | routes/posterStories.ts:1600 |
-| DELETE | `/poster-stories/:storyId` | unguarded | routes/posterStories.ts:1627 |
-| DELETE | `/poster-frames/:frameId` | unguarded | routes/posterStories.ts:1650 |
-| POST | `/poster-highlights` | unguarded | routes/posterStories.ts:1849 |
-| PATCH | `/poster-highlights/:highlightId` | unguarded | routes/posterStories.ts:1901 |
-| DELETE | `/poster-highlights/:highlightId` | unguarded | routes/posterStories.ts:1944 |
-| POST | `/poster-highlights/:highlightId/frames` | on-conflict | routes/posterStories.ts:1967 |
-| DELETE | `/poster-highlights/:highlightId/frames/:frameId` | unguarded | routes/posterStories.ts:2015 |
+| POST | `/poster-stories/moodboard` | unguarded | routes/posterStories.ts:388 |
+| POST | `/poster-stories` | on-conflict, state-machine, locked-update | routes/posterStories.ts:464 |
+| POST | `/poster-frames/:frameId/view` | on-conflict | routes/posterStories.ts:1031 |
+| POST | `/poster-frames/:frameId/reaction` | on-conflict | routes/posterStories.ts:1067 |
+| DELETE | `/poster-frames/:frameId/reaction` | unguarded | routes/posterStories.ts:1123 |
+| POST | `/poster-frames/:frameId/replies` | unguarded | routes/posterStories.ts:1143 |
+| POST | `/poster-stickers/:stickerId/vote` | on-conflict | routes/posterStories.ts:1233 |
+| POST | `/poster-stickers/:stickerId/poll-vote` | on-conflict | routes/posterStories.ts:1305 |
+| POST | `/poster-stickers/:stickerId/quiz-vote` | on-conflict | routes/posterStories.ts:1379 |
+| POST | `/poster-stickers/:stickerId/answer` | unguarded | routes/posterStories.ts:1460 |
+| POST | `/poster-stories/:storyId/archive` | state-machine | routes/posterStories.ts:1676 |
+| DELETE | `/poster-stories/:storyId` | unguarded | routes/posterStories.ts:1703 |
+| DELETE | `/poster-frames/:frameId` | unguarded | routes/posterStories.ts:1726 |
+| POST | `/poster-highlights` | unguarded | routes/posterStories.ts:1925 |
+| PATCH | `/poster-highlights/:highlightId` | unguarded | routes/posterStories.ts:1977 |
+| DELETE | `/poster-highlights/:highlightId` | unguarded | routes/posterStories.ts:2020 |
+| POST | `/poster-highlights/:highlightId/frames` | on-conflict | routes/posterStories.ts:2043 |
+| DELETE | `/poster-highlights/:highlightId/frames/:frameId` | unguarded | routes/posterStories.ts:2091 |
 | POST | `/price-alerts` | on-conflict, state-machine | routes/priceAlerts.ts:148 |
 | POST | `/price-alerts/evaluate/:listingId` | unguarded | routes/priceAlerts.ts:194 |
 | DELETE | `/price-alerts` | unguarded | routes/priceAlerts.ts:237 |
@@ -498,8 +495,8 @@ scanner cannot see).
 | POST | `/smart-sell/policies` | idempotency-key, state-machine, locked-update | routes/smartSellPolicy.ts:176 |
 | PATCH | `/smart-sell/policies/:policyId` | idempotency-key, state-machine, locked-update | routes/smartSellPolicy.ts:385 |
 | POST | `/smart-sell/evaluate` | idempotency-key, on-conflict, state-machine, locked-update | routes/smartSellPolicy.ts:582 |
-| POST | `/sms/send` | unguarded | routes/sms.ts:71 |
-| POST | `/sms/security-code` | unguarded | routes/sms.ts:112 |
+| POST | `/sms/send` | unguarded | routes/sms.ts:72 |
+| POST | `/sms/security-code` | unguarded | routes/sms.ts:113 |
 | PUT | `/storefronts/me` | on-conflict, locked-update | routes/storefronts.ts:283 |
 | POST | `/storefronts/me/publish` | state-machine, locked-update | routes/storefronts.ts:439 |
 | POST | `/storefronts/me/pause` | state-machine, locked-update | routes/storefronts.ts:499 |
