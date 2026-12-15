@@ -6,6 +6,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { FontFamily, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { getThemeById, type Moodboard } from '../services/moodboardApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 interface MoodboardConflictCompareSheetProps {
   visible: boolean;
@@ -31,6 +32,7 @@ export function MoodboardConflictCompareSheet({
   onKeepServer }: MoodboardConflictCompareSheetProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('moodboard');
 
   const loading = !localVersion || !serverVersion;
 
@@ -77,53 +79,53 @@ export function MoodboardConflictCompareSheet({
           {theme?.label ?? '—'}
         </Text>
         <Text style={styles.metaText}>
-          {version ? `${version.items.length} items` : '—'}
+          {version ? t('sheets.itemCount', { count: version.items.length }) : '—'}
         </Text>
       </View>
     );
   };
 
   return (
-    <FormSheet visible={visible} onDismiss={onDismiss} title="Resolve conflict" snapPoint={0.6}>
+    <FormSheet visible={visible} onDismiss={onDismiss} title={t('sheets.conflictTitle')} snapPoint={0.6}>
       {loading ? (
         <View style={styles.messageContainer}>
-          <Text style={styles.messageText}>Loading versions…</Text>
+          <Text style={styles.messageText}>{t('sheets.loadingVersions')}</Text>
         </View>
       ) : identical ? (
         <View style={styles.messageContainer}>
-          <Text style={styles.messageText}>Versions are identical</Text>
+          <Text style={styles.messageText}>{t('sheets.identical')}</Text>
           <AnimatedPressable
             style={styles.singleButton}
             onPress={onDismiss}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss"
+            accessibilityLabel={t('sheets.dismiss')}
           >
-            <Text style={styles.primaryButtonText}>Dismiss</Text>
+            <Text style={styles.primaryButtonText}>{t('sheets.dismiss')}</Text>
           </AnimatedPressable>
         </View>
       ) : (
         <View style={styles.body}>
           <View style={styles.compareRow}>
-            {renderColumn('Your version', localVersion)}
+            {renderColumn(t('sheets.yourVersion'), localVersion)}
             <View style={styles.separator} />
-            {renderColumn('Server version', serverVersion)}
+            {renderColumn(t('sheets.serverVersionColumn'), serverVersion)}
           </View>
           <View style={styles.actionRow}>
             <AnimatedPressable
               style={[styles.button, styles.primaryButton]}
               onPress={onKeepLocal}
               accessibilityRole="button"
-              accessibilityLabel="Keep my version"
+              accessibilityLabel={t('sheets.keepMine')}
             >
-              <Text style={styles.primaryButtonText}>Keep my version</Text>
+              <Text style={styles.primaryButtonText}>{t('sheets.keepMine')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={[styles.button, styles.secondaryButton]}
               onPress={onKeepServer}
               accessibilityRole="button"
-              accessibilityLabel="Keep server version"
+              accessibilityLabel={t('sheets.keepServer')}
             >
-              <Text style={styles.secondaryButtonText}>Keep server version</Text>
+              <Text style={styles.secondaryButtonText}>{t('sheets.keepServer')}</Text>
             </AnimatedPressable>
           </View>
         </View>

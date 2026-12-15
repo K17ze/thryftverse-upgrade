@@ -8,6 +8,8 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { AnimatedNumber } from '../common/AnimatedNumber';
 import { IconSize } from '../../theme/iconTokens';
+import { formatShortDate } from '../../utils/dateFormat';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SellerHubOverview } from '../../services/sellerHubApi';
 
 export interface SellerExecutiveHeroProps {
@@ -21,11 +23,11 @@ export interface SellerExecutiveHeroProps {
 function formatPayoutDate(iso: string): string | null {
   const date = new Date(iso);
   if (isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  // The shared locale-aware date formatter: the hub's other deadlines
+  // (ship-by, SLA) already read through it, and this row used to pin its own
+  // private British-locale date string, which read as a different locale's
+  // row beside them.
+  return formatShortDate(date);
 }
 
 /**
@@ -46,6 +48,7 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  const { t } = useAppTranslation('myProfile');
 
   const availableGbp = money?.availableGbp ?? null;
   const processingGbp = money?.processingGbp ?? null;
@@ -55,21 +58,21 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
   const subMetrics: { key: string; label: string; value: string }[] = [
     {
       key: 'escrow',
-      label: 'In escrow',
+      label: t('sellerHub.executive.inEscrow'),
       value: processingGbp != null ? formatMoney(processingGbp) : '—',
     },
   ];
   if (nextPayoutLabel) {
-    subMetrics.push({ key: 'payout', label: 'Next payout', value: nextPayoutLabel });
+    subMetrics.push({ key: 'payout', label: t('sellerHub.executive.nextPayout'), value: nextPayoutLabel });
   }
   if (listedValueGbp != null && listedValueGbp > 0) {
-    subMetrics.push({ key: 'listed', label: 'Listed', value: formatMoney(listedValueGbp) });
+    subMetrics.push({ key: 'listed', label: t('sellerHub.executive.listed'), value: formatMoney(listedValueGbp) });
   }
 
   return (
     <View style={styles.container}>
       <View style={styles.labelRow}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>Available payout</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t('sellerHub.executive.availablePayout')}</Text>
         <AnimatedPressable
           style={styles.transferHit}
           onPress={onOpenWallet}
@@ -77,9 +80,9 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
           scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Withdraw funds in wallet"
+          accessibilityLabel={t('sellerHub.executive.withdrawA11y')}
         >
-          <Text style={[styles.transferText, { color: colors.brand }]}>Transfer</Text>
+          <Text style={[styles.transferText, { color: colors.brand }]}>{t('sellerHub.executive.transfer')}</Text>
           <AppIcon concept="forward" size={IconSize.xs} color="brand" opticalCenter accessible={false} />
         </AnimatedPressable>
       </View>
@@ -99,7 +102,7 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
       {/* Rolling reserve safeguard — only when money is actually held */}
       {heldGbp > 0 && (
         <Text style={[styles.reserveLine, { color: colors.textMuted }]}>
-          {formatMoney(heldGbp)} in rolling reserve
+          {t('sellerHub.executive.rollingReserve', { amount: formatMoney(heldGbp) })}
         </Text>
       )}
 

@@ -11,6 +11,7 @@
  */
 import React from 'react';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, SellerHubSkeleton } from '../flagship';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export type SellerHubGatePhase = 'loading' | 'error' | 'empty';
 
@@ -21,29 +22,35 @@ export interface SellerHubGateProps {
   onListItem: () => void;
 }
 
-export const SellerHubGate: React.FC<SellerHubGateProps> = ({ phase, onBack, onRetry, onListItem }) => (
-  <FlagshipScreen
-    header={<FlagshipHeader title="Seller Hub" onBack={onBack} />}
-    scrollEnabled={false}
-  >
-    {phase === 'loading' ? (
-      <SellerHubSkeleton />
-    ) : phase === 'error' ? (
-      <FlagshipState
-        variant="error"
-        title="Couldn't load your store"
-        subtitle="Check your network connection and retry."
-        actionLabel="Retry"
-        onAction={onRetry}
-      />
-    ) : (
-      <FlagshipState
-        variant="empty"
-        title="No store data yet"
-        subtitle="Start selling to see your store"
-        actionLabel="List an item"
-        onAction={onListItem}
-      />
-    )}
-  </FlagshipScreen>
-);
+export const SellerHubGate: React.FC<SellerHubGateProps> = ({ phase, onBack, onRetry, onListItem }) => {
+  const { t } = useAppTranslation('myProfile');
+  return (
+    <FlagshipScreen
+      // The gate is the same surface as the loaded hub — it takes its title
+      // from the same catalogue entry the loaded screen resolves, so the
+      // loading state cannot announce a differently-cased screen name.
+      header={<FlagshipHeader title={t('sellerHub.title')} onBack={onBack} />}
+      scrollEnabled={false}
+    >
+      {phase === 'loading' ? (
+        <SellerHubSkeleton />
+      ) : phase === 'error' ? (
+        <FlagshipState
+          variant="error"
+          title={t('sellerHub.gate.loadFailedTitle')}
+          subtitle={t('sellerHub.gate.loadFailedBody')}
+          actionLabel={t('common:buttons.retry')}
+          onAction={onRetry}
+        />
+      ) : (
+        <FlagshipState
+          variant="empty"
+          title={t('sellerHub.gate.emptyTitle')}
+          subtitle={t('sellerHub.gate.emptyBody')}
+          actionLabel={t('sellerHub.gate.emptyAction')}
+          onAction={onListItem}
+        />
+      )}
+    </FlagshipScreen>
+  );
+};

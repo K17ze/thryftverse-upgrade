@@ -21,6 +21,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { LineChart } from '../charts/LineChart';
 import type { ChartSeries } from '../charts/types';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface SellerSparklinePoint {
   /** ISO date (YYYY-MM-DD) for the daily value. */
@@ -54,9 +55,12 @@ export interface SellerAnalyticsModuleProps {
  * Direction label for the 30-day trend. Flat (|pct| < 0.5) is neutral
  * textMuted — a flat period is not a win. Non-finite values are unknown.
  */
-function trendLabel(pct: number | null | undefined): { text: string; direction: 'up' | 'down' | 'flat' } | null {
+function trendLabel(
+  pct: number | null | undefined,
+  t: ReturnType<typeof useAppTranslation>['t'],
+): { text: string; direction: 'up' | 'down' | 'flat' } | null {
   if (pct == null || !Number.isFinite(pct)) return null;
-  if (Math.abs(pct) < 0.5) return { text: 'Flat', direction: 'flat' };
+  if (Math.abs(pct) < 0.5) return { text: t('sellerHub.analytics.flat'), direction: 'flat' };
   return {
     text: `${pct > 0 ? '+' : '-'}${Math.abs(Math.round(pct))}%`,
     direction: pct > 0 ? 'up' : 'down',
@@ -76,15 +80,16 @@ export const SellerAnalyticsModule: React.FC<SellerAnalyticsModuleProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  const { t } = useAppTranslation('myProfile');
 
-  const trend = trendLabel(trendPct);
+  const trend = trendLabel(trendPct, t);
 
   const metaParts: string[] = [];
   if (orders30d != null) {
-    metaParts.push(`${orders30d} order${orders30d === 1 ? '' : 's'}`);
+    metaParts.push(t('sellerHub.analytics.ordersMeta', { count: orders30d }));
   }
   if (completeness === 'partial') {
-    metaParts.push('partial data');
+    metaParts.push(t('sellerHub.analytics.partialData'));
   }
   const metaLine = metaParts.join(' · ');
 
@@ -108,13 +113,17 @@ export const SellerAnalyticsModule: React.FC<SellerAnalyticsModuleProps> = ({
       scaleValue={0.985}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel={`Analytics, 30-day net ${
-        netSalesGbp == null ? 'unavailable' : formatMoney(netSalesGbp)
-      }${orders30d != null ? `, ${orders30d} order${orders30d === 1 ? '' : 's'}` : ''}, open full analytics`}
-      accessibilityHint="Opens the full analytics screen"
+      accessibilityLabel={[
+        t('sellerHub.analytics.a11yNet', {
+          net: netSalesGbp == null ? t('sellerHub.analytics.netUnavailable') : formatMoney(netSalesGbp),
+        }),
+        orders30d != null ? t('sellerHub.analytics.ordersMeta', { count: orders30d }) : null,
+        t('sellerHub.analytics.a11yOpenFull'),
+      ].filter(Boolean).join(', ')}
+      accessibilityHint={t('sellerHub.analytics.openHint')}
     >
       <View style={styles.labelRow}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>Net sales · 30 days</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t('sellerHub.analytics.netSalesLabel')}</Text>
         <AppIcon concept="forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
       </View>
 
@@ -156,13 +165,13 @@ export const SellerAnalyticsModule: React.FC<SellerAnalyticsModuleProps> = ({
             padding={{ top: 4, right: 4, bottom: 4, left: 4 }}
             yAxisFormat={() => ''}
             xAxisFormat={() => ''}
-            accessibilitySummary={`Daily store views across ${sparklineSeries[0].data.length} days`}
+            accessibilitySummary={t('sellerHub.analytics.dailyViewsSummary', { count: sparklineSeries[0].data.length })}
           />
-          <Text style={[styles.sparklineCaption, { color: colors.textMuted }]}>Daily store views</Text>
+          <Text style={[styles.sparklineCaption, { color: colors.textMuted }]}>{t('sellerHub.analytics.dailyViews')}</Text>
         </View>
       ) : isSparklineFailed ? null : (
         <Text style={[styles.noTraffic, { color: colors.textMuted }]}>
-          Not enough views yet for a chart
+          {t('sellerHub.analytics.noTraffic')}
         </Text>
       )}
     </AnimatedPressable>

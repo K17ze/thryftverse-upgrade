@@ -8,6 +8,7 @@ import { Space, Radius, FontFamily, Stroke, Control, HitSlop } from '../theme/de
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { FormSheet } from './sheets/FormSheet';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { AnimatedPressable } from './AnimatedPressable';
 import { CachedImage } from './CachedImage';
 import { useStore } from '../store/useStore';
@@ -42,6 +43,7 @@ export function MoodboardCommentsSheet({
   const [draft, setDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('moodboard');
 
   const load = useCallback(async () => {
     setStatus('loading');
@@ -143,7 +145,7 @@ export function MoodboardCommentsSheet({
             <AnimatedPressable
               style={styles.iconButton}
               onPress={() => handleToggleResolve(item)}
-              accessibilityLabel={item.resolved ? 'Unresolve comment' : 'Resolve comment'}
+              accessibilityLabel={item.resolved ? t('sheets.unresolveComment') : t('sheets.resolveComment')}
               accessibilityRole="button"
               hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
             >
@@ -166,8 +168,8 @@ export function MoodboardCommentsSheet({
                     targetId: item.id,
                   });
                 }}
-                accessibilityLabel="Report comment"
-                accessibilityHint="Reports this comment for review"
+                accessibilityLabel={t('sheets.reportComment')}
+                accessibilityHint={t('sheets.reportCommentHint')}
                 accessibilityRole="button"
                 hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
               >
@@ -178,7 +180,7 @@ export function MoodboardCommentsSheet({
               <AnimatedPressable
                 style={styles.iconButton}
                 onPress={() => handleDelete(item)}
-                accessibilityLabel="Delete comment"
+                accessibilityLabel={t('sheets.deleteComment')}
                 accessibilityRole="button"
                 hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
               >
@@ -189,7 +191,7 @@ export function MoodboardCommentsSheet({
         </View>
       </View>
     );
-  }, [styles, currentUserId, colors, canEdit, canComment, handleToggleResolve, handleDelete, navigation, onDismiss]);
+  }, [styles, currentUserId, colors, canEdit, canComment, handleToggleResolve, handleDelete, navigation, onDismiss, t]);
 
   const emptyState = useMemo(() => {
     if (status === 'loading') {
@@ -198,25 +200,25 @@ export function MoodboardCommentsSheet({
     if (status === 'error') {
       return (
         <View style={styles.stateWrap}>
-          <Text style={styles.stateText}>Could not load comments</Text>
+          <Text style={styles.stateText}>{t('sheets.commentsLoadError')}</Text>
           <AnimatedPressable
             style={styles.retryButton}
             onPress={load}
-            accessibilityLabel="Retry loading comments"
+            accessibilityLabel={t('sheets.retryComments')}
             accessibilityRole="button"
           >
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{t('sheets.retry')}</Text>
           </AnimatedPressable>
         </View>
       );
     }
-    return <View style={styles.stateWrap}><Text style={styles.stateText}>No comments yet</Text></View>;
+    return <View style={styles.stateWrap}><Text style={styles.stateText}>{t('sheets.noComments')}</Text></View>;
   }, [status, colors, styles, load]);
 
   const canSend = canComment && draft.trim().length > 0 && !submitting;
 
   return (
-    <FormSheet visible={visible} onDismiss={onDismiss} title="Comments" snapPoint={0.7} scrollable={false}>
+    <FormSheet visible={visible} onDismiss={onDismiss} title={t('sheets.comments')} snapPoint={0.7} scrollable={false}>
       <View style={styles.bodyWrap}>
         <FlatList
           data={visibleComments}
@@ -236,20 +238,20 @@ export function MoodboardCommentsSheet({
             style={styles.input}
             value={draft}
             onChangeText={setDraft}
-            placeholder="Add a comment"
+            placeholder={t('sheets.addComment')}
             placeholderTextColor={colors.textMuted}
             multiline
             maxLength={1000}
-            accessibilityLabel="Comment input"
+            accessibilityLabel={t('sheets.commentInput')}
           />
           <AnimatedPressable
             style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}
             onPress={handleSend}
             disabled={!canSend}
-            accessibilityLabel="Send comment"
+            accessibilityLabel={t('sheets.sendComment')}
             accessibilityRole="button"
           >
-            <Text style={styles.sendText}>Send</Text>
+            <Text style={styles.sendText}>{t('sheets.send')}</Text>
           </AnimatedPressable>
         </View>}
       </View>

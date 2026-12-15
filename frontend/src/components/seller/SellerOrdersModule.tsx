@@ -27,7 +27,12 @@ import { normaliseOrderStatus, isTerminalStatus, humaniseStatus } from '../../ut
 // status spellings this module keeps.
 import { isInTransitStatus } from '../../../../packages/domain/orderStatus';
 import { formatShortDate } from '../../utils/dateFormat';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SellerHubTask } from '../../services/sellerHubApi';
+
+/** The repo's established shape for passing the catalogue resolver into the
+ *  pure copy helpers below (ConversationManagementRow, AssetOwnershipSection). */
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
 export interface SellerOrderPreview {
   id: string;
@@ -69,9 +74,12 @@ interface OrderSla {
  * deadline; overdue flips to danger. Terminal/dispatched orders render no
  * chip — the status line under the title already tells that story.
  */
-function orderSla(order: Pick<SellerOrderPreview, 'status' | 'shipByDate'>): OrderSla | null {
+function orderSla(
+  order: Pick<SellerOrderPreview, 'status' | 'shipByDate'>,
+  t: AppTFunction,
+): OrderSla | null {
   const status = normaliseOrderStatus(order.status);
-  if (status === 'created') return { label: 'Awaiting payment', tone: 'pending' };
+  if (status === 'created') return { label: t('sellerHub.slaAwaitingPayment'), tone: 'pending' };
   if (isTerminalStatus(status) || isInTransitStatus(status)) {
     return null;
   }
@@ -79,55 +87,58 @@ function orderSla(order: Pick<SellerOrderPreview, 'status' | 'shipByDate'>): Ord
   const due = new Date(order.shipByDate);
   if (isNaN(due.getTime())) return null;
   const diffHours = (due.getTime() - Date.now()) / (1000 * 60 * 60);
-  if (diffHours < 0) return { label: 'Overdue', tone: 'danger' };
-  if (diffHours < 24) return { label: `${Math.ceil(diffHours)}h to ship`, tone: 'danger' };
-  if (diffHours < 48) return { label: `${Math.ceil(diffHours / 24)}d to ship`, tone: 'soon' };
-  return { label: `Ship by ${formatShortDate(due)}`, tone: 'soon' };
+  if (diffHours < 0) return { label: t('sellerHub.slaOverdue'), tone: 'danger' };
+  if (diffHours < 24) return { label: t('sellerHub.slaHoursToShip', { count: Math.ceil(diffHours) }), tone: 'danger' };
+  if (diffHours < 48) return { label: t('sellerHub.slaDaysToShip', { count: Math.ceil(diffHours / 24) }), tone: 'soon' };
+  return { label: t('sellerHub.slaShipBy', { date: formatShortDate(due) }), tone: 'soon' };
 }
 
-function formatDueAt(dueAt: string | null): string | null {
+/**
+ * The task's SLA line, with urgency as a fact rather than a string match.
+ * This used to substring-match English words ("Overdue", "Critical") against
+ * the rendered label to decide the danger colour — the moment the label
+ * resolved through the catalogue in another language, every task went
+ * quiet-red-free. The tone is decided where the deadline is computed.
+ */
+function formatDueAt(dueAt: string | null, t: AppTFunction): { label: string; urgent: boolean } | null {
   if (!dueAt) return null;
   const due = new Date(dueAt);
   if (isNaN(due.getTime())) return null;
   const diffMs = due.getTime() - Date.now();
   const diffHours = diffMs / (1000 * 60 * 60);
-  if (diffHours < 0) return 'Overdue SLA';
-  if (diffHours < 12) return `Critical SLA · ${Math.ceil(diffHours)}h left`;
-  if (diffHours < 24) return `SLA: ${Math.ceil(diffHours)}h remaining`;
+  if (diffHours < 0) return { label: t('sellerHub.dueOverdueSla'), urgent: true };
+  if (diffHours < 12) return { label: t('sellerHub.dueCriticalSla', { count: Math.ceil(diffHours) }), urgent: true };
+  if (diffHours < 24) return { label: t('sellerHub.dueHoursRemaining', { count: Math.ceil(diffHours) }), urgent: false };
   const diffDays = Math.ceil(diffHours / 24);
-  return `Due in ${diffDays}d`;
+  return { label: t('sellerHub.dueInDays', { count: diffDays }), urgent: false };
 }
 
 function taskTitle(task: SellerHubTask): string {
   return task.count > 1 ? `${task.count} ${task.actionLabel.toLowerCase()}` : task.actionLabel;
 }
 
-function isUrgentDue(dueLabel: string | null): boolean {
-  return !!dueLabel && (dueLabel.includes('Overdue') || dueLabel.includes('Critical'));
-}
-
-function consequenceCopy(task: SellerHubTask): string {
-  if (task.type === 'ship_order') return 'Payout held.';
+function consequenceCopy(task: SellerHubTask, t: AppTFunction): string {
+  if (task.type === 'ship_order') return t('sellerHub.consequencePayoutHeld');
   // Task-type copy where the generic kind language would misstate the risk:
   // a verification demand risks recourse, not rating; an open import batch
   // is paused pipeline work, not restricted visibility; a return case the
   // seller has not answered does not quietly cost a rating - once the response
   // window closes the buyer can ask the platform to decide it for them
   // (backend/api/src/routes/returns.ts:185-215).
-  if (task.type === 'verification_demand') return 'Recourse risk if missed.';
-  if (task.type === 'catalogue_awaiting') return 'Import in progress.';
-  if (task.type === 'respond_return_case') return 'Escalates if you stay silent.';
+  if (task.type === 'verification_demand') return t('sellerHub.consequenceRecourse');
+  if (task.type === 'catalogue_awaiting') return t('sellerHub.consequenceImport');
+  if (task.type === 'respond_return_case') return t('sellerHub.consequenceEscalates');
   switch (task.consequence?.kind) {
     case 'money':
-      return 'Payout held.';
+      return t('sellerHub.consequencePayoutHeld');
     case 'buyer':
-      return 'Buyer waiting.';
+      return t('sellerHub.consequenceBuyerWaiting');
     case 'trust':
-      return 'Affects rating.';
+      return t('sellerHub.consequenceRating');
     case 'listing':
-      return 'Visibility restricted.';
+      return t('sellerHub.consequenceVisibility');
     default:
-      return 'Respond soon.';
+      return t('sellerHub.consequenceRespondSoon');
   }
 }
 
@@ -148,6 +159,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  const { t } = useAppTranslation('myProfile');
 
   // Awaiting-payment bucket — the eBay "Waiting for payment" lane, counted
   // from real fetched order facts (status 'created'), never from a guess.
@@ -171,17 +183,17 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       {/* ── Section header — title + View all; the triage line below
              states ship count and money at stake exactly once. ── */}
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>Orders</Text>
+        <Text style={styles.sectionTitle}>{t('sellerHub.orders')}</Text>
         <AnimatedPressable
           onPress={onViewAllOrders}
           activeOpacity={0.7}
           scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel={`View all orders, ${orders30dCount} in the last 30 days`}
+          accessibilityLabel={t('sellerHub.viewAllOrdersA11y', { count: orders30dCount })}
           style={styles.viewAllHit}
         >
-          <Text style={styles.viewAllText}>View all</Text>
+          <Text style={styles.viewAllText}>{t('sellerHub.viewAll')}</Text>
         </AnimatedPressable>
       </View>
 
@@ -189,7 +201,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
         <Text style={styles.triageLine} accessibilityRole="text">
           {pendingOrdersCount > 0 ? (
             <Text style={[styles.triageShip, { color: colors.dangerText }]}>
-              {pendingOrdersCount} to ship
+              {t('sellerHub.toShip', { count: pendingOrdersCount })}
             </Text>
           ) : null}
           {pendingOrdersCount > 0 && (awaitingPaymentCount > 0 || atStakeGbp > 0) ? (
@@ -197,7 +209,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
           ) : null}
           {awaitingPaymentCount > 0 ? (
             <Text style={{ color: colors.warningText }}>
-              {awaitingPaymentCount} awaiting payment
+              {t('sellerHub.awaitingPaymentCount', { count: awaitingPaymentCount })}
             </Text>
           ) : null}
           {awaitingPaymentCount > 0 && atStakeGbp > 0 ? (
@@ -205,7 +217,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
           ) : null}
           {atStakeGbp > 0 ? (
             <Text style={{ color: colors.textSecondary }}>
-              {formatMoney(atStakeGbp)} at stake
+              {t('sellerHub.atStake', { amount: formatMoney(atStakeGbp) })}
             </Text>
           ) : null}
         </Text>
@@ -213,7 +225,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
 
       {/* Order work queue: media identifies the item; text carries the deadline. */}
       {isOrdersLoading ? (
-        <View style={styles.railContent} accessibilityLabel="Loading orders" accessibilityRole="progressbar">
+        <View style={styles.railContent} accessibilityLabel={t('sellerHub.loadingOrdersA11y')} accessibilityRole="progressbar">
           {[0, 1, 2].map((i) => (
             <View key={i} style={styles.skeletonCard}>
               <View style={styles.skeletonThumb} />
@@ -227,13 +239,13 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       ) : ordersFailed ? null : orders.length > 0 ? (
         <View style={styles.railContent}>
           {orders.map((order) => {
-            const sla = orderSla(order);
+            const sla = orderSla(order, t);
             return (
               <AnimatedPressable key={order.id} style={styles.orderCard}
                 onPress={() => onOpenOrder(order.id)} activeOpacity={0.7} scaleValue={0.98}
                 accessibilityRole="button"
                 accessibilityLabel={`${order.title}, ${formatMoney(order.totalGbp)}, ${sla?.label ?? humaniseStatus(normaliseOrderStatus(order.status))}`}
-                accessibilityHint="Open order details">
+                accessibilityHint={t('sellerHub.openOrderHint')}>
                 {order.imageUri ? (
                   <CachedImage uri={order.imageUri} style={styles.thumb} contentFit="contain" downscaleWidth={104} />
                 ) : (
@@ -260,7 +272,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       {/* ── Orders-only empty state ── */}
       {ordersEmpty ? (
         <View style={styles.emptyRow}>
-          <Text style={styles.emptyTitle}>No orders yet</Text>
+          <Text style={styles.emptyTitle}>{t('sellerHub.noOrdersYet')}</Text>
         </View>
       ) : null}
 
@@ -268,13 +280,14 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       {visibleTasks.length > 0 ? (
         <View style={styles.taskList}>
           {visibleTasks.map((task) => {
-            const dueLabel = formatDueAt(task.dueAt);
-            const urgent = isUrgentDue(dueLabel);
+            const due = formatDueAt(task.dueAt, t);
+            const dueLabel = due?.label ?? null;
+            const urgent = due?.urgent ?? false;
             const critical = task.priority === 'critical';
             const subtitle =
               task.consequence?.amountGbp != null && task.consequence.amountGbp > 0
-                ? `${formatMoney(task.consequence.amountGbp)} at stake · ${consequenceCopy(task)}`
-                : consequenceCopy(task);
+                ? `${t('sellerHub.atStake', { amount: formatMoney(task.consequence.amountGbp) })} · ${consequenceCopy(task, t)}`
+                : consequenceCopy(task, t);
             return (
               <AnimatedPressable
                 key={task.id}
@@ -307,9 +320,9 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       ) : showClearRow ? (
         /* ── Clear state — honest, and qualified when sources are stale ── */
         <View style={styles.clearRow}>
-          <Text style={styles.clearTitle}>All clear</Text>
+          <Text style={styles.clearTitle}>{t('sellerHub.allClear')}</Text>
           <Text style={styles.clearSub} numberOfLines={1}>
-            {tasksStale ? 'Status may be out of date — pull to refresh' : 'Nothing waiting on you'}
+            {tasksStale ? t('sellerHub.allClearStale') : t('sellerHub.allClearSub')}
           </Text>
         </View>
       ) : null}

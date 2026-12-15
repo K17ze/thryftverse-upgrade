@@ -20,6 +20,7 @@ import {
   revokeMoodboardInvite, updateMoodboardMemberRole, removeMoodboardMember,
   type MoodboardMember, type MoodboardInvite, type MoodboardInviteRole } from '../services/moodboardApi';
 import { formatShortDate } from '../utils/dateFormat';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 interface Props {
   visible: boolean;
@@ -29,13 +30,17 @@ interface Props {
 }
 
 const ROLE_ORDER: MoodboardInviteRole[] = ['editor', 'commenter', 'viewer'];
-const ROLE_LABEL: Record<string, string> = {
-  owner: 'Owner', editor: 'Editor', commenter: 'Commenter', viewer: 'Viewer' };
+// Catalogue keys, not English literals — the roster reads in the reader's
+// language like every other surface the sheet sits beside.
+const ROLE_LABEL_KEY: Record<string, string> = {
+  owner: 'sheets.roleOwner', editor: 'sheets.roleEditor',
+  commenter: 'sheets.roleCommenter', viewer: 'sheets.roleViewer' };
 
 export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, isOwner }: Props) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('moodboard');
   const [members, setMembers] = useState<MoodboardMember[]>([]);
   const [invites, setInvites] = useState<MoodboardInvite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,11 +59,11 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
       setMembers(m);
       setInvites(i.filter((inv) => inv.state === 'pending'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load collaborators');
+      setError(e instanceof Error ? e.message : t('sheets.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [moodboardId]);
+  }, [moodboardId, t]);
 
   useEffect(() => { if (visible) load(); }, [visible, load]);
 
@@ -70,15 +75,15 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
       setInvites((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
       haptic.medium();
     } catch (e) {
-      show(e instanceof Error ? e.message : 'Could not create invite', 'error');
+      show(e instanceof Error ? e.message : t('sheets.createInviteFailed'), 'error');
     } finally { setBusy(false); }
-  }, [moodboardId, inviteRole, haptic, show]);
+  }, [moodboardId, inviteRole, haptic, show, t]);
 
   const handleCopyToken = useCallback(async () => {
     if (!createdToken) return;
     await Clipboard.setStringAsync(createdToken);
-    haptic.light(); show('Token copied', 'success');
-  }, [createdToken, haptic, show]);
+    haptic.light(); show(t('sheets.tokenCopied'), 'success');
+  }, [createdToken, haptic, show, t]);
 
   const handleRevoke = useCallback(async (inviteId: string) => {
     setBusy(true);
@@ -87,9 +92,9 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
       setInvites((prev) => prev.filter((p) => p.id !== inviteId));
       haptic.medium();
     } catch (e) {
-      show(e instanceof Error ? e.message : 'Could not revoke', 'error');
+      show(e instanceof Error ? e.message : t('sheets.revokeFailed'), 'error');
     } finally { setBusy(false); }
-  }, [moodboardId, haptic, show]);
+  }, [moodboardId, haptic, show, t]);
 
   const handleChangeRole = useCallback(async (userId: string, role: MoodboardInviteRole) => {
     setBusy(true);
@@ -98,9 +103,9 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
       setMembers((prev) => prev.map((m) => (m.userId === userId ? { ...m, role } : m)));
       haptic.selection();
     } catch (e) {
-      show(e instanceof Error ? e.message : 'Could not update role', 'error');
+      show(e instanceof Error ? e.message : t('sheets.updateRoleFailed'), 'error');
     } finally { setBusy(false); }
-  }, [moodboardId, haptic, show]);
+  }, [moodboardId, haptic, show, t]);
 
   const handleRemove = useCallback(async (userId: string) => {
     setBusy(true);
@@ -109,9 +114,9 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
       setMembers((prev) => prev.filter((m) => m.userId !== userId));
       haptic.medium();
     } catch (e) {
-      show(e instanceof Error ? e.message : 'Could not remove member', 'error');
+      show(e instanceof Error ? e.message : t('sheets.removeMemberFailed'), 'error');
     } finally { setBusy(false); }
-  }, [moodboardId, haptic, show]);
+  }, [moodboardId, haptic, show, t]);
 
   const styles = useMemo(() => createStyles(colors), [colors]);
   const pending = invites.filter((i) => i.state === 'pending');
@@ -129,7 +134,7 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
             hapticFeedback="selection"
             disabled={busy}
           >
-            <Text style={[styles.rolePillText, sel && styles.rolePillTextSelected]}>{ROLE_LABEL[r]}</Text>
+            <Text style={[styles.rolePillText, sel && styles.rolePillTextSelected]}>{t(ROLE_LABEL_KEY[r])}</Text>
           </AnimatedPressable>
         );
       })}
@@ -137,21 +142,21 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
   );
 
   return (
-    <FormSheet visible={visible} onDismiss={onDismiss} title="Collaborators"
-      rightAction={{ label: 'Done', onPress: onDismiss }} snapPoint={0.7}>
+    <FormSheet visible={visible} onDismiss={onDismiss} title={t('sheets.collaborators')}
+      rightAction={{ label: t('sheets.done'), onPress: onDismiss }} snapPoint={0.7}>
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={colors.brand} /></View>
       ) : error ? (
         <View style={styles.center}>
           <Text style={styles.emptyText}>{error}</Text>
           <AnimatedPressable style={styles.retryButton} onPress={load} hapticFeedback="light">
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{t('sheets.retry')}</Text>
           </AnimatedPressable>
         </View>
       ) : (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
           {empty ? (
-            <Text style={styles.emptyText}>No collaborators yet.</Text>
+            <Text style={styles.emptyText}>{t('sheets.noCollaborators')}</Text>
           ) : (
             <>
               {members.map((m, idx) => (
@@ -160,33 +165,33 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
                   <View style={styles.rowBody}>
                     <Text style={styles.name} numberOfLines={1}>{m.displayName}</Text>
                     {m.role === 'owner' || !isOwner ? (
-                      <Text style={styles.roleText}>{ROLE_LABEL[m.role]}</Text>
+                      <Text style={styles.roleText}>{t(ROLE_LABEL_KEY[m.role])}</Text>
                     ) : (
                       renderRolePicker(m.role as MoodboardInviteRole, (r) => handleChangeRole(m.userId, r))
                     )}
                   </View>
                   {isOwner && m.role !== 'owner' && (
                     <AnimatedPressable style={styles.removeButton} onPress={() => handleRemove(m.userId)}
-                      hapticFeedback="medium" disabled={busy} accessibilityLabel="Remove member">
-                      <Text style={styles.removeText}>Remove</Text>
+                      hapticFeedback="medium" disabled={busy} accessibilityLabel={t('sheets.removeMember')}>
+                      <Text style={styles.removeText}>{t('sheets.remove')}</Text>
                     </AnimatedPressable>
                   )}
                 </View>
               ))}
 
-              {pending.length > 0 && <Text style={styles.sectionLabel}>Pending invites</Text>}
+              {pending.length > 0 && <Text style={styles.sectionLabel}>{t('sheets.pendingInvites')}</Text>}
               {pending.map((inv, idx) => (
                 <View key={inv.id} style={[styles.row, idx > 0 && styles.rowSeparator]}>
                   <View style={styles.inviteBody}>
-                    <Text style={styles.name}>{ROLE_LABEL[inv.role]} invite</Text>
+                    <Text style={styles.name}>{t('sheets.inviteOfRole', { role: t(ROLE_LABEL_KEY[inv.role]) })}</Text>
                     <Text style={styles.caption}>
-                      Expires {formatShortDate(inv.expiresAt)}
+                      {t('sheets.inviteExpires', { date: formatShortDate(inv.expiresAt) })}
                     </Text>
                   </View>
                   {isOwner && (
                     <AnimatedPressable style={styles.removeButton} onPress={() => handleRevoke(inv.id)}
-                      hapticFeedback="medium" disabled={busy} accessibilityLabel="Revoke invite">
-                      <Text style={styles.removeText}>Revoke</Text>
+                      hapticFeedback="medium" disabled={busy} accessibilityLabel={t('sheets.revokeInvite')}>
+                      <Text style={styles.removeText}>{t('sheets.revoke')}</Text>
                     </AnimatedPressable>
                   )}
                 </View>
@@ -194,18 +199,18 @@ export function MoodboardCollaboratorSheet({ visible, onDismiss, moodboardId, is
 
               {isOwner && (
                 <>
-                  <Text style={styles.sectionLabel}>New invite</Text>
+                  <Text style={styles.sectionLabel}>{t('sheets.newInvite')}</Text>
                   {renderRolePicker(inviteRole, setInviteRole)}
                   <AnimatedPressable style={styles.inviteButton} onPress={handleCreateInvite}
                     hapticFeedback="medium" disabled={busy}>
-                    <Text style={styles.inviteButtonText}>Invite</Text>
+                    <Text style={styles.inviteButtonText}>{t('sheets.invite')}</Text>
                   </AnimatedPressable>
                   {createdToken && (
                     <View style={styles.tokenBox}>
-                      <Text style={styles.tokenLabel}>Share this token</Text>
+                      <Text style={styles.tokenLabel}>{t('sheets.shareToken')}</Text>
                       <Text style={styles.tokenValue} selectable>{createdToken}</Text>
                       <AnimatedPressable style={styles.copyButton} onPress={handleCopyToken} hapticFeedback="light">
-                        <Text style={styles.copyButtonText}>Copy</Text>
+                        <Text style={styles.copyButtonText}>{t('sheets.copy')}</Text>
                       </AnimatedPressable>
                     </View>
                   )}

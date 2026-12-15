@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, DockConstants } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface SellerHubDockProps {
   onListNewPiece: () => void;
@@ -19,6 +20,7 @@ export const SellerHubDock: React.FC<SellerHubDockProps> = ({ onListNewPiece }) 
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const { t } = useAppTranslation('myProfile');
 
   return (
     <View
@@ -32,9 +34,9 @@ export const SellerHubDock: React.FC<SellerHubDockProps> = ({ onListNewPiece }) 
         scaleValue={0.97}
         hapticFeedback="medium"
         accessibilityRole="button"
-        accessibilityLabel="List a new piece"
+        accessibilityLabel={t('sellerHub.dock.listNewPieceA11y')}
       >
-        <Text style={[styles.primaryActionText, { color: colors.textInverse }]}>List new piece</Text>
+        <Text style={[styles.primaryActionText, { color: colors.textInverse }]}>{t('sellerHub.dock.listNewPiece')}</Text>
       </AnimatedPressable>
     </View>
   );

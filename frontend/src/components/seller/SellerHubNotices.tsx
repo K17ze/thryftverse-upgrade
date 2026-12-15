@@ -15,6 +15,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { formatShortDate } from '../../utils/dateFormat';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createSellerHubScreenStyles } from './sellerHubScreenStyles';
 import type { SellerHubAway } from '../../services/sellerHubApi';
 
@@ -34,6 +35,7 @@ export const SellerHubNotices: React.FC<SellerHubNoticesProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createSellerHubScreenStyles(colors), [colors]);
+  const { t } = useAppTranslation('myProfile');
 
   if (!importError && !away?.active) return null;
 
@@ -43,7 +45,7 @@ export const SellerHubNotices: React.FC<SellerHubNoticesProps> = ({
         <View style={styles.importErrorBanner}>
           <AppIcon concept="warning" size={IconSize.xs} color="warningText" opticalCenter accessible={false} />
           <Text style={[styles.importErrorText, { color: colors.textSecondary }]}>
-            Couldn't load import status. Pull to retry.
+            {t('sellerHub.notices.importStatusFailed')}
           </Text>
         </View>
       )}
@@ -52,10 +54,10 @@ export const SellerHubNotices: React.FC<SellerHubNoticesProps> = ({
         <View style={styles.awayRow}>
           <AppIcon concept="moon" size={IconSize.xs} color="textSecondary" opticalCenter accessible={false} />
           <Text style={styles.awayText}>
-            {away.until ? `Away until ${formatShortDate(away.until)}` : 'Away'}
-            {' · new orders paused'}
+            {away.until ? t('sellerHub.notices.awayUntil', { date: formatShortDate(away.until) }) : t('sellerHub.notices.away')}
+            {` · ${t('sellerHub.notices.ordersPaused')}`}
             {pendingOrdersCount > 0
-              ? ` · ${pendingOrdersCount} order${pendingOrdersCount === 1 ? '' : 's'} still due`
+              ? ` · ${t('sellerHub.notices.ordersStillDue', { count: pendingOrdersCount })}`
               : ''}
           </Text>
         </View>

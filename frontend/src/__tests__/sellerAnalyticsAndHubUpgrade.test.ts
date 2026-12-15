@@ -47,7 +47,7 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     expect(content).not.toContain('SellerStoreRows');
   });
 
-  it('verifies all seller domain components exist with human engineering depth', () => {
+  it('verifies all seller domain components exist with human engineering depth', async () => {
     const sellerDir = path.resolve(__dirname, '../components/seller');
     const tilesFile = fs.readFileSync(path.join(sellerDir, 'SellerPillarTiles.tsx'), 'utf8');
     const heroFile = fs.readFileSync(path.join(sellerDir, 'SellerExecutiveHero.tsx'), 'utf8');
@@ -57,39 +57,57 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     const listingsFile = fs.readFileSync(path.join(sellerDir, 'SellerListingsModule.tsx'), 'utf8');
     const railFile = fs.readFileSync(path.join(sellerDir, 'SellerThumbRail.tsx'), 'utf8');
 
+    // The hub modules resolve their copy through the myProfile.sellerHub
+    // catalogue (same migration the analytics screen guard below already made):
+    // the literals used to be pinned here as English source strings, which
+    // meant the hub could only ever be read in one language. The guard now
+    // names the keys and checks the catalogue answers them.
+    await setI18nLocale('en');
+    const hub = namespaceT('myProfile');
+
     // SellerPillarTiles: eBay-style quick-access row with attention badge
-    expect(tilesFile).toContain('Wallet');
-    expect(tilesFile).toContain('Orders');
-    expect(tilesFile).toContain('Analytics');
-    expect(tilesFile).toContain('Closet');
+    expect(tilesFile).toContain("useAppTranslation('myProfile')");
     expect(tilesFile).toContain('badge');
+    expect(hub('sellerHub.manage.wallet')).toBe('Wallet');
+    expect(hub('sellerHub.manage.auctions')).toBe('Auctions');
 
     // SellerExecutiveHero: identity row + liquidity-only money panel (Stripe balances model)
-    expect(heroFile).toContain('Available payout');
-    expect(heroFile).toContain('In escrow');
-    expect(heroFile).toContain('Next payout');
+    expect(heroFile).toContain("useAppTranslation('myProfile')");
+    expect(hub('sellerHub.executive.availablePayout')).toBe('Available payout');
+    expect(hub('sellerHub.executive.inEscrow')).toBe('In escrow');
+    expect(hub('sellerHub.executive.nextPayout')).toBe('Next payout');
     // Net sales moved out of the money panel — no duplication with the analytics module
     expect(heroFile).not.toContain('30-Day Net Sales');
+    // The payout date reads through the shared locale-aware formatter, not a
+    // private toLocaleDateString('en-GB') that disagreed with every other
+    // deadline row on the hub.
+    expect(heroFile).toContain('formatShortDate');
+    expect(heroFile).not.toContain("toLocaleDateString('en-GB'");
 
     // SellerOrdersModule: media rail of real orders + SLA-aware task rows
-    expect(ordersFile).toContain('Orders');
-    expect(ordersFile).toContain('View all');
-    expect(ordersFile).toContain('All clear');
+    expect(ordersFile).toContain("useAppTranslation('myProfile')");
     expect(ordersFile).toContain('CachedImage');
-    expect(ordersFile).toContain("dueLabel.includes('Overdue')");
-    expect(ordersFile).toContain('isUrgentDue');
+    expect(hub('sellerHub.orders')).toBe('Orders');
+    expect(hub('sellerHub.viewAll')).toBe('View all');
+    expect(hub('sellerHub.allClear')).toBe('All clear');
+    // Urgency is a computed fact, not an English substring match against the
+    // rendered label — the old `dueLabel.includes('Overdue')` broke silently
+    // the moment the label stopped being English.
+    expect(ordersFile).not.toContain("dueLabel.includes('Overdue')");
+    expect(ordersFile).toContain('urgent: true');
 
     // SellerAnalyticsModule: real sparkline via the shared chart primitive
-    expect(analyticsFile).toContain('Analytics');
     expect(analyticsFile).toContain('LineChart');
-    expect(analyticsFile).toContain('Flat');
+    expect(analyticsFile).toContain("useAppTranslation('myProfile')");
+    expect(hub('sellerHub.analytics.flat')).toBe('Flat');
+    expect(hub('sellerHub.analytics.netSalesLabel')).toBe('Net sales · 30 days');
 
     // Closet + Listings modules: thumbnail rails with honest empty states
-    expect(closetFile).toContain('Closet');
     expect(closetFile).toContain('SellerThumbRail');
-    expect(closetFile).toContain('Save pieces you love');
-    expect(listingsFile).toContain('Listings');
-    expect(listingsFile).toContain('Nothing listed yet');
+    expect(closetFile).toContain("useAppTranslation('myProfile')");
+    expect(hub('sellerHub.closet.savePieces')).toBe('Save pieces you love');
+    expect(listingsFile).toContain("useAppTranslation('myProfile')");
+    expect(hub('sellerHub.listings.nothingListed')).toBe('Nothing listed yet');
     expect(railFile).toContain('CachedImage');
   });
 

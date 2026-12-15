@@ -7,6 +7,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { SellerThumbRail, type SellerThumbRailItem } from './SellerThumbRail';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface SellerListingsModuleProps {
   activeCount: number;
@@ -50,21 +51,22 @@ export const SellerListingsModule: React.FC<SellerListingsModuleProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  const { t } = useAppTranslation('myProfile');
   const hasItems = items.length > 0;
   const showSkeleton = isLoading && !hasItems;
 
   const lifecycleParts: string[] = [];
-  if (draftsCount > 0) lifecycleParts.push(`${draftsCount} draft${draftsCount === 1 ? '' : 's'}`);
-  if (pausedCount > 0) lifecycleParts.push(`${pausedCount} paused`);
-  if (soldCount > 0) lifecycleParts.push(`${soldCount} sold`);
+  if (draftsCount > 0) lifecycleParts.push(t('sellerHub.listings.draftCount', { count: draftsCount }));
+  if (pausedCount > 0) lifecycleParts.push(t('sellerHub.listings.pausedCount', { count: pausedCount }));
+  if (soldCount > 0) lifecycleParts.push(t('sellerHub.listings.soldCount', { count: soldCount }));
   const showManageRow = onManage != null && lifecycleParts.length > 0;
 
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
-          <Text style={styles.sectionTitle}>Listings</Text>
-          <Text style={styles.countCaption}>{activeCount} active</Text>
+          <Text style={styles.sectionTitle}>{t('sellerHub.listings.title')}</Text>
+          <Text style={styles.countCaption}>{t('sellerHub.listings.activeCount', { count: activeCount })}</Text>
         </View>
         {onViewAll ? (
           <AnimatedPressable
@@ -73,10 +75,10 @@ export const SellerListingsModule: React.FC<SellerListingsModuleProps> = ({
             scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="View all listings"
+            accessibilityLabel={t('sellerHub.listings.viewListingsA11y')}
             style={styles.viewAllHit}
           >
-            <Text style={styles.viewAllText}>View all</Text>
+            <Text style={styles.viewAllText}>{t('sellerHub.viewAll')}</Text>
           </AnimatedPressable>
         ) : null}
       </View>
@@ -95,7 +97,7 @@ export const SellerListingsModule: React.FC<SellerListingsModuleProps> = ({
         </ScrollView>
       ) : isFailed ? null : (
         <View style={styles.emptyRow}>
-          <Text style={styles.emptyText}>Nothing listed yet</Text>
+          <Text style={styles.emptyText}>{t('sellerHub.listings.nothingListed')}</Text>
         </View>
       )}
 
@@ -107,13 +109,13 @@ export const SellerListingsModule: React.FC<SellerListingsModuleProps> = ({
           scaleValue={0.985}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel={`Manage inventory, ${lifecycleParts.join(', ')}`}
+          accessibilityLabel={t('sellerHub.listings.manageInventoryA11y', { parts: lifecycleParts.join(', ') })}
           style={styles.manageRow}
         >
           <Text style={styles.manageCounts} numberOfLines={1}>
             {lifecycleParts.join(' · ')}
           </Text>
-          <Text style={styles.manageLabel}>Manage</Text>
+          <Text style={styles.manageLabel}>{t('sellerHub.listings.manage')}</Text>
           <AppIcon concept="forward" size={IconSize.xs} color="textMuted" accessible={false} />
         </AnimatedPressable>
       ) : null}

@@ -8,6 +8,7 @@ import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 import type { SellerHubOpportunity } from '../../services/sellerHubApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface SellerOpportunitiesModuleProps {
   /** Near-winners from the overview aggregate. Null/empty renders nothing. */
@@ -35,13 +36,14 @@ export const SellerOpportunitiesModule: React.FC<SellerOpportunitiesModuleProps>
 }) => {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('myProfile');
 
   if (!opportunities || opportunities.length === 0) return null;
 
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Views, no sales yet</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{t('sellerHub.opportunities.viewsNoSales')}</Text>
         {onViewAll ? (
           <AnimatedPressable
             onPress={onViewAll}
@@ -49,10 +51,10 @@ export const SellerOpportunitiesModule: React.FC<SellerOpportunitiesModuleProps>
             scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="View all listings"
+            accessibilityLabel={t('sellerHub.listings.viewListingsA11y')}
             style={styles.viewAllHit}
           >
-            <Text style={[styles.viewAllText, { color: colors.brand }]}>View all</Text>
+            <Text style={[styles.viewAllText, { color: colors.brand }]}>{t('sellerHub.viewAll')}</Text>
           </AnimatedPressable>
         ) : null}
       </View>
@@ -70,7 +72,7 @@ export const SellerOpportunitiesModule: React.FC<SellerOpportunitiesModuleProps>
             scaleValue={0.97}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel={`${item.title}, ${item.views30d} views in 30 days, no sales`}
+            accessibilityLabel={t('sellerHub.opportunities.opportunityA11y', { title: item.title, count: item.views30d })}
             style={styles.card}
           >
             {item.imageUrl ? (

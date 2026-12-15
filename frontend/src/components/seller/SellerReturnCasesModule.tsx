@@ -62,6 +62,7 @@ import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 import { formatDeadlineDateTime } from '../../utils/dateFormat';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   getReturnCaseStatusLabel,
   getStepInState,
@@ -117,19 +118,20 @@ function describeWindow(
   item: SellerHubOpenReturnCase,
   now: Date,
   canAnswer: boolean,
+  t: ReturnType<typeof useAppTranslation>['t'],
 ): WindowLine {
   const { state, eligibleAt } = getStepInState(
     { status: item.status, stepInEligibleAt: item.stepInEligibleAt },
     now,
   );
   if (state === 'pending' && eligibleAt && canAnswer) {
-    return { text: `Answer by ${formatDeadlineDateTime(eligibleAt)}`, emphasis: 'waiting' };
+    return { text: t('sellerHub.returnCases.answerBy', { date: formatDeadlineDateTime(eligibleAt) }), emphasis: 'waiting' };
   }
   if (state === 'eligible') {
     // The window has closed: the buyer can ask the platform to decide the case
     // without the seller. That is the consequence of staying silent, and it is
     // stated instead of a deadline that has already passed.
-    return { text: 'Buyer can escalate', emphasis: 'lapsed' };
+    return { text: t('sellerHub.returnCases.buyerCanEscalate'), emphasis: 'lapsed' };
   }
   return null;
 }
@@ -164,6 +166,7 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
     () => createSellerReturnCasesModuleStyles(colors),
     [colors],
   );
+  const { t } = useAppTranslation('myProfile');
 
   if (!cases || cases.length === 0) return null;
 
@@ -174,14 +177,14 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>Return cases</Text>
+        <Text style={styles.sectionTitle}>{t('sellerHub.returnCases.title')}</Text>
       </View>
       {windowsClosedWhileAway !== null && windowsClosedWhileAway > 0 ? (
         // Outside the header block on purpose: the shared header rhythm of every
         // hub section is untouched, and this line sits closer to the title it
         // qualifies than to the rows it explains.
         <Text style={styles.headerNote}>
-          {`${windowsClosedWhileAway} reply window${windowsClosedWhileAway === 1 ? '' : 's'} closed during your absence`}
+          {t('sellerHub.returnCases.windowsClosed', { count: windowsClosedWhileAway })}
         </Text>
       ) : null}
 
@@ -192,7 +195,7 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
           // and whether it offers a control. Asked of the same gate the case's own
           // action surface uses, so a row cannot promise a step the case refuses.
           const canAnswer = sellerReturnAction(item.status) !== null;
-          const window = describeWindow(item, now, canAnswer);
+          const window = describeWindow(item, now, canAnswer, t);
           const lapsed = window?.emphasis === 'lapsed';
           // Priced by the same function the buyer's ledger prices this case with.
           // What the row states is the figure the case actually carries: what was
@@ -277,8 +280,8 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
                       onActOnCase?.(item);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`${legalAction.label} on this return`}
-                    accessibilityHint="Opens the actions available on this return"
+                    accessibilityLabel={t('sellerHub.returnCases.actA11y', { action: legalAction.label })}
+                    accessibilityHint={t('sellerHub.returnCases.actHint')}
                     hitSlop={HitSlop.around(IconSize.micro)}
                     style={({ pressed }) => [
                       styles.actionControl,

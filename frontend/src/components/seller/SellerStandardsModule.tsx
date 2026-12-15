@@ -25,12 +25,15 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type {
   SellerStandards,
   SellerStandardsDefect,
   StandardsAppealGrounds,
   SubmitStandardsAppealInput,
 } from '../../services/sellerStandardsApi';
+
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
 export interface SellerStandardsModuleProps {
   /** Null while unfetched or after a failed load — the host renders the retry row. */
@@ -41,73 +44,80 @@ export interface SellerStandardsModuleProps {
   onSubmitAppeal: (input: SubmitStandardsAppealInput) => Promise<{ appealId: string }>;
 }
 
-const TIER_LABEL: Record<SellerStandards['tier'], string> = {
-  standard: 'Standard',
-  performer: 'Performer',
-  top_performer: 'Top performer',
+/** Tier names, units and direction per backend metric key. Only the wire
+ *  facts (direction, format) live here as code; every word resolves through
+ *  the catalogue so the hub reads in the reader's language like every other
+ *  surface it sits beside. */
+const TIER_LABEL_KEY: Record<SellerStandards['tier'], string> = {
+  standard: 'sellerHub.standards.tierStandard',
+  performer: 'sellerHub.standards.tierPerformer',
+  top_performer: 'sellerHub.standards.tierTopPerformer',
 };
 
 interface MetricMeta {
-  label: string;
+  /** Catalogue key for the metric's display label. */
+  labelKey: string;
   /** 'up' = more-is-better (gap counts up to the threshold); 'down' = less-is-better. */
   direction: 'up' | 'down';
-  /** Phrase fragment for the single-gap line, e.g. "19 more lifetime orders". */
-  gapNoun: string;
+  /** Catalogue key for the single-gap line's noun fragment, e.g. "lifetime orders". */
+  gapNounKey: string;
   format: (value: number, formatMoney: SellerStandardsModuleProps['formatMoney']) => string;
 }
 
 /** Display labels + units for the backend's verbatim defect metric keys. */
 const DEFECT_METRIC_META: Record<string, MetricMeta> = {
   ordersShipped: {
-    label: 'Lifetime orders shipped',
+    labelKey: 'sellerHub.standards.metricLifetimeOrders',
     direction: 'up',
-    gapNoun: 'lifetime orders',
+    gapNounKey: 'sellerHub.standards.gapNounLifetimeOrders',
     format: (v) => String(Math.round(v)),
   },
   ordersInWindow: {
-    label: 'Orders in 90 days',
+    labelKey: 'sellerHub.standards.metricOrders90d',
     direction: 'up',
-    gapNoun: 'orders in 90 days',
+    gapNounKey: 'sellerHub.standards.gapNounOrders90d',
     format: (v) => String(Math.round(v)),
   },
   salesVolume: {
-    label: 'Sales in 90 days',
+    labelKey: 'sellerHub.standards.metricSales90d',
     direction: 'up',
-    gapNoun: 'in 90-day sales',
+    gapNounKey: 'sellerHub.standards.gapNounSales90d',
     format: (v, formatMoney) => formatMoney(v),
   },
   averageShipTimeDays: {
-    label: 'Avg ship time',
+    labelKey: 'sellerHub.standards.metricShipTime',
     direction: 'down',
-    gapNoun: 'ship time',
+    gapNounKey: 'sellerHub.standards.gapNounShipTime',
     format: (v) => `${v.toFixed(1)}d`,
   },
   cancellationRate: {
-    label: 'Cancellation rate',
+    labelKey: 'sellerHub.standards.metricCancellation',
     direction: 'down',
-    gapNoun: 'cancellation rate',
+    gapNounKey: 'sellerHub.standards.gapNounCancellation',
     format: (v) => `${v.toFixed(1)}%`,
   },
   returnCaseRate: {
-    label: 'Return case rate',
+    labelKey: 'sellerHub.standards.metricReturnRate',
     direction: 'down',
-    gapNoun: 'return case rate',
+    gapNounKey: 'sellerHub.standards.gapNounReturnRate',
     format: (v) => `${v.toFixed(1)}%`,
   },
 };
 
-const APPEAL_GROUNDS: { key: StandardsAppealGrounds; label: string }[] = [
-  { key: 'factual_error', label: 'Factual error' },
-  { key: 'carrier_delay', label: 'Carrier delay' },
-  { key: 'system_error', label: 'System error' },
-  { key: 'mitigating_circumstance', label: 'Mitigating circumstance' },
+const APPEAL_GROUNDS: { key: StandardsAppealGrounds; labelKey: string }[] = [
+  { key: 'factual_error', labelKey: 'sellerHub.standards.groundFactualError' },
+  { key: 'carrier_delay', labelKey: 'sellerHub.standards.groundCarrierDelay' },
+  { key: 'system_error', labelKey: 'sellerHub.standards.groundSystemError' },
+  { key: 'mitigating_circumstance', labelKey: 'sellerHub.standards.groundMitigating' },
 ];
 
 function defectMeta(metric: string): MetricMeta {
   return DEFECT_METRIC_META[metric] ?? {
-    label: metric,
+    // An unknown metric from a future backend still names itself verbatim —
+    // the same rule the module has always followed for unrecognised tokens.
+    labelKey: metric,
     direction: 'up',
-    gapNoun: metric.toLowerCase(),
+    gapNounKey: metric.toLowerCase(),
     format: (v) => String(v),
   };
 }
@@ -135,12 +145,20 @@ function closestDefect(defects: SellerStandardsDefect[]): SellerStandardsDefect 
 function gapPhrase(
   defect: SellerStandardsDefect,
   formatMoney: SellerStandardsModuleProps['formatMoney'],
+  t: AppTFunction,
 ): string {
   const meta = defectMeta(defect.metric);
   if (meta.direction === 'up') {
-    return `${meta.format(defect.gap, formatMoney)} more ${meta.gapNoun}`;
+    return t('sellerHub.standards.gapMore', {
+      amount: meta.format(defect.gap, formatMoney),
+      noun: t(meta.gapNounKey),
+    });
   }
-  return `${meta.label} ${meta.format(defect.actual, formatMoney)} — ${meta.format(defect.threshold, formatMoney)} max`;
+  return t('sellerHub.standards.gapDownward', {
+    label: t(meta.labelKey),
+    actual: meta.format(defect.actual, formatMoney),
+    threshold: meta.format(defect.threshold, formatMoney),
+  });
 }
 
 export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
@@ -153,6 +171,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('myProfile');
 
   const [appealOpen, setAppealOpen] = useState(false);
   const [appealMetric, setAppealMetric] = useState<string | null>(null);
@@ -165,7 +184,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
     return (
       <View style={styles.container}>
         <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>Standards</Text>
+          <Text style={styles.sectionTitle}>{t('sellerHub.standards.title')}</Text>
         </View>
         <View style={styles.skeletonBlock}>
           <View style={[styles.skeletonLine, { width: '55%' }]} />
@@ -180,7 +199,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
   const { metrics, tier, defects, appealsAvailable } = standards;
   const selectedMetric = appealMetric ?? defects[0]?.metric ?? null;
   // Defects only exist while qualification fails — the next rung up.
-  const nextTierLabel = tier === 'standard' ? 'Performer' : 'Top performer';
+  const nextTierLabel = t(tier === 'standard' ? 'sellerHub.standards.tierPerformer' : 'sellerHub.standards.tierTopPerformer');
   const detailsReady = appealDetails.trim().length > 0;
 
   const handleSubmit = async () => {
@@ -209,33 +228,40 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
     <View style={styles.container}>
       {/* ── Section header — title + real tier ── */}
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>Standards</Text>
+        <Text style={styles.sectionTitle}>{t('sellerHub.standards.title')}</Text>
         <Text style={[styles.tierLabel, { color: tier === 'standard' ? colors.textSecondary : colors.brand }]}>
-          {TIER_LABEL[tier]}
+          {t(TIER_LABEL_KEY[tier])}
         </Text>
       </View>
 
       {/* ── One status line — level reads in the header; here only the
              closest remaining gap (or the honest all-clear). ── */}
       {!metrics ? (
-        <Text style={styles.statusLine}>No shipped orders in the last 90 days</Text>
+        <Text style={styles.statusLine}>{t('sellerHub.standards.noShippedOrders')}</Text>
       ) : defects.length === 0 ? (
-        <Text style={styles.statusLine}>All program criteria met</Text>
+        <Text style={styles.statusLine}>{t('sellerHub.standards.allCriteriaMet')}</Text>
       ) : (
         <Text style={styles.statusLine}>
           {defects.length > 1
-            ? `${defects.length} gaps to ${nextTierLabel} — closest: ${gapPhrase(closestDefect(defects), formatMoney)}`
-            : `${gapPhrase(closestDefect(defects), formatMoney)} to ${nextTierLabel}`}
+            ? t('sellerHub.standards.gapsPlural', {
+                count: defects.length,
+                tier: nextTierLabel,
+                gap: gapPhrase(closestDefect(defects), formatMoney, t),
+              })
+            : t('sellerHub.standards.gapSingular', {
+                gap: gapPhrase(closestDefect(defects), formatMoney, t),
+                tier: nextTierLabel,
+              })}
         </Text>
       )}
 
       {/* ── Appeal entry point + submitted/error states ── */}
       {appealResult === 'submitted' ? (
-        <Text style={styles.appealDone}>Appeal submitted — under review</Text>
+        <Text style={styles.appealDone}>{t('sellerHub.standards.appealSubmitted')}</Text>
       ) : null}
       {appealResult === 'error' && !appealOpen ? (
         <Text style={[styles.appealDone, { color: colors.dangerText }]}>
-          Appeal couldn't be submitted — try again
+          {t('sellerHub.standards.appealFailed')}
         </Text>
       ) : null}
 
@@ -252,7 +278,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                     scaleValue={0.985}
                     hapticFeedback="selection"
                     accessibilityRole="button"
-                    accessibilityLabel={`Appeal ${defectMeta(defect.metric).label}`}
+                    accessibilityLabel={t('sellerHub.standards.appealMetricA11y', { metric: t(defectMeta(defect.metric).labelKey) })}
                     style={styles.optionRow}
                   >
                     <Text
@@ -261,7 +287,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                         { color: selectedMetric === defect.metric ? colors.brand : colors.textSecondary },
                       ]}
                     >
-                      {defectMeta(defect.metric).label}
+                      {t(defectMeta(defect.metric).labelKey)}
                     </Text>
                     {selectedMetric === defect.metric ? (
                       <AppIcon concept="check" size={IconSize.xs} color="brand" accessible={false} />
@@ -280,7 +306,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                   scaleValue={0.985}
                   hapticFeedback="selection"
                   accessibilityRole="button"
-                  accessibilityLabel={`Grounds: ${ground.label}`}
+                  accessibilityLabel={t('sellerHub.standards.groundsA11y', { ground: t(ground.labelKey) })}
                   style={styles.optionRow}
                 >
                   <Text
@@ -289,7 +315,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                       { color: appealGrounds === ground.key ? colors.brand : colors.textSecondary },
                     ]}
                   >
-                    {ground.label}
+                    {t(ground.labelKey)}
                   </Text>
                   {appealGrounds === ground.key ? (
                     <AppIcon concept="check" size={IconSize.xs} color="brand" accessible={false} />
@@ -301,17 +327,17 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
             <TextInput
               value={appealDetails}
               onChangeText={setAppealDetails}
-              placeholder="What happened? Keep it factual."
+              placeholder={t('sellerHub.standards.detailsPlaceholder')}
               placeholderTextColor={colors.textMuted}
               multiline
               maxLength={2000}
               style={[styles.detailsInput, { color: colors.textPrimary, borderColor: colors.borderSubtle }]}
-              accessibilityLabel="Appeal details"
+              accessibilityLabel={t('sellerHub.standards.detailsA11y')}
             />
 
             {appealResult === 'error' ? (
               <Text style={[styles.appealDone, { color: colors.dangerText }]}>
-                Appeal couldn't be submitted — try again
+                {t('sellerHub.standards.appealFailed')}
               </Text>
             ) : null}
 
@@ -324,10 +350,10 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                 activeOpacity={0.7}
                 scaleValue={0.98}
                 accessibilityRole="button"
-                accessibilityLabel="Cancel appeal"
+                accessibilityLabel={t('sellerHub.standards.cancelA11y')}
                 style={styles.appealActionHit}
               >
-                <Text style={[styles.appealActionText, { color: colors.textSecondary }]}>Cancel</Text>
+                <Text style={[styles.appealActionText, { color: colors.textSecondary }]}>{t('sellerHub.standards.cancel')}</Text>
               </AnimatedPressable>
               <AnimatedPressable
                 onPress={() => void handleSubmit()}
@@ -335,7 +361,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                 scaleValue={0.98}
                 hapticFeedback="medium"
                 accessibilityRole="button"
-                accessibilityLabel="Submit appeal"
+                accessibilityLabel={t('sellerHub.standards.submitA11y')}
                 accessibilityState={{ disabled: !detailsReady || appealSubmitting }}
                 style={styles.appealActionHit}
               >
@@ -345,7 +371,7 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
                     { color: detailsReady && !appealSubmitting ? colors.brand : colors.textMuted },
                   ]}
                 >
-                  {appealSubmitting ? 'Submitting…' : 'Submit appeal'}
+                  {appealSubmitting ? t('sellerHub.standards.submitting') : t('sellerHub.standards.submit')}
                 </Text>
               </AnimatedPressable>
             </View>
@@ -361,11 +387,11 @@ export const SellerStandardsModule: React.FC<SellerStandardsModuleProps> = ({
             scaleValue={0.985}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Appeal a defect"
+            accessibilityLabel={t('sellerHub.standards.appealDefect')}
             style={styles.appealRow}
           >
             <AppIcon concept="flag" size={IconSize.xs} color="textSecondary" accessible={false} />
-            <Text style={[styles.appealRowText, { color: colors.textSecondary }]}>Appeal a defect</Text>
+            <Text style={[styles.appealRowText, { color: colors.textSecondary }]}>{t('sellerHub.standards.appealDefect')}</Text>
             <AppIcon concept="forward" size={IconSize.xs} color="textMuted" accessible={false} />
           </AnimatedPressable>
         )

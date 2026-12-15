@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 /**
  * Compatibility wrapper — private details editing has been unified into
@@ -13,6 +14,7 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
  */
 export default function AccountSettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { t } = useAppTranslation('settings');
 
   useEffect(() => {
     // Replace so Back from EditProfile doesn't return to this redirect stub.
@@ -23,8 +25,8 @@ export default function AccountSettingsScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Private details"
-          subtitle="Redirecting…"
+          title={t('accountSettingsStub.title')}
+          subtitle={t('accountSettingsStub.redirecting')}
           onBack={() => navigation.goBack()}
         />
       }

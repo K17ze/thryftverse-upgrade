@@ -6,6 +6,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface SellerPillarTilesProps {
   /** Optional formatted balance for the Wallet row meta. */
@@ -45,24 +46,25 @@ export const SellerPillarTiles: React.FC<SellerPillarTilesProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  const { t } = useAppTranslation('myProfile');
 
   const rows: ManageRow[] = [
     {
-      id: 'wallet', label: 'Wallet',
+      id: 'wallet', label: t('sellerHub.manage.wallet'),
       meta: walletBalanceLabel, onPress: onOpenWallet,
       accessibilityLabel: walletBalanceLabel
-        ? `Wallet, ${walletBalanceLabel}`
-        : 'Wallet, balances and payouts',
+        ? t('sellerHub.manage.walletBalanceA11y', { balance: walletBalanceLabel })
+        : t('sellerHub.manage.walletA11y'),
     },
     {
-      id: 'auctions', label: 'Auctions', onPress: onOpenAuctions,
-      accessibilityLabel: 'Auctions, your auction centre',
+      id: 'auctions', label: t('sellerHub.manage.auctions'), onPress: onOpenAuctions,
+      accessibilityLabel: t('sellerHub.manage.auctionsA11y'),
     },
   ];
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Manage</Text>
+      <Text style={styles.sectionTitle}>{t('sellerHub.manage.title')}</Text>
       <View style={styles.list}>
         {rows.map((row, index) => (
           <AnimatedPressable

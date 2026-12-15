@@ -15,6 +15,7 @@ import {
 import { formatShortDateTime } from '../utils/dateFormat';
 import { ConfirmationSheet } from './ConfirmationSheet';
 import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 export interface MoodboardVersionHistorySheetProps {
   visible: boolean;
@@ -29,6 +30,7 @@ export function MoodboardVersionHistorySheet({
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('moodboard');
 
   const [versions, setVersions] = useState<MoodboardVersion[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -49,11 +51,11 @@ export function MoodboardVersionHistorySheet({
     try {
       setVersions(await fetchMoodboardVersions(moodboardId));
     } catch {
-      setError('Could not load versions.');
+      setError(t('sheets.versionsLoadError'));
     } finally {
       setIsLoading(false);
     }
-  }, [moodboardId]);
+  }, [moodboardId, t]);
 
   useEffect(() => {
     if (visible) load();
@@ -82,23 +84,23 @@ export function MoodboardVersionHistorySheet({
     } catch {
       setConfirmSheet({
         visible: true,
-        title: 'Could not update pin.',
+        title: t('sheets.pinUpdateFailed'),
         message: '',
-        confirmLabel: 'OK',
+        confirmLabel: t('sheets.ok'),
         variant: 'default',
         onConfirm: () => {} });
     } finally {
       setBusyId(null);
     }
-  }, [haptic, moodboardId]);
+  }, [haptic, moodboardId, t]);
 
   const handleRestore = useCallback((version: MoodboardVersion) => {
     haptic.medium();
     setConfirmSheet({
       visible: true,
-      title: 'Restore version',
-      message: `This will replace the current canvas with revision ${version.revision}. A new version is created from the current state first.`,
-      confirmLabel: 'Restore',
+      title: t('sheets.restoreVersionTitle'),
+      message: t('sheets.restoreMessage', { revision: version.revision }),
+      confirmLabel: t('sheets.restore'),
       variant: 'default',
       onConfirm: async () => {
         setBusyId(version.id);
@@ -112,7 +114,7 @@ export function MoodboardVersionHistorySheet({
           setBusyId(null);
         }
       } });
-  }, [haptic, moodboardId, load, onRestored]);
+  }, [haptic, moodboardId, load, onRestored, t]);
 
   const renderRow = (version: MoodboardVersion, index: number) => {
     const isCurrent = version.revision === currentRevision;
@@ -122,7 +124,7 @@ export function MoodboardVersionHistorySheet({
         <View style={styles.rowMain}>
           <View style={styles.rowHeader}>
             <Text style={styles.revision}>r{version.revision}</Text>
-            <Text style={styles.label} numberOfLines={1}>{version.label?.trim() || 'Untitled'}</Text>
+            <Text style={styles.label} numberOfLines={1}>{version.label?.trim() || t('sheets.untitled')}</Text>
             <Text style={styles.source}>{version.source}</Text>
           </View>
           <View style={styles.rowMeta}>
@@ -138,7 +140,7 @@ export function MoodboardVersionHistorySheet({
               onPress={() => handlePin(version)}
               disabled={isBusy}
               hapticFeedback="light"
-              accessibilityLabel={version.isPinned ? 'Unpin version' : 'Pin version'}
+              accessibilityLabel={version.isPinned ? t('sheets.unpinVersion') : t('sheets.pinVersion')}
             >
               <AppIcon
                 name="pin"
@@ -154,12 +156,12 @@ export function MoodboardVersionHistorySheet({
                 onPress={() => handleRestore(version)}
                 disabled={isBusy}
                 hapticFeedback="medium"
-                accessibilityLabel={`Restore revision ${version.revision}`}
+                accessibilityLabel={t('sheets.restoreRevisionA11y', { revision: version.revision })}
               >
                 {isBusy ? (
                   <ActivityIndicator size="small" color={colors.brand} />
                 ) : (
-                  <Text style={styles.restoreText}>Restore</Text>
+                  <Text style={styles.restoreText}>{t('sheets.restore')}</Text>
                 )}
               </AnimatedPressable>
             )}
@@ -181,14 +183,14 @@ export function MoodboardVersionHistorySheet({
       <View style={styles.stateWrap}>
         <Text style={styles.stateText}>{error}</Text>
         <AnimatedPressable style={styles.retryButton} onPress={load} hapticFeedback="light">
-          <Text style={styles.retryText}>Retry</Text>
+          <Text style={styles.retryText}>{t('sheets.retry')}</Text>
         </AnimatedPressable>
       </View>
     );
   } else if (versions.length === 0) {
     content = (
       <View style={styles.stateWrap}>
-        <Text style={styles.stateText}>No versions saved yet</Text>
+        <Text style={styles.stateText}>{t('sheets.noVersions')}</Text>
       </View>
     );
   } else {
@@ -200,7 +202,7 @@ export function MoodboardVersionHistorySheet({
       <FormSheet
         visible={visible}
         onDismiss={onDismiss}
-        title="Version history"
+        title={t('sheets.versions')}
         snapPoint={0.7}
       >
         {content}
@@ -210,7 +212,7 @@ export function MoodboardVersionHistorySheet({
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('sheets.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
       />

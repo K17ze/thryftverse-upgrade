@@ -5,6 +5,7 @@ import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { SellerThumbRail, type SellerThumbRailItem } from './SellerThumbRail';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface SellerClosetModuleProps {
   savedCount: number;
@@ -28,6 +29,7 @@ export const SellerClosetModule: React.FC<SellerClosetModuleProps> = ({
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
+  const { t } = useAppTranslation('myProfile');
   const hasItems = items.length > 0;
   const showSkeleton = isLoading && !hasItems;
 
@@ -35,8 +37,8 @@ export const SellerClosetModule: React.FC<SellerClosetModuleProps> = ({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
-          <Text style={styles.sectionTitle}>Closet</Text>
-          <Text style={styles.countCaption}>{savedCount} saved</Text>
+          <Text style={styles.sectionTitle}>{t('sellerHub.closet.title')}</Text>
+          <Text style={styles.countCaption}>{t('sellerHub.closet.savedCount', { count: savedCount })}</Text>
         </View>
         <AnimatedPressable
           onPress={onViewAll}
@@ -44,10 +46,10 @@ export const SellerClosetModule: React.FC<SellerClosetModuleProps> = ({
           scaleValue={0.97}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="View all saved items"
+          accessibilityLabel={t('sellerHub.closet.viewSavedA11y')}
           style={styles.viewAllHit}
         >
-          <Text style={styles.viewAllText}>View all</Text>
+          <Text style={styles.viewAllText}>{t('sellerHub.viewAll')}</Text>
         </AnimatedPressable>
       </View>
 
@@ -65,7 +67,7 @@ export const SellerClosetModule: React.FC<SellerClosetModuleProps> = ({
         </ScrollView>
       ) : (
         <View style={styles.emptyRow}>
-          <Text style={styles.emptyText}>Save pieces you love</Text>
+          <Text style={styles.emptyText}>{t('sellerHub.closet.savePieces')}</Text>
         </View>
       )}
     </View>

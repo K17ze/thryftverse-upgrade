@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback } from 'react';
-import { View, StyleSheet, StatusBar, Text, Pressable, ScrollView } from 'react-native';
+import { View, StyleSheet, StatusBar, Text, ScrollView } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ import { EmptyState } from '../components/EmptyState';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { TradeHeader } from '../components/trade';
-import { SkeletonLoader } from '../components/SkeletonLoader';
+import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { ListPaginationFooter } from '../components/ListPaginationFooter';
@@ -36,6 +36,12 @@ import { ListPrefetch } from '../constants/listPrefetch';
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 type BidFilter = 'active' | 'won' | 'lost' | 'watching';
+
+/** The ledger row's media slot, declared once. The row image, its container, its
+ *  placeholder and the loading skeleton all derive from this so the placeholder
+ *  cannot drift from the row it stands in for (the SETTINGS_ROW_LAYOUT rule,
+ *  applied here). */
+const ACTIVITY_THUMB = Space.xxl + Space.xxl + Space.lg;
 
 type ActivityItem = {
   id: string;
@@ -244,7 +250,7 @@ export default function MyBidsScreen() {
   const [refreshing, setRefreshing] = React.useState(false);
   const [items, setItems] = React.useState<ActivityItem[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<boolean>(false);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
   // A failed *page* is a different fact from a failed *list*: the rows already
@@ -297,7 +303,7 @@ export default function MyBidsScreen() {
         }
         setNextCursor(result.nextCursor);
       }
-      setError(null);
+      setError(false);
       setPageFailed(false);
     } catch {
       if (cursor) {
@@ -305,7 +311,9 @@ export default function MyBidsScreen() {
         // this same cursor — nothing is dropped and nothing is claimed.
         setPageFailed(true);
       } else {
-        setError('Failed to load activity');
+        // A fact, not a sentence: the empty/error branch below resolves its own
+        // copy from the catalogue, so this state never needs a display string.
+        setError(true);
       }
     } finally {
       setLoading(false);
@@ -331,7 +339,7 @@ export default function MyBidsScreen() {
     // wrong place.
     setItems([]);
     setNextCursor(null);
-    setError(null);
+    setError(false);
     setPageFailed(false);
     setLoading(true);
     void fetchItems(filter);
@@ -416,7 +424,7 @@ export default function MyBidsScreen() {
     const a11yParts: string[] = [item.title];
     if (stateInfo.label) a11yParts.push(stateInfo.label);
     if (reserveNote) a11yParts.push(reserveNote);
-    if (item.amountGbp > 0) a11yParts.push(`your bid ${formatFromFiat(item.amountGbp, 'GBP')}`);
+    if (item.amountGbp > 0) a11yParts.push(`${t('auction.activity.a11yYourBid')} ${formatFromFiat(item.amountGbp, 'GBP')}`);
     if (item.bidCount > 0) a11yParts.push(t('auction.activity.bids', { count: item.bidCount }));
     return (
       <AnimatedPressable
@@ -429,7 +437,7 @@ export default function MyBidsScreen() {
         scaleValue={0.985}
         accessibilityRole="button"
         accessibilityLabel={a11yParts.join(', ')}
-        accessibilityHint={item.bidState === 'outbid' ? 'Opens auction with bid sheet ready to place a new bid' : 'Opens auction details'}
+        accessibilityHint={item.bidState === 'outbid' ? t('auction.activity.a11yOpenBidSheet') : t('auction.activity.a11yOpenAuction')}
       >
         {/* Edge-aligned imagery */}
         <View style={styles.activityImageWrap}>
@@ -515,10 +523,13 @@ export default function MyBidsScreen() {
                   auctionId: item.auctionId,
                   openBidSheet: true })}
                 accessibilityRole="button"
-                accessibilityLabel={`Bid again on ${item.title}`}
+                accessibilityLabel={t('auction.activity.a11yBidAgain', { title: item.title })}
               >
                 <AppIcon concept="trending" variant="filled" size="micro" color="textInverse" decorative />
-                <Text style={styles.bidAgainText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>Bid again</Text>
+                {/* The button says the standing's own next action — the same catalogue
+                    entry (`presentation.action.bidAgain`) the detail dock resolves for
+                    this state — instead of a second private spelling of it. */}
+                <Text style={styles.bidAgainText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{stateInfo.nextAction}</Text>
               </AnimatedPressable>
             )}
             {item.bidState !== 'outbid' && (
@@ -552,7 +563,11 @@ export default function MyBidsScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.stateRailContent}
       >
-          {BID_FILTERS.map((value) => (
+          {/* One map for all four tabs. Watching stays a separate constant because
+              its data source differs (watchlist read, no bid ledger), but the tab
+              control itself is one primitive — a second copy-pasted block was a
+              second press grammar waiting to drift from this one. */}
+          {[...BID_FILTERS, WATCHING_FILTER].map((value) => (
             <AnimatedPressable
               key={value}
               style={[styles.stateRailTab, filter === value && styles.stateRailTabActive]}
@@ -566,22 +581,13 @@ export default function MyBidsScreen() {
               </Text>
             </AnimatedPressable>
           ))}
-          <AnimatedPressable
-            key={WATCHING_FILTER}
-            style={[styles.stateRailTab, filter === WATCHING_FILTER && styles.stateRailTabActive]}
-            onPress={() => { haptics.selection(); setFilter(WATCHING_FILTER); }}
-            accessibilityRole="button"
-            accessibilityLabel={filterTabs[WATCHING_FILTER].accessibilityLabel}
-            accessibilityState={{ selected: filter === WATCHING_FILTER }}
-          >
-            <Text style={[styles.stateRailText, filter === WATCHING_FILTER && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              {filterTabs[WATCHING_FILTER].label}
-            </Text>
-          </AnimatedPressable>
           {/* Ending-soonest sort toggle — integrated into filter rail */}
           {filter === 'active' && items.length > 1 && (
             <>
-              <Pressable
+              {/* AnimatedPressable like the tabs it sits among — the rail is one
+                  press grammar; a bare Pressable chip was the one control here
+                  without the rail's press response. */}
+              <AnimatedPressable
                 style={[styles.stateRailTab, styles.sortChip, endingSoonest && styles.stateRailTabActive]}
                 onPress={() => { haptics.selection(); setEndingSoonest((v) => !v); }}
                 // A toggle is a switch: VoiceOver ignores `checked` on a
@@ -596,7 +602,7 @@ export default function MyBidsScreen() {
                 <Text style={[styles.stateRailText, endingSoonest && styles.stateRailTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {sortSoonestLabel}
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </>
           )}
         </ScrollView>
@@ -615,9 +621,19 @@ export default function MyBidsScreen() {
         renderItem={renderBidItem}
         ListEmptyComponent={
           loading ? (
-            <View style={styles.loadingWrap}>
+            /* Row-shaped skeleton — the ledger's own silhouette (media slot +
+               title line + meta line), not three full-width bars. The loading→
+               final geometry shift is the one this screen used to bake in: every
+               title arrived ~70pt further right when the data landed. */
+            <View style={styles.loadingWrap} accessibilityRole="progressbar">
               {[0, 1, 2].map((i) => (
-                <SkeletonLoader key={i} width="100%" height={80} borderRadius={Radius.none} style={{ marginBottom: Space.sm }} />
+                <View key={i} style={styles.skeletonRow}>
+                  <PremiumSkeletonTile width={ACTIVITY_THUMB} height={ACTIVITY_THUMB} borderRadius={Radius.md} style={styles.skeletonThumb} />
+                  <View style={styles.skeletonCopy}>
+                    <PremiumSkeletonTile width="65%" height={TypographyV2.body.lineHeight} borderRadius={Radius.sm} />
+                    <PremiumSkeletonTile width="40%" height={TypographyV2.meta.lineHeight} borderRadius={Radius.sm} />
+                  </View>
+                </View>
               ))}
             </View>
           ) : error ? (
@@ -626,7 +642,7 @@ export default function MyBidsScreen() {
               title={isOffline ? t('stateCopy:variants.offline.headline') : t('auction.activity.unavailableTitle')}
               subtitle={isOffline ? t('stateCopy:variants.offline.body') : t('auction.activity.unavailableBody')}
               ctaLabel={t('common:buttons.retry')}
-              onCtaPress={() => { setError(null); setLoading(true); void fetchItems(filter); }}
+              onCtaPress={() => { setError(false); setLoading(true); void fetchItems(filter); }}
             />
           ) : (
             /* eBay myebay_watching/myebay_auction empty grammar: every
@@ -730,20 +746,35 @@ function createStyles(colors: ThemeColors) {
   activityImageWrap: {
     marginRight: Space.sm },
   activityImage: {
-    width: Space.xxl + Space.xxl + Space.lg,
-    height: Space.xxl + Space.xxl + Space.lg,
+    width: ACTIVITY_THUMB,
+    height: ACTIVITY_THUMB,
     borderRadius: Radius.md },
   activityImageContainer: {
-    width: Space.xxl + Space.xxl + Space.lg,
-    height: Space.xxl + Space.xxl + Space.lg,
+    width: ACTIVITY_THUMB,
+    height: ACTIVITY_THUMB,
     borderRadius: Radius.md },
   activityImagePlaceholder: {
-    width: Space.xxl + Space.xxl + Space.lg,
-    height: Space.xxl + Space.xxl + Space.lg,
+    width: ACTIVITY_THUMB,
+    height: ACTIVITY_THUMB,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center' },
+  // Loading skeleton — the row's own silhouette (media slot + two copy lines).
+  // The 16pt image-to-copy gap matches the live row exactly: its gap (Space.sm)
+  // plus the image wrap's marginRight (Space.sm).
+  skeletonRow: {
+    flexDirection: 'row',
+    paddingVertical: Space.sm,
+    gap: Space.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border },
+  skeletonThumb: {
+    marginRight: Space.sm },
+  skeletonCopy: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: Space.sm },
   activityBody: {
     flex: 1,
     justifyContent: 'space-between' },
