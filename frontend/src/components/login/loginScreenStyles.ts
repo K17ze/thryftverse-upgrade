@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Control, DockConstants, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, DockConstants, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /** Screen-level styles for LoginScreen — extracted verbatim to keep the
@@ -31,22 +31,17 @@ export function createLoginScreenStyles(colors: ThemeColors) {
   // Primary action — the dominant CTA. One radius grammar (full) shared with
   // every full-width action in the auth flow.
   primaryBtn: { backgroundColor: colors.brand, minHeight: DockConstants.primaryButtonHeight, borderRadius: Radius.full, borderWidth: 0, marginTop: Space.md + 2 },
+  // Bare centred separator — the auth family's one separator grammar
+  // (authLandingStyles.orSeparator; Depop welcome evidence). No rules, no
+  // uppercase eyebrow.
   socialDivider: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.smPlus,
     marginTop: Space.md + 2,
     marginBottom: Space.sm },
-  socialDividerLine: {
-    flex: 1,
-    height: Stroke.hairline,
-    backgroundColor: colors.border },
   socialDividerText: {
     color: colors.textMuted,
     fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    textTransform: 'uppercase',
-    letterSpacing: LetterSpacing.caps },
+    fontFamily: TypographyV2.meta.fontFamily },
   socialGroup: {
     gap: Space.smPlus,
     marginBottom: Space.sm },
@@ -68,22 +63,15 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
  },
   socialBtnDisabled: { opacity: 0.7 },
+  // Same bare centred grammar as socialDivider above.
   dividerRow: {
     marginTop: Space.md + 2,
     marginBottom: Space.smMd,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.smPlus },
-  dividerLine: {
-    flex: 1,
-    height: Stroke.hairline,
-    backgroundColor: colors.border },
+    alignItems: 'center' },
   dividerText: {
     color: colors.textMuted,
     fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    textTransform: 'uppercase',
-    letterSpacing: LetterSpacing.caps },
+    fontFamily: TypographyV2.meta.fontFamily },
   // OTP + magic-link are alternate paths — quiet underlined links, same
   // grammar as "Forgot password?", not a third row of contained buttons.
   otpRequestBtn: {

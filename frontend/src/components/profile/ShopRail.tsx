@@ -35,7 +35,11 @@ interface ShopRailProps {
 }
 
 const CARD_WIDTH = 140;
-const CARD_IMAGE_HEIGHT = 186; // ~3:4 portrait
+// 4:5 portrait — the reference census measured in Design.md (2026-11-21):
+// "3:4 appears in none of the reference binaries; where they author a portrait
+// tile it is 4:5 (Pinterest 50x64) or 2:3 (100x150)". The rail used to ship
+// 140×186 (~3:4), a ratio no reference binary publishes; 140×175 is 4:5.
+const CARD_IMAGE_HEIGHT = 175;
 
 /**
  * ShopRail — horizontal discovery rail showing a curated selection of a

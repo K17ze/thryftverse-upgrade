@@ -20,8 +20,9 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useHaptic } from '../hooks/useHaptic';
 import { Motion } from '../theme/motionTokens';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
-import { Control, DockConstants, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
+import { Control, DockConstants, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
+import { StepProgressIndicator } from '../onboarding/StepProgressIndicator';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -211,7 +212,6 @@ export default function SignUpScreen() {
   const stepEnter = reducedMotionEnabled ? undefined : FadeInRight.springify().damping(22);
   const stepExit = reducedMotionEnabled ? undefined : FadeOutLeft.duration(Motion.duration.normal);
 
-  const progress = ((step + 1) / 3) * 100;
 
   // Step 0 → 1: validate email before advancing
   const handleContinueFromEmail = useCallback(() => {
@@ -347,20 +347,16 @@ export default function SignUpScreen() {
         </AnimatedPressable>
       </View>
 
-      {/* Progress indicator — shows the user how many steps remain.
-          Per 2026 research (Android Developers, Snoopr), progress indicators
-          reduce abandonment by making the remaining effort legible. */}
-      <View style={styles.progressWrap}>
-        <View style={styles.progressTrack}>
-          <Reanimated.View
-            style={[styles.progressFill, { width: `${progress}%` }]}
-            layout={layoutAnimation}
-          />
-        </View>
-        <Text style={styles.progressText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-          {t('signUp.progress.step', { current: step + 1, total: 3 })}
-        </Text>
-      </View>
+      {/* Progress — segmented, honest (StepProgressIndicator, REA 2026-12-15:
+          neither TikTok's NUJ nor Instagram's data-driven signup paints a bar
+          that claims completion the flow hasn't earned). The old fill bar hit
+          100% on the final step before the account existed. */}
+      <StepProgressIndicator
+        step={step}
+        total={3}
+        label={t('signUp.progress.step', { current: step + 1, total: 3 })}
+        colors={colors}
+      />
 
       <KeyboardAwareScrollView
         style={styles.content}
@@ -374,11 +370,18 @@ export default function SignUpScreen() {
           <Text style={styles.subtitle} maxFontSizeMultiplier={1.4}>{stepSubtitle}</Text>
 
           {/* Social signup — only on step 0, above the email field.
-              Per 2026 research, social auth goes first to reduce friction. */}
+              Per 2026 research, social auth goes first to reduce friction.
+              Provider grammar matches AuthLandingScreen (one system, not
+              many): Apple takes the solid inverted slot per Apple HIG,
+              Google keeps the stroked capsule. The separator between the
+              social and email tiers is the family's bare centred "or" —
+              AuthLanding's Depop-welcome evidence ("hierarchy through
+              absence, not ornament"), replacing the ruled uppercase eyebrow
+              this screen used to draw. */}
           {step === 0 && (
             <View style={styles.socialGroup}>
               <AnimatedPressable
-                style={[styles.socialFullBtn, (!!socialLoading) && styles.socialBtnDisabled]}
+                style={[styles.socialFullBtn, styles.socialAppleBtn, (!!socialLoading) && styles.socialBtnDisabled]}
                 activeOpacity={0.85}
                 onPress={handleAppleSignUp}
                 disabled={!!socialLoading}
@@ -387,11 +390,11 @@ export default function SignUpScreen() {
                 accessibilityHint={t('signUp.social.appleHint')}
               >
                 {socialLoading === 'apple' ? (
-                  <ActivityIndicator color={colors.textPrimary} size="small" />
+                  <ActivityIndicator color={colors.background} size="small" />
                 ) : (
                   <>
-                    <AppIcon name="logo-apple" size="md" color="textPrimary" decorative />
-                    <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signUp.social.apple')}</Text>
+                    <AppIcon name="logo-apple" size="md" color="background" decorative />
+                    <Text style={styles.socialAppleText} maxFontSizeMultiplier={1.2}>{t('signUp.social.apple')}</Text>
                   </>
                 )}
               </AnimatedPressable>
@@ -418,9 +421,7 @@ export default function SignUpScreen() {
               ) : null}
 
               <View style={styles.socialDivider}>
-                <View style={styles.socialDividerLine} />
                 <Text style={styles.socialDividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('signUp.social.orEmail')}</Text>
-                <View style={styles.socialDividerLine} />
               </View>
             </View>
           )}
@@ -727,26 +728,6 @@ function createStyles(colors: ThemeColors) {
   header: { paddingHorizontal: Space.md, paddingTop: Space.sm, paddingBottom: Space.xs },
   backBtn: { width: Control.hit, height: Control.hit, borderRadius: Radius.xxl, alignItems: 'center', justifyContent: 'center' },
 
-  progressWrap: {
-    paddingHorizontal: Space.lg,
-    paddingBottom: Space.sm },
-  progressTrack: {
-    height: Space.xs,
-    borderRadius: Radius.full,
-    backgroundColor: colors.surfaceAlt,
-    overflow: 'hidden' },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.brand,
-    borderRadius: Radius.full },
-  progressText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    marginTop: Space.xsSm,
-    letterSpacing: LetterSpacing.caps,
-    textTransform: 'uppercase' },
-
   content: { flex: 1 },
   contentContainer: {
     flexGrow: 1,
@@ -778,21 +759,26 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
  },
   socialBtnDisabled: { opacity: 0.7 },
+  // Apple's solid slot — theme-inverted fill, the same grammar
+  // AuthLandingScreen draws (Apple HIG: at least as prominent as the other
+  // providers). Geometry is the shared capsule; only the fill inverts.
+  socialAppleBtn: {
+    backgroundColor: colors.textPrimary,
+    borderColor: colors.textPrimary },
+  socialAppleText: {
+    color: colors.background,
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily },
+  // Bare centred separator — no rules either side (Depop welcome evidence,
+  // as registered in authLandingStyles.orSeparator). One separator grammar
+  // across the auth family.
   socialDivider: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm,
     marginTop: Space.xsSm },
-  socialDividerLine: {
-    flex: 1,
-    height: Stroke.hairline,
-    backgroundColor: colors.border },
   socialDividerText: {
     color: colors.textMuted,
     fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: LetterSpacing.caps,
-    textTransform: 'uppercase' },
+    fontFamily: TypographyV2.meta.fontFamily },
 
   errorBanner: {
     flexDirection: 'row',
@@ -888,7 +874,10 @@ function createStyles(colors: ThemeColors) {
   // Recovery link inside the error line — weight + underline affordance in
   // the same danger hue, matching Depop's bold-not-coloured link grammar.
   errorLoginLink: { fontFamily: Typography.family.semibold, textDecorationLine: 'underline' },
-  primaryBtn: { backgroundColor: colors.brand, height: 56, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
+  // The dominant full-width CTA grammar: DockConstants.primaryButtonHeight on
+  // Radius.full (Design.md:213). This screen drew 56 where the rest of the auth
+  // family draws 52 — one height per role, owned by the token.
+  primaryBtn: { backgroundColor: colors.brand, minHeight: DockConstants.primaryButtonHeight, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
   primaryBtnDisabled: { opacity: 0.45 },
   primaryText: { color: colors.textInverse, fontSize: TypographyV2.body.size + 2, fontFamily: TypographyV2.body.fontFamily } });
 }

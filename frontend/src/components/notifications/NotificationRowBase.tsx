@@ -26,7 +26,68 @@ import type { NotificationEventV2 } from '../../services/notificationsApi';
 // provides the structural skeleton and owns where the quiet verb renders (one
 // verb trails the row, a decision pair stacks compactly); the presenter fills
 // in the role-specific leading visual — object media first, glyph fallback.
+//
+// REA grounding (2026-12-15, rea CLI 6.3.0 + JADX provider): Instagram's
+// activity feed is a dedicated view-model-driven list —
+// com.instagram.newsfeed.viewmodel.ActivityFeedViewModel with
+// ActivityFeedRepository (class names survive the obfuscator; members are
+// single-letter) — and Pinterest's notification list runs its unread state
+// through ONE indicator primitive (GestaltIndicator, recorded in
+// docs/reference/rea-research-pinterest-ebay-2026-12-08.md). The anatomy
+// contract below is grounded in what both references demonstrably share —
+// one leading-visual box per row, one quiet unread channel — plus Design.md
+// C2 (dense rows: a 32–40pt identity column) and this repo's measured token
+// tables. Degradation, stated honestly: decoded resource-name and Lottie
+// evidence was NOT available in these APK distributions (both ship hashed
+// res/ entries; TikTok's class-name search returns an unfiltered inventory),
+// so no reference layout geometry is claimed as observed.
 // ---------------------------------------------------------------------------
+
+/**
+ * The row family's single leading rung. Every leading visual — actor avatar,
+ * status disc, object thumbnail — draws this box, so the identity column
+ * never jitters between sizes as the feed scrolls (it carried a 40pt disc
+ * and avatar beside 48pt media tiles: two geometries in one column, the
+ * inconsistent-primitive tell). 40 is the rung the shared StatusIconChip
+ * already draws (components/common/StatusIconChip.tsx — a 40pt disc owned
+ * outside this family) and Design.md C2's dense-row band ("32–40pt
+ * media/identity"); the 48pt `ThumbSize.row` rung belongs to media-led
+ * conversation rows, not this identity-led dense list. Role lives in the
+ * radius: person and status are discs (`Radius.full`), object media is a
+ * compact rounded square (`Radius.md`).
+ */
+export const NotificationLeadingSize = 40;
+
+/**
+ * The row family's text grammar, owned in one place. All five role
+ * presenters render their title/body through this factory — five private
+ * copies of the same three styles (identical size, family and colour in
+ * every one of them) let one row drift into a second treatment with no
+ * test noticing. Role-specific extras (bid amounts, lifecycle strips) stay
+ * local to their presenter and spread this record into their own sheet.
+ */
+export function createRowTextStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    /** Read rows state their headline quiet — the object copy carries the row. */
+    title: {
+      fontSize: TypographyV2.bodyStrong.size,
+      lineHeight: TypographyV2.bodyStrong.lineHeight,
+      fontFamily: FontFamily.regular,
+      color: colors.textSecondary,
+      flexShrink: 1 },
+    /** Unread is the one emphasis channel in the row: heavier face, primary ink.
+     *  The corner dot (drawn by the base) is the second, quieter channel — two
+     *  channels, never a badge storm (Design.md:271). */
+    titleUnread: {
+      color: colors.textPrimary,
+      fontFamily: FontFamily.semibold },
+    body: {
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: FontFamily.regular,
+      color: colors.textSecondary },
+  });
+}
 
 /**
  * A bound inline action verb for a notification row (RN-report G2). The
@@ -212,10 +273,14 @@ export function NotificationRowBase({
  *  row family (2026-12-07 notification-surface pass): when the event carries
  *  a real object image, the product photo leads the row and the status glyph
  *  is the fallback only for entity-less events. Renders only for a real
- *  image — never a glyph placeholder tile (DEP-025). */
+ *  image — never a glyph placeholder tile (DEP-025). The default size is the
+ *  family's single leading rung (`NotificationLeadingSize`): the commerce and
+ *  auction rows used to pass `Control.row` (48) here, drawing a larger tile
+ *  than the avatar and status disc beside them in the same column — the
+ *  2026-12-15 anatomy pass unified the column on the 40pt rung. */
 export function NotificationThumbnail({
   uri,
-  size = 40,
+  size = NotificationLeadingSize,
   colors }: {
   uri?: string;
   size?: number;

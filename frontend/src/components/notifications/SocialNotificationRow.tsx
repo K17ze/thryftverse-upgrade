@@ -8,10 +8,11 @@ import type { HouseGlyphName } from '../common/HouseGlyphs';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
+  NotificationLeadingSize,
+  createRowTextStyles,
   type NotificationInlineAction } from './NotificationRowBase';
 import { removeRepeatedHeadline } from './notificationCopy';
-import { Radius, FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { Radius } from '../../theme/designTokens';
 import type { Ionicons } from '@expo/vector-icons';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
 
@@ -225,22 +226,14 @@ export function describeSocialEvent(
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    // The avatar draws the family's single leading rung — the same 40pt box
+    // the status disc and object thumbnail draw (`NotificationLeadingSize`),
+    // so the identity column never changes size down the feed.
     avatar: {
-      width: 40,
-      height: 40,
+      width: NotificationLeadingSize,
+      height: NotificationLeadingSize,
       borderRadius: Radius.full },
-    title: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      flexShrink: 1 },
-    titleUnread: {
-      color: colors.textPrimary,
-      fontFamily: FontFamily.semibold },
-    body: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.body.lineHeight } });
+    // Title/body grammar is owned by the row family, not restated here.
+    ...createRowTextStyles(colors),
+  });
 }

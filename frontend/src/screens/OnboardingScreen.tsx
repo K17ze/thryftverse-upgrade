@@ -19,7 +19,7 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { track, trackFunnelStep } from '../analytics/track';
-import { Space, Radius, FontFamily, LetterSpacing } from '../theme/designTokens';;
+import { Space, Radius, FontFamily, LetterSpacing, DockConstants } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
@@ -60,6 +60,17 @@ export async function isOnboardingComplete(): Promise<boolean> {
 export function markOnboardingComplete(): void {
   useStore.getState().setHasCompletedOnboarding(true);
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// Progress grammar decision (visual pass 2026-12-15): this screen deliberately
+// draws NO step indicator. REA on TikTok_40.6.3.apk (assets/strategy/
+// nuj_push_permission_background.json) shows the push step as an independent,
+// data-gated journey step — and TikTok's "step X of N" chrome only appears on
+// committed walks. Here every step offers Skip / "Not now" that ends onboarding
+// anywhere, so any counter would be a claim the user can invalidate with one
+// tap — dishonest progress by construction. Segmented honest progress lives
+// where the walk is committed (SignUpScreen, via onboarding/StepProgressIndicator).
+// ──────────────────────────────────────────────────────────────────────────
 
 // ──────────────────────────────────────────────────────────────────────────
 // Step-graph wiring — campaign D1 (.flagship/decisions.md)
@@ -550,8 +561,11 @@ const styles = StyleSheet.create({
     marginBottom: Space.xxl,
     maxWidth: 300,
   },
+  // The dominant full-width CTA grammar shared with AuthLandingScreen,
+  // AgeVerificationScreen and SignUpScreen: DockConstants.primaryButtonHeight
+  // on Radius.full (Design.md:213). One height per role, owned by the token.
   cta: {
-    height: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',

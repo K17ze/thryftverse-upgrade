@@ -9,10 +9,10 @@ import {
   NotificationRowBase,
   NotificationThumbnail,
   NotificationStatusIcon,
+  createRowTextStyles,
   type NotificationInlineAction } from './NotificationRowBase';
 import { removeRepeatedHeadline } from './notificationCopy';
 import {
-  Control,
   Space,
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -240,11 +240,13 @@ export function AuctionNotificationRow({
   // fields), because a feed of repeated identical glyphs reads as a debug
   // feed, not a product. The lifecycle glyph leads only when there is no
   // media, keeping the accentKey state contract and the house-glyph allow-list.
+  // The thumbnail draws the family's single leading rung (default 40pt — the
+  // explicit `Control.row` 48pt tile it replaced made this column two sizes
+  // wide against the 40pt disc and avatar beside it).
   const leading = objectImage ? (
     <NotificationThumbnail
       uri={objectImage}
       colors={colors}
-      size={Control.row}
     />
   ) : (
     <NotificationStatusIcon
@@ -293,20 +295,9 @@ export function AuctionNotificationRow({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    title: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      flexShrink: 1 },
-    titleUnread: {
-      color: colors.textPrimary,
-      fontFamily: FontFamily.semibold },
-    body: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.body.lineHeight },
+    // Title/body grammar is owned by the row family (`createRowTextStyles`);
+    // only the lot's bid amount is role-specific.
+    ...createRowTextStyles(colors),
     bidAmount: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,

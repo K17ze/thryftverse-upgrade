@@ -202,7 +202,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // constants, so that skeleton cannot shift into a different grid on resolve
   // (the aggregate-load ProfileSkeleton is a separate, out-of-scope file).
   // The first viewport's 3:4 media comes from the backend-pinned curated
-  // ShopRail (140×186 portrait cards) promoted above policy copy in
+  // ShopRail (140×175 4:5 portrait cards) promoted above policy copy in
   // UserProfileHeader; the main archive grid stays square for dense product
   // comparison, which Design.md explicitly permits.
   const cardWidth = useMemo(() => (screenWidth - Space.sm * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);

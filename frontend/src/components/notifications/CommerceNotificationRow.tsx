@@ -8,9 +8,10 @@ import {
   NotificationRowBase,
   NotificationThumbnail,
   NotificationStatusIcon,
+  createRowTextStyles,
   type NotificationInlineAction } from './NotificationRowBase';
 import { removeRepeatedHeadline } from './notificationCopy';
-import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
+import { FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { readPayloadNumber, type NotificationEventV2 } from '../../services/notificationsApi';
@@ -259,7 +260,9 @@ export function CommerceNotificationRow({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('notifications');
   const { currencySymbol } = useFormattedPrice();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  // The row family owns the title/body grammar — one record for all five
+  // presenters, so no row can drift into a second type treatment.
+  const styles = useMemo(() => createRowTextStyles(colors), [colors]);
 
   const visual = useMemo(() => resolveCommerceVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = resolveStatusAccent(colors, visual.accentKey);
@@ -316,10 +319,12 @@ export function CommerceNotificationRow({
   // carries one — a feed of repeated identical status glyphs reads as a debug
   // feed, not a product. The lifecycle glyph leads only when there is no
   // media, keeping the accentKey state contract (DEP-025: no glyph tile).
+  // The thumbnail draws the family's single leading rung (default 40pt — the
+  // explicit `Control.row` 48pt tile it replaced made this column two sizes
+  // wide against the 40pt disc and avatar beside it).
   const leading = objectImage ? (
     <NotificationThumbnail
       uri={objectImage}
-      size={Control.row}
       colors={colors}
     />
   ) : (
@@ -359,24 +364,6 @@ export function CommerceNotificationRow({
       ) : null}
     </NotificationRowBase>
   );
-}
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    title: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      flexShrink: 1 },
-    titleUnread: {
-      color: colors.textPrimary,
-      fontFamily: FontFamily.semibold },
-    body: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.body.lineHeight } });
 }
 
 function createStripStyles(colors: ThemeColors) {

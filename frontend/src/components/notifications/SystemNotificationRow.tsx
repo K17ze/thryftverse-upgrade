@@ -1,18 +1,15 @@
 import React, { useMemo } from 'react';
-import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
+import { Text, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { resolveStatusAccent, type StatusAccent } from '../../theme/statusAccents';
-import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
   NotificationThumbnail,
+  createRowTextStyles,
   type NotificationInlineAction } from './NotificationRowBase';
-import {
-  Control,
-  FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
 import {
   readPayloadString,
   type NotificationEventV2 } from '../../services/notificationsApi';
@@ -149,7 +146,9 @@ export function SystemNotificationRow({
   onAccessibilityAction }: SystemNotificationRowProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('notifications');
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  // The row family owns the title/body grammar — one record for all five
+  // presenters, so no row can drift into a second type treatment.
+  const styles = useMemo(() => createRowTextStyles(colors), [colors]);
 
   const visual = useMemo(() => resolveSystemVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = resolveStatusAccent(colors, visual.accentKey);
@@ -172,13 +171,14 @@ export function SystemNotificationRow({
   // system events. One action affordance for all action-required rows — the
   // base's quiet text treatment in the trailing slot (see the same change in
   // AuctionNotificationRow; AGENTS.md anti-pattern + the references'
-  // text-action feeds). No glyph placeholder tiles anywhere.
+  // text-action feeds). No glyph placeholder tiles anywhere. The thumbnail
+  // draws the family's single leading rung (default 40pt — the explicit
+  // `Control.row` 48pt tile it replaced made this column two sizes wide).
   const hasVisualAction = Boolean(visual.actionLabel) && event.requiresAction;
   const leading = objectImage ? (
     <NotificationThumbnail
       uri={objectImage}
       colors={colors}
-      size={Control.row}
     />
   ) : (
     <NotificationStatusIcon
@@ -212,20 +212,3 @@ export function SystemNotificationRow({
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    title: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      flexShrink: 1 },
-    titleUnread: {
-      color: colors.textPrimary,
-      fontFamily: FontFamily.semibold },
-    body: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.body.lineHeight } });
-}

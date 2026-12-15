@@ -8,6 +8,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
+  createRowTextStyles,
   type NotificationInlineAction } from './NotificationRowBase';
 import {
   Space,
@@ -208,25 +209,14 @@ export function FinancialNotificationRow({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    title: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      flexShrink: 1 },
-    titleUnread: {
-      color: colors.textPrimary,
-      fontFamily: FontFamily.semibold },
+    // Title/body grammar is owned by the row family (`createRowTextStyles`);
+    // only the amount — the row's visual anchor — is role-specific.
+    ...createRowTextStyles(colors),
     amount: {
       fontSize: TypographyV2.bodyCopy.size + 2,
       fontFamily: FontFamily.semibold,
       color: colors.textPrimary,
       lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontVariant: ['tabular-nums'],
-      marginTop: Space.xxs },
-    body: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: FontFamily.regular,
-      color: colors.textSecondary,
-      lineHeight: TypographyV2.body.lineHeight } });
+      marginTop: Space.xxs } });
 }

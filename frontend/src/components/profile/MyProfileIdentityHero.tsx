@@ -98,15 +98,9 @@ interface MyProfileIdentityHeroProps {
   location?: string;
   website?: string | null;
   memberSince?: string;
-  /** Active listings count — rendered as the leading "for sale" stat. */
-  listingCount?: number;
   sellerTrust?: SellerTrustSummary | null;
   followerCount?: number;
   followingCount?: number;
-  /** Average seller rating (e.g. 4.8) — rendered as the tappable review
-   *  seam in the stats line. Omit/null when there is nothing to show. */
-  rating?: number | null;
-  reviewCount?: number;
   /** Seller response time label (e.g. "within 2h") — surfaced in the trust
    *  line so the most important marketplace trust signal is visible in the
    *  first viewport, not buried in the About tab. */
@@ -116,26 +110,20 @@ interface MyProfileIdentityHeroProps {
   onEditProfile: () => void;
   onPressFollowers?: () => void;
   onPressFollowing?: () => void;
-  /** Taps the "For sale" stat — scrolls to / focuses the listings tab. */
-  onPressListings?: () => void;
-  /** Taps the rating seam — scrolls to / focuses the reviews tab. */
-  onPressRating?: () => void;
 }
 
 /**
- * Owner identity hero — Depop/Vinted pattern.
+ * Owner identity hero — Depop/Vinted pattern; the seam ProfileHero ships too,
+ * so both profile heroes publish one identity-first composition.
  *
  * Composition:
  *   seam row:  avatar (left, overlapping cover) + identity column (right):
  *              name + verification + quiet edit glyph, @handle
- *   stats:     one inline line — the Depop stat grammar
- *              "12 for sale · 1.2k followers · 56 following · ★ 4.8 (23)"
+ *   stats:     one inline line — followers · following (the for-sale count
+ *              and rating seam were removed on request; the interface no
+ *              longer pretends they render)
  *   bio:       plain linkified text — the dominant content block
  *   meta:      Replies within 2h · London · Joined June 2026
- *
- * The shop is the product: "for sale" leads the stats line and routes to
- * the listings tab; the rating seam routes to the reviews tab. Social
- * counts follow; detailed trust metrics live on the review surface.
  *
  * The avatar and name share the first band so identity dominates; counts,
  * trust and links recede. The edit affordance is a 20pt glyph on the name

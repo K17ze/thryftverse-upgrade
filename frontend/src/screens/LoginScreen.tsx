@@ -202,10 +202,11 @@ export default function LoginScreen() {
                 onGoogleSignIn={handleGoogleSignIn}
               />
 
+              {/* Same bare centred separator grammar as the social tier above
+                  and AuthLanding's "or" — one separator system across the
+                  auth family, no ruled uppercase eyebrows. */}
               <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
                 <Text style={styles.dividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('login.moreOptions')}</Text>
-                <View style={styles.dividerLine} />
               </View>
 
               <AppButton

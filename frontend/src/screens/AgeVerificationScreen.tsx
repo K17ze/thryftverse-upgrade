@@ -6,18 +6,20 @@ import {
   BackHandler,
   Platform,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import type { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { Space, Radius, FontFamily, LetterSpacing } from '../theme/designTokens';
+import { Space, Radius, FontFamily, LetterSpacing, DockConstants, PressScale } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { secureStorage } from '../utils/security';
 import { useStore } from '../store/useStore';
+import { AnimatedPressable } from '../components/AnimatedPressable';
 
 // ---------------------------------------------------------------------------
 // Persistence — the verification result is stored in hardware-backed
@@ -181,29 +183,38 @@ export default function AgeVerificationScreen({ navigation }: Props) {
         </Text>
 
         {/* One dominant action. The "under 18" path is a quiet text link,
-            not an equal-weight pill — because it's the exit, not the entry. */}
-        <Pressable
+            not an equal-weight pill — because it's the exit, not the entry.
+            The confirm CTA carries its own in-flight state inside the button
+            (the attestation write to SecureStore is async): spinner replaces
+            the label while it runs, so the freeze is visible, not a dead
+            tap. Press feedback matches the rest of the first-run family
+            (AnimatedPressable scale, same as OnboardingScreen's CTAs). */}
+        <AnimatedPressable
           onPress={handleConfirm18}
           disabled={isConfirming}
-          style={({ pressed }) => [
-            styles.confirmButton,
-            { backgroundColor: colors.brand },
-            (pressed || isConfirming) && styles.pressed,
-          ]}
+          style={[styles.confirmButton, { backgroundColor: colors.brand }]}
+          scaleValue={PressScale.tap}
+          hapticFeedback="none"
           accessibilityLabel={t('confirmLabel')}
           accessibilityHint={t('confirmHint')}
           accessibilityRole="button"
-          accessibilityState={{ disabled: isConfirming }}
+          accessibilityState={{ disabled: isConfirming, busy: isConfirming }}
         >
-          <Text style={[styles.confirmText, { color: colors.background }]}>
-            {t('confirm')}
-          </Text>
-        </Pressable>
+          {isConfirming ? (
+            <ActivityIndicator size="small" color={colors.background} />
+          ) : (
+            <Text style={[styles.confirmText, { color: colors.background }]}>
+              {t('confirm')}
+            </Text>
+          )}
+        </AnimatedPressable>
 
-        <Pressable
+        <AnimatedPressable
           onPress={handleUnder18}
           disabled={isConfirming}
-          style={({ pressed }) => [styles.underAgeLink, pressed && styles.pressed]}
+          style={styles.underAgeLink}
+          scaleValue={PressScale.tap}
+          hapticFeedback="none"
           accessibilityLabel={t('underLabel')}
           accessibilityHint={t('underHint')}
           accessibilityRole="button"
@@ -212,7 +223,7 @@ export default function AgeVerificationScreen({ navigation }: Props) {
           <Text style={[styles.underAgeText, { color: colors.textMuted }]}>
             {t('under')}
           </Text>
-        </Pressable>
+        </AnimatedPressable>
       </View>
     </SafeAreaView>
   );
@@ -251,9 +262,10 @@ const styles = StyleSheet.create({
     marginBottom: Space.xxl,
     maxWidth: 300,
   },
-  // One dominant action — full-width, brand fill, clear hierarchy.
+  // One dominant action — full-width, brand fill, clear hierarchy. Height is
+  // the shared dominant-CTA token (Design.md:213), not a local literal.
   confirmButton: {
-    height: 52,
+    minHeight: DockConstants.primaryButtonHeight,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',

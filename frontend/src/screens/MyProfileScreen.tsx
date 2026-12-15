@@ -66,9 +66,6 @@ export default function MyProfileScreen() {
   const scrollRef = React.useRef<any>(null);
   useScrollToTop(scrollRef);
   const [activeTab, setActiveTab] = React.useState<MyProfileTab>('listings');
-  // Y offset of the tab-content block inside the scroll view — measured by
-  // StorefrontTabs' onTabContentLayout so the "For sale" stat can scroll to it.
-  const tabContentYRef = React.useRef(0);
 
   const haptic = useHaptic();
   const { show: showToast } = useToast();
@@ -188,56 +185,11 @@ export default function MyProfileScreen() {
   // Parallax scroll for cover
   const { scrollY, scrollHandler } = useMyProfileScroll();
 
-  // Land on the tab rail from either scroll owner: the closet list exposes
-  // scrollToOffset, the storefront ScrollView exposes scrollTo. The measured
-  // offset is absolute inside the scrolling content in both, and the rail sits
-  // just below the measured block, so land short of it to keep the rail visible.
-  const scrollToTabRail = useCallback(() => {
-    const offset = Math.max(0, tabContentYRef.current - 64);
-    const node = scrollRef.current;
-    if (!node) return;
-    if (typeof node.scrollToOffset === 'function') {
-      node.scrollToOffset({ offset, animated: !reducedMotion });
-    } else {
-      node.scrollTo?.({ y: offset, animated: !reducedMotion });
-    }
-  }, [reducedMotion]);
-
-  // Switching INTO the Shop tab mounts a new scroll owner, so its header has
-  // to be measured before anything can scroll to it. The measurement is the
-  // trigger — no timer, no guess: whichever arrives first does the scroll.
-  const pendingTabScroll = React.useRef(false);
-  const handleTabContentLayout = useCallback((y: number) => {
-    tabContentYRef.current = y;
-    if (pendingTabScroll.current) {
-      pendingTabScroll.current = false;
-      scrollToTabRail();
-    }
-  }, [scrollToTabRail]);
-
-  // "For sale" stat → select the listings tab and scroll it into view.
-  // A stat that only vibrates is a dead affordance (FRESH-06).
-  const handlePressListings = useCallback(() => {
-    haptic.light();
-    if (activeTab === 'listings') {
-      scrollToTabRail();
-    } else {
-      pendingTabScroll.current = true;
-    }
-    setActiveTab('listings');
-  }, [haptic, activeTab, scrollToTabRail]);
-
-  // Rating seam → select the reviews tab and scroll it into view, same
-  // contract as the "For sale" stat (FRESH-06).
-  const handlePressReviews = useCallback(() => {
-    haptic.light();
-    if (activeTab === 'reviews') {
-      scrollToTabRail();
-    } else {
-      pendingTabScroll.current = true;
-    }
-    setActiveTab('reviews');
-  }, [haptic, activeTab, scrollToTabRail]);
+  // NOTE (2026-12-15): the scroll-to-tab-rail machinery that used to live here
+  // served the hero's "For sale" stat and rating seam. Both were removed from
+  // the owner hero on request, leaving the measurement/scroll path with no
+  // caller — a dead affordance pipeline, not a feature. It is deleted with
+  // them rather than kept as unreachable wiring.
 
   // Seller review response — the owner replies to buyer-authored reviews
   // from the Reviews tab (the public-profile composer path is unreachable
@@ -388,15 +340,10 @@ export default function MyProfileScreen() {
         responseTimeLabel={sellerTrust?.responseTimeLabel ?? null}
         followerCount={followCounts.followerCount}
         followingCount={followCounts.followingCount}
-        rating={sellerTrust?.rating ?? myReviewSummary?.ratingAverage ?? null}
-        reviewCount={myReviewCount}
-        listingCount={allOwnedListings.length}
         followCountsStatus={followCountsStatus}
         onEditProfile={() => navigation.navigate('EditProfile', {})}
         onPressFollowers={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'followers' }); }}
         onPressFollowing={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'following' }); }}
-        onPressListings={handlePressListings}
-        onPressRating={myReviewCount > 0 ? handlePressReviews : undefined}
       />
 
       {/* Away-mode indicator — shown while the holiday-mode flag is on;
@@ -450,7 +397,6 @@ export default function MyProfileScreen() {
     tabs,
     activeKey: activeTab,
     onTabChange: (key: MyProfileTab) => setActiveTab(key),
-    onTabContentLayout: handleTabContentLayout,
     reducedMotion,
     listings: allOwnedListings,
     shopRail,

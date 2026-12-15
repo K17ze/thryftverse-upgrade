@@ -40,11 +40,13 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
     <>
       {/* Social login — per 2026 research, social sign-in below the
           primary email/password path gives users a low-friction
-          alternative. Full-width labeled buttons, not icon circles. */}
+          alternative. Full-width labeled buttons, not icon circles.
+          Separator is the auth family's bare centred "or" (AuthLanding's
+          Depop-welcome evidence: hierarchy through absence, not ornament) —
+          the ruled uppercase eyebrow this screen used to draw belonged to no
+          other surface in the flow. */}
       <View style={styles.socialDivider}>
-        <View style={styles.socialDividerLine} />
         <Text style={styles.socialDividerText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('signIn.orContinueWith')}</Text>
-        <View style={styles.socialDividerLine} />
       </View>
 
       <View style={styles.socialGroup}>

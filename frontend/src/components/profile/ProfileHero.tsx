@@ -96,14 +96,27 @@ function BioText({ bio, style, linkStyle, seeMoreStyle, moreLabel, lessLabel, mo
 }
 
 /**
- * Authored identity surface — Instagram-density seam row + LinkedIn-clarity identity.
+ * Authored identity surface — the same identity-first seam the owner hero ships.
  *
  * Composition:
  *   cover (edge-to-edge, gradient fades only)
- *   seam row: avatar (left, overlapping cover) + 3 primary stats (right, vertically centred)
- *   identity: full-width, left-aligned — name, @handle, bio, context, website
- *   trust line: ★ 4.8 (23) · Replies within 2h · Joined June 2026
+ *   seam row: avatar (left, overlapping cover) + identity column (right):
+ *             name + verification badge, @handle — the name is the FIRST
+ *             content band; numbers recede below it
+ *   stats: one full-width row — For sale · Followers · Sold (gated counts
+ *          render the muted dash, never a fabricated zero)
+ *   identity: bio, trust line, context, website
  *   actions: 48pt labelled controls, Radius.xl (16) — the comp_button grammar
+ *
+ * REA grounding (2026-12-15): Depop class-inventory search failed (JADX bridge
+ * "inventory duplicated") and Instagram's classes are obfuscated (0 hits for
+ * "ProfileHeader" across 193k classes); web research returned no results this
+ * session. Composition is therefore grounded on the repo's decoded reference
+ * evidence — Depop `avatar_large`/`profile_image_large_size` = 100dp
+ * (resources.arsc), the Depop/IG identity-first seam where the seller's name
+ * sits beside the avatar and stats follow — not on fresh binary reads.
+ * Previously the stats row preceded the name, so the first content band was
+ * three numbers; the seller is the dominant object, the shop metrics are not.
  */
 export function ProfileHero({
   targetProfile,
@@ -189,7 +202,7 @@ export function ProfileHero({
 
       {/* ── Hero root — position relative for absolute avatar ── */}
       <View style={styles.heroRoot}>
-        {/* ── Seam row: avatar (left, overlapping) + 3 stats (right, vertically centred) ── */}
+        {/* ── Avatar — absolutely positioned at the cover/canvas seam ── */}
         <View style={styles.avatarAbsolute}>
           {displayAvatar ? (
             <CachedImage
@@ -207,26 +220,45 @@ export function ProfileHero({
 
         {/* Identity canvas — paddingTop reserves avatar space */}
         <View style={styles.identityCanvas}>
-          {/* ── Seam row — avatar (left) + unified stats (right) ──
-              All profile stats live in a single row beside the avatar,
-              matching the Instagram/Depop mobile pattern. Three stats:
-              For sale · Followers · Sold.
+          {/* ── Seam row — avatar (left) + identity column (right) ──
+              The seller's name and handle sit beside the avatar so the first
+              content band reads as identity — the same seam MyProfileIdentityHero
+              ships, so both heroes publish one composition instead of two. */}
+          <View style={styles.seamRow}>
+            <View style={styles.seamSpacer} />
+            <View style={styles.identityColumn}>
+              <View style={styles.displayNameRow}>
+                <Text style={styles.displayName} numberOfLines={2}>
+                  {targetProfile?.displayName || displayUsername}
+                </Text>
+                {verificationTier ? (
+                  <AppIcon
+                    name={VERIFICATION_TIERS[verificationTier].icon}
+                    size="compact"
+                    color={VERIFICATION_TIERS[verificationTier].color === 'brand' ? 'brand' : 'successText'}
+                    style={styles.verifiedBadge}
+                    accessibilityLabel={VERIFICATION_TIERS[verificationTier].label}
+                  />
+                ) : null}
+              </View>
+              <Text style={styles.username} numberOfLines={1}>
+                @{targetProfile?.username ?? 'thryft'}
+              </Text>
+            </View>
+          </View>
 
-              Stats are the "reputation layer" —
-              users process them at 0.5–1.5s. Grouping them in one row
-              reduces cognitive load vs scattering across multiple sections.
-              Compact notation (1.2K, 3.4M) enables instant scanning while
-              accessibility labels carry the full count for screen readers.
+          {/* ── Stats row — one full-width row below identity ──
+              For sale · Followers · Sold. Stats are the "reputation layer" —
+              users process them at 0.5–1.5s, after the identity band. Grouping
+              them in one row reduces cognitive load vs scattering across
+              sections. Compact notation (1.2K, 3.4M) enables instant scanning
+              while accessibility labels carry the full count.
 
               Styling: no bordered cards and no divider rules (Depop shop
               grammar — spacing alone separates the stats). Tabular numerals
-              so digits align across stats.
-
-              Shop status and social proof use the existing summary fields.
-              Tapping inventory counts opens the matching shop segment. */}
-          <View style={styles.seamRow}>
-            <View style={styles.seamSpacer} />
-            <View style={styles.seamStats}>
+              so digits align across stats. Tapping inventory counts opens the
+              matching shop segment. */}
+          <View style={styles.seamStats}>
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => onShopSegmentSelect('forsale')}
@@ -269,27 +301,7 @@ export function ProfileHero({
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(soldCount)}</Text>
                 <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statSold')}</Text>
               </Pressable>
-            </View>
           </View>
-
-          {/* Identity — full-width, left-aligned, no avatar indentation */}
-          <View style={styles.displayNameRow}>
-            <Text style={styles.displayName} numberOfLines={2}>
-              {targetProfile?.displayName || displayUsername}
-            </Text>
-            {verificationTier ? (
-              <AppIcon
-                name={VERIFICATION_TIERS[verificationTier].icon}
-                size="compact"
-                color={VERIFICATION_TIERS[verificationTier].color === 'brand' ? 'brand' : 'successText'}
-                style={styles.verifiedBadge}
-                accessibilityLabel={VERIFICATION_TIERS[verificationTier].label}
-              />
-            ) : null}
-          </View>
-          <Text style={styles.username} numberOfLines={1}>
-            @{targetProfile?.username ?? 'thryft'}
-          </Text>
 
           {/* Biography — concise, readable, with see-more expansion for long bios */}
           {targetProfile?.bio ? (
@@ -462,25 +474,28 @@ function createStyles(colors: ThemeColors) {
     paddingTop: 0,
     paddingBottom: Space.sm },
 
-  // Seam row — begins immediately at canvas boundary, reserves avatar overlap height.
-  // The seam is the cover/canvas boundary; the row holds the avatar (left,
-  // absolutely positioned) and the stats cluster (right, flex 1).
+  // Seam row — begins immediately at canvas boundary, reserves avatar overlap
+  // height. The row holds the avatar (left, absolutely positioned) and the
+  // identity column (right): name + verification, @handle. Identity is the
+  // first content band — the same seam MyProfileIdentityHero ships.
   seamRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: AVATAR_OVERLAP + Space.sm,
+    alignItems: 'flex-start',
+    minHeight: AVATAR_OVERLAP + Space.xs,
     marginBottom: Space.xs },
   seamSpacer: {
-    // Reserves horizontal space for the avatar so stats don't overlap it.
+    // Reserves horizontal space for the avatar so identity doesn't overlap it.
     width: AVATAR_SIZE + Space.sm },
-  seamStats: {
+  identityColumn: {
     flex: 1,
+    paddingTop: Space.xxs },
+  // Stats row — one full-width row below identity; spacing gaps (not bordered
+  // cards) separate the cells.
+  seamStats: {
     flexDirection: 'row',
     alignItems: 'center',
-    // Per 2026 research: spacing gaps (not bordered cards) between stats.
-    // justifyContent space-around gives equal breathing room without
-    // enclosing each stat in a container — the modern minimal trend.
-    justifyContent: 'space-around' },
+    justifyContent: 'space-around',
+    marginBottom: Space.xs },
   seamStat: {
     flex: 1,
     alignItems: 'center',
@@ -560,9 +575,9 @@ function createStyles(colors: ThemeColors) {
     color: colors.textSecondary,
     textDecorationLine: 'underline' },
 
-  // Trust line — one muted meta run joined by quiet dots. The rating is the
-  // only segment with weight: a 14pt star (metadata band) + tabular numeral
-  // in secondary tone, matching the rating grammar used in ProfileReviews.
+  // Trust line — one muted meta run joined by quiet dots. The rating segment
+  // was removed from the hero on request; the styles that carried it are gone
+  // with it rather than lying dormant.
   trustBlock: {
     paddingVertical: Space.xxs,
     marginBottom: Space.xs },
@@ -570,15 +585,6 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap' },
-  trustRating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xxs },
-  trustRatingValue: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textSecondary,
-    fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   trustMeta: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

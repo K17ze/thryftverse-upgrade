@@ -23,8 +23,8 @@ interface ProfileSkeletonProps {
 
 /**
  * Loading skeleton that mirrors the final seam-row composition exactly:
- *   cover → avatar at seam → 3 stats beside avatar → full-width identity →
- *   trust line → actions → primary rail → destination-specific content.
+ *   cover → avatar at seam → identity beside avatar (name, handle) →
+ *   stats row → bio → trust line → actions → primary rail → destination-specific content.
  *
  * Destination-specific content skeletons:
  *   Shop: six square tiles — the edge-to-edge 3-column mosaic
@@ -65,19 +65,24 @@ export function ProfileSkeleton({
 
         {/* Identity canvas — no top padding; seamRow reserves avatar overlap height */}
         <View style={[styles.skeletonBody, { paddingTop: 0 }]}>
-          {/* Seam row — begins at canvas boundary, minHeight reserves avatar space */}
-          <View style={[styles.skeletonSeamRow, { minHeight: avatarOverlap + Space.sm }]}>
+          {/* Seam row — avatar (left) + identity column (right), mirroring the
+              hero's identity-first seam exactly so nothing shifts on resolve. */}
+          <View style={[styles.skeletonSeamRow, { minHeight: avatarOverlap + Space.xs }]}>
             <View style={{ width: avatarSize + Space.sm }} />
-            <View style={styles.skeletonSeamStats}>
-              <SkeletonLoader width={40} height={36} borderRadius={Radius.sm} />
-              <SkeletonLoader width={40} height={36} borderRadius={Radius.sm} />
-              <SkeletonLoader width={40} height={36} borderRadius={Radius.sm} />
+            <View style={styles.skeletonIdentityColumn}>
+              <SkeletonLoader width={180} height={20} borderRadius={Radius.sm} style={{ marginBottom: Space.xxs }} />
+              <SkeletonLoader width={110} height={14} borderRadius={Radius.sm} />
             </View>
           </View>
 
-          {/* Identity — full-width, left-aligned */}
-          <SkeletonLoader width={180} height={20} borderRadius={Radius.sm} style={{ marginBottom: Space.sm }} />
-          <SkeletonLoader width={120} height={14} borderRadius={Radius.sm} style={{ marginBottom: Space.sm }} />
+          {/* Stats row — one full-width row of three cells below identity */}
+          <View style={styles.skeletonSeamStats}>
+            <SkeletonLoader width={40} height={36} borderRadius={Radius.sm} />
+            <SkeletonLoader width={40} height={36} borderRadius={Radius.sm} />
+            <SkeletonLoader width={40} height={36} borderRadius={Radius.sm} />
+          </View>
+
+          {/* Biography */}
           <SkeletonLoader width="100%" height={14} borderRadius={Radius.sm} style={{ marginBottom: Space.xs }} />
           <SkeletonLoader width="60%" height={14} borderRadius={Radius.sm} style={{ marginBottom: Space.xs }} />
 
@@ -156,9 +161,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   skeletonBody: { paddingHorizontal: Space.md, paddingBottom: Space.sm },
-  // Seam row — begins at canvas boundary, minHeight reserves avatar overlap
-  skeletonSeamRow: { flexDirection: 'row', alignItems: 'center', marginBottom: Space.xs },
-  skeletonSeamStats: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
+  // Seam row — begins at canvas boundary, minHeight reserves avatar overlap;
+  // identity column beside the avatar, stats row full-width below it.
+  skeletonSeamRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Space.xs },
+  skeletonIdentityColumn: { flex: 1, paddingTop: Space.xxs },
+  skeletonSeamStats: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: Space.xs },
   // Actions — comp_button grammar: 48pt labelled controls at Radius.xl.
   skeletonActionRow: { flexDirection: 'row', gap: Space.sm, marginBottom: Space.sm },
   skeletonActionPrimary: { flex: 1, height: ButtonGeometry.lg.minHeight, borderRadius: ButtonGeometry.lg.radius, overflow: 'hidden' },
