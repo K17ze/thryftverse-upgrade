@@ -208,8 +208,11 @@ export function BidHistory({
           // The wire's bidderName is the identity truth — fixture
           // enrichment only for fixture ids (a live-id collision would
           // attribute the bid to the wrong member).
+          // bidderId is owner-only (null for third parties, contract
+          // 857faa40) — the fixture enrichment resolves only when the row
+          // carries its own id; otherwise the wire's masked handle stands.
           const username =
-            DATA_MODE === 'fixture'
+            DATA_MODE === 'fixture' && bid.bidderId != null
               ? (userById(bid.bidderId)?.username ?? bid.bidderName)
               : bid.bidderName;
           const exact = new Date(bid.createdAt).toLocaleString('en-GB', {

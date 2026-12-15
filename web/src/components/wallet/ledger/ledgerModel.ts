@@ -46,6 +46,11 @@ export interface WalletLedgerEntry {
   /** Raw wallet_ledger kind ('FX_CONVERT_DEBIT', 'TRANSFER_SEND', ...) —
    *  kept so the drawer can show the truthful server vocabulary. */
   movementKind?: string;
+  /** Settlement state of the withdrawal this row belongs to — stated by
+   *  the backend's joined withdrawals row (native resolveLedgerSettlement
+   *  is the fail-closed gate). Absent on fixture rows and every non-
+   *  withdrawal kind; null states nothing and renders nothing. */
+  settlementStatus?: string | null;
 }
 
 /**
@@ -80,6 +85,10 @@ export interface WalletLedgerTransaction {
   status: string;
   createdAt: string;
   description: string | null;
+  /** Settlement state of the withdrawal this row belongs to — the
+   *  backend states it from the live withdrawals row it joins; null for
+   *  every other kind. Carried through untouched to the view gate. */
+  settlementStatus?: string | null;
   /** Raw wallet_ledger kind — drives the honest movement label. */
   kind?: string;
   refType?: string | null;
@@ -262,6 +271,7 @@ export function liveEntry(t: WalletLedgerTransaction): WalletLedgerEntry {
       ? ledgerMovementLabel(t.kind)
       : t.description?.trim() || humanizeLineType(t.lineType || t.sourceType),
     balance: typeof t.balanceAfter === 'number' ? t.balanceAfter : null,
+    settlementStatus: t.settlementStatus ?? null,
     sourceType: t.refType ?? t.sourceType,
     sourceId: t.refId ?? t.sourceId,
     txId: t.txId ?? null,
@@ -277,4 +287,89 @@ export function newestFirst(a: WalletLedgerEntry, b: WalletLedgerEntry): number 
   const nb = Number(b.id);
   if (Number.isFinite(na) && Number.isFinite(nb)) return nb - na;
   return b.id.localeCompare(a.id);
+}
+
+// ── Settlement state (reconciling-ledger grammar) ───────────────────────
+//
+// Port of native components/wallet/ledgerViewModels.ts (G1). The backend
+// states the settlement state of a withdrawal-linked ledger row from the
+// live withdrawals row it joins (GET /wallet/1ze/:userId/ledger →
+// settlementStatus). This resolver is the single gate both ledger list
+// paths and the row render read through: a value outside the closed set —
+// null, absent on older backends, or a state this build does not know —
+// resolves to null and no status renders (fail-closed). The tone grammar
+// mirrors the payout status family: awaiting outcome is amber, settled is
+// green, failed is red, canceled is quiet.
+
+export type LedgerSettlementStatus = 'pending' | 'complete' | 'failed' | 'canceled';
+
+export interface LedgerSettlement {
+  readonly status: LedgerSettlementStatus;
+  /** The state word — flat tinted text, never a pill (the row already
+   *  carries its own leading visual; a second contained surface per row
+   *  is chrome, not signal). */
+  readonly label: string;
+  /** Tailwind tone class for the chip AND the amount column — one gate,
+   *  one tone, so a "Pending" chip can never sit beside a green
+   *  settled-tone amount (the ledger contradicting itself on one row). */
+  readonly className: string;
+}
+
+const LEDGER_SETTLEMENT_STATES: Record<LedgerSettlementStatus, LedgerSettlement> = {
+  pending: { status: 'pending', label: 'Pending', className: 'text-warning-text' },
+  complete: { status: 'complete', label: 'Settled', className: 'text-success-text' },
+  failed: { status: 'failed', label: 'Failed', className: 'text-danger-text' },
+  canceled: { status: 'canceled', label: 'Canceled', className: 'text-text-muted' },
+};
+
+export function resolveLedgerSettlement(
+  settlementStatus: string | null | undefined,
+): LedgerSettlement | null {
+  if (
+    settlementStatus !== 'pending'
+    && settlementStatus !== 'complete'
+    && settlementStatus !== 'failed'
+    && settlementStatus !== 'canceled'
+  ) {
+    return null;
+  }
+  return LEDGER_SETTLEMENT_STATES[settlementStatus];
+}
+
+/** The settlement a ledger row is entitled to state. The wire's
+ *  settlementStatus is the authoritative gate; a row whose own entry
+ *  status is still 'pending' (fixture statement rows, session legs)
+ *  states the same pending settlement — pending money recedes and says
+ *  so, on every row, in both list paths. */
+export function resolveEntrySettlement(
+  entry: Pick<WalletLedgerEntry, 'settlementStatus' | 'status'>,
+): LedgerSettlement | null {
+  return (
+    resolveLedgerSettlement(entry.settlementStatus)
+    ?? (entry.status === 'pending' ? LEDGER_SETTLEMENT_STATES.pending : null)
+  );
+}
+
+/** The tone the amount column renders in. `directionClass` is the
+ *  settled row's own tone (credit → the ledger's up class, debit →
+ *  primary ink); settlement states override it exactly as they override
+ *  the chip. Fail-closed: a null settlement is the settled default,
+ *  never an inferred state. */
+export function resolveLedgerAmountTone(
+  settlement: LedgerSettlement | null,
+  directionClass: string,
+): string {
+  if (!settlement) return directionClass;
+  switch (settlement.status) {
+    case 'pending':
+      // Not yet the reader's to spend — recedes, never wears success.
+      return 'text-text-secondary';
+    case 'failed':
+      return 'text-danger-text';
+    case 'canceled':
+      return 'text-text-muted';
+    case 'complete':
+    default:
+      return directionClass;
+  }
 }

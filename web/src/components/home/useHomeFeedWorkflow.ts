@@ -7,6 +7,7 @@ import {
   type HomeSignal,
 } from '@/components/home/homeSignals';
 import { rankFeedUnits } from '@/components/home/rankFeed';
+import { applyEditorialRhythm } from '@/components/home/homeFeedEditorial';
 import { useStableFeedOrder } from '@/components/home/useStableFeedOrder';
 import { DATA_MODE } from '@/lib/api/client';
 import {
@@ -280,6 +281,18 @@ export function useHomeFeedWorkflow() {
   const stableUnits = useStableFeedOrder<DiscoveryFeedUnit>(units, scopeKey, localRank);
   const orderedUnits = useMemo(() => Array.from(stableUnits), [stableUnits]);
 
+  // The editorial rhythm (components/home/homeFeedEditorial — the web
+  // twin of the native single source): product 0 opens as the dominant
+  // editorial hero at the authored frame; later featured breaks follow
+  // the varied 6–10 cadence, so the wall never reads as a uniform card
+  // field. Applied AFTER stable ordering — a pure function of position
+  // over real serve data, never a reorder, and append-only pages never
+  // move an existing tile's geometry.
+  const editorialUnits = useMemo(
+    () => applyEditorialRhythm(orderedUnits, columns),
+    [orderedUnits, columns],
+  );
+
   const activeFeed = followingLive ? followingFeed : feed;
   const committedScope = useRef(scopeKey);
   useEffect(() => {
@@ -368,7 +381,7 @@ export function useHomeFeedWorkflow() {
     metaByListing,
     firstPage,
     followingLive,
-    units: orderedUnits,
+    units: editorialUnits,
     activeFeed,
     refreshFeed,
     acceptNewDrops,

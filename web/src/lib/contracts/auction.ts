@@ -161,7 +161,13 @@ export interface AuctionViewModel extends AuctionMarketItem {
 export interface AuctionBid {
   id: string;
   auctionId: string;
-  bidderId: string;
+  /** Owner-only (contract 857faa40): the privacy projection nulls the raw
+   *  id for every viewer but the bidder — a raw UUID beside the masked
+   *  handle would resolve the bidder through the public profile read.
+   *  Consumers compare it against the viewer id (via the shared
+   *  `isBidRowOwnedBy` rule, where null resolves as "not you"); fixture
+   *  rows always carry the real id. Never render or key identity off it. */
+  bidderId: string | null;
   bidderName: string;
   bidderAvatar: string | null;
   amount: number;

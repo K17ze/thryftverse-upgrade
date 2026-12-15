@@ -16,6 +16,8 @@ import {
   formatMonthLabel,
   groupByMonth,
   netsByCurrency,
+  resolveEntrySettlement,
+  resolveLedgerAmountTone,
   signedLedgerMoney,
   type WalletLedgerEntry,
 } from './ledgerViewModel';
@@ -71,6 +73,17 @@ export function LedgerRow({
     label: 'Movement',
   };
   const positive = entry.amount > 0;
+  // The reconciling-ledger gate (native LedgerRow parity): the status
+  // word and the amount column take their tone from the SAME fail-closed
+  // settlement resolver — pending money recedes and says so, failed
+  // alarms, canceled goes quiet, and only a settled row wears the
+  // direction tone. A null settlement is the settled default, never an
+  // inferred state.
+  const settlement = resolveEntrySettlement(entry);
+  const amountClass = resolveLedgerAmountTone(
+    settlement,
+    positive ? 'text-coown-up' : 'text-text-primary',
+  );
   // lg:grid never doubles up with lg:flex — the two display utilities
   // would be order-dependent, so the class resolves once here. Desktop-only
   // rows are hidden on the <li>, not on the row box, so a hidden row is a
@@ -130,22 +143,21 @@ export function LedgerRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="clamp-1 text-body text-text-primary">{entry.description}</p>
-        {entry.status === 'pending' ? (
-          // In table rows the pending badge files under Status at lg.
-          <div className={`mt-1 flex items-center gap-1.5 ${table ? 'lg:hidden' : ''}`}>
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-warning" />
-            <span className="text-meta text-warning-text">Pending clearance</span>
-          </div>
+        {settlement ? (
+          // Flat tinted state word — the state IS the signal; no pulsing
+          // dot, no pill (native settlement-chip grammar). In table rows
+          // it files under Status at lg instead.
+          <p className={`mt-0.5 text-meta ${settlement.className} ${table ? 'lg:hidden' : ''}`}>
+            {settlement.label}
+          </p>
         ) : null}
       </div>
       <div className="shrink-0 text-right">
-        <p
-          className={`tnum text-body font-semibold ${
-            positive ? 'text-coown-up' : 'text-text-primary'
-          }`}
-        >
+        <p className={`tnum text-body font-semibold ${amountClass}`}>
           {signedLedgerMoney(entry.amount, entry.currency, entry.asset)}
         </p>
+        {/* Running balance in the row's own asset — "—" when the payload
+            carries no settled balance, never an invented figure. */}
         <p className="tnum text-caption text-text-muted">
           {entry.balance == null
             ? '—'
@@ -154,8 +166,8 @@ export function LedgerRow({
       </div>
       {table ? (
         <span className="hidden min-w-0 lg:block">
-          {entry.status === 'pending' ? (
-            <span className="text-meta text-warning-text">Pending</span>
+          {settlement ? (
+            <span className={`text-meta ${settlement.className}`}>{settlement.label}</span>
           ) : (
             <span className="text-meta text-text-muted">—</span>
           )}

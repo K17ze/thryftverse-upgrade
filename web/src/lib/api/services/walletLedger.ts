@@ -50,6 +50,15 @@ export interface WalletLedgerItem {
   kind: string;
   refType: string | null;
   refId: string | null;
+  /**
+   * Settlement state of the withdrawal this row belongs to — stated by
+   * the backend from the live withdrawals row it joins (mirrors native
+   * services/walletApi.ts WalletLedgerItem). Present only on the
+   * withdrawal-reservation row; null/absent for every other kind and for
+   * older backends. Fail-closed: no value, no status (native
+   * resolveLedgerSettlement is the single gate).
+   */
+  settlementStatus?: 'pending' | 'complete' | 'failed' | 'canceled' | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
 }

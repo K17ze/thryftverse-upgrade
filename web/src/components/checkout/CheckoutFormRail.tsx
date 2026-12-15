@@ -12,6 +12,7 @@ import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
 import { DATA_MODE } from '@/lib/api/client';
 import { Icon } from '@/components/ui/Icon';
 import { AddressPicker, PaymentPicker } from './SelectionList';
+import { CheckoutTrustCluster } from './CheckoutTrustCluster';
 import { DeliveryPicker, type ParcelDeliveryVm } from './DeliveryPicker';
 import { VerificationSection } from './VerificationSection';
 
@@ -49,6 +50,11 @@ interface CheckoutFormRailProps {
    *  reported it (the client never re-derives the threshold). */
   verificationThresholdGbp?: number;
   verificationPath?: VerificationPath | null;
+  /** The protection fee this order will actually pay — evidence for the
+   *  trust cluster's protection row (absent/zero renders no row). */
+  protectionFee?: number;
+  /** The dispatch SLA in days the selected listings commit to. */
+  dispatchDays?: number | null;
 }
 
 export function CheckoutFormRail({
@@ -76,6 +82,8 @@ export function CheckoutFormRail({
   autoVerified,
   verificationThresholdGbp,
   verificationPath,
+  protectionFee,
+  dispatchDays,
 }: CheckoutFormRailProps) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
@@ -158,6 +166,15 @@ export function CheckoutFormRail({
           </button>
         </p>
       ) : null}
+
+      {/* The order's trust facts, once — inline under the payment row
+          where the anxiety they soothe peaks (native CheckoutTrustCluster
+          placement). The commit dock carries no trust chrome. */}
+      <CheckoutTrustCluster
+        protectionFee={protectionFee}
+        cardBackedTender={!useOneze && paymentId != null}
+        dispatchDays={dispatchDays}
+      />
 
       <div className="border-t border-border-subtle" />
 

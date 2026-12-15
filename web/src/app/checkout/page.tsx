@@ -21,7 +21,6 @@ import { IconButton } from '@/components/ui/IconButton';
 import { BreakdownSheet } from '@/components/checkout/BreakdownSheet';
 import { PartialDataBanner } from '@/components/checkout/PartialDataBanner';
 import {
-  CheckoutProgressDots,
   CheckoutProgressOverlay,
   CHECKOUT_STAGE_LABELS,
 } from '@/components/checkout/CheckoutProgress';
@@ -50,7 +49,6 @@ function CheckoutInner() {
     boundOrder,
     orderId,
     refetchBoundOrder,
-    steps,
     partialDataPrompt,
     addresses,
     addressId,
@@ -151,11 +149,9 @@ function CheckoutInner() {
         <h1 className="text-screen-title text-text-primary">Checkout</h1>
       </div>
 
-      <CheckoutProgressDots
-        deliveryComplete={steps.delivery}
-        paymentComplete={steps.payment}
-        reviewComplete={steps.review}
-      />
+      {/* No progress stepper here (native CheckoutScreen grammar): the
+          selection rail already states its own section states, and a dot
+          row restating them is a stepper the flow never asked for. */}
 
       {partialDataPrompt ? (
         <div className="mt-3">
@@ -194,6 +190,8 @@ function CheckoutInner() {
           autoVerified={autoVerified}
           verificationThresholdGbp={verificationThresholdGbp}
           verificationPath={verificationPath}
+          protectionFee={totals.protectionFee}
+          dispatchDays={dispatchDays}
         />
 
         <CheckoutAside
@@ -217,7 +215,6 @@ function CheckoutInner() {
           payOutcome={payOutcome}
           onCheckOrderStatus={checkOrderStatus}
           onDismissPayOutcome={dismissPayOutcome}
-          dispatchDays={dispatchDays}
           onOpenBreakdown={() => setBreakdownOpen(true)}
           onPay={handlePay}
         />

@@ -43,6 +43,11 @@ import type { ReactNode } from 'react';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import { MasonryGrid } from '@/components/feed/MasonryGrid';
 import { MasonrySkeleton } from '@/components/feed/masonry/MasonrySkeleton';
+import { TILE_INFO_ESTIMATE_PX } from '@/components/feed/masonry/MasonryTypes';
+import {
+  HERO_MEDIA_ASPECT_RATIO,
+  editorialSpan,
+} from '@/components/home/homeFeedEditorial';
 import { useDiscoveryFeedLayout } from '@/components/feed/useDiscoveryFeedLayout';
 import { DiscoveryFeedBranch, type DiscoveryFeedBand } from '@/components/feed/DiscoveryFeedBranch';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -122,10 +127,41 @@ const MODULE_BANDS: DiscoveryFeedBand[] = [
 function HomeFeedSkeleton({ hasLead, columns }: { hasLead: boolean; columns: number }) {
   return (
     <div role="status" className="flex flex-col" aria-busy="true" aria-label="Loading feed">
+      {/* The editorial hero reserves its exact final geometry first —
+          same span formula (homeFeedEditorial) and same authored frame
+          the loaded hero renders at, plus the tile's metadata rung. The
+          dominant object of the first viewport is painted before data
+          lands, so the swap never shifts it (native hero-skeleton
+          parity). Same edge padding the loaded band renders at. */}
+      <div className="px-1.5 sm:px-2 lg:px-4" aria-hidden>
+        <div
+          className="grid"
+          style={{
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            columnGap: 'max(4px, var(--density-row-gap))',
+          }}
+        >
+          <div style={{ gridColumn: `span ${editorialSpan(columns)}`, minWidth: 0 }}>
+            <Skeleton
+              className="w-full rounded-xl"
+              style={{ aspectRatio: String(HERO_MEDIA_ASPECT_RATIO) }}
+            />
+            <div
+              className="flex flex-col px-0.5 pt-2"
+              style={{ height: TILE_INFO_ESTIMATE_PX }}
+            >
+              <Skeleton className="h-4 w-[70%]" />
+              <Skeleton className="mt-1 h-4 w-[45%]" />
+              <Skeleton className="mt-1.5 h-5 w-[30%]" />
+              <Skeleton className="mt-1 h-3.5 w-[52%]" />
+            </div>
+          </div>
+        </div>
+      </div>
       {/* Same top-up the loaded chunks get — MasonrySkeleton carries the
           band padding internally, so the edges land where tiles will. The
           feed/masonry twin (UPX-5) runs the grid's exact container math,
-          so the swap into real tiles is CLS-0. It leads the surface, as
+          so the swap into real tiles is CLS-0. It follows the hero, as
           the populated path does. */}
       <div className="px-2.5 sm:px-4 lg:px-2">
         <MasonrySkeleton

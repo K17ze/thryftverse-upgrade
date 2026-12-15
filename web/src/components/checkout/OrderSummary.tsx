@@ -11,8 +11,8 @@
  * each buyer-paid item bills its own quote. Seller-covered items remain
  * free in either mode. The carrier name renders when the whole
  * parcel agrees on one shippingMethod; per-item ETA/dispatch truth
- * lives on the PDP delivery block and the dispatch line beside the Pay
- * button, not here.
+ * lives on the PDP delivery block and the order's trust cluster under
+ * the payment row, not here.
  */
 
 import Link from 'next/link';
@@ -357,9 +357,17 @@ export function OrderSummary({
             <dd className="tnum font-semibold text-success-text">−{formatPrice(bundleDiscount)}</dd>
           </div>
         ) : null}
-        <div className="mt-1 flex justify-between border-t border-border-subtle pt-3">
+        {/* The ONE dominant figure on the surface (native
+            CheckoutFooter.authoritativeTotal grammar): the total wears
+            the priceHero rung and nothing else above the commit does —
+            the item and fee rows stay quiet and tabular. A reprice or a
+            delivery pick is announced politely, never silently. */}
+        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-border-subtle pt-3">
           <dt className="text-body font-semibold text-text-primary">Total</dt>
-          <dd className="tnum text-price-list font-bold text-text-primary">
+          <dd
+            aria-live="polite"
+            className="tnum text-price-hero text-text-primary"
+          >
             {postagePending ? '—' : formatPrice(payableTotal)}
           </dd>
         </div>

@@ -32,6 +32,7 @@ import {
 } from '@/components/auctions/auctionTiming';
 import { AuctionWatchButton } from '@/components/auctions/AuctionWatchButton';
 import { BidComposer } from '@/components/auctions/BidComposer';
+import { isBidRowOwnedBy } from '../../../../packages/domain/auctionBidLedger';
 import {
   BidContractLegend,
   auctionContractRows,
@@ -153,9 +154,12 @@ export function BidPanel({
     if (typeof auction?.viewerHighestBid === 'number') return auction.viewerHighestBid;
     // Withdrawn rows can never feed the viewer's standing max — the
     // serve already filters them out of viewerHighestBid, so the
-    // fallback over the ledger window must match.
+    // fallback over the ledger window must match. Ownership goes through
+    // the shared rule: the server-declared flag wins, and the owner-only
+    // bidderId (null for third parties, contract 857faa40) resolves as
+    // "not you" rather than matching an absent viewer id.
     const mine = (bids ?? []).filter(
-      (bid) => bid.bidderId === user?.id && !bid.retractedAt,
+      (bid) => isBidRowOwnedBy(bid, user?.id) && !bid.retractedAt,
     );
     return mine.length ? Math.max(...mine.map((bid) => bid.amount)) : undefined;
   }, [auction?.viewerHighestBid, bids, user?.id]);
@@ -165,7 +169,10 @@ export function BidPanel({
     // Only standing rows can name the winner — a retracted bid still
     // tops the amount sort but can never be "Sold to". When the server
     // bound a winner their identity wins over the amount order (their
-    // live row may sit below a dead higher one).
+    // live row may sit below a dead higher one). The id match binds the
+    // owner's own view and fixtures — third parties read null bidderIds
+    // (contract 857faa40), so there the standing order alone speaks,
+    // which is the engine's own winner rule.
     const standing = bids.filter((bid) => !bid.retractedAt);
     const winnerRows =
       auction?.winnerBidderId != null

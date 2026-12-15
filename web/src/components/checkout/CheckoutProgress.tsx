@@ -3,14 +3,16 @@
 import { Spinner } from '@/components/ui/Spinner';
 
 /**
- * Checkout progress — ports of the mobile pair:
+ * Checkout progress — the mobile pair's overlay port:
  *
- *  - CheckoutProgressDots: three logical sections as a thin dot row
- *    (Delivery / Payment / Review) — a dot fills when its section is
- *    complete. Informational only; not a stepper.
  *  - CheckoutProgressOverlay: non-blocking pill shown while an order is
  *    being created/payment processed — the checkout stays visible behind
  *    it (mirrors the mobile overlay's accessibilityRole="alert").
+ *
+ * The section dot-row (CheckoutProgressDots) was removed with the native
+ * stepper: the checkout screen carries no progress stepper (native
+ * CheckoutScreen), and the selection rail already states its own section
+ * states — a dot row restating them is chrome over composition.
  */
 
 /**
@@ -56,52 +58,3 @@ export const CHECKOUT_STAGE_LABELS: Record<CheckoutPayStage, string> = {
   opening_payment: 'Processing payment',
 };
 
-function Dot({ complete, label }: { complete: boolean; label: string }) {
-  return (
-    <span className="flex flex-col items-center gap-1">
-      <span
-        aria-hidden
-        className={`h-2 w-2 rounded-full border ${
-          complete ? 'border-brand bg-brand' : 'border-border bg-surface-alt'
-        }`}
-      />
-      <span
-        className={`text-meta ${
-          complete ? 'text-text-primary' : 'text-text-muted'
-        }`}
-      >
-        {label}
-      </span>
-    </span>
-  );
-}
-
-export function CheckoutProgressDots({
-  deliveryComplete,
-  paymentComplete,
-  reviewComplete,
-}: {
-  deliveryComplete: boolean;
-  paymentComplete: boolean;
-  reviewComplete: boolean;
-}) {
-  return (
-    <div
-      role="status"
-      aria-label={`Checkout progress: Delivery ${deliveryComplete ? 'complete' : 'pending'}, Payment ${paymentComplete ? 'complete' : 'pending'}, Review ${reviewComplete ? 'ready' : 'pending'}`}
-      className="flex items-center justify-center gap-1 py-2"
-    >
-      <Dot complete={deliveryComplete} label="Delivery" />
-      <span
-        aria-hidden
-        className={`mb-4 h-px w-8 ${deliveryComplete ? 'bg-brand' : 'bg-border'}`}
-      />
-      <Dot complete={paymentComplete} label="Payment" />
-      <span
-        aria-hidden
-        className={`mb-4 h-px w-8 ${paymentComplete ? 'bg-brand' : 'bg-border'}`}
-      />
-      <Dot complete={reviewComplete} label="Review" />
-    </div>
-  );
-}

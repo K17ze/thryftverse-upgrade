@@ -20,6 +20,8 @@ import { Icon, type AppIconName } from '@/components/ui/Icon';
 import {
   formatLedgerMoney,
   ledgerMovementLabel,
+  resolveEntrySettlement,
+  resolveLedgerAmountTone,
   signedLedgerMoney,
   type WalletLedgerEntry,
 } from './ledgerViewModel';
@@ -86,7 +88,14 @@ export function TransactionDetailDrawer({
     : category;
 
   const positive = entry.amount > 0;
-  const isPending = entry.status === 'pending';
+  // Same fail-closed settlement gate as both list paths — the detail
+  // sheet must never state a settlement the row cannot evidence, and
+  // the amount never wears a settled tone while unsettled.
+  const settlement = resolveEntrySettlement(entry);
+  const amountClass = resolveLedgerAmountTone(
+    settlement,
+    positive ? 'text-coown-up' : 'text-text-primary',
+  );
   const link = sourceLink(entry);
 
   return (
@@ -99,21 +108,21 @@ export function TransactionDetailDrawer({
             size={32}
             className={positive ? 'text-coown-up' : 'text-text-secondary'}
           />
-          <p
-            className={`tnum mt-3 text-screen-title font-bold tracking-tight ${
-              positive ? 'text-coown-up' : 'text-text-primary'
-            }`}
-          >
+          <p className={`tnum mt-3 text-screen-title font-bold tracking-tight ${amountClass}`}>
             {signedLedgerMoney(entry.amount, entry.currency, entry.asset)}
           </p>
           <div className="mt-2 flex items-center justify-center gap-2">
             <span
               className={`flex items-center gap-1 text-caption font-medium ${
-                isPending ? 'text-warning-text' : 'text-text-secondary'
+                settlement ? settlement.className : 'text-text-secondary'
               }`}
             >
-              <Icon name={isPending ? 'clock' : 'check'} size={12} className="shrink-0" />
-              {isPending ? 'Pending' : 'Posted'}
+              <Icon
+                name={settlement == null || settlement.status === 'complete' ? 'check' : 'clock'}
+                size={12}
+                className="shrink-0"
+              />
+              {settlement ? settlement.label : 'Posted'}
             </span>
             <span className="text-caption text-text-muted">·</span>
             <span className="text-caption text-text-muted">{meta.label}</span>

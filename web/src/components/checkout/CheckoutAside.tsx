@@ -1,9 +1,15 @@
 'use client';
 
 /**
- * CheckoutAside — the sticky summary and final payment commitment rail:
- * pricing totals, breakdown toggle, escrow trust badge, pay action,
- * error recovery, SLA dispatch certainty, and statutory disclosures.
+ * CheckoutAside — the sticky summary and final payment commitment rail.
+ *
+ * The dock grammar is native CheckoutFooter's: quiet cost rows → one
+ * dominant total → one commit action. The dock deliberately carries NO
+ * trust chrome — the order's evidence-gated trust facts render once, in
+ * the inline cluster under the payment row (CheckoutTrustCluster), where
+ * the anxiety they soothe actually peaks. Printing the same flags beside
+ * the buy action duplicated every label in one viewport and grew the dock
+ * until the total competed with its own footnotes.
  */
 
 import { useEffect, useRef } from 'react';
@@ -62,7 +68,6 @@ interface CheckoutAsideProps {
   payOutcome?: 'unknown' | 'review' | null;
   onCheckOrderStatus?: () => void;
   onDismissPayOutcome?: () => void;
-  dispatchDays: number;
   onOpenBreakdown: () => void;
   onPay: () => void;
 }
@@ -88,7 +93,6 @@ export function CheckoutAside({
   payOutcome = null,
   onCheckOrderStatus,
   onDismissPayOutcome,
-  dispatchDays,
   onOpenBreakdown,
   onPay,
 }: CheckoutAsideProps) {
@@ -154,23 +158,17 @@ export function CheckoutAside({
         <Icon name="forward" size={14} className="text-text-muted" />
       </button>
 
-      {/* Escrow guarantee — quiet meta row, not a boxed pill */}
-      <p className="mt-3.5 flex items-start gap-2 text-meta text-text-secondary">
-        <Icon name="shieldCheck" size={16} className="mt-px shrink-0 text-commerce-trust" />
-        <span>
-          <span className="font-semibold text-text-primary">Thryftverse Escrow</span> — payment
-          is released to the seller only after delivery is confirmed.
-        </span>
-      </p>
-
-      {/* Primary Pay Action */}
+      {/* Primary Pay Action — an unknown outcome locks the commit: the
+          request may have landed, so the CTA is never a blind retry
+          (native CheckoutFooter actionLocked). The recovery below is the
+          orders read. */}
       <Button
         variant="primary"
         size="lg"
         fullWidth
         icon="lock"
         className="mt-3"
-        disabled={!canPay}
+        disabled={!canPay || payOutcome === 'unknown'}
         onClick={onPay}
       >
         {ctaContent}
@@ -211,34 +209,6 @@ export function CheckoutAside({
           </button>
         </Notice>
       ) : null}
-
-      {/* Buyer Protection Trust Disclosure */}
-      <p className="mt-4 flex items-start gap-1.5 text-caption text-text-secondary">
-        <Icon name="shieldCheck" size={16} className="mt-px shrink-0 text-commerce-trust" />
-        <span>
-          Covered by Buyer Protection — your money is held until the item arrives as described,
-          then released to the seller. Full refund if it never arrives.
-        </span>
-      </p>
-
-      {/* Returns Policy Window */}
-      <p className="mt-2 flex items-start gap-1.5 text-caption text-text-secondary">
-        <Icon name="refresh" size={16} className="mt-px shrink-0 text-text-secondary" />
-        <span>
-          Buyer protection covers returns within{' '}
-          <span className="tnum font-semibold text-text-primary">14</span> days of delivery.
-        </span>
-      </p>
-
-      {/* Dispatch SLA Guarantee */}
-      <p className="mt-2 flex items-start gap-1.5 text-caption text-text-secondary">
-        <Icon name="clock" size={16} className="mt-px shrink-0 text-text-secondary" />
-        <span>
-          {items.length > 1 ? 'Sellers dispatch' : 'The seller dispatches'} within{' '}
-          <span className="tnum font-semibold text-text-primary">{dispatchDays}</span>{' '}
-          {dispatchDays === 1 ? 'day' : 'days'} of payment — tracking lands on your order.
-        </span>
-      </p>
 
       {/* Seller's shop policies — the immutable snapshot the selected
           quote (or bound order) captured, rendered just above the terms
@@ -288,7 +258,7 @@ export function CheckoutAside({
               size="lg"
               fullWidth
               icon="lock"
-              disabled={!canPay}
+              disabled={!canPay || payOutcome === 'unknown'}
               onClick={onPay}
             >
               {ctaContent}

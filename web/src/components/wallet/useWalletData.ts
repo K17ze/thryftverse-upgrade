@@ -203,6 +203,10 @@ function mapWalletLedgerItem(t: WalletLedgerItem): WalletLedgerTransaction {
     txId: t.txId ?? null,
     asset: t.asset,
     balanceAfter: typeof t.balanceAfterDisplay === 'number' ? t.balanceAfterDisplay : null,
+    // Withdrawal-lifecycle state stated by the backend's joined row —
+    // carried through untouched; the view model's fail-closed resolver
+    // decides whether a chip may render.
+    settlementStatus: t.settlementStatus ?? null,
   };
 }
 
