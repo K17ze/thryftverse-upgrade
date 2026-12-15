@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
 } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
@@ -19,7 +18,6 @@ import { useBreakpoint, useWindowGutter } from '../hooks/useBreakpoint';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Motion } from '../theme/motionTokens';
 import { Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
 import { CommerceStateCanvas } from '../components/commerce';
 import { CommerceDetailHeader } from '../components/commerce/detail';
 import {
@@ -452,24 +450,13 @@ export default function AuctionDetailScreen() {
           detailed terminal result; the dock contains the action only.
           Do not repeat "You won", "Auction closed", "Sold" or "Ended
           without bids" in both the body and the dock. */}
+      {/* The anti-snipe risk line lives in the dock's own notice slot now
+          (AuctionDetailDock) — one surface, one hairline grammar, stated
+          beside the commitment action it concerns. */}
       <View
         testID="auction-bid-dock-region"
         style={[styles.dockRegion, { backgroundColor: colors.background, borderTopColor: colors.border }]}
       >
-        {/* Risk terms before commitment, shown only while the server projects
-            an extension. Existing i18n string — no invented urgency. */}
-        {derived.extensionState === 'may_extend' && !derived.isTerminal ? (
-          <View
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={t('auction.finalWindowNotice')}
-            style={styles.riskNotice}
-          >
-            <Text style={[styles.riskNoticeText, { color: colors.warningText }]}>
-              {t('auction.finalWindowNotice')}
-            </Text>
-          </View>
-        ) : null}
         <AuctionDetailDock
           auction={auction}
           derived={derived}
@@ -573,14 +560,5 @@ const styles = StyleSheet.create({
   // the dock AND the bottom safe-area inset — geometry is unchanged.
   dockRegion: {
     borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  riskNotice: {
-    paddingHorizontal: Space.md,
-    paddingTop: Space.sm,
-  },
-  riskNoticeText: {
-    fontFamily: TypographyV2.meta.fontFamily,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
   },
 });

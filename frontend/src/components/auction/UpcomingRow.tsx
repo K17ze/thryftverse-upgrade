@@ -2,14 +2,13 @@ import React, { memo, useMemo } from 'react';
 import {
   View,
   StyleSheet,
-  Pressable,
   Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
-import { haptics } from '../../utils/haptics';
-import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
+import { AnimatedPressable } from '../AnimatedPressable';
+import { Space, Radius, ThumbSize, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { AuctionHomeItem } from '../../utils/auctionHomeLogic';
 import { AuctionValueLockup } from './AuctionValueLockup';
@@ -31,11 +30,18 @@ export const UpcomingRow = memo(function UpcomingRow({
   const startDate = new Date(item.startsAt);
   const timeStr = startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const dateStr = startDate.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-  const a11yLabel = `Starts ${dateStr} at ${timeStr}. ${item.title}. Starting at ${valueLockup.primaryText}`;
+  const a11yLabel = `Starts ${dateStr} at ${timeStr}. ${item.brand ? item.brand + ', ' : ''}${item.title}. Starting at ${valueLockup.primaryText}`;
 
   return (
-    <Pressable
+    // Row-level press feedback: the row IS the primary action (opening the
+    // lot), so it takes the gentle card-scale grammar instead of the old
+    // feedback-less Pressable. The trailing chevron used to be a nested
+    // Pressable performing the row's own action — a duplicate control the
+    // reader could hit twice; it is now the decorative affordance it is.
+    <AnimatedPressable
       style={styles.upcomingRow}
+      scaleValue={PressScale.gentle}
+      activeOpacity={0.95}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
@@ -60,8 +66,15 @@ export const UpcomingRow = memo(function UpcomingRow({
             ? ` · ${item.preBidCount} ${item.preBidCount === 1 ? 'pre-bid' : 'pre-bids'}`
             : ''}
         </Text>
-        {item.brand ? <Text style={styles.upcomingEyebrow} numberOfLines={1}>{item.brand}</Text> : null}
-        <Text style={styles.upcomingTitle} numberOfLines={1}>{item.title}</Text>
+        {/* Brand rides inline with the title instead of a second eyebrow line:
+            a programme row is schedule + object + opening ask, and a per-row
+            brand eyebrow above every title is label noise. */}
+        <Text style={styles.upcomingTitle} numberOfLines={1}>
+          {item.brand ? (
+            <Text style={styles.upcomingBrandInline}>{item.brand} · </Text>
+          ) : null}
+          {item.title}
+        </Text>
         <AuctionValueLockup
           primaryText={valueLockup.primaryText}
           equivalentText={valueLockup.equivalentText}
@@ -69,16 +82,8 @@ export const UpcomingRow = memo(function UpcomingRow({
           scale="compact"
         />
       </View>
-      <Pressable
-        style={styles.upcomingNotify}
-        onPress={() => { haptics.tap(); onPress(); }}
-        hitSlop={HitSlop.around(IconSize.sm)}
-        accessibilityRole="button"
-        accessibilityLabel="View auction"
-      >
-        <AppIcon concept="forward" size={IconSize.sm} color="brand" decorative />
-      </Pressable>
-    </Pressable>
+      <AppIcon concept="forward" size={IconSize.sm} color="textMuted" decorative />
+    </AnimatedPressable>
   );
 });
 
@@ -91,14 +96,18 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
+    // One ledger grammar for both scope rows: the published row-thumbnail rung
+    // (ThumbSize.md — "standard list row thumbnail"). The upcoming and result
+    // rows used to reserve two different media sizes derived from unrelated
+    // Space sums (100 and 108), neither of them a published rung.
     upcomingImageWrap: {
-      width: Space.xxl + Space.xxl + Space.xs,
-      height: Space.xxl + Space.xxl + Space.xs,
+      width: ThumbSize.md,
+      height: ThumbSize.md,
       borderRadius: Radius.md,
       overflow: 'hidden' },
     upcomingImage: {
-      width: Space.xxl + Space.xxl + Space.xs,
-      height: Space.xxl + Space.xxl + Space.xs },
+      width: ThumbSize.md,
+      height: ThumbSize.md },
     upcomingBody: {
       flex: 1,
       gap: Space.xs / 4 },
@@ -111,12 +120,6 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.label.fontFamily,
       marginBottom: Space.xxs,
       fontVariant: ['tabular-nums'] },
-    upcomingEyebrow: {
-      fontSize: TypographyV2.meta.size,
-      color: colors.textMuted,
-      fontFamily: TypographyV2.meta.fontFamily,
-      marginBottom: Space.xs / 4,
-      letterSpacing: TypographyV2.meta.letterSpacing },
     upcomingTitle: {
       fontSize: TypographyV2.bodyStrong.size,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -124,9 +127,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       letterSpacing: TypographyV2.bodyStrong.letterSpacing },
-    upcomingNotify: {
-      width: Control.hit,
-      height: Control.hit,
-      alignItems: 'center',
-      justifyContent: 'center' } });
+    upcomingBrandInline: {
+      color: colors.textMuted,
+      fontWeight: '500' } });
 }

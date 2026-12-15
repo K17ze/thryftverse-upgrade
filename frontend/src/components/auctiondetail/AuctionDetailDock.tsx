@@ -462,6 +462,30 @@ export function AuctionDetailDock({
         subtitle={dockSubtitle}
         thumbnailUri={auctionMediaItems[0]?.uri}
         showProtectionStrip={auction.buyerProtection ?? false}
+        /* Anti-snipe rides the dock's designed notice slot — one quiet line
+           inside the dock surface, directly above the commitment action, where
+           the bidder actually decides. REA grounding (eBay 6.280.0.4, sha256
+           799f3f3b…): the bid flow states the extension policy as a sentence
+           beside the bid control (`txn_bid_bidding_extended_notice_minutes` /
+           `txn_bid_extended_bidding_notice_minutes_and_seconds`, "Bids placed
+           in the last %1$d minutes reset the time to %2$d minutes", with the
+           item page's own education bullet `vi_pages_extended_bidding_education_
+           bullet_minutes`) — policy stated where the commitment happens, never
+           a coloured urgency ornament. The screen used to float this line above
+           the dock region on its own padding; it now shares the dock surface
+           and its hairline grammar like every other dock section. Existing
+           i18n string — no invented urgency. */
+        notice={derived.extensionState === 'may_extend' ? (
+          <Text
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={t('auction.finalWindowNotice')}
+            style={[styles.dockRiskNotice, { color: colors.warningText }]}
+            numberOfLines={2}
+          >
+            {t('auction.finalWindowNotice')}
+          </Text>
+        ) : undefined}
         primaryAction={{
           label: primaryLabel,
           onPress: () => {
@@ -553,5 +577,12 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
     letterSpacing: LetterSpacing.normal,
     fontVariant: ['tabular-nums'],
+  },
+  // The anti-snipe notice line — the dock's quiet-notice grammar: caption
+  // scale, warning ink, flat on the dock surface. No card, no badge.
+  dockRiskNotice: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
   },
 });

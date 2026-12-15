@@ -5,6 +5,13 @@ import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SkeletonGeometry } from '../../theme/skeletonGeometry';
 import { useAuctionHomeLayout } from '../../hooks/auctionhome/useAuctionHomeLayout';
+import {
+  GRID_CARD_BODY_RESERVE,
+  RUNWAY_CARD_BODY_RESERVE,
+  SUPPORTING_TILE_BODY_RESERVE,
+  featuredImageHeight,
+  supportingTileImageHeight,
+} from './auctionCardGeometry';
 
 // Static placeholders by design (same choice as CoOwnSkeletons and
 // ProductDetailSkeleton): geometry-matched `surfaceAlt` blocks, shimmer
@@ -21,19 +28,20 @@ export function AuctionSkeletons() {
    * replaced them. `useAuctionHomeLayout` is now the single source for the
    * columns, the tile width and the featured/supporting split. */
   const layout = useAuctionHomeLayout();
-  const contentWidth = layout.fullWidth;
   const featuredWidth = layout.featuredWidth;
   const supportingWidth = layout.supportingColumnWidth;
-
-  // The media box is the card's published aspect rung; the text block mirrors the
-  // card's title/meta line roles. A few points of the card's chrome (its progress
-  // bar) are not modelled here — the reservation is honest about that rather than
-  // pretending to the digit.
   const gridCardWidth = layout.gridCardWidth;
-  const cardTextBlock =
-    TypographyV2.body.lineHeight + TypographyV2.meta.lineHeight + Space.xs;
-  const gridCardHeight = gridCardWidth / AspectRatio.portrait + cardTextBlock;
-  const featuredHeight = featuredWidth / AspectRatio.portrait + cardTextBlock;
+
+  /* Heights come from the same geometry owner the live composition draws with
+   * (`auctionCardGeometry`), so load → final is a content swap, not a resize.
+   * The previous reservation modelled one generic text block for every card:
+   * the runway card's real body (brand + priceHero value + title + meta) is
+   * several times taller, and the skeleton had no shape at all for the
+   * narrow-viewport composition (full-width featured + supporting grid row). */
+  const featuredHeight = featuredImageHeight(layout) + RUNWAY_CARD_BODY_RESERVE;
+  const supportingTileHeight =
+    supportingTileImageHeight(supportingWidth) + SUPPORTING_TILE_BODY_RESERVE;
+  const gridCardHeight = gridCardWidth / AspectRatio.portrait + GRID_CARD_BODY_RESERVE;
 
   return (
     <View style={styles.container}>
@@ -56,19 +64,45 @@ export function AuctionSkeletons() {
         <View style={styles.segmentSkeleton} />
       </View>
 
-      {/* Asymmetric composition — featured + 2 stacked supporting */}
-      <View style={styles.compositionRow}>
-        <View style={[styles.featuredSkeleton, { width: featuredWidth, height: featuredHeight }]} />
-        <View style={[styles.supportingColumn, { width: supportingWidth }]}>
-          <View style={styles.supportingSkeleton} />
-          <View style={styles.supportingSkeleton} />
+      {/* Composition skeleton — the same arrangement LiveComposition draws for
+          the viewport it was handed: the wide asymmetric row (featured +
+          stacked supporting tiles), or the narrow variant (full-width
+          featured + a supporting row of grid cards). */}
+      {layout.isSmallWidth ? (
+        <>
+          <View
+            testID="auction-skeleton-featured"
+            style={[styles.featuredSkeleton, { width: layout.fullWidth, height: featuredHeight }]}
+          />
+          <View style={styles.continuationRow}>
+            <View testID="auction-skeleton-grid" style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
+            <View testID="auction-skeleton-grid" style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
+          </View>
+        </>
+      ) : (
+        <View style={styles.compositionRow}>
+          <View
+            testID="auction-skeleton-featured"
+            style={[styles.featuredSkeleton, { width: featuredWidth, height: featuredHeight }]}
+          />
+          <View style={[styles.supportingColumn, { width: supportingWidth }]}>
+            <View
+              testID="auction-skeleton-supporting"
+              style={[styles.supportingSkeleton, { height: supportingTileHeight }]}
+            />
+            <View
+              testID="auction-skeleton-supporting"
+              style={[styles.supportingSkeleton, { height: supportingTileHeight }]}
+            />
+          </View>
         </View>
-      </View>
+      )}
 
-      {/* Continuation hint */}
+      {/* Continuation hint — grid cards carry the same body reservation as
+          the real cards they stand in for. */}
       <View style={styles.continuationRow}>
-        <View style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
-        <View style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
+        <View testID="auction-skeleton-grid" style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
+        <View testID="auction-skeleton-grid" style={[styles.gridSkeleton, { width: gridCardWidth, height: gridCardHeight }]} />
       </View>
     </View>
   );
@@ -136,7 +170,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => {
     gap: Space.sm,
   },
   supportingSkeleton: {
-    flex: 1,
     borderRadius: Radius.md,
     backgroundColor: SKELETON_BG,
   },

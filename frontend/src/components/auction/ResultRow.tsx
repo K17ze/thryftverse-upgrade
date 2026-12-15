@@ -3,14 +3,14 @@ import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
 import {
   View,
   StyleSheet,
-  Pressable,
   Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
-import { Space, Radius } from '../../theme/designTokens';
+import { AnimatedPressable } from '../AnimatedPressable';
+import { Space, Radius, ThumbSize, PressScale } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { resolveAuctionTiming } from '../../hooks/useServerClock';
 import {
@@ -72,8 +72,13 @@ export const ResultRow = memo(function ResultRow({
     .join('. ');
 
   return (
-    <Pressable
+    // Same press grammar as its sibling programme row: the row is the primary
+    // action, so it takes the gentle card-scale feedback the old
+    // feedback-less Pressable lacked.
+    <AnimatedPressable
       style={styles.resultRow}
+      scaleValue={PressScale.gentle}
+      activeOpacity={0.95}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel}
@@ -115,7 +120,7 @@ export const ResultRow = memo(function ResultRow({
           <AppIcon concept="forward" size={IconSize.xs} color="textMuted" decorative />
         </View>
       ) : null}
-    </Pressable>
+    </AnimatedPressable>
   );
 });
 
@@ -128,15 +133,17 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border },
+    // One ledger grammar with UpcomingRow: the published row-thumbnail rung
+    // (ThumbSize.md), not a private Space sum 8pt larger than its sibling.
     resultImageWrap: {
-      width: Space.xxl + Space.xl + Space.xl - 4,
-      height: Space.xxl + Space.xl + Space.xl - 4,
+      width: ThumbSize.md,
+      height: ThumbSize.md,
       borderRadius: Radius.md,
       overflow: 'hidden',
       backgroundColor: colors.surface },
     resultImage: {
-      width: Space.xxl + Space.xl + Space.xl - 4,
-      height: Space.xxl + Space.xl + Space.xl - 4 },
+      width: ThumbSize.md,
+      height: ThumbSize.md },
     resultBody: {
       flex: 1,
       gap: Space.xxs },

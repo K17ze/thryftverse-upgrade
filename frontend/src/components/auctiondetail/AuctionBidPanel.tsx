@@ -63,6 +63,18 @@ interface Props {
  * only — a quiet inline line where the old pill sat, never persuasive
  * gap copy, and fail-closed: rendered only for a reserve the backend
  * actually reports.
+ *
+ * REA grounding (eBay 6.280.0.4, sha256 799f3f3b…): the bid module's
+ * standing hierarchy is a first-class view-model object —
+ * `ListingDetailQuery$LeadingBid` / `AuctionAutoRefreshQuery$LeadingBid`
+ * with `convertedLeadingBid` and `isWinningBid` — and its state copy is
+ * one sentence per standing, each carrying its own next step ("You're
+ * already the highest bidder", "Another bidder is winning. Increase your
+ * bid.", "Reserve price not met. Increase your bid."). This surface keeps
+ * that grammar: the price is the dominant figure, exactly one state
+ * sentence sits beside it in the standing's own colour, and the labelled
+ * rows below carry facts (tally, minimum to lead, armed max) without a
+ * second sentence competing with the first.
  */
 export function AuctionBidPanel({
   status,
@@ -74,7 +86,8 @@ export function AuctionBidPanel({
   subordinateStateText,
   preBidCount = 0,
   viewerState,
-  bidCount,  watcherCount = 0,
+  bidCount,
+  watcherCount = 0,
   minimumNextBidText,
   viewerMaxBidText = null,
 }: Props) {

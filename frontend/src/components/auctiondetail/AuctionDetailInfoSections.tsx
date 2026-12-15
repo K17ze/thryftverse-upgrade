@@ -2,9 +2,11 @@ import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily, PressScale } from '../../theme/designTokens';
 import { AuctionDescription } from './AuctionDescription';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AnimatedPressable } from '../AnimatedPressable';
+import { useHaptic } from '../../hooks/useHaptic';
 import { CommerceDetailSection } from '../commerce/detail/CommerceDetailSection';
 import { CommerceDetailDisclosureRow } from '../commerce/detail/CommerceDetailDisclosureRow';
 import { CommerceDetailFactRow } from '../commerce/detail/CommerceDetailFactRow';
@@ -64,6 +66,17 @@ interface Props {
  * works" that opened a sheet titled "This auction": both named the thing twice, and the second never
  * used the words the reader actually arrives at. Both rows draw their own edge and their own box, so
  * neither needed a wrapper to stand.
+ *
+ * Ledger rows — REA grounding (eBay 6.280.0.4, sha256 799f3f3b…, evidence ev_f1cf78fc): the bid
+ * surface is a card ledger (`vi_bid_history_card` / `vi_bid_history_retract_card` /
+ * `vi_bid_history_starting_card` under `BidHistoryActivity`), and every ledger row reads the same
+ * three facts in the same order — who, how much, how long ago. The body used to state the standing
+ * leader and nothing else, so the lot's record was only scannable after opening the sheet. The
+ * standing row is now anchored by up to two recent un-withdrawn rows in that same row grammar —
+ * the recency window minus the standing row, never a restatement of it. This is not the old
+ * three-row preview pattern: the preview duplicated the leader and left the section claiming the
+ * same fact twice; these rows carry facts the standing row does not, and each opens the history
+ * that can read the whole book.
  */
 export function AuctionDetailInfoSections({
   auction,
@@ -75,6 +88,7 @@ export function AuctionDetailInfoSections({
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const { width, fontScale } = useWindowDimensions();
+  const haptic = useHaptic();
   const recordCopy = resolveAuctionBidRecordCopy();
   const bidHistoryDisclosure = resolveAuctionBidHistoryDisclosure();
   const itemCopy = resolveAuctionItemBlockCopy();
@@ -87,6 +101,17 @@ export function AuctionDetailInfoSections({
     standingPriceGbp: auction.currentBidGbp,
   });
   const standingRow = standing.state === STANDING_BID_STATES.named ? standing.row : null;
+  // The recent window: un-withdrawn rows in recency order, minus the standing row the section already
+  // states. Two rows is the scannable budget — enough to read the pace of the book, few enough that
+  // the section never becomes the ledger it links to. Gated on a named standing bid: a window the
+  // engine cannot anchor to a leader is a stale read, and ledger rows without their anchor would
+  // invite the guess the standing resolver exists to refuse.
+  const recentRows = React.useMemo(() => {
+    if (!standingRow) return [];
+    return bidActivity
+      .filter((row) => row.retractedAt == null && row.id !== standingRow.id)
+      .slice(0, 2);
+  }, [bidActivity, standingRow]);
 
   return (
     <>
@@ -150,6 +175,55 @@ export function AuctionDetailInfoSections({
             );
           })()
         ) : null}
+        {/* The recent window — same row grammar as the standing row (who · how
+            long ago left, how much right), one hairline rhythm, each row opening
+            the ledger that holds the whole book. A non-zero format index keeps
+            `isTopBid` false: none of these rows claims the lead. */}
+        {recentRows.map((row) => {
+          const display = formatBidActivityRow(row, 1, formatFromFiat, serverNow);
+          const stacked = fontScale > 1.2 || width < 390 || display.amountText.length > 14;
+          const rowLabel = [
+            display.bidderLabel,
+            display.amountText,
+            display.relativeTime,
+            bidHistoryDisclosure.label,
+          ].filter(Boolean).join(', ');
+          return (
+            <AnimatedPressable
+              key={row.id}
+              onPress={() => {
+                haptic.light();
+                onViewAllBids();
+              }}
+              scaleValue={PressScale.tap}
+              activeOpacity={0.85}
+              style={[
+                styles.ledgerRow,
+                stacked && styles.bidActivityStacked,
+                { borderTopColor: colors.borderSubtle },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={rowLabel}
+            >
+              <Text
+                style={[styles.ledgerBidder, { color: colors.textPrimary }]}
+                numberOfLines={1}
+              >
+                {display.bidderLabel}
+                {display.relativeTime ? `  ·  ${display.relativeTime}` : ''}
+              </Text>
+              <Text
+                style={[
+                  styles.ledgerAmount,
+                  stacked && styles.bidActivityAmountStacked,
+                  { color: colors.textPrimary },
+                ]}
+              >
+                {display.amountText}
+              </Text>
+            </AnimatedPressable>
+          );
+        })}
         {(auction.bidCount > 0 || bidActivity.length > 0) && (
           <CommerceDetailDisclosureRow
             label={bidHistoryDisclosure.label}
@@ -219,5 +293,33 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
     flexShrink: 1,
+  },
+  // ── Recent ledger rows ──
+  // Same rhythm as the standing row and the disclosure rows below: a hairline
+  // draws each edge, the amount keeps the transaction surface's numeric weight,
+  // and the bidder line stays one quiet body line — the row is scannable, not
+  // labelled. No eyebrow: the standing row above already names the section.
+  ledgerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm,
+    paddingVertical: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  ledgerBidder: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: FontFamily.regular,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  ledgerAmount: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: FontFamily.semibold,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
+    flexShrink: 0,
   },
 });

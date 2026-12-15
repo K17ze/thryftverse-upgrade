@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { AspectRatio, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
+import { AspectRatio, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -92,7 +92,11 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     backgroundColor: 'transparent' },
   imageWrap: {
     position: 'relative',
-    aspectRatio: AspectRatio.landscape,
+    // Portrait crop — the app's published media grammar (every non-square media
+    // pair in the reference packages is taller than wide). This tile used to
+    // draw AspectRatio.landscape: the only wider-than-tall media on the
+    // surface, sitting beside a portrait featured card and portrait grid cards.
+    aspectRatio: AspectRatio.portrait,
     borderRadius: Radius.lg,
     overflow: 'hidden' },
   imageContainer: {

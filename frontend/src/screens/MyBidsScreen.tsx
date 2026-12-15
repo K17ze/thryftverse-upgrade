@@ -473,7 +473,7 @@ export default function MyBidsScreen() {
           <View style={styles.activityPriceRow}>
             {item.amountGbp > 0 && (
               <View>
-                <Meta style={styles.activityPriceLabel}>{t('auction.bid.yourBid')}</Meta>
+                <Meta style={styles.activityPriceLabel}>{t('bid.yourBid')}</Meta>
                 <Body style={styles.activityPriceValue} numberOfLines={1}>
                   {formatFromFiat(item.amountGbp, 'GBP')}
                 </Body>
@@ -481,7 +481,7 @@ export default function MyBidsScreen() {
             )}
             {item.currentBidGbp > 0 && (
               <View style={[item.amountGbp > 0 && styles.activityPriceCol]}>
-                <Meta style={styles.activityPriceLabel}>{t('auction.bid.currentBid')}</Meta>
+                <Meta style={styles.activityPriceLabel}>{t('bid.currentBid')}</Meta>
                 <Body style={styles.activityPriceValue} numberOfLines={1}>
                   {formatFromFiat(item.currentBidGbp, 'GBP')}
                 </Body>

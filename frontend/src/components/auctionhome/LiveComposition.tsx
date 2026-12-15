@@ -13,6 +13,11 @@ import {
   formatFinalMinutesCountdown,
   type AuctionHomeItem } from '../../utils/auctionHomeLogic';
 import { valueStateForStanding } from '../auction/AuctionValueLockup';
+import {
+  FEATURED_IMAGE_HEIGHT_SMALL_WIDTH,
+  FEATURED_IMAGE_HEIGHT_SOLO,
+  featuredImageHeight,
+} from '../auction/auctionCardGeometry';
 import type { AuctionHomeLayout, FormatValueLockup } from '../../hooks/auctionhome';
 
 /**
@@ -84,8 +89,13 @@ export function LiveComposition({
     const continuation = rest.slice(2);
     return (
       <View style={styles.compositionWrap}>
+        {/* No alignItems stretch: the supporting tiles draw a portrait crop of
+            their column and carry their own body, so they take intrinsic height
+            beside the featured card. Stretching them to the featured total
+            clipped their content once the tile media joined the surface's
+            portrait grammar. */}
         <View style={styles.asymmetricRow}>
-          {renderFeatured(featured, featuredWidth, 300)}
+          {renderFeatured(featured, featuredWidth, featuredImageHeight(layout))}
           <View style={[styles.supportingColumn, { width: supportingColumnWidth }]}>
             {supporting.map((item) => {
               const timing = resolveAuctionTiming(item, secondClock);
@@ -143,7 +153,7 @@ export function LiveComposition({
     const continuation = rest.slice(2);
     return (
       <View style={styles.compositionWrap}>
-        {renderFeatured(featured, fullWidth, 260)}
+        {renderFeatured(featured, fullWidth, FEATURED_IMAGE_HEIGHT_SMALL_WIDTH)}
         <View style={styles.supportingRow}>
           {supporting.map((item, supportIdx) => (
             <AuctionGridItem
@@ -202,7 +212,7 @@ export function LiveComposition({
   const featured = items[0];
   return (
     <View style={styles.compositionWrap}>
-      {renderFeatured(featured, fullWidth, 280)}
+      {renderFeatured(featured, fullWidth, FEATURED_IMAGE_HEIGHT_SOLO)}
     </View>
   );
 }
@@ -214,8 +224,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.xl },
     asymmetricRow: {
       flexDirection: 'row',
-      gap: Space.sm,
-      alignItems: 'stretch' },
+      gap: Space.sm },
     supportingColumn: {
       gap: Space.sm,
       flex: 1 },

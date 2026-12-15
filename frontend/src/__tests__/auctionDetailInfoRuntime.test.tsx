@@ -80,8 +80,31 @@ describe('auction detail information actions', () => {
     const rendered = JSON.stringify(renderer.toJSON());
     expect(rendered).toContain('Leading bid');
     expect(rendered).toContain('£30.00');
-    expect(rendered).not.toContain('£25.00');
+    // The withdrawn £40 row never renders. The un-withdrawn £25 row is no
+    // longer absent from the section — it rides beneath the standing bid as
+    // a recent ledger row — so the "names the engine's leader, not the
+    // newest row" contract is now pinned at the standing row itself: the
+    // innermost row that carries "Leading bid" states s…ve at £30.00 and no
+    // other bidder.
     expect(rendered).not.toContain('£40.00');
+    const textOf = (node: { children?: unknown }): string => {
+      const kids = Array.isArray(node.children) ? node.children : [node.children];
+      return kids
+        .map((kid) => (typeof kid === 'string' || typeof kid === 'number' ? String(kid) : textOf(kid as { children?: unknown })))
+        .join(' ');
+    };
+    const standingCandidates = renderer.root.findAll((node) => {
+      const text = textOf(node as { children?: unknown });
+      return text.includes('Leading bid') && text.includes('£30.00');
+    });
+    expect(standingCandidates.length).toBeGreaterThan(0);
+    const standingRowText = standingCandidates
+      .map((node) => textOf(node as { children?: unknown }))
+      .reduce((a, b) => (a.length <= b.length ? a : b));
+    // anonymizeBidder renders the wire handles as s…••• / b…••• — the
+    // leading character is what tells the two rows apart.
+    expect(standingRowText).toContain('s…•••');
+    expect(standingRowText).not.toContain('b…•••');
 
     const actions = renderer.root.findAll((node) =>
       node.props.accessibilityLabel === 'View bid history' && typeof node.props.onPress === 'function'
