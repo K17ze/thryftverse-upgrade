@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, FontFamily, LetterSpacing, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
@@ -30,6 +29,12 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
 
   if (!visible) return null;
 
+  // State is signalled once, by the switch itself (S1: icon/state change, no
+  // extra surface). The old second "verification on" pill under the toggle
+  // restated the switch's own on-state in a contained badge — a duplicated
+  // signal and an extra chip in the viewport (§4). The switch track turns
+  // success-filled and `accessibilityState.checked` exposes it to assistive
+  // tech; that is the whole state story.
   return (
     <View style={styles.row}>
       <Pressable
@@ -53,15 +58,6 @@ function CheckoutVerificationSectionBase({ visible, enabled, onToggle }: Props) 
           </Text>
         </View>
       </Pressable>
-
-      {enabled ? (
-        <View style={styles.enabledBadge}>
-          <AppIcon name="protection" variant="filled" size="sm" color="successText" decorative />
-          <Text style={styles.enabledText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            {t('checkout.verification.enabled')}
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -138,21 +134,5 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.regular,
     color: colors.textMuted,
-  },
-  enabledBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    marginTop: Space.xs,
-    paddingVertical: Space.xs,
-    paddingHorizontal: Space.sm,
-    borderRadius: RadiusRoleValue.compactControl,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.successSubtle,
-  },
-  enabledText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: FontFamily.semibold,
-    color: colors.successText,
   },
 });

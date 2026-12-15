@@ -129,19 +129,9 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
       // footer gap treats the whole cost list as a single child, exactly
       // like the live Pressable summary.
     },
-    // The footer now reserves a flat trust row above the cost list. Matching
-    // that box keeps the loading→populated transition free of vertical jump.
-    skeletonTrust: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Space.smPlus,
-      paddingBottom: Space.xs,
-    },
-    skeletonTrustItem: {
-      height: TypographyV2.meta.lineHeight,
-      borderRadius: RadiusRoleValue.compactControl,
-      backgroundColor: colors.surfaceAlt,
-    },
+    // The footer draws no trust strip (the evidence-gated cluster renders
+    // inline under the payment row instead), so the skeleton reserves no
+    // trust box — the loading→populated transition stays jump-free (VNT-039).
     skeletonSummaryRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -209,10 +199,6 @@ export function CheckoutSkeleton({ colors }: { colors: ThemeColors }) {
           footer draws (item, delivery, VAT, protection) plus the total, so
           the measured footer height does not jump on data arrival. */}
       <View style={skeletonStyles.skeletonFooter}>
-        <View style={skeletonStyles.skeletonTrust}>
-          <View style={[skeletonStyles.skeletonTrustItem, { width: SkeletonGeometry.width.brief }]} />
-          <View style={[skeletonStyles.skeletonTrustItem, { width: SkeletonGeometry.width.short }]} />
-        </View>
         <View style={skeletonStyles.skeletonSummary}>
           {[0, 1, 2, 3].map((row) => (
             <View key={row} style={skeletonStyles.skeletonSummaryRow}>

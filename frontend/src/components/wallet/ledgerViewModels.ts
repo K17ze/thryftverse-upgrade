@@ -114,6 +114,66 @@ export function resolveLedgerSettlement(
   return { status: settlementStatus, tone: LEDGER_SETTLEMENT_TONES[settlementStatus] };
 }
 
+// ── Amount tone (reconciling-ledger grammar) ─────────────────────────────
+//
+// REA grounding (Coinbase_14.42.24.apk / Robinhood_2026.45.1.apk, sha256
+// f7a2c4e3… / 310735c0…, rea 6.3.0 JADX 0.7.1): both references state the
+// settlement state per ledger row and never colour an unsettled amount as a
+// settled one — Robinhood ships the transfer lifecycle as its own module
+// (com.robinhood.android.transfers.lib.threedsecure.ThreeDSecureActivity,
+// gateway.removewallet.RemoveWalletActivity in the decoded manifest) and
+// labels in-flight money distinctly until the bank leg confirms. So the
+// amount column takes its tone from the SAME fail-closed settlement gate as
+// the chip: pending money recedes (textSecondary — not yet the reader's to
+// spend), failed money alarms, canceled money goes quiet, and only a
+// settled row wears the direction tone. One resolver, both list paths —
+// a chip saying "Pending" beside a green settled-tone amount is the ledger
+// contradicting itself on one row.
+export type LedgerAmountTone =
+  | 'successText'
+  | 'textPrimary'
+  | 'textSecondary'
+  | 'dangerText'
+  | 'textMuted';
+
+/** The tone the amount column renders in. `directionTone` is the settled
+ *  row's own tone (credit → success, debit → primary); settlement states
+ *  override it exactly as they override the chip. Fail-closed: a null
+ *  settlement is the settled default, never an inferred state. */
+export function resolveLedgerAmountTone(
+  settlement: { status: LedgerSettlementStatus } | null,
+  directionTone: 'successText' | 'textPrimary',
+): LedgerAmountTone {
+  if (!settlement) return directionTone;
+  switch (settlement.status) {
+    case 'pending':
+      return 'textSecondary';
+    case 'failed':
+      return 'dangerText';
+    case 'canceled':
+      return 'textMuted';
+    case 'complete':
+    default:
+      return directionTone;
+  }
+}
+
+/** The running-balance line under a ledger amount, in the row's own asset.
+ *  One formatter for both list paths (the month list and the Activity
+ *  FlashList) so one ledger reads with one grammar — a row whose payload
+ *  carries no settled balance shows "—", never an invented figure. */
+export function formatLedgerBalanceText(
+  item: { asset: string; currency: string | null | undefined; balanceAfterDisplay: number },
+  formatFiat: (amount: number, currency: SupportedCurrencyCode, options?: { displayMode?: CurrencyDisplayMode }) => string,
+): string {
+  if (!Number.isFinite(item.balanceAfterDisplay)) return '—';
+  if (item.asset === '1ZE') return formatCoOwnIze(item.balanceAfterDisplay, 3);
+  return formatFiat(
+    item.balanceAfterDisplay,
+    isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP',
+    { displayMode: 'fiat' });
+}
+
 /** "September 2026" from a ledger timestamp, in the reader's language. */
 export function formatLedgerMonthLabel(createdAt: string): string {
   // `formatMonthHeading` is the same authority the day grouping below reads

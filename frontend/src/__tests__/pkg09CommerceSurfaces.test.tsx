@@ -12,7 +12,9 @@ import { resolve } from 'path';
  *  - FRESH-04: branded Apple/Google Pay buttons ignored device support and
  *    shared the generic card handler.
  *  - FRESH-05: the portfolio action sheet collapsed "paused" to Closed.
- *  - FRESH-06: the profile "For sale" stat was a vibration-only no-op.
+ *  - FRESH-06: the profile "For sale" stat was a vibration-only no-op —
+ *    later superseded when the stat itself was removed; the contract now
+ *    forbids dead stat wiring instead (see its describe block).
  *  - FRESH-07: reorder mode mounted the entire closet inside a
  *    non-scrolling nested list.
  *  - FRESH-09: the last arbitrary photo was mislabeled as condition
@@ -805,27 +807,28 @@ describe('FRESH-05 — portfolio sheet status', () => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-// FRESH-06 — "For sale" stat selects + scrolls to the listings tab
+// FRESH-06 — no dead affordance pipeline in the owner profile
 // ════════════════════════════════════════════════════════════════════════════
 
-describe('FRESH-06 — For sale stat is wired to the listings tab', () => {
-  it('pressing the stat selects the listings tab and scrolls to it', () => {
+describe('FRESH-06 — the owner hero carries no dead stat wiring', () => {
+  it('the screen and the hero agree: no onPressListings/onPressRating pipeline without a stat', () => {
+    // History: FRESH-06 required the "For sale" stat to select + scroll to the
+    // listings tab because it was a vibration-only no-op. The stat and the
+    // rating seam were later removed from the owner hero on request; their
+    // scroll-to-tab-rail wiring outlived them as unreachable code. The
+    // invariant now runs the other way — a stat that does not render must not
+    // leave a measurement/scroll pipeline and interface props behind it.
     const src = SCREENS('MyProfileScreen.tsx');
-    // Old code: onPressListings={() => { haptic.light(); /* no-op */ }}.
-    expect(src).toContain('onPressListings={handlePressListings}');
-    const handler = src.match(/const handlePressListings = useCallback\(\(\) => \{([\s\S]*?)\}, \[/);
-    expect(handler).toBeTruthy();
-    expect(handler![1]).toContain("setActiveTab('listings')");
-    // The scroll goes through the screen's single scroll-owner helper, which
-    // knows that the Shop tab's owner is a FlashList (scrollToOffset) and every
-    // other tab's owner is a ScrollView (scrollTo).
-    expect(handler![1]).toContain('scrollToTabRail()');
-    const owner = src.match(/const scrollToTabRail = useCallback\(\(\) => \{([\s\S]*?)\}, \[/);
-    expect(owner).toBeTruthy();
-    expect(owner![1]).toContain('scrollToOffset');
-    expect(owner![1]).toContain('scrollTo');
-    // The scroll target is the measured tab-content offset, not a guess.
-    expect(src).toContain('onTabContentLayout');
+    expect(src).not.toContain('onPressListings');
+    expect(src).not.toContain('onPressRating');
+    expect(src).not.toContain('scrollToTabRail');
+    expect(src).not.toContain('pendingTabScroll');
+
+    const hero = readSource('components/profile/MyProfileIdentityHero.tsx');
+    // The interface must not declare affordances the component never renders.
+    expect(hero).not.toContain('onPressListings');
+    expect(hero).not.toContain('onPressRating');
+    expect(hero).not.toContain('listingCount');
   });
 });
 

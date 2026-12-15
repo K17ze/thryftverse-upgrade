@@ -61,4 +61,8 @@ export type {
   CommerceDetailIdentityDensity,
   CommerceDetailDockLayout,
 } from './types';
-export { COMMERCE_DETAIL_COMPACT_WIDTH } from './types';
+export {
+  COMMERCE_DETAIL_COMPACT_WIDTH,
+  COMMERCE_DETAIL_MEDIA_STAGE_FRACTION,
+  commerceDetailMediaStageFraction,
+} from './types';

@@ -17,9 +17,11 @@ import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi
 import { formatRelativeTime } from '../../utils/dateFormat';
 import { formatCoOwnIze } from '../../utils/currency';
 import {
+  formatLedgerBalanceText,
   getLedgerKindMeta,
   groupLedgerByDay,
   isSupportedLedgerCurrency,
+  resolveLedgerAmountTone,
   resolveLedgerSettlement,
   UNDATED_LEDGER_GROUP,
   type LedgerTimeGroup,
@@ -179,7 +181,13 @@ export function WalletTransactionHistory({
     // Direction-aware icon color: inflows use success, outflows use textPrimary,
     // neutral trades use brand. This pairs glyph + colour per AGENTS.md §13.
     const iconColor = isPositive ? colors.successText : kindInfo.direction === 'neutral' ? colors.brand : colors.textSecondary;
-    const amountColor = isPositive ? colors.successText : colors.textPrimary;
+    // Same amount-tone gate as LedgerRow: an unsettled amount never wears a
+    // settled tone, so the chip and the column never contradict on one row.
+    const amountColor = colors[resolveLedgerAmountTone(settlement, isPositive ? 'successText' : 'textPrimary')];
+    // The running balance beneath the amount — the reconciling-ledger line
+    // LedgerRow already carries. One ledger, one grammar: the Activity list
+    // and the month list must not disagree about what a row says.
+    const balanceText = formatLedgerBalanceText(item, formatFromFiat);
 
     // Depop evidence (TransactionItemView.setValueContentDescription): when
     // the value is negative the row announces "negative", not just the glyph.
@@ -190,12 +198,18 @@ export function WalletTransactionHistory({
       direction: directionWord,
       amount: amountText,
       time: formatRelativeTime(item.createdAt) });
+    // The row's spoken grammar must carry what it now shows — a running
+    // balance rendered silently is a state announced only by sight (§18).
+    const balanceA11y = balanceText !== '—'
+      ? `${rowA11y}, ${t('wallet.txDetail.balanceAfter')} ${balanceText}`
+      : rowA11y;
+    const spokenRow = settlementLabel ? `${balanceA11y}, ${settlementLabel}` : balanceA11y;
 
     return (
       <Pressable
         style={styles.txRow}
         accessibilityRole="button"
-        accessibilityLabel={settlementLabel ? `${rowA11y}, ${settlementLabel}` : rowA11y}
+        accessibilityLabel={spokenRow}
         onPress={() => {
           haptic.selection();
           setSelectedItem(item);
@@ -218,9 +232,12 @@ export function WalletTransactionHistory({
           </View>
           <Text style={styles.txTime}>{formatRelativeTime(item.createdAt)}</Text>
         </View>
-        <Text style={[styles.txAmount, { color: amountColor }]}>
-          {amountText}
-        </Text>
+        <View style={styles.txAmountColumn}>
+          <Text style={[styles.txAmount, { color: amountColor }]}>
+            {amountText}
+          </Text>
+          <Text style={styles.txBalance}>{balanceText}</Text>
+        </View>
       </Pressable>
     );
   }, [colors, styles, formatFromFiat, t, haptic]);
@@ -280,7 +297,11 @@ export function WalletTransactionHistory({
               <View style={[styles.skeletonLine, { width: '40%', backgroundColor: colors.surfaceAlt }]} />
               <View style={[styles.skeletonLine, { width: '25%', height: 12, backgroundColor: colors.surfaceAlt }]} />
             </View>
-            <View style={[styles.skeletonLine, { width: 70, backgroundColor: colors.surfaceAlt }]} />
+            {/* Right column silhouettes the loaded row: amount + running balance. */}
+            <View style={styles.txAmountColumn}>
+              <View style={[styles.skeletonLine, { width: 70, backgroundColor: colors.surfaceAlt }]} />
+              <View style={[styles.skeletonLine, { width: 52, height: 12, backgroundColor: colors.surfaceAlt }]} />
+            </View>
           </View>
         ))}
       </View>
@@ -400,6 +421,11 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted },
+    // Amount + running balance share one right-aligned column — the same
+    // anatomy LedgerRow's amountColumn carries, so both list paths reconcile.
+    txAmountColumn: {
+      alignItems: 'flex-end',
+      gap: Space.xxs },
     // Amounts use priceList with tabular-nums per spec — financial numerics
     txAmount: {
       fontSize: TypographyV2.priceList.size,
@@ -407,6 +433,15 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.priceList.fontFamily,
       letterSpacing: TypographyV2.priceList.letterSpacing,
       fontVariant: ['tabular-nums'],
+      textAlign: 'right' },
+    // Running balance — the quiet line under the amount, LedgerRow's grammar.
+    txBalance: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      fontVariant: ['tabular-nums'],
+      color: colors.textMuted,
       textAlign: 'right' },
     sectionHeader: {
       paddingTop: Space.lg,

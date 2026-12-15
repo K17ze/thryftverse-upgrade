@@ -38,11 +38,6 @@ interface Props {
   /** The single commit action's state. Drives SHAPE (fill/border/icon and
    *  pressability); the label arrives separately as `payLabel`. */
   commitState?: CheckoutCommitState;
-  /** Evidence-gated trust facts for the flat strip immediately ABOVE the
-   *  commit action. Each flag is backed by a resolved order/quote fact. */
-  protectionConfirmed?: boolean;
-  returnsLabel?: string | null;
-  cardBackedTender?: boolean;
   /** iOS keyboard inset — lifts the sticky dock so the CTA is never covered. */
   keyboardInset?: number;
   /** Whether a digital wallet (Apple Pay / Google Pay) is available as a
@@ -69,11 +64,23 @@ interface Props {
   onHeightChange?: (height: number) => void;
 }
 
-// Sticky order summary + flat trust strip + Pay dock.
+// Sticky order summary + Pay dock.
 // Composition: ONE dominant figure (the authoritative total), one commit
-// action, and a single evidence-gated trust row above it. Line items are
-// quiet, right-constrained and tabular. Trust marks use the 16pt status floor.
-// No card-on-card stack, no restated headings, no fabricated assurance.
+// action. Line items are quiet, right-constrained and tabular. No
+// card-on-card stack, no restated headings, no fabricated assurance.
+//
+// The dock deliberately carries NO trust badges. The evidence-gated trust
+// facts (protection / secure tender / returns) render once — in the inline
+// cluster under the payment row (CheckoutTrustCluster), where the anxiety
+// they soothe actually peaks — and the CommitmentScreen shell contract
+// (components/flagship/COMPOSITION_GUIDE.md) assigns protection to the
+// children layer and reserves the commitBar for the single primary action.
+// Reference grounding (REA, Coinbase 14.42.24 / Stripe PaymentSheet, and
+// the documented Depop checkout): the commit dock is total + one button;
+// fee and trust detail lives in the summary disclosure, never as chrome
+// stacked above the buy action. Printing the same three flags in both
+// places duplicated every label in one viewport (§4 duplicate-label defect)
+// and grew the dock until the total competed with its own footnotes.
 function CheckoutFooterBase({
   itemLabel,
   deliveryLabel,
@@ -87,9 +94,6 @@ function CheckoutFooterBase({
   payDisabled,
   isSubmitting,
   commitState = 'ready',
-  protectionConfirmed = false,
-  returnsLabel,
-  cardBackedTender = false,
   keyboardInset = 0,
   walletAvailable,
   showApplePay,
@@ -117,8 +121,6 @@ function CheckoutFooterBase({
   // or the applicable standard rate. Never part of the total or a charge.
   const vatIncludedRowLabel = t('checkout.vatIncluded');
   const vatIncludedValue = vatIncludedLabel ?? `${Math.round(UK_VAT_STANDARD_RATE * 100)}%`;
-  const showTrust = protectionConfirmed || cardBackedTender
-    || (returnsLabel != null && returnsLabel.length > 0);
   const commitIcon = (() => {
     if (isSubmitting || commitState === 'pending') {
       return <PulsingDot color={colors.textInverse} reducedMotion={reducedMotion} />;
@@ -143,38 +145,6 @@ function CheckoutFooterBase({
       ]}
       onLayout={(e) => onHeightChange?.(e.nativeEvent.layout.height)}
     >
-      {/* Evidence-gated trust, one flat row directly above the commit action.
-          Only facts already resolved from the order/quote are shown; no badge
-          is fabricated and no legal block crowds the CTA. */}
-      {showTrust ? (
-        <View style={styles.trustStrip} accessibilityRole="text">
-          {protectionConfirmed ? (
-            <View style={styles.trustItem}>
-              <AppIcon name="protection" variant="filled" size={IconSize.sm} color="successText" decorative />
-              <Text style={styles.trustTextProtection} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {t('checkout.footer.buyerProtectionShort')}
-              </Text>
-            </View>
-          ) : null}
-          {cardBackedTender ? (
-            <View style={styles.trustItem}>
-              <AppIcon concept="lock" variant="filled" size={IconSize.sm} color="textMuted" decorative />
-              <Text style={styles.trustTextMuted} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {t('checkout.securePayment')}
-              </Text>
-            </View>
-          ) : null}
-          {returnsLabel != null && returnsLabel.length > 0 ? (
-            <View style={styles.trustItem}>
-              <AppIcon name="return-down-back-outline" size={IconSize.sm} color="textMuted" decorative />
-              <Text style={styles.trustTextMuted} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-                {returnsLabel}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
       {/* Compact cost breakdown — inline above the CTA (2026 checkout UX) */}
       <Pressable
         style={({ pressed }) => [styles.compactSummary, pressed && styles.compactSummaryPressed]}
@@ -362,33 +332,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.background,
     ...Elevation.floating,
-  },
-  // One flat trust row — no nested cards. Wraps at large text rather than
-  // clipping; each item stays a single short line (Design.md:956,1012).
-  trustStrip: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Space.smPlus,
-    paddingBottom: Space.xs,
-  },
-  trustItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xxs,
-    flexShrink: 1,
-  },
-  trustTextProtection: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: FontFamily.medium,
-    lineHeight: TypographyV2.meta.lineHeight,
-    color: colors.successText,
-  },
-  trustTextMuted: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: FontFamily.medium,
-    lineHeight: TypographyV2.meta.lineHeight,
-    color: colors.textMuted,
   },
   compactSummary: {
     paddingVertical: Space.sm,

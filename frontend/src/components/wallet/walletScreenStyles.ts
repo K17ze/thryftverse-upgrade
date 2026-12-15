@@ -20,8 +20,12 @@ export const walletScreenStyles = StyleSheet.create({
     paddingHorizontal: 0 },
 
   // ── Balance hero — flat, no card (spec 17 viewport 1) ──
+  // The extra top breath is the dominant-object rule: the balance is the
+  // first thing under the header and must own its band (Coinbase/Robinhood
+  // hero rhythm — REA grounding, see ledgerViewModels amount-tone note).
   balanceHero: {
-    paddingVertical: Space.sm },
+    paddingTop: Space.md,
+    paddingBottom: Space.sm },
   balanceHeader: {
     flexDirection: 'row',
     alignItems: 'center',

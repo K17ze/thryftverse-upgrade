@@ -31,6 +31,39 @@ export type CommerceDetailFamily = 'direct' | 'auction' | 'co_own';
 export const COMMERCE_DETAIL_COMPACT_WIDTH = 390;
 
 /**
+ * Product-detail media-stage viewport fraction — the height contract for
+ * the dominant object of the detail page.
+ *
+ * The media stage is the first viewport's dominant object (COMPOSITION_GUIDE
+ * MediaStageScreen: "Media is the dominant object and the primary colour of
+ * the screen"). The fractions are authored against reference evidence:
+ * eBay's item page gives the media gallery the top half of the page
+ * (`vi_media_gallery_fragment_layout` + the `vi_pages_thumbnail_image`
+ * rail family, eBay 6.280 resource inventory) and Depop's item carousel
+ * runs roughly half the viewport. Compact widths take the lower fraction
+ * so the identity chapter's title + price still peek below the stage —
+ * item truth stays above the fold without starving the media.
+ *
+ * These values establish the screen's silhouette. A mechanical sweep must
+ * not shave them (a hit-target offset once did, dropping the stage under
+ * its dominance bar); the loading skeleton receives the same fraction via
+ * its `heroFraction` prop so loading→populated geometry never shifts.
+ */
+export const COMMERCE_DETAIL_MEDIA_STAGE_FRACTION = {
+  compact: 0.46,
+  standard: 0.52,
+} as const;
+
+/** Media-stage viewport fraction for a detail screen at the shared
+ *  commerce-compact threshold. Pure so the dominance contract is testable
+ *  without mounting the screen. */
+export function commerceDetailMediaStageFraction(isCommerceCompact: boolean): number {
+  return isCommerceCompact
+    ? COMMERCE_DETAIL_MEDIA_STAGE_FRACTION.compact
+    : COMMERCE_DETAIL_MEDIA_STAGE_FRACTION.standard;
+}
+
+/**
  * Section rhythm variants.
  *
  * Per spec 05 §2:

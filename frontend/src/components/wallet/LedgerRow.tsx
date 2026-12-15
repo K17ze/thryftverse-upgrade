@@ -7,11 +7,12 @@ import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatRelativeTime } from '../../utils/dateFormat';
-import { formatCoOwnIze, type CurrencyDisplayMode } from '../../utils/currency';
-import type { SupportedCurrencyCode } from '../../constants/currencies';
+import { formatCoOwnIze } from '../../utils/currency';
 import {
+  formatLedgerBalanceText,
   getLedgerKindMeta,
   isSupportedLedgerCurrency,
+  resolveLedgerAmountTone,
   resolveLedgerSettlement } from './ledgerViewModels';
 import type { WalletLedgerItem } from '../../services/walletApi';
 
@@ -50,14 +51,18 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
   const amountText = item.asset === '1ZE'
     ? `${sign}${formatCoOwnIze(Math.abs(item.amountDisplay), 3)}`
     : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
-  const balanceText = formatLedgerBalance(item, formatFromFiat);
+  const balanceText = formatLedgerBalanceText(item, formatFromFiat);
 
   // Direction-aware icon color: inflows use success, outflows use
   // textSecondary, neutral trades use brand.
   const iconColor = isPositive
     ? colors.successText
     : kindInfo.direction === 'neutral' ? colors.brand : colors.textSecondary;
-  const amountColor = isPositive ? colors.successText : colors.textPrimary;
+  // The amount column takes its tone from the same fail-closed settlement
+  // gate as the chip: pending money recedes, failed alarms, canceled goes
+  // quiet — only a settled row wears the direction tone (reconciling-ledger
+  // grammar; see resolveLedgerAmountTone for the REA grounding).
+  const amountColor = colors[resolveLedgerAmountTone(settlement, isPositive ? 'successText' : 'textPrimary')];
 
   // Same spoken grammar as WalletTransactionHistory's row: the reader
   // hears the direction in words, not just the glyph.
@@ -127,20 +132,6 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
  *  announced only by colour or glyph is not state (AGENTS.md §18). */
 function withSettlement(base: string, settlementLabel: string | null): string {
   return settlementLabel ? `${base}, ${settlementLabel}` : base;
-}
-
-function formatLedgerBalance(
-  item: WalletLedgerItem,
-  formatFiat: (amount: number, currency: SupportedCurrencyCode, options?: { displayMode?: CurrencyDisplayMode }) => string
-): string {
-  if (!Number.isFinite(item.balanceAfterDisplay)) return '—';
-  // Same formatter as the amount column — a negative balance keeps its
-  // sign through formatCoOwnIze's own minus handling.
-  if (item.asset === '1ZE') return formatCoOwnIze(item.balanceAfterDisplay, 3);
-  return formatFiat(
-    item.balanceAfterDisplay,
-    isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP',
-    { displayMode: 'fiat' });
 }
 
 /** Sticky month rail — month label left, signed month net right. */

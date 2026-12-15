@@ -36,7 +36,6 @@ import { CheckoutSkeleton } from '../components/checkout/CheckoutSkeleton';
 import { CheckoutHeader } from '../components/checkout/CheckoutHeader';
 import { CheckoutGuardScaffold } from '../components/checkout/CheckoutGuardScaffold';
 import { CheckoutGuardState } from '../components/checkout/CheckoutGuardState';
-import { CheckoutProgressDots } from '../components/checkout/CheckoutProgressDots';
 import { CheckoutPartialDataBanner } from '../components/checkout/CheckoutPartialDataBanner';
 import { CheckoutSelectionSection } from '../components/checkout/CheckoutSelectionSection';
 import { CheckoutBalanceSection } from '../components/checkout/CheckoutBalanceSection';
@@ -900,8 +899,7 @@ export default function CheckoutScreen() {
     formattedTotal: formatFromFiat(TOTAL, 'GBP'),
   });
 
-  const { deliveryStepComplete, paymentStepComplete, reviewStepComplete } =
-    computeCheckoutStepCompletion({
+  const { paymentStepComplete } = computeCheckoutStepCompletion({
       hasSavedAddressId: !!savedAddress?.id,
       hasCarrier: hasCurrentDelivery,
       useOnezePayment,
@@ -956,15 +954,14 @@ export default function CheckoutScreen() {
 
       <CommerceDetailOfflineBanner isOffline={isOffline} />
 
-      {/* 1a. Compact progress indicator — three logical sections shown as a
-          thin dot row. Reduces anxiety by making the checkout scope visible
-          at a glance (2026 UX research). No large stepper — just dots and
-          labels, sober and informational. */}
-      <CheckoutProgressDots
-        deliveryComplete={deliveryStepComplete}
-        paymentComplete={paymentStepComplete}
-        reviewComplete={reviewStepComplete}
-      />
+      {/* No progress stepper here. The CommitmentScreen shell (COMPOSITION_
+          GUIDE.md) is header → item truth → selection rows → commit bar; the
+          three "Delivery / Payment / Review" states the old dot row restated
+          are already legible in the selection rows themselves (filled brand
+          icon + value vs. empty state), and the reference commit surfaces
+          (Stripe PaymentSheet in Coinbase 14.42.24 per REA; Depop's checkout)
+          draw no stepper at all. A centred dot-and-label trio above the item
+          was chrome over the money and a duplicated-heading tell (§4). */}
 
       {/* Partial-data inline prompt (§14). Quiet, friendly — the checkout is
           still usable. Distinct from full error states. */}
@@ -1259,9 +1256,6 @@ export default function CheckoutScreen() {
         payDisabled={payDisabled}
         isSubmitting={isSubmitting}
         commitState={commitState}
-        protectionConfirmed={protectionTrust != null}
-        returnsLabel={returnsTrustLabel}
-        cardBackedTender={cardBackedTender}
         keyboardInset={keyboardInset}
         walletAvailable={walletAvailable}
         // Branded tender CTAs fail closed: unverified capabilities (null

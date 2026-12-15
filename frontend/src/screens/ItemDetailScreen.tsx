@@ -43,6 +43,7 @@ import {
   CommerceIdentityBlock,
   CommerceTrustDossier,
   CommerceActionDock,
+  commerceDetailMediaStageFraction,
 } from '../components/commerce/detail';
 import {
   ItemDetailStateCanvas,
@@ -69,7 +70,6 @@ import {
 import { LISTING_VISIBILITY_REASONS, isSoldListing } from '../../../packages/domain/listingCapabilities';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { Space } from '../theme/designTokens';
-import { IconHitTarget } from '../theme/iconTokens';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { t } from '../i18n';
 import { useItemDetailData } from '../hooks/itemDetail/useItemDetailData';
@@ -94,8 +94,15 @@ export default function ItemDetailScreen() {
   const { t: tListing } = useAppTranslation('listing');
   const insets = useSafeAreaInsets();
   const { height: screenHeight, isCommerceCompact: isCompactScreen } = useBreakpoint();
-  const galleryHeightFraction = Math.max(0.35,
-    (isCompactScreen ? 0.46 : 0.52) - IconHitTarget.min / Math.max(1, screenHeight));
+  // The media stage is the first viewport's dominant object, and the
+  // fraction is the detail family's owned geometry contract (REA-grounded:
+  // eBay's item gallery runs the top half of the page, Depop's carousel
+  // ~half the viewport — see COMMERCE_DETAIL_MEDIA_STAGE_FRACTION). A
+  // batch sweep once shaved a 44pt hit-target offset off this fraction and
+  // dropped the stage under its dominance bar; the same value feeds the
+  // loading skeleton's `heroFraction`, so the loading→populated swap never
+  // shifts geometry.
+  const galleryHeightFraction = commerceDetailMediaStageFraction(isCompactScreen);
   // Window-size content gutter (eBay EBAY-003): body sections self-pad at
   // the 16pt keyline (Space.md); the scroll container adds only the DELTA
   // to the resolved window gutter so every padded child lands on the
