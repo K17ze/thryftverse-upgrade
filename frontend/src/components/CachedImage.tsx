@@ -545,9 +545,17 @@ function CachedImageComponent({
         )
       ) : (
       <>
-      {/* Shimmer placeholder */}
+      {/* Placeholder first paint. The sweep sits directly on the container's
+          own tone — `colors.surface`, or the caller's canvas via
+          `containerStyle` — because the container already owns the backdrop
+          this placeholder covers. A hardcoded `surfaceAlt` fill here flashed
+          a light panel over a fullscreen dark stage in light theme (the
+          stage paints its canvas through `containerStyle`), breaking both
+          first-paint honesty and light/dark parity (AGENTS §4, §15;
+          Pinterest ships `animated_pin_placeholder` /
+          `grid_placeholder_loading_gradient` rather than a flat panel). */}
       {!loaded && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={StyleSheet.absoluteFill}>
           <AnimatedLinearGradient
             colors={['transparent', 'rgba(255,255,255,0.06)', 'transparent']}
             start={{ x: 0, y: 0.5 }}

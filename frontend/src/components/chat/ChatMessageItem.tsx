@@ -152,17 +152,6 @@ export function ChatMessageItem({
       letterSpacing: LetterSpacing.caps,
       textTransform: 'uppercase' },
 
-    // Quiet date chip — same small-card radius and hairline stroke the
-    // commerce cards use, so the separator reads as part of the message
-    // surface rather than loose uppercase text floating in the list.
-    datePill: {
-      paddingHorizontal: Space.smPlus,
-      paddingVertical: Space.xxs,
-      borderRadius: Radius.sm,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceAlt },
-
     msgRow: {
       flexDirection: "column",
       width: "100%",
@@ -263,12 +252,16 @@ export function ChatMessageItem({
   const showDateSeparator = dateSeparatorIndices.has(index);
   const dateLabel = msg.date ? formatDateSeparator(msg.date) : null;
 
+  // Date separator — quiet centered type, no container. A day boundary is a
+  // timestamp, not a status: a filled, stroked chip here draws a bordered
+  // surface into the middle of the thread that the thread's own messages have
+  // no reason to compete with (AGENTS.md §4 — visible containment must have
+  // meaning; separators are hairlines or nothing). The references render the
+  // day as plain muted text for the same reason.
   const dateSeparator =
     showDateSeparator && dateLabel ? (
       <View style={styles.dateWrap} accessibilityRole="header">
-        <View style={styles.datePill}>
-          <Text style={styles.dateText}>{dateLabel}</Text>
-        </View>
+        <Text style={styles.dateText}>{dateLabel}</Text>
       </View>
     ) : null;
 
@@ -393,8 +386,8 @@ export function ChatMessageItem({
           accessibilityRole="button"
           accessibilityLabel={
             selectedMessageIds.has(msg.id)
-              ? "Deselect message"
-              : "Select message"
+              ? t('conversation.deselectMessage')
+              : t('conversation.selectMessage')
           }
           accessibilityState={{ selected: selectedMessageIds.has(msg.id) }}
         >
@@ -628,13 +621,18 @@ function UnreadMessagesDivider() {
       accessibilityLabel={label}
       accessibilityRole="text"
     >
-      <View style={[dividerStyles.line, { backgroundColor: colors.brand }]} />
+      {/* The rules are hairline neutrals; only the label carries brand. Two
+          full-strength brand rules mid-thread compete with the brand-filled
+          outgoing bubbles and make the read boundary louder than the messages
+          it separates — the boundary stays distinct through the pill, quiet
+          through the rules. */}
+      <View style={[dividerStyles.line, { backgroundColor: colors.border }]} />
       <View style={[dividerStyles.badge, { backgroundColor: colors.brandSubtle }]}>
         <Text style={[dividerStyles.text, { color: colors.brand }]}>
           {label}
         </Text>
       </View>
-      <View style={[dividerStyles.line, { backgroundColor: colors.brand }]} />
+      <View style={[dividerStyles.line, { backgroundColor: colors.border }]} />
     </View>
   );
 }

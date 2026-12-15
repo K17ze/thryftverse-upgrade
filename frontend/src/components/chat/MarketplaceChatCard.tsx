@@ -501,23 +501,24 @@ export function MarketplaceChatCard({
     );
   }
 
-  // ── 2. PRODUCT SHARE CARD (Pinterest & Instagram Direct 2026 standard) ─────
+  // ── 2. PRODUCT SHARE CARD ──────────────────────────────────────────────────
+  // Feed grammar, not a badge-over-image card: the discovery tile (ProductCard)
+  // puts the price BELOW the media in the info section and reserves on-media
+  // overlays for legibility only. A price pill floating on the image made the
+  // in-thread share read as a different object grammar from the feed the same
+  // listing lives in, so the card now mirrors the tile: media → brand → title
+  // → price row (price + struck original, the tile's DEP-010/014 deal row) →
+  // seller.
   if (type === 'listing_share' && listing) {
     const displayPrice = formattedPrice ?? formatFromFiat(listing.price, DEFAULT_CURRENCY_CODE, { displayMode: "fiat" });
+    const hasPriceDrop =
+      typeof listing.originalPrice === 'number' && listing.originalPrice > listing.price;
     return (
       <View style={[styles.shareCard, isMe ? styles.shareCardMe : styles.shareCardThem]}>
-        {/* Editorial Product Image with floating price badge */}
+        {/* Editorial product image — no overlay chrome; the sold state keeps
+            the tile's scrim + centered label treatment. */}
         <View style={styles.shareImageContainer}>
           <CachedImage uri={listing.image} style={styles.shareImage} contentFit="cover" />
-          <View style={styles.shareFloatingPill}>
-            <Text style={styles.shareFloatingPrice}>{displayPrice}</Text>
-            {listing.condition && (
-              <>
-                <View style={styles.sharePillDot} />
-                <Text style={styles.shareFloatingCondition}>{listing.condition}</Text>
-              </>
-            )}
-          </View>
           {listing.isSold && (
             <View style={styles.shareSoldOverlay}>
               <Text style={styles.shareSoldText}>{t('listingShare.sold')}</Text>
@@ -529,12 +530,31 @@ export function MarketplaceChatCard({
         <View style={styles.shareContent}>
           {listing.brand && (
             <Text style={styles.shareBrandEyebrow} numberOfLines={1}>
-              {listing.brand.toUpperCase()}
+              {listing.brand}
             </Text>
           )}
           <Text style={styles.shareTitle} numberOfLines={2}>
             {listing.title}
           </Text>
+
+          {/* Price row — the tile's hero price line: tabular price, struck
+              original beside it when the share carries a drop, condition as
+              quiet meta. Same facts, same reading order as the feed. */}
+          <View style={styles.sharePriceRow}>
+            <Text style={styles.sharePrice} numberOfLines={1}>
+              {displayPrice}
+            </Text>
+            {hasPriceDrop && (
+              <Text style={styles.sharePriceWas} numberOfLines={1}>
+                {formatFromFiat(listing.originalPrice!, DEFAULT_CURRENCY_CODE, { displayMode: "fiat" })}
+              </Text>
+            )}
+            {listing.condition && (
+              <Text style={styles.shareCondition} numberOfLines={1}>
+                {listing.condition}
+              </Text>
+            )}
+          </View>
 
           {/* Seller / Trust row */}
           {listing.sellerUsername && (
@@ -965,35 +985,9 @@ const createStyles = (colors: ThemeColors) =>
       width: '100%',
       height: '100%',
     },
-    shareFloatingPill: {
-      position: 'absolute',
-      bottom: 10,
-      left: 10,
-      backgroundColor: colors.mediaOverlayScrim,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: Space.smMd,
-      paddingVertical: Space.xs,
-      borderRadius: Radius.full,
-      gap: Space.xsSm,
-    },
-    shareFloatingPrice: {
-      fontSize: TypographyV2.captionElevated.size,
-      fontFamily: FontFamily.bold,
-      color: colors.mediaOverlayText,
-      fontVariant: ['tabular-nums'],
-    },
-    sharePillDot: {
-      width: 3,
-      height: 3,
-      borderRadius: Radius.full,
-      backgroundColor: colors.scrimTextTertiary,
-    },
-    shareFloatingCondition: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.medium,
-      color: colors.scrimTextSecondary,
-    },
+    // Sold — the tile's treatment: scrim + centered uppercase label in fixed
+    // scrim ink. The scrim is always dark, so a theme text token would flip
+    // to invisible in dark mode (same contract as ProductCard.soldLabel).
     shareSoldOverlay: {
       ...StyleSheet.absoluteFill,
       backgroundColor: colors.overlay,
@@ -1001,24 +995,58 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     shareSoldText: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: FontFamily.bold,
-      color: colors.mediaOverlayText,
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.body.fontFamily,
+      color: colors.scrimTextPrimary,
+      letterSpacing: LetterSpacing.caps,
+      textTransform: 'uppercase',
     },
     shareContent: {
       padding: Space.md - 2,
-      gap: Space.sm,
+      gap: Space.xsSm,
     },
+    // Brand eyebrow — the tile's restraint: meta size, secondary ink, no
+    // forced caps (casing is a locale concern; the tile does not transform).
     shareBrandEyebrow: {
       fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.bold,
-      color: colors.textMuted,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
     },
     shareTitle: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,
       color: colors.textPrimary,
       lineHeight: TypographyV2.captionElevated.lineHeight,
+    },
+    // Price row — the tile's hero line: tabular price as the anchor, struck
+    // original beside it, condition as quiet meta trailing the row.
+    sharePriceRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: Space.xsSm,
+    },
+    sharePrice: {
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.body.fontFamily,
+      color: colors.textPrimary,
+      letterSpacing: TypographyV2.body.letterSpacing,
+      fontVariant: ['tabular-nums'],
+    },
+    sharePriceWas: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      textDecorationLine: 'line-through',
+      fontVariant: ['tabular-nums'],
+    },
+    shareCondition: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      flexShrink: 1,
     },
     shareSellerRow: {
       flexDirection: 'row',

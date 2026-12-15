@@ -88,6 +88,16 @@ import { preloadMediaStageWindow } from './mediaStagePrefetch';
 
 /** Page canvas for a full-bleed stage. Media is the only content on it. */
 const STAGE_CANVAS = '#111111';
+/** Idle delay before the stage's bottom chrome recedes, leaving the frame as
+ *  media and nothing else. Same 3s rhythm as the inline carousel's video
+ *  controls. REA (Pinterest 14.43.0, zip-level resource evidence): the
+ *  fullscreen "closeup" surface keeps its chrome in transient
+ *  `closeup_drawer_*` layers and placeholder-first paint
+ *  (`animated_pin_placeholder`, `grid_placeholder_loading_gradient`) — not
+ *  persistent bars over the photo. Class names in both reference APKs are
+ *  obfuscated, so this rests on resource names + Design.md's media-overlay
+ *  rules rather than decompiled logic. */
+const CHROME_IDLE_MS = 3000;
 const THUMBNAIL_STRIDE = Control.hit + Space.xs;
 const THUMBNAIL_EDGE = 36;
 const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
@@ -519,6 +529,12 @@ function MediaStageVideoPage({
               contentFit={item.fit === 'cover' ? 'cover' : 'contain'}
               containerStyle={StyleSheet.absoluteFill}
               focalPoint={item.focalPoint ?? undefined}
+              /* The poster is the video's first paint — it gets the same
+                 blurhash → LQIP seam the image pages carry, so a clip opens
+                 on its placeholder instead of a flat canvas while the poster
+                 decodes (AGENTS §15). Fail-closed: null renders nothing. */
+              previewUri={item.blurhash ? undefined : item.lqip ?? undefined}
+              blurhash={item.blurhash ?? undefined}
             />
             <View pointerEvents="box-none" style={styles.posterPlayArea}>
               <AnimatedPressable
@@ -666,21 +682,82 @@ export function MediaStage({
 
   const showChrome = items.length > 1 && chrome !== 'none';
 
-  // Tap-to-toggle chrome. It starts visible so Close and the position are
-  // discoverable the moment the stage opens.
+  // Tap-to-toggle chrome. It starts visible so the filmstrip and position are
+  // discoverable the moment the stage opens, then recedes on idle so the
+  // frame is the media and nothing else. The close control and its scrim are
+  // the persistent navigation layer and never recede — a hidden exit is a
+  // navigation defect, not restraint.
   const [chromeVisible, setChromeVisible] = useState(true);
   const chromeOpacity = useSharedValue(1);
+  const chromeRecedeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearChromeRecedeTimer = useCallback(() => {
+    if (chromeRecedeTimer.current) {
+      clearTimeout(chromeRecedeTimer.current);
+      chromeRecedeTimer.current = null;
+    }
+  }, []);
+
+  // Automatic paths (idle recede, paging re-surface) fade — a passive state
+  // change does not earn a spring. The manual toggle keeps its spring.
+  const setChromeFade = useCallback((shown: boolean) => {
+    setChromeVisible(shown);
+    chromeOpacity.value = reducedMotion
+      ? Number(shown)
+      : withTiming(Number(shown), { duration: Motion.duration.normal });
+  }, [chromeOpacity, reducedMotion]);
+
+  // The recede gate is read through a ref: `caption` is a ReactNode whose
+  // identity changes on every parent render, and a scheduler that depended
+  // on it would be re-armed (and the chrome kept alive) by any unrelated
+  // parent update.
+  const chromeRecedeGate = useRef(false);
+  chromeRecedeGate.current = fullscreen && (showChrome || Boolean(caption));
+
+  const scheduleChromeRecede = useCallback(() => {
+    clearChromeRecedeTimer();
+    if (!chromeRecedeGate.current) return;
+    chromeRecedeTimer.current = setTimeout(() => {
+      chromeRecedeTimer.current = null;
+      setChromeFade(false);
+    }, CHROME_IDLE_MS);
+  }, [clearChromeRecedeTimer, setChromeFade]);
+
+  useEffect(() => {
+    scheduleChromeRecede();
+    return clearChromeRecedeTimer;
+  }, [scheduleChromeRecede, clearChromeRecedeTimer]);
+
+  // Paging re-surfaces the chrome: knowing where you are in the set is the
+  // filmstrip's job, and the idle timer re-arms from the new page.
+  const lastActiveIndex = useRef(activeIndex);
+  useEffect(() => {
+    if (lastActiveIndex.current === activeIndex) return;
+    lastActiveIndex.current = activeIndex;
+    if (!chromeRecedeGate.current) return;
+    setChromeFade(true);
+    scheduleChromeRecede();
+  }, [activeIndex, scheduleChromeRecede, setChromeFade]);
+
   const toggleChrome = useCallback(() => {
     const next = !chromeVisible;
     setChromeVisible(next);
     chromeOpacity.value = reducedMotion ? Number(next) : withSpring(Number(next), spring.tap);
+    if (next) {
+      scheduleChromeRecede();
+    } else {
+      clearChromeRecedeTimer();
+    }
     if (chrome !== 'filmstrip') return;
     AccessibilityInfo.announceForAccessibility(
       next
         ? resolvedLabels.filmstripShown ?? 'Filmstrip shown'
         : resolvedLabels.filmstripHidden ?? 'Filmstrip hidden',
     );
-  }, [chrome, chromeVisible, chromeOpacity, reducedMotion, resolvedLabels.filmstripHidden, resolvedLabels.filmstripShown, spring]);
+  }, [
+    chrome, chromeVisible, chromeOpacity, clearChromeRecedeTimer, reducedMotion, spring,
+    resolvedLabels.filmstripHidden, resolvedLabels.filmstripShown, scheduleChromeRecede,
+  ]);
 
   const chromeStyle = useAnimatedStyle(() => ({
     opacity: chromeOpacity.value,
@@ -825,7 +902,7 @@ export function MediaStage({
           <View style={styles.actionGroup} pointerEvents="box-none">{actions}</View>
           {onClose ? (
             <AnimatedPressable
-              style={styles.closeButton}
+              style={[styles.closeButton, canvasColor ? styles.closeButtonLocalContrast : null]}
               onPress={onClose}
               {...PressPresets.iconButton}
               accessibilityLabel={resolvedLabels.close ?? 'Close fullscreen viewer'}
@@ -876,6 +953,11 @@ export function MediaStage({
                         derivatives={item.kind === 'image' ? item.derivatives : undefined}
                         previewUri={item.blurhash ? undefined : item.lqip ?? undefined}
                         blurhash={item.blurhash ?? undefined}
+                        /* Thumbnails are cover crops of arbitrary photos —
+                           the authored focal point keeps the garment or
+                           object in frame instead of a blind centre crop
+                           (AGENTS §15: never rely on `cover` blindly). */
+                        focalPoint={item.focalPoint ?? undefined}
                         style={[styles.thumbImage, isActive && styles.thumbImageActive]}
                         containerStyle={{
                           borderRadius: Radius.sm,
@@ -993,12 +1075,20 @@ const createStageStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm },
+  // Close is a transparent 44pt target on a scrim-backed stage: the top
+  // scrim already owns glyph legibility, so an opaque disc here was a second
+  // (and loudest) chrome surface over the media — what AGENTS §4 forbids
+  // ("ordinary Back... default to transparent 44pt targets"). A stage that
+  // inherits a light surface renders no scrim, so there the control owns its
+  // smallest local contrast treatment instead. Legibility is always owned
+  // by exactly one layer.
   closeButton: {
     width: Control.hit,
     height: Control.hit,
     borderRadius: Radius.full,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center' },
+  closeButtonLocalContrast: {
     backgroundColor: colors.overlay },
   bottomChrome: {
     position: 'absolute',

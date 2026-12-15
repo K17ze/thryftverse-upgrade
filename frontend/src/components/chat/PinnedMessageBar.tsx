@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { LetterSpacing, Radius, Space } from '../../theme/designTokens';
+import { Radius, Space } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { Caption } from '../ui/Text';
 import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface PinnedMessageBarProps {
   senderLabel: string;
@@ -34,6 +35,7 @@ export function PinnedMessageBar({
   onPress,
 }: PinnedMessageBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -41,25 +43,25 @@ export function PinnedMessageBar({
       onPress={onPress}
       style={styles.container}
       accessibilityRole="button"
-      accessibilityLabel={`Pinned message from ${senderLabel}`}
+      accessibilityLabel={t('conversation.pinnedMessageA11y', { name: senderLabel })}
       accessibilityHint={text}
     >
-      <View style={styles.iconWrap}>
-        <AppIcon name="pin" size="xs" color={colors.brand} decorative />
-      </View>
+      {/* The pin glyph alone names the bar's state. It used to sit in a 28pt
+          brandSubtle circle — containment around an icon that already reads
+          as a pin is decorative chrome (AGENTS.md §4); the glyph is the
+          label. */}
+      <AppIcon name="pin" size={IconSize.sm} color={colors.brand} decorative />
       <View style={styles.content}>
-        <Caption color={colors.brand} style={styles.senderLabel} numberOfLines={1}>
+        <Text style={styles.senderLabel} numberOfLines={1}>
           {senderLabel}
-        </Caption>
+        </Text>
         <Text style={styles.text} numberOfLines={1}>
           {text}
         </Text>
       </View>
       {additionalCount > 0 ? (
         <View style={styles.countBadge}>
-          <Caption color={colors.textInverse} style={styles.countText}>
-            +{additionalCount}
-          </Caption>
+          <Text style={styles.countText}>+{additionalCount}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -78,21 +80,18 @@ const createStyles = (colors: ThemeColors) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
-    iconWrap: {
-      width: 28,
-      height: 28,
-      borderRadius: Radius.full,
-      backgroundColor: colors.brandSubtle,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
     content: {
       flex: 1,
       gap: 0,
     },
+    // Sender name in normal case, meta weight — the pinned message is a
+    // quiet banner, not a second header. The uppercase brand caption it
+    // replaces labeled an object the pin glyph and the text already named.
     senderLabel: {
-      letterSpacing: LetterSpacing.caps,
-      textTransform: 'uppercase',
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      lineHeight: TypographyV2.meta.lineHeight,
     },
     text: {
       fontSize: TypographyV2.body.size,
@@ -100,8 +99,10 @@ const createStyles = (colors: ThemeColors) =>
       color: colors.textSecondary,
       lineHeight: TypographyV2.body.lineHeight,
     },
+    // The extra-count is metadata, not a call to action: surface tone, not a
+    // brand-fill badge competing with the thread's primary actions.
     countBadge: {
-      backgroundColor: colors.brand,
+      backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.full,
       paddingHorizontal: Space.xsSm,
       paddingVertical: Space.xxs,
@@ -109,6 +110,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     countText: {
-      letterSpacing: LetterSpacing.normal,
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
     },
   });

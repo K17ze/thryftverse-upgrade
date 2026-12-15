@@ -57,15 +57,17 @@ export function SkeletonChatLoader({ count = 8 }: { count?: number }) {
       {/* Date-divider placeholder. The real list opens with a centered date
           separator (ChatMessageItem:dateWrap); without it the loader's first
           row lands where the divider should be and the list visibly jumps
-          when data arrives. Same hairline-stroke grammar as the live divider. */}
+          when data arrives. The live separator is plain quiet type with no
+          container, so the placeholder is a bare line box — same height, no
+          stroked chip to un-draw on arrival. */}
       <View style={styles.dateWrap} pointerEvents="none" accessible={false}>
         <ShimmerBar
-          width={72 + Space.smPlus * 2}
-          // Derived from ChatMessageItem's datePill: meta line box + its
-          // vertical padding + hairline border, so loading and live rows
-          // occupy the same height instead of shifting on arrival.
-          height={TypographyV2.meta.lineHeight + Space.xxs * 2 + 1}
-          style={[styles.dateBar, { borderColor: colors.border }]}
+          width={88}
+          // Derived from ChatMessageItem's dateText: the meta line box, so
+          // loading and live rows occupy the same height instead of shifting
+          // on arrival.
+          height={TypographyV2.meta.lineHeight}
+          style={styles.dateBar}
           color={barColor}
           progress={progress}
         />
@@ -152,9 +154,7 @@ const styles = StyleSheet.create({
     marginVertical: Space.md,
     alignSelf: 'center' },
   dateBar: {
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent' },
+    borderRadius: Radius.sm },
   // Matches MessageBubble row: flexDirection row, alignItems flex-end, gap Space.sm.
   row: {
     flexDirection: 'row',

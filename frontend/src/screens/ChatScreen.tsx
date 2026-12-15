@@ -71,8 +71,16 @@ export default function ChatScreen({ navigation, route }: Props) {
     screenRoot: {
       flex: 1,
       backgroundColor: colors.background },
+    // The dots sit in the incoming bubble's column, not at the thread edge:
+    // MessageBubble insets every bubble by row padding (16) + the always
+    // present 28pt avatar/spacer + the 8pt column gap. A typing indicator
+    // floating 28pt left of where the peer's next message will land reads as
+    // misaligned chrome; aligned, it reads as the peer's turn in the thread.
+    // (TypingIndicator's own container adds its Space.sm leading inset, so
+    // the row pads by the avatar + gap only: 16 + 28 + 8 = the bubble column.)
     typingRow: {
-      paddingHorizontal: Space.md,
+      paddingLeft: Space.md + 28,
+      paddingRight: Space.md,
       paddingBottom: Space.xxs,
       alignItems: 'flex-start' } }), [colors]);
 

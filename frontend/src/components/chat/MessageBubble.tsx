@@ -438,7 +438,7 @@ function MessageBubbleBase({
             {isAgent ? (
               <View style={[styles.aiChip, { backgroundColor: colors.brandSubtle, borderColor: colors.borderSubtle }]}>
                 <AppIcon concept="sparkle" size={IconSize.micro} color={colors.brand} decorative />
-                <Text style={[styles.aiChipText, { color: colors.brand }]}>AI</Text>
+                <Text style={[styles.aiChipText, { color: colors.brand }]}>{t('conversation.ai')}</Text>
               </View>
             ) : null}
           </View>
@@ -492,7 +492,9 @@ function MessageBubbleBase({
                   <View style={styles.uploadProgressBar}>
                     <ActivityIndicator size="small" color={colors.textInverse} />
                   </View>
-                  <Text style={styles.uploadText}>Sending…</Text>
+                  {/* Receipt copy comes from the messaging catalogue — the
+                      same contract the delivery glyphs below follow. */}
+                  <Text style={styles.uploadText}>{t('conversation.sending')}</Text>
                 </View>
               ) : null}
             </Pressable>
@@ -544,7 +546,7 @@ function MessageBubbleBase({
               {isDraft ? (
                 <View style={styles.draftBadge}>
                   <AppIcon name="edit" size={IconSize.micro} color={colors.textMuted} decorative />
-                  <Text style={[styles.draftLabel, { color: colors.textMuted }]}>Draft</Text>
+                  <Text style={[styles.draftLabel, { color: colors.textMuted }]}>{t('conversation.draft')}</Text>
                 </View>
               ) : null}
               <Text style={[styles.messageText, { color: bubbleText }]}>
@@ -680,11 +682,15 @@ function MessageBubbleBase({
                       }
                     />
                     {isRead && isLastInCluster ? (
+                      // Receipt words resolve through the messaging catalogue
+                      // like every other receipt glyph on this bubble — a
+                      // hardcoded "Seen" in a thirteen-language app is the
+                      // one untranslated claim in the receipt grammar.
                       <Text
                         style={[styles.readReceiptText, { color: isMe ? colors.onBrandMuted : colors.brand }]}
-                        accessibilityLabel={isGroup ? `Read by ${readCount}` : 'Seen'}
+                        accessibilityLabel={isGroup ? t('conversation.readByCount', { count: readCount }) : t('conversation.seen')}
                       >
-                        {isGroup ? `Read by ${readCount}` : 'Seen'}
+                        {isGroup ? t('conversation.readByCount', { count: readCount }) : t('conversation.seen')}
                       </Text>
                     ) : null}
                   </>

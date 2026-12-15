@@ -457,6 +457,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     maxHeight: MAX_INPUT_HEIGHT + 24,
     backgroundColor: colors.surfaceAlt,
     borderRadius: Radius.xl,
+    // Hairline field boundary. Both references draw the composer field as an
+    // input boundary (IG: hairline stroke on transparent; Depop: hairline on
+    // white) — the stroke grammar reserves a visible outline for input
+    // boundaries, and a fill alone reads as a bubble that happens to sit at
+    // the bottom rather than a field you type into.
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     justifyContent: 'center' },
   input: {
     flex: 1,
