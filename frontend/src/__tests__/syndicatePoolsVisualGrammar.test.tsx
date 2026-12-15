@@ -272,7 +272,7 @@ describe('members privacy projection grammar', () => {
     const tree = await renderPanel();
     await openPool(tree);
     const locks = tree.root
-      .findAll((n) => n.type === 'AppIconStub')
+      .findAll((n) => (n.type as unknown as string) === 'AppIconStub')
       .filter((n) => n.props.concept === 'lock');
     expect(locks).toHaveLength(1);
     const text = allText(tree);
@@ -289,7 +289,7 @@ describe('members privacy projection grammar', () => {
     const tree = await renderPanel();
     await openPool(tree);
     const locks = tree.root
-      .findAll((n) => n.type === 'AppIconStub')
+      .findAll((n) => (n.type as unknown as string) === 'AppIconStub')
       .filter((n) => n.props.concept === 'lock');
     expect(locks).toHaveLength(0);
     expect(allText(tree)).toContain('pools.members.shareOfPool');

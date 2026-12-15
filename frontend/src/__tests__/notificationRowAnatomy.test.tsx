@@ -80,8 +80,10 @@ const flatten = (input: unknown): Record<string, unknown> =>
       ? (input as Record<string, unknown>)
       : {};
 
-const views = (tree: TestRenderer.ReactTestRenderer) =>
-  rootOf(tree).findAllByType('View').map((v: any) => flatten(v.props.style));
+type StyleRecord = Record<string, unknown>;
+
+const views = (tree: TestRenderer.ReactTestRenderer): StyleRecord[] =>
+  rootOf(tree).findAllByType('View').map((v: any) => flatten(v.props.style) as StyleRecord);
 
 /** A minimal wire event with the fields each presenter reads. */
 const event = (eventType: string, overrides: Record<string, unknown> = {}) =>
@@ -178,9 +180,9 @@ describe('uniform row anatomy — one leading rung', () => {
     const bodyByRole: Record<string, Record<string, unknown>> = {};
     for (const [role, row] of rows) {
       const tree = render(row);
-      const texts = rootOf(tree)
+      const texts: StyleRecord[] = rootOf(tree)
         .findAllByType(Text)
-        .map((node: any) => flatten(node.props.style));
+        .map((node: any) => flatten(node.props.style) as StyleRecord);
       const title = texts.find((s) => s.fontSize === TypographyV2.bodyStrong.size);
       const body = texts.find((s) => s.fontSize === TypographyV2.body.size);
       expect(title, `${role} renders its title on the bodyStrong rung`).toBeDefined();
@@ -243,8 +245,8 @@ describe('skeleton mirrors the row box contract', () => {
   );
   const openTarget = rootOf(realRow)
     .findAllByType('test-control' as never)
-    .map((n: any) => flatten(n.props.style))
-    .find((s) => s.minHeight === 64);
+    .map((n: any) => flatten(n.props.style) as StyleRecord)
+    .find((s: StyleRecord) => s.minHeight === 64);
   const leadingColumn = views(realRow).find(
     (s) => s.width === Control.row && s.height === Control.row,
   );

@@ -10,8 +10,12 @@ import { englishCopy } from '../../__tests__/helpers/englishCopy';
  * way it fails for a person: the raw key renders.
  */
 
-const t = (key: string, params?: Record<string, unknown>) =>
-  englishCopy('moodboard', key, params);
+import type { useAppTranslation } from '../../i18n/useAppTranslation';
+
+// The stub resolves against the real English bundle; the cast carries it
+// across the branded TFunction boundary without weakening the assertions.
+const t = ((key: string, params?: Record<string, unknown>) =>
+  englishCopy('moodboard', key, params)) as unknown as ReturnType<typeof useAppTranslation>['t'];
 
 const NOW = new Date('2026-12-15T12:00:00Z').getTime();
 

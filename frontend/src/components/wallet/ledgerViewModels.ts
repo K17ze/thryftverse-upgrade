@@ -75,7 +75,7 @@ export function getLedgerKindMeta(kind: string): { label: string; icon: string; 
     direction: 'neutral' };
 }
 
-export function isSupportedLedgerCurrency(code: string | undefined): code is SupportedCurrencyCode {
+export function isSupportedLedgerCurrency(code: string | null | undefined): code is SupportedCurrencyCode {
   return code != null && code in CURRENCIES;
 }
 
@@ -163,7 +163,7 @@ export function resolveLedgerAmountTone(
  *  FlashList) so one ledger reads with one grammar — a row whose payload
  *  carries no settled balance shows "—", never an invented figure. */
 export function formatLedgerBalanceText(
-  item: { asset: string; currency: string | null | undefined; balanceAfterDisplay: number },
+  item: { asset: string; currency?: string | null; balanceAfterDisplay: number },
   formatFiat: (amount: number, currency: SupportedCurrencyCode, options?: { displayMode?: CurrencyDisplayMode }) => string,
 ): string {
   if (!Number.isFinite(item.balanceAfterDisplay)) return '—';

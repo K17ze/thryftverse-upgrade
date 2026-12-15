@@ -277,7 +277,9 @@ const feedViewProps = (over: Record<string, unknown> = {}) => ({
   pageError: null,
   scrollRef: { current: null },
   ...over,
-});
+  // The mock handlers/refs are vi mocks; the view's prop type accepts them
+  // only through this boundary cast.
+} as unknown as React.ComponentProps<typeof DiscoveryFeedView>);
 
 const listing = (over: Record<string, unknown> = {}) => ({
   id: 'l1',
@@ -335,11 +337,11 @@ const discoveryT = async (key: string, opts?: Record<string, string | number | b
   const { namespaceT } = await import('../i18n/i18n');
   return namespaceT('discovery')(key, opts);
 };
-const searchT = async (key: string, opts?: Record<string, unknown>) => {
+const searchT = async (key: string, opts?: Record<string, string | number | boolean>) => {
   const { namespaceT } = await import('../i18n/i18n');
   return namespaceT('search')(key, opts);
 };
-const filtersT = async (key: string, opts?: Record<string, unknown>) => {
+const filtersT = async (key: string, opts?: Record<string, string | number | boolean>) => {
   const { namespaceT } = await import('../i18n/i18n');
   return namespaceT('filters')(key, opts);
 };
@@ -376,7 +378,9 @@ describe('DiscoverySearchHeader — the search-led band', () => {
   });
 
   it('the flattening field styles are gone; the capsule slot replaces them', () => {
-    const styles = createUnifiedDiscoveryStyles(h.colors);
+    // The hoisted mock colors are a Proxy over Record<string,string>; the
+    // style factory's ThemeColors parameter accepts it via this boundary cast.
+    const styles = createUnifiedDiscoveryStyles(h.colors as unknown as Parameters<typeof createUnifiedDiscoveryStyles>[0]);
     expect((styles as Record<string, unknown>).searchField).toBeUndefined();
     expect((styles as Record<string, unknown>).searchFieldWrap).toBeUndefined();
     expect((styles as Record<string, unknown>).searchFieldWrapFocused).toBeUndefined();
@@ -428,7 +432,7 @@ describe('DiscoverySearchHeader — the search-led band', () => {
 
 describe('Discovery category rail — one chip grammar', () => {
   it('category chips and search-intent chips share one resting pill grammar', () => {
-    const styles = createUnifiedDiscoveryStyles(h.colors);
+    const styles = createUnifiedDiscoveryStyles(h.colors as unknown as Parameters<typeof createUnifiedDiscoveryStyles>[0]);
     // Same hairline boundary value and same boundary colour on both rails'
     // resting chips — one system, not two (AGENTS §4 inconsistent primitives).
     expect(styles.categoryPillVisual.borderWidth).toBe(styles.intentChipVisual.borderWidth);
