@@ -5,7 +5,7 @@
  * 1. Decoupled Hit Target: the pressable box is IconHitTarget.preferred (48pt) while the
  *    visible container stays 36pt, so a bigger target never becomes a bigger grey box.
  * 2. Transparent by Default: No decorative circles or pills; visible containment only when needed.
- * 3. Native Spring Feedback: 0.97 scale tap spring with reduced-motion support.
+ * 3. Native Spring Feedback: `PressScale.tap` (0.97) spring with reduced-motion support.
  * 4. Light Haptics: Tactile feedback on press.
  * 5. Optical Glyph Scaling: Uses normalized IconSize tokens.
  * 6. State-Change Transition: a `selected` toggle transitions its glyph through the
@@ -42,7 +42,7 @@ import {
   type IconConcept,
   type IconColorRole,
 } from '../../theme/iconTokens';
-import { Control, FontFamily, Radius, Space, State, Stroke } from '../../theme/designTokens';
+import { Control, FontFamily, PressScale, Radius, Space, State, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -195,10 +195,13 @@ export const AppIconButton = memo(function AppIconButton({
 
   const handlePressIn = useCallback(() => {
     if (disabled || loading) return;
+    // The press depth is a named rung, not a literal: this control presses at
+    // `PressScale.tap` (0.97), the crisp rung for a control whose press IS the
+    // action. Same number as before; now it has an owner.
     if (reducedMotion) {
-      scale.value = withTiming(0.97, { duration: Motion.duration.touch });
+      scale.value = withTiming(PressScale.tap, { duration: Motion.duration.touch });
     } else {
-      scale.value = withSpring(0.97, Motion.spring.tap);
+      scale.value = withSpring(PressScale.tap, Motion.spring.tap);
     }
   }, [disabled, loading, reducedMotion, scale]);
 

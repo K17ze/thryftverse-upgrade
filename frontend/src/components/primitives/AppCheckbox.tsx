@@ -13,6 +13,7 @@ import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
 import { Control, Radius, Space, State, Stroke } from '../../theme/designTokens';
+import { strokeFor } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const ReanimatedView = Reanimated.View;
@@ -22,6 +23,12 @@ const BOX_SIZE = 24;
 const BOX_RADIUS = Radius.md;
 const BORDER_WIDTH = Stroke.standard;
 const CHECK_PATH = 'M5 12.5 L10 17.5 L19 7';
+// The check mark is a glyph, so it draws at the icon family's optical stroke
+// rule — `strokeFor(24)` is exactly 2.0 (2/24 = 8.33% of nominal, the weight
+// Instagram's vectors bake in and `ICON_STROKE_UNIT` publishes). The literal
+// 2 agreed with the rule; the rule now owns it, so a box that resizes carries
+// its weight with it instead of stranding a fixed stroke.
+const CHECK_STROKE_WIDTH = strokeFor(BOX_SIZE);
 
 export interface AppCheckboxProps {
   checked: boolean;
@@ -107,7 +114,7 @@ export function AppCheckbox({
             <Path
               d={CHECK_PATH}
               stroke={colors.textInverse}
-              strokeWidth={2}
+              strokeWidth={CHECK_STROKE_WIDTH}
               strokeLinecap="round"
               strokeLinejoin="round"
               fill="none"

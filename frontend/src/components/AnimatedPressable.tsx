@@ -16,14 +16,20 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { hapticForScale } from '../utils/haptics';
 import { HapticPatterns } from '../utils/hapticPatterns';
-import { State } from '../theme/designTokens';
+import { PressScale, State } from '../theme/designTokens';
 
 type HapticFeedbackStyle = 'none' | 'light' | 'medium' | 'heavy' | 'selection';
 
 interface Props extends Omit<PressableProps, 'style' | 'children' | 'hitSlop'> {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Press depth. Defaults to `PressScale.standard` (0.98) — the
+   *  Design.md `interaction-physics.press-in` rung. Pass `PressScale.tap`
+   *  for a control whose press IS the action, `.icon` for a transparent
+   *  glyph target, `.gentle` for a large surface. */
   scaleValue?: number;
+  /** Press dim. Defaults to `State.pressedOpacity` (0.86) — the companion
+   *  opacity of the same published press-in. */
   activeOpacity?: number;
   disableAnimation?: boolean;
   hapticFeedback?: HapticFeedbackStyle;
@@ -63,6 +69,14 @@ const DEFAULT_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
  *   - 44pt hit target via default hitSlop
  *   - accessibility role/label/state
  *
+ * The two defaults ARE the published press grammar, not starting values:
+ * `PressScale.standard` (0.98) and `State.pressedOpacity` (0.86) are the
+ * Design.md `interaction-physics.press-in` pair. The opacity default used to
+ * be a 0.65 literal — published nowhere, 20 points heavier than the doc, and
+ * escaped by 172 call sites passing 0.85 explicitly (child-layer compensation
+ * for the primitive). A surface that wants a different depth names a
+ * `PressScale` rung; it does not re-derive one.
+ *
  * Reduced motion: the spring is critically damped (settles instantly) and the
  * opacity timing collapses to 0ms, so the press still communicates state
  * change without visible travel (AGENTS §17, §27.2).
@@ -74,10 +88,10 @@ export function AnimatedPressable({
   onPressIn,
   onPressOut,
   style,
-  scaleValue = 0.98,
+  scaleValue = PressScale.standard,
   disableAnimation = false,
   disabled = false,
-  activeOpacity = 0.65,
+  activeOpacity = State.pressedOpacity,
   hapticFeedback = 'none',
   autoHaptic = false,
   accessibilityState,
