@@ -40,6 +40,10 @@ export interface ResolveAuctionStatusInput {
   cancelledAt?: string | null;
   settledAt?: string | null;
   winnerBidderId?: string | null;
+  /** Whether the row has a winner — the identity-privacy fact. A masked
+   *  payload (winner id null for a third party) still answers the
+   *  ended-with-winner question from this. */
+  hasWinner?: boolean | null;
   startsAt?: string | number | Date | null;
   endsAt?: string | number | Date | null;
   /** A persisted `auctions.status`. Only the four outcomes in AUCTION_PERSISTED_OUTCOME_STATUSES are read from it. */
@@ -192,5 +196,8 @@ export function resolveAuctionSaleFact(input: {
   effectiveState: ResolvedAuctionStatus;
   bidCount?: number | null;
   winnerBidderId?: string | null;
+  /** Whether the row has a winner — the masked-payload equivalent of a
+   *  present winnerBidderId for the completion reading. */
+  hasWinner?: boolean | null;
   terminalReason?: string | null;
 }): AuctionSaleFact | null;

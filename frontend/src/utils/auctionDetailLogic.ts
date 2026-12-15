@@ -112,6 +112,10 @@ export interface AuctionDetailInput {
   /** Times the close has been extended by anti-sniping bids — pairs with
    *  antiSniping.maxExtensions to know when the cap is spent. */
   extensionCount?: number | null;
+  /** Whether the lot has a winner — the public fact. `winnerBidderId` is
+   *  the entitled identity (raw for the winner/seller, null for everyone
+   *  else), so winner-dependent readings must read this flag. */
+  hasWinner?: boolean | null;
   winnerBidderId: string | null;
   auctionSequence?: number;
   lifecycle: string;
@@ -245,9 +249,11 @@ export interface AuctionPresentationState {
 // the backend-backed fulfilment contract so the resolver never labels an
 // ended auction as `Settled` before settlement is actually proven.
 
-/** A valid winner exists when the backend recorded a winner and bids. */
+/** A valid winner exists when the backend recorded a winner and bids.
+ *  Reads the hasWinner fact — the raw id is served only to the winner and
+ *  the seller, and this reading is viewer-independent. */
 function hasValidWinner(auction: AuctionDetailInput): boolean {
-  return auction.winnerBidderId != null && auction.bidCount > 0;
+  return (auction.hasWinner ?? auction.winnerBidderId != null) && auction.bidCount > 0;
 }
 
 /** Payment has been confirmed by the backend fulfilment contract. */
@@ -1372,7 +1378,9 @@ export function resolveEffectiveState(
   }
 
   // 4. Terminal-with-winner fallbacks, for payloads that carry no lifecycle.
-  if (auction.winnerBidderId) return 'ended';
+  //    The hasWinner fact is the mask-proof reading — the raw id only
+  //    reaches the winner and the seller.
+  if (auction.hasWinner === true || auction.winnerBidderId) return 'ended';
   if (auction.terminalReason === 'buy_now') return 'ended';
   // 5. Scheduled end according to server clock
   const endsMs = new Date(auction.endsAt).getTime();
@@ -1520,12 +1528,19 @@ export function resolveTerminalAmountGbp(auction: {
 }
 
 
-/** Public version of the private hasValidWinner for AuctionDetail shape. */
+/** Public version of the private hasValidWinner for AuctionDetail shape.
+ *  Reads the hasWinner fact — the raw winner id is entitlement-masked
+ *  (winner/seller only), and this reading must hold for every viewer. */
 export function auctionHasValidWinner(auction: {
+  hasWinner?: boolean | null;
   winnerBidderId: string | null;
   bidCount: number;
 } | null): boolean {
-  return auction != null && auction.winnerBidderId != null && auction.bidCount > 0;
+  return (
+    auction != null &&
+    (auction.hasWinner ?? auction.winnerBidderId != null) &&
+    auction.bidCount > 0
+  );
 }
 
 export function isAuctionPaymentConfirmed(fulfilment: {

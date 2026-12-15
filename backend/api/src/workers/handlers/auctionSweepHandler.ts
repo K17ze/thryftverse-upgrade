@@ -176,7 +176,9 @@ export async function advanceSecondChanceOffer(input: {
         event: {
           auctionId: auction.id,
           listingId: auction.listing_id,
-          secondChanceBidderId: next.bidder_id,
+          // No secondChanceBidderId — public topic, identity-free payload.
+          // The recipient is notified privately below and the detail read
+          // names them only to that viewer.
           paymentDeadlineAt: secondChanceDeadline,
           reason,
         },
@@ -640,7 +642,9 @@ async function sweepEndedAuctions(
         event: {
           auctionId: auction.id,
           listingId: auction.listing_id,
-          winnerBidderId: top!.bidder_id,
+          // No winnerBidderId — public topic; the winner is notified
+          // privately below and every viewer reads the entitlement-masked
+          // detail projection. Amount facts are the lot's own numbers.
           winnerAmountGbp: topBidGbp,
           paymentDeadlineAt: paymentDeadline,
           auctionSequence: top!.auction_sequence,

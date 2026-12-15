@@ -116,3 +116,239 @@ test('the seller-side bid notification keeps the bidder id (entitled surface int
     'the seller-facing bid notification no longer carries the bidder id',
   );
 });
+
+// ── Winner / second-chance identity class (857faa40 covered the ledger) ──
+//
+// The masked ledger only holds if the winner/second-chance identity never
+// rides along beside it: every projection read now emits the hasWinner
+// FACT publicly and the raw id only to entitled viewers (the winner and
+// the seller), and every public realtime payload carries no identity id
+// at all. Same no-database discipline as above — the serializer
+// expressions and payload shapes are the contract.
+
+const routesSource = fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'routes', 'auctions.ts'),
+  'utf8',
+);
+const sweepSource = fs.readFileSync(
+  path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..', 'workers', 'handlers', 'auctionSweepHandler.ts',
+  ),
+  'utf8',
+);
+
+function sliceIn(
+  source: string,
+  startMarker: string,
+  endMarker: string,
+  label: string,
+): string {
+  const start = source.indexOf(startMarker);
+  assert.ok(start >= 0, `marker not found for ${label}: ${startMarker}`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.ok(end > start, `end marker not found for ${label}: ${endMarker}`);
+  return source.slice(start, end);
+}
+
+test('GET /auctions/:auctionId masks the winner and second-chance ids to third parties', () => {
+  const handler = sliceBetween(
+    "app.get('/auctions/:auctionId', async (request, reply) => {",
+    "\napp.get('/auctions/watchlist'",
+    'auction detail route',
+  );
+
+  // The public fact is emitted for every viewer...
+  assert.match(
+    handler,
+    /hasWinner: row\.winner_bidder_id !== null/,
+    'the detail read no longer emits the public hasWinner fact',
+  );
+  // ...and the raw winner id is gated on entitlement (winner or seller).
+  assert.match(
+    handler,
+    /winnerBidderId:\s+viewerIsWinner \|\| viewerIsSellerForIdentity\s+\? row\.winner_bidder_id : null/,
+    'the detail read serves the raw winner id to viewers who are not the winner or the seller',
+  );
+  // Second-chance recipient id — recipient/seller only — plus the flag
+  // that lets clients branch on recipient-ness without the id.
+  assert.match(
+    handler,
+    /secondChanceOfferedTo:\s+viewerIsSecondChanceRecipient \|\| viewerIsSellerForIdentity\s+\? row\.second_chance_offered_to\s+: null/,
+    'the detail read serves the second-chance recipient id to viewers who are not the recipient or the seller',
+  );
+  assert.match(
+    handler,
+    /viewerIsSecondChanceRecipient,/,
+    'the detail read no longer emits the viewerIsSecondChanceRecipient flag',
+  );
+  // The entitled internals must not have been masked by accident: the
+  // lifecycle resolver and the viewerState check still read the raw column.
+  assert.match(
+    handler,
+    /winnerBidderId: row\.winner_bidder_id,/,
+    'the canonical lifecycle resolver no longer reads the raw winner column',
+  );
+  assert.match(
+    handler,
+    /row\.winner_bidder_id === viewerUserId/,
+    'the viewerState winner branch no longer compares the raw winner column',
+  );
+});
+
+test('the home, list, watchlist and my-bids rows mask the winner id to third parties', () => {
+  const entitledWinnerMask =
+    /winnerBidderId:\s+row\.auction_winner_id !== null\s+&&\s+viewerUserId !== null\s+&&\s+\(row\.auction_winner_id === viewerUserId \|\| row\.seller_id === viewerUserId\)\s+\? row\.auction_winner_id\s+: null/;
+
+  const home = sliceBetween(
+    "app.get('/auctions/home'",
+    "\napp.get('/auctions/facets'",
+    'auctions home route',
+  );
+  assert.match(home, /hasWinner: row\.auction_winner_id !== null/, 'the home rails no longer emit hasWinner');
+  assert.match(home, entitledWinnerMask, 'a home rail serves the raw winner id to third parties');
+
+  const list = sliceBetween(
+    "app.get('/auctions', async (request, reply) => {",
+    "\napp.post('/auctions', async (request, reply) => {",
+    'auctions list route',
+  );
+  assert.match(list, /hasWinner: row\.auction_winner_id !== null/, 'the list rows no longer emit hasWinner');
+  assert.match(list, entitledWinnerMask, 'the list serves the raw winner id to third parties');
+
+  const watchlist = sliceBetween(
+    "app.get('/auctions/watchlist'",
+    "\napp.post('/auctions/:auctionId/watch'",
+    'auctions watchlist route',
+  );
+  assert.match(watchlist, /hasWinner: row\.winner_bidder_id !== null/, 'the watchlist rows no longer emit hasWinner');
+  assert.match(
+    watchlist,
+    /winnerBidderId:\s+row\.winner_bidder_id !== null\s+&&\s+viewerUserId !== null\s+&&\s+\(row\.winner_bidder_id === viewerUserId \|\| row\.seller_id === viewerUserId\)\s+\? row\.winner_bidder_id\s+: null/,
+    'the watchlist serves the raw winner id to a watcher who did not win',
+  );
+
+  const myBids = sliceBetween(
+    "app.get('/users/me/auction-bids'",
+    "\napp.get('/users/:userId/co-own/holdings'",
+    'my auction bids route',
+  );
+  assert.match(myBids, /hasWinner: row\.winner_bidder_id !== null/, 'the my-bids rows no longer emit hasWinner');
+  assert.match(
+    myBids,
+    /winnerBidderId:\s+row\.winner_bidder_id === bidderId \? row\.winner_bidder_id : null/,
+    'a lost my-bids row serves the raw winner id to a bidder who did not win',
+  );
+});
+
+test('the buy-now lookup echo serves the raw winner id only to the winning buyer', () => {
+  const route = sliceIn(
+    routesSource,
+    "app.get('/users/me/auction-purchases/lookup-by-key/:idempotencyKey'",
+    "\napp.post('/auctions/:auctionId/cancel'",
+    'buy-now lookup route',
+  );
+  assert.match(
+    route,
+    /winnerBidderId: row\.winner_bidder_id === buyerId \? row\.winner_bidder_id : null/,
+    'the buy-now lookup serves the raw winner id without the entitlement check',
+  );
+});
+
+test('the second-chance decline echo reports the advance, never the next recipient', () => {
+  const route = sliceIn(
+    routesSource,
+    "app.post('/auctions/:auctionId/second-chance/decline'",
+    "app.post('/auctions/:auctionId/accept-highest-bid'",
+    'second-chance decline route',
+  );
+  assert.ok(
+    !/secondChanceOfferedTo: advance\.offeredToBidderId/.test(route),
+    'the decline echo names the next recipient to the user who just declined — an enumeration channel',
+  );
+  assert.match(
+    route,
+    /secondChanceOfferedTo: null,/,
+    'the decline echo no longer reports a null recipient',
+  );
+});
+
+test('the public settlement and payment-window broadcasts carry no identity ids', () => {
+  // Property form only (`winnerBidderId:` / `buyerId:`) — the explanatory
+  // comments in the payloads name the withheld field without emitting it.
+  const indexEmits = [
+    sliceBetween(
+      "type: 'auction.settled',",
+      "'Failed to publish auction settlement event after webhook'",
+      'webhook settlement broadcast',
+    ),
+    sliceBetween(
+      "type: 'auction.buy_now.completed',",
+      "topic: 'auctions.market',",
+      'per-auction buy-now broadcast',
+    ),
+  ];
+  for (const emit of indexEmits) {
+    assert.ok(
+      !/\bwinnerBidderId\s*:/.test(emit) && !/\bbuyerId\s*[,:]/.test(emit),
+      'a public auction broadcast regained a winner/buyer identity id',
+    );
+  }
+
+  const routesEmits = [
+    sliceIn(
+      routesSource,
+      "type: 'auction.settled',",
+      "'Failed to publish auction settlement event'",
+      'settlement-effects broadcast',
+    ),
+    ...routesSource
+      .split("type: 'auction.awaiting_payment',")
+      .slice(1)
+      .map((chunk) => chunk.slice(0, chunk.indexOf('seq: true,') + 'seq: true,'.length)),
+  ];
+  for (const emit of routesEmits) {
+    assert.ok(
+      !/\bwinnerBidderId\s*:/.test(emit),
+      'a public awaiting-payment/settled broadcast regained the raw winner id',
+    );
+  }
+});
+
+test('the sweep broadcasts stay identity-free (regression lock)', () => {
+  const secondChanceOffer = sliceIn(
+    sweepSource,
+    "type: 'auction.second_chance_offered',",
+    "seq: true,",
+    'second-chance offer broadcast',
+  );
+  assert.ok(
+    !/\bsecondChanceBidderId\s*:/.test(secondChanceOffer),
+    'the public second-chance broadcast regained the recipient id',
+  );
+
+  const awaitingPayment = sliceIn(
+    sweepSource,
+    "type: 'auction.awaiting_payment',",
+    "seq: true,",
+    'sweep awaiting-payment broadcast',
+  );
+  assert.ok(
+    !/\bwinnerBidderId\s*:/.test(awaitingPayment),
+    'the public awaiting-payment broadcast regained the raw winner id',
+  );
+
+  // The entitled private deliveries keep their identities: the winner and
+  // seller notifications are how those two learn who/what without the
+  // public read carrying it.
+  assert.match(
+    sweepSource,
+    /userId: next\.bidder_id,/,
+    'the second-chance recipient notification no longer addresses the recipient',
+  );
+  assert.match(
+    sweepSource,
+    /userId: top!\.bidder_id,/,
+    'the sweep winner notification no longer addresses the winner',
+  );
+});

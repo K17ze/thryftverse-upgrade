@@ -215,6 +215,9 @@ export function useAuctionDetailPresentation({
       // committed extensions server-side, while the detail payload can
       // lag a beat after a retract/recompute.
       extensionCount: bidTerms?.antiSniping.extensionsUsed ?? auction.extensionCount ?? 0,
+      // Identity-privacy pair — the winner-dependent readings below must
+      // read the fact; the raw id reaches this viewer only when entitled.
+      hasWinner: auction.hasWinner,
       winnerBidderId: auction.winnerBidderId,
       auctionSequence: auction.auctionSequence,
       lifecycle: auction.lifecycle,

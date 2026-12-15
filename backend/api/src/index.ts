@@ -33943,7 +33943,10 @@ app.post('/webhooks/:provider', async (request, reply) => {
           payload: {
             auctionId: settledAuctionWin.auctionId,
             listingId: settledAuctionWin.listingId,
-            winnerBidderId: settledAuctionWin.winnerBidderId,
+            // No winnerBidderId — the topic is public; the winner and
+            // seller learn the settlement from their private notifications
+            // and the masked detail read. Amount facts stay (they are the
+            // lot's own numbers, not identities).
             winnerAmountGbp: settledAuctionWin.winningBidGbp,
             platformFeeGbp: settledAuctionWin.platformFeeGbp,
             reason: 'payment_confirmed',
@@ -39867,7 +39870,16 @@ app.get('/auctions/home', async (request, reply) => {
       status: row.status,
       viewerState,
       isWatched,
-      winnerBidderId: row.auction_winner_id,
+      // Identity privacy (detail route owns the rule): the raw winner id
+      // is entitled to the winner and the seller; other viewers get the
+      // fact, not the identity.
+      hasWinner: row.auction_winner_id !== null,
+      winnerBidderId:
+        row.auction_winner_id !== null &&
+        viewerUserId !== null &&
+        (row.auction_winner_id === viewerUserId || row.seller_id === viewerUserId)
+          ? row.auction_winner_id
+          : null,
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
       createdAt: row.created_at,
@@ -40521,7 +40533,15 @@ app.get('/auctions', async (request, reply) => {
       status: row.status,
       viewerState,
       isWatched,
-      winnerBidderId: row.auction_winner_id,
+      // Identity privacy (detail route owns the rule): raw winner id to the
+      // winner and the seller only; every other viewer gets hasWinner.
+      hasWinner: row.auction_winner_id !== null,
+      winnerBidderId:
+        row.auction_winner_id !== null &&
+        viewerUserId !== null &&
+        (row.auction_winner_id === viewerUserId || row.seller_id === viewerUserId)
+          ? row.auction_winner_id
+          : null,
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
       createdAt: row.created_at,
@@ -43290,7 +43310,10 @@ app.post('/auctions/:auctionId/buy-now', async (request, reply) => {
       type: 'auction.buy_now.completed',
       payload: {
         auctionId,
-        buyerId,
+        // No buyerId — the topic is public and the bid broadcast states the
+        // rule: an id here is an enumeration channel. The buyer learns via
+        // the POST response and their private notification; the seller via
+        // theirs; everyone else reads the masked detail projection.
         amountGbp: transactionAmountGbp,
         bidCount: nextBidCount,
         isBuyNow: true,
@@ -43596,6 +43619,18 @@ app.get('/auctions/:auctionId', async (request, reply) => {
     viewerState = 'watching';
   }
 
+  // Winner / second-chance identity privacy — the same fail-closed rule the
+  // masked bid ledger exists for ("a leaked id is what this exists to
+  // prevent"). The raw winner id is an entitled read for the winner and the
+  // seller only; every other viewer learns the fact the sale-state
+  // presentation needs (hasWinner) but never the identity. The second-chance
+  // recipient keeps their own id; the boolean flag lets clients branch on
+  // recipient-ness without carrying the id at all.
+  const viewerIsWinner = viewerUserId !== null && row.winner_bidder_id === viewerUserId;
+  const viewerIsSellerForIdentity = viewerUserId !== null && row.seller_id === viewerUserId;
+  const viewerIsSecondChanceRecipient =
+    viewerUserId !== null && row.second_chance_offered_to === viewerUserId;
+
   const bidsResult = await db.query<{
     id: number;
     bidder_id: string;
@@ -43721,14 +43756,25 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       // reserve/deadline grammars both clients already model.
       status: row.status,
       paymentDeadlineAt: row.payment_deadline_at,
-      secondChanceOfferedTo: row.second_chance_offered_to,
+      // Raw recipient id for the named recipient and the seller; null for
+      // everyone else (the offer's existence still reads off status +
+      // paymentDeadlineAt — the identity does not ride along).
+      secondChanceOfferedTo:
+        viewerIsSecondChanceRecipient || viewerIsSellerForIdentity
+          ? row.second_chance_offered_to
+          : null,
+      viewerIsSecondChanceRecipient,
       paidAt: row.paid_at,
       viewerState,
       viewerHighestBid,
       viewerMaxBidGbp,
       isWatched,
       watcherCount: Number(row.watcher_count ?? 0),
-      winnerBidderId: row.winner_bidder_id,
+      // The fact that a winner exists is public; the identity is entitled
+      // to the winner and the seller only (fail-closed: null = not yours).
+      hasWinner: row.winner_bidder_id !== null,
+      winnerBidderId:
+        viewerIsWinner || viewerIsSellerForIdentity ? row.winner_bidder_id : null,
       settledAt: row.settled_at,
       cancelledAt: row.cancelled_at,
       // Realtime gap-detection + anti-sniping transparency.
@@ -43961,7 +44007,16 @@ app.get('/auctions/watchlist', async (request, reply) => {
       terminalReason: canonical.terminalReason,
       viewerState,
       isWatched: true,
-      winnerBidderId: row.winner_bidder_id,
+      // Identity privacy (detail route owns the rule): raw winner id to the
+      // winner and the seller only; a watcher who lost the lot learns the
+      // fact, not the identity.
+      hasWinner: row.winner_bidder_id !== null,
+      winnerBidderId:
+        row.winner_bidder_id !== null &&
+        viewerUserId !== null &&
+        (row.winner_bidder_id === viewerUserId || row.seller_id === viewerUserId)
+          ? row.winner_bidder_id
+          : null,
       watchedAt: row.watched_at,
       createdAt: row.created_at,
     };
@@ -44206,7 +44261,12 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         reserveMet: reserveStatus !== 'not_met',
         lifecycle: computedStatus,
         terminalReason: canonical.terminalReason,
-        winnerBidderId: row.winner_bidder_id,
+        // Identity privacy (detail route owns the rule): this is the
+        // bidder's own bid board — the raw winner id belongs to the caller
+        // only when they won; a lost row reports the fact, not the identity.
+        hasWinner: row.winner_bidder_id !== null,
+        winnerBidderId:
+          row.winner_bidder_id === bidderId ? row.winner_bidder_id : null,
         sellerId: row.seller_id,
         sellerUsername: row.seller_username ?? 'unknown',
         listingId: row.listing_id,

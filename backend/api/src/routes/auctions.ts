@@ -504,7 +504,10 @@ const emitAuctionSettlementEffects =
           payload: {
             auctionId: settlement.auctionId,
             listingId: settlement.listingId,
-            winnerBidderId: settlement.winnerBidderId,
+            // No winnerBidderId — the per-auction topic is public and an
+            // identity id on it is an enumeration channel. The winner and
+            // seller learn the settlement from their private notifications
+            // and the entitlement-masked detail read; amount facts stay.
             winnerAmountGbp: settlement.winningBidGbp,
             platformFeeRate: AUCTION_PLATFORM_FEE_RATE,
             platformFeeGbp: settlement.platformFeeGbp,
@@ -814,7 +817,11 @@ app.get('/users/me/auction-purchases/lookup-by-key/:idempotencyKey', async (requ
       bidCount: row.bid_count,
       endsAt: row.ends_at,
       settledAt: row.settled_at,
-      winnerBidderId: row.winner_bidder_id,
+      // Fail-closed identity projection: this reader is the buyer who owns
+      // the idempotency claim — the raw winner id is theirs only when they
+      // are in fact the winner (buy-now binds the caller, but the column is
+      // the truth, not the claim).
+      winnerBidderId: row.winner_bidder_id === buyerId ? row.winner_bidder_id : null,
     },
   };
 });
@@ -2038,7 +2045,9 @@ app.post('/auctions/:auctionId/second-chance/accept', async (request, reply) => 
         event: {
           auctionId,
           listingId: auction.listing_id,
-          winnerBidderId: userId,
+          // No winnerBidderId — public topic, identity-free payload; the
+          // accepting bidder knows (it was their tap) and everyone else
+          // reads the masked detail projection.
           paymentDeadlineAt: newDeadline,
           reason: 'second_chance_accepted',
         },
@@ -2163,7 +2172,12 @@ app.post('/auctions/:auctionId/second-chance/decline', async (request, reply) =>
       ok: true,
       auctionId,
       relisted: advance.outcome === 'relisted',
-      secondChanceOfferedTo: advance.offeredToBidderId ?? null,
+      // The chain may have advanced to a next recipient — but the
+      // decliner is not that recipient, and an id here is an enumeration
+      // channel to whoever is next in line. The recipient learns of the
+      // offer from their own notification; this echo reports the advance,
+      // never the identity.
+      secondChanceOfferedTo: null,
       paymentDeadlineAt: advance.paymentDeadlineAt ?? null,
     };
   } catch (error) {
@@ -2297,7 +2311,8 @@ app.post('/auctions/:auctionId/accept-highest-bid', async (request, reply) => {
       payload: {
         auctionId,
         listingId: auction.listing_id,
-        winnerBidderId: top.bidder_id,
+        // No winnerBidderId — public topic; the winner is notified
+        // privately below and the seller made the tap.
         paymentDeadlineAt: paymentDeadline,
         reason: 'seller_accepted_below_reserve',
       },
@@ -2524,7 +2539,8 @@ app.post('/auctions/:auctionId/end-early', async (request, reply) => {
         event: {
           auctionId,
           listingId: auction.listing_id,
-          winnerBidderId: top.bidder_id,
+          // No winnerBidderId — public topic, identity-free payload; the
+          // winner is notified privately and the seller made the tap.
           winnerAmountGbp: topBidGbp,
           paymentDeadlineAt: paymentDeadline,
           reason: 'seller_ended_early',

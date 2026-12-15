@@ -220,6 +220,11 @@ function assertAuctionCard(value, label = 'auction') {
   nullableMemberOf(auction, 'terminalReason', AUCTION_TERMINAL_REASONS, label);
   memberOf(auction, 'viewerState', AUCTION_VIEWER_STATES, label);
   requiredBoolean(auction, 'isWatched', label);
+  // Identity-privacy pair: hasWinner is the public fact, winnerBidderId
+  // the entitled identity (raw for the winner/seller, null otherwise).
+  // Validated when present — a pre-flag payload must not hard-fail the
+  // read at the parser boundary (see the boundary note above).
+  optionalBoolean(auction, 'hasWinner', label);
   nullableText(auction, 'winnerBidderId', label);
   return auction;
 }
@@ -279,6 +284,9 @@ function assertAuctionDetail(value, label = 'auction detail') {
   }
   nullableText(auction, 'paymentDeadlineAt', label);
   nullableText(auction, 'secondChanceOfferedTo', label);
+  // Recipient-ness flag — validated when present, tolerated absent at
+  // the boundary like hasWinner.
+  optionalBoolean(auction, 'viewerIsSecondChanceRecipient', label);
   nullableText(auction, 'paidAt', label);
   nullableNumber(auction, 'viewerHighestBid', label, { nonNegative: true });
   nullableNumber(auction, 'viewerMaxBidGbp', label, { nonNegative: true });
@@ -339,6 +347,7 @@ function assertAuctionMyBid(value, label = 'auction my bid') {
   requiredBoolean(auction, 'reserveMet', `${label} auction`);
   memberOf(auction, 'lifecycle', AUCTION_LIFECYCLES, `${label} auction`);
   nullableMemberOf(auction, 'terminalReason', AUCTION_TERMINAL_REASONS, `${label} auction`);
+  optionalBoolean(auction, 'hasWinner', `${label} auction`);
   nullableText(auction, 'winnerBidderId', `${label} auction`);
   requiredText(auction, 'status', `${label} auction`);
   nullableText(auction, 'paidAt', `${label} auction`);

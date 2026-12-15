@@ -1021,6 +1021,8 @@ function mockAuction(
     terminalReason: null,
     viewerState: opts.viewerState ?? 'not_participating',
     isWatched: opts.isWatched ?? false,
+    // Identity-privacy pair — the mock row has no winner.
+    hasWinner: false,
     winnerBidderId: null,
     cancelledAt: null,
     settledAt: null,

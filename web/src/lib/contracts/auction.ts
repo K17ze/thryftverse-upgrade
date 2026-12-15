@@ -97,9 +97,17 @@ export interface AuctionMarketItem {
   terminalReason?: AuctionTerminalReason | null;
   /** Winner's payment deadline (ISO) while a win awaits payment. */
   paymentDeadlineAt?: string | null;
-  /** Viewer id the second-chance offer is addressed to. */
+  /** Second-chance recipient id — entitlement-masked on the wire: raw for
+   *  the named recipient and the seller, null for everyone else. */
   secondChanceOfferedTo?: string | null;
-  /** Winning bidder id when the server reports it. */
+  /** True when the second-chance offer names the signed-in viewer. */
+  viewerIsSecondChanceRecipient?: boolean;
+  /** Whether the lot has a winner — the public fact every viewer gets. */
+  hasWinner?: boolean;
+  /** Winning bidder id — entitlement-masked on the wire: raw for the
+   *  winner and the seller, null for everyone else (hasWinner carries the
+   *  fact). Winner self-checks (`=== user.id`) keep working: the winner
+   *  is served their own id. */
   winnerBidderId?: string | null;
   /** Payment-capture instant once the winner paid — detail read. */
   paidAt?: string | null;

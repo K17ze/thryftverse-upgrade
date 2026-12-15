@@ -94,6 +94,11 @@ function mapAuction(a: AuctionServeRow): AuctionMarketItem {
         : null,
     paymentDeadlineAt: a.paymentDeadlineAt ?? null,
     secondChanceOfferedTo: a.secondChanceOfferedTo ?? null,
+    viewerIsSecondChanceRecipient: a.viewerIsSecondChanceRecipient === true,
+    // Identity-privacy pair — the fact is public; the raw id is served
+    // only to the winner and the seller (mask-proof fallback for rows
+    // that predate the flag).
+    hasWinner: typeof a.hasWinner === 'boolean' ? a.hasWinner : a.winnerBidderId != null,
     winnerBidderId: a.winnerBidderId ?? null,
     paidAt: a.paidAt ?? null,
     viewerHighestBid: typeof a.viewerHighestBid === 'number' ? a.viewerHighestBid : null,

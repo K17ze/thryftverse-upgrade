@@ -370,13 +370,17 @@ describe('post-end handlers derive their copy from the re-read', () => {
     await mount(detailFixture({
       lifecycle: 'ended',
       status: 'payment_expired',
+      // The wire's recipient flag — and the raw id, which the wire serves
+      // to the named recipient.
       secondChanceOfferedTo: 'user-1',
+      viewerIsSecondChanceRecipient: true,
     }));
     // The re-read after the lost response shows the offer moved on.
     getDetail.mockResolvedValueOnce(detailFixture({
       lifecycle: 'ended',
       status: 'payment_expired',
       secondChanceOfferedTo: 'next-bidder',
+      viewerIsSecondChanceRecipient: false,
     }));
 
     await act(async () => { await latest.handleDeclineSecondChance(); });
@@ -391,6 +395,7 @@ describe('post-end handlers derive their copy from the re-read', () => {
       lifecycle: 'ended',
       status: 'payment_expired',
       secondChanceOfferedTo: 'user-1',
+      viewerIsSecondChanceRecipient: true,
     }));
 
     await act(async () => { await latest.handleDeclineSecondChance(); });

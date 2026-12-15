@@ -516,7 +516,13 @@ test('R3-b: committed sweep settles → post-commit drain delivers each row once
     const rt = rtSink().find((e) => e.type === 'auction.awaiting_payment');
     assert.ok(rt, 'realtime awaiting_payment missing');
     assert.equal(rt!.topic, 'auction:auc_2');
-    assert.equal(rt!.payload.winnerBidderId, 'buyer_2');
+    // Identity-free public payload — the winner learns of the win through
+    // the private notification above, not through the public topic.
+    assert.equal(
+      rt!.payload.winnerBidderId,
+      undefined,
+      'public awaiting_payment broadcast must not carry the winner identity',
+    );
 
     // A second drain is a no-op — deliveries do not repeat.
     const drained = await processAuctionOutboxBatch();
@@ -812,7 +818,13 @@ test('R3-d: advanceSecondChanceOffer stages offer emissions on the tx client; dr
     const rt = rtSink().find((e) => e.type === 'auction.second_chance_offered');
     assert.ok(rt, 'second_chance_offered realtime missing');
     assert.equal(rt!.topic, 'auction:auc_9');
-    assert.equal(rt!.payload.secondChanceBidderId, 'bidder_2');
+    // Identity-free public payload — the recipient is named by the private
+    // notification above, never on the public topic.
+    assert.equal(
+      rt!.payload.secondChanceBidderId,
+      undefined,
+      'public second_chance_offered broadcast must not carry the recipient identity',
+    );
     assert.ok(fake.committed.every((r) => r.status === 'completed'));
   } finally {
     restore();

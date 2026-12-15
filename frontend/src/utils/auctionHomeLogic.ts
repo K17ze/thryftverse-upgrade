@@ -106,6 +106,9 @@ export interface AuctionHomeItem {
   reservePriceGbp: number | null;
   viewerState: AuctionViewerState;
   isWatched: boolean;
+  /** Whether the lot has a winner — the public fact; the identity beside
+   *  it is served only to the winner and the seller (fail-closed). */
+  hasWinner?: boolean | null;
   winnerBidderId: string | null;
   cancelledAt: string | null;
   settledAt: string | null;
@@ -308,6 +311,9 @@ export function resolveResultOutcome(
   const fact = resolveAuctionSaleFact({
     effectiveState: state,
     bidCount: item.bidCount,
+    // A third-party row carries the fact without the identity — the
+    // completion reading must survive the mask.
+    hasWinner: item.hasWinner ?? null,
     winnerBidderId: item.winnerBidderId,
     terminalReason: item.terminalReason,
   });
@@ -535,6 +541,9 @@ export function toViewModel(api: MarketAuction): AuctionHomeItem {
     reservePriceGbp: api.reservePriceGbp ?? null,
     viewerState: api.viewerState,
     isWatched: api.isWatched,
+    // Identity-privacy pair — the fact survives the mask; the raw id
+    // only reaches the winner and the seller.
+    hasWinner: api.hasWinner ?? null,
     winnerBidderId: api.winnerBidderId ?? null,
     cancelledAt: api.cancelledAt ?? null,
     settledAt: api.settledAt ?? null,

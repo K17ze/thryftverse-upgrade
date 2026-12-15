@@ -569,8 +569,10 @@ function resolveAuctionStatus(input) {
   // A winner ends an auction whatever the clock or a declared phase says, and it is
   // deliberately ahead of `declaredStatus`: offering a bid box on a lot that already
   // has a winner is the case where trusting a phase over the money costs the user a
-  // request the API answers 409 AUCTION_NOT_LIVE.
-  if (isPresent(source.winnerBidderId)) {
+  // request the API answers 409 AUCTION_NOT_LIVE. `hasWinner` is the masked-payload
+  // equivalent: a third party is served the fact without the identity, and the fact
+  // still ends the lot.
+  if (isPresent(source.winnerBidderId) || source.hasWinner === true) {
     return { status: 'ended', terminalReason: 'buy_now' };
   }
 
@@ -662,14 +664,17 @@ function resolveAuctionSaleFact(input) {
   if (!isAuctionPostAuctionStatus(status)) return null;
   if (status === 'cancelled') return 'void';
   if (resolveAuctionTerminalReason(status, input.terminalReason) === 'buy_now') return 'completed';
-  if (status === 'ended' && isPresent(input.winnerBidderId)) return 'completed';
+  // `hasWinner` is the masked-payload equivalent of a present winner id: a
+  // third-party viewer is served the fact, not the identity, and the fact
+  // still completes the sale reading.
+  if (status === 'ended' && (isPresent(input.winnerBidderId) || input.hasWinner === true)) return 'completed';
 
   const fact = AUCTION_SALE_FACT_BY_STATUS[status];
   if (typeof fact !== 'string') return null;
   if (fact !== 'in_flight') return fact;
 
   const bidCount = typeof input.bidCount === 'number' && Number.isFinite(input.bidCount) && input.bidCount > 0;
-  return bidCount || isPresent(input.winnerBidderId) ? 'in_flight' : 'not_completed';
+  return bidCount || isPresent(input.winnerBidderId) || input.hasWinner === true ? 'in_flight' : 'not_completed';
 }
 
 /**

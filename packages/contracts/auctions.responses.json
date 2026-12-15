@@ -33,6 +33,7 @@
         "status": "live",
         "viewerState": "outbid",
         "isWatched": true,
+        "hasWinner": false,
         "winnerBidderId": null,
         "cancelledAt": null,
         "settledAt": null,
@@ -71,6 +72,7 @@
         "status": "upcoming",
         "viewerState": "not_participating",
         "isWatched": false,
+        "hasWinner": false,
         "winnerBidderId": null,
         "cancelledAt": null,
         "settledAt": null,
@@ -109,6 +111,7 @@
         "terminalReason": null,
         "viewerState": "leading",
         "isWatched": true,
+        "hasWinner": false,
         "winnerBidderId": null,
         "watchedAt": "2026-11-22T10:00:00.000Z",
         "createdAt": "2026-11-19T08:00:00.000Z"
@@ -186,6 +189,7 @@
       "viewerMaxBidGbp": 160,
       "isWatched": true,
       "watcherCount": 9,
+      "hasWinner": false,
       "winnerBidderId": null,
       "settledAt": null,
       "cancelledAt": null,
@@ -275,6 +279,7 @@
           "reserveMet": true,
           "lifecycle": "live",
           "terminalReason": null,
+          "hasWinner": false,
           "winnerBidderId": null,
           "sellerId": "usr_seller_03",
           "sellerUsername": "archive.row",
@@ -301,6 +306,7 @@
           "reserveMet": true,
           "lifecycle": "awaiting_payment",
           "terminalReason": "awaiting_payment",
+          "hasWinner": true,
           "winnerBidderId": "usr_bidder_07",
           "sellerId": "usr_seller_09",
           "sellerUsername": "workwear.co",
@@ -358,6 +364,7 @@
         "status": "live",
         "viewerState": "leading",
         "isWatched": false,
+        "hasWinner": false,
         "winnerBidderId": null,
         "cancelledAt": null,
         "settledAt": null,
@@ -545,6 +552,7 @@
       "bidCount": 5,
       "isBuyNow": true,
       "status": "ended",
+      "hasWinner": true,
       "winnerBidderId": "usr_bidder_07"
     },
     "aml": null
@@ -580,6 +588,7 @@
     "auction": {
       "id": "auc_live_02",
       "status": "awaiting_payment",
+      "hasWinner": true,
       "winnerBidderId": "usr_bidder_04",
       "winningBidGbp": 210,
       "paymentDeadlineAt": "2026-11-26T18:00:00.000Z"
@@ -651,6 +660,7 @@
       "bidCount": 7,
       "endsAt": "2026-11-26T18:00:00.000Z",
       "settledAt": null,
+      "hasWinner": true,
       "winnerBidderId": "usr_buyer_01"
     }
   },
@@ -669,6 +679,7 @@
       "bidCount": 7,
       "endsAt": "2026-11-26T18:00:00.000Z",
       "settledAt": "2026-11-27T09:00:00.000Z",
+      "hasWinner": false,
       "winnerBidderId": null
     }
   },
@@ -760,6 +771,7 @@
       "viewerMaxBidGbp": null,
       "isWatched": false,
       "watcherCount": 0,
+      "hasWinner": false,
       "winnerBidderId": null,
       "settledAt": null,
       "cancelledAt": null,

@@ -33,6 +33,10 @@ export interface AuctionTimingInput {
   endsAt: string;
   cancelledAt?: string | null;
   settledAt?: string | null;
+  /** Whether the row has a winner — the mask-proof fact; `winnerBidderId`
+   *  is entitlement-masked (raw for the winner/seller only), so the
+   *  ended-with-winner fallback reads this flag. */
+  hasWinner?: boolean | null;
   winnerBidderId?: string | null;
   lifecycle?: string;
   terminalReason?: string | null;
@@ -74,6 +78,7 @@ export function resolveAuctionTiming(
   const resolved = resolveAuctionStatus({
     cancelledAt: input.cancelledAt ?? null,
     settledAt: input.settledAt ?? null,
+    hasWinner: input.hasWinner ?? null,
     winnerBidderId: input.winnerBidderId ?? null,
     declaredStatus: input.lifecycle ?? null,
     terminalReason: input.terminalReason ?? null,

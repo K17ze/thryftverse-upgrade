@@ -267,6 +267,14 @@ export interface AuctionCardContract {
   terminalReason: AuctionTerminalReasonContract;
   viewerState: AuctionViewerStateContract;
   isWatched: boolean;
+  /** Whether the lot has a winner at all — the public FACT every viewer
+   *  gets. Sale-state presentation reads this; it never needs the
+   *  identity beside it. */
+  hasWinner: boolean;
+  /** Winner identity — fail-closed projection: the raw id ONLY when the
+   *  viewer is the winner or the seller, null for everyone else (the
+   *  masked-ledger rule: a leaked id defeats the mask). `hasWinner`
+   *  carries the fact for every other viewer. */
   winnerBidderId: string | null;
   createdAt: string;
 }
@@ -332,8 +340,13 @@ export interface AuctionDetailContract extends AuctionListItemContract {
   viewerPreBid: AuctionViewerPreBidContract | null;
   /** Winner's payment deadline (ISO) while a win awaits payment. */
   paymentDeadlineAt: string | null;
-  /** Viewer id the second-chance offer is addressed to. */
+  /** Second-chance recipient id — fail-closed projection: raw only for
+   *  the named recipient and the seller, null for everyone else. The
+   *  offer's existence reads off `status` + `paymentDeadlineAt`. */
   secondChanceOfferedTo: string | null;
+  /** True when the second-chance offer names THIS viewer — the flag that
+   *  lets clients branch on recipient-ness without carrying the id. */
+  viewerIsSecondChanceRecipient: boolean;
   /** Payment-capture instant once the winner paid. */
   paidAt: string | null;
   /** Server-computed max the viewer has bid — null for non-bidders. */
@@ -403,6 +416,10 @@ export interface AuctionMyBidContract {
     reserveMet: boolean;
     lifecycle: AuctionLifecycleContract;
     terminalReason: AuctionTerminalReasonContract;
+    /** Whether the lot has a winner — the public fact on this board. */
+    hasWinner: boolean;
+    /** Winner identity — raw only when the caller won (the board is the
+     *  caller's own bids); a lost row reports the fact, not the id. */
     winnerBidderId: string | null;
     sellerId: string;
     /** 'unknown' fallback when the seller user row is gone. */
@@ -754,7 +771,10 @@ export interface AuctionAwaitingPaymentEchoContract {
 
 /** POST /auctions/:id/second-chance/decline echo — where the offer
  *  chain advanced: relisted when no eligible bidder remained, else the
- *  next recipient and the (unchanged or renewed) deadline. */
+ *  (unchanged or renewed) deadline. `secondChanceOfferedTo` is always
+ *  null — the decliner is not the next recipient, and an id here would
+ *  be an enumeration channel to whoever is next in line; the recipient
+ *  learns of the offer from their own notification. */
 export interface AuctionSecondChanceDeclineContract {
   ok: true;
   auctionId: string;
@@ -870,6 +890,8 @@ export interface AuctionBuyNowLookupAcknowledgedContract {
     bidCount: number;
     endsAt: string;
     settledAt: string | null;
+    /** Raw only when the reader owns the claim AND is the winner —
+     *  buy-now binds the caller, but the column is the truth. */
     winnerBidderId: string | null;
   };
 }

@@ -440,6 +440,11 @@ export function useAuctionDetail(
   // A winner returning to a lot that is still 'awaiting_payment' may have a
   // captured-but-unsettled payment from an earlier session. Reconcile once per
   // auction id so the read cannot loop through fetchDetail.
+  // The gate compares the winner id — an entitled read: the wire serves the
+  // raw id to the winner and the seller only, and `viewerState` is 'won'
+  // only on settled/ended/cancelled rows, so it cannot answer this
+  // awaiting_payment window. For every other viewer the id is null and
+  // "not you" resolves without an identity leak.
   React.useEffect(() => {
     if (!auction || !currentUser?.id) return;
     if (auction.lifecycle !== 'awaiting_payment') return;
@@ -1077,9 +1082,10 @@ export function useAuctionDetail(
        * the server's message reads back (a retry is safe — the route still
        * finds me the named recipient and accepts the decline). */
       const refreshed = await fetchDetail();
-      const stillRecipient =
-        refreshed?.auction.secondChanceOfferedTo != null &&
-        refreshed.auction.secondChanceOfferedTo === currentUser?.id;
+      // The wire's own recipient flag — recipient-ness without depending
+      // on carrying the id (the raw id is served to the recipient, but the
+      // flag is the honest question this branch asks).
+      const stillRecipient = refreshed?.auction.viewerIsSecondChanceRecipient === true;
       if (refreshed && !stillRecipient) {
         show(t('auction.detail.secondChanceDeclined'), 'info');
       } else {

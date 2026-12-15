@@ -172,6 +172,9 @@ export interface AuctionFamilyContext {
   viewerHighestBidGbp: number | null;
   buyNowPriceGbp: number | null;
   isWatched: boolean;
+  /** Whether the lot has a winner — the public fact; the raw id below is
+   *  entitlement-masked (winner/seller only). */
+  hasWinner: boolean;
   winnerBidderId: string | null;
   terminalReason: AuctionTerminalReason;
   settledAt: string | null;
@@ -618,6 +621,8 @@ export function buildAuctionViewModel(input: AuctionAdapterInput): ProductDetail
     viewerHighestBidGbp: null,
     buyNowPriceGbp: auction.buyNowPriceGbp,
     isWatched: auction.isWatched,
+    // Identity-privacy pair — the fact is public, the id is entitled.
+    hasWinner: auction.hasWinner ?? auction.winnerBidderId != null,
     winnerBidderId: auction.winnerBidderId,
     terminalReason: auction.terminalReason,
     settledAt: auction.settledAt,
