@@ -157,8 +157,11 @@ function toIndexedListing(doc: ListingDocument): IndexedListing {
 
 /**
  * Convert an in-memory SearchResult back into the adapter's SearchResult
- * shape. The score is derived from the rank field (lower rank = better
- * match in the in-memory index, so we invert it into a 0-1 score).
+ * shape. The score is derived from the rank field (1-based position in the
+ * full ranked set — lower rank = better match — inverted into a monotone
+ * (0, 1] score). This is only honest because the index now reports the
+ * REAL rank; when rank was a constant 1 every result scored 1 and the
+ * computed relevance ranking never reached the wire.
  */
 function fromInMemoryResult(result: InMemorySearchResult): SearchResult {
   return {
@@ -190,6 +193,17 @@ function fromInMemoryResult(result: InMemorySearchResult): SearchResult {
 function writeTaskUid(result: unknown): number | undefined {
   const uid = (result as { taskUid?: unknown } | null)?.taskUid;
   return typeof uid === 'number' ? uid : undefined;
+}
+
+/**
+ * Strip the characters that could terminate or escape a Meilisearch filter
+ * string literal (`"` closes the literal, `\` is the universal escape
+ * candidate). Applied to every caller-supplied filter value interpolated
+ * into a filter expression — see the MeilisearchSearchAdapter.search call
+ * sites for the full rationale.
+ */
+export function sanitizeFilterLiteral(value: string): string {
+  return value.replace(/["\\]/g, '');
 }
 
 export class InMemorySearchAdapter implements SearchAdapter {
@@ -444,9 +458,18 @@ export class MeilisearchSearchAdapter implements SearchAdapter {
 
     const filterExpressions: string[] = [];
     const f = query.filters;
-    if (f?.category) filterExpressions.push(`category = "${f.category}"`);
-    if (f?.condition) filterExpressions.push(`condition = "${f.condition}"`);
-    if (f?.size) filterExpressions.push(`sizes = "${f.size}"`);
+    // Filter values are caller-supplied free text (route params, and the
+    // conversational-search keyword parser). Meilisearch filter syntax has
+    // no verified in-literal escape, so a `"` or `\` in a value could
+    // terminate the literal and inject arbitrary filter expressions — or
+    // at best break the query, which markBackendDown() would read as a
+    // backend outage and degrade EVERY search to the process-local index.
+    // Stripping the syntax-breaking characters keeps the expression
+    // well-formed for any input; a category that is entirely quotes then
+    // matches nothing, which is the truthful outcome.
+    if (f?.category) filterExpressions.push(`category = "${sanitizeFilterLiteral(f.category)}"`);
+    if (f?.condition) filterExpressions.push(`condition = "${sanitizeFilterLiteral(f.condition)}"`);
+    if (f?.size) filterExpressions.push(`sizes = "${sanitizeFilterLiteral(f.size)}"`);
     if (f?.minPrice !== undefined) filterExpressions.push(`price >= ${f.minPrice}`);
     if (f?.maxPrice !== undefined) filterExpressions.push(`price <= ${f.maxPrice}`);
     // Seller opt-out column (migration 378) — indexed as a filterable attr

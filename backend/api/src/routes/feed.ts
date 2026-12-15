@@ -14,7 +14,7 @@ import {
 import { feedDiversity } from '../lib/feedDiversity.js';
 import { publishedReviewJoinSql } from '../lib/listingChatCardFacts.js';
 import {
-  blendPromotedIntoResults,
+  blendPromotedIntoResultsWithServed,
   fetchPromotedListingsForQuery,
   recordPromotionImpressions,
   PROMOTED_DISCLOSURE,
@@ -638,9 +638,19 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     const sliced = entries.slice(0, limit);
-    const nextCursor = entries.length > limit
-      ? sliced[sliced.length - 1]?.createdAt ?? null
-      : null;
+    // A source that returned its full LIMIT may still have more rows.
+    // `entries.length > limit` alone ends the feed at exactly `limit`
+    // organic items whenever the other sources are empty — a saturated
+    // listings source with dozens of unserved rows would report
+    // nextCursor null and the client would stop paging a live feed.
+    const sourcesSaturated =
+      listingsResult.rows.length >= limit ||
+      postersResult.rows.length >= limit ||
+      looksResult.rows.length >= limit;
+    const nextCursor =
+      entries.length > limit || sourcesSaturated
+        ? sliced[sliced.length - 1]?.createdAt ?? null
+        : null;
 
     const items = sliced.map((entry, idx) => ({
       id: `${entry.type}:${entry.data.id}`,
@@ -675,16 +685,26 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           rank: 0,
           data,
         }));
-        const blended = blendPromotedIntoResults(items, promotedUnits);
-        responseItems = blended.map((unit, idx) => ({ ...unit, rank: idx + 1 }));
-        // Served-impression facts — fire-and-forget; a logging failure must
-        // never fail the feed.
+        const blended = blendPromotedIntoResultsWithServed(items, promotedUnits);
+        responseItems = blended.items.map((unit, idx) => ({ ...unit, rank: idx + 1 }));
+        // Served-impression facts — the blend's SERVED set, never the
+        // candidate list. The blend drops every paid unit when the organic
+        // page never reaches a slot boundary (organic.length < slotEvery);
+        // a dropped candidate logged an impression it never served, which
+        // inflates the promotion_impressions stats the seller spend report
+        // reads. Fire-and-forget: a logging failure never fails the feed.
+        const servedPlacements = blended.served
+          .map((unit) => ({
+            promotionId: (unit.data as ListingSummary).promotionId,
+            listingId: String(unit.data.id),
+          }))
+          .filter(
+            (p): p is { promotionId: string; listingId: string } =>
+              typeof p.promotionId === 'string',
+          );
         void recordPromotionImpressions(
           db,
-          promoted.map(({ placement }) => ({
-            promotionId: placement.promotionId,
-            listingId: placement.listing.id,
-          })),
+          servedPlacements,
           viewerUserId,
           'feed_home'
         ).catch((impressionErr) =>
@@ -721,12 +741,12 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
   app.get('/feed/trending', async (request) => {
     const { window: timeWindow, category, limit } = trendingQuerySchema.parse(request.query);
 
-    const intervalMap: Record<string, string> = {
-      '24h': "INTERVAL '24 hours'",
-      '7d': "INTERVAL '7 days'",
-      '30d': "INTERVAL '30 days'",
+    const intervalMap: Record<string, { interval: string; hours: number }> = {
+      '24h': { interval: "INTERVAL '24 hours'", hours: 24 },
+      '7d': { interval: "INTERVAL '7 days'", hours: 168 },
+      '30d': { interval: "INTERVAL '30 days'", hours: 720 },
     };
-    const interval = intervalMap[timeWindow];
+    const { interval, hours: windowHours } = intervalMap[timeWindow];
 
     const params: Array<string | number> = [];
     let categoryClause = '';
@@ -734,6 +754,8 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       params.push(category);
       categoryClause = `AND l.category = $${params.length}`;
     }
+    params.push(windowHours);
+    const windowHoursSlot = `$${params.length}`;
     params.push(limit);
 
     const result = await readDb.query<{
@@ -766,8 +788,22 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
                live_a.bid_count AS auction_bid_count,
                live_a.current_bid_gbp AS auction_current_bid_gbp,
                COALESCE(e.recent_events, 0) AS recent_events,
+               -- Velocity = windowed events over WINDOW hours, not lifetime
+               -- hours. The numerator only counts events inside the selected
+               -- window; dividing by time-since-creation (the old
+               -- denominator) made two listings with identical recent
+               -- engagement rank up to 30x apart on age alone — a hot
+               -- 30-day-old lot scored 50/720 while a same-rate fresh lot
+               -- scored 50/24. LEAST keeps the denominator at the observable
+               -- window: listings younger than the window use their lifetime
+               -- (events cannot predate creation), older ones the full
+               -- window.
                COALESCE(e.recent_events, 0)::float /
-                 GREATEST(EXTRACT(EPOCH FROM (NOW() - l.created_at)) / 3600, 1)
+                 GREATEST(
+                   LEAST(EXTRACT(EPOCH FROM (NOW() - l.created_at)) / 3600,
+                         ${windowHoursSlot}),
+                   1
+                 )
                  * ${reachRankMultiplierExpr('reach_u')} AS velocity
         FROM listings l
         ${reachJoinSql('reach_u', 'l.seller_id')}
@@ -925,7 +961,15 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     const sliced = items.slice(0, limit);
-    const nextCursor = items.length > limit ? sliced[sliced.length - 1]?.createdAt ?? null : null;
+    // Same saturation contract as /feed/home: a source that returned its
+    // full LIMIT may hold more rows even when the merged page lands exactly
+    // on `limit` — `items.length > limit` alone would end a live feed early.
+    const sourcesSaturated =
+      listingsResult.rows.length >= limit || looksResult.rows.length >= limit;
+    const nextCursor =
+      items.length > limit || sourcesSaturated
+        ? sliced[sliced.length - 1]?.createdAt ?? null
+        : null;
 
     return { ok: true, items: sliced, nextCursor };
   });
@@ -1530,6 +1574,23 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // Cursor: encode the last organic item's (createdAt, type, id). Paid
     // placements never participate in cursor state — pagination stays
     // anchored to organic candidates.
+    //
+    // HONEST CONTRACT (verified, with the limitation stated): the per-source
+    // queries paginate on createdAt ONLY (`created_at < cursor`), so this is
+    // a createdAt-anchored cursor, not a (createdAt, type, id) keyset — the
+    // type/id legs are carried for decode compatibility and diagnostics and
+    // are deliberately not interpolated into cross-source SQL, where an id
+    // from another table's space would be an arbitrary tiebreak. Two
+    // consequences, both measured rather than assumed:
+    //   • Duplicate-safe under concurrent inserts: newer rows sort above the
+    //     cursor and are never re-served;
+    //   • Best-effort at the boundary: candidates whose created_at equals
+    //     the cursor timestamp exactly (same-millisecond bulk writes) are
+    //     skipped by the strict `<`, and candidates the mixer BLOCKED on a
+    //     per-page cap while scoring above the cursor are not reconsidered
+    //     on later pages. A stateless fix for the latter needs a served-set;
+    //     the per-page cap semantics (caps bind per page) make the current
+    //     behaviour the documented trade.
     const lastPlaced = placed[placed.length - 1];
     const nextCursor =
       placed.length >= limit && lastPlaced
@@ -1572,14 +1633,24 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           },
           data,
         }));
-        const blended = blendPromotedIntoResults(items, promotedUnits);
-        responseItems = blended.map((unit, idx) => ({ ...unit, rank: idx + 1 }));
+        const blended = blendPromotedIntoResultsWithServed(items, promotedUnits);
+        responseItems = blended.items.map((unit, idx) => ({ ...unit, rank: idx + 1 }));
+        // Served set, not candidate set — same contract as /feed/home: a
+        // paid unit the blend dropped (organic page shorter than the slot
+        // rate) never reached a response payload and must not log an
+        // impression.
+        const servedPlacements = blended.served
+          .map((unit) => ({
+            promotionId: (unit.data as ListingSummary).promotionId,
+            listingId: String(unit.data.id),
+          }))
+          .filter(
+            (p): p is { promotionId: string; listingId: string } =>
+              typeof p.promotionId === 'string',
+          );
         void recordPromotionImpressions(
           db,
-          promoted.map(({ placement }) => ({
-            promotionId: placement.promotionId,
-            listingId: placement.listing.id,
-          })),
+          servedPlacements,
           discoverViewerId,
           'feed_discover'
         ).catch((impressionErr) =>

@@ -55,6 +55,11 @@ export interface SearchResult {
   priceGbp: number;
   imageUrl: string | null;
   createdAt: string;
+  /** 1-based position in the FULL ranked result set (before pagination).
+   *  Rank 1 is the top relevance hit. This used to be a constant 1 for
+   *  every match (`termFrequencies.size > 0 ? 1 : 0`), which collapsed
+   *  every adapter-derived score to 1/rank = 1 — the computed relevance
+   *  ranking never reached the wire. */
   rank: number;
   /** Seller offer opt-out passthrough — undefined on legacy docs reads as
    *  the pre-migration default (offers allowed). */
@@ -164,6 +169,16 @@ export class SearchIndex {
 
   // Autocomplete prefix trie (simplified: Map of prefix -> terms)
   private prefixMap = new Map<string, Set<string>>();
+  /**
+   * How many indexed listings contribute each raw token to the prefix trie.
+   * The trie maps prefix → shared token sets; removing ONE listing must not
+   * delete a token another listing still indexes (the old removeListing did,
+   * so deleting any one of two listings that shared a word silently dropped
+   * that word from autocomplete while the other listing was still live).
+   * A token is deleted from the trie only when its last contributing listing
+   * is removed.
+   */
+  private prefixTokenRefs = new Map<string, number>();
   private brandSet = new Set<string>();
   private categorySet = new Set<string>();
 
@@ -278,8 +293,11 @@ export class SearchIndex {
       this.brandSet.add(listing.brand.toLowerCase());
     }
 
-    // Update prefix map for autocomplete
+    // Update prefix map for autocomplete. addListing removes any prior
+    // version of this listing first, so each listing contributes every
+    // token exactly once — the ref count stays symmetric with removeListing.
     for (const token of allPrefixTokens) {
+      this.prefixTokenRefs.set(token, (this.prefixTokenRefs.get(token) ?? 0) + 1);
       for (let len = 1; len <= token.length; len++) {
         const prefix = token.slice(0, len);
         let terms = this.prefixMap.get(prefix);
@@ -324,8 +342,19 @@ export class SearchIndex {
       this.sizeBitmap.get(listing.size)?.delete(listingId);
     }
 
-    // Remove from prefix map
+    // Remove from prefix map — ref-counted. A token leaves the trie only
+    // when the last listing contributing it is removed; deleting it while a
+    // sibling listing still indexes the token would silently drop a live
+    // autocomplete suggestion (the pre-refcount removeListing deleted the
+    // token unconditionally, so removing any one of two listings that
+    // shared a word erased that word from autocomplete).
     for (const token of data.prefixTokens) {
+      const refs = this.prefixTokenRefs.get(token) ?? 0;
+      if (refs > 1) {
+        this.prefixTokenRefs.set(token, refs - 1);
+        continue;
+      }
+      this.prefixTokenRefs.delete(token);
       for (let len = 1; len <= token.length; len++) {
         const prefix = token.slice(0, len);
         const terms = this.prefixMap.get(prefix);
@@ -361,6 +390,7 @@ export class SearchIndex {
     this.conditionBitmap.clear();
     this.sizeBitmap.clear();
     this.prefixMap.clear();
+    this.prefixTokenRefs.clear();
     this.brandSet.clear();
     this.categorySet.clear();
     this.totalDocuments = 0;
@@ -476,10 +506,14 @@ export class SearchIndex {
     // Sort
     this.applySort(ranked, sort);
 
-    // Paginate and format results
+    // Paginate and format results. Rank is the 1-based position in the
+    // FULL ranked set (not the page), so a client can invert it into an
+    // honest score and deep pages never restart numbering at 1.
     const paginated = ranked.slice(offset, offset + limit);
 
-    return paginated.map(({ data }) => this.toSearchResult(data.listing, data));
+    return paginated.map(
+      ({ data }, idx) => this.toSearchResult(data.listing, offset + idx + 1),
+    );
   }
 
   /**
@@ -712,7 +746,7 @@ export class SearchIndex {
 
   private toSearchResult(
     listing: IndexedListing,
-    data: ListingIndexData,
+    rank: number,
   ): SearchResult {
     return {
       id: listing.id,
@@ -722,7 +756,7 @@ export class SearchIndex {
       priceGbp: listing.priceGbp,
       imageUrl: listing.imageUrl,
       createdAt: listing.createdAt,
-      rank: data.termFrequencies.size > 0 ? 1 : 0,
+      rank,
       acceptsOffers: listing.acceptsOffers,
       seller: listing.sellerUsername
         ? {

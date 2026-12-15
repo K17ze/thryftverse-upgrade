@@ -1,4 +1,8 @@
-import { createSearchAdapter, type SearchResult } from './searchAdapter.js';
+import {
+  createSearchAdapter,
+  sanitizeFilterLiteral,
+  type SearchResult,
+} from './searchAdapter.js';
 import { meilisearchApiKey } from './meilisearchConfig.js';
 import { logger } from './logger.js';
 import type { RetrievalMeta, RetrievalFallbackReason } from './retrievalMeta.js';
@@ -151,10 +155,22 @@ function buildMeiliFilter(filters: Record<string, unknown>): string | undefined 
     if (value === undefined || value === null) {
       continue;
     }
+    // Same filter-literal safety rule as lib/searchAdapter.ts: filter keys
+    // and string values are caller-supplied (the /search/semantic body is a
+    // free record), and Meilisearch filter syntax has no verified in-literal
+    // escape — the old `\"` substitution assumed one. Keys must be plain
+    // identifiers (anything else would be an unknown-filterable-attribute
+    // error from the engine anyway, so skipping it changes nothing that
+    // worked); string values lose the characters that could terminate or
+    // escape the literal.
+    if (!/^[A-Za-z0-9_]+$/.test(key)) {
+      continue;
+    }
     if (typeof value === 'number') {
+      if (!Number.isFinite(value)) continue;
       expressions.push(`${key} = ${value}`);
     } else if (typeof value === 'string') {
-      expressions.push(`${key} = "${value.replace(/"/g, '\\"')}"`);
+      expressions.push(`${key} = "${sanitizeFilterLiteral(value)}"`);
     }
   }
   return expressions.length > 0 ? expressions.join(' AND ') : undefined;
