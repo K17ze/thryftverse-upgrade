@@ -49,7 +49,7 @@
  *     not left as unexplained numbers.
  */
 
-import { Radius } from './designTokens';
+import { Radius, Stroke } from './designTokens';
 
 // ============================================================================
 // RADIUS ROLE CONTRACT
@@ -230,10 +230,20 @@ export type StrokeRole =
   | 'fieldOutline' // standard (1) — fields and intentionally outlined controls
   | 'focusSelection'; // emphasis (2) — selection/focus only
 
+/**
+ * The role table reads the `Stroke` ladder in `designTokens.ts` instead of
+ * restating its numbers. The two used to be written independently — the same
+ * three values in two files, kept equal by nothing — which is the
+ * `RadiusRoleValue`-vs-`Radius` arrangement this table should never have
+ * differed from. The two extra `Stroke` rungs (`soft` 1.5, `mediaRing` 3) have
+ * no role here on purpose: `soft` is an input-outline state weight and
+ * `mediaRing` separates media from media, neither of which is one of the
+ * three chrome roles this table names.
+ */
 export const StrokeRoleValue: Record<StrokeRole, number> = {
-  separator: 0.5,
-  fieldOutline: 1,
-  focusSelection: 2,
+  separator: Stroke.hairline,
+  fieldOutline: Stroke.standard,
+  focusSelection: Stroke.emphasis,
 } as const;
 
 /**

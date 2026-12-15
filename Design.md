@@ -202,8 +202,8 @@ visual-geometry:
   authored-canvas-invariant: "Capture, edit, preview, export and viewer share one normalized document coordinate space independent of physical screen height"
 
 interaction-physics:
-  press-in: "90-120ms to scale 0.98 and/or opacity 0.86; never bounce"
-  press-out: "140-180ms to rest; interruptible"
+  press-in: "Opacity dims over Motion.duration.touch (80ms) to State.pressedOpacity (0.86); scale springs to PressScale.standard (0.98) on Motion.spring.tap — never bounce. The earlier 90-120ms band here contradicted AGENTS §27.2's 50-100ms instant-feedback band and the shipped 80ms token; the token is the authority."
+  press-out: "Returns to rest over Motion.duration.pressRelease (160ms) on Motion.spring.press; interruptible"
   direct-drag: "1:1 finger tracking with no easing while the gesture is active"
   snap: "Use position plus predicted end velocity; settle once with no overshoot for utility UI"
   sheet-settle: "180-260ms, interruptible, velocity-aware; preserve parent context"
@@ -651,19 +651,23 @@ Elevation is not decoration. Use depth only to clarify hierarchy, touchability, 
 
 ### Motion
 
-Motion should be restrained and native. The source of truth is `Duration` in `theme/designTokens.ts`.
+Motion should be restrained and native. The source of truth is `Motion` in `theme/motionTokens.ts` (compiled from `packages/tokens/tokens.json`; the mobile mirror is `theme/coreTokens.generated.ts`). This section previously named `Duration` in `theme/designTokens.ts` with a different ladder — that table does not exist; the numbers below are the shipped ones.
 
 ### Motion duration scale
 
-- **`Duration.instant` (0ms):** immediate, no animation.
-- **`Duration.fast` (150ms):** quick feedback — button press, toggle.
-- **`Duration.normal` (250ms):** standard transitions — segment switch, sheet slide.
-- **`Duration.slow` (400ms):** emphasis animations — content crossfade.
-- **`Duration.slower` (600ms):** hero/page transitions.
+- **`Motion.duration.instant` (0ms):** immediate, no animation; the reduced-motion target for every tier.
+- **`Motion.duration.touch` (80ms):** press-down feedback (AGENTS §27.2 instant band).
+- **`Motion.duration.fast` (120ms):** quick state feedback — toggle, icon swap. Also `Motion.tier.micro`.
+- **`Motion.duration.normal` (180ms):** standard state change — toast, toggle settle.
+- **`Motion.duration.pressRelease` (160ms):** press release (slower than press-down for the asymmetric feel).
+- **`Motion.duration.slow` (280ms):** structural transition — sheet, modal, screen push. Also `Motion.tier.deliberate`.
+- **`Motion.duration.slower` (400ms):** emphasis moments only.
+- **`Motion.duration.crawl` (600ms):** hero/page transitions; rare, justify in review.
+- Reference rungs Pinterest ships (`anim_speed_*`): `animSuperfast` 150 / `animFastest` 200 / `animFast` 300 / `animBase` 500 / `animSlow` 800 — compiled into the same ladder.
 
 ### Motion patterns
 
-- press scale: `0.97–0.985`;
+- press scale: `0.97–0.985` — the named rungs are `PressScale.tap` (0.97) / `.standard` (0.98, the canonical default) / `.icon` (0.975) / `.gentle` (0.985) in `theme/designTokens.ts`, with `State.pressedOpacity` (0.86) as the companion dim;
 - media crossfade on image load;
 - shared image transition for card → product/detail where available;
 - haptic light for navigation/selection;
@@ -713,9 +717,9 @@ Use for Instagram/Depop-style feeds.
 **Rules**
 
 - One post/listing should own at least 70% of the viewport.
-- Media must load with crossfade (`Duration.normal`) and skeleton/placeholder parity (same aspect ratio).
+- Media must load with crossfade (`Motion.transitions.mediaLoad`) and skeleton/placeholder parity (same aspect ratio).
 - Action feedback must be instant and optimistic only when persistence is real or recoverable.
-- Like icon: outline → filled `colors.danger` or `accent-social`, spring scale 1.2 → 1.0 over `Duration.fast`.
+- Like icon: outline → filled `colors.danger` or `accent-social`, spring scale 1.2 → 1.0 released on `Motion.spring.settle` (the AppIcon state-swap transition; `STATE_SWAP_SCALE_PEAK`).
 - Story ring: 3px gradient border (`accent-social` → `colors.brand`), seen state = `colors.border` 2px ring. Story label below in `Type.caption`.
 - Do not show raw IDs, internal state, or backend error messages.
 - Media fade-in on load, never pop.
@@ -962,7 +966,7 @@ These specs define the exact token-level details that separate a functional comp
 - Helper text: `Type.captionElevated`, `colors.textMuted`, below the field, calm tone.
 - Error text: `Type.captionElevated`, `colors.danger`, below the field, replaces helper on error.
 - Placeholder: `colors.textMuted`, not `colors.textSecondary` (must be clearly placeholder).
-- Focus state: border colour transition `Duration.fast`, subtle brand glow optional.
+- Focus state: border colour transition `Motion.duration.fast`, subtle brand glow optional.
 - Read-only fields: no border, `colors.textMuted` text, small lock or info icon — must not look like a disabled input.
 - Keyboard must never cover the active field — use `KeyboardAwareScrollView`.
 
@@ -3394,7 +3398,7 @@ For work whose requested outcome includes visual acceptance, inspect the native 
 - [ ] Every image has a visible loading state (skeleton matching final aspect ratio) and failure state.
 - [ ] Skeletons match the final aspect ratio — no layout shift on load.
 - [ ] Overlays do not cover the item itself — scrim is at edges or on non-critical areas.
-- [ ] Media fades in (`Duration.normal` crossfade), not pops.
+- [ ] Media fades in (`Motion.transitions.mediaLoad` crossfade), not pops.
 - [ ] Missing images get a restrained placeholder (`colors.surface` + category icon), not a broken-image icon.
 
 ### Controls

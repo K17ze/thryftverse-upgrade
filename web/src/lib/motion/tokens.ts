@@ -81,14 +81,19 @@ export const MOTION = {
     maxItems: 8,
   },
 
-  /** Standardized transition presets (mobile Motion.transitions port). */
+  /** Standardized transition presets (mobile Motion.transitions port).
+   *  tabSwitch/segmentSwitch carry the house state-change curve ('standard'),
+   *  aligned with mobile Motion.mapping on 2026-12-15 — the legacy 'crisp'
+   *  in-out curve is no longer the published state-change shape. */
   transitions: {
     listItem: { duration: 220, translateY: 8, easing: 'entrance' },
     sheet: { duration: 280, translateY: 24, easing: 'entrance' },
-    tabSwitch: { duration: 200, translateX: 12, easing: 'crisp' },
+    tabSwitch: { duration: 200, translateX: 12, easing: 'standard' },
     crossfade: { duration: 180, easing: 'smooth' },
     mediaLoad: { duration: 250, easing: 'smooth' },
     shimmer: { duration: 600, easing: 'smooth' },
+    segmentSwitch: { duration: 240, translateX: 16, easing: 'standard' },
+    peek: { duration: 200, scaleFrom: 0.96, easing: 'entrance' },
   },
 
   /** Gesture thresholds — canonical so surfaces don't invent their own. */

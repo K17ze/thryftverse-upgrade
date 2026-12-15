@@ -147,6 +147,18 @@ const PRIMITIVE_FILES = new Set([
   'src/creator/controls/CreatorIconButton.tsx', // renders CreatorGlyph OR Ionicons
 ]);
 
+// ─── Files that OWN a sanctioned icon layer ──────────────────────────────────
+// Rule 1 exempts the sanctioned layers ('appglyph', 'creatorglyph') by family,
+// but a layer's owner file must import its family to implement it. These files
+// are that ownership; the exemption is per-file and per-family, so the same
+// family imported anywhere else is still a foreign-family violation.
+const SANCTIONED_FAMILY_OWNERS = {
+  // The appglyph layer: a semantic-name registry (APP_GLYPH_REGISTRY) over
+  // MaterialCommunityIcons — the second sanctioned family, documented here and
+  // in theme/iconTokens.ts's state-grammar notes.
+  'src/components/common/AppGlyph.tsx': ['MaterialCommunityIcons'],
+};
+
 // ─── Optical size system ─────────────────────────────────────────────────────
 // IconSize (theme/iconTokens.ts): micro:12 xs:14 sm:16 compact:18 md:20 standard:22 lg:24 xl:28 hero:32 xxl:40 display:48
 // IconGrammar (theme/designTokens.ts): badge:12 metadata:16 standard:22 hero:28
@@ -629,6 +641,19 @@ function checkFile(filePath) {
     (f) => f !== 'ionicons' && f !== 'appglyph' && f !== 'creatorglyph'
   );
   const foreignAll = new Set([...importedForeign, ...foreignRendered]);
+  // A file that OWNS a sanctioned layer is not a violation of the one-family
+  // rule by implementing it. This rule's own message sanctions "AppGlyph /
+  // CreatorGlyph SVG layers", and the family map records `AppGlyph` as the
+  // sanctioned 'appglyph' family — but the file that implements that layer
+  // (components/common/AppGlyph.tsx, a semantic-name registry over
+  // MaterialCommunityIcons, consumed by 150+ SettingsRow call sites) was
+  // flagged for importing the very family it exists to wrap. That is the
+  // audit tool contradicting its own stated policy, not a grammar breach:
+  // the exemption is the owner file and nothing else — a surface file
+  // importing MaterialCommunityIcons is still flagged.
+  if (SANCTIONED_FAMILY_OWNERS[rel]) {
+    for (const family of SANCTIONED_FAMILY_OWNERS[rel]) foreignAll.delete(family);
+  }
   if (foreignAll.size > 0) {
     violations.push({
       level: 'warn',

@@ -4,11 +4,16 @@ The single documented motion contract for the app. Every animated surface must
 map to one of the semantic families below. If a motion does not fit a family,
 it is decorative and should be removed.
 
-This document is the spec; `src/theme/motionPresets.ts` is the code. Raw
-durations, spring constants, and easing curves live in
-`src/theme/motionTokens.ts` (`Motion`) — the single source of truth for
-numbers. `motionPresets.ts` names the families; screens consume presets, not
-magic numbers.
+This document is the spec; the code is `src/theme/motionTokens.ts` (`Motion`)
+— the single source of truth for every duration, spring, easing curve and
+transition preset, compiled from `packages/tokens/tokens.json` into
+`theme/coreTokens.generated.ts`. The families below name published tokens:
+`Motion.duration.*`, `Motion.tier.*`, `Motion.spring.*`, `Motion.easing.*`,
+`Motion.mapping.*`, `Motion.transitions.*`. (An earlier revision of this
+document pointed new work at `src/theme/motionPresets.ts` / `MOTION_PRESETS.*`
+/ `useMotionDuration` / `SPRING` / `DURATION.*` — none of those exist; the
+presets were never built as a separate module and the families now name the
+real tokens. Repaired 2026-12-15.)
 
 ## Principles
 
@@ -17,9 +22,8 @@ magic numbers.
    where an element went, the animation is decoration. Delete it.
 2. **Three duration families, one reduced-motion policy.** No other durations.
 3. **No bespoke spring constants per screen.** The only spring in the grammar
-   is press feedback. Everything else is timing-based. Use `Motion.spring.*`
-   or `SPRING` in `motionPresets.ts`; never inline `{ damping, stiffness, mass }`
-   in a screen or component.
+   is press feedback. Everything else is timing-based. Use `Motion.spring.*`;
+   never inline `{ damping, stiffness, mass }` in a screen or component.
 4. **Every animation declares six things:** trigger, property, duration/spring
    family, interruption behavior, reduced-motion replacement, and the
    accessibility announcement (if any).
@@ -29,48 +33,59 @@ magic numbers.
 
 ## Duration families
 
-Only three bands are permitted. They map onto the existing `Motion` tokens so
-there is one set of raw numbers.
+Only three bands are permitted. Each maps onto the shipped `Motion.duration`
+ladder so there is one set of raw numbers.
 
-### Instant (100–200ms) — `DURATION.instant` = `Motion.duration.normal` (180ms)
+### Instant (100–200ms) — `Motion.duration.normal` (180ms); `Motion.tier.micro` (120ms)
 - Press feedback, tap state changes, toggle switches, message entrance.
-- Easing: `EASING.easeOut` (`Motion.easing.easeOut`).
-- Spring: press feedback uses `SPRING.press` (`Motion.spring.press`); tap uses
-  `SPRING.tap` (`Motion.spring.tap`).
+- Easing: `Motion.easing.easeOut` for reveals; the house state-change curve is
+  `Motion.easing.standard` (M3), and arrivals use `Motion.easing.entrance`.
+- Spring: press feedback uses `Motion.spring.tap` down / `Motion.spring.press`
+  up (`AnimatedPressable`).
 - Reduced motion: opacity-only crossfade, **0ms**.
 
-### Prompt (200–350ms) — `DURATION.prompt` = `Motion.duration.slow` (280ms)
+### Prompt (200–350ms) — `Motion.duration.slow` (280ms); `Motion.tier.deliberate`
 - Sheet present/dismiss, modal transitions, section reveals, list item reveal,
   loading → content crossfade.
-- Easing: `EASING.decelerated` (`Motion.easing.entrance`, ease-out).
+- Easing: `Motion.easing.entrance` (ease-out) for arrival, `Motion.easing.exit`
+  for departure, `Motion.easing.standard` for a state change.
 - Reduced motion: opacity-only crossfade, **100ms**.
 
-### Continuity (350–600ms) — `DURATION.continuity` = `Motion.duration.slower` (400ms)
+### Continuity (350–600ms) — `Motion.duration.slower` (400ms)
 - Shared element transitions, hero image expansion, screen push with media.
-- Easing: `EASING.decelerated`.
+- Easing: `Motion.easing.entrance`.
 - Reduced motion: opacity-only crossfade, **150ms**.
 
-> The existing `Motion.duration` scale (`touch`, `fast`, `normal`, `slow`,
-> `slower`, `crawl`) and `Motion.tier` (`instant`, `micro`, `deliberate`) remain
-> valid for legacy callers, but **new work should reference `DURATION.*` and
-> `MOTION_PRESETS.*`** so the three-family discipline is enforced at the call
-> site. `crawl` (600ms) is reserved for rare celebratory/onboarding moments only
-> and must be justified in code review.
+> The full `Motion.duration` scale (`instant`, `touch`, `pressRelease`,
+> `fast`, `normal`, `slow`, `slower`, `crawl`, the editor rungs and the
+> Pinterest `anim*` rungs) and `Motion.tier` (`instant`, `micro`,
+> `deliberate`) are the published ladder; **new work references those tokens
+> and `Motion.transitions.*` presets** so the three-family discipline is
+> enforced at the call site. `crawl` (600ms) is reserved for rare
+> celebratory/onboarding moments only and must be justified in code review.
 
 ## Semantic motion families
 
-Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
+Each family names the published token(s) that carry it. Where a family has no
+token yet, that is stated rather than papered over with a preset name.
 
-### 1. Press feedback — `MOTION_PRESETS.pressFeedback`
+### 1. Press feedback — `PressScale` + `State.pressedOpacity` (designTokens.ts), implemented by `AnimatedPressable`
 - **Trigger:** touch down / touch up.
-- **Property:** scale (0.97), opacity (0.8).
-- **Family:** Instant. Spring: `SPRING.press`.
+- **Property:** scale to `PressScale.standard` (0.98) and/or opacity to
+  `State.pressedOpacity` (0.86) — the Design.md `interaction-physics.press-in`
+  pair. A control whose press IS the action presses at `PressScale.tap`
+  (0.97); a transparent glyph target at `.icon` (0.975); a large surface at
+  `.gentle` (0.985).
+- **Family:** Instant. Spring: `Motion.spring.tap` down, `Motion.spring.press`
+  up (asymmetric — fast arrival, settled release).
+- **Timing:** opacity over `Motion.duration.touch` (80ms) down /
+  `Motion.duration.pressRelease` (160ms) up.
 - **Interruption:** reversible — touch up reverses immediately.
-- **Reduced motion:** opacity only (0.6 → 1.0), 0ms. Spring collapses via
-  `useMotionConfig()` (`REDUCED_SPRING`).
+- **Reduced motion:** the spring collapses via `useMotionConfig()`
+  (`REDUCED_SPRING`) and the opacity timing to 0ms.
 - **Accessibility:** no announcement — pure visual feedback.
 
-### 2. Sheet present — `MOTION_PRESETS.sheetPresent`
+### 2. Sheet present — `Motion.transitions.sheet`
 - **Trigger:** tap action that opens a bottom sheet.
 - **Property:** translateY (100% → 0), opacity (0 → 1).
 - **Family:** Prompt.
@@ -79,7 +94,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
 - **Accessibility:** announce sheet title via `accessibilityLiveRegion` or an
   `AccessibilityInfo.announceForAccessibility` call on present.
 
-### 3. Modal push — `MOTION_PRESETS.modalPush`
+### 3. Modal push — `Motion.mapping.modalEntrance` (deliberate tier, entrance easing)
 - **Trigger:** navigation to a modal screen.
 - **Property:** translateY (full-screen slide up), opacity.
 - **Family:** Prompt.
@@ -88,7 +103,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
 - **Accessibility:** screen reader focus moves to the modal title automatically
   via React Navigation; no extra announcement needed.
 
-### 4. List item reveal — `MOTION_PRESETS.listReveal`
+### 4. List item reveal — `Motion.transitions.listItem`
 - **Trigger:** scroll into view / data load.
 - **Property:** opacity (0 → 1), translateY (8pt → 0).
 - **Family:** Prompt.
@@ -100,7 +115,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
   to the first viewport (`Motion.stagger.maxItems` = 8). Long lists must not
   animate their entire history (AGENTS.md §16).
 
-### 5. Media hero expand — `MOTION_PRESETS.mediaExpand`
+### 5. Media hero expand — `Motion.spring.sharedElement` (no transition preset published)
 - **Trigger:** tap on a product image to open the full-screen viewer.
 - **Property:** scale + position (shared element transition).
 - **Family:** Continuity.
@@ -109,7 +124,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
 - **Accessibility:** announce "Image viewer opened" on present; move focus to
   the viewer container.
 
-### 6. State transition (loading → content) — `MOTION_PRESETS.stateTransition`
+### 6. State transition (loading → content) — `Motion.transitions.crossfade`
 - **Trigger:** data finishes loading.
 - **Property:** opacity crossfade (skeleton → content).
 - **Family:** Prompt.
@@ -118,7 +133,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
 - **Accessibility:** announce "Content loaded" only if the screen was
   previously in an error/empty state the user would want to know resolved.
 
-### 7. Send/receive message — `MOTION_PRESETS.messageSend`
+### 7. Send/receive message — no dedicated token; `Motion.transitions.listItem` is the published nearest
 - **Trigger:** message sent or received.
 - **Property:** translateY (from below) + opacity; received messages slide in
   from bottom.
@@ -129,7 +144,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
   `AccessibilityInfo.announceForAccessibility` (sender + preview). Sent
   messages are not announced (the user just typed them).
 
-### 8. Filter/sort change — `MOTION_PRESETS.filterChange`
+### 8. Filter/sort change — no dedicated token; `Motion.transitions.crossfade` is the published nearest
 - **Trigger:** filter or sort selection.
 - **Property:** list opacity (1 → 0.3 → 1), **no layout shift**.
 - **Family:** Instant.
@@ -138,7 +153,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
 - **Accessibility:** announce the active filter result count, e.g.
   "Showing 12 results".
 
-### 9. Tab switch — `MOTION_PRESETS.tabSwitch`
+### 9. Tab switch — `Motion.transitions.tabSwitch` + `Motion.mapping.tabSwitch`
 - **Trigger:** tab bar selection.
 - **Property:** content crossfade, tab indicator slide.
 - **Family:** Instant.
@@ -148,7 +163,7 @@ Each family has a preset in `MOTION_PRESETS` (`src/theme/motionPresets.ts`).
   announcement. Ensure the selected tab's `accessibilityState={{ selected: true }}`
   is set.
 
-### 10. Pull to refresh — `MOTION_PRESETS.pullRefreshSpinner` / `pullRefreshSettle`
+### 10. Pull to refresh — no dedicated token; spinner is a guarded loop, settle is `Motion.spring.indicator`
 - **Trigger:** pull down on a scroll view.
 - **Property:** spinner rotation (Instant), content translateY settle (Prompt).
 - **Family:** Instant (spinner), Prompt (content settle).
@@ -224,68 +239,85 @@ One policy, enforced everywhere:
 
 ## How to use the grammar in code
 
+A transition preset carries its own reduced-motion variant through
+`useMotionConfig()`, which collapses every duration to 0 and zeroes travel:
+
 ```ts
-import { MOTION_PRESETS, useMotionDuration } from '../theme/motionPresets';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 import { withTiming } from 'react-native-reanimated';
 
-const preset = MOTION_PRESETS.sheetPresent;
-const duration = useMotionDuration(preset);
+const { transitions } = useMotionConfig();
+const preset = transitions.sheet; // Motion.transitions.sheet, or its reduced variant
 
-opacity.value = withTiming(1, { duration, easing: preset.easing });
-translateY.value = withTiming(0, { duration, easing: preset.easing });
+opacity.value = withTiming(1, { duration: preset.duration });
+translateY.value = withTiming(0, { duration: preset.duration });
 ```
 
-For press feedback (the only spring):
+Press feedback goes through the canonical pressable, which owns the spring
+pair, the asymmetric timing and the reduced-motion collapse:
+
+```tsx
+import { AnimatedPressable } from '../components/AnimatedPressable';
+
+// Defaults ARE the grammar: PressScale.standard (0.98) + State.pressedOpacity
+// (0.86). Name a PressScale rung when the control's role differs.
+<AnimatedPressable scaleValue={PressScale.tap} onPress={...} />
+```
+
+A bespoke press (a control that is not an `AnimatedPressable`) presses on
+`Motion.spring.tap` down / `Motion.spring.press` up — `useMotionConfig()`
+already collapses both to `REDUCED_SPRING`:
 
 ```ts
-import { SPRING } from '../theme/motionPresets';
+import { useMotionConfig } from '../hooks/useMotionConfig';
 import { withSpring } from 'react-native-reanimated';
-// useMotionConfig() already collapses SPRING.press to REDUCED_SPRING.
-scale.value = withSpring(0.97, SPRING.press);
+
+const { spring } = useMotionConfig();
+scale.value = withSpring(PressScale.standard, spring.tap);
 ```
 
 ## Migration needed
 
 The following call sites use bespoke constants (hardcoded durations or inline
-spring constants) instead of `MOTION_PRESETS` / `Motion.*` tokens. They are
+spring constants) instead of `Motion.*` tokens. They are
 **not broken** and must not be changed in this pass — they are flagged for a
 follow-up migration to the grammar. Grouped by defect type.
 
 ### A. Hardcoded `withTiming` durations (not referencing `Motion.duration.*`)
 
-| File | Lines | Value | Target preset |
+| File | Lines | Value | Target token |
 |------|-------|-------|---------------|
-| `components/chat/InboxConversationRow.tsx` | 60, 65, 71 | `duration: 200` | `messageSend` (typing dot loop — custom, but should derive from `DURATION.instant`) |
-| `components/look/LookCommentsSheet.tsx` | 160–161, 165–166 | `140`, `120`, `80` | `pressFeedback` / `messageSend` |
+| `components/chat/InboxConversationRow.tsx` | 60, 65, 71 | `duration: 200` | typing dot loop — custom, but should derive from `Motion.duration.fast` |
+| `components/look/LookCommentsSheet.tsx` | 160–161, 165–166 | `140`, `120`, `80` | press rungs (`PressScale` + `Motion.duration.touch`) / `Motion.transitions.listItem` |
 | `creator/CreatorCanvas.tsx` | 1863 | `Math.max(800, len * 60)` | bespoke typewriter — keep, but document as a named exception |
 
 ### B. Hardcoded `FadeIn/SlideIn/FadeOut.duration(N)` not referencing tokens
 
-| File | Lines | Value | Target preset |
+| File | Lines | Value | Target token |
 |------|-------|-------|---------------|
-| `screens/EditListingScreen.tsx` | 939, 940, 1348, 1349, 1362, 1363 | `200` | `stateTransition` |
-| `screens/SellScreen.tsx` | 698, 699 | `200` | `stateTransition` |
-| `screens/UserProfileScreen.tsx` | 1049, 1083 | `200` | `tabSwitch` |
-| `screens/MyProfileScreen.tsx` | 876, 937, 984, 1090 | `200` | `tabSwitch` |
-| `screens/ClosetScreen.tsx` | 866, 871, 876, 881 | `200` | `tabSwitch` |
-| `screens/CreateSyndicateScreen.tsx` | 425, 477, 671, 737 | `250` | `stateTransition` |
-| `screens/CategoryDetailScreen.tsx` | 413 | `220` | `listReveal` |
-| `screens/MoodboardHomeScreen.tsx` | 518 | `250` | `listReveal` |
-| `screens/GalleriaScreen.tsx` | 583 | `250` | `listReveal` |
-| `screens/OnboardingScreen.tsx` | 169, 215 | `SlideInRight.springify()`, `220` | `modalPush` |
-| `components/EmptyState.tsx` | 39 | `300` | `stateTransition` |
-| `platform/monitoring/AppErrorBoundary.tsx` | 182 | `300` | `stateTransition` |
-| `screens/LiveStreamViewerScreen.tsx` | 752 | `300` | `stateTransition` |
-| `components/product/FullscreenMediaViewer.tsx` | 403, 404 | `200` | `mediaExpand` |
-| `components/look/LookCommentsSheet.tsx` | 943 | `SlideInDown.duration(280)` | `sheetPresent` |
+| `screens/EditListingScreen.tsx` | 939, 940, 1348, 1349, 1362, 1363 | `200` | `Motion.transitions.crossfade` |
+| `screens/SellScreen.tsx` | 698, 699 | `200` | `Motion.transitions.crossfade` |
+| `screens/UserProfileScreen.tsx` | 1049, 1083 | `200` | `Motion.transitions.tabSwitch` |
+| `screens/MyProfileScreen.tsx` | 876, 937, 984, 1090 | `200` | `Motion.transitions.tabSwitch` |
+| `screens/ClosetScreen.tsx` | 866, 871, 876, 881 | `200` | `Motion.transitions.tabSwitch` |
+| `screens/CreateSyndicateScreen.tsx` | 425, 477, 671, 737 | `250` | `Motion.transitions.crossfade` |
+| `screens/CategoryDetailScreen.tsx` | 413 | `220` | `Motion.transitions.listItem` |
+| `screens/MoodboardHomeScreen.tsx` | 518 | `250` | `Motion.transitions.listItem` |
+| `screens/GalleriaScreen.tsx` | 583 | `250` | `Motion.transitions.listItem` |
+| `screens/OnboardingScreen.tsx` | 169, 215 | `SlideInRight.springify()`, `220` | `Motion.mapping.modalEntrance` (deliberate tier) |
+| `components/EmptyState.tsx` | 39 | `300` | `Motion.transitions.crossfade` |
+| `platform/monitoring/AppErrorBoundary.tsx` | 182 | `300` | `Motion.transitions.crossfade` |
+| `screens/LiveStreamViewerScreen.tsx` | 752 | `300` | `Motion.transitions.crossfade` |
+| `components/product/FullscreenMediaViewer.tsx` | 403, 404 | `200` | `Motion.spring.sharedElement` (family 5) |
+| `components/look/LookCommentsSheet.tsx` | 943 | `SlideInDown.duration(280)` | `Motion.transitions.sheet` |
 
 ### C. Inline bespoke spring constants (`.damping(N).stiffness(N)`)
 
 | File | Lines | Constants | Target |
 |------|-------|-----------|--------|
-| `screens/SignUpScreen.tsx` | 191 | `damping(22)` | `SPRING.press` or timing `modalPush` |
-| `screens/OnboardingScreen.tsx` | 170 | `damping(20).stiffness(200)` | `SPRING.press` / `modalPush` |
-| `screens/SyndicateOnboardingScreen.tsx` | 85, 88 | `damping(20).stiffness(200)` | `SPRING.press` / `modalPush` |
+| `screens/SignUpScreen.tsx` | 191 | `damping(22)` | `Motion.spring.tap`/`Motion.spring.press`, or `Motion.mapping.modalEntrance` timing |
+| `screens/OnboardingScreen.tsx` | 170 | `damping(20).stiffness(200)` | `Motion.spring.tap` / `Motion.mapping.modalEntrance` |
+| `screens/SyndicateOnboardingScreen.tsx` | 85, 88 | `damping(20).stiffness(200)` | `Motion.spring.tap` / `Motion.mapping.modalEntrance` |
 
 ### D. Missing reduced-motion guard (animation runs regardless of preference)
 
@@ -294,16 +326,17 @@ follow-up migration to the grammar. Grouped by defect type.
 | `components/product/FullscreenMediaViewer.tsx` | 403, 404 | `FadeIn/FadeOut.duration(200)` with no `useReducedMotion()` branch |
 | `components/look/LookCommentsSheet.tsx` | 943 | `SlideInDown.duration(280)` with no `useReducedMotion()` branch |
 
-### E. Duplicate motion token source (second spring constant set)
+### E. Duplicate motion token source — resolved 2026-12-15
 
-| File | Lines | Issue |
-|------|-------|-------|
-| `theme/m3ExpressiveTokens.ts` | 96–98 | Defines a second set of `damping/stiffness/mass` triples (`emphasizedStandard`, `emphasizedAccelerate`, `emphasizedDecelerate`). These should either be retired in favor of `Motion.spring.*` / `MOTION_PRESETS`, or explicitly documented as the M3 expressive exception with a pointer from this grammar. |
+This section previously flagged `theme/m3ExpressiveTokens.ts` as a second
+spring-constant set. That file does not exist (verified: no such file, no
+import tree-wide) — the defect it described was already gone. The one motion
+authority is `theme/motionTokens.ts`, compiled from
+`packages/tokens/tokens.json`.
 
 ### Migration order
 
 1. **D first** (missing reduced-motion guards) — accessibility regression, highest priority.
-2. **C** (inline spring constants) — replace with `SPRING.press` or timing presets.
-3. **B** (hardcoded entrance durations) — replace with `MOTION_PRESETS.<family>` + `useMotionDuration`.
-4. **A** (hardcoded `withTiming` durations) — replace with `Motion.duration.*` or presets.
-5. **E** (duplicate token source) — decide whether `m3ExpressiveTokens` motion is retired or documented as a named exception.
+2. **C** (inline spring constants) — replace with `Motion.spring.*` or `Motion.mapping.*` timing.
+3. **B** (hardcoded entrance durations) — replace with the `Motion.transitions.*` preset named per row.
+4. **A** (hardcoded `withTiming` durations) — replace with `Motion.duration.*` or the presets above.

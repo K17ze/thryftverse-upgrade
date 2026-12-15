@@ -2,7 +2,7 @@
  * GENERATED FILE — DO NOT EDIT.
  * Compiled by packages/tokens/bin/compile.mjs from tokens/tokens.json (@thryft/tokens@0.1.0).
  * Regenerate: npm run tokens:compile (node packages/tokens/bin/compile.mjs) · drift gate: npm run tokens:check (CI: token-drift job).
- * source-content-sha256: 3049b575d8c9afc9
+ * source-content-sha256: e0b2553487ca5773
  *
  * This is the machine-checkable mobile mirror of the compiled token source.
  * src/__tests__/tokenSourceParity.test.ts asserts the hand-authored mobile
@@ -10,7 +10,7 @@
  * density.ts) equal these values — edit the JSON source, not the mirrors.
  */
 
-export const TOKEN_CONTENT_HASH = '3049b575d8c9afc9';
+export const TOKEN_CONTENT_HASH = 'e0b2553487ca5773';
 
 export const CORE_TOKENS = {
   color: {
@@ -164,6 +164,11 @@ export const CORE_TOKENS = {
       layerLift: 180,
       railSwap: 200,
       deleteDismiss: 150,
+      animSuperfast: 150,
+      animFastest: 200,
+      animFast: 300,
+      animBase: 500,
+      animSlow: 800,
     },
     tier: {
       instant: 0,
@@ -179,10 +184,12 @@ export const CORE_TOKENS = {
     transitions: {
       listItem: { duration: 220, delay: 0, easing: 'entrance', translateY: 8 },
       sheet: { duration: 280, easing: 'entrance', translateY: 24 },
-      tabSwitch: { duration: 200, easing: 'crisp', translateX: 12 },
+      tabSwitch: { duration: 200, easing: 'standard', translateX: 12 },
       crossfade: { duration: 180, easing: 'smooth' },
       mediaLoad: { duration: 250, easing: 'smooth' },
       shimmer: { duration: 600, easing: 'smooth' },
+      segmentSwitch: { duration: 240, easing: 'standard', translateX: 16 },
+      peek: { duration: 200, easing: 'entrance', scaleFrom: 0.96 },
     },
     gestures: {
       panThreshold: 8,

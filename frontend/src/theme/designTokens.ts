@@ -149,18 +149,36 @@ export { FontFamily, FontFamilySerif };
 
 
 
+/**
+ * Legacy size ladder — the four rungs production code still reads, each
+ * reconciled against the canonical scale (`TypographyV2`) beside it. The
+ * display-band keys (`title` 21, `heading` 30, `display` 40, `hero` 56,
+ * `giant` 72) were deleted 2026-12-15: zero consumers tree-wide (grep
+ * `FontSize.<key>` → 0 hits outside this file), and every one contradicted
+ * the canonical role of the same name — `title` 21 against `screenTitle` 24,
+ * `heading` 30 against `sectionTitle` 16, `display` 40 against `display` 32,
+ * `hero`/`giant` against no role at all. A legacy table whose numbers disagree
+ * with the scale it aliases is two type scales; the canonical set is
+ * `TypographyV2`, and a surface that needs 21/30/40/56/72 asks a role there
+ * (or grows one) rather than reading a dead rung here. Codemod mapping for any
+ * out-of-tree consumer: title→`TypographyV2.screenTitle`,
+ * heading→`TypographyV2.sectionTitle`, display→`TypographyV2.display`,
+ * hero→`TypographyV2.hero` (28 — not 56), giant→no role exists at 72.
+ */
 export const FontSize = {
-  /** Legacy alias. 10 is below the declared type floor (see typography.v2.ts); the
-   *  smallest size any reference app ships as UI type is 12 in the disciplined ladders. */
+  /** 12 — the type floor (see typography.v2.ts): the smallest size any
+   *  reference app ships as UI type in the disciplined ladders. Same rung as
+   *  `caption` and as `TypographyV2.caption/meta`. */
   micro: 12,
+  /** 12 — the same floor rung under the name its call sites use. */
   caption: 12,
+  /** 15 — NOT `TypographyV2.body` (14/400); this rung's size is
+   *  `TypographyV2.bodyStrong`'s (15/600). The weight its call sites render
+   *  depends on the face they pair it with; the role that owns 15 is
+   *  bodyStrong. */
   body: 15,
-  bodyLarge: 16,
-  title: 21,
-  heading: 30,
-  display: 40,
-  hero: 56,
-  giant: 72 } as const;
+  /** 16 — `TypographyV2.sectionTitle`'s size (16/600). */
+  bodyLarge: 16 } as const;
 
 export const LetterSpacing = {
   tight: -0.42,
@@ -1018,7 +1036,20 @@ export const State = {
   /** 0.48 — disabled actions: a button, a CTA, a menu row that cannot be used. */
   disabledOpacity: 0.48,
   /** 0.60 — disabled inputs: a locked field whose value must stay readable. */
-  disabledInputOpacity: 0.60 } as const;
+  disabledInputOpacity: 0.60,
+  /** 0.86 — the pressed dim. Design.md `interaction-physics.press-in`
+   *  publishes it ("scale 0.98 and/or opacity 0.86") and
+   *  `AnimatedPressable`'s `activeOpacity` default reads it. The primitive
+   *  used to default to 0.65 — a 35% dip, the heaviest press in the app and
+   *  published nowhere — while 172 call sites already passed 0.85 explicitly
+   *  to escape it: child-layer compensation for a primitive default that
+   *  contradicted the grammar. 0.86 (a 14% dip) pairs with
+   *  `PressScale.standard` (0.98) as the one press feedback, per the charter's
+   *  restraint rule (§27.9: feedback intensity matched to significance, not
+   *  maximised). Not device-verified — there is no device in this
+   *  environment, so the pair is stated as a design decision to be checked on
+   *  hardware. */
+  pressedOpacity: 0.86 } as const;
 
 // ============================================================================
 // THUMBNAIL & AVATAR SIZES — canonical dimensions for card media and identity
@@ -1134,7 +1165,35 @@ export const IconGrammar = {
 // PRESS FEEDBACK — scale values for press interactions
 // Press scale: 0.97–0.985 per Design.md motion patterns
 // ============================================================================
+/**
+ * The press-depth ladder. Four rungs, one band (0.97–0.985, Design.md motion
+ * patterns / AGENTS.md §17), each naming the role that presses at it:
+ *
+ *   `standard` — the canonical press depth. Design.md
+ *     `interaction-physics.press-in` publishes it ("90-120ms to scale 0.98
+ *     and/or opacity 0.86"), and `AnimatedPressable` — the canonical pressable
+ *     underneath the whole app — presses at it by default. It used to be an
+ *     unlisted 0.98 literal in that component with no rung to name it by,
+ *     which is how a published value ends up looking like a magic number.
+ *   `tap`      — one step crisper, for a control whose press IS the action.
+ *   `icon`     — for a transparent header/overlay glyph target, where the
+ *                scale must stay quieter than the tint it accompanies.
+ *   `gentle`   — the shallowest press, for a large surface where a deep dip
+ *                would read as the whole screen moving.
+ *
+ * The companion opacity is `State.pressedOpacity` (Design.md's 0.86) — scale
+ * and opacity are one grammar with two properties, not two grammars.
+ * Reference practice: Instagram and Pinterest both name press state as a
+ * first-class resource per surface (`actionBarPressedColor`,
+ * `answer_row_background_pressable`, `button_circular_pressed/unpressed` —
+ * aapt2 resource dumps of Instagram 454 and Pinterest 14.43.0, 2026-12-15),
+ * i.e. the pressed appearance is authored once per control class, never
+ * hand-tuned per call site. These rungs are that authoring, app-wide.
+ */
 export const PressScale = {
+  /** 0.98 — the canonical press depth (Design.md interaction-physics.press-in;
+   *  `AnimatedPressable`'s default). */
+  standard: 0.98,
   /** Crisp tap — buttons, list rows */
   tap: 0.97,
   /** Gentle press — large surfaces, cards */

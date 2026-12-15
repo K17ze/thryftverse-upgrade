@@ -269,6 +269,9 @@ function emitMobileTs() {
     if (t.delay !== undefined) fields.splice(1, 0, `delay: ${t.delay}`);
     if (t.translateY !== undefined) fields.push(`translateY: ${t.translateY}`);
     if (t.translateX !== undefined) fields.push(`translateX: ${t.translateX}`);
+    // scaleFrom rides with `peek` — a scale-in preset whose start scale is part
+    // of the preset. Without this line the mirror would silently drop it.
+    if (t.scaleFrom !== undefined) fields.push(`scaleFrom: ${t.scaleFrom}`);
     out.push(`      ${t.mobile}: { ${fields.join(', ')} },`);
   }
   out.push('    },');
@@ -457,6 +460,7 @@ function checkTransitions(containerBlock, label) {
     checkEq(`${label}.${t.mobile}.easing`, t.easing, lookupStr(tb, 'easing'));
     if (t.translateY !== undefined) checkEq(`${label}.${t.mobile}.translateY`, t.translateY, lookupNum(tb, 'translateY'));
     if (t.translateX !== undefined) checkEq(`${label}.${t.mobile}.translateX`, t.translateX, lookupNum(tb, 'translateX'));
+    if (t.scaleFrom !== undefined) checkEq(`${label}.${t.mobile}.scaleFrom`, t.scaleFrom, lookupNum(tb, 'scaleFrom'));
   }
 }
 

@@ -341,7 +341,10 @@ const DURATION = {
   // base 500 / slow 800 (its `sema_motion_bezier_duration_*` ladder runs
   // 0–1000ms). Prefixed `anim` because `fast` and `slow` already name 120/280
   // in this ladder — the reference rungs keep their own names rather than
-  // silently merging with two different answers.
+  // silently merging with two different answers. All five are compiled into
+  // the token source (packages/tokens/tokens.json, `web:false`) as of
+  // 2026-12-15: the mobile ladder and the generated core carry the same rungs,
+  // so the "single source of truth" describes the whole ladder, not a subset.
   /** 150ms — Pinterest `anim_speed_superfast`: sheet slide, app-bar elevation
    *  anim, checkbox colour (`bottom_sheet_slide_duration`, `comp_checkbox_motion`). */
   animSuperfast: 150,
@@ -543,9 +546,21 @@ export const Motion = {
   //
   // The `easing` strings are keys of `Motion.easing` above and are pinned by
   // the compiled token source (`theme/coreTokens.generated.ts` →
-  // `__tests__/tokenSourceParity.test.ts`). Changing one here without changing
-  // `tokens/tokens.json` fails that test, so `tabSwitch` still says `crisp`
-  // even though its `mapping` entry now says `standard`.
+  // `__tests__/tokenSourceParity.test.ts` + `npm run tokens:check`): change one
+  // here and the matching line in `packages/tokens/tokens.json` must change in
+  // the same edit, then `npm run tokens:compile`.
+  //
+  // 2026-12-15 closure: `tabSwitch` and `segmentSwitch` moved from the legacy
+  // `crisp` in-out curve to `standard`, the house state-change curve. The
+  // `mapping` table below already assigned both interactions to `standard` and
+  // this comment used to record the drift ("tabSwitch still says crisp even
+  // though its mapping entry now says standard") — two published answers for
+  // one interaction is the defect, and the mapping table is the canonical
+  // assignment. No consumer reads a transition preset's `easing` field today
+  // (measured: surfaces read `.duration`/`.translateX` and write their own
+  // curve), so the alignment changes no rendered output; it removes the second
+  // answer. Reference: Pinterest ships its M3 easing control points as named
+  // dimens (`m3_sys_motion_easing_*`, aapt2 dump of Pinterest 14.43.0).
   transitions: {
     /** List item entrance — FadeInDown. Used for feed/list rows. */
     listItem: {
@@ -564,7 +579,7 @@ export const Motion = {
     tabSwitch: {
       duration: 200,
       translateX: 12,
-      easing: 'crisp' as const,
+      easing: 'standard' as const,
     },
     /** Mode/content crossfade — pure opacity, no travel. */
     crossfade: {
@@ -580,7 +595,7 @@ export const Motion = {
     segmentSwitch: {
       duration: 240,
       translateX: 16,
-      easing: 'crisp' as const,
+      easing: 'standard' as const,
     },
     /** Reveal-peek scale-in — a surface presenting itself over content
      *  (Instagram `emoji_peek_in/out`, `message_peek_scale_in`). Scale only,
