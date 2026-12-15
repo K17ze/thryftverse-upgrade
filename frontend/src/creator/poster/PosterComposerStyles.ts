@@ -38,7 +38,11 @@ function createRecoveryStyles(colors: ThemeColors) {
     },
     // ── Crash recovery banner (inline utility notification, not a card) ──
     // Calm utility: surfaceAlt background + brand left accent. Reads as a
-    // quiet system notice, not a premium accent.
+    // quiet system notice, not a premium accent. Opaque and token-drawn —
+    // one grammar with the Look composer's recovery banner (the 0.8 opacity
+    // and hand-written 2pt border this replaces were a second treatment of
+    // the same notice; a crash-recovery prompt is a state signal, not
+    // decoration to be faded).
     recoveryBanner: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -47,8 +51,7 @@ function createRecoveryStyles(colors: ThemeColors) {
       paddingTop: Space.xxl,
       zIndex: ZIndex.sticky,
       backgroundColor: colors.surfaceAlt,
-      opacity: 0.8,
-      borderLeftWidth: 2,
+      borderLeftWidth: Stroke.emphasis,
     },
     recoveryText: {
       flex: 1,
@@ -373,15 +376,6 @@ function createBottomRailStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.scrimTextTertiary,
     },
-    bottomStoryPostBtn: {
-      width: Control.hit,
-      height: Control.hit,
-      borderRadius: Radius.full,
-      justifyContent: 'center',
-      alignItems: 'center',
-      // No shadow — the brand fill is the primary-action affordance; the
-      // scrim behind it supplies separation (anti-AI: chrome, not decoration).
-    },
   });
 }
 
@@ -413,6 +407,13 @@ function createOverflowStyles(colors: ThemeColors) {
     overflowScrollContent: {
       paddingTop: Space.xs,
       paddingBottom: Space.sm,
+    },
+    // The export-quality block is not an OverflowItem — it carries no
+    // padding of its own, so its wrap supplies the same horizontal inset
+    // every row in the sheet uses. Without it the label/segment/caption sat
+    // flush at the sheet edge among inset rows (edge-behaviour defect).
+    overflowQualityRow: {
+      paddingHorizontal: Space.md,
     },
     // ── Overflow groups — spacing-only separation, no labels ──
     overflowGroup: {

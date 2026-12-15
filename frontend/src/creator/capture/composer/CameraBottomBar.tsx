@@ -141,7 +141,12 @@ export function CameraBottomBar({
           pointerEvents="none"
           style={[
             styles.recordLockPill,
-            { backgroundColor: lockHot ? colors.brand : colors.mediaOverlayScrim },
+            // Slide-to-lock latches the live recording, so the hot state uses
+            // the recording accent — colors.danger, constant #9b0202 in both
+            // themes — with the white lock glyph. Not colors.brand: brand
+            // resolved to warm-white in dark mode and put the white glyph on
+            // warm-white, invisible over the viewfinder.
+            { backgroundColor: lockHot ? colors.danger : colors.mediaOverlayScrim },
           ]}
           accessibilityElementsHidden={true}
           importantForAccessibility="no"

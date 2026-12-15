@@ -164,7 +164,12 @@ export function ShutterButton({
             { backgroundColor: colors.scrimTextPrimary },
             isRecording && styles.innerRecording,
             isRecording && { backgroundColor: colors.danger },
-            handsFreeMode && !isRecording && { backgroundColor: colors.brand },
+            // Hands-free standby — a theme-independent dark fill (the same
+            // on-media scrim the speed badge uses), framed by the scrim-white
+            // ring. Distinct from the white ready fill and the red recording
+            // fill in both themes. colors.brand resolved to warm-white in dark
+            // mode and matched the ready fill, so the mode cue vanished.
+            handsFreeMode && !isRecording && { backgroundColor: colors.mediaOverlayScrim },
             // Capture in flight — dim the fill so the shutter reads as
             // "working" for the ~100–300ms native write window instead
             // of looking identical to an idle ready state.

@@ -6,6 +6,10 @@
  * starts work the sheet has to show keeps the sheet open; a row that hands off
  * to another surface closes it. The Save-video row is taken from the real
  * builder so the two halves are checked against the same rows.
+ *
+ * The sheet shell is SheetContainer (the same engine as the Poster
+ * composer's overflow) — mocked here to a plain surface so these tests keep
+ * checking row behaviour, not the engine's animation contract.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -23,6 +27,33 @@ const translate = ((key: string, opts?: Record<string, unknown>) => {
   const template = (opts?.defaultValue as string | undefined) ?? key;
   return template.replace(/{{(\w+)}}/g, (_m, name) => String(opts?.[name] ?? ''));
 }) as never;
+
+// The sheet engine — stubbed to the same plain-surface shape
+// LookSheetHostColourSurface.test.tsx uses, plus the onClose the menu wires
+// so the dismissal contract (backdrop / swipe / Android back all route
+// through it) is observable from these tests.
+vi.mock('../../../shared/CreatorAnimations', () => ({
+  SheetContainer: ({
+    children,
+    onClose,
+    visible,
+  }: {
+    children?: React.ReactNode;
+    onClose: () => void;
+    visible: boolean;
+  }) =>
+    visible
+      ? React.createElement(
+          'SheetSurface',
+          { accessibilityViewIsModal: true },
+          React.createElement(
+            'Pressable',
+            { accessibilityLabel: 'Dismiss sheet', accessibilityRole: 'button', onPress: onClose },
+          ),
+          children,
+        )
+      : null,
+}));
 
 
 import type { LookComposerStateResult } from '../useLookComposerState';
@@ -82,8 +113,6 @@ function renderSheet(groups: GlobalOverflowGroup[]) {
         null,
         <LookOverflowMenu
           showOverflow
-          topInset={0}
-          screenHeight={800}
           overflowContextTools={[]}
           globalOverflowGroups={groups}
           exportQuality="feed"
@@ -186,6 +215,48 @@ describe('pressing a row in the overflow sheet', () => {
     const handleExportDraftImage = vi.fn();
     const tree = renderSheet(realGroups({ canExportDraft: true, handleExportDraftImage }));
     pressRow(tree, 'Export image');
+
+    expect(setShowOverflow).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('dismissing the overflow sheet', () => {
+  beforeEach(() => {
+    setShowOverflow.mockReset();
+    lookVideoSaveSignal.publish({ active: false, progress: null });
+  });
+
+  /**
+   * Press a control by its accessible name. The sheet's dismissal controls
+   * carry labels instead of row text, so the label is the handle here —
+   * the same principle pressRow applies to rows.
+   */
+  function pressLabeled(tree: TestRenderer.ReactTestRenderer, label: string) {
+    const controls = tree.root.findAll(
+      (n) =>
+        n.props?.accessibilityLabel === label &&
+        typeof n.props?.onPress === 'function',
+    );
+    if (controls.length === 0) {
+      throw new Error(`no control labelled "${label}" was rendered`);
+    }
+    act(() => { controls[0].props.onPress(); });
+  }
+
+  it('closes through the engine when the header close control is pressed', () => {
+    const tree = renderSheet(realGroups());
+    pressLabeled(tree, 'Close tools');
+
+    expect(setShowOverflow).toHaveBeenCalledWith(false);
+  });
+
+  it('closes through the engine for backdrop, swipe and Android-back dismissal', () => {
+    // SheetContainer routes every dismissal path (labelled backdrop,
+    // velocity-aware swipe, hardware back) through its single onClose —
+    // the menu wires that to setShowOverflow(false), so all three close
+    // the overflow the same way a row handoff does.
+    const tree = renderSheet(realGroups());
+    pressLabeled(tree, 'Dismiss sheet');
 
     expect(setShowOverflow).toHaveBeenCalledWith(false);
   });

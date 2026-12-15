@@ -479,6 +479,10 @@ export function usePosterEffects(
   const filterHudOpacitySV = useSharedValue(0);
   const filterHudScaleSV = useSharedValue(0.85);
   const filterHudTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // §37.8: the 900ms HUD fade must not fire after unmount.
+  useEffect(() => () => {
+    if (filterHudTimeoutRef.current) clearTimeout(filterHudTimeoutRef.current);
+  }, []);
   const filterHudAnimatedStyle = useAnimatedStyle(() => ({
     opacity: filterHudOpacitySV.value,
     transform: [{ scale: filterHudScaleSV.value }],

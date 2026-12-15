@@ -403,8 +403,6 @@ export function LookComposerWorkspace({
       {/* ── Overflow menu (context tools, then grouped global tools) ── */}
       <LookOverflowMenu
         showOverflow={showOverflow}
-        topInset={insets.top}
-        screenHeight={screenHeight}
         overflowContextTools={overflowContextTools}
         globalOverflowGroups={globalOverflowGroups}
         exportQuality={exportQuality}

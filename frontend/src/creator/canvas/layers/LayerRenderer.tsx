@@ -25,6 +25,7 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { layerScalesContent, type CreatorLayer, type CreatorDocument } from '../../core/projectStore/composition';
 import type { MultiDragCommit } from '../../shared/useMultiSelect';
+import { ScrimChrome } from '../../shared/scrimChrome';
 import type { ResolvedLayer } from '../../engine/evaluateScene';
 import type { PlaybackClock } from '../../core/playback/PlaybackClock';
 import type { ProjectedClip } from '../../core/playback';
@@ -493,9 +494,12 @@ export const LayerRenderer = React.memo(function LayerRenderer({
             {/* Pin-target hover outline — only visible while another
                 layer's armed pin drag is over this layer. */}
             <Reanimated.View style={[StyleSheet.absoluteFill, pinHoverStyle]} pointerEvents="none" />
-            {/* Multi-select index badge — 16pt circle, brand bg, white text, top-right */}
+            {/* Multi-select index badge — 16pt circle, on-media scrim chip,
+                white text, top-right. The chip is the fixed ScrimChrome backplate
+                (readable over any media in both themes); colors.brand resolved to
+                warm-white in dark mode and put white text on warm-white — invisible. */}
             {isSelected && isMultiSelectActive && (multiSelectIndex ?? 0) > 0 && (
-              <View style={[styles.multiSelectBadge, { backgroundColor: colors.brand }]} pointerEvents="none" accessibilityLabel={t('layers.selectedBadge', { index: multiSelectIndex })} accessibilityRole="text" accessibilityHint={t('layers.multiSelectHint')}>
+              <View style={[styles.multiSelectBadge, { backgroundColor: ScrimChrome.chip }]} pointerEvents="none" accessibilityLabel={t('layers.selectedBadge', { index: multiSelectIndex })} accessibilityRole="text" accessibilityHint={t('layers.multiSelectHint')}>
                 <Text style={[styles.multiSelectBadgeText, { color: colors.scrimTextPrimary }]}>{multiSelectIndex}</Text>
               </View>
             )}
@@ -528,9 +532,12 @@ export const LayerRenderer = React.memo(function LayerRenderer({
             )}
             {/* Pin badge — the layer is glued to another layer's anchor.
                 Dragging it unpins (tears it off); the floating menu's
-                Unpin action freezes it at its current pose. */}
+                Unpin action freezes it at its current pose. On-media scrim
+                chip (fixed, theme-independent) so the white pin glyph reads
+                over any media; colors.brand was warm-white in dark mode and
+                swallowed the white glyph. */}
             {isSelected && layer.pin && (
-              <View style={[styles.pinBadge, { backgroundColor: colors.brand }]} pointerEvents="none" accessibilityLabel={t('layers.pinnedBadge')} accessibilityRole="image" accessibilityHint={t('layers.pinnedHint')}>
+              <View style={[styles.pinBadge, { backgroundColor: ScrimChrome.chip }]} pointerEvents="none" accessibilityLabel={t('layers.pinnedBadge')} accessibilityRole="image" accessibilityHint={t('layers.pinnedHint')}>
                 <AppIcon name="pin" size="micro" color="scrimTextPrimary" decorative />
               </View>
             )}

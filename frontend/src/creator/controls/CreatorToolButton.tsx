@@ -194,7 +194,11 @@ export function CreatorToolButton({
           testID="creator-tool-button-pin"
           style={[
             styles.pin,
-            { backgroundColor: colors.brand },
+            // Theme-independent pin dot. The rail floats over an always-dark
+            // scrim dock (PosterToolRailDock), so a fixed scrim-white dot reads
+            // in both themes. colors.brand resolved to near-black in light mode
+            // and vanished on the dock; the pin must not depend on the theme.
+            { backgroundColor: colors.scrimTextPrimary },
           ]}
           pointerEvents="none"
         />

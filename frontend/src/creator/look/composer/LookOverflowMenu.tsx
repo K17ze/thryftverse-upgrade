@@ -14,6 +14,7 @@ import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { ToolShortcutPanel } from '../../controls/ToolShortcutPanel';
 import type { ContextToolRailModel } from '../../controls/ContextToolRail';
 import { AppIcon } from '../../../components/common/AppIcon';
+import { SheetContainer } from '../../shared/CreatorAnimations';
 // ── Global overflow groups ────────────────────────────────────────────
 // Grouped like the Poster composer's overflow sheet: Canvas, Project,
 // Accessibility, Help. Context tools render above these.
@@ -44,11 +45,20 @@ export type GlobalOverflowGroup = {
 };
 
 // ── Overflow menu (presentational) ──────────────────────────────────
-// Extracted from LookComposerScreen — pure relocation, no changes.
+// The Look composer's "More" surface, on the same sheet engine as the
+// Poster composer's overflow (SheetContainer): grabber, swipe-to-dismiss,
+// backdrop, Android-back and focus return come from the engine, and both
+// composers' More sheets now share one chrome grammar instead of the Look
+// carrying a bespoke floating dropdown.
+//
+// REA grounding (2026-12-15, rea 6.3.0): Instagram 454.0.0.54.77 chrome
+// classes (ClipsViewerActionBar / FloatingStoriesCollapsedPillView) and
+// TikTok 40.6.3 creation assets (per-operation feedback lotties) confirm
+// the editor's overflow is a dismissible bottom surface over media, not a
+// shadowed panel pinned away from its trigger — the dropdown this replaces
+// opened at the top of the screen from a bottom-rail control.
 export function LookOverflowMenu({
   showOverflow,
-  topInset,
-  screenHeight,
   overflowContextTools,
   globalOverflowGroups,
   exportQuality,
@@ -58,8 +68,6 @@ export function LookOverflowMenu({
   setShowOverflow,
   colors }: {
   showOverflow: boolean;
-  topInset: number;
-  screenHeight: number;
   overflowContextTools: ReturnType<typeof getOverflowTools>;
   globalOverflowGroups: GlobalOverflowGroup[];
   /** G7 export tier — persistent row so the choice is visible before
@@ -80,102 +88,110 @@ export function LookOverflowMenu({
   const videoSaveSignal = useProgressSignal(lookVideoSaveSignal);
   const videoSavePct = videoSaveSignal.active ? videoSaveSignal.progress : null;
   return (
-    <>
-      {/* ── Overflow menu (context tools, then grouped global tools) ────── */}
-      {showOverflow && (
-        <View style={[styles.overflowContainer, { top: topInset + 48 }]}>
-          <View
-            style={[
-              styles.overflowMenu,
-              { borderColor: colors.border, backgroundColor: colors.surface, maxHeight: Math.min(screenHeight * 0.68, 620) },
-            ]}
-          >
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {shortcuts && <ToolShortcutPanel model={shortcuts} />}
-              {showExportQuality && (
-                <View style={styles.overflowQualityRow}>
-                  <ExportQualityPicker value={exportQuality} onChange={onExportQualityChange} />
-                </View>
-              )}
-              {/* Danger-last ordering inside the section: the destructive
-                  row always lands at the bottom of its group (IG/Depop menu
-                  grammar), regardless of where the registry listed it. */}
-              {[...overflowContextTools.filter((tool) => !tool.id.endsWith('-delete')),
-                ...overflowContextTools.filter((tool) => tool.id.endsWith('-delete'))].map((tool) => (
-                <OverflowItem
-                  key={tool.id}
-                  icon={tool.icon}
-                  glyph={tool.glyph}
-                  label={tool.label}
-                  disabled={tool.disabled}
-                  danger={tool.id.endsWith('-delete')}
-                  colors={colors}
-                  onPress={() => { tool.onPress(); setShowOverflow(false); }}
-                />
-              ))}
-              {(showExportQuality || overflowContextTools.length > 0) && (
-                <View style={[styles.overflowSectionDivider, { backgroundColor: colors.border }]} />
-              )}
-              {globalOverflowGroups.map((group, groupIndex) => (
-                <View
-                  key={group.id}
-                  style={[styles.overflowGroup, groupIndex > 0 && styles.overflowGroupGap]}
-                >
-                  {group.items.map((item) => {
-                    if (item.disabled) {
-                      return (
-                        <View key={item.id} style={styles.overflowStatus}>
-                          <AppIcon name={item.icon} size="standard" color="textSecondary" decorative />
-                          <Text
-                            style={[styles.overflowStatusText, { color: colors.textSecondary }]}
-                            accessibilityLiveRegion="polite"
-                          >
-                            {item.label}
-                          </Text>
-                        </View>
-                      );
-                    }
-                    const isVideoSaveStop = item.id === 'look-stop-video-save';
-                    return (
-                      <View key={item.id}>
-                        <OverflowItem
-                          icon={item.icon}
-                          glyph={item.glyph}
-                          selected={item.selected}
-                          label={item.label}
-                          onPress={() => {
-                            // Read the intent before the press: a row that keeps the
-                            // sheet open is asking to keep showing its own work.
-                            const keepSheetOpen = item.keepSheetOpen === true;
-                            item.onPress();
-                            if (!keepSheetOpen) setShowOverflow(false);
-                          }}
-                          colors={colors}
-                        />
-                        {isVideoSaveStop && videoSavePct != null && (
-                          <View style={styles.overflowItemProgress}>
-                            <ExportProgressBar
-                              progress={videoSavePct}
-                              trackColor={colors.border}
-                              fillColor={colors.brand}
-                              accessibilityLabel={t('look.overflow.savingVideoProgress', {
-                                pct: Math.round(videoSavePct * 100),
-                                defaultValue: 'Saving video {{pct}}%',
-                              })}
-                              height={2}
-                            />
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
-              ))}
-            </ScrollView>
+    // Engine-correct mounting: the sheet stays mounted with `visible`
+    // toggling so the exit animation plays and Android back / swipe /
+    // backdrop all route through the engine's one dismiss path — the same
+    // pattern LookSheetHost uses for every hosted sheet.
+    <SheetContainer
+      visible={showOverflow}
+      onClose={() => setShowOverflow(false)}
+      maxHeight={0.68}
+    >
+      <View style={[styles.overflowHeader, { borderBottomColor: colors.border }]}>
+        <AnimatedPressable
+          onPress={() => setShowOverflow(false)}
+          style={styles.overflowClose}
+          accessibilityRole="button"
+          accessibilityLabel={t('composer.closeTools')}
+          accessibilityHint={t('composer.closeToolsHint')}
+        >
+          {/* Themed sheet chrome — the sheet surface follows the app
+              theme, so scrim (white) chrome would vanish on light themes. */}
+          <AppIcon concept="close" size="standard" color="textPrimary" decorative />
+        </AnimatedPressable>
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} style={styles.overflowScrollContent}>
+        {shortcuts && <ToolShortcutPanel model={shortcuts} />}
+        {showExportQuality && (
+          <View style={styles.overflowQualityRow}>
+            <ExportQualityPicker value={exportQuality} onChange={onExportQualityChange} />
           </View>
-          <AnimatedPressable style={styles.overflowBackdrop} onPress={() => setShowOverflow(false)} />
-        </View>
-      )}
-    </>
+        )}
+        {/* Danger-last ordering inside the section: the destructive
+            row always lands at the bottom of its group (IG/Depop menu
+            grammar), regardless of where the registry listed it. */}
+        {[...overflowContextTools.filter((tool) => !tool.id.endsWith('-delete')),
+          ...overflowContextTools.filter((tool) => tool.id.endsWith('-delete'))].map((tool) => (
+          <OverflowItem
+            key={tool.id}
+            icon={tool.icon}
+            glyph={tool.glyph}
+            label={tool.label}
+            disabled={tool.disabled}
+            danger={tool.id.endsWith('-delete')}
+            colors={colors}
+            onPress={() => { tool.onPress(); setShowOverflow(false); }}
+          />
+        ))}
+        {(showExportQuality || overflowContextTools.length > 0) && (
+          <View style={[styles.overflowSectionDivider, { backgroundColor: colors.border }]} />
+        )}
+        {globalOverflowGroups.map((group, groupIndex) => (
+          <View
+            key={group.id}
+            style={[styles.overflowGroup, groupIndex > 0 && styles.overflowGroupGap]}
+          >
+            {group.items.map((item) => {
+              if (item.disabled) {
+                return (
+                  <View key={item.id} style={styles.overflowStatus}>
+                    <AppIcon name={item.icon} size="standard" color="textSecondary" decorative />
+                    <Text
+                      style={[styles.overflowStatusText, { color: colors.textSecondary }]}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {item.label}
+                    </Text>
+                  </View>
+                );
+              }
+              const isVideoSaveStop = item.id === 'look-stop-video-save';
+              return (
+                <View key={item.id}>
+                  <OverflowItem
+                    icon={item.icon}
+                    glyph={item.glyph}
+                    selected={item.selected}
+                    label={item.label}
+                    onPress={() => {
+                      // Read the intent before the press: a row that keeps the
+                      // sheet open is asking to keep showing its own work.
+                      const keepSheetOpen = item.keepSheetOpen === true;
+                      item.onPress();
+                      if (!keepSheetOpen) setShowOverflow(false);
+                    }}
+                    colors={colors}
+                  />
+                  {isVideoSaveStop && videoSavePct != null && (
+                    <View style={styles.overflowItemProgress}>
+                      <ExportProgressBar
+                        progress={videoSavePct}
+                        trackColor={colors.border}
+                        fillColor={colors.brand}
+                        accessibilityLabel={t('look.overflow.savingVideoProgress', {
+                          pct: Math.round(videoSavePct * 100),
+                          defaultValue: 'Saving video {{pct}}%',
+                        })}
+                        height={2}
+                      />
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        ))}
+      </ScrollView>
+    </SheetContainer>
   );
 }

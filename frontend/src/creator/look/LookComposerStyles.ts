@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke, Elevation, ZIndex } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, FontSize, Control, Stroke, ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SheetChrome } from '../../theme/sheetChrome';
 
@@ -107,23 +107,30 @@ export const lookComposerStyles = StyleSheet.create({
     borderTopLeftRadius: Radius.sheet,
     borderTopRightRadius: Radius.sheet,
     overflow: 'hidden' },
-  // ── Overflow menu ──
-  overflowContainer: {
-    position: 'absolute',
-    right: Space.sm,
-    zIndex: 120 },
-  overflowMenu: {
-    // A menu that floats above the page: elevatedPanel radius + floating
-    // elevation, matching the studio overflow and the layer pill.
-    borderRadius: Radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: Space.xs,
-    minWidth: 180,
-    overflow: 'hidden',
-    ...Elevation.floating },
-  overflowBackdrop: {
-    ...StyleSheet.absoluteFill,
-    zIndex: -1 },
+  // ── Overflow sheet ──
+  // The shell (backdrop, grabber, radius, slide-up, swipe-dismiss,
+  // Android-back) is owned by SheetContainer — the same engine as the
+  // Poster composer's overflow sheet. These styles dress only what sits
+  // inside it, at the Poster overflow's geometry so both composers'
+  // "More" surfaces are one grammar.
+  overflowHeader: {
+    minHeight: SheetChrome.header.minHeight,
+    paddingLeft: Space.md,
+    paddingRight: Space.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    // borderBottomColor is themed at the call site (colors.border) — this
+    // factory has no colors argument, same contract as effectsSheetHeader.
+  },
+  overflowClose: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  overflowScrollContent: {
+    paddingBottom: Space.sm },
   overflowQualityRow: {
     paddingHorizontal: Space.md,
     paddingVertical: Space.smPlus,

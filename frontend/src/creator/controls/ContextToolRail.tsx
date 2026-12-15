@@ -14,7 +14,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet, View, Text, type ViewStyle } from 'react-native';
 import { Space } from '../../theme/designTokens';
-import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { ScrimChrome } from '../shared/scrimChrome';
 import { CORE_TOKENS } from '../../theme/coreTokens.generated';
@@ -134,11 +133,16 @@ interface BadgeProps {
 }
 
 function Badge({ badge, testID }: BadgeProps) {
-  const { colors } = useAppTheme();
+  // One chip grammar for the whole rail. The rail floats over media on an
+  // always-dark scrim (PosterToolRailDock), so the count chip uses the fixed
+  // scrim chip + static scrim ink — the same treatment MoreCount uses. It must
+  // not read colors.brand/textInverse: those flip with the app theme and would
+  // render a near-black chip in light mode or warm-white-on-white in dark mode
+  // over the viewfinder.
   return (
-    <View testID={testID} style={[styles.badge, { backgroundColor: colors.brand }]}>
+    <View testID={testID} style={[styles.badge, { backgroundColor: ScrimChrome.chip }]}>
       <Text
-        style={[styles.badgeText, { color: colors.textInverse }]}
+        style={[styles.badgeText, { color: CORE_TOKENS.color.dark.scrimTextPrimary }]}
         numberOfLines={1}
       >
         {badge}

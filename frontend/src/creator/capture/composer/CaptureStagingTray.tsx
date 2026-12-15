@@ -90,7 +90,12 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
                 {cap.kind === 'video' ? (
                   // RN Image cannot decode a local .mp4 — render a truthful
                   // video tile (play glyph + duration) instead of a blank.
-                  <View style={[styles.stagingThumb, styles.stagingThumbVideo, { borderColor: armed ? colors.brand : colors.scrimTextPrimary, backgroundColor: colors.mediaOverlayScrim }]}>
+                  // Selection is an on-media opacity hierarchy, never colors.brand
+                  // (which flipped light/dark over the viewfinder): the armed
+                  // segment carries a full-white 2pt ring, unselected segments
+                  // recede to the 60% scrim white. The × remove badge is the
+                  // explicit armed signal; the ring hierarchy reinforces it.
+                  <View style={[styles.stagingThumb, styles.stagingThumbVideo, { borderColor: armed ? colors.scrimTextPrimary : colors.scrimTextTertiary, backgroundColor: colors.mediaOverlayScrim }]}>
                     <AppIcon name="play" variant="filled" size="micro" color="scrimTextPrimary" decorative />
                     {cap.durationMs ? (
                       <Text style={[styles.stagingThumbDuration, { color: colors.scrimTextPrimary }]}>
@@ -99,7 +104,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
                     ) : null}
                   </View>
                 ) : (
-                  <Image source={{ uri: cap.uri }} style={[styles.stagingThumb, { borderColor: armed ? colors.brand : colors.scrimTextPrimary }]} />
+                  <Image source={{ uri: cap.uri }} style={[styles.stagingThumb, { borderColor: armed ? colors.scrimTextPrimary : colors.scrimTextTertiary }]} />
                 )}
                 {/* Order index — bottom-left, the verified multi-select pattern */}
                 <View style={[styles.stagingOrderBadge, { backgroundColor: colors.mediaOverlayScrim }]}>
@@ -124,9 +129,13 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
           );
         })}
         {/* Done button — finish multi-capture and enter the editor
-            with the full batch. */}
+            with the full batch. The commit pill sits on the media, so it takes
+            the dark on-media scrim (mediaOverlayScrim) behind its white glyph +
+            label — the same chip the order badges use. It must not use
+            colors.scrimTextTertiary as a fill: that is a white *ink* token, and
+            white text on a 60%-white pill is illegible over any media. */}
         <AnimatedPressable
-          style={[styles.stagingDoneBtn, { backgroundColor: colors.scrimTextTertiary }]}
+          style={[styles.stagingDoneBtn, { backgroundColor: colors.mediaOverlayScrim }]}
           onPress={onDone}
           hitSlop={HitSlop.around(IconSize.micro)}
           accessibilityLabel={t('capture.stagingDoneA11y', { count: captures.length })}

@@ -71,6 +71,7 @@ export interface PosterOverflowSurfaceStyles {
   overflowGroup: ViewStyle;
   overflowGroupGap: ViewStyle;
   overflowSectionTitle: TextStyle;
+  overflowQualityRow: ViewStyle;
 }
 
 export interface PosterOverflowSurfaceProps {
@@ -332,7 +333,7 @@ export function PosterOverflowSurface({
         >
           {shortcuts && <ToolShortcutPanel model={shortcuts} />}
           {exportQuality != null && onExportQualityChange && (
-            <View style={[styles.overflowGroup, styles.overflowGroupGap]}>
+            <View style={[styles.overflowGroup, styles.overflowGroupGap, styles.overflowQualityRow]}>
               <ExportQualityPicker
                 value={exportQuality}
                 onChange={onExportQualityChange}

@@ -8,14 +8,29 @@
  * This is a visual guide only — `pointerEvents="none"` so it never
  * intercepts touch/gesture input on the canvas.
  *
- * The overlay renders two subtle red-tinted bands (top chrome + tool dock)
- * with small labels, plus a dashed content-safe boundary between them.
+ * The overlay renders two quiet bands (top chrome + tool dock) plus a dashed
+ * content-safe boundary between them.
+ *
+ * On-media scrim grammar: the editor is a dark room in BOTH app themes, so a
+ * guide that floats over media must never read from themed surface tokens that
+ * flip light/dark (colors.brand / brandSubtle resolved to near-black in light
+ * mode and warm-white in dark mode — the guide would invert over the media).
+ * These values are fixed and theme-independent, per the ScrimChrome policy
+ * (shared/scrimChrome.ts). They live here rather than in ScrimChrome because
+ * this guide is their only consumer.
  */
 import React from 'react';
 import { View, StyleSheet, type ViewStyle } from 'react-native';
 import { Stroke } from '../../theme/designTokens';
-import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+
+// Reserved-region wash — a dark translucent fill that marks the area the top
+// chrome / bottom tool dock will occlude. Reads over bright media (darkens it);
+// over dark media the dashed edge carries the signal instead.
+const SAFE_ZONE_WASH = 'rgba(0,0,0,0.30)';
+// Safe-content boundary — a light dashed hairline. Reads over dark media and
+// over the dark wash, so the usable region is always legible.
+const SAFE_ZONE_EDGE = 'rgba(255,255,255,0.55)';
 
 export interface SafeZoneOverlayProps {
   /** Whether the overlay is visible. When false, renders nothing. */
@@ -29,7 +44,6 @@ export interface SafeZoneOverlayProps {
 }
 
 export function SafeZoneOverlay({ visible, topHeight, bottomHeight, style }: SafeZoneOverlayProps) {
-  const { colors } = useAppTheme();
   const { t } = useAppTranslation('creator');
 
   if (!visible || (topHeight <= 0 && bottomHeight <= 0)) return null;
@@ -38,21 +52,21 @@ export function SafeZoneOverlay({ visible, topHeight, bottomHeight, style }: Saf
     <View style={[styles.overlay, style]} pointerEvents="none">
       {topHeight > 0 && (
         <View
-          style={[styles.topBand, { top: 0, height: topHeight, backgroundColor: colors.brandSubtle, borderBottomColor: colors.brand }]}
+          style={[styles.topBand, { top: 0, height: topHeight, backgroundColor: SAFE_ZONE_WASH, borderBottomColor: SAFE_ZONE_EDGE }]}
           accessibilityLabel={t('safeZone.topA11y')}
           accessibilityHint={t('safeZone.hint')}
         />
       )}
       {bottomHeight > 0 && (
         <View
-          style={[styles.bottomBand, { bottom: 0, height: bottomHeight, backgroundColor: colors.brandSubtle, borderTopColor: colors.brand }]}
+          style={[styles.bottomBand, { bottom: 0, height: bottomHeight, backgroundColor: SAFE_ZONE_WASH, borderTopColor: SAFE_ZONE_EDGE }]}
           accessibilityLabel={t('safeZone.bottomA11y')}
           accessibilityHint={t('safeZone.hint')}
         />
       )}
       {topHeight > 0 && bottomHeight > 0 && (
         <View
-          style={[styles.contentBoundary, { top: topHeight, bottom: bottomHeight, borderColor: colors.brand }]}
+          style={[styles.contentBoundary, { top: topHeight, bottom: bottomHeight, borderColor: SAFE_ZONE_EDGE }]}
           accessibilityElementsHidden
         />
       )}

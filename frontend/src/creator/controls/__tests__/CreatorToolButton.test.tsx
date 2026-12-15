@@ -100,6 +100,20 @@ describe('CreatorToolButton pinned indicator', () => {
     expect(tree.root.findAllByProps({ testID: 'creator-tool-button-pin' })).toHaveLength(0);
     act(() => tree.unmount());
   });
+
+  it('paints the pin dot with the theme-independent scrim ink, not the flipping brand', () => {
+    // The rail floats over an always-dark scrim dock. The pin must read in both
+    // themes, so it takes the fixed scrim white — colors.brand resolved to
+    // near-black in light mode and vanished on the dock.
+    const tree = renderButton({ pinned: true });
+    const pin = tree.root.findAllByProps({ testID: 'creator-tool-button-pin' })[0];
+    const style = pin.props.style;
+    const entries = Array.isArray(style) ? style : [style];
+    const fill = entries.find((s) => s && typeof s === 'object' && 'backgroundColor' in s);
+    expect((fill as { backgroundColor?: string })?.backgroundColor).toBe(colors.scrimTextPrimary);
+    expect((fill as { backgroundColor?: string })?.backgroundColor).not.toBe(colors.brand);
+    act(() => tree.unmount());
+  });
 });
 
 describe('CreatorToolButton single selected grammar', () => {

@@ -317,7 +317,8 @@ export const styles = StyleSheet.create({
     // inline-control box (`Control.hit` = 44dp) rather than a local height.
     minHeight: Control.hit,
     borderRadius: Radius.full,
-    // backgroundColor applied inline via colors.scrimTextTertiary
+    // backgroundColor applied inline via colors.mediaOverlayScrim — the dark
+    // on-media scrim behind the white glyph + label (not a white ink token).
   },
   stagingDoneText: {
     // color applied inline via colors.scrimTextPrimary
