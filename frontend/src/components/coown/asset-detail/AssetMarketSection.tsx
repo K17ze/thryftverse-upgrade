@@ -783,9 +783,19 @@ export function AssetMarketSection({
                 const canCancel = onCancelOrder != null && order.orderId != null && cancellingOrderId == null &&
                   onRetryCancellation == null && !isOffline;
                 const sideColor = isBuy ? colors.coownUp : colors.coownDown;
+                // Honest order type: the label states what the contract
+                // says. A null orderType is unknown — the row shows the
+                // side alone rather than defaulting to "limit", which
+                // would fabricate a lifecycle fact the server never sent.
                 const typeLabel = order.orderType
                   ? order.orderType === 'protected_market' ? 'protected' : order.orderType
-                  : 'limit';
+                  : null;
+                // Lifecycle state, stated: a partially filled order is
+                // distinct from a resting one. The fill fraction alone
+                // ("3/10u") is data; this token is the status the
+                // reference order panels name explicitly. Text carries
+                // the state — the warning tone only reinforces it.
+                const isPartialFill = order.status === 'partially_filled';
                 return (
                   <View
                     key={order.id}
@@ -798,7 +808,8 @@ export function AssetMarketSection({
                     <View style={styles.openOrderLeading}>
                       <View style={[styles.sideDot, { backgroundColor: sideColor }]} />
                       <Text style={[styles.openOrderSideType, { color: colors.textPrimary }]}>
-                        {isBuy ? t('market.sideBuy') : t('market.sideSell')} · {typeLabel}
+                        {isBuy ? t('market.sideBuy') : t('market.sideSell')}
+                        {typeLabel ? ` · ${typeLabel}` : ''}
                       </Text>
                     </View>
 
@@ -811,6 +822,14 @@ export function AssetMarketSection({
                         ? `${order.remainingUnits}/${order.units ?? order.remainingUnits}u`
                         : `${order.units ?? '—'}u`}
                     </Text>
+                    {isPartialFill ? (
+                      <Text
+                        style={[styles.partialFillToken, { color: colors.warningText }]}
+                        numberOfLines={1}
+                      >
+                        {t('market.partialFill', { defaultValue: 'Partial fill' })}
+                      </Text>
+                    ) : null}
 
                     {canCancel ? (
                       <Pressable
@@ -1219,6 +1238,14 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     fontVariant: ['tabular-nums'],
     flex: 1,
+  },
+  // Lifecycle status token — the partially-filled state, stated in the
+  // row's own meta band. Warning tone reinforces the word; the word is
+  // the signal (never colour alone).
+  partialFillToken: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.medium,
+    flexShrink: 0,
   },
   cancelLink: {
     paddingHorizontal: Space.xs,

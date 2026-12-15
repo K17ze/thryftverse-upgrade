@@ -15,14 +15,38 @@
  *
  * The default variant passes the dominant price and label into the dock's
  * value cluster so the left side is never empty.
+ *
+ * ── Lifecycle-state grammar (2026-12 instrument pass) ──
+ * States 1–3 are ATTENTION states: trading is blocked and one named
+ * action unblocks it — the badge wears the warning tone. States 5–6 are
+ * legitimate PAUSED states (the venue or supply closed, nothing is wrong)
+ * — the badge stays neutral. State 4 is the owner view — primary tone.
+ * Tone is never the only signal: every state keeps its literal label and
+ * exactly one next action, so the grammar reads in monochrome too.
+ * Grounding: the reference instrument pages state one blocked reason +
+ * one recovery per state (REA 2026-12-14: the Robinhood class inventory
+ * search fails engine-side and the Coinbase feature package is obfuscated,
+ * so the tone grammar follows the repo's own fail-closed state contracts
+ * plus the previously recorded Coinbase amount-formatting evidence,
+ * p022c9.b.c → NumberFormat, rather than decompiled view-models).
+ *
+ * ── Fee before commit ──
+ * The default variant carries one quiet fee line directly above the
+ * commit action when the backend contract publishes a trading fee rate.
+ * The dossier sheet remains the single source of truth for the full fee
+ * schedule (Design.md asset-dossier-sheet anti-pattern); the dock names
+ * the rate the user is about to pay, it does not restate the schedule.
+ * Fail-closed: no rate, no line — the dock never fabricates a fee.
  */
 import React from 'react';
 import { Text, View, Pressable, StyleSheet } from 'react-native';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { CommerceDetailStateDock } from '../../commerce/detail/CommerceDetailStateDock';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
-import { Space, Radius } from '../../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../../theme/designTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface AssetDetailDockProps {
@@ -75,6 +99,10 @@ export interface AssetDetailDockProps {
   onSwitchToMarket?: () => void;
   /** Switch to the Ownership tab (distribution chip tap). */
   onSwitchToOwnership?: () => void;
+  /** Fee stated on the commit surface — one rate line above the action
+   *  that opens the dossier sheet's full schedule. Omitted (null) when
+   *  the backend does not publish a trading fee rate. */
+  feeDisclosure?: { text: string; onPress: () => void } | null;
 }
 
 export function AssetDetailDock({
@@ -100,16 +128,18 @@ export function AssetDetailDock({
   hasUnclaimedDistribution,
   onSwitchToMarket,
   onSwitchToOwnership,
+  feeDisclosure = null,
 }: AssetDetailDockProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('coOwn');
 
-  // 1. Position unavailable — holdings error, non-issuer
+  // 1. Position unavailable — holdings error, non-issuer. Attention tone:
+  // the viewer must act (retry verification) before trading resumes.
   if (!isIssuer && (holdingsError || yourUnits == null)) {
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
+          <Text style={[styles.stateBadge, { color: colors.warningText }]}>
             {t('money.dock.statePositionUnavailable')}
           </Text>
         }
@@ -122,12 +152,14 @@ export function AssetDetailDock({
     );
   }
 
-  // 2. Market updating / unavailable — order book error or reconciliation
+  // 2. Market updating / unavailable — order book error or reconciliation.
+  // Attention tone: the venue could not be verified; the dock names the
+  // reason and offers the one recovery action.
   if (!isIssuer && (orderBookError || reconciliationActive)) {
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
+          <Text style={[styles.stateBadge, { color: colors.warningText }]}>
             {reconciliationActive
               ? t('money.dock.stateMarketUpdating')
               : t('money.dock.stateMarketUnavailable')}
@@ -145,12 +177,13 @@ export function AssetDetailDock({
     );
   }
 
-  // 3. Trading unavailable — rights review required
+  // 3. Trading unavailable — rights review required. Attention tone: the
+  // user owns the blocking step (review rights) and the dock carries it.
   if (hasIncompleteRights && !isIssuer && assetIsOpen) {
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
+          <Text style={[styles.stateBadge, { color: colors.warningText }]}>
             {t('money.dock.stateTradingUnavailable')}
           </Text>
         }
@@ -182,7 +215,8 @@ export function AssetDetailDock({
     );
   }
 
-  // 5. Trading paused — asset closed
+  // 5. Trading paused — asset closed. Neutral tone: a legitimate venue
+  // state, not an error the viewer caused or must fix.
   if (!assetIsOpen) {
     return (
       <CommerceDetailStateDock
@@ -200,7 +234,8 @@ export function AssetDetailDock({
     );
   }
 
-  // 6. Fully allocated — no units, non-holder
+  // 6. Fully allocated — no units, non-holder. Neutral tone: supply is
+  // gone, nothing is broken; the action redirects to the secondary market.
   if (availableUnits === 0 && !isHolder) {
     return (
       <CommerceDetailStateDock
@@ -236,6 +271,40 @@ export function AssetDetailDock({
     openOrderCount != null && openOrderCount > 0 && !!onSwitchToMarket;
   const showDistributionChip =
     !!hasUnclaimedDistribution && !!onSwitchToOwnership;
+
+  // ── Fee line — stated on the commit surface ──
+  // The rate the user is about to pay sits directly above the commit
+  // action, one quiet line, opening the dossier's full schedule on tap.
+  // Compact-visible-shape rule: meta text with derived symmetric hitSlop to a
+  // 44pt target, no pill fill. The chips' narrower horizontal slop exists to
+  // keep inline chips from overlapping; this is a standalone full-width row,
+  // so the derived form applies and the asymmetric ratchet stays closed.
+  const feeRow = feeDisclosure ? (
+    <Pressable
+      onPress={feeDisclosure.onPress}
+      hitSlop={HitSlop.around(10)}
+      style={({ pressed }) => (pressed ? styles.indicatorPressed : undefined)}
+      accessibilityRole="button"
+      accessibilityLabel={feeDisclosure.text}
+      accessibilityHint="Opens the asset dossier with the full fee schedule."
+    >
+      <View style={styles.feeRowInner}>
+        <Text
+          style={[styles.feeDisclosureText, { color: colors.textSecondary }]}
+          numberOfLines={1}
+        >
+          {feeDisclosure.text}
+        </Text>
+        <AppIcon
+          name="chevron-forward"
+          size={IconSize.xs}
+          color={colors.textMuted}
+          decorative
+        />
+      </View>
+    </Pressable>
+  ) : null;
+
   const indicators =
     showOpenOrdersChip || showDistributionChip ? (
       <View style={styles.indicatorRow}>
@@ -280,12 +349,22 @@ export function AssetDetailDock({
       </View>
     ) : null;
 
+  // One notice column above the action row: order/distribution chips on
+  // top, the fee line beneath them so the rate stays adjacent to the
+  // commit action. Flat on the dock surface — no card chrome.
+  const notice = feeRow || indicators ? (
+    <View style={styles.noticeColumn}>
+      {indicators}
+      {feeRow}
+    </View>
+  ) : null;
+
   return (
     <CommerceDetailStateDock
       value={priceValue}
       valueLabel={priceLabel}
       showProtectionStrip={showProtectionStrip}
-      notice={indicators}
+      notice={notice}
       primaryAction={
         isSellPrimary
           ? { label: t('money.actions.sell'), onPress: () => onTradePress('sell') }
@@ -340,4 +419,26 @@ const styles = StyleSheet.create({
   // Quiet opacity press feedback — secondary indicators, no scale bounce.
   indicatorPressed: {
     opacity: 0.7 },
+  // ── Fee line (fee-before-commit) ──
+  // Column wrapper for the notice slot: chips above, fee line beneath.
+  noticeColumn: {
+    gap: Space.xsSm,
+  },
+  feeRowInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    // Left-aligned with the dock's 16pt content inset already applied by
+    // the dock container; the row itself carries no padding so the line
+    // starts flush with the value cluster above it.
+  },
+  // meta (11pt) — the dock's smallest scale, same band as the chips, so
+  // the fee line adds no fourth type size to the dock viewport.
+  feeDisclosureText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    flexShrink: 1,
+  },
 });

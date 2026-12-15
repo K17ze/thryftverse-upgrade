@@ -44,6 +44,7 @@ import {
   useInvalidateCoOwnAsset,
 } from '../platform/server/useCoOwnQueries';
 import { formatCoOwnFeeDisclosure } from '../utils/coOwnFeeEvidence';
+import { formatContractRatePercent } from '../components/coown/assetFeeDisclosure';
 import { formatCoOwnGbp } from '../utils/currency';
 import { formatQuoteAge } from '../utils/quoteAge';
 import {
@@ -797,6 +798,20 @@ export default function AssetDetailScreen() {
     ? (lastDistributionPerUnit * yourUnits) / dripMarkPrice
     : null;
   const feePct = formatCoOwnFeeDisclosure(asset.tradingFeeRate);
+  // Fee-before-commit: the dock names the trading fee rate on the commit
+  // surface (reference instrument-page grammar — the fee is stated where
+  // the money action lives, not buried in the rules section). The dossier
+  // sheet remains the single source of truth for the full schedule.
+  // Fail-closed: no published rate, no line.
+  const dockFeeDisclosure = asset.tradingFeeRate != null
+    ? {
+        text: t('money.dock.feeDisclosure', {
+          rate: formatContractRatePercent(asset.tradingFeeRate),
+          defaultValue: '{{rate}} trading fee · Full schedule',
+        }),
+        onPress: () => openSheet('dossier'),
+      }
+    : null;
 
   const bestBid = orderBook && orderBook.bids.length > 0 ? orderBook.bids[0] : null;
   const bestAsk = orderBook && orderBook.asks.length > 0 ? orderBook.asks[0] : null;
@@ -1388,6 +1403,7 @@ export default function AssetDetailScreen() {
         hasUnclaimedDistribution={hasUnclaimedDistribution}
         onSwitchToMarket={() => setActiveTab('market')}
         onSwitchToOwnership={() => setActiveTab('ownership')}
+        feeDisclosure={dockFeeDisclosure}
       />
 
       {/* Domain-isolated modals and bottom sheets */}

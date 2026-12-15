@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../common/AppIcon';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Radius, Space } from '../../../theme/designTokens';
+import { Space } from '../../../theme/designTokens';
 import type { Syndicate, SyndicateExecution } from '../../../services/marketApi';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
@@ -46,7 +46,11 @@ export function ExecutionList({
           key={e.id}
           style={[styles.row, index > 0 && { borderTopColor: colors.borderSubtle }]}
         >
-          <View style={[styles.kindBadge, { backgroundColor: colors.surfaceAlt }]}>
+          {/* Bare glyph, no container: a 32px tinted circle on every event
+              row is chrome around an icon that already names the event.
+              Optical: the glyph sits 2px down to align with the line's
+              cap height. */}
+          <View style={styles.kindGlyph}>
             <AppIcon name={KIND_ICON[e.kind] ?? 'information-circle-outline'} size="xs" color="textMuted" decorative />
           </View>
           <View style={styles.body}>
@@ -113,13 +117,9 @@ const styles = StyleSheet.create({
     paddingVertical: Space.smPlus,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  kindBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Space.xs,
+  // Optical: glyph aligned to the first line's cap height, not the row top.
+  kindGlyph: {
+    paddingTop: Space.xsSm,
   },
   body: {
     flex: 1,

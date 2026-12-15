@@ -13,9 +13,13 @@ import { SyndicateStatusTag } from './SyndicateStatusTag';
 import { formatRatePercent } from '../../../utils/currency';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
-/** One pool in a list — media thumb, name + state, the funding meter,
- * and the pooled/member facts. The whole row presses through to the
- * pool detail. */
+/** One pool in a list. The pool's story is its funding, so the row's
+ * hierarchy is authored around it: name + state on top, the pooled/target
+ * facts as the dominant tabular line, the meter directly beneath the
+ * numbers it measures, and the target (asset · units · price) receding to
+ * muted meta. The old row buried the funding fact under two equal meta
+ * lines with a 3px strip — a generic list item, not a pool. The whole row
+ * presses through to the pool detail. */
 export function SyndicateRow({
   syndicate,
   asset,
@@ -62,15 +66,17 @@ export function SyndicateRow({
             viewerIsMember={member != null}
           />
         </View>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-          {t('pools.row.subtitle', { asset: asset.title, units: syndicate.unitsTarget, price: formatGbp(asset.unitPriceGbp) })}
+        {/* The funding fact is the row's dominant line — body size, primary
+            ink, tabular figures — with the meter directly under it. */}
+        <Text style={[styles.facts, { color: colors.textPrimary }]} numberOfLines={1}>
+          {t('pools.row.facts', { pooled: formatGbp(pooledGbp(syndicate)), target: formatGbp(target), count: syndicate.memberCount, cap: syndicate.memberCap })}
+          {sharePct != null ? t('pools.row.yourShare', { pct: formatRatePercent(sharePct / 100, 1) }) : ''}
         </Text>
         <View style={styles.meterWrap}>
           <PoolMeter pct={pct} />
         </View>
-        <Text style={[styles.facts, { color: colors.textMuted }]} numberOfLines={1}>
-          {t('pools.row.facts', { pooled: formatGbp(pooledGbp(syndicate)), target: formatGbp(target), count: syndicate.memberCount, cap: syndicate.memberCap })}
-          {sharePct != null ? t('pools.row.yourShare', { pct: formatRatePercent(sharePct / 100, 1) }) : ''}
+        <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+          {t('pools.row.subtitle', { asset: asset.title, units: syndicate.unitsTarget, price: formatGbp(asset.unitPriceGbp) })}
         </Text>
       </View>
       <AppIcon concept="forward" size="sm" color="textMuted" decorative />
@@ -116,13 +122,15 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
   },
   meterWrap: {
-    marginTop: Space.xxsXs,
+    marginTop: Space.xxs,
   },
+  // The dominant line of the row: funding fact + members, at body size with
+  // tabular figures so a refresh never reflows the numbers under it.
   facts: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+    letterSpacing: TypographyV2.body.letterSpacing,
     fontVariant: ['tabular-nums'],
   },
 });

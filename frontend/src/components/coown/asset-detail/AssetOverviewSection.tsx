@@ -316,45 +316,51 @@ export function AssetOverviewSection({
     <View style={styles.container}>
       {/* ── 2. Valuation & Price Chart — flat on canvas, no card wrapper ──
           Stock-broker pattern: chart sits directly on the surface with
-          hairline-separated metric rows below. No filled card container. */}
+          hairline-separated metric rows below. No filled card container.
+          The chart is its own label — readout, range row and last-price
+          row — so no "Price history" heading repeats it above (the
+          duplicate-heading tell). The context row carries only facts the
+          chart cannot state itself: premium/discount vs appraisal, the
+          stale flag, and the Volume toggle. */}
       <View style={styles.chartBlock}>
-        <View style={styles.chartHeaderRow}>
-          <View style={styles.chartHeaderLeft}>
-            <Text style={[styles.chartHeading, { color: colors.textPrimary }]}>Price history</Text>
-            {!marketChartOnly && referenceVsAppraisalPct != null ? (
-              <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
-                <Text style={styles.chartSubHeadingStrong}>
-                  {`${formatRatePercent(percentNumberToRatio(Math.abs(referenceVsAppraisalPct)), 1)} `}
+        {(!marketChartOnly && referenceVsAppraisalPct != null) || chartLoading || marketDataStale || (hasChartCandles && volumeAvailable && onToggleVolume) ? (
+          <View style={styles.chartHeaderRow}>
+            <View style={styles.chartHeaderLeft}>
+              {!marketChartOnly && referenceVsAppraisalPct != null ? (
+                <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
+                  <Text style={styles.chartSubHeadingStrong}>
+                    {`${formatRatePercent(percentNumberToRatio(Math.abs(referenceVsAppraisalPct)), 1)} `}
+                  </Text>
+                  {referenceVsAppraisalPct >= 0 ? 'premium' : 'discount'} to appraisal
+                  {chartLoading ? ' · loading…' : ''}
                 </Text>
-                {referenceVsAppraisalPct >= 0 ? 'premium' : 'discount'} to appraisal
-                {chartLoading ? ' · loading…' : ''}
-              </Text>
-            ) : chartLoading ? (
-              <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
-                {t('assetOverview.history.loadingTitle')}
-              </Text>
-            ) : null}
-            {marketDataStale ? (
-              <Text style={[styles.chartStaleLine, { color: colors.warningText }]} numberOfLines={1}>
-                Stale{marketDataAgeLabel ? ` · ${marketDataAgeLabel}` : ''}
-              </Text>
+              ) : chartLoading ? (
+                <Text style={[styles.chartSubHeading, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {t('assetOverview.history.loadingTitle')}
+                </Text>
+              ) : null}
+              {marketDataStale ? (
+                <Text style={[styles.chartStaleLine, { color: colors.warningText }]} numberOfLines={1}>
+                  Stale{marketDataAgeLabel ? ` · ${marketDataAgeLabel}` : ''}
+                </Text>
+              ) : null}
+            </View>
+            {hasChartCandles && volumeAvailable && onToggleVolume ? (
+              <Pressable
+                onPress={onToggleVolume}
+                hitSlop={HitSlop.around(IconSize.compact)}
+                style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
+                accessibilityRole="button"
+                accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}
+                accessibilityState={{ selected: showVolume }}
+              >
+                <Text style={[styles.linkText, { color: showVolume ? colors.brand : colors.textMuted }]}>
+                  Volume
+                </Text>
+              </Pressable>
             ) : null}
           </View>
-          {hasChartCandles && volumeAvailable && onToggleVolume ? (
-            <Pressable
-              onPress={onToggleVolume}
-              hitSlop={HitSlop.around(IconSize.compact)}
-              style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
-              accessibilityRole="button"
-              accessibilityLabel={showVolume ? 'Hide volume bars' : 'Show volume bars'}
-              accessibilityState={{ selected: showVolume }}
-            >
-              <Text style={[styles.linkText, { color: showVolume ? colors.brand : colors.textMuted }]}>
-                Volume
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        ) : null}
 
         {/* Candle chart — always mounted (F12) so range controls and retry
             survive loading/empty/error states. The chart receives the
@@ -482,10 +488,6 @@ const styles = StyleSheet.create({
   chartHeaderLeft: {
     flex: 1,
     marginRight: Space.sm,
-  },
-  chartHeading: {
-    fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: FontFamily.bold,
   },
   chartSubHeading: {
     fontSize: TypographyV2.meta.size,

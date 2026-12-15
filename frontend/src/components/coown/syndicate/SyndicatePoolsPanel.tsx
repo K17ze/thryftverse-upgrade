@@ -16,6 +16,19 @@
  *    execution/funding deadline and the automatic refund promise.
  *  - fundedPriceGbp discloses the price the target was measured against
  *    so members see drift before the pooled buy fills at live price.
+ *
+ * Composition (2026-12-15 visual rebuild): the funding story is the
+ * dominant object in both modes — the row leads with its numbers + meter,
+ * the detail opens on a flat funding hero (no bordered 'TARGET' card);
+ * sections are hairline-separated, not stacked grey panels. The members
+ * privacy projection is visible grammar: a withheld roster (aggregate-only
+ * public read) marks the section with a lock and renders no rows, so the
+ * pool-level view is never mistaken for — or defaulted to — an empty
+ * roster. REA grounding: neither reference APK ships a group-buy pool
+ * (REA 2026-12-15 — Robinhood's JADX class inventory unreadable; Coinbase
+ * complete at 39,748 classes, zero pool/vault/contribution classes), so
+ * composition follows this repo's decoded reference row contracts and
+ * Design.md's dominant-object rule rather than a copied pool screen.
  */
 import React from 'react';
 import {
@@ -449,11 +462,7 @@ export function SyndicatePoolsPanel({
   // ── Render ──────────────────────────────────────────────────────────
 
   if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.textSecondary} />
-      </View>
-    );
+    return <PoolsListSkeleton colors={colors} />;
   }
 
   if (unavailable) {
@@ -528,12 +537,10 @@ export function SyndicatePoolsPanel({
         <AppRefreshControl refreshing={refreshing} onRefresh={() => void load('refresh')} tintColor={colors.textSecondary} />
       }
     >
-      <Text style={[styles.sectionKicker, { color: colors.textMuted }]}>{t('pools.kicker')}</Text>
-      <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{t('pools.title')}</Text>
-      <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
-        {t('pools.subtitle')}
-      </Text>
-
+      {/* No kicker/title/subtitle here: the hub header and the segment tab
+          already name this surface, and the explanatory blurb restated the
+          per-pool deadline note the detail renders. The list starts with
+          the pools. */}
       {pools.length === 0 ? (
         <View style={styles.emptyWrap}>
           <AppIcon concept="people" size="lg" color="textMuted" decorative />
@@ -711,9 +718,12 @@ function PoolDetail({
         </Text>
       </View>
 
-      {/* Target */}
-      <View style={[styles.card, { borderColor: colors.border }]}>
-        <Text style={[styles.cardLabel, { color: colors.textMuted }]}>{t('pools.detail.target')}</Text>
+      {/* Funding — the dominant object of the pool. The media row states
+          what is being bought; the numerals and the hero meter state where
+          the money stands. Flat canvas: the old bordered 'TARGET' card made
+          every section an equal grey panel and buried the pool's one story
+          under a label. */}
+      <View style={styles.fundingBlock}>
         <AnimatedPressable
           onPress={() => onOpenAsset?.(asset.id)}
           style={styles.targetRow}
@@ -741,16 +751,22 @@ function PoolDetail({
 
         <View style={styles.meterBlock}>
           <View style={styles.meterHeader}>
-            <Text style={[styles.meterText, { color: colors.textSecondary }]}>
-              <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(pooled)}</Text>
-              {t('pools.detail.pooledOf')}
-              <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(target)}</Text>
+            <Text style={styles.meterAmountRow} numberOfLines={1}>
+              {/* The dominant number: what the pool holds, at the price-hero
+                  rung with tabular figures; the target recedes beside it. */}
+              <Text style={[styles.meterAmount, { color: colors.textPrimary }]}>
+                {formatCoOwnGbp(pooled)}
+              </Text>
+              <Text style={[styles.meterContext, { color: colors.textSecondary }]}>
+                {t('pools.detail.pooledOf')}
+                <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(target)}</Text>
+              </Text>
             </Text>
             <Text style={[styles.meterPct, { color: colors.textMuted }]}>
               {phase === 'open' ? t('pools.detail.toGo', { amount: formatCoOwnGbp(remaining) }) : t('pools.detail.pctFunded', { pct })}
             </Text>
           </View>
-          <PoolMeter pct={pct} />
+          <PoolMeter pct={pct} variant="hero" />
         </View>
 
         {phase === 'funded' && syndicate.fundedPriceGbp != null &&
@@ -784,9 +800,10 @@ function PoolDetail({
         ) : null}
       </View>
 
-      {/* Your position + actions */}
+      {/* Your position + actions — a flat section under a hairline, not a
+          second grey panel competing with the funding hero. */}
       {(canContribute || member || canExecute || canDissolve) && (
-        <View style={[styles.card, { borderColor: colors.border }]}>
+        <View style={[styles.detailSection, { borderTopColor: colors.border }]}>
           <Text style={[styles.cardLabel, { color: colors.textMuted }]}>
             {phase === 'open' ? (member ? t('pools.detail.positionTitle') : t('pools.detail.joinTitle')) : t('pools.detail.statusTitle')}
           </Text>
@@ -902,11 +919,22 @@ function PoolDetail({
         </View>
       )}
 
-      {/* Members */}
+      {/* Members. The privacy projection is visible grammar: when the
+          backend withholds the roster from this viewer (aggregate-only
+          public read — syndicate.members stays undefined, never defaulted
+          to []), the section carries a lock beside the truthful aggregate
+          count and renders no rows. The roster view is avatar rows; the
+          pool view is one locked count — the two can never be mistaken
+          for each other, and neither defaults to a false zero. */}
       <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-          {t('pools.detail.membersLabel', { count: syndicate.memberCount, cap: syndicate.memberCap })}
-        </Text>
+        <View style={styles.sectionLabelRow}>
+          <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+            {t('pools.detail.membersLabel', { count: syndicate.memberCount, cap: syndicate.memberCap })}
+          </Text>
+          {syndicate.members == null ? (
+            <AppIcon concept="lock" size="xs" color="textMuted" decorative />
+          ) : null}
+        </View>
         <MemberList syndicate={syndicate} asset={asset} viewerId={userId} formatGbp={formatCoOwnGbp} />
       </View>
 
@@ -977,6 +1005,33 @@ function ActionButton({
   );
 }
 
+/**
+ * First-load skeleton for the pool list — the row silhouette, not a
+ * floating spinner: 48pt media block, name line, the dominant funding
+ * line, meter strip and muted target line, on the same row geometry
+ * SyndicateRow draws (RowGeometry.withMedia floor). Deterministic widths,
+ * no shimmer, no random values — the final layout without the data, so
+ * load-to-final geometry does not shift.
+ */
+function PoolsListSkeleton({ colors }: { colors: ReturnType<typeof useAppTheme>['colors'] }) {
+  const widths = ['62%', '78%', '55%'] as const;
+  return (
+    <View style={styles.skeletonContent} accessibilityRole="progressbar">
+      {[0, 1, 2].map((index) => (
+        <View key={index} style={styles.skeletonRow}>
+          <View style={[styles.skeletonThumb, { backgroundColor: colors.surfaceAlt }]} />
+          <View style={styles.skeletonBody}>
+            <View style={[styles.skeletonLine, { backgroundColor: colors.surfaceAlt, width: widths[index] }]} />
+            <View style={[styles.skeletonLine, { backgroundColor: colors.surfaceAlt, width: '88%' }]} />
+            <View style={[styles.skeletonMeter, { backgroundColor: colors.surfaceAlt }]} />
+            <View style={[styles.skeletonLine, styles.skeletonLineThin, { backgroundColor: colors.surfaceAlt, width: '70%' }]} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: {
@@ -990,26 +1045,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingTop: Space.md,
     paddingBottom: Space.xxl,
-  },
-  sectionKicker: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: LetterSpacing.caps,
-  },
-  sectionTitle: {
-    fontSize: TypographyV2.screenTitle.size,
-    lineHeight: TypographyV2.screenTitle.lineHeight,
-    fontFamily: TypographyV2.screenTitle.fontFamily,
-    letterSpacing: TypographyV2.screenTitle.letterSpacing,
-    marginTop: Space.xxs,
-  },
-  sectionSubtitle: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily,
-    marginTop: Space.xs,
-    marginBottom: Space.md,
   },
   emptyWrap: {
     alignItems: 'center',
@@ -1099,10 +1134,16 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
   },
-  card: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.lg,
-    padding: Space.md,
+  // The flat section grammar of the detail: a hairline separator and
+  // spacing, not a bordered grey panel. One dominant funding block above,
+  // hairlines below — the canvas stays flat.
+  fundingBlock: {
+    marginBottom: Space.md,
+    gap: Space.sm,
+  },
+  detailSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Space.md,
     marginBottom: Space.md,
     gap: Space.sm,
   },
@@ -1132,17 +1173,30 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
   },
-  meterBlock: { marginTop: Space.xs, gap: Space.xs },
+  meterBlock: { marginTop: Space.xxs, gap: Space.xsSm },
   meterHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: Space.sm,
   },
-  meterText: {
+  meterAmountRow: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  // The dominant number of the pool detail: what the escrow holds, at the
+  // price-hero rung. Reflows at large text instead of shrinking (Design.md:
+  // no shrink-to-fit on dominant financial values).
+  meterAmount: {
+    fontSize: TypographyV2.priceList.size,
+    lineHeight: TypographyV2.priceList.lineHeight,
+    fontFamily: TypographyV2.priceList.fontFamily,
+    letterSpacing: TypographyV2.priceList.letterSpacing,
+    fontVariant: ['tabular-nums'],
+  },
+  meterContext: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    flexShrink: 1,
   },
   meterPct: {
     fontSize: TypographyV2.meta.size,
@@ -1235,12 +1289,17 @@ const styles = StyleSheet.create({
     marginTop: Space.sm,
   },
   section: { marginTop: Space.md },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xsSm,
+    marginBottom: Space.xs,
+  },
   sectionLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: LetterSpacing.caps,
-    marginBottom: Space.xs,
   },
   termsRow: { marginTop: Space.sm },
   footnote: {
@@ -1249,6 +1308,31 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     marginTop: Space.lg,
   },
+  // Skeleton geometry mirrors SyndicateRow: same list inset, same row floor,
+  // same 48pt media block and radius, so the swap to real rows is geometry-
+  // stable (charter §14 — the skeleton resembles the final layout).
+  skeletonContent: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.md,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    gap: Space.smPlus,
+    paddingVertical: Space.xs,
+    minHeight: RowGeometry.withMedia,
+    marginBottom: Space.md,
+  },
+  skeletonThumb: {
+    width: ThumbSize.row,
+    height: ThumbSize.row,
+    borderRadius: Radius.md,
+  },
+  skeletonBody: { flex: 1, minWidth: 0, gap: Space.xs, justifyContent: 'center' },
+  // Radius.xs is the registered skeleton-line corner (2px — "a corner that
+  // should read as not-quite-sharp without becoming a visible shape").
+  skeletonLine: { height: 12, borderRadius: Radius.xs },
+  skeletonLineThin: { height: 9 },
+  skeletonMeter: { height: Space.xxsXs, borderRadius: Radius.full, width: '100%' },
 });
 
 export default SyndicatePoolsPanel;
