@@ -11,6 +11,9 @@ export function useWalletDerived(balance: CoOwn1ZeBalance, isOffline: boolean) {
   const isWalletOperational = balance.reconciliationState === 'reconciled' && !isOffline;
 
   // ── Derived sub-balance values (preserving reconciliation truth) ──
+  // The position read's `withdrawable` (= availableIze): the spendable 1ZE
+  // whose stated exit is Convert (the withdraw rail moves sale proceeds
+  // only — see WalletScreen's canWithdraw gate).
   const withdrawable = balance.withdrawable ?? balance.available;
   const usdLabel = getUsdParityLabel(balance.available);
 

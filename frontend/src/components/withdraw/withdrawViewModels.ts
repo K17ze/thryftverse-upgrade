@@ -9,6 +9,10 @@ export type WithdrawStep = 'form' | 'confirm' | 'success' | 'unknown_outcome';
 export interface WithdrawSuccessData {
   reference: string;
   amountGbp: number;
+  /** The fee the server stated this request was charged (GBP). Null when
+   *  the response did not state one — the receipt renders no fee line,
+   *  never a client-side fee constant. */
+  feeGbp: number | null;
   payoutCurrency: string;
   createdAt: string;
 }

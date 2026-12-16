@@ -11,8 +11,6 @@ interface Props {
   /** Formatted GBP withdrawal amount — drives the Amount / You receive
    *  lines and the confirm CTA's accessibility label. */
   amountLabel: string;
-  /** Formatted fee line (currently zero-fee). */
-  feeLabel: string;
   destinationLabel: string;
   /** "Reference rate as of …" disclosure, or null when not applicable. */
   rateTimestampLabel: string | null;
@@ -21,11 +19,13 @@ interface Props {
   onBack: () => void;
 }
 
-// Confirmation step — full withdrawal summary with fee disclosure,
-// destination and the irreversible-action note before submission.
+// Confirmation step — full withdrawal summary, destination and the
+// irreversible-action note before submission. No fee line: the fee is
+// stated by the server on the request response and rendered on the receipt
+// (WithdrawSuccessStep). A client-side fee constant here would silently
+// lie on a money confirmation the day the server starts charging.
 export function WithdrawConfirmStep({
   amountLabel,
-  feeLabel,
   destinationLabel,
   rateTimestampLabel,
   isWithdrawing,
@@ -83,7 +83,6 @@ export function WithdrawConfirmStep({
         <View>
           <FlagshipFormSection variant="flat" title="Withdrawal summary">
             <FlagshipMetricLine label="Amount" value={amountLabel} />
-            <FlagshipMetricLine label="Fee" value={feeLabel} separated />
             <FlagshipMetricLine label="You receive" value={amountLabel} emphasis separated />
             <FlagshipMetricLine label="Destination" value={destinationLabel} separated />
             {/* The same settlement line as the form footer - one flow, one account of what happens next.

@@ -96,6 +96,17 @@ export default function WalletScreen({ navigation }: Props) {
     usdLabel,
   } = useWalletDerived(balance, isOffline);
 
+  // ── Withdraw gating — sale proceeds only ──
+  // The withdraw rail moves completed sale proceeds (seller_payable →
+  // payout account); the 1ZE position has no bank-withdrawal rail, so the
+  // entry is offered only when the ledger-backed seller read states
+  // withdrawable proceeds. A failed or absent read gates the entry too —
+  // fail-closed: an unverifiable balance is not a withdrawable one, and
+  // the seller row's retry affordance is the recovery. The 1ZE position's
+  // own exit is the Convert row in the sub-balances, which names the
+  // actual path instead of implying a withdrawal that does not exist.
+  const canWithdraw = sellerBalances !== null && sellerBalances.availableGbp > 0;
+
   // ── Inline flow state ──
   // Add money is handled by the extracted AddMoneySheet (spec 17).
   // Convert is handled by the dedicated WalletConvertScreen (Phase 3.1).
@@ -301,6 +312,7 @@ export default function WalletScreen({ navigation }: Props) {
         <WalletActionRow
           isWalletOperational={isWalletOperational}
           available={balance.available}
+          canWithdraw={canWithdraw}
           onAddMoney={handleAddMoney}
           onWithdraw={handleWithdraw}
           onConvert={handleConvert}

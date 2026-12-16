@@ -241,7 +241,6 @@ export default function WithdrawScreen() {
     return (
       <WithdrawConfirmStep
         amountLabel={amountLabel}
-        feeLabel={formatFromFiat(0, 'GBP', { displayMode: 'fiat' })}
         destinationLabel={getWithdrawDestinationLabel(payoutAccount, bankCopy.details)}
         rateTimestampLabel={rateTimestampLabel}
         isWithdrawing={isWithdrawing}

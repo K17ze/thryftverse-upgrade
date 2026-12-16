@@ -212,6 +212,10 @@ export function useWithdrawSubmission({
       setSuccessData({
         reference: payoutResponse.payoutRequest.providerPayoutRef ?? payoutResponse.payoutRequest.id,
         amountGbp: debitedAmountGbp,
+        // Server-stated fee only (additive response field, currently zero).
+        // Absent — e.g. an idempotent replay, which cannot state what the
+        // original charged — renders no fee line on the receipt.
+        feeGbp: typeof payoutResponse.fee?.amountGbp === 'number' ? payoutResponse.fee.amountGbp : null,
         payoutCurrency,
         createdAt: payoutResponse.payoutRequest.createdAt });
       haptic.success();
@@ -249,6 +253,10 @@ export function useWithdrawSubmission({
             setSuccessData({
               reference: payoutRequest.providerPayoutRef ?? payoutRequest.id,
               amountGbp: payoutRequest.amountGbp,
+              // The key-lookup reconciles the request, not its fee — the
+              // lookup payload carries no fee statement, so the receipt
+              // renders no fee line here rather than guess one.
+              feeGbp: null,
               payoutCurrency: payoutRequest.amountCurrency,
               createdAt: payoutRequest.createdAt });
             haptic.success();

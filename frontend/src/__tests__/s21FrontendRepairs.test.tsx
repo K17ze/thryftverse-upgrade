@@ -11,9 +11,12 @@
  *  - S21-03: delayed feed-control writes bind to the account captured at
  *    action time — an account switch inside the undo window drops the write
  *    honestly (with a metric) rather than misattributing it.
- *  - S21-05: the settings wallet snapshot is owned by the account identity
- *    it was fetched for — a retained hook can never render account A's
- *    balance as account B's — and refetches on screen focus.
+ *  - S21-05: the settings balance is owned by the account identity it was
+ *    fetched for — a retained hook can never render account A's balance as
+ *    account B's — refetches on screen focus, and reads the ledger-backed
+ *    seller position (GET /users/:id/wallet/balances), never the
+ *    client-asserted /wallets/:id/snapshot blob whose only writer has no
+ *    callers — every reader of that read saw "Unavailable" forever.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
@@ -43,8 +46,11 @@ const h = vi.hoisted(() => {
       hydrateBlockedUsers: async () => {},
     },
     walletFetch: vi.fn(async (..._args: unknown[]) => ({
-      snapshot: { availableGbp: 0, pendingGbp: 0, currency: 'GBP' },
-      payoutSummary: { currentPendingWithdrawalGbp: 0, cumulativeWithdrawnGbp: 0 },
+      ok: true,
+      balances: { availableGbp: 0, pendingGbp: 0, heldInReserveGbp: 0, exceptionHeldGbp: 0 },
+      pendingBreakdown: [] as unknown[],
+      pendingOrderCount: 0,
+      exceptionHeldCount: 0,
     })),
     editorialsFetch: vi.fn(async (..._args: unknown[]) => [] as unknown[]),
     editorialFetch: vi.fn(async (..._args: unknown[]) => null as unknown),
@@ -102,7 +108,7 @@ vi.mock('../store/useStore', () => {
 });
 
 vi.mock('../services/walletApi', () => ({
-  getWalletSnapshot: (...args: unknown[]) => h.walletFetch(...args),
+  getSellerWalletBalances: (...args: unknown[]) => h.walletFetch(...args),
 }));
 
 vi.mock('../services/galleriaApi', () => ({
@@ -309,8 +315,11 @@ describe('S21-05 — settings balance is owned by account identity', () => {
   };
 
   const walletResult = (gbp: number) => ({
-    snapshot: { availableGbp: gbp, pendingGbp: 0, currency: 'GBP' },
-    payoutSummary: { currentPendingWithdrawalGbp: 0, cumulativeWithdrawnGbp: 0 },
+    ok: true,
+    balances: { availableGbp: gbp, pendingGbp: 0, heldInReserveGbp: 0, exceptionHeldGbp: 0 },
+    pendingBreakdown: [] as unknown[],
+    pendingOrderCount: 0,
+    exceptionHeldCount: 0,
   });
 
   it('never renders account A’s balance under account B — not even for one render', async () => {
@@ -366,14 +375,54 @@ describe('S21-05 — settings balance is owned by account identity', () => {
     act(() => renderer.unmount());
   });
 
-  it('keeps malformed-snapshot validation — success without a number is unavailable, not £0', async () => {
+  it('keeps malformed-read validation — success without a number is unavailable, not £0', async () => {
     h.walletFetch.mockResolvedValueOnce({
-      snapshot: { pendingGbp: 0, currency: 'GBP' },
-      payoutSummary: { currentPendingWithdrawalGbp: 0, cumulativeWithdrawnGbp: 0 },
+      ok: true,
+      balances: { pendingGbp: 0 },
+      pendingBreakdown: [],
     } as any);
     const renderer = await mount();
     expect(lastResult.walletBalance).toBeNull();
     expect(lastResult.walletBalanceFailed).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('a failed refetch over a last-good balance keeps the figure — a blip is not "Unavailable"', async () => {
+    // 4cb4ad5b's error-channel split on the settings card: the load channel
+    // (nothing ever loaded) is the "Unavailable" surface; a failed refetch
+    // over this account's last-good figure keeps the figure — swapping a
+    // populated money card for "Unavailable" over one network blip reads
+    // as "my balance is gone".
+    h.walletFetch
+      .mockResolvedValueOnce(walletResult(150))
+      .mockRejectedValueOnce(new Error('network'));
+    const renderer = await mount();
+    expect(lastResult.walletBalance).toBe(150);
+    expect(lastResult.walletBalanceFailed).toBe(false);
+
+    vi.useFakeTimers();
+    try {
+      vi.advanceTimersByTime(6_000);
+      const cb = h.focusCallback.current;
+      expect(typeof cb).toBe('function');
+      await act(async () => { cb!(); });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(h.walletFetch).toHaveBeenCalledTimes(2);
+    expect(lastResult.walletBalance).toBe(150);
+    expect(lastResult.walletBalanceFailed).toBe(false);
+
+    act(() => renderer.unmount());
+  });
+
+  it('the card reads the ledger-backed balances route, not the snapshot blob', async () => {
+    // The dead read: /wallets/:id/snapshot answers with a client-asserted
+    // blob whose only writer has no callers, so every user saw "Unavailable"
+    // forever. The hook must read the ledger-backed seller position instead.
+    const renderer = await mount();
+    expect(h.walletFetch).toHaveBeenCalledTimes(1);
+    expect(h.walletFetch).toHaveBeenCalledWith('user-a');
     act(() => renderer.unmount());
   });
 });

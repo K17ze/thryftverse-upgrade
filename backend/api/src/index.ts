@@ -29216,6 +29216,16 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
     return {
       ok: true,
       payoutRequest: toPayoutRequestPayload(result.rows[0]),
+      // The fee this request was charged, stated by the server (additive
+      // contract). The route charges no fee today; this field is the
+      // statement point — a fee introduced later is computed here and every
+      // client renders it, so no confirm surface ever carries a client-side
+      // fee constant that can silently drift from the server's truth. The
+      // idempotent-replay responses omit it: the fee is not persisted on the
+      // request row, so a replay cannot state what the original charged —
+      // omission is honest, a guessed zero would not be. Clients treat the
+      // field as optional and render no fee line when it is absent.
+      fee: { amountGbp: 0, currency: 'GBP' },
       balance: {
         sellerPayableBeforeRequestGbp: sellerPayableBalanceBefore,
         sellerPayableAfterRequestGbp: roundTo(Math.max(0, sellerPayableBalanceBefore - amountGbp), 2),

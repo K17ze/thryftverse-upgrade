@@ -226,6 +226,11 @@ interface CreatePayoutAccountResponse {
 interface CreatePayoutRequestResponse {
   ok: true;
   payoutRequest: PayoutRequestPayload;
+  /** The fee this request was charged, stated by the server (currently
+   *  zero — the payout rail charges none). Optional: an idempotent replay
+   *  omits it (the fee is not persisted on the request row), and callers
+   *  render no fee line when it is absent — never a client-side fee. */
+  fee?: { amountGbp: number; currency: string };
   balance?: {
     sellerPayableBeforeRequestGbp: number;
     sellerPayableAfterRequestGbp: number;
@@ -868,29 +873,13 @@ export async function lookupBuyIzeByIdempotencyKey(
   }
 }
 
-interface WalletSnapshotResponse {
-  ok: true;
-  keyVersion: number;
-  createdAt: string;
-  snapshot: {
-    userId: string;
-    balanceGbp: number;
-    availableGbp: number;
-    pendingGbp: number;
-    currency: string;
-    updatedAt?: string;
-  };
-  payoutSummary: {
-    currentPendingWithdrawalGbp: number;
-    cumulativeWithdrawnGbp: number;
-  };
-}
-
-export async function getWalletSnapshot(userId: string) {
-  return fetchJson<WalletSnapshotResponse>(`/wallets/${encodeURIComponent(userId)}/snapshot`);
-}
-
 // ── Seller wallet: pending vs available balance ───────────────────────
+//
+// The canonical money read. The /wallets/:id/snapshot pair this replaced is
+// deliberately not wired here: its GET answers with a client-asserted blob
+// whose only writer (POST /wallets/:id/snapshot) has no callers in this app
+// or the web port, so every reader saw "Unavailable" forever. The web port
+// documents the same rejection (web useWithdrawData / commerce.ts).
 /**
  * Why an amount is not available, as stated by the read that lists it.
  * The set is the closed projection in the balances route (its CASE is written

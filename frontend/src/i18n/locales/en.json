@@ -4737,7 +4737,8 @@
         "viewSafeguardingEvidence": "View safeguarding evidence",
         "viewSafeguardingTerms": "View safeguarding terms",
         "viewSellerEarnings": "View seller earnings and release schedule",
-        "withdrawFromWallet": "Withdraw from your wallet"
+        "withdrawFromWallet": "Withdraw from your wallet",
+        "withdrawMovesSaleProceeds": "Withdraw moves completed sale proceeds to your bank"
       },
       "title": "Wallet",
       "balance": "Balance",
@@ -4749,6 +4750,7 @@
       "addMoney": "Add money",
       "transactionHistory": "Order history",
       "convert": "Convert",
+      "convertToFiat": "Convert to fiat",
       "recentActivity": "Recent activity",
       "seeAll": "See all",
       "noBalanceYet": "No 1ZE yet",

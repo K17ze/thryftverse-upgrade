@@ -82,6 +82,18 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
           <FlagshipFormSection variant="flat" title="Withdrawal details">
             <FlagshipMetricLine label="Reference" value={shortRef} />
             <FlagshipMetricLine label="Amount" value={formatFromFiat(successData.amountGbp, 'GBP', { displayMode: 'fiat' })} separated />
+            {/* The fee the server stated this request was charged — rendered
+                only when the response stated one (fail-closed). The confirm
+                step makes no fee claim of its own: a client-side fee constant
+                on a money confirmation would silently lie the day the server
+                starts charging. */}
+            {successData.feeGbp !== null && (
+              <FlagshipMetricLine
+                label="Fee"
+                value={formatFromFiat(successData.feeGbp, 'GBP', { displayMode: 'fiat' })}
+                separated
+              />
+            )}
             <FlagshipMetricLine label="Currency" value={successData.payoutCurrency} separated />
             <FlagshipMetricLine label="Requested" value={formattedDate} separated />
             <FlagshipMetricLine label="Status" value={requestedStatus.label} separated />
