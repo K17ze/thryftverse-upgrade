@@ -152,7 +152,7 @@ export function SearchOverlay({
 
       {/* Scope context indicator */}
       <View style={styles.searchScopeContext}>
-        <Text style={styles.searchScopeText}>{t('auction.search.scopeNotice', { scope: scopeLabel })}</Text>
+        <Text style={styles.searchScopeText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('auction.search.scopeNotice', { scope: scopeLabel })}</Text>
       </View>
 
       {isSearching ? (
@@ -243,7 +243,7 @@ export function SearchOverlay({
                     hapticFeedback="light"
                   >
                     <AppIcon concept="pending" size={IconSize.xs} color="textMuted" decorative />
-                    <Text style={styles.searchIdleChipText} numberOfLines={1}>{term}</Text>
+                    <Text style={styles.searchIdleChipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{term}</Text>
                   </AnimatedPressable>
                 ))}
               </View>
@@ -268,7 +268,7 @@ export function SearchOverlay({
                     hapticFeedback="light"
                   >
                     <AppIcon concept="cart" size={IconSize.xs} color="textMuted" decorative />
-                    <Text style={styles.searchIdleChipText} numberOfLines={1}>{world.displayName}</Text>
+                    <Text style={styles.searchIdleChipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{world.displayName}</Text>
                   </AnimatedPressable>
                 ))}
               </View>

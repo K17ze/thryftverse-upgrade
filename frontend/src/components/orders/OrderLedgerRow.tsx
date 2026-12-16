@@ -2,7 +2,7 @@ import React, { memo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
@@ -207,7 +207,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
         </View>
 
         {/* Item title */}
-        <Text style={styles.title} numberOfLines={2}>{order.title}</Text>
+        <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{order.title}</Text>
 
         {/* Units bought. eBay's order card carries a 12sp `order_card_quantity`
             line for the same reason: a 3× order and a 1× order are different
@@ -226,7 +226,10 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
               ? (dateLabel ? `${t('status.cancelled.label')} · ${dateLabel}` : t('status.cancelled.label'))
               : contextLine}
           </Text>
-          <Text style={styles.total}>{formattedTotal}</Text>
+          {/* The order total is the row's money — financial ceiling. It
+              carries no numberOfLines, so at large text it wraps with the
+              context line beside it instead of truncating. */}
+          <Text style={styles.total} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formattedTotal}</Text>
         </View>
 
         {evidenceLine && (
@@ -319,7 +322,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
         {nextAction && (
           <View style={styles.nextActionRow}>
             <AppIcon name="arrow-forward-circle-outline" size={IconSize.micro} color="brand" accessible={false} />
-            <Text style={styles.nextActionText}>{nextAction}</Text>
+            <Text style={styles.nextActionText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{nextAction}</Text>
           </View>
         )}
       </View>

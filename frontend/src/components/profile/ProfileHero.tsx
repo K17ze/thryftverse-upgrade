@@ -13,7 +13,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { ButtonGeometry, Control, HitSlop, ProfileLayout, Radius, Scrim, Space, State, Stroke, Typography, ZIndex } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { FlagshipProfileMedia } from '../flagship';
 import { isVideoUri } from '../../utils/media';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -228,7 +228,7 @@ export function ProfileHero({
             <View style={styles.seamSpacer} />
             <View style={styles.identityColumn}>
               <View style={styles.displayNameRow}>
-                <Text style={styles.displayName} numberOfLines={2}>
+                <Text style={styles.displayName} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                   {targetProfile?.displayName || displayUsername}
                 </Text>
                 {verificationTier ? (
@@ -265,8 +265,8 @@ export function ProfileHero({
                 accessibilityRole="button"
                 accessibilityLabel={t('hero.forSaleA11y', { count: formatFullCount(activeCount) })}
               >
-                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(activeCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statForSale')}</Text>
+                <Text style={styles.seamStatValue} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{formatCompactCount(activeCount)}</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('hero.statForSale')}</Text>
               </Pressable>
               {followersCountHidden ? (
                 // Withheld count — information, not a control. The roster
@@ -278,8 +278,8 @@ export function ProfileHero({
                   style={styles.seamStat}
                   accessibilityLabel={t('hero.statFollowers')}
                 >
-                  <Text style={styles.seamStatValue} numberOfLines={1}>—</Text>
-                  <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
+                  <Text style={styles.seamStatValue} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>—</Text>
+                  <Text style={styles.seamStatLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('hero.statFollowers')}</Text>
                 </View>
               ) : (
                 <Pressable
@@ -288,8 +288,8 @@ export function ProfileHero({
                   accessibilityRole="button"
                   accessibilityLabel={t('hero.followersA11y', { count: formatFullCount(followerCount) })}
                 >
-                  <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followerCount)}</Text>
-                  <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
+                  <Text style={styles.seamStatValue} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{formatCompactCount(followerCount)}</Text>
+                  <Text style={styles.seamStatLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('hero.statFollowers')}</Text>
                 </Pressable>
               )}
               <Pressable
@@ -298,8 +298,8 @@ export function ProfileHero({
                 accessibilityRole="button"
                 accessibilityLabel={t('hero.soldA11y', { count: formatFullCount(soldCount) })}
               >
-                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(soldCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statSold')}</Text>
+                <Text style={styles.seamStatValue} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{formatCompactCount(soldCount)}</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('hero.statSold')}</Text>
               </Pressable>
           </View>
 
@@ -386,7 +386,7 @@ export function ProfileHero({
               {followPending ? (
                 <ActivityIndicator size="small" color={viewer.isFollowing ? colors.textPrimary : colors.textInverse} />
               ) : (
-                <Text style={[styles.actionBtnText, { color: viewer.isFollowing ? colors.textPrimary : colors.textInverse }]}>
+                <Text style={[styles.actionBtnText, { color: viewer.isFollowing ? colors.textPrimary : colors.textInverse }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {viewer.isFollowing ? t('hero.following') : t('hero.follow')}
                 </Text>
               )}
@@ -402,7 +402,7 @@ export function ProfileHero({
               accessibilityState={{ disabled: !viewer.canMessage }}
             >
               <AppIcon concept="message" size={IconSize.sm} color="textPrimary" decorative />
-              <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>{t('hero.message')}</Text>
+              <Text style={[styles.actionBtnText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('hero.message')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={styles.moreHit}

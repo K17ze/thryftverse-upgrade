@@ -12,7 +12,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
 import { Space, Radius, Typography, Stroke, IconSize, ThumbSize, RowGeometry } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -337,9 +337,13 @@ function InboxConversationRowBase({
         <View style={styles.body}>
           <View style={styles.topLine}>
             <View style={styles.nameRow}>
+              {/* The identity line is the row's title — heading ceiling, one
+                  line kept: a long name ellipsising is the platform's list-row
+                  pattern, the same call the inbox timestamp and chip make. */}
               <Text
                 style={[styles.name, unread && styles.nameUnread]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
               >
                 {displayTitle}
               </Text>
@@ -411,6 +415,7 @@ function InboxConversationRowBase({
                   unread && styles.previewUnread,
                 ]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {draftText ?? lastMessage}
               </Text>

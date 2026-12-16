@@ -13,6 +13,7 @@ import {
 import {
   readPayloadString,
   type NotificationEventV2 } from '../../services/notificationsApi';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 // ---------------------------------------------------------------------------
 // SystemNotificationRow — resolution / support / platform system events
@@ -202,10 +203,10 @@ export function SystemNotificationRow({
       leading={leading}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {titleText}
       </Text>
-      <Text style={styles.body} numberOfLines={2}>
+      <Text style={styles.body} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {bodyText}
       </Text>
     </NotificationRowBase>

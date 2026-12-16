@@ -328,7 +328,7 @@ export function DiscoverySearchResultsView({
     : null;
   const resultsHeader = usedFallback ? (
       <View style={styles.resultsMetaWrap}>
-        <Text style={styles.resultsMetaText} numberOfLines={2}>
+        <Text style={styles.resultsMetaText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {t('results.fallbackNote')}
         </Text>
       </View>

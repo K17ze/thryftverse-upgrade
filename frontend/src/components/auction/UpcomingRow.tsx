@@ -9,7 +9,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Space, Radius, ThumbSize, PressScale } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { AuctionHomeItem } from '../../utils/auctionHomeLogic';
 import { AuctionValueLockup } from './AuctionValueLockup';
 
@@ -69,9 +69,11 @@ export const UpcomingRow = memo(function UpcomingRow({
         {/* Brand rides inline with the title instead of a second eyebrow line:
             a programme row is schedule + object + opening ask, and a per-row
             brand eyebrow above every title is label noise. */}
-        <Text style={styles.upcomingTitle} numberOfLines={1}>
+        {/* The inline brand prefix is a nested <Text> — it does not inherit
+            the parent's ceiling, so both carry the heading tier. */}
+        <Text style={styles.upcomingTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
           {item.brand ? (
-            <Text style={styles.upcomingBrandInline}>{item.brand} · </Text>
+            <Text style={styles.upcomingBrandInline} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{item.brand} · </Text>
           ) : null}
           {item.title}
         </Text>

@@ -183,7 +183,11 @@ export function ChatTopBar({
             </View>
             <View style={styles.titleWrap}>
               <View style={styles.titleRow}>
-                <Text style={styles.title} numberOfLines={1}>{title}</Text>
+                {/* The conversation identity — the header's dominant text.
+                    Heading ceiling, one line kept: a long title ellipsising
+                    is the platform's header pattern, and the signal line
+                    below already carries the context tier. */}
+                <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{title}</Text>
                 {isVerified && variant === 'dm' ? (
                   <AppIcon
                     name="checkmark-circle"

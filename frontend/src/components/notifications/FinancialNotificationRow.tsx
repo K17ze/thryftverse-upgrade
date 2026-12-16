@@ -13,7 +13,7 @@ import {
 import {
   Space,
   FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import {
   readPayloadNumber,
   readPayloadString,
@@ -190,16 +190,18 @@ export function FinancialNotificationRow({
       leading={leading}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {event.title || visual.typeLabel}
       </Text>
       {amountText ? (
-        <Text style={styles.amount} numberOfLines={1}>
+        // The amount is the row's visual anchor — it reflows instead of
+        // ellipsising at large OS text; the row grows with the value.
+        <Text style={styles.amount} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
           {amountText}
         </Text>
       ) : null}
       {status ? (
-        <Text style={styles.body} numberOfLines={1}>
+        <Text style={styles.body} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {status}
         </Text>
       ) : null}

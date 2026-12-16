@@ -23,7 +23,7 @@ import { useSignupWall } from '../../hooks/useSignupWall';
 import { recordPromotionClick } from '../../services/promotionsApi';
 import { Control, FontFamily, GlyphShadow, HitSlop, Space } from '../../theme/designTokens';
 import { IconHitTarget } from '../../theme/iconTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../../utils/measuredMediaRatio';
@@ -238,11 +238,14 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                   // fabricated percentage.
                   <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
                 ) : null}
-                <Text style={priceStyles.priceOnMedia} numberOfLines={1}>
+                {/* On-media money keeps HomeRailTile's grammar: the financial
+                    ceiling with the one-line constraint held — the media is
+                    the anchor and the price is a glance value over the scrim. */}
+                <Text style={priceStyles.priceOnMedia} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {formattedPrice}
                 </Text>
                 {formattedOriginalPrice && (
-                  <Text style={priceStyles.priceWasOnMedia} numberOfLines={1}>
+                  <Text style={priceStyles.priceWasOnMedia} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                     {formattedOriginalPrice}
                   </Text>
                 )}
@@ -299,7 +302,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           {item.disclosure ? (
             <Text style={styles.disclosureLabel} numberOfLines={1}>{item.disclosure}</Text>
           ) : null}
-          <Text style={styles.identity} numberOfLines={2}>{item.identity.primary}</Text>
+          <Text style={styles.identity} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{item.identity.primary}</Text>
           {item.context || likesLabel ? (
             <View style={styles.metaInfoRow}>
               {item.context ? <Text style={styles.contextText} numberOfLines={1}>{item.context.text}</Text> : null}

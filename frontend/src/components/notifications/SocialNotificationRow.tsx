@@ -13,6 +13,7 @@ import {
   type NotificationInlineAction } from './NotificationRowBase';
 import { removeRepeatedHeadline } from './notificationCopy';
 import { Radius } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import type { Ionicons } from '@expo/vector-icons';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
 
@@ -177,11 +178,11 @@ export function SocialNotificationRow({
       accessibilityLabel={accessibilityLabel}
     >
       {titleText ? (
-        <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1}>
+        <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
           {titleText}
         </Text>
       ) : null}
-      <Text style={styles.body} numberOfLines={2}>{detailText}</Text>
+      <Text style={styles.body} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{detailText}</Text>
     </NotificationRowBase>
   );
 }

@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { auctionPricePrefixKey, type AuctionPriceStanding } from '../../../../packages/domain/auctionStatus';
 import { Space } from '../../theme/designTokens';
-import { TypographyV2, TABULAR_FIGURE_FEATURES, type TabularTextStyle } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2, TABULAR_FIGURE_FEATURES, type TabularTextStyle } from '../../theme/typography.v2';
 
 export type ValueState = 'current' | 'starting' | 'final';
 type ValueScale = 'featured' | 'supporting' | 'compact';
@@ -73,9 +73,14 @@ export function AuctionValueLockup({
       accessibilityRole="text"
       accessibilityLabel={`${prefix}${primaryText}${equivalentText ? `, ${equivalentText}` : ''}`}
     >
-      {/* Monetary figures never clamp — at 200% text scale an exact value
-          wraps to a second line rather than silently truncating. */}
+      {/* Monetary figures never clamp below the financial ceiling — at 200%
+          text scale an exact value wraps to a second line rather than
+          silently truncating; the ceiling bounds the growth, it does not
+          truncate. The nested prefix and the fiat equivalent restate the
+          ceiling because a nested <Text> does not inherit the parent's
+          maxFontSizeMultiplier. */}
       <Text
+        maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
         style={[
           TABULAR_MONEY,
           {
@@ -89,6 +94,7 @@ export function AuctionValueLockup({
       >
         {prefix && (
           <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
             style={{
               color: ink.secondary,
               fontSize: roles.prefix.size,
@@ -104,6 +110,7 @@ export function AuctionValueLockup({
       </Text>
       {equivalentText && (
         <Text
+          maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
           style={[
             TABULAR_MONEY,
             {

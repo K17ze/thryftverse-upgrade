@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, RowGeometry, Stroke, FontFamily, AvatarSize } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -156,12 +156,12 @@ function InboxRowBase({
         </View>
         <View style={styles.messageBody}>
           <View style={styles.messageTop}>
-            <Text style={[styles.nameText, t.nameText, styles.nameUnread]}>{displayTitle}</Text>
+            <Text style={[styles.nameText, t.nameText, styles.nameUnread]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{displayTitle}</Text>
             <Text style={[styles.requestTime, t.requestTime]} numberOfLines={1}>
               {formatInboxTimestamp(item.lastMessageTime)}
             </Text>
           </View>
-          <Text style={[styles.snippet, t.snippet]} numberOfLines={1}>{item.lastMessage}</Text>
+          <Text style={[styles.snippet, t.snippet]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{item.lastMessage}</Text>
           {(item.context?.listing || item.itemId) && (
             <View style={styles.requestListingContext}>
               <ListingContextThumbnail uri={contextThumbUri ?? itemThumbUri} />
@@ -183,7 +183,7 @@ function InboxRowBase({
               accessibilityRole="button"
               accessibilityState={{ disabled: requestActionsDisabled }}
             >
-              <Text style={[styles.requestBtnDeclineText, t.requestBtnDeclineText]}>{tr('common.decline')}</Text>
+              <Text style={[styles.requestBtnDeclineText, t.requestBtnDeclineText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{tr('common.decline')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={[styles.requestBtnAccept, t.requestBtnAccept]}
@@ -197,7 +197,7 @@ function InboxRowBase({
               accessibilityRole="button"
               accessibilityState={{ disabled: requestActionsDisabled }}
             >
-              <Text style={[styles.requestBtnAcceptText, t.requestBtnAcceptText]}>{tr('common.accept')}</Text>
+              <Text style={[styles.requestBtnAcceptText, t.requestBtnAcceptText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{tr('common.accept')}</Text>
             </AnimatedPressable>
           </View>
         </View>

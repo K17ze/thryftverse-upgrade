@@ -15,7 +15,7 @@ import { removeRepeatedHeadline } from './notificationCopy';
 import {
   Space,
   FontFamily } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import {
   readPayloadNumber,
   readPayloadString,
@@ -278,14 +278,17 @@ export function AuctionNotificationRow({
       leading={leading}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {titleText}
       </Text>
-      <Text style={styles.body} numberOfLines={2}>
+      <Text style={styles.body} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {description}
       </Text>
       {bidAmount ? (
-        <Text style={styles.bidAmount} numberOfLines={1}>
+        // The bid amount is the figure this row exists to report — it reflows
+        // instead of ellipsising at large OS text (the financial tier's own
+        // rule); the row grows with the value, default-scale geometry holds.
+        <Text style={styles.bidAmount} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
           {bidPrefix} {bidAmount}
         </Text>
       ) : null}

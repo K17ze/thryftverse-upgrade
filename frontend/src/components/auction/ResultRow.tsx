@@ -11,7 +11,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Space, Radius, ThumbSize, PressScale } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { resolveAuctionTiming } from '../../hooks/useServerClock';
 import {
   resolvePriceAmount,
@@ -97,7 +97,7 @@ export const ResultRow = memo(function ResultRow({
         )}
       </View>
       <View style={styles.resultBody}>
-        <Text style={styles.resultTitle} numberOfLines={1}>{item.title}</Text>
+        <Text style={styles.resultTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{item.title}</Text>
         {outcome === null || outcomeLabel === null ? null : (
           <Text style={[styles.resultOutcome, { color: toneInk(outcome.tone, colors) }]}>
             {outcomeLabel}{item.bidCount > 0 ? ` · ${bidCountText}` : ''}

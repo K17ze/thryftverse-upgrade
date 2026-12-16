@@ -14,7 +14,7 @@ import { useNavigation, useFocusEffect, useRoute, type RouteProp } from '@react-
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Control, HitSlop } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { haptics } from '../utils/haptics';
 import { useStore } from '../store/useStore';
@@ -446,7 +446,7 @@ export default function MyOrdersScreen() {
         // reader where one month's orders end and the next one begins.
         return (
           <View style={styles.groupHeader} accessibilityRole="header">
-            <Text style={styles.groupHeaderText}>{item.title}</Text>
+            <Text style={styles.groupHeaderText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{item.title}</Text>
           </View>
         );
       }
@@ -558,7 +558,7 @@ export default function MyOrdersScreen() {
   const renderError = useCallback(() => (
     <View style={styles.errorContainer}>
       <AppIcon concept="offline" size="xxl" color="textMuted" decorative />
-      <Text style={styles.errorTitle}>{isOffline ? orderT('list.offlineTitle') : orderT('list.loadErrorTitle')}</Text>
+      <Text style={styles.errorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{isOffline ? orderT('list.offlineTitle') : orderT('list.loadErrorTitle')}</Text>
       <Text style={styles.errorSubtitle}>{isOffline ? orderT('list.offlineSubtitle') : orderT('list.loadErrorSubtitle')}</Text>
       <Pressable
         style={styles.retryBtn}

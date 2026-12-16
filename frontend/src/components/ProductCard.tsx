@@ -33,7 +33,7 @@ import { useRenderTrace } from '../performance/renderTrace';
 import { SustainabilityBadge } from './product/SustainabilityBadge';
 import type { DiscoveryListingSummary } from '../contracts/DiscoveryListingSummary';
 import { AvatarSize, Control, FontFamily, HitSlop, LetterSpacing, Radius, Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../theme/typography.v2';
 import { synthesizeListingIdentity } from '../services/listingMapper';
 import { recordPromotionClick } from '../services/promotionsApi';
 import { discoveryGallery } from '../presentation/discoveryGallery';
@@ -862,9 +862,11 @@ function ProductDiscoveryTileBase({
                 {hasPriceDrop ? (
                   <AppIcon concept="tag" variant="filled" size="micro" color="danger" decorative />
                 ) : null}
-                <Text style={priceStyles.priceOnMedia} numberOfLines={1}>{priceLabel}</Text>
+                {/* On-media money keeps the rail tile's grammar: the financial
+                    ceiling with the one-line constraint held over the scrim. */}
+                <Text style={priceStyles.priceOnMedia} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{priceLabel}</Text>
                 {hasPriceDrop && originalPriceLabel ? (
-                  <Text style={priceStyles.priceWasOnMedia} numberOfLines={1}>{originalPriceLabel}</Text>
+                  <Text style={priceStyles.priceWasOnMedia} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{originalPriceLabel}</Text>
                 ) : null}
               </View>
             </View>
@@ -914,7 +916,7 @@ function ProductDiscoveryTileBase({
         {item.disclosure ? (
           <Text style={tileStyles.disclosureLabel}>{item.disclosure}</Text>
         ) : null}
-        <Text style={tileStyles.title} numberOfLines={1}>{item.title}</Text>
+        <Text style={tileStyles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{item.title}</Text>
         {/* Postage caption — the inline card caption the references carry
             ("who pays" beside an icon, no money figure). Icon-led for the
             same reason the item page's shipping row is: at tile scale a glyph

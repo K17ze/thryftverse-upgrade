@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 
 interface UtilityItem {
   label: string;
@@ -56,7 +56,10 @@ export function ProfileUtilityRail({ items }: { items: UtilityItem[] }) {
             }
             accessibilityHint={item.accessibilityHint}
           >
-            <Text style={styles.linkText} numberOfLines={1}>
+            {/* The rail is utility chrome by design — it recedes in the
+                squint test — so its links take the utility ceiling, the
+                same rung the metadata they sit beside carries. */}
+            <Text style={styles.linkText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {item.value ? `${item.label} ${item.value}` : item.label}
             </Text>
           </AnimatedPressable>

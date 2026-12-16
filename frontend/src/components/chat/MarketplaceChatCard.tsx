@@ -265,7 +265,7 @@ export function MarketplaceChatCard({
                   {offer.itemBrand.toUpperCase()}
                 </Text>
               )}
-              <Text style={styles.offerItemTitle} numberOfLines={1}>
+              <Text style={styles.offerItemTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                 {offer.itemTitle ?? t('attachments.product')}
               </Text>
               {(offer.itemSize || offer.itemCondition) && (
@@ -310,11 +310,16 @@ export function MarketplaceChatCard({
           </View>
 
           <View style={styles.offerPriceRow}>
-            <Text style={styles.offerPrice} numberOfLines={1}>
+            {/* The offered amount is the number the Accept/Counter buttons
+                below act on — it reflows instead of ellipsising at large OS
+                text (the financial tier's own rule); the row grows with the
+                value and default-scale geometry is unchanged. The struck
+                original beside it is context and keeps its one line. */}
+            <Text style={styles.offerPrice} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {priceLabel}
             </Text>
             {offer.originalPrice > offer.price && (
-              <Text style={styles.offerStrike} numberOfLines={1}>
+              <Text style={styles.offerStrike} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {origLabel}
               </Text>
             )}
@@ -448,7 +453,7 @@ export function MarketplaceChatCard({
                 accessibilityRole="button"
                 accessibilityLabel={withdrawLabel ?? t('offers.withdrawA11y')}
               >
-                <Text style={styles.offerWithdrawText}>{withdrawLabel ?? t('offers.withdraw')}</Text>
+                <Text style={styles.offerWithdrawText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{withdrawLabel ?? t('offers.withdraw')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -467,7 +472,7 @@ export function MarketplaceChatCard({
               accessibilityRole="button"
               accessibilityLabel={declineLabel ?? t('offers.declineOffer')}
             >
-              <Text style={styles.offerPassText}>{declineLabel ?? t('offers.pass')}</Text>
+              <Text style={styles.offerPassText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{declineLabel ?? t('offers.pass')}</Text>
             </AnimatedPressable>
 
             {onCounter && (
@@ -480,7 +485,7 @@ export function MarketplaceChatCard({
                 accessibilityRole="button"
                 accessibilityLabel={t('offers.counterOffer')}
               >
-                <Text style={styles.offerCounterText}>{t('offers.counter')}</Text>
+                <Text style={styles.offerCounterText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('offers.counter')}</Text>
               </AnimatedPressable>
             )}
 
@@ -493,7 +498,7 @@ export function MarketplaceChatCard({
               accessibilityRole="button"
               accessibilityLabel={t('offers.acceptOffer')}
             >
-              <Text style={styles.offerAcceptText}>{t('offers.accept')}</Text>
+              <Text style={styles.offerAcceptText} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{t('offers.accept')}</Text>
             </AnimatedPressable>
           </View>
         )}
@@ -533,7 +538,7 @@ export function MarketplaceChatCard({
               {listing.brand}
             </Text>
           )}
-          <Text style={styles.shareTitle} numberOfLines={2}>
+          <Text style={styles.shareTitle} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
             {listing.title}
           </Text>
 
@@ -541,11 +546,13 @@ export function MarketplaceChatCard({
               original beside it when the share carries a drop, condition as
               quiet meta. Same facts, same reading order as the feed. */}
           <View style={styles.sharePriceRow}>
-            <Text style={styles.sharePrice} numberOfLines={1}>
+            {/* Same money grammar as the offer card above: the price
+                reflows, the struck original keeps its one line. */}
+            <Text style={styles.sharePrice} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {displayPrice}
             </Text>
             {hasPriceDrop && (
-              <Text style={styles.sharePriceWas} numberOfLines={1}>
+              <Text style={styles.sharePriceWas} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {formatFromFiat(listing.originalPrice!, DEFAULT_CURRENCY_CODE, { displayMode: "fiat" })}
               </Text>
             )}
@@ -588,7 +595,7 @@ export function MarketplaceChatCard({
               accessibilityRole="button"
               accessibilityLabel={t('listingShare.viewItemA11y', { title: listing.title })}
             >
-              <Text style={styles.sharePrimaryText}>{t('listingShare.viewItem')}</Text>
+              <Text style={styles.sharePrimaryText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('listingShare.viewItem')}</Text>
               <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.textInverse} decorative />
             </AnimatedPressable>
 
@@ -602,7 +609,7 @@ export function MarketplaceChatCard({
                 accessibilityRole="button"
                 accessibilityLabel={t('commerce:offer.makeOffer')}
               >
-                <Text style={styles.shareSecondaryText}>{t('commerce:offer.makeOffer')}</Text>
+                <Text style={styles.shareSecondaryText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('commerce:offer.makeOffer')}</Text>
               </AnimatedPressable>
             )}
           </View>

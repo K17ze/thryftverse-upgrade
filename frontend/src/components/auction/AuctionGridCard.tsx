@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AspectRatio, Control, FeedLayout, LetterSpacing, PressScale, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -175,7 +175,7 @@ function AuctionGridCardBase({
           state={valueState}
           scale="supporting"
         />
-        <Text style={styles.title} numberOfLines={2}>{title}</Text>
+        <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{title}</Text>
         <View style={styles.metaRow}>
           <AuctionCountdown text={countdownText} urgent={urgent} compact />
           {bidCount > 0 && (

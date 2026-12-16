@@ -12,7 +12,7 @@ import {
   type NotificationInlineAction } from './NotificationRowBase';
 import { removeRepeatedHeadline } from './notificationCopy';
 import { FontFamily, Radius, Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { readPayloadNumber, type NotificationEventV2 } from '../../services/notificationsApi';
 
@@ -349,10 +349,10 @@ export function CommerceNotificationRow({
       leading={leading}
       accessibilityLabel={accessibilityLabel}
     >
-      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2}>
+      <Text style={[styles.title, isUnread && styles.titleUnread]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {titleText}
       </Text>
-      <Text style={styles.body} numberOfLines={showProgress ? 1 : 2}>
+      <Text style={styles.body} numberOfLines={showProgress ? 1 : 2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {description}
       </Text>
       {showProgress ? (

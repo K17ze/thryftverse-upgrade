@@ -4,7 +4,7 @@ import type { SellerTrustSummary, VerificationTier } from '../../platform/produc
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, ProfileLayout, Radius, Space, Stroke, Typography, ZIndex } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
@@ -199,7 +199,7 @@ export function MyProfileIdentityHero({
           <View style={styles.seamSpacer} />
           <View style={styles.identityColumn}>
             <View style={styles.displayNameRow}>
-              <Text style={styles.displayName} numberOfLines={1}>
+              <Text style={styles.displayName} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                 {displayName}
               </Text>
               {verificationTier ? (
@@ -289,10 +289,14 @@ function StatLink({ value, word, styles, onPress, a11yLabel }: {
   onPress?: () => void;
   a11yLabel?: string;
 }) {
+  // Same stat grammar ProfileHero publishes: the number is the cell's
+  // dominant figure (heading ceiling), the word the caption rung. The
+  // wrapper carries no text of its own — every glyph is a nested <Text>,
+  // which does not inherit a ceiling, so each states its own.
   const inner = (
     <Text numberOfLines={1}>
-      <Text style={styles.statValue}>{value}</Text>
-      {word ? <Text style={styles.statWord}>{' '}{word}</Text> : null}
+      <Text style={styles.statValue} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{value}</Text>
+      {word ? <Text style={styles.statWord} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{' '}{word}</Text> : null}
     </Text>
   );
   if (onPress) {
