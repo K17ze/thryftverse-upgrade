@@ -723,8 +723,10 @@ export async function computePriceHistogram(
  * NOTE: `/search`, `/search/autocomplete`, `/search/health`,
  * `/search/semantic` and `/search/reindex` are registered by `search.ts`.
  * The `/search/autocomplete` route is solely owned by `search.ts`
- * (adapter-backed with Redis caching and analytics); no duplicate is
- * registered here.
+ * (adapter-backed, Redis-cached suggestions, active-listing corroboration);
+ * no duplicate is registered here. It records no search analytics: the
+ * route is keystroke-debounced, and per-keystroke analytics would flood
+ * the query-volume buckets with intermediate prefixes.
  */
 // â”€â”€ Promoted ("Sponsored") slots â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Flat-fee paid placements (migration 301). Blended at response time â€”

@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { listAuctions } from '../../services/marketApi';
+import { useStore } from '../../store/useStore';
+import {
+  clearRecentAuctionSearches,
+  loadRecentAuctionSearchStrings,
+  recordRecentAuctionSearch,
+  removeLegacyAuctionSearchesKey,
+  subscribeRecentSearches,
+} from '../../services/searchHistory';
 import { useDebouncedValue } from '../useDebouncedValue';
 import {
   createSearchState,
@@ -12,8 +19,6 @@ import {
   type AuctionSearchState,
   type AuctionBrowseState,
 } from '../../utils/auctionHomeLogic';
-
-const RECENT_AUCTION_SEARCHES_KEY = '@thryftverse_recent_auction_searches';
 
 /** Trailing-edge delay before a settled query/scope/sort fires listAuctions. */
 const AUCTION_SEARCH_DEBOUNCE_MS = 400;
@@ -55,31 +60,61 @@ export function useAuctionSearch({
   const [isLoadingMoreSearch, setIsLoadingMoreSearch] = useState(false);
   const [searchPageFailed, setSearchPageFailed] = useState(false);
 
-  // ── Recent auction searches (persisted, per audit doc 07) ──
+  // ── Recent auction searches (persisted, account-scoped) ──
+  // The scoped searchHistory store is the single writer of the per-account
+  // key: account B on a shared device never reads account A's auction
+  // searches (the pre-scoping build wrote ONE global key every account
+  // could read). The hook reads through the service, writes through it,
+  // and subscribes to its invalidation channel so a clear from Settings
+  // updates this list live instead of waiting for a remount.
+  const currentUserId = useStore((state) => state.currentUser?.id ?? null);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
+  // The account the recent-search writers bind to, kept in a ref so
+  // saveRecentSearch's identity stays stable: the search effect below
+  // depends on it, and an account switch must not re-fire the search
+  // (flashing the loading state over results that are still valid).
+  const recentSearchScopeRef = useRef(currentUserId);
   useEffect(() => {
-    AsyncStorage.getItem(RECENT_AUCTION_SEARCHES_KEY).then((raw) => {
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw) as string[];
-          if (Array.isArray(parsed)) setRecentSearches(parsed);
-        } catch { /* ignore corrupt */ }
-      }
-    }).catch(() => { /* non-fatal */ });
-  }, []);
+    recentSearchScopeRef.current = currentUserId;
+  }, [currentUserId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const reload = () => {
+      void loadRecentAuctionSearchStrings(currentUserId ?? undefined).then((terms) => {
+        if (!cancelled) setRecentSearches(terms);
+      });
+    };
+    reload();
+    // Pre-scoping deployments wrote one unscoped key every account on the
+    // device could read — remove the orphaned residue on first scoped read.
+    void removeLegacyAuctionSearchesKey();
+    const unsubscribe = subscribeRecentSearches((changedScope) => {
+      if (changedScope === (currentUserId ?? 'guest')) reload();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [currentUserId]);
 
   const saveRecentSearch = useCallback(async (term: string) => {
-    setRecentSearches((prev) => {
-      const updated = [term, ...prev.filter((s) => s !== term)].slice(0, 6);
-      void AsyncStorage.setItem(RECENT_AUCTION_SEARCHES_KEY, JSON.stringify(updated)).catch(() => {});
-      return updated;
-    });
+    const updated = await recordRecentAuctionSearch(
+      term,
+      recentSearchScopeRef.current ?? undefined,
+    );
+    setRecentSearches(updated);
   }, []);
 
   const clearRecentSearches = useCallback(() => {
-    setRecentSearches([]);
-    void AsyncStorage.removeItem(RECENT_AUCTION_SEARCHES_KEY).catch(() => {});
+    // Observable result: the list only empties when the scoped delete
+    // actually landed — a rejected delete keeps the history on screen.
+    void clearRecentAuctionSearches(recentSearchScopeRef.current ?? undefined).then(
+      (cleared) => {
+        if (cleared) setRecentSearches([]);
+      },
+    );
   }, []);
 
   const searchReqIdRef = useRef(0);
@@ -133,10 +168,12 @@ export function useAuctionSearch({
         if (reqId !== searchReqIdRef.current) return;
         const items = result.items.map(toViewModel);
         setSearchState(createSearchState(d.query, items.length > 0 ? 'ready' : 'empty', items, result.nextCursor));
-        // Persist recent search only when results are found
-        if (items.length > 0) {
-          void saveRecentSearch(d.query.trim());
-        }
+        // Persist the settled query. The canonical history records a
+        // committed query regardless of outcome — a zero-result search is
+        // still a search the user made (the discovery store records at
+        // submit time, before any result exists); only a FAILED request
+        // records nothing, because it never answered.
+        void saveRecentSearch(d.query.trim());
       })
       .catch(() => {
         if (reqId !== searchReqIdRef.current) return;

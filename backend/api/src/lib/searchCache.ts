@@ -422,12 +422,70 @@ export async function prewarmAutocompleteCache(
   return warmed;
 }
 
+// ── Trending label PII scrub ──────────────────────────────────────────────────
+// A search query is user-typed free text: it can contain an email address,
+// a phone number, or a name. The frequency tracker publishes the normalized
+// text as a globally visible "Trending" label once the hot threshold is
+// crossed, so the label is scrubbed of PII-shaped tokens BEFORE it is
+// stored, and a label that scrubs to empty is never tracked at all.
+//
+// Shapes mirror the repo's existing recognisers: messageScamScanner's
+// value-level email/phone patterns. The analytics ingest scrub
+// (routes/analytics.ts scrubPIIServerSide) is KEY-based — it drops
+// properties whose KEY looks like PII — and does not apply to a free-text
+// value like a query label.
+
+const LABEL_EMAIL_SHAPE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+/** A run of digits with optional separators (space/dot/dash/parens/plus). */
+const LABEL_DIGIT_RUN_SHAPE = /[\d\s().+-]+/g;
+/**
+ * Digit count that makes a run phone-shaped. UK numbers are 10–11 digits;
+ * 7+ is the conservative floor. Shorter runs are sizes, model numbers and
+ * prices ("925", "air max 90", "1460") — legitimate query content that must
+ * keep trending.
+ */
+const LABEL_MIN_PHONE_DIGITS = 7;
+
+/**
+ * Remove PII-shaped tokens from a normalized query label. Returns the
+ * scrubbed text; '' when the whole query was PII-shaped (the caller must
+ * then drop the label — never trend an empty string).
+ */
+export function scrubTrendingQueryLabel(query: string): string {
+  const withoutEmails = query.replace(LABEL_EMAIL_SHAPE, ' ');
+  const withoutPhones = withoutEmails.replace(LABEL_DIGIT_RUN_SHAPE, (run) =>
+    (run.match(/\d/g) ?? []).length >= LABEL_MIN_PHONE_DIGITS ? ' ' : run,
+  );
+  return withoutPhones.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * True when a stored label still carries a PII shape — the serve-side
+ * backstop for entries written before the store-time scrub shipped (the
+ * frequency window TTL ages them out, but a leak must not wait for TTL).
+ */
+export function trendingLabelRetainsPii(text: string): boolean {
+  // match() with a /g regex is stateless across calls (unlike .test());
+  // the email shape is checked the same way the scrub replaces it.
+  if ((text.match(LABEL_EMAIL_SHAPE) ?? []).length > 0) return true;
+  for (const run of text.match(LABEL_DIGIT_RUN_SHAPE) ?? []) {
+    if ((run.match(/\d/g) ?? []).length >= LABEL_MIN_PHONE_DIGITS) return true;
+  }
+  return false;
+}
+
 // ── Hot query detection ───────────────────────────────────────────────────────
 
 /**
  * Record a query in the frequency sorted set. Each call increments
  * the query's score by 1, and the entry expires after the frequency
  * window so only recent queries are counted.
+ *
+ * The stored label is the PII-scrubbed form of the normalized query (see
+ * the scrub block above): a query containing an email or phone-shaped run
+ * trends only its non-PII content, and a query that is nothing but PII is
+ * never tracked. The frequency member hashes the SCRUBBED label, so the
+ * visible demand aggregates under the same text users would have typed.
  */
 export async function trackQueryFrequency(
   redis: Redis,
@@ -437,25 +495,33 @@ export async function trackQueryFrequency(
   if (!normalized) {
     return;
   }
+  const label = scrubTrendingQueryLabel(normalized);
+  if (!label) {
+    // PII-only query — recording it would publish the shape of the data
+    // (that someone searched contact details) with nothing honest to show.
+    return;
+  }
   const member = crypto
     .createHash('sha256')
-    .update(normalized)
+    .update(label)
     .digest('hex')
     .slice(0, 24);
   await redis.zincrby(FREQUENCY_KEY, 1, member);
   // Keep a reversible hash→label mapping so hot queries can be displayed
-  // back to users (e.g. "Trending searches"). Only the normalized query
-  // text is stored — no user identifiers.
-  await redis.hset(FREQUENCY_LABELS_KEY, member, normalized);
+  // back to users (e.g. "Trending searches"). Only the scrubbed, normalized
+  // query text is stored — no user identifiers, no PII-shaped tokens.
+  await redis.hset(FREQUENCY_LABELS_KEY, member, label);
   // Set/update expiry on the sorted set so old entries age out
   await redis.expire(FREQUENCY_KEY, QUERY_FREQUENCY_WINDOW_SECONDS);
   await redis.expire(FREQUENCY_LABELS_KEY, QUERY_FREQUENCY_WINDOW_SECONDS);
 }
 
 /**
- * Retrieve the top N hottest query *labels* (human-readable, normalized
- * query text) by frequency. Returns [] when no queries cross the hot
- * threshold in the current window — callers must not fabricate trends.
+ * Retrieve the top N hottest query *labels* (human-readable, scrubbed
+ * normalized query text) by frequency. Returns [] when no queries cross
+ * the hot threshold in the current window — callers must not fabricate
+ * trends. Labels that still carry a PII shape (legacy entries written
+ * before the store-time scrub) are dropped at serve time.
  */
 export async function getHotQueryLabels(
   redis: Redis,
@@ -469,7 +535,10 @@ export async function getHotQueryLabels(
   );
   return hot
     .map((h, i) => ({ query: labels[i] ?? '', frequency: h.frequency }))
-    .filter((entry) => entry.query.length > 0);
+    .filter(
+      (entry) =>
+        entry.query.length > 0 && !trendingLabelRetainsPii(entry.query),
+    );
 }
 
 /**

@@ -256,6 +256,16 @@ export class InMemorySearchAdapter implements SearchAdapter {
 // ── Meilisearch Adapter ──────────────────────────────────────────────────────
 
 /**
+ * Highlight tag pair used by the term-derived autocomplete. Meilisearch's
+ * defaults (`<em>`/`</em>`) are restated explicitly so the term extraction
+ * below parses a contract this file controls, not an implicit default.
+ */
+const HIGHLIGHT_PRE_TAG = '<em>';
+const HIGHLIGHT_POST_TAG = '</em>';
+/** Matches one highlighted term inside a `_formatted` attribute value. */
+const HIGHLIGHT_MATCH = /<em>(.*?)<\/em>/g;
+
+/**
  * Meilisearch-backed search adapter for production. Uses the meilisearch
  * SDK when available and configured. If the SDK is not installed or the
  * MEILISEARCH_URL is unreachable at construction time, operations fall
@@ -497,31 +507,101 @@ export class MeilisearchSearchAdapter implements SearchAdapter {
     }));
   }
 
+  /**
+   * Term-shaped autocomplete suggestions — Meilisearch has no native
+   * term-suggest, so the adapter derives terms from the index the same way
+   * the in-memory engine does (searchIndex.ts autocomplete): highlighted
+   * keyword terms plus the brand/category attribute values of the hits that
+   * matched on them.
+   *
+   * It never returns `hit.title`: a full listing title is not a suggestion
+   * (eBay's search-landing evidence: keyword/entity subtypes only, never
+   * listing titles), and titles are per-listing noise in a typeahead — the
+   * same query must not suggest a different title every time the index
+   * reorders. The route corroborates every term against active listings
+   * before serving, so a term is only suggested while real inventory backs
+   * it.
+   */
   async autocomplete(prefix: string, limit: number = 8): Promise<AutocompleteEntry[]> {
     const handle = await this.ensureClient();
     if (!handle) {
       return this.fallback.autocomplete(prefix, limit);
     }
-    let response: { hits?: Array<{ title?: string; brand?: string; category?: string; _rankingScore?: number }> };
+    let response: {
+      hits?: Array<{
+        brand?: string;
+        category?: string;
+        _formatted?: Record<string, unknown>;
+      }>;
+    };
     try {
       response = (await handle.index.search(prefix, {
-        limit,
-        attributesToRetrieve: ['title', 'brand', 'category'],
+        // Over-fetch: terms dedupe across hits, so a page of hits yields
+        // fewer distinct suggestions than hits fetched.
+        limit: Math.min(Math.max(limit * 3, 20), 60),
+        attributesToRetrieve: ['brand', 'category'],
+        attributesToHighlight: ['title', 'brand', 'description', 'category', 'condition'],
+        highlightPreTag: HIGHLIGHT_PRE_TAG,
+        highlightPostTag: HIGHLIGHT_POST_TAG,
       })) as typeof response;
       this.backendReachable = true;
     } catch {
       this.markBackendDown();
       return this.fallback.autocomplete(prefix, limit);
     }
-    return (response.hits ?? [])
-      .map((hit): AutocompleteEntry | null => {
-        const text = (hit.title ?? '').trim();
-        if (!text) return null;
-        const type: AutocompleteEntry['type'] = hit.brand ? 'brand' : hit.category ? 'category' : 'item';
-        const score = typeof hit._rankingScore === 'number' ? hit._rankingScore * 100 : 1;
-        return { text, type, score };
-      })
-      .filter((entry): entry is AutocompleteEntry => entry !== null)
+
+    // Brand/category terms first — the attribute VALUE is the term when
+    // that attribute matched ('Nike' for query 'nik'), carrying the same
+    // fixed boosts the in-memory engine uses so both backends rank alike.
+    const terms = new Map<string, AutocompleteEntry>();
+    const addTerm = (text: string, type: AutocompleteEntry['type'], score: number): void => {
+      const key = text.toLowerCase();
+      const existing = terms.get(key);
+      if (!existing || existing.score < score) {
+        terms.set(key, { text, type, score });
+      }
+    };
+
+    const highlightOf = (value: unknown): string =>
+      typeof value === 'string' ? value : Array.isArray(value) ? value.join(' ') : '';
+
+    for (const hit of response.hits ?? []) {
+      const formatted = hit._formatted;
+      if (!formatted) continue;
+      if (hit.brand && highlightOf(formatted.brand).includes(HIGHLIGHT_PRE_TAG)) {
+        addTerm(hit.brand.trim(), 'brand', 10);
+      }
+      if (hit.category && highlightOf(formatted.category).includes(HIGHLIGHT_PRE_TAG)) {
+        addTerm(hit.category.trim(), 'category', 8);
+      }
+    }
+    // Keyword terms: the words Meilisearch actually matched, extracted from
+    // the highlight markup. Scored by how many fetched hits carry the term
+    // — the document-frequency analogue of the in-memory engine's df score.
+    const keywordHits = new Map<string, number>();
+    for (const hit of response.hits ?? []) {
+      const formatted = hit._formatted;
+      if (!formatted) continue;
+      const seenInHit = new Set<string>();
+      for (const value of Object.values(formatted)) {
+        for (const match of highlightOf(value).matchAll(HIGHLIGHT_MATCH)) {
+          const term = (match[1] ?? '').trim().toLowerCase();
+          if (term.length < 2 || seenInHit.has(term)) continue;
+          seenInHit.add(term);
+          keywordHits.set(term, (keywordHits.get(term) ?? 0) + 1);
+        }
+      }
+    }
+    for (const [term, hits] of keywordHits) {
+      // A brand/category term already owns this text — its typed entry wins.
+      if (terms.has(term)) continue;
+      addTerm(term, 'query', hits);
+    }
+
+    // Sort by score descending, then alphabetically — the in-memory
+    // engine's ordering, so a degraded fallback serves the same shape.
+    return Array.from(terms.values())
+      .sort((a, b) => b.score - a.score || a.text.localeCompare(b.text))
       .slice(0, limit);
   }
 

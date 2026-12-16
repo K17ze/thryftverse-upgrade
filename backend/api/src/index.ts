@@ -346,7 +346,7 @@ import { registerAuthRoutes } from './routes/auth.js';
 import { registerFxWalletRoutes } from './routes/fxWallet.js';
 import { expireStaleFxQuotes } from './lib/fxEngine.js';
 import { registerCollectionRoutes } from './routes/collections.js';
-import { registerSearchRoutes } from './routes/search.js';
+import { registerSearchRoutes, serveAutocompleteSuggestions } from './routes/search.js';
 import { registerUserRoutes } from './routes/users.js';
 import { registerKycSessionRoutes } from './routes/kycSession.js';
 import { createKysely } from './lib/kysely.js';
@@ -642,6 +642,8 @@ import {
   invalidateSearchCache,
   trackQueryFrequency,
   recordSearchAnalytics,
+  getHotQueryLabels,
+  prewarmAutocompleteCache,
   type SearchQueryParams,
   type CachedSearchResult,
 } from './lib/searchCache.js';
@@ -44904,6 +44906,30 @@ const start = async () => {
             'search.fallback.primed — process-local outage corpus rebuilt from PostgreSQL',
           );
         }
+
+        // Prewarm the autocomplete cache for the current hot queries — the
+        // typeahead's busiest prefixes become Redis hits from the first
+        // keystroke after boot. Terms run through the same corroborated
+        // serve path as the route (serveAutocompleteSuggestions), so a
+        // prewarmed entry carries the same active-listing visibility
+        // guarantee as a miss-path response. Best-effort: a warm failure
+        // is logged, never blocks startup.
+        try {
+          const hotLabels = await getHotQueryLabels(redis, 10);
+          if (hotLabels.length > 0) {
+            const warmed = await prewarmAutocompleteCache(
+              redis,
+              hotLabels.map((entry) => entry.query),
+              (prefix) => serveAutocompleteSuggestions(db, prefix, 16),
+            );
+            app.log.info(
+              { warmed, of: hotLabels.length },
+              'search.autocomplete.prewarmed — hot-query suggestion cache warmed',
+            );
+          }
+        } catch (error) {
+          app.log.warn({ err: error }, 'Search autocomplete prewarm failed');
+        }
       } catch (error) {
         app.log.warn({ err: error }, 'Search backend startup probe failed');
       }
@@ -44996,7 +45022,7 @@ registerVendorWebhookRoutes({
 
 registerCollectionRoutes({ app, db: createKysely(db), mediaDb: db, createApiError });
 
-registerSearchRoutes({ app, db, createApiError, resolveAuthenticatedUserId });
+registerSearchRoutes({ app, db, redis, createApiError, resolveAuthenticatedUserId });
 
 registerGalleriaRoutes({ app, db, readDb, createApiError, resolveAuthenticatedUserId });
 

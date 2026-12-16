@@ -10,6 +10,8 @@ import {
   trackQueryFrequency,
   getHotQueries,
   getHotQueryLabels,
+  scrubTrendingQueryLabel,
+  trendingLabelRetainsPii,
   setHotQueryResult,
   getHotQueryResult,
   refreshHotQueryCache,
@@ -354,6 +356,106 @@ test('getHotQueryLabels returns empty when no query crosses the threshold', asyn
 
   const labels = await getHotQueryLabels(redis, 10);
   assert.deepEqual(labels, []);
+});
+
+// ── 6b. Trending label PII scrub ─────────────────────────────────────────────
+// A query is user-typed free text and can carry an email or phone number;
+// the frequency tracker publishes it as a globally visible "Trending"
+// label, so PII-shaped tokens are scrubbed before storage and a label
+// that scrubs to empty is never tracked.
+
+test('a query containing an email never appears in trending labels', async () => {
+  const redis = createMockRedis();
+  for (let i = 0; i < HOT_QUERY_FREQUENCY_THRESHOLD + 1; i++) {
+    await trackQueryFrequency(redis, 'nike john@example.com');
+  }
+
+  const labels = await getHotQueryLabels(redis, 10);
+  assert.ok(
+    !labels.some((label) => label.query.includes('@')),
+    'the raw email must never reach a trending label',
+  );
+  assert.ok(
+    !labels.some((label) => label.query.includes('john')),
+    'the email local part must not leak either',
+  );
+  // The non-PII content still trends — the demand is real.
+  assert.ok(labels.some((label) => label.query === 'nike'));
+});
+
+test('a query containing a phone-shaped digit run never appears in trending', async () => {
+  const redis = createMockRedis();
+  for (let i = 0; i < HOT_QUERY_FREQUENCY_THRESHOLD + 1; i++) {
+    await trackQueryFrequency(redis, 'call 07123456789 now');
+  }
+
+  const labels = await getHotQueryLabels(redis, 10);
+  assert.ok(
+    !labels.some((label) => label.query.includes('07123456789')),
+    'the phone-shaped run must never reach a trending label',
+  );
+  assert.ok(labels.some((label) => label.query === 'call now'));
+});
+
+test('a phone-like query with separators is scrubbed too', async () => {
+  const redis = createMockRedis();
+  for (let i = 0; i < HOT_QUERY_FREQUENCY_THRESHOLD + 1; i++) {
+    await trackQueryFrequency(redis, 'text 07123 456 789');
+  }
+
+  const labels = await getHotQueryLabels(redis, 10);
+  assert.ok(
+    !labels.some((label) => /\d{7,}/.test(label.query.replace(/\D/g, ''))),
+    'no trending label may carry a 7+ digit run',
+  );
+  assert.ok(labels.some((label) => label.query === 'text'));
+});
+
+test('a PII-only query is never tracked at all', async () => {
+  const redis = createMockRedis();
+  for (let i = 0; i < HOT_QUERY_FREQUENCY_THRESHOLD + 1; i++) {
+    await trackQueryFrequency(redis, 'john@example.com');
+  }
+
+  const hot = await getHotQueries(redis, 10);
+  assert.equal(hot.length, 0, 'a query that scrubs to empty must not be tracked');
+  const labels = await getHotQueryLabels(redis, 10);
+  assert.deepEqual(labels, []);
+});
+
+test('ordinary numeric queries still trend — sizes and model numbers survive', async () => {
+  const redis = createMockRedis();
+  for (let i = 0; i < HOT_QUERY_FREQUENCY_THRESHOLD + 1; i++) {
+    await trackQueryFrequency(redis, 'air max 90');
+  }
+  for (let i = 0; i < HOT_QUERY_FREQUENCY_THRESHOLD + 1; i++) {
+    await trackQueryFrequency(redis, '925 silver');
+  }
+
+  const labels = await getHotQueryLabels(redis, 10);
+  assert.ok(labels.some((label) => label.query === 'air max 90'));
+  assert.ok(labels.some((label) => label.query === '925 silver'));
+});
+
+test('scrubTrendingQueryLabel removes PII shapes and keeps ordinary content', () => {
+  assert.equal(scrubTrendingQueryLabel('nike john@example.com'), 'nike');
+  assert.equal(scrubTrendingQueryLabel('call 07123456789'), 'call');
+  assert.equal(scrubTrendingQueryLabel('text 07123 456 789'), 'text');
+  assert.equal(scrubTrendingQueryLabel('john@example.com'), '');
+  assert.equal(scrubTrendingQueryLabel('07123456789'), '');
+  // Short digit runs are legitimate query content.
+  assert.equal(scrubTrendingQueryLabel('air max 90'), 'air max 90');
+  assert.equal(scrubTrendingQueryLabel('925 silver'), '925 silver');
+  assert.equal(scrubTrendingQueryLabel('vintage denim'), 'vintage denim');
+});
+
+test('trendingLabelRetainsPii flags stored PII shapes and clears clean labels', () => {
+  assert.equal(trendingLabelRetainsPii('nike john@example.com'), true);
+  assert.equal(trendingLabelRetainsPii('call 07123456789'), true);
+  assert.equal(trendingLabelRetainsPii('text 07123 456 789'), true);
+  assert.equal(trendingLabelRetainsPii('nike'), false);
+  assert.equal(trendingLabelRetainsPii('air max 90'), false);
+  assert.equal(trendingLabelRetainsPii('925 silver'), false);
 });
 
 test('setHotQueryResult and getHotQueryResult work as a pair', async () => {

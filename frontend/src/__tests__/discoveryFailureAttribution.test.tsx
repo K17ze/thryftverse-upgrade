@@ -565,6 +565,21 @@ describe('DiscoverySearchResultsView — failed-page retry (FRESH-03)', () => {
     expect(findByA11yLabel(renderer.root, 'Retry loading more results')).toHaveLength(0);
     act(() => renderer.unmount());
   });
+
+  // Search-department wave: the relevance-feedback affordance. The grid
+  // has always supported the tile long-press independently of the save
+  // long-press; the search lane simply never passed it through.
+  it('passes the listing long-press through to the masonry grid', async () => {
+    const onListingLongPress = vi.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <DiscoverySearchResultsView {...searchViewProps({ onListingLongPress })} />,
+      );
+    });
+    expect(h.gridProps.current.onListingLongPress).toBe(onListingLongPress);
+    act(() => renderer.unmount());
+  });
 });
 
 // ============================================================================
@@ -978,6 +993,80 @@ describe('UnifiedDiscoveryScreen — feed-control persistence (S20-05)', () => {
       renderer.update(<UnifiedDiscoveryScreen navigation={nav} route={route} />);
     });
     expect(h.searchViewProps.current.units.map((u: any) => u.id)).toEqual(['listing:x1']);
+
+    act(() => renderer.unmount());
+  });
+
+  // ── Search-department wave: the relevance-feedback affordance ──
+  // Search results lacked the feed's long-press → feedback sheet, so
+  // search-mode negatives never reached the exclusion machinery. The lane
+  // now wires the SAME gesture and the SAME sheet (one gesture system);
+  // the hide writes honest search attribution.
+
+  it('wires the same long-press gesture into the search results lane', async () => {
+    h.search.isSearchingMode = true;
+    h.search.query = 'jacket';
+    h.search.searchResults = [listingUnit('x1')];
+    const renderer = await mountScreen();
+
+    // The search lane receives the feed's handler — one gesture, one sheet.
+    expect(typeof h.searchViewProps.current.onListingLongPress).toBe('function');
+    const target = listingSummary('x1');
+    act(() => { h.searchViewProps.current.onListingLongPress(target); });
+
+    // The feed-control sheet opens with the same rows.
+    const row = findByA11yLabel(renderer.root, `Not interested in Jacket x1`);
+    expect(row).toHaveLength(1);
+    expect(findByA11yLabel(renderer.root, 'Show less like Jacket x1')).toHaveLength(1);
+
+    act(() => renderer.unmount());
+  });
+
+  it('a search-mode hide persists with honest search attribution', async () => {
+    h.search.isSearchingMode = true;
+    h.search.query = 'jacket';
+    h.search.searchResults = [listingUnit('x1')];
+    const renderer = await mountScreen();
+
+    const target = listingSummary('x1');
+    act(() => { h.searchViewProps.current.onListingLongPress(target); });
+    const row = findByA11yLabel(renderer.root, 'Not interested in Jacket x1');
+    expect(row).toHaveLength(1);
+    act(() => { row[0].props.onPress(); });
+
+    // Queued locally first — the undo window is still open.
+    expect(h.markItemNotInterested).not.toHaveBeenCalled();
+    expect(screenText(renderer)).toContain('Hidden from your feed');
+
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    await act(async () => {});
+
+    expect(h.markItemNotInterested).toHaveBeenCalledTimes(1);
+    // A search serve has no impression request id — the write is
+    // unattributed and the surface is named honestly.
+    expect(h.markItemNotInterested.mock.calls[0][1]).toEqual({ surface: 'search' });
+
+    act(() => renderer.unmount());
+  });
+
+  it('keeps "Why am I seeing this?" feed-only — a search match has no serve signals', async () => {
+    // Feed mode: the row is present (the serve's signals are real).
+    let renderer = await mountScreen();
+    const target = listingSummary('x1');
+    act(() => { h.feedViewProps.current.onListingLongPress(target); });
+    expect(findByA11yLabel(renderer.root, 'Why am I seeing Jacket x1')).toHaveLength(1);
+    act(() => renderer.unmount());
+
+    // Search mode: the item was placed by the query, not by feed signals —
+    // the explanation sheet's no-attribution fallback would cite profile
+    // topics as fabricated placement reasons, so the row is absent.
+    h.search.isSearchingMode = true;
+    h.search.query = 'jacket';
+    h.search.searchResults = [listingUnit('x1')];
+    renderer = await mountScreen();
+    act(() => { h.searchViewProps.current.onListingLongPress(target); });
+    expect(findByA11yLabel(renderer.root, `Not interested in Jacket x1`)).toHaveLength(1);
+    expect(findByA11yLabel(renderer.root, 'Why am I seeing Jacket x1')).toHaveLength(0);
 
     act(() => renderer.unmount());
   });

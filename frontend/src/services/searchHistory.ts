@@ -122,3 +122,90 @@ export async function loadRecentSearchStrings(userId?: string): Promise<string[]
   const entries = await loadRecentSearches(userId);
   return entries.map((e) => e.query);
 }
+
+// ---------------------------------------------------------------------------
+// Auction search recents (account-scoped)
+// ---------------------------------------------------------------------------
+// The auction overlay keeps its own recent-search list — a separate store
+// from the discovery recents so an auction query never pollutes the
+// discovery history and vice versa. It follows the canonical store's
+// conventions exactly: an account-scoped key (account B on a shared device
+// never reads account A's auction searches), change notification through
+// the same subscription channel, and an observable clear result so a
+// rejected delete never announces success.
+
+const MAX_RECENT_AUCTION_SEARCHES = 6;
+const AUCTION_STORAGE_KEY = (userId: string) =>
+  `@thryftverse_recent_auction_searches:${userId}`;
+
+/**
+ * Pre-scoping deployments wrote ONE unscoped `@thryftverse_recent_auction_searches`
+ * key — every account on a shared device read the same list. The scoped
+ * store never reads it; this removes the orphaned residue so the old
+ * global list does not linger on the device as dead PII-adjacent data.
+ * Best-effort and idempotent.
+ */
+export async function removeLegacyAuctionSearchesKey(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem('@thryftverse_recent_auction_searches');
+  } catch {
+    // Best-effort cleanup — a failed removal changes nothing observable.
+  }
+}
+
+/**
+ * Load recent auction searches for a user (or guest). Returns newest-first.
+ */
+export async function loadRecentAuctionSearchStrings(userId?: string): Promise<string[]> {
+  const key = AUCTION_STORAGE_KEY(userId ?? 'guest');
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Record an auction search query. Deduplicates case-insensitively, moves
+ * to front, trims to MAX_RECENT_AUCTION_SEARCHES. Notifies subscribers
+ * through the same channel as the canonical store. Returns the updated list.
+ */
+export async function recordRecentAuctionSearch(
+  query: string,
+  userId?: string,
+): Promise<string[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const existing = await loadRecentAuctionSearchStrings(userId);
+  const filtered = existing.filter((s) => s.toLowerCase() !== trimmed.toLowerCase());
+  const updated = [trimmed, ...filtered].slice(0, MAX_RECENT_AUCTION_SEARCHES);
+  const scope = userId ?? 'guest';
+  try {
+    await AsyncStorage.setItem(AUCTION_STORAGE_KEY(scope), JSON.stringify(updated));
+    notifyRecentSearchesChanged(scope);
+  } catch {
+    // Best-effort persistence — same grammar as the canonical store.
+  }
+  return updated;
+}
+
+/**
+ * Clear all recent auction searches for a user (or guest). Resolves `true`
+ * only when the scoped key was actually removed — a rejected storage delete
+ * resolves `false` so callers never announce success for history that
+ * survived. A successful clear notifies mounted consumers.
+ */
+export async function clearRecentAuctionSearches(userId?: string): Promise<boolean> {
+  const scope = userId ?? 'guest';
+  try {
+    await AsyncStorage.removeItem(AUCTION_STORAGE_KEY(scope));
+    notifyRecentSearchesChanged(scope);
+    return true;
+  } catch {
+    return false;
+  }
+}

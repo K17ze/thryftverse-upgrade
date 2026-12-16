@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Fastify from "fastify";
 import type { Pool, QueryResult, QueryResultRow } from "pg";
+import { createMockRedis } from "../lib/searchCache.js";
 
 // Force the in-memory adapter before the route module resolves its backend.
 delete process.env.MEILISEARCH_URL;
@@ -171,6 +172,7 @@ async function buildApp(db: ReturnType<typeof fakeDb>) {
   registerSearchRoutes({
     app,
     db: db as unknown as Pool,
+    redis: createMockRedis(),
     createApiError: (code: string, message: string) =>
       Object.assign(new Error(message), { code }),
     resolveAuthenticatedUserId: (request) => request.authUser?.userId ?? "user_1",

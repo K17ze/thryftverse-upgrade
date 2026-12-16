@@ -40,12 +40,17 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 import {
   clearRecentSearches,
+  clearRecentAuctionSearches,
   loadRecentSearchStrings,
+  loadRecentAuctionSearchStrings,
   recordRecentSearch,
+  recordRecentAuctionSearch,
+  removeLegacyAuctionSearchesKey,
   subscribeRecentSearches,
 } from '../services/searchHistory';
 
 const KEY = (scope: string) => `@thryftverse_recent_searches:${scope}`;
+const AUCTION_KEY = (scope: string) => `@thryftverse_recent_auction_searches:${scope}`;
 
 beforeEach(() => {
   storage.map.clear();
@@ -151,5 +156,95 @@ describe('change notifications', () => {
 
     unBad();
     unGood();
+  });
+});
+
+// ── Auction search recents — the same scoped convention ─────────────────────
+// The auction overlay's recents were ONE global key ('@thryftverse_recent_
+// auction_searches'): account B on a shared device read account A's auction
+// searches. They now follow the canonical store's conventions exactly —
+// account-scoped key, change notification, observable clear.
+
+describe('auction recents are account-scoped', () => {
+  it('clears only the active identity — account B and guest are untouched', async () => {
+    await recordRecentAuctionSearch('air max', 'user-a');
+    await recordRecentAuctionSearch('jordan 4', 'user-b');
+    await recordRecentAuctionSearch('dunks', undefined);
+
+    const cleared = await clearRecentAuctionSearches('user-a');
+
+    expect(cleared).toBe(true);
+    expect(storage.removeItem).toHaveBeenCalledWith(AUCTION_KEY('user-a'));
+    // A is empty; B and guest survive verbatim.
+    expect(await loadRecentAuctionSearchStrings('user-a')).toEqual([]);
+    expect(await loadRecentAuctionSearchStrings('user-b')).toEqual(['jordan 4']);
+    expect(await loadRecentAuctionSearchStrings(undefined)).toEqual(['dunks']);
+  });
+
+  it('keeps the auction store separate from the discovery recents', async () => {
+    await recordRecentSearch('nike', 'user-a');
+    await recordRecentAuctionSearch('air max', 'user-a');
+
+    expect(await loadRecentSearchStrings('user-a')).toEqual(['nike']);
+    expect(await loadRecentAuctionSearchStrings('user-a')).toEqual(['air max']);
+
+    // Clearing one store leaves the other's history in place.
+    await clearRecentSearches('user-a');
+    expect(await loadRecentSearchStrings('user-a')).toEqual([]);
+    expect(await loadRecentAuctionSearchStrings('user-a')).toEqual(['air max']);
+  });
+
+  it('deduplicates case-insensitively, keeping the latest casing', async () => {
+    await recordRecentAuctionSearch('Air Max', 'user-a');
+    await recordRecentAuctionSearch('air max', 'user-a');
+    await recordRecentAuctionSearch('jordan 4', 'user-a');
+
+    const recents = await loadRecentAuctionSearchStrings('user-a');
+    expect(recents).toEqual(['jordan 4', 'air max']);
+  });
+
+  it('trims to six entries, newest first', async () => {
+    for (const term of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
+      await recordRecentAuctionSearch(term, 'user-a');
+    }
+
+    const recents = await loadRecentAuctionSearchStrings('user-a');
+    expect(recents).toEqual(['g', 'f', 'e', 'd', 'c', 'b']);
+  });
+
+  it('a rejected storage delete resolves false and notifies nothing', async () => {
+    await recordRecentAuctionSearch('air max', 'user-a');
+    const listener = vi.fn();
+    const unsubscribe = subscribeRecentSearches(listener);
+    listener.mockClear();
+
+    storage.removeItem.mockRejectedValueOnce(new Error('storage unavailable'));
+    const cleared = await clearRecentAuctionSearches('user-a');
+
+    expect(cleared).toBe(false);
+    expect(await loadRecentAuctionSearchStrings('user-a')).toEqual(['air max']);
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('writes and clears notify subscribers with the scope (live invalidation)', async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeRecentSearches(listener);
+
+    await recordRecentAuctionSearch('air max', 'user-a');
+    expect(listener).toHaveBeenLastCalledWith('user-a');
+
+    await clearRecentAuctionSearches('user-a');
+    expect(listener).toHaveBeenLastCalledWith('user-a');
+    unsubscribe();
+  });
+
+  it('removes the orphaned pre-scoping global key', async () => {
+    storage.map.set('@thryftverse_recent_auction_searches', JSON.stringify(['legacy leak']));
+
+    await removeLegacyAuctionSearchesKey();
+
+    expect(storage.removeItem).toHaveBeenCalledWith('@thryftverse_recent_auction_searches');
+    expect(storage.map.has('@thryftverse_recent_auction_searches')).toBe(false);
   });
 });

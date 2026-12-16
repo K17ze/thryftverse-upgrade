@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import { createSearchAdapter, type SearchQuery, type SearchBackend } from '../lib/searchAdapter.js';
 import {
@@ -8,6 +9,11 @@ import {
   syncListingsToSearchIndex,
 } from '../lib/searchSync.js';
 import { semanticSearch, checkEmbedderReadiness } from '../lib/vectorSearch.js';
+import {
+  getCachedAutocomplete,
+  setCachedAutocomplete,
+  type AutocompleteSuggestion,
+} from '../lib/searchCache.js';
 import type { RetrievalMeta } from '../lib/retrievalMeta.js';
 
 type ApiError = Error & { code: string; statusCode?: number };
@@ -45,6 +51,10 @@ function deriveServeMode(
 type SearchRouteDependencies = {
   app: FastifyInstance;
   db: Pool;
+  /** Suggestion cache for GET /search/autocomplete — required so the
+   *  typeahead's settled keystrokes are served from Redis instead of the
+   *  adapter + corroboration query every time. */
+  redis: Redis;
   createApiError: CreateApiError;
   resolveAuthenticatedUserId: ResolveAuthenticatedUserId;
 };
@@ -487,10 +497,65 @@ export function fuseScopedHits(
 }
 
 /**
+ * The autocomplete serve path for one prefix: adapter terms corroborated
+ * against active listings, uncapped (the caller slices to its own limit).
+ *
+ * Shared by the route and the startup autocomplete prewarm so a cached
+ * entry always carries the same visibility guarantee as a miss-path
+ * response — a term is suggested only while at least one ACTIVE listing
+ * still corroborates it. Exported for the boot warm path.
+ */
+export async function serveAutocompleteSuggestions(
+  db: Pool,
+  q: string,
+  fetchLimit: number,
+): Promise<AutocompleteSuggestion[]> {
+  const adapter = createSearchAdapter();
+  // Over-fetch so suggestions backed only by non-public listings can be
+  // dropped without starving the response.
+  const suggestions = await adapter.autocomplete(q, fetchLimit);
+  if (suggestions.length === 0) {
+    return [];
+  }
+  // Serving-time safety net (same visibility policy as the items legs):
+  // suggestion terms are derived from listing title/description/brand/
+  // category/size/condition, and the index can carry non-public statuses
+  // (single-listing sync indexes draft/paused documents). A suggestion is
+  // served only when at least one ACTIVE listing still corroborates it —
+  // anything else is dropped, never suggested. LIKE wildcards in suggestion
+  // text are escaped so corroboration matches the literal term.
+  const escapeLike = (value: string) =>
+    value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+  const pairs = suggestions.map((entry) => ({
+    entry,
+    escaped: escapeLike(entry.text),
+  }));
+  const corroborated = await db.query<{ text: string }>(
+    `SELECT s.text
+     FROM unnest($1::text[]) AS s(text)
+     WHERE EXISTS (
+       SELECT 1 FROM listings l
+       WHERE l.status = 'active'
+         AND (l.title ILIKE '%' || s.text || '%' ESCAPE '\\'
+           OR l.description ILIKE '%' || s.text || '%' ESCAPE '\\'
+           OR l.brand ILIKE '%' || s.text || '%' ESCAPE '\\'
+           OR l.category ILIKE '%' || s.text || '%' ESCAPE '\\'
+           OR l.size ILIKE '%' || s.text || '%' ESCAPE '\\'
+           OR l.condition ILIKE '%' || s.text || '%' ESCAPE '\\')
+     )`,
+    [pairs.map((p) => p.escaped)],
+  );
+  const corroboratedSet = new Set(corroborated.rows.map((r) => r.text));
+  return pairs
+    .filter((p) => corroboratedSet.has(p.escaped))
+    .map((p) => p.entry);
+}
+
+/**
  * Register search-related routes on the Fastify instance:
  *   GET  /search              — scoped search: items (SearchAdapter) +
  *                               people/boards (postgres) + fused 'all' mode
- *   GET  /search/autocomplete — autocomplete suggestions
+ *   GET  /search/autocomplete — autocomplete suggestions (Redis-cached)
  *   GET  /search/health       — search backend health check
  *   GET  /search/readiness    — embedder readiness probe
  *   POST /search/semantic     — semantic (hybrid/vector) search
@@ -499,6 +564,7 @@ export function fuseScopedHits(
 export function registerSearchRoutes({
   app,
   db,
+  redis,
   createApiError: _createApiError,
   resolveAuthenticatedUserId,
 }: SearchRouteDependencies): void {
@@ -850,49 +916,27 @@ export function registerSearchRoutes({
 
     const { q, limit } = parsed.data;
 
+    // Cache-first read — the typeahead debounces at ~120ms, so without a
+    // cache every settled keystroke paid for an adapter query plus the
+    // corroboration statement. A Redis failure degrades to a miss (the
+    // adapter path still serves); it never fails the request.
+    let cached: AutocompleteSuggestion[] | null = null;
     try {
-      const adapter = createSearchAdapter();
-      // Over-fetch so suggestions backed only by non-public listings can
-      // be dropped without starving the response.
-      const suggestions = await adapter.autocomplete(q, Math.min(limit * 2, 40));
-      let visible = suggestions;
-      if (suggestions.length > 0) {
-        // Serving-time safety net (same visibility policy as the items
-        // legs): suggestion terms are derived from listing
-        // title/description/brand/category/size/condition, and the index
-        // can carry non-public statuses (single-listing sync indexes
-        // draft/paused documents). A suggestion is served only when at
-        // least one ACTIVE listing still corroborates it — anything else
-        // is dropped, never suggested. LIKE wildcards in suggestion text
-        // are escaped so corroboration matches the literal term.
-        const escapeLike = (value: string) =>
-          value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-        const pairs = suggestions.map((entry) => ({
-          entry,
-          escaped: escapeLike(entry.text),
-        }));
-        const corroborated = await db.query<{ text: string }>(
-          `SELECT s.text
-           FROM unnest($1::text[]) AS s(text)
-           WHERE EXISTS (
-             SELECT 1 FROM listings l
-             WHERE l.status = 'active'
-               AND (l.title ILIKE '%' || s.text || '%' ESCAPE '\\'
-                 OR l.description ILIKE '%' || s.text || '%' ESCAPE '\\'
-                 OR l.brand ILIKE '%' || s.text || '%' ESCAPE '\\'
-                 OR l.category ILIKE '%' || s.text || '%' ESCAPE '\\'
-                 OR l.size ILIKE '%' || s.text || '%' ESCAPE '\\'
-                 OR l.condition ILIKE '%' || s.text || '%' ESCAPE '\\')
-           )`,
-          [pairs.map((p) => p.escaped)]
-        );
-        const corroboratedSet = new Set(corroborated.rows.map((r) => r.text));
-        visible = pairs
-          .filter((p) => corroboratedSet.has(p.escaped))
-          .map((p) => p.entry)
-          .slice(0, limit);
+      cached = await getCachedAutocomplete(redis, q);
+    } catch {
+      cached = null;
+    }
+
+    try {
+      const suggestions =
+        cached ?? (await serveAutocompleteSuggestions(db, q, Math.min(limit * 2, 40)));
+      if (cached === null) {
+        // Cache the FULL corroborated list — the cache key is the prefix
+        // only, so the entry must stay limit-agnostic and each request
+        // slices its own page. Fire-and-forget, like /search/listings.
+        void setCachedAutocomplete(redis, q, suggestions).catch(() => {});
       }
-      const info = adapter.retrievalInfo();
+      const info = createSearchAdapter().retrievalInfo();
       const readiness = await checkEmbedderReadiness();
       const retrievalMeta: RetrievalMeta = {
         method: 'lexical',
@@ -902,7 +946,14 @@ export function registerSearchRoutes({
         degraded: info.degraded === true ? true : undefined,
       };
       const serveMode = deriveServeMode(info.backend, readiness.ready, retrievalMeta.method, info.degraded);
-      return { ok: true, query: q, suggestions: visible, retrievalMeta, serveMode };
+      return {
+        ok: true,
+        query: q,
+        suggestions: suggestions.slice(0, limit),
+        retrievalMeta,
+        serveMode,
+        fromCache: cached !== null,
+      };
     } catch (error) {
       request.log.error({ err: error, query: q }, 'Autocomplete request failed');
       reply.code(500);

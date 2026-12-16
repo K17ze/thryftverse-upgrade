@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { t } from '../../i18n';
 import { logoutFromSession } from '../../services/authApi';
-import { clearRecentSearches } from '../../services/searchHistory';
+import { clearRecentAuctionSearches, clearRecentSearches } from '../../services/searchHistory';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -42,11 +42,18 @@ export function useSettingsActions(): UseSettingsActionsResult {
     // searchHistory's readers do — current user id, 'guest' when signed
     // out — so the cleared key is the one recents surfaces actually read.
     // getState() at call time (not a captured render value) so the identity
-    // that owns the tap is the identity that gets cleared. The observable
-    // result gates the toast: a rejected storage delete never reports
-    // success for history that survived.
-    const cleared = await clearRecentSearches(useStore.getState().currentUser?.id);
-    if (cleared) {
+    // that owns the tap is the identity that gets cleared. The auction
+    // overlay keeps its own account-scoped recents store — "clear search
+    // history" covers both, or the action would silently leave the auction
+    // history in place. The observable results gate the toast: a rejected
+    // storage delete (on either store) never reports success for history
+    // that survived.
+    const userId = useStore.getState().currentUser?.id;
+    const [cleared, auctionCleared] = await Promise.all([
+      clearRecentSearches(userId),
+      clearRecentAuctionSearches(userId),
+    ]);
+    if (cleared && auctionCleared) {
       show(ts('toast.searchHistoryCleared'), 'success');
     } else {
       show(ts('toast.searchHistoryClearFailed'), 'error');

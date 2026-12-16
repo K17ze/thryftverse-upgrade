@@ -56,10 +56,16 @@ vi.mock('../services/authApi', () => ({
   logoutFromSession: vi.fn(() => Promise.resolve()),
 }));
 import { useSettingsActions, type UseSettingsActionsResult } from '../hooks/settings/useSettingsActions';
-import { recordRecentSearch, loadRecentSearchStrings } from '../services/searchHistory';
+import {
+  recordRecentSearch,
+  loadRecentSearchStrings,
+  recordRecentAuctionSearch,
+  loadRecentAuctionSearchStrings,
+} from '../services/searchHistory';
 import { useStore } from '../store/useStore';
 
 const KEY = (scope: string) => `@thryftverse_recent_searches:${scope}`;
+const AUCTION_KEY = (scope: string) => `@thryftverse_recent_auction_searches:${scope}`;
 
 function mountProbe() {
   const ref: { current: UseSettingsActionsResult | null } = { current: null };
@@ -139,6 +145,50 @@ describe('handleClearSearchHistory', () => {
       await ref.current!.handleClearSearchHistory();
     });
     expect(storage.removeItem).toHaveBeenCalledWith(KEY('guest'));
+    renderer.unmount();
+  });
+
+  // The auction overlay keeps its own account-scoped recents store —
+  // "clear search history" covers both, scoped to the same identity.
+  it('empties the auction recents for the active identity too', async () => {
+    useStore.setState({ currentUser: { id: 'user-a' } as never });
+    await recordRecentSearch('nike', 'user-a');
+    await recordRecentAuctionSearch('air max', 'user-a');
+    await recordRecentAuctionSearch('jordan 4', 'user-b');
+
+    const { ref, renderer } = mountProbe();
+    await act(async () => {
+      await ref.current!.handleClearSearchHistory();
+    });
+
+    expect(storage.removeItem).toHaveBeenCalledWith(KEY('user-a'));
+    expect(storage.removeItem).toHaveBeenCalledWith(AUCTION_KEY('user-a'));
+    expect(await loadRecentSearchStrings('user-a')).toEqual([]);
+    expect(await loadRecentAuctionSearchStrings('user-a')).toEqual([]);
+    // Account B's auction history survives — the clear is identity-scoped.
+    expect(await loadRecentAuctionSearchStrings('user-b')).toEqual(['jordan 4']);
+    expect(toast.show).toHaveBeenCalledWith('toast.searchHistoryCleared', 'success');
+    renderer.unmount();
+  });
+
+  it('a failed auction-store delete reports failure — the history survives', async () => {
+    useStore.setState({ currentUser: { id: 'user-a' } as never });
+    await recordRecentAuctionSearch('air max', 'user-a');
+
+    const { ref, renderer } = mountProbe();
+    // The canonical delete succeeds; the auction delete is rejected.
+    storage.removeItem.mockImplementationOnce((key: string) => {
+      storage.map.delete(key);
+      return Promise.resolve();
+    });
+    storage.removeItem.mockRejectedValueOnce(new Error('storage unavailable'));
+    await act(async () => {
+      await ref.current!.handleClearSearchHistory();
+    });
+
+    expect(toast.show).toHaveBeenCalledWith('toast.searchHistoryClearFailed', 'error');
+    expect(toast.show).not.toHaveBeenCalledWith('toast.searchHistoryCleared', 'success');
+    expect(await loadRecentAuctionSearchStrings('user-a')).toEqual(['air max']);
     renderer.unmount();
   });
 });

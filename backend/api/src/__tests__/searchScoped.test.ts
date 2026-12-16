@@ -22,6 +22,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Fastify from "fastify";
 import type { Pool, QueryResult, QueryResultRow } from "pg";
+import { createMockRedis } from "../lib/searchCache.js";
 
 import { registerSearchRoutes } from "../routes/search.js";
 import { searchIndex } from "../lib/searchIndex.js";
@@ -106,6 +107,7 @@ async function buildApp(db: ReturnType<typeof fakeDb>) {
   registerSearchRoutes({
     app,
     db: db as unknown as Pool,
+    redis: createMockRedis(),
     createApiError: (code: string, message: string) =>
       Object.assign(new Error(message), { code }),
     resolveAuthenticatedUserId: (request) => request.authUser?.userId ?? "user_1",

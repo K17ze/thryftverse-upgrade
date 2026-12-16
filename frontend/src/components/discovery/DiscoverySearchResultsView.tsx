@@ -120,6 +120,7 @@ export function DiscoverySearchResultsView({
   onUserPress,
   onItemSaveToggle,
   onItemSaveLongPress,
+  onListingLongPress,
   isItemSaved }: {
   units: DiscoveryFeedUnit[];
   isSearching: boolean;
@@ -204,6 +205,12 @@ export function DiscoverySearchResultsView({
   onUserPress: (userId: string) => void;
   onItemSaveToggle?: (listing: DiscoveryListingSummary) => void;
   onItemSaveLongPress?: (listing: DiscoveryListingSummary) => void;
+  /** Long-press on a result tile — opens the SAME feed-control sheet the
+   *  discovery feed wires (one gesture system, not two): suppress the
+   *  listing, down-rank similar items, or seed visual search from its
+   *  photo. Search-mode negatives reach the exclusion machinery exactly
+   *  like feed-mode ones. */
+  onListingLongPress?: (listing: DiscoveryListingSummary) => void;
   isItemSaved?: (listingId: string) => boolean;
 }) {
   const { colors } = useAppTheme();
@@ -553,6 +560,7 @@ export function DiscoverySearchResultsView({
             onLoad={onItemsLoad}
             onItemSaveToggle={onItemSaveToggle}
             onItemSaveLongPress={onItemSaveLongPress}
+            onListingLongPress={onListingLongPress}
             isItemSaved={isItemSaved}
             onEndReached={onEndReached}
             isLoadingMore={isLoadingMore}

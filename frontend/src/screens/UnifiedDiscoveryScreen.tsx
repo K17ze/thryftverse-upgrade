@@ -248,6 +248,14 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
 
   const feedbackAttribution = useCallback(
     (listing: DiscoveryListingSummary): FeedbackAttribution => {
+      // Search results are served by /search/listings — no impression
+      // request id exists for them, so the write is unattributed and the
+      // surface is named honestly. The personalised-feed leg keeps its
+      // serve attribution (a 422 on a missing impression row is avoided by
+      // only attaching a requestId the serve actually issued).
+      if (search.isSearchingMode) {
+        return { surface: 'search' };
+      }
       const served = feed.forYouFeed.items.find((vm) => vm.listing.id === listing.id);
       return {
         surface: 'discover',
@@ -260,7 +268,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
         policyVersion: served ? feed.forYouFeed.policyVersion : undefined,
       };
     },
-    [feed.forYouFeed.items, feed.forYouFeed.requestId, feed.forYouFeed.policyVersion],
+    [feed.forYouFeed.items, feed.forYouFeed.requestId, feed.forYouFeed.policyVersion, search.isSearchingMode],
   );
 
   const hideListing = useCallback(
@@ -699,6 +707,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             onUserPress={handleUserPress}
             onItemSaveToggle={handleQuickSave}
             onItemSaveLongPress={handleSaveLongPress}
+            // Same gesture, same sheet as the feed lane — one control
+            // system. Search-mode negatives reach the exclusion machinery
+            // (the not_interested write and the intent ledger) exactly
+            // like feed-mode ones; per S20-05 the explicit search itself
+            // still surfaces the match, so the tile is not hidden locally.
+            onListingLongPress={handleListingLongPress}
             isItemSaved={isSavedProduct}
           />
         ) : (
@@ -901,20 +915,28 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                   </Text>
                 </AnimatedPressable>
 
-                <AnimatedPressable
-                  style={feedbackStyles.sheetRow}
-                  onPress={handleWhySeeing}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('feedback.whySeeingA11y', { title: feedbackItem.title })}
-                  accessibilityHint={t('feedback.whySeeingHint')}
-                  activeOpacity={0.7}
-                  hitSlop={HitSlop.around(Control.row)}
-                >
-                  <AppIcon concept="info" size={IconSize.md} color="textMuted" accessible={false} />
-                  <Text style={[feedbackStyles.sheetRowText, { color: colors.textSecondary }]}>
-                    {t('feedback.whySeeing')}
-                  </Text>
-                </AnimatedPressable>
+                {/* "Why am I seeing this?" explains a PERSONALISED serve —
+                    its signals, scores and topics. A search result was not
+                    placed by feed signals; it matched the query, and the
+                    explanation sheet's no-attribution fallback would cite
+                    profile topics as fabricated placement reasons. The row
+                    is honest only where the serve is real. */}
+                {!search.isSearchingMode ? (
+                  <AnimatedPressable
+                    style={feedbackStyles.sheetRow}
+                    onPress={handleWhySeeing}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('feedback.whySeeingA11y', { title: feedbackItem.title })}
+                    accessibilityHint={t('feedback.whySeeingHint')}
+                    activeOpacity={0.7}
+                    hitSlop={HitSlop.around(Control.row)}
+                  >
+                    <AppIcon concept="info" size={IconSize.md} color="textMuted" accessible={false} />
+                    <Text style={[feedbackStyles.sheetRowText, { color: colors.textSecondary }]}>
+                      {t('feedback.whySeeing')}
+                    </Text>
+                  </AnimatedPressable>
+                ) : null}
               </>
             )}
           </View>

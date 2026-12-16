@@ -291,70 +291,12 @@ export function fetchTrendingSearches(): string[] {
   return [...TRENDING_SEARCHES];
 }
 
-/**
- * Client-side spell correction using Levenshtein distance.
- *
- * Compares the query against the curated catalogue, trending searches, and
- * the user's recent searches. Returns the closest term if the edit distance
- * is small enough to plausibly be a typo (<= 30% of query length, minimum 1).
- *
- * Returns `null` when no confident correction is found -- the caller should
- * only show "Did you mean?" when a suggestion exists.
- */
-export function getSpellCorrection(
-  query: string,
-  recentSearches: string[] = [],
-): string | null {
-  const normalized = normalize(query);
-  if (normalized.length < 3) return null;
-
-  // Candidate pool: catalogue terms + trending + recent searches.
-  // De-duplicate by normalized form.
-  const seen = new Set<string>();
-  const candidates: string[] = [];
-
-  for (const entry of CATALOGUE) {
-    const termNorm = normalize(entry.term);
-    if (termNorm && !seen.has(termNorm)) {
-      seen.add(termNorm);
-      candidates.push(entry.term);
-    }
-  }
-  for (const term of TRENDING_SEARCHES) {
-    const termNorm = normalize(term);
-    if (termNorm && !seen.has(termNorm)) {
-      seen.add(termNorm);
-      candidates.push(term);
-    }
-  }
-  for (const term of recentSearches) {
-    const termNorm = normalize(term);
-    if (termNorm && !seen.has(termNorm)) {
-      seen.add(termNorm);
-      candidates.push(term);
-    }
-  }
-
-  const maxDist = Math.max(1, Math.ceil(normalized.length * 0.3));
-  let bestTerm: string | null = null;
-  let bestDist = Infinity;
-
-  for (const candidate of candidates) {
-    const candidateNorm = normalize(candidate);
-    // Skip exact matches -- no correction needed.
-    if (candidateNorm === normalized) continue;
-    // Only consider candidates of similar length.
-    if (Math.abs(candidateNorm.length - normalized.length) > maxDist) continue;
-
-    const dist = editDistance(normalized, candidateNorm);
-    if (dist < bestDist && dist <= maxDist) {
-      bestDist = dist;
-      bestTerm = candidate;
-    }
-  }
-
-  return bestTerm;
-}
+// A client-side "Did you mean?" (getSpellCorrection) used to live here and
+// was deleted deliberately: the product's typo story is the backend's
+// disclosed trgm fallback note ("similar items" retrieval disclosure), and
+// a second client-side correction grammar would give typos two different
+// answers on two surfaces. The Levenshtein helper above stays — the
+// heuristic fallback still uses it for fuzzy catalogue matching.
 
 /**
  * Fetch the user's recent searches from the unified AsyncStorage-backed store.
@@ -375,13 +317,13 @@ export function recordSearch(query: string, userId: string): void {
 // Backend-backed autocomplete (production)
 // ---------------------------------------------------------------------------
 //
-// Calls GET /search/autocomplete on the Thryftverse API. The backend has two
-// handlers for this route:
-//   - search.ts (SearchAdapter): returns suggestions as string[]
-//   - searchExtended.ts (postgres): returns suggestions as Array<{ text, type, score }>
-// Both shapes are normalised into AutocompleteSuggestion[]. On any error the
-// heuristic client-side catalogue is used as a fallback so the typeahead
-// never goes dark.
+// Calls GET /search/autocomplete on the Thryftverse API — a single handler
+// owned by backend routes/search.ts. It returns term-shaped suggestions
+// (Array<{ text, type, score }> where type is 'query' | 'brand' |
+// 'category'), each corroborated by an active listing and served from the
+// Redis suggestion cache on repeat prefixes. The legacy string[] shape is
+// still normalised for tolerance. On any error the heuristic client-side
+// catalogue is used as a fallback so the typeahead never goes dark.
 
 /** Backend suggestion type strings → AutocompleteSuggestionType mapping. */
 function mapBackendSuggestionType(
@@ -392,6 +334,10 @@ function mapBackendSuggestionType(
       return 'brand';
     case 'category':
       return 'category';
+    case 'query':
+      // A keyword term derived from the indexed fields — the search-glyph
+      // bucket is how the landing renders a plain search term.
+      return 'style';
     case 'item':
       return 'style';
     default:
