@@ -363,6 +363,11 @@ const AWAITING_THEIR_SCREEN = [
   'myProfile.sellerHub.listings.draftCount',
   'myProfile.sellerHub.notices.ordersStillDue',
   'myProfile.sellerHub.returnCases.windowsClosed',
+  // The category-position benchmark row's basis line (4d47a3bd) — the same
+  // English-only analytics.seller namespace as the entries above: the benchmark
+  // surface's translation pass brings its forms as one surface. Until then every
+  // catalogue falls back to the English pair by design.
+  'analytics.seller.categoryPosition.basis',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>
