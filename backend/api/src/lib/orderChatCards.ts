@@ -24,7 +24,7 @@
  */
 import { db } from '../db/pool.js';
 import { logger } from './logger.js';
-import { publishRealtimeEvent } from './realtime.js';
+import { publishChatRealtimeEvent, publishRealtimeEvent } from './realtime.js';
 import { encryptMessageBody } from './messageEncryption.js';
 import { toJsonString, type DbQueryable } from './workerHelpers.js';
 
@@ -74,7 +74,8 @@ export interface EmitOrderCommerceCardInput {
   log?: EmitLog;
   /** Test seam — defaults to the shared pool. */
   queryable?: DbQueryable;
-  /** Test seam — defaults to publishRealtimeEvent. */
+  /** Test seam — defaults to the chat-family publisher (stamps the payload
+   *  schema version). */
   publish?: typeof publishRealtimeEvent;
 }
 
@@ -154,7 +155,7 @@ export async function emitOrderCommerceCard(
   input: EmitOrderCommerceCardInput,
 ): Promise<EmitOrderCommerceCardResult> {
   const queryable = input.queryable ?? db;
-  const publish = input.publish ?? publishRealtimeEvent;
+  const publish = input.publish ?? publishChatRealtimeEvent;
   const log = input.log ?? logger;
   // `eventKey` is a caller-supplied stable id (e.g. the dispatch-extension
   // row id) that lets recurring states dedupe per event instead of per order.

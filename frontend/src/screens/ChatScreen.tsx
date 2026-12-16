@@ -37,6 +37,7 @@ import { GroupDescriptionBar } from "../components/chat/GroupDescriptionBar";
 import { MentionSuggestionPicker } from "../components/chat/MentionSuggestionPicker";
 import { PinnedMessageBar } from "../components/chat/PinnedMessageBar";
 import { ReferencedMessageContextSheet } from "../components/chat/ReferencedMessageContextSheet";
+import { MessageReactionsSheet } from "../components/chat/MessageReactionsSheet";
 import { useChatMessageRenderer } from "../components/chat/useChatMessageRenderer";
 import { detectChatSafetyWarning } from "../utils/chatSafetyWarnings";
 import { useVisuallyComplete } from "../performance/visuallyComplete";
@@ -466,6 +467,16 @@ export default function ChatScreen({ navigation, route }: Props) {
     scrollToMessage,
   });
 
+  // Who-reacted sheet — group threads only (the chip long-press passes the
+  // message id; the sheet resolves the live message from the list so a
+  // reaction landing while it is open updates the names, and a deleted
+  // message closes it instead of naming a stale set).
+  const [reactionsSheetMessageId, setReactionsSheetMessageId] = useState<string | null>(null);
+  const reactionsSheetMessage = useMemo(
+    () => messages.find((m) => m.id === reactionsSheetMessageId) ?? null,
+    [messages, reactionsSheetMessageId],
+  );
+
   // Update composer hydration ref with the latest messages (the ref was
   // created before useConversationComposer so the hook has a stable object;
   // effects inside the hook read .current after render, so this is safe).
@@ -843,6 +854,8 @@ export default function ChatScreen({ navigation, route }: Props) {
     },
     onToggleMessageSelection: toggleMessageSelection,
     onReactionPress: setReactingToMessage,
+    // ChatMessageItem gates this on isGroup — 1:1 threads never offer it.
+    onReactionDetails: (msg) => setReactionsSheetMessageId(msg.id),
     onSwipeReply: setReplyTo,
     onReplyPress: (messageId) => { void referencedContext.open(messageId); },
     onConfirmAgentDraft: confirmAgentDraft,
@@ -1165,6 +1178,13 @@ export default function ChatScreen({ navigation, route }: Props) {
           currentUserId={currentUser?.id}
           onClose={referencedContext.close}
           onRetry={referencedContext.retry}
+        />
+        <MessageReactionsSheet
+          visible={Boolean(reactionsSheetMessage?.reactions?.length)}
+          onClose={() => setReactionsSheetMessageId(null)}
+          reactions={reactionsSheetMessage?.reactions ?? []}
+          currentUserId={currentUser?.id}
+          userLookup={userLookup}
         />
       </View>
     </SafeAreaView>

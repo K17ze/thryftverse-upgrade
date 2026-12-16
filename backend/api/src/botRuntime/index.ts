@@ -586,9 +586,9 @@ export async function executeBotCommand(
           // Stream the AI response, publishing partial realtime events so
           // the UI can render text as it arrives. The final assembled
           // result (with confidence, explanation, usage) is returned.
-          const { publishRealtimeEvent } = await import('../lib/realtime.js');
+          const { publishChatRealtimeEvent } = await import('../lib/realtime.js');
           result = await openAiAgent.streamOpenAiAgent(ctx, (delta) => {
-            publishRealtimeEvent({
+            publishChatRealtimeEvent({
               topic: `chat.conversation:${input.conversationId}`,
               type: 'chat.agent.stream_delta',
               payload: {
@@ -766,8 +766,8 @@ export async function executeBotCommand(
     // Load the realtime boundary only for an execution that produced a
     // message. Pure command matching and handler tests no longer require
     // Redis/database configuration merely by importing BotRuntime.
-    const { publishRealtimeEvent } = await import('../lib/realtime.js');
-    publishRealtimeEvent({
+    const { publishChatRealtimeEvent } = await import('../lib/realtime.js');
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${input.conversationId}`,
       type: 'chat.message.created',
       payload: {

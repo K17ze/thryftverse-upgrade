@@ -486,4 +486,66 @@ describe('RealtimeClient gap-check fetches', () => {
 
     client.disconnect();
   });
+
+  /**
+   * The unreplayable-gap degradation path — the backend replay ring is
+   * per-instance (documented in lib/realtime.ts), so a socket rerouted to
+   * an instance that never saw the events, or a gap larger than the ring,
+   * comes back `canReplay: false`. The client's contract there: emit the
+   * resnapshot signal so the caller refetches canonical state, and advance
+   * the last-seen sequence so the same gap is not re-reported on the next
+   * check. This is the designed degradation, not a failure — locked here
+   * so a refactor cannot silently drop the signal.
+   */
+  it('emits resnapshot when the gap exceeds the replay ring, and does not re-emit', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/realtime/seq')) {
+        return new Response(
+          JSON.stringify({ ok: true, topic: 'chat.conversation:c1', seq: 900 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/realtime/replay')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            topic: 'chat.conversation:c1',
+            canReplay: false,
+            currentSeq: 900,
+            events: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const setSequence = vi.fn();
+    const client = makeClient({
+      enableGapReplay: true,
+      sequenceStorage: { get: () => 3, set: setSequence },
+    });
+    const resnapshots: string[] = [];
+    client.onResnapshot((topic) => resnapshots.push(topic));
+    const received: unknown[] = [];
+    client.on('chat.conversation:c1', (envelope) => received.push(envelope));
+    client.subscribe(['chat.conversation:c1']);
+    await client.connect();
+    const socket = MockWebSocket.instances[0];
+    socket.onopen?.();
+    socket.onmessage?.({ data: serverConnectedMessage(['chat.conversation:c1']) });
+    await flushMicrotasks();
+
+    // The gap (3 → 900) exceeds the ring: the resnapshot signal fires for
+    // the topic, and no events are dispatched (there are none to dispatch).
+    expect(resnapshots).toEqual(['chat.conversation:c1']);
+    expect(received).toHaveLength(0);
+    // The last-seen sequence advances to the server's current sequence —
+    // persisted, so a later reconnect against the same gap does not
+    // re-emit the signal.
+    expect(setSequence).toHaveBeenCalledWith('chat.conversation:c1', 900);
+
+    client.disconnect();
+  });
 });

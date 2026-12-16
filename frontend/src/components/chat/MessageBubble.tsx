@@ -32,6 +32,10 @@ interface Reaction {
   emoji: string;
   count: number;
   reactedByMe: boolean;
+  /** The reactor set behind the count — carried so a group thread can offer
+   *  a who-reacted view without re-deriving it. Optional because the chip
+   *  itself never needs it; the sheet host does. */
+  userIds?: string[];
 }
 
 interface ReplyInfo {
@@ -137,6 +141,11 @@ interface MessageBubbleProps {
   isSaved?: boolean;
   onLongPress?: () => void;
   onReactionPress?: () => void;
+  /** Group threads only: long-press (or its screen-reader action) on the
+   *  reaction chips opens the who-reacted names sheet. In a 1:1 thread the
+   *  reactor is always the counterparty, so no handler is passed and the
+   *  chips keep their plain press-to-react behavior. */
+  onReactionDetails?: () => void;
   onRetry?: () => void;
   onMediaPress?: () => void;
   onReplyPress?: () => void;
@@ -192,6 +201,7 @@ function MessageBubbleBase({
   onRetryDraft,
   onLongPress,
   onReactionPress,
+  onReactionDetails,
   onRetry,
   onMediaPress,
   onReplyPress,
@@ -781,7 +791,34 @@ function MessageBubbleBase({
         ) : null}
 
         {reactions && reactions.length > 0 ? (
-          <Pressable onPress={onReactionPress} style={[styles.reactions, isMe && styles.reactionsRight]} accessibilityRole="button" accessibilityLabel={t('conversation.messageReactions')} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
+          <Pressable
+            onPress={onReactionPress}
+            // Group threads offer the who-reacted view on long-press; the
+            // press itself stays the reaction picker (existing behavior,
+            // unchanged in 1:1 threads where no handler is passed).
+            onLongPress={onReactionDetails}
+            style={[styles.reactions, isMe && styles.reactionsRight]}
+            accessibilityRole="button"
+            accessibilityLabel={t('conversation.messageReactions')}
+            // The long-press is mirrored as a named accessibility action —
+            // the same grammar the bubble's own affordances use — so a
+            // screen-reader user is not the one who cannot discover it.
+            accessibilityActions={
+              onReactionDetails
+                ? [{ name: 'showReactors', label: t('conversation.seeWhoReacted') }]
+                : undefined
+            }
+            onAccessibilityAction={
+              onReactionDetails
+                ? (event: AccessibilityActionEvent) => {
+                    if (event.nativeEvent.actionName === 'showReactors') {
+                      onReactionDetails();
+                    }
+                  }
+                : undefined
+            }
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+          >
             {reactions.slice(0, 3).map((r, i) => (
               <Reanimated.View key={i} entering={reactionEntering} style={[styles.reactionChip, r.reactedByMe && styles.reactionChipActive]}>
                 <Text style={styles.reactionEmoji}>{r.emoji}</Text>

@@ -12,7 +12,11 @@ import {
   isAgentRuntimeReady,
   agentRuntimeReadinessReason,
 } from '../botRuntime/openaiAgent.js';
-import { publishRealtimeEvent } from '../lib/realtime.js';
+import { publishChatRealtimeEvent } from '../lib/realtime.js';
+import {
+  buildChatPushPreview,
+  resolveChatPushSender,
+} from '../lib/chatPushIdentity.js';
 import { isUserOnline } from '../lib/presenceRegistry.js';
 import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
@@ -133,53 +137,6 @@ export const registerChatRoutes = ({
 }: ChatRouteDependencies): void => {
 function buildGroupInviteLink(inviteToken: string): string {
   return `thryftverse://group-invite?token=${encodeURIComponent(inviteToken)}`;
-}
-
-/**
- * Lock-screen preview for a chat message push.
- *
- * The push title carries the sender's name (see the fan-out site) and the
- * body carries a preview of the message — the same content-in-body shape the
- * support-thread notifications use (`operatorSupport.ts` slices message
- * bodies into the notification body). Whether the preview is actually
- * displayed is NOT decided here: `pushHandler` projects the queued title/body
- * through the recipient's per-category preview preference ('full' shows the
- * preview, 'sender_only' keeps the title and replaces the body, 'hidden'
- * replaces both), so this builder only has to produce honest content.
- *
- * Messages without text (media-only, voice, document, poll-without-question)
- * have no previewable body — the honest fallback names the message type
- * instead of pretending content exists.
- */
-function buildChatPushPreview(input: {
-  bodyText: string;
-  messageType: 'text' | 'image' | 'video' | 'voice' | 'document' | 'poll';
-  pollQuestion?: string | null;
-}): string {
-  // One line, capped at the 200-char convention the support-thread fan-out
-  // uses — a lock-screen line is a preview, not the message.
-  const collapseAndCap = (value: string): string => {
-    const single = value.replace(/\s+/g, ' ').trim();
-    return single.length > 200 ? `${single.slice(0, 197)}…` : single;
-  };
-  const text = collapseAndCap(input.bodyText);
-  if (text) return text;
-  switch (input.messageType) {
-    case 'image':
-      return 'Sent a photo';
-    case 'video':
-      return 'Sent a video';
-    case 'voice':
-      return 'Sent a voice message';
-    case 'document':
-      return 'Sent a document';
-    case 'poll': {
-      const question = collapseAndCap(input.pollQuestion ?? '');
-      return question ? `Poll: ${question}` : 'Sent a poll';
-    }
-    default:
-      return 'New message';
-  }
 }
 
 async function ensureChatConversationAccess(
@@ -1502,7 +1459,7 @@ app.post('/chat/dm', async (request, reply) => {
 
     await client.query('COMMIT');
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.dm.created',
       payload: {
@@ -1516,7 +1473,7 @@ app.post('/chat/dm', async (request, reply) => {
     // User-level inbox signal — the recipient isn't subscribed to the new
     // conversation topic yet, so the per-conversation event above can never
     // reach them. This is the only path that tells their inbox to refetch.
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.user:${payload.recipientUserId}`,
       type: 'chat.dm.created',
       payload: {
@@ -1531,11 +1488,18 @@ app.post('/chat/dm', async (request, reply) => {
     // appear in the Requests inbox, not as push notifications)
     if (requestStatus === 'accepted') {
       try {
+        // The family push grammar (lib/chatPushIdentity): the sender in the
+        // title, actorUserId + avatar on the queue. This event carries no
+        // message content — the body is an honest description of the event,
+        // never a fabricated preview.
+        const sender = await resolveChatPushSender(db, actorUserId);
         await queueUserNotification({
           userId: payload.recipientUserId,
-          title: 'New conversation',
-          body: 'Someone started a conversation with you.',
+          title: sender.label,
+          body: 'Started a conversation with you.',
           eventType: 'chat_message',
+          actorUserId,
+          imageUrl: sender.avatar ?? undefined,
           payload: {
             conversationId,
             event: 'chat_dm_created',
@@ -1797,37 +1761,55 @@ app.post('/chat/groups', async (request, reply) => {
   }
 
   const notifyMemberIds = normalizedMemberIds.filter((memberId) => memberId !== actorUserId);
-  await Promise.all(
-    notifyMemberIds.map(async (memberId) => {
-      try {
-        await queueUserNotification({
-          userId: memberId,
-          title: 'You were added to a group chat',
-          body: `${title} is now active in Thryftverse chat.`,
-          eventType: 'chat_message',
-          payload: {
-            conversationId,
-            event: 'chat_group_added',
-          },
-          route: { screen: 'Chat', params: { conversationId } },
-          metadata: {
-            source: 'chat.groups.create',
-          },
-        });
-      } catch (error) {
-        request.log.error(
-          {
-            err: error,
-            conversationId,
-            memberId,
-          },
-          'Failed to queue group add notification'
-        );
-      }
-    })
-  );
+  if (notifyMemberIds.length > 0) {
+    // The family push grammar (lib/chatPushIdentity): the creator in the
+    // title, actorUserId + avatar on the queue. No message content exists
+    // for this event — the body honestly names what happened, and the group
+    // title (a real row, not a fabrication) is the informative content, the
+    // way a message preview is for a message push. The lookup is post-commit:
+    // a failure degrades to the resolver's own neutral label instead of
+    // failing an already-committed creation.
+    const sender = await resolveChatPushSender(db, actorUserId).catch((error) => {
+      request.log.error(
+        { err: error, conversationId, actorUserId },
+        'Failed to resolve creator identity for group add notification',
+      );
+      return { label: 'Someone', avatar: null };
+    });
+    await Promise.all(
+      notifyMemberIds.map(async (memberId) => {
+        try {
+          await queueUserNotification({
+            userId: memberId,
+            title: sender.label,
+            body: title ? `Added you to ${title}.` : 'Added you to a group chat.',
+            eventType: 'chat_message',
+            actorUserId,
+            imageUrl: sender.avatar ?? undefined,
+            payload: {
+              conversationId,
+              event: 'chat_group_added',
+            },
+            route: { screen: 'Chat', params: { conversationId } },
+            metadata: {
+              source: 'chat.groups.create',
+            },
+          });
+        } catch (error) {
+          request.log.error(
+            {
+              err: error,
+              conversationId,
+              memberId,
+            },
+            'Failed to queue group add notification'
+          );
+        }
+      })
+    );
+  }
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.group.created',
     payload: {
@@ -1849,7 +1831,7 @@ app.post('/chat/groups', async (request, reply) => {
   // User-level inbox signals — new members aren't subscribed to the group
   // topic yet, so this is the only realtime path that reaches them.
   for (const memberId of notifyMemberIds) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.user:${memberId}`,
       type: 'chat.group.created',
       payload: {
@@ -3506,12 +3488,11 @@ app.post('/chat/conversations/:conversationId/messages', {
   // Push notification fan-out â€” skipped for quarantine, deny, and
   // pending_review (step_up / manual_review / delay) decisions.
   if (!suppressNotifications && notifiableRecipientIds.length > 0) {
-    // Sender identity, resolved once per send (not per recipient) — the
-    // streaming live_started fan-out is the convention this follows: one
-    // users lookup, a display-name-first label with a neutral fallback, and
-    // the avatar passed as imageUrl (queueUserNotification persists it on
-    // the event row and rides it on the realtime fan-out; the Expo push
-    // payload itself carries no image).
+    // Sender identity, resolved once per send (not per recipient) through
+    // the family helper — one users lookup, a display-name-first label with
+    // a neutral fallback, and the avatar passed as imageUrl
+    // (queueUserNotification persists it on the event row and rides it on
+    // the realtime fan-out; the Expo push payload itself carries no image).
     //
     // The TITLE carries the sender because the lock-screen preview policy
     // projects around it: 'sender_only' keeps the title and replaces the
@@ -3521,18 +3502,7 @@ app.post('/chat/conversations/:conversationId/messages', {
     // (projectPushPreview) — the default 'full' shows it, and a user who
     // chose 'sender_only'/'hidden' never sees message content on the lock
     // screen. Same content-in-body shape as the support-thread fan-out.
-    const senderResult = await db.query<{
-      display_name: string | null;
-      username: string;
-      avatar: string | null;
-    }>(
-      `SELECT display_name, username, avatar FROM users WHERE id = $1 LIMIT 1`,
-      [actorUserId],
-    );
-    const senderRow = senderResult.rows[0];
-    const senderLabel = senderRow
-      ? senderRow.display_name?.trim() || senderRow.username?.trim() || 'Someone'
-      : 'Someone';
+    const sender = await resolveChatPushSender(db, actorUserId);
     const pushPreview = buildChatPushPreview({
       bodyText,
       messageType: isMediaMessage
@@ -3552,11 +3522,11 @@ app.post('/chat/conversations/:conversationId/messages', {
         try {
           await queueUserNotification({
             userId: memberId,
-            title: senderLabel,
+            title: sender.label,
             body: pushPreview,
             eventType: 'chat_message',
             actorUserId,
-            imageUrl: senderRow?.avatar ?? undefined,
+            imageUrl: sender.avatar ?? undefined,
             payload: {
               conversationId,
               messageId: result.rows[0].id,
@@ -3586,7 +3556,7 @@ app.post('/chat/conversations/:conversationId/messages', {
   // (step_up / manual_review / delay) the realtime event still fires so an
   // active recipient in the chat sees the message in real-time.
   if (!suppressRealtimeAndBots) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.message.created',
       payload: {
@@ -3790,7 +3760,7 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId', async (req
       request.log.warn({ err, messageId }, 'voice_messages revoke on delete-for-everyone failed');
     });
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.message.deleted',
       payload: { conversationId, messageId, scope: 'everyone', actorUserId },
@@ -3811,7 +3781,7 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId', async (req
   // actor's own user topic (their other devices). Broadcasting it on the
   // conversation topic made every participant's client drop the message
   // and told them the actor had hidden it.
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.user:${actorUserId}`,
     type: 'chat.message.deleted',
     payload: { conversationId, messageId, scope: 'me', actorUserId },
@@ -3936,7 +3906,7 @@ app.patch('/chat/conversations/:conversationId/messages/:messageId', async (requ
 
   const serialized = await serializeChatMessageRow(updated.rows[0], actorUserId);
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.message.edited',
     payload: {
@@ -3986,7 +3956,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/reactions', as
     [messageId, actorUserId, emoji]
   );
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.reaction.added',
     payload: { conversationId, messageId, userId: actorUserId, emoji },
@@ -4017,7 +3987,7 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId/reactions', 
     [messageId, actorUserId, emoji]
   );
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.reaction.removed',
     payload: { conversationId, messageId, userId: actorUserId, emoji },
@@ -4079,7 +4049,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/save', async (
   const savedBy = savedRows.rows.map((r) => r.user_id);
   const savedAt = savedRows.rows[0]?.created_at ?? null;
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.message.saved',
     payload: { conversationId, messageId, actorUserId, savedBy, savedAt },
@@ -4125,7 +4095,7 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId/save', async
   const savedBy = savedRows.rows.map((r) => r.user_id);
   const savedAt = savedRows.rows[0]?.created_at ?? null;
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.message.unsaved',
     payload: { conversationId, messageId, actorUserId, savedBy, savedAt },
@@ -4169,7 +4139,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/pin', async (r
     [conversationId, messageId, actorUserId],
   );
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.message.pinned',
     payload: { conversationId, messageId, pinnedBy: actorUserId },
@@ -4195,7 +4165,7 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId/pin', async 
     [conversationId, messageId],
   );
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.message.unpinned',
     payload: { conversationId, messageId },
@@ -4350,7 +4320,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/poll/vote', as
   // the wire would deanonymize every vote to any topic subscriber. The
   // voter still gets their own myVotes in the HTTP response (per-actor),
   // so multi-device consistency survives without a broadcast identity.
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.poll.voted',
     payload: {
@@ -4427,7 +4397,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/poll/unvote', 
   );
   const voterVotes = voterVotesResult.rows.map((r) => r.option_index);
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.poll.voted',
     payload: {
@@ -4602,7 +4572,7 @@ app.post('/chat/conversations/:conversationId/report', async (request, reply) =>
   // including the reported party, would see that a report was filed. The
   // report is between the reporter and trust & safety; the reporter gets
   // the confirmation via the HTTP response.
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `notifications.user:${actorUserId}`,
     type: 'chat.conversation.reported',
     payload: { conversationId, reportId: effectiveReportId, status: 'submitted' },
@@ -4663,7 +4633,7 @@ app.post('/chat/conversations/:conversationId/typing', {
     actorUserId,
   );
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.typing.update',
     payload: {
@@ -4844,7 +4814,7 @@ app.post('/chat/conversations/:conversationId/read', async (request, reply) => {
       actorUserId,
     );
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.message.read',
       payload: {
@@ -4863,7 +4833,7 @@ app.post('/chat/conversations/:conversationId/read', async (request, reply) => {
     // restricted parties) — but syncing the reader's own other devices
     // leaks nothing. Deliver a self-targeted event so their inbox/badge
     // still converges without a refetch.
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.message.read',
       payload: {
@@ -4933,7 +4903,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/read', async (
       actorUserId,
     );
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.message.read',
       payload: {
@@ -4947,7 +4917,7 @@ app.post('/chat/conversations/:conversationId/messages/:messageId/read', async (
   } else {
     // Self-targeted sync — the reader's other devices still converge even
     // when the receipt is socially suppressed.
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.message.read',
       payload: {
@@ -5117,7 +5087,7 @@ app.post('/chat/conversations/:conversationId/members', async (request) => {
   );
 
   if (updateMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.member.added',
       payload: {
@@ -5133,7 +5103,7 @@ app.post('/chat/conversations/:conversationId/members', async (request) => {
   // conversation topic yet, so the event above can't reach them. Their
   // inbox refetches on this event and the group appears immediately.
   for (const memberId of addedMemberIds) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.user:${memberId}`,
       type: 'chat.member.added',
       payload: {
@@ -5242,7 +5212,7 @@ app.delete('/chat/conversations/:conversationId/members/:memberUserId', async (r
   }
 
   if (updateMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.member.removed',
       payload: {
@@ -5324,7 +5294,7 @@ app.patch('/chat/conversations/:conversationId/members/:memberUserId/role', asyn
 
     await client.query('COMMIT');
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.member.role_updated',
       payload: {
@@ -5428,7 +5398,7 @@ app.post('/chat/conversations/:conversationId/transfer-ownership', async (reques
 
     await client.query('COMMIT');
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.group.ownership_transferred',
       payload: {
@@ -5482,7 +5452,7 @@ app.delete('/chat/conversations/:conversationId', async (request) => {
       [actorUserId, conversationId]
     );
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.conversation.archived',
       payload: { conversationId, actorUserId },
@@ -5574,7 +5544,7 @@ app.delete('/chat/conversations/:conversationId', async (request) => {
   }
 
   if (updateMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.member.left',
       payload: {
@@ -5646,7 +5616,7 @@ app.post('/chat/conversations/:conversationId/invite-links', async (request, rep
     ]
   );
 
-  publishRealtimeEvent({
+  publishChatRealtimeEvent({
     topic: `chat.conversation:${conversationId}`,
     type: 'chat.invite.created',
     payload: {
@@ -5848,7 +5818,7 @@ app.delete('/chat/conversations/:conversationId/invite-links/:inviteId', async (
   }
 
   if (updateMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.invite.revoked',
       payload: {
@@ -6057,7 +6027,7 @@ app.post('/chat/groups/join', async (request, reply) => {
   }
 
   if (joinMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.member.joined_via_invite',
       payload: {
@@ -6382,7 +6352,7 @@ app.post('/chat/conversations/:conversationId/bots/:botId/deploy', async (reques
   }
 
   if (updateMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.bot.deployed',
       payload: {
@@ -6501,7 +6471,7 @@ app.delete('/chat/conversations/:conversationId/bots/:botId', async (request) =>
   }
 
   if (updateMessage) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.bot.removed',
       payload: {
@@ -6723,7 +6693,7 @@ app.patch('/chat/conversations/:conversationId/group-settings', async (request) 
   }
 
   if (changed) {
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${conversationId}`,
       type: 'chat.group.settings.updated',
       payload: {
@@ -7113,7 +7083,7 @@ app.patch('/chat/conversations/:conversationId', async (request) => {
     await client.query('COMMIT');
 
     try {
-      publishRealtimeEvent({
+      publishChatRealtimeEvent({
         topic: `chat.conversation:${conversationId}`,
         type: 'chat.message.created',
         payload: {
@@ -7131,7 +7101,7 @@ app.patch('/chat/conversations/:conversationId', async (request) => {
           createdAt: systemMessage.createdAt,
         },
       });
-      publishRealtimeEvent({
+      publishChatRealtimeEvent({
         topic: `chat.conversation:${conversationId}`,
         type: 'chat.group.identity.updated',
         payload: {

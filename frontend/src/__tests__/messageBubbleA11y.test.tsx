@@ -504,6 +504,85 @@ describe('MessageBubble held-for-review state', () => {
   });
 });
 
+/* ── The reaction chips: who-reacted is a group-thread affordance ── */
+
+describe('MessageBubble reaction chips', () => {
+  const reactionProps = {
+    reactions: [
+      { emoji: '❤️', count: 2, reactedByMe: true, userIds: ['user-a', 'user-b'] },
+    ],
+  };
+
+  const chipsRow = (root: any) =>
+    root
+      .findAllByType(Pressable)
+      .find((n: any) => n.props.accessibilityLabel === 'Message reactions');
+
+  it('opens the who-reacted view on long-press when the host provides it', () => {
+    const onReactionPress = vi.fn();
+    const onReactionDetails = vi.fn();
+    const { root } = render(
+      <MessageBubble
+        {...baseProps}
+        text="Hello there"
+        {...reactionProps}
+        onReactionPress={onReactionPress}
+        onReactionDetails={onReactionDetails}
+      />
+    );
+
+    const chips = chipsRow(root);
+    expect(chips).toBeTruthy();
+
+    // The press stays the reaction picker — existing behavior, unchanged.
+    act(() => {
+      chips.props.onPress();
+    });
+    expect(onReactionPress).toHaveBeenCalledTimes(1);
+    expect(onReactionDetails).not.toHaveBeenCalled();
+
+    // The long-press opens the names sheet.
+    act(() => {
+      chips.props.onLongPress();
+    });
+    expect(onReactionDetails).toHaveBeenCalledTimes(1);
+
+    // The long-press is mirrored as a named accessibility action so a
+    // screen-reader user can discover it, and it fires the same callback.
+    const action = (chips.props.accessibilityActions ?? []).find(
+      (a: any) => a.name === 'showReactors',
+    );
+    expect(action).toBeTruthy();
+    expect(action.label).toBe('See who reacted');
+    fire(chips, 'showReactors');
+    expect(onReactionDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps 1:1 behavior unchanged when no details handler is passed', () => {
+    const onReactionPress = vi.fn();
+    const { root } = render(
+      <MessageBubble
+        {...baseProps}
+        text="Hello there"
+        {...reactionProps}
+        onReactionPress={onReactionPress}
+      />
+    );
+
+    const chips = chipsRow(root);
+    expect(chips).toBeTruthy();
+    // No long-press, no mirrored action — in a 1:1 thread the reactor is
+    // always the counterparty, so the sheet would be ceremony.
+    expect(chips.props.onLongPress).toBeUndefined();
+    expect(chips.props.accessibilityActions).toBeUndefined();
+
+    act(() => {
+      chips.props.onPress();
+    });
+    expect(onReactionPress).toHaveBeenCalledTimes(1);
+  });
+});
+
 /**
  * A message that carries a file.
  *

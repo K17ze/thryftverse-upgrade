@@ -1,12 +1,14 @@
 /**
- * Chat message push identity — the fan-out carries who wrote and what it
+ * Chat push identity — the fan-out carries who wrote and what it
  * says, and the lock-screen preview policy still decides what is displayed.
  *
  * Registers the real `registerChatRoutes` module against a minimal Fastify
  * app with a fake `pg.Pool` (the chat.dmPrivacy harness pattern), capturing
- * every `queueUserNotification` input the send path produces:
+ * every `queueUserNotification` input the fan-out sites produce:
  *
  *   POST /chat/conversations/:cid/messages — text / media / voice / poll sends
+ *   POST /chat/dm                          — DM-created signal
+ *   POST /chat/groups                      — group-added signal
  *
  * Contract under test:
  *  - The push TITLE carries the sender's identity (display name first,
@@ -18,6 +20,11 @@
  *    the poll question for polls, and an honest type descriptor for
  *    messages with no previewable body (media-only, voice, document) —
  *    never a fabricated preview.
+ *  - The sibling fan-outs (DM-created, group-added) carry no message
+ *    content: the sender/creator still leads the title with actorUserId +
+ *    avatar on the queue, and the body is an honest description of the
+ *    event — the group title (a real row) for group-adds, a plain event
+ *    line for DMs. Pending DM requests notify nobody.
  *  - The preview policy composition: `projectPushPreview` (the same
  *    projection pushHandler applies at send time) keeps the sender title
  *    under 'sender_only' and replaces both under 'hidden' — so a recipient
@@ -60,6 +67,11 @@ interface FakeDbOptions {
   sender?: { display_name: string | null; username: string; avatar: string | null } | null;
   /** Per-recipient suppression states for the notifiable filter. */
   suppressedRecipientIds?: string[];
+  /** The recipient's allow_messages_from setting (DM-created route). */
+  recipientAllowMessages?: "everyone" | "following" | "nobody";
+  /** Makes the sender-identity lookup fail — the group fan-out must degrade
+   *  to the neutral label instead of failing a committed creation. */
+  senderLookupFails?: boolean;
 }
 
 function fakeDb(options: FakeDbOptions = {}) {
@@ -70,99 +82,116 @@ function fakeDb(options: FakeDbOptions = {}) {
     : options.sender;
   const suppressedRecipientIds = new Set(options.suppressedRecipientIds ?? []);
 
+  const queryFn = async <T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    params?: unknown[],
+  ): Promise<QueryResult<T>> => {
+    calls.push({ text, params });
+
+    const ok = <T2 extends QueryResultRow>(rows: T2[]): QueryResult<T> =>
+      ({ rows: rows as unknown as T[], rowCount: rows.length }) as QueryResult<T>;
+
+    // ── Sender identity lookup (the push fan-out) ──
+    if (/SELECT display_name, username, avatar FROM users/i.test(text)) {
+      if (options.senderLookupFails) {
+        throw new Error("identity lookup unavailable");
+      }
+      return ok(sender ? [sender] : []);
+    }
+
+    // ── Recipient privacy setting (DM-created route) ──
+    if (/SELECT allow_messages_from FROM users/i.test(text)) {
+      return ok([{ allow_messages_from: options.recipientAllowMessages ?? "everyone" }]);
+    }
+
+    // ── Recipient suppression states (mute / archive / request state) ──
+    if (/FROM chat_conversation_user_state\s+WHERE conversation_id = \$1 AND user_id = ANY/i.test(text)) {
+      return ok(
+        [...suppressedRecipientIds].map((user_id) => ({
+          user_id,
+          is_muted: true,
+          is_archived: false,
+          request_status: null,
+        })),
+      );
+    }
+
+    // ── Author-mute relationship states ──
+    if (/FROM user_relationship_states/i.test(text)) {
+      return ok([]);
+    }
+
+    // ── Conversation access: chat_conversations ⋈ chat_members ──
+    if (/INNER JOIN chat_members/.test(text)) {
+      const [conversationId, userId] = params as [string, string];
+      const allowed = conversationId === CONV && userId === ME;
+      return ok(
+        allowed
+          ? [{
+              id: CONV,
+              type: conversationType,
+              title: conversationType === "group" ? "Test group" : null,
+              owner_id: ME,
+              item_id: null,
+            }]
+          : [],
+      );
+    }
+
+    // ── Participant list (listChatParticipantIds) ──
+    if (/FROM chat_members\s+WHERE conversation_id = \$1\s+ORDER BY joined_at/i.test(text)) {
+      return ok([{ user_id: ME }, { user_id: OTHER }]);
+    }
+
+    // ── Sender's own request state ──
+    if (/SELECT request_status FROM chat_conversation_user_state/i.test(text)) {
+      return ok([]);
+    }
+
+    // ── Idempotency replay lookup ──
+    if (/FROM chat_messages\s+WHERE conversation_id = \$1\s+AND sender_user_id/i.test(text)) {
+      return ok([]);
+    }
+
+    // ── Message INSERT ──
+    if (/INSERT INTO chat_messages\b/i.test(text)) {
+      const [id] = params as [string];
+      return ok([{ id, created_at: "2026-01-05T00:00:00.000Z" }]);
+    }
+
+    // ── Media asset resolution (media/voice/document sends) ──
+    if (/FROM media_assets WHERE canonical_url/i.test(text)) {
+      const [uri] = params as [string];
+      const kind = /\.(jpg|jpeg|png|webp|heic)$/i.test(uri)
+        ? "image"
+        : /\.(mp4|mov|webm)$/i.test(uri)
+          ? "video"
+          : /\.(m4a|ogg|mp3|wav|webm)$/i.test(uri)
+            ? "audio"
+            : "document";
+      return ok([{
+        id: "asset_1",
+        owner_id: ME,
+        canonical_url: uri,
+        status: "ready",
+        media_kind: kind,
+        poster_url: null,
+      }]);
+    }
+
+    return ok([]);
+  };
+
   const db = {
     calls,
-    async query<T extends QueryResultRow = QueryResultRow>(
-      text: string,
-      params?: unknown[],
-    ): Promise<QueryResult<T>> {
-      calls.push({ text, params });
-
-      const ok = <T2 extends QueryResultRow>(rows: T2[]): QueryResult<T> =>
-        ({ rows: rows as unknown as T[], rowCount: rows.length }) as QueryResult<T>;
-
-      // ── Sender identity lookup (the push fan-out) ──
-      if (/SELECT display_name, username, avatar FROM users/i.test(text)) {
-        return ok(sender ? [sender] : []);
-      }
-
-      // ── Recipient suppression states (mute / archive / request state) ──
-      if (/FROM chat_conversation_user_state\s+WHERE conversation_id = \$1 AND user_id = ANY/i.test(text)) {
-        return ok(
-          [...suppressedRecipientIds].map((user_id) => ({
-            user_id,
-            is_muted: true,
-            is_archived: false,
-            request_status: null,
-          })),
-        );
-      }
-
-      // ── Author-mute relationship states ──
-      if (/FROM user_relationship_states/i.test(text)) {
-        return ok([]);
-      }
-
-      // ── Conversation access: chat_conversations ⋈ chat_members ──
-      if (/INNER JOIN chat_members/.test(text)) {
-        const [conversationId, userId] = params as [string, string];
-        const allowed = conversationId === CONV && userId === ME;
-        return ok(
-          allowed
-            ? [{
-                id: CONV,
-                type: conversationType,
-                title: conversationType === "group" ? "Test group" : null,
-                owner_id: ME,
-                item_id: null,
-              }]
-            : [],
-        );
-      }
-
-      // ── Participant list (listChatParticipantIds) ──
-      if (/FROM chat_members\s+WHERE conversation_id = \$1\s+ORDER BY joined_at/i.test(text)) {
-        return ok([{ user_id: ME }, { user_id: OTHER }]);
-      }
-
-      // ── Sender's own request state ──
-      if (/SELECT request_status FROM chat_conversation_user_state/i.test(text)) {
-        return ok([]);
-      }
-
-      // ── Idempotency replay lookup ──
-      if (/FROM chat_messages\s+WHERE conversation_id = \$1\s+AND sender_user_id/i.test(text)) {
-        return ok([]);
-      }
-
-      // ── Message INSERT ──
-      if (/INSERT INTO chat_messages\b/i.test(text)) {
-        const [id] = params as [string];
-        return ok([{ id, created_at: "2026-01-05T00:00:00.000Z" }]);
-      }
-
-      // ── Media asset resolution (media/voice/document sends) ──
-      if (/FROM media_assets WHERE canonical_url/i.test(text)) {
-        const [uri] = params as [string];
-        const kind = /\.(jpg|jpeg|png|webp|heic)$/i.test(uri)
-          ? "image"
-          : /\.(mp4|mov|webm)$/i.test(uri)
-            ? "video"
-            : /\.(m4a|ogg|mp3|wav|webm)$/i.test(uri)
-              ? "audio"
-              : "document";
-        return ok([{
-          id: "asset_1",
-          owner_id: ME,
-          canonical_url: uri,
-          status: "ready",
-          media_kind: kind,
-          poster_url: null,
-        }]);
-      }
-
-      return ok([]);
-    },
+    query: queryFn,
+    // The DM-created and group-created routes run inside a transaction —
+    // the same dispatcher serves the client so their queries are captured
+    // by the same call log.
+    connect: async () => ({
+      query: queryFn,
+      release: () => undefined,
+    }),
   };
   return db;
 }
@@ -426,6 +455,134 @@ test("a group send carries the same sender identity and preview", async () => {
     assert.equal(queued[0].title, "Sarah Connor");
     assert.equal(queued[0].body, "Dinner at 7?");
     assert.equal(queued[0].actorUserId, ME);
+  } finally {
+    await app.close();
+  }
+});
+
+// ── 5. The sibling fan-outs: DM-created and group-added ──
+// The e8010dc41 wave flagged these as identity-less siblings. They carry no
+// message content, so the grammar is: the sender/creator in the title,
+// actorUserId + avatar on the queue, and an honest event body — never a
+// fabricated message preview.
+
+const createDm = (
+  app: Awaited<ReturnType<typeof buildApp>>["app"],
+  payload: Record<string, unknown> = { recipientUserId: OTHER },
+) =>
+  app.inject({
+    method: "POST",
+    url: "/chat/dm",
+    headers: { ...auth, "content-type": "application/json" },
+    payload,
+  });
+
+const createGroup = (
+  app: Awaited<ReturnType<typeof buildApp>>["app"],
+  payload: Record<string, unknown>,
+) =>
+  app.inject({
+    method: "POST",
+    url: "/chat/groups",
+    headers: { ...auth, "content-type": "application/json" },
+    payload,
+  });
+
+test("the DM-created push carries the initiator's identity, not an anonymous 'someone'", async () => {
+  const { app, queued } = await buildApp();
+  try {
+    const res = await createDm(app);
+    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(queued.length, 1);
+    const note = queued[0];
+    assert.equal(note.userId, OTHER);
+    assert.equal(note.title, "Sarah Connor");
+    assert.equal(note.body, "Started a conversation with you.");
+    assert.equal(note.actorUserId, ME);
+    assert.equal(note.imageUrl, "https://cdn.example/sarah.jpg");
+    assert.equal(note.eventType, "chat_message");
+    assert.deepEqual(note.route, { screen: "Chat", params: { conversationId: note.payload?.conversationId } });
+    assert.equal((note.payload as { event?: string }).event, "chat_dm_created");
+  } finally {
+    await app.close();
+  }
+});
+
+test("the DM-created push falls back to a neutral label when the users row is missing", async () => {
+  const { app, queued } = await buildApp({ sender: null });
+  try {
+    const res = await createDm(app);
+    assert.equal(res.statusCode, 201, res.body);
+    // No fabricated identity: a neutral label, no avatar, creation unaffected.
+    assert.equal(queued.length, 1);
+    assert.equal(queued[0].title, "Someone");
+    assert.equal(queued[0].imageUrl, undefined);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a pending DM request (recipient allow_messages_from = nobody) notifies nobody", async () => {
+  const { app, queued } = await buildApp({ recipientAllowMessages: "nobody" });
+  try {
+    const res = await createDm(app);
+    assert.equal(res.statusCode, 201, res.body);
+    // Pending requests land in the Requests inbox, not as pushes.
+    assert.equal(queued.length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("the group-added push carries the creator's identity and names the group", async () => {
+  const { app, queued } = await buildApp();
+  try {
+    const res = await createGroup(app, { title: "Sneakerheads", memberIds: [OTHER] });
+    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(queued.length, 1);
+    const note = queued[0];
+    assert.equal(note.userId, OTHER);
+    assert.equal(note.title, "Sarah Connor");
+    // The group title is a real row, not a fabrication — it is the
+    // informative content of this event, the way a preview is for a message.
+    assert.equal(note.body, "Added you to Sneakerheads.");
+    assert.equal(note.actorUserId, ME);
+    assert.equal(note.imageUrl, "https://cdn.example/sarah.jpg");
+    assert.equal(note.eventType, "chat_message");
+    assert.equal((note.payload as { event?: string }).event, "chat_group_added");
+  } finally {
+    await app.close();
+  }
+});
+
+test("a group with no other members skips the fan-out and its identity lookup", async () => {
+  const { app, db, queued } = await buildApp();
+  try {
+    const res = await createGroup(app, { title: "Solo" });
+    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(queued.length, 0);
+    // The sender lookup only runs when there is someone to notify.
+    assert.equal(
+      db.calls.filter((c) => /SELECT display_name, username, avatar FROM users/i.test(c.text)).length,
+      0,
+    );
+  } finally {
+    await app.close();
+  }
+});
+test("a failed creator-identity lookup degrades the group fan-out instead of failing the committed creation", async () => {
+  const { app, queued } = await buildApp({ senderLookupFails: true });
+  try {
+    const res = await createGroup(app, { title: "Sneakerheads", memberIds: [OTHER] });
+    // The group is created — the response is not a 500 over a cosmetic
+    // post-commit read.
+    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(queued.length, 1);
+    // The neutral label the resolver itself uses for a missing row — no
+    // fabricated identity, no avatar.
+    assert.equal(queued[0].title, "Someone");
+    assert.equal(queued[0].imageUrl, undefined);
+    assert.equal(queued[0].body, "Added you to Sneakerheads.");
   } finally {
     await app.close();
   }

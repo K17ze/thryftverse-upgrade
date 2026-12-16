@@ -906,6 +906,11 @@ export function useConversationMessages({
 
   // P0.9: Consume reaction realtime events — update the local message's
   // reactions when another participant adds or removes a reaction.
+  // `userIds` is the source of truth and every field derives from it: the
+  // count is its length, reactedByMe is membership in it. Bumping only the
+  // count (the old shape) would leave the reactor set stale — a who-reacted
+  // view rendered from it would name the wrong people, and a duplicated
+  // event (replay after reconnect) would double-count.
   useChatReactionEvent(
     conversationId,
     useCallback(
@@ -915,32 +920,42 @@ export function useConversationMessages({
             if (m.id !== event.messageId) return m;
             const reactions = [...(m.reactions ?? [])];
             const idx = reactions.findIndex((r) => r.emoji === event.emoji);
-            const isMe = event.userId === currentUser?.id;
+            const me = currentUser?.id;
             if (event.action === 'added') {
               if (idx >= 0) {
                 const existing = reactions[idx];
                 if (existing) {
+                  const userIds = existing.userIds.includes(event.userId)
+                    ? existing.userIds
+                    : [...existing.userIds, event.userId];
                   reactions[idx] = {
                     ...existing,
-                    count: (existing.count ?? 0) + 1,
-                    reactedByMe: existing.reactedByMe || isMe,
+                    userIds,
+                    count: userIds.length,
+                    reactedByMe: me ? userIds.includes(me) : existing.reactedByMe,
                   };
                 }
               } else {
-                reactions.push({ emoji: event.emoji, userIds: [event.userId], count: 1, reactedByMe: isMe });
+                reactions.push({
+                  emoji: event.emoji,
+                  userIds: [event.userId],
+                  count: 1,
+                  reactedByMe: Boolean(me) && event.userId === me,
+                });
               }
             } else {
               if (idx >= 0) {
                 const existing = reactions[idx];
                 if (existing) {
-                  const nextCount = (existing.count ?? 0) - 1;
-                  if (nextCount <= 0) {
+                  const userIds = existing.userIds.filter((id) => id !== event.userId);
+                  if (userIds.length === 0) {
                     reactions.splice(idx, 1);
                   } else {
                     reactions[idx] = {
                       ...existing,
-                      count: nextCount,
-                      reactedByMe: existing.reactedByMe && !isMe ? true : !isMe && existing.reactedByMe,
+                      userIds,
+                      count: userIds.length,
+                      reactedByMe: me ? userIds.includes(me) : existing.reactedByMe,
                     };
                   }
                 }

@@ -75,6 +75,9 @@ export interface ChatMessageItemProps {
   onOpenContextMenu: (msg: Message) => void;
   onToggleMessageSelection: (msgId: string) => void;
   onReactionPress: (msg: Message) => void;
+  /** Group threads: open the who-reacted names sheet for this message's
+   *  reaction chips. Optional — 1:1 hosts never pass it. */
+  onReactionDetails?: (msg: Message) => void;
   onSwipeReply: (msg: Message) => void;
   /** Scroll to a message by id (reply-quote tap). */
   onReplyPress: (msgId: string) => void;
@@ -110,6 +113,7 @@ export function ChatMessageItem({
   onOpenContextMenu,
   onToggleMessageSelection,
   onReactionPress,
+  onReactionDetails,
   onSwipeReply,
   onReplyPress,
   onConfirmAgentDraft,
@@ -513,9 +517,18 @@ export function ChatMessageItem({
           }
           reactions={msg.reactions?.map(r => ({
             emoji: r.emoji,
+            // userIds ride through to the bubble: the who-reacted sheet
+            // names the reactor set, and dropping them here is what made
+            // the plumbed-through data unusable at the render boundary.
+            userIds: r.userIds,
             count: r.count ?? r.userIds.length,
             reactedByMe: r.reactedByMe ?? false,
           }))}
+          // Group threads only — in a 1:1 the reactor is always the
+          // counterparty, so the names sheet would be ceremony.
+          onReactionDetails={
+            isGroup && onReactionDetails ? () => onReactionDetails(msg) : undefined
+          }
           mediaUri={msg.mediaUri}
           posterUri={msg.posterUri}
           mediaType={msg.mediaType}

@@ -5,7 +5,11 @@ import {
   decryptJsonPayload,
   encryptJsonPayload,
 } from '../lib/keyService.js';
-import { publishRealtimeEvent } from '../lib/realtime.js';
+import { publishChatRealtimeEvent } from '../lib/realtime.js';
+import {
+  buildChatPushPreview,
+  resolveChatPushSender,
+} from '../lib/chatPushIdentity.js';
 
 type QueueUserNotificationInput = {
   userId: string;
@@ -127,7 +131,7 @@ export const registerSecureMessagesRoutes = ({
       ]
     );
 
-    publishRealtimeEvent({
+    publishChatRealtimeEvent({
       topic: `chat.conversation:${payload.conversationId}`,
       type: 'chat.message.created',
       payload: {
@@ -141,11 +145,19 @@ export const registerSecureMessagesRoutes = ({
 
     if (senderId !== payload.recipientId) {
       try {
+        // The family push grammar (lib/chatPushIdentity): the sender in the
+        // title, actorUserId + avatar on the queue. This event DOES carry
+        // message content, so the body carries the preview through the same
+        // builder the chat-message fan-out uses — the recipient's
+        // per-category preview preference gates what pushHandler displays.
+        const sender = await resolveChatPushSender(db, senderId);
         await queueUserNotification({
           userId: payload.recipientId,
-          title: 'New message',
-          body: 'You have a new secure message in Thryftverse.',
+          title: sender.label,
+          body: buildChatPushPreview({ bodyText: payload.message, messageType: 'text' }),
           eventType: 'chat_message',
+          actorUserId: senderId,
+          imageUrl: sender.avatar ?? undefined,
           payload: {
             conversationId: payload.conversationId,
             messageId: result.rows[0].id,

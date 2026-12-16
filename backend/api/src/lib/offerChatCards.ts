@@ -34,7 +34,7 @@
  */
 import { db } from '../db/pool.js';
 import { logger } from './logger.js';
-import { publishRealtimeEvent } from './realtime.js';
+import { publishChatRealtimeEvent, publishRealtimeEvent } from './realtime.js';
 import { encryptMessageBody } from './messageEncryption.js';
 import { formatGbpAmount, toJsonString, type DbQueryable } from './workerHelpers.js';
 
@@ -217,7 +217,7 @@ export async function emitOfferChatCard(input: {
   log?: EmitLog;
 }): Promise<OfferChatCardResult> {
   const queryable = input.queryable ?? db;
-  const publish = input.publish ?? publishRealtimeEvent;
+  const publish = input.publish ?? publishChatRealtimeEvent;
   const log = input.log ?? logger;
   const messageId = offerChatMessageId(input.offerId);
 
@@ -356,7 +356,7 @@ export async function syncOfferChatCardStatus(input: {
   log?: EmitLog;
 }): Promise<OfferChatCardResult> {
   const queryable = input.queryable ?? db;
-  const publish = input.publish ?? publishRealtimeEvent;
+  const publish = input.publish ?? publishChatRealtimeEvent;
   const log = input.log ?? logger;
   const messageId = offerChatMessageId(input.offerId);
 

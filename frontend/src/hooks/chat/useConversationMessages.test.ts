@@ -129,12 +129,26 @@ vi.mock('../../services/chatOutbox', () => ({
   isDeviceOffline: (...args: unknown[]) => isDeviceOfflineMock(...args),
 }));
 
+// The reaction handler is captured so a test can fire realtime reaction
+// events at the mounted hook — the who-reacted view renders from the
+// reactor set this handler maintains.
+const reactionHandlers = vi.hoisted(() => ({
+  current: null as null | ((event: {
+    messageId: string;
+    emoji: string;
+    userId: string;
+    action: 'added' | 'removed';
+  }) => void),
+}));
+
 vi.mock('../../services/realtimeClient', () => ({
   useChatMessageEvent: vi.fn(),
   useChatMessageDeletedEvent: vi.fn(),
   useChatMessageEditedEvent: vi.fn(),
   useChatMessageSaveEvent: vi.fn(),
-  useChatReactionEvent: vi.fn(),
+  useChatReactionEvent: (_conversationId: unknown, handler: unknown) => {
+    reactionHandlers.current = handler as typeof reactionHandlers.current;
+  },
   useChatReadReceiptEvent: vi.fn(),
   useChatPollVotedEvent: vi.fn(),
   realtimePayloadToMessage: (p: unknown) => p,
@@ -1183,5 +1197,79 @@ describe('useConversationMessages day structure', () => {
 
     expect([...result.current.dateSeparatorIndices].sort((a, b) => a - b)).toEqual(expected);
     expect(expected).toEqual([0, 2]);
+  });
+});
+
+describe('useConversationMessages reaction realtime events', () => {
+  /**
+   * The reactor set (userIds) is the source of truth: the count is its
+   * length and reactedByMe is membership in it. Bumping only the count —
+   * the old shape — left the set stale (a who-reacted view would name the
+   * wrong people) and double-counted a replayed event.
+   */
+  it('maintains the reactor set across add, replay, and remove', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [], hasMore: false }));
+
+    // A real thread reaches this hook through the store's hydratedMessages.
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      makeOptions({
+        hydratedMessages: [
+          {
+            id: 'srv-1',
+            sender: 'other',
+            senderId: 'them',
+            text: 'Dinner at 7?',
+            timestamp: '2026-01-01T00:00:00.000Z',
+            date: '2026-01-01T00:00:00.000Z',
+            type: 'text',
+            status: 'sent',
+          },
+        ],
+      }),
+    );
+    await act(async () => {});
+
+    const messageReactions = () =>
+      result.current.messages.find((m) => m.id === 'srv-1')?.reactions;
+
+    const fire = (
+      action: 'added' | 'removed',
+      userId: string,
+      emoji = '❤️',
+    ) => {
+      act(() => {
+        reactionHandlers.current?.({ messageId: 'srv-1', emoji, userId, action });
+      });
+    };
+
+    // A fresh emoji creates the entry from the event's reactor.
+    fire('added', 'user-a');
+    expect(messageReactions()).toEqual([
+      { emoji: '❤️', userIds: ['user-a'], count: 1, reactedByMe: false },
+    ]);
+
+    // A replayed add (reconnect replay) does not double-count — the
+    // reactor is already in the set.
+    fire('added', 'user-a');
+    expect(messageReactions()).toEqual([
+      { emoji: '❤️', userIds: ['user-a'], count: 1, reactedByMe: false },
+    ]);
+
+    // A second reactor joins; the reader's own reaction marks reactedByMe.
+    fire('added', 'me');
+    expect(messageReactions()).toEqual([
+      { emoji: '❤️', userIds: ['user-a', 'me'], count: 2, reactedByMe: true },
+    ]);
+
+    // Removal filters the set; the count follows it down.
+    fire('removed', 'user-a');
+    expect(messageReactions()).toEqual([
+      { emoji: '❤️', userIds: ['me'], count: 1, reactedByMe: true },
+    ]);
+
+    // The last reactor leaving removes the entry entirely.
+    fire('removed', 'me');
+    expect(messageReactions()).toEqual([]);
   });
 });
