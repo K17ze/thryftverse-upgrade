@@ -96,7 +96,7 @@ interface MessageBubbleProps {
   isMe: boolean;
   senderLabel?: string;
   timestamp?: string;
-  status?: 'sending' | 'sent' | 'failed' | 'draft' | 'reconciling';
+  status?: 'sending' | 'sent' | 'failed' | 'draft' | 'reconciling' | 'queued';
   readStatus?: 'sending' | 'sent' | 'delivered' | 'read';
   readBy?: string[];
   /** A risk decision held this message: it was stored and stays visible to
@@ -292,9 +292,11 @@ function MessageBubbleBase({
         ? 'failed to send'
       : status === 'sending'
         ? 'sending'
-        : status === 'reconciling'
-          ? 'confirming delivery'
-          : undefined,
+        : status === 'queued'
+          ? 'waiting for connection'
+          : status === 'reconciling'
+            ? 'confirming delivery'
+            : undefined,
   ].filter(Boolean).join(', ');
 
   // ── Accessible message node ─────────────────────────────────────────
@@ -665,7 +667,35 @@ function MessageBubbleBase({
                 ) : isUploading || readStatus === 'sending' ? (
                   <AppIcon name="clock" size={IconSize.micro} color={metaColor} decorative />
                 ) : hasFailed ? (
-                  <AppIcon name="alert" variant="filled" size={IconSize.micro} color={isMe ? colors.textInverse : colors.dangerText} decorative />
+                  <>
+                    <AppIcon name="alert" variant="filled" size={IconSize.micro} color={isMe ? colors.textInverse : colors.dangerText} decorative />
+                    {status === 'failed' ? (
+                      // The send itself failed — a terminal refusal or
+                      // retries that ran out. Name the outcome beside the
+                      // glyph instead of leaving it to imply a failure the
+                      // reader cannot see words for. Upload-only failures
+                      // keep the bare glyph: their recovery copy belongs to
+                      // the media-upload contract, not this line.
+                      <Text
+                        style={[styles.readReceiptText, { color: colors.dangerText }]}
+                        accessibilityLabel={t('conversation.couldntDeliver')}
+                      >
+                        {t('conversation.couldntDeliver')}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : status === 'queued' ? (
+                  // The device is offline: the send never left (or its
+                  // reply was lost to the dropped link). There is nothing
+                  // to confirm until the connection returns and the
+                  // outbox drains — "waiting for connection", not
+                  // "confirming delivery".
+                  <AppIcon
+                    name="offline"
+                    size={IconSize.micro}
+                    color={metaColor}
+                    accessibilityLabel={t('conversation.waitingForConnection')}
+                  />
                 ) : status === 'reconciling' ? (
                   // The HTTP send failed but the server may have created
                   // the message — a muted sync glyph is the honest state:

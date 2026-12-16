@@ -108,7 +108,15 @@ vi.mock('../lib/apiClient', () => ({ fetchJson: (...args: unknown[]) => fetchJso
 vi.mock('../services/chatApi', () => ({
   sendConversationMessageOnApi: (...args: unknown[]) => sendMessageMock(...args),
 }));
-vi.mock('@react-native-community/netinfo', () => ({ default: { addEventListener: () => () => undefined } }));
+// The chat drain's connectivity guard asks NetInfo.fetch() before it
+// attempts any send — the mock must model the surface the drain actually
+// uses, or a drain that correctly waits for connectivity reads as broken.
+vi.mock('@react-native-community/netinfo', () => ({
+  default: {
+    addEventListener: () => () => undefined,
+    fetch: async () => ({ isConnected: true, isInternetReachable: true, type: 'wifi' }),
+  },
+}));
 
 import { setAccountScope } from '../lib/accountScope';
 import {

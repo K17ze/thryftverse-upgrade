@@ -131,6 +131,30 @@ describe('chat outcome copy contract', () => {
     }
   });
 
+  it('the pending states a dropped send can be in are each stated separately', () => {
+    const english = catalogues[0].keys;
+    // queued and reconciling are different facts, and the bubble must not
+    // blur them: the device was offline (the send never left, or its reply
+    // was lost to the dropped link) versus the link was up and the server
+    // may hold the message. Telling an offline user "confirming delivery"
+    // about a message that was never sent is a fabricated claim — the same
+    // lie as a fabricated success. couldntDeliver names the settled
+    // failure a send reaches when its retries run out or the server
+    // refuses. These keys are component-asked (the bubble's status
+    // grammar), so the catalogue's per-locale fallback carries them; what
+    // must hold in English is that each state has its own sentence.
+    const pending = [
+      'messaging.conversation.waitingForConnection',
+      'messaging.conversation.confirmingDelivery',
+      'messaging.conversation.couldntDeliver',
+    ];
+    for (const key of pending) expect(english, `missing ${key}`).toHaveProperty(key);
+    const values = pending.map((key) => english[key]);
+    for (const value of values) expect(String(value).trim().length).toBeGreaterThan(0);
+    // Collapsing any two of these into one sentence loses the truth it carries.
+    expect(new Set(values).size).toBe(pending.length);
+  });
+
   it('no outcome string carries an untranslated placeholder mismatch', () => {
     const reference = catalogues[0].keys;
     const placeholders = (value: string) => (value.match(/\{\{[^}]+\}\}/g) ?? []).sort();

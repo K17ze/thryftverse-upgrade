@@ -431,21 +431,26 @@ export function ChatMessageItem({
                 ? "sending"
                 : msg.status === "failed"
                   ? "failed"
-                  : msg.status === "reconciling"
-                    ? "reconciling"
-                    : msg.uploadStatus === "uploading"
-                      ? "sending"
-                      : msg.uploadStatus === "failed"
-                        ? "failed"
-                        : "sent"
+                  : msg.status === "queued"
+                    ? "queued"
+                    : msg.status === "reconciling"
+                      ? "reconciling"
+                      : msg.uploadStatus === "uploading"
+                        ? "sending"
+                        : msg.uploadStatus === "failed"
+                          ? "failed"
+                          : "sent"
               : msg.isAgent && (msg.status === "sending" || msg.status === "failed")
                 ? msg.status
                 : undefined
           }
-          // While reconciling, a stale 'sent' readStatus must not override
-          // the honest pending glyph — the server has not confirmed the row.
+          // While the send is pending — reconciling or queued — a stale
+          // 'sent' readStatus must not override the honest pending glyph:
+          // the server has not confirmed the row.
           readStatus={
-            isMe && msg.status !== "reconciling" ? msg.readStatus : undefined
+            isMe && msg.status !== "reconciling" && msg.status !== "queued"
+              ? msg.readStatus
+              : undefined
           }
           readBy={msg.readBy}
           moderationState={msg.moderationState}

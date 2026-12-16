@@ -195,6 +195,94 @@ describe('MessageBubble receipt grammar', () => {
   });
 });
 
+/* ── 1b. The pending and failed send states name their truth ──
+ *
+ * An offline send and a genuinely ambiguous send used to be the same
+ * glyph: both entered 'reconciling' and were announced "confirming
+ * delivery" — a claim about a server that never received an offline
+ * message. And a send whose retries ran out kept that pending glyph
+ * forever with no retry affordance, because the retry badge requires a
+ * visible 'failed' state. Both states now say what happened.
+ */
+
+describe('MessageBubble pending and failed send states', () => {
+  /** The bubble's own accessible node — the composed announcement. The
+   *  bubble-level label is the established hardcoded-English fragment
+   *  grammar (same as 'confirming delivery' / 'failed to send'); the
+   *  catalogue keys carry the glyph's own announcement. */
+  const bubbleLabel = (tree: TestRenderer.ReactTestRenderer) =>
+    tree.root
+      .findAllByType(Pressable)
+      .map((n: any) => String(n.props?.accessibilityLabel ?? ''))
+      .find((label) => label.startsWith('Your message'));
+
+  it('announces an offline-queued send as waiting for connection — never confirming delivery', () => {
+    const tree = open(
+      <MessageBubble {...bubbleBase} status="queued" />,
+    );
+    const label = bubbleLabel(tree);
+    expect(label).toBeTruthy();
+    expect(label).toContain('waiting for connection');
+    // The offline user must not be told a server is confirming a message
+    // it never received — the two pending states never share a claim.
+    expect(label).not.toContain('confirming delivery');
+  });
+
+  it('keeps the reconciling announcement for a genuinely unknown outcome', () => {
+    const tree = open(
+      <MessageBubble {...bubbleBase} status="reconciling" />,
+    );
+    const label = bubbleLabel(tree);
+    expect(label).toContain('confirming delivery');
+    expect(label).not.toContain('waiting for connection');
+  });
+
+  it('names a failed send and offers the retry that re-sends it', () => {
+    const onRetry = vi.fn();
+    const tree = open(
+      <MessageBubble {...bubbleBase} status="failed" onRetry={onRetry} />,
+    );
+    const texts = textStrings(tree);
+    // The failure is named in words, not implied by a glyph alone...
+    expect(texts).toContain(
+      englishCopy('messaging', 'conversation.couldntDeliver'),
+    );
+    // ...and the recovery affordance sits beside it.
+    expect(texts).toContain(
+      englishCopy('messaging', 'conversation.tapToRetry'),
+    );
+    const retry = tree.root
+      .findAllByType(Pressable)
+      .find(
+        (n: any) =>
+          String(n.props?.accessibilityLabel ?? '') ===
+          englishCopy('messaging', 'conversation.retrySending'),
+      );
+    expect(retry).toBeTruthy();
+    act(() => {
+      retry!.props.onPress();
+    });
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no delivery claim and no failure copy for an upload-only failure', () => {
+    // Upload failures keep their own recovery grammar (the media-upload
+    // contract's copy) — the send-outcome line belongs to status 'failed'.
+    const tree = open(
+      <MessageBubble
+        {...bubbleBase}
+        text={undefined}
+        mediaUri="file:///photo.jpg"
+        mediaType="image"
+        uploadStatus="failed"
+      />,
+    );
+    expect(textStrings(tree)).not.toContain(
+      englishCopy('messaging', 'conversation.couldntDeliver'),
+    );
+  });
+});
+
 /* ── 2. The in-thread listing share follows the feed's card grammar ── */
 
 describe('MarketplaceChatCard listing share', () => {

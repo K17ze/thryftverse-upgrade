@@ -6,10 +6,23 @@
  * 1. A 400 (scam-blocked / invalid payload) deleted the row silently while
  *    the local bubble stayed 'reconciling' forever — the UI promised a
  *    delivery the server had already refused.
- * 2. A 403 (recipient block / membership loss) spent five backoff retries
+ * 2. A 403 (recipient block / membership loss) spent backoff retries
  *    on a delivery the send paths' own assertions say can never succeed.
  * 3. A successful drain reconciled nothing the user could see unless the
  *    next thread sync happened to land first.
+ *
+ * The messages-department wave added two more honest endings and one guard:
+ *
+ * 4. Exhausted transient retries: when the attempt budget ran out the row
+ *    settled as 'failed' and left the pending set — but nothing told the
+ *    bubble, which kept the 'reconciling' sync glyph forever with no retry
+ *    affordance (the retry badge requires status 'failed'). The entry now
+ *    reports through `onExhausted` so the bubble shows the failure with a
+ *    retry that re-sends with the same clientMessageId.
+ * 5. An offline drain burned `attempt_count` on sends the device could not
+ *    make — four flaps of connectivity exhausted an entry that was simply
+ *    waiting for a connection. The drain now waits for connectivity
+ *    instead of spending attempts on it.
  *
  * The contract pinned here:
  *   - success → row deleted + `onReconciled(conversationId, clientMessageId)`
@@ -20,6 +33,10 @@
  *     send attempts on later drains (fail fast, no backoff retries);
  *   - transient failure → row stays pending for the next drain (backoff
  *     preserved) and is never reported as a terminal rejection;
+ *   - exhausted retries → row settles 'failed', leaves the pending set, and
+ *     reports through `onExhausted` — never through `onRejected` (a manual
+ *     retry can still succeed, where a terminal refusal can never);
+ *   - offline → the drain neither sends nor touches a row;
  *   - `settleDrainedChatMessage` patches the conversation store matched by
  *     clientMessageId — the endpoint that makes the settlement visible
  *     without racing the next thread sync — and is a no-op shape that never
@@ -27,7 +44,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { rows, sendMock, patchMock } = vi.hoisted(() => {
+const { rows, sendMock, patchMock, netInfoState } = vi.hoisted(() => {
   type Row = {
     seq: number;
     operation_id: string;
@@ -43,6 +60,10 @@ const { rows, sendMock, patchMock } = vi.hoisted(() => {
     rows,
     sendMock: vi.fn(),
     patchMock: vi.fn(),
+    // The drain's connectivity guard asks NetInfo.fetch(); the test controls
+    // the answer per case. Default: online, so the pre-existing settlement
+    // cases exercise the drain itself.
+    netInfoState: { isConnected: true as boolean | null },
   };
 });
 
@@ -89,9 +110,17 @@ vi.mock('../storage/db', () => ({
         if (row) {
           row.attempt_count += 1;
           row.last_error = String(params[0]);
+          // Mirrors the production SQL's `attempt_count + 1 >= threshold`:
+          // the entry exhausts when the count THIS failure produces reaches
+          // CHAT_OUTBOX_MAX_ATTEMPTS (4).
           row.state = row.attempt_count >= 4 ? 'failed' : 'pending';
         }
         return { rows: { length: 0, item: () => undefined }, rowsAffected: row ? 1 : 0 };
+      }
+      if (/^SELECT state FROM mutation_outbox WHERE operation_id = \?/i.test(normalized)) {
+        const row = rows.find((candidate) => candidate.operation_id === String(params[0]));
+        const settled = row ? [{ state: row.state }] : [];
+        return { rows: { length: settled.length, item: (index: number) => settled[index] }, rowsAffected: 0 };
       }
       throw new Error(`Unhandled fake SQL: ${normalized}`);
     },
@@ -101,6 +130,17 @@ vi.mock('../storage/db', () => ({
 vi.mock('../lib/accountScope', () => ({
   getAccountScope: () => ({ ownerId: 'account-a' }),
   isAccountScopeCurrent: () => true,
+}));
+
+vi.mock('@react-native-community/netinfo', () => ({
+  default: {
+    addEventListener: () => () => undefined,
+    fetch: async () => ({
+      isConnected: netInfoState.isConnected,
+      isInternetReachable: netInfoState.isConnected,
+      type: 'wifi',
+    }),
+  },
 }));
 
 vi.mock('../services/chatApi', () => ({
@@ -151,6 +191,7 @@ beforeEach(async () => {
   rows.length = 0;
   nextSeq = 1;
   sendMock.mockReset();
+  netInfoState.isConnected = true;
 });
 
 describe('drainChatOutbox — settlement visibility', () => {
@@ -216,6 +257,81 @@ describe('drainChatOutbox — settlement visibility', () => {
     expect(sendMock).toHaveBeenCalledTimes(2);
     expect(onReconciled).toHaveBeenCalledWith('conv-1', 'cmsg-1');
     expect(rows).toHaveLength(0);
+  });
+
+  it('exhausted transient retries settle the entry as failed and report the settlement — never a terminal rejection', async () => {
+    await queuedEntry();
+    sendMock.mockRejectedValue(new ApiRequestError('Network request failed for /chat: dropped'));
+
+    const onReconciled = vi.fn();
+    const onRejected = vi.fn();
+    const onExhausted = vi.fn();
+
+    // Three transient failures: the entry is still pending, still owed its
+    // retries, and no settlement has been reported yet.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await drainChatOutbox(onReconciled, onRejected, onExhausted);
+    }
+    expect(rows).toHaveLength(1);
+    expect(rows[0].state).toBe('pending');
+    expect(rows[0].attempt_count).toBe(3);
+    expect(onExhausted).not.toHaveBeenCalled();
+    expect(onRejected).not.toHaveBeenCalled();
+
+    // The fourth failure exhausts the entry: the row settles 'failed' and
+    // leaves the pending set. The settlement is reported so the bubble can
+    // show the failure with its retry affordance instead of sitting in
+    // 'reconciling' forever.
+    await drainChatOutbox(onReconciled, onRejected, onExhausted);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].state).toBe('failed');
+    expect(onExhausted).toHaveBeenCalledTimes(1);
+    expect(onExhausted).toHaveBeenCalledWith(
+      'conv-1',
+      'cmsg-1',
+      expect.stringContaining('dropped'),
+    );
+    // Exhaustion is NOT a terminal refusal — it must never be reported
+    // through the callback that means "retrying can never succeed".
+    expect(onRejected).not.toHaveBeenCalled();
+    expect(onReconciled).not.toHaveBeenCalled();
+
+    // A later drain never retries an exhausted entry automatically — the
+    // retry is the user's, through the bubble's affordance, reusing the
+    // same clientMessageId.
+    await drainChatOutbox(onReconciled, onRejected, onExhausted);
+    expect(sendMock).toHaveBeenCalledTimes(4);
+    expect(onExhausted).toHaveBeenCalledTimes(1);
+  });
+
+  it('an offline drain neither sends nor burns attempts — it waits for connectivity', async () => {
+    netInfoState.isConnected = false;
+    await queuedEntry();
+    sendMock.mockRejectedValue(new ApiRequestError('Network request failed for /chat: dropped'));
+
+    const onReconciled = vi.fn();
+    const onRejected = vi.fn();
+    const onExhausted = vi.fn();
+    await drainChatOutbox(onReconciled, onRejected, onExhausted);
+
+    // The device could not have delivered anything: no send was attempted,
+    // no attempt_count was spent, and no settlement was fabricated.
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].state).toBe('pending');
+    expect(rows[0].attempt_count).toBe(0);
+    expect(onReconciled).not.toHaveBeenCalled();
+    expect(onRejected).not.toHaveBeenCalled();
+    expect(onExhausted).not.toHaveBeenCalled();
+
+    // Connectivity returns: the same rows drain normally — nothing was lost
+    // by waiting.
+    netInfoState.isConnected = true;
+    sendMock.mockResolvedValue({ id: 'srv-1' });
+    await drainChatOutbox(onReconciled, onRejected, onExhausted);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(rows).toHaveLength(0);
+    expect(onReconciled).toHaveBeenCalledWith('conv-1', 'cmsg-1');
   });
 });
 

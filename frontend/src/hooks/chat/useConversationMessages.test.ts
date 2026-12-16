@@ -92,6 +92,12 @@ const fetchMessagesMock = vi.hoisted(() => vi.fn());
 const sendMessageMock = vi.hoisted(() => vi.fn());
 const uploadMediaMock = vi.hoisted(() => vi.fn());
 const enqueueMock = vi.hoisted(() => vi.fn());
+const removeOutboxMock = vi.hoisted(() => vi.fn());
+// The send-failure classifier asks chatOutbox.isDeviceOffline() to tell an
+// offline send ('queued') from a genuinely unknown outcome ('reconciling').
+// Default: online, matching the pre-queued-state behaviour every existing
+// case asserts.
+const isDeviceOfflineMock = vi.hoisted(() => vi.fn());
 vi.mock('../../services/chatApi', () => ({
   fetchConversationMessagesFromApi: (...args: unknown[]) =>
     fetchMessagesMock(...args),
@@ -119,6 +125,8 @@ vi.mock('../../services/mediaUpload', () => ({
 vi.mock('../../services/chatOutbox', () => ({
   enqueueChatMessage: (...args: unknown[]) => enqueueMock(...args),
   drainChatOutbox: vi.fn(async () => undefined),
+  removeChatOutboxEntry: (...args: unknown[]) => removeOutboxMock(...args),
+  isDeviceOffline: (...args: unknown[]) => isDeviceOfflineMock(...args),
 }));
 
 vi.mock('../../services/realtimeClient', () => ({
@@ -252,6 +260,10 @@ beforeEach(() => {
   }));
   enqueueMock.mockReset();
   enqueueMock.mockResolvedValue(undefined);
+  removeOutboxMock.mockReset();
+  removeOutboxMock.mockResolvedValue(undefined);
+  isDeviceOfflineMock.mockReset();
+  isDeviceOfflineMock.mockResolvedValue(false);
   stableIdCounter = 0;
 });
 
@@ -629,6 +641,74 @@ describe('useConversationMessages terminal send rejections', () => {
         }),
       }),
     );
+  });
+
+  it('labels an offline send queued — waiting for connection, not confirming delivery', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    // The device is disconnected: the send never left (or its reply was
+    // lost to the dropped link). "Confirming delivery" about a message
+    // that was never sent is a fabricated claim — the honest pending
+    // state is 'queued', and the durable outbox still carries the replay.
+    isDeviceOfflineMock.mockResolvedValue(true);
+    sendMessageMock.mockRejectedValueOnce(new Error('Network request failed'));
+    await act(async () => {
+      result.current.sendMessage('hello offline', null, vi.fn(), vi.fn());
+    });
+    await act(async () => {});
+
+    const outgoing = result.current.messages.find((m) => m.text === 'hello offline');
+    expect(outgoing?.status).toBe('queued');
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        clientMessageId: outgoing!.clientMessageId,
+        text: 'hello offline',
+      }),
+    );
+  });
+
+  it('clears the durable outbox row when a retried send succeeds', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    // The send's response dropped while online: the bubble is pending and
+    // the row is in the durable outbox. (The drain settling that row to
+    // 'failed' after exhausted retries is chatOutbox's contract, pinned in
+    // chatOutboxDrainTruth — what the hook owns is the retry's end.)
+    sendMessageMock.mockRejectedValueOnce(new Error('network dropped'));
+    act(() => {
+      result.current.sendMessage('retry me', null, vi.fn(), vi.fn());
+    });
+    await act(async () => {});
+
+    const pending = result.current.messages.find((m) => m.text === 'retry me');
+    expect(pending?.status).toBe('reconciling');
+    expect(enqueueMock).toHaveBeenCalledTimes(1);
+
+    // The retry re-sends with the SAME clientMessageId and wins.
+    await act(async () => {
+      result.current.handleRetrySendMessage(pending!.id);
+    });
+    await act(async () => {});
+
+    const retried = result.current.messages.find((m) => m.text === 'retry me');
+    expect(retried?.status).toBe('sent');
+    // The row that carried the pending send must not survive the win —
+    // the operation id IS the clientMessageId the retry reuses.
+    expect(removeOutboxMock).toHaveBeenCalledWith(pending!.clientMessageId);
   });
 });
 

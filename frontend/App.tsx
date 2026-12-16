@@ -488,24 +488,30 @@ export default function App() {
   // The drain's settlement lands on the conversation store immediately
   // (wave 9 R2): a reconciled send reaches 'sent' and a terminal refusal
   // (400 scam block / 403 block-or-membership-loss) reaches 'failed' on the
-  // local bubble — without waiting for the next thread sync.
+  // local bubble — without waiting for the next thread sync. Exhausted
+  // retries (transient failures that used up the attempt budget) settle to
+  // 'failed' too: the row has left the pending set, so the bubble must show
+  // the failure with its retry affordance instead of promising a delivery
+  // no automatic attempt will ever carry again.
   React.useEffect(() => {
     const onReconciled = (conversationId: string, clientMessageId: string) =>
       settleDrainedChatMessage(conversationId, clientMessageId, 'sent');
     const onRejected = (conversationId: string, clientMessageId: string) =>
       settleDrainedChatMessage(conversationId, clientMessageId, 'failed');
+    const onExhausted = (conversationId: string, clientMessageId: string) =>
+      settleDrainedChatMessage(conversationId, clientMessageId, 'failed');
     resumeCreatorUploads().catch(() => undefined);
     // Publication attempts are durable and ambiguous by design: reconcile at
     // startup too, not only when the publish sheet happens to mount again.
     reconcilePublicationAttempts().catch(() => undefined);
-    initChatOutboxDrain(onReconciled, onRejected);
-    drainChatOutbox(onReconciled, onRejected).catch(() => undefined);
+    initChatOutboxDrain(onReconciled, onRejected, onExhausted);
+    drainChatOutbox(onReconciled, onRejected, onExhausted).catch(() => undefined);
     initOutboxDrain();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         resumeCreatorUploads().catch(() => undefined);
         reconcilePublicationAttempts().catch(() => undefined);
-        drainChatOutbox(onReconciled, onRejected).catch(() => undefined);
+        drainChatOutbox(onReconciled, onRejected, onExhausted).catch(() => undefined);
         runSyncListingDraft();
         void useStore.getState().syncWishlistChanges().catch(() => undefined);
         // Surface notifications that were persisted while the app was

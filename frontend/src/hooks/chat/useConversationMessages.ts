@@ -36,7 +36,7 @@ import {
   markConversationReadBatchOnApi,
 } from "../../services/chatApi";
 import { uploadMedia } from "../../services/mediaUpload";
-import { enqueueChatMessage, drainChatOutbox, settleDrainedChatMessage } from "../../services/chatOutbox";
+import { enqueueChatMessage, drainChatOutbox, settleDrainedChatMessage, removeChatOutboxEntry, isDeviceOffline } from "../../services/chatOutbox";
 import {
   useChatMessageEvent,
   useChatMessageDeletedEvent,
@@ -70,6 +70,25 @@ import { INITIAL_MESSAGES } from "./types";
 // ./types) is the single message shape. This alias is used in
 // store-interaction signatures for readability.
 type ConversationMessage = Message;
+
+/**
+ * The pending status a failed send earns, decided by what the device knows
+ * at the moment of failure:
+ *
+ * - offline → `queued` ("waiting for connection"): the send never left the
+ *   device, or its reply was lost to the dropped link. Telling an offline
+ *   user "confirming delivery" about a message that was never sent is a
+ *   lie of the same family as a fabricated success.
+ * - link up → `reconciling` ("confirming delivery"): the outcome is
+ *   genuinely unknown — the server may hold the message.
+ *
+ * Both persist to the durable outbox; the drain settles either one to
+ * sent/failed with the same `clientMessageId`, so the label is the only
+ * difference the pending state carries.
+ */
+async function pendingStatusForFailedSend(): Promise<'queued' | 'reconciling'> {
+  return (await isDeviceOffline()) ? 'queued' : 'reconciling';
+}
 
 /** Strip a message's content fields and mark it deleted-for-everyone so the
  *  row renders the tombstone instead of the payload. */
@@ -263,12 +282,13 @@ export function useConversationMessages({
         // P1-02: An empty full sync is authoritative — the server has no
         // messages for this conversation. Converge the local state to the
         // empty list instead of retaining stale local messages. In-flight
-        // optimistic messages (sending/draft) are preserved so a just-sent
-        // bubble is not wiped before the server confirms it.
+        // optimistic messages (sending/draft) and offline-queued sends are
+        // preserved so a just-sent or waiting bubble is not wiped before
+        // the server confirms it.
         const localMessages = messagesRef.current;
         const preserved: Message[] = [];
         for (const m of localMessages) {
-          if (m.status === 'sending' || m.status === 'draft') {
+          if (m.status === 'sending' || m.status === 'draft' || m.status === 'queued') {
             preserved.push(m);
           }
         }
@@ -306,13 +326,13 @@ export function useConversationMessages({
       const preservedHistory: Message[] = [];
       const preservedTail: Message[] = [];
       for (const m of localMessages) {
-        if (m.status === 'sending' || m.status === 'draft') {
-          // In-flight optimistic messages must survive sync — the server
-          // has not confirmed them yet. Exception: the server ALREADY
-          // carries this message (id or clientMessageId match — e.g. an
-          // offer card persisted before the realtime event arrived). The
-          // synced copy is authoritative; keeping the echo would render a
-          // permanent duplicate 'sending' bubble.
+        if (m.status === 'sending' || m.status === 'draft' || m.status === 'queued') {
+          // In-flight optimistic messages and offline-queued sends must
+          // survive sync — the server has not confirmed them yet. Exception:
+          // the server ALREADY carries this message (id or clientMessageId
+          // match — e.g. an offer card persisted before the realtime event
+          // arrived). The synced copy is authoritative; keeping the echo
+          // would render a permanent duplicate 'sending' bubble.
           if (
             serverIds.has(m.id) ||
             (m.clientMessageId && serverClientIds.has(m.clientMessageId))
@@ -337,8 +357,11 @@ export function useConversationMessages({
         // not return has failed to persist — mark it failed so the user
         // can retry instead of silently losing it. A *received* message
         // absent in-window was deleted or moderation-filtered server-side
-        // — dropping it is the truthful convergence, not "failed".
-        if (m.sender === 'me' && (m.status === 'sent' || m.status === 'reconciling' || !m.status)) {
+        // — dropping it is the truthful convergence, not "failed". A
+        // message already 'failed' (terminal refusal or exhausted
+        // retries) stays failed: dropping it would take the retry
+        // affordance — and the message itself — away on the next sync.
+        if (m.sender === 'me' && (m.status === 'sent' || m.status === 'reconciling' || m.status === 'failed' || !m.status)) {
           preservedTail.push({ ...m, status: 'failed' as const });
         }
       }
@@ -1088,6 +1111,22 @@ export function useConversationMessages({
           ),
         );
       },
+      // Retries exhausted: the row has left the pending set, so no automatic
+      // attempt will ever carry it again. Mirrors the rejection settlement —
+      // the bubble shows the failure with its retry affordance — but the
+      // cause differs: a manual retry re-sends with the same clientMessageId
+      // and can still succeed, where a terminal refusal can never succeed.
+      (exhaustedConversationId, clientMessageId) => {
+        settleDrainedChatMessage(exhaustedConversationId, clientMessageId, 'failed');
+        if (exhaustedConversationId !== conversationId) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.clientMessageId === clientMessageId
+              ? { ...m, status: "failed" as const }
+              : m,
+          ),
+        );
+      },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1284,9 +1323,14 @@ export function useConversationMessages({
             { clientMessageId },
             { id: serverMsg.id, status: "sent", readStatus: "sent", date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
+          // The send succeeded — clear any outbox row for this
+          // clientMessageId so a retry that won never leaves a 'failed'
+          // row claiming a delivery that no longer needs one. No-op when
+          // the first send never had a row.
+          removeChatOutboxEntry(clientMessageId).catch(() => undefined);
           performance.mark("chat:delivered");
         })
-        .catch((err: unknown) => {
+        .catch(async (err: unknown) => {
           if (err instanceof ApiRequestError && err.status === 400) {
             show(
               namespaceT('messaging')('safety.scamBlockToast'),
@@ -1321,17 +1365,18 @@ export function useConversationMessages({
             return;
           }
           // P0.2: A dropped response is an UNKNOWN outcome, not a known
-          // failure. The server may have accepted the message. Mark as
-          // "reconciling" — the user sees a quiet pending state, not a
-          // failure. The next sync or realtime event will reconcile via
-          // clientMessageId. Only after a retry attempt also fails do we
-          // show "failed".
+          // failure. The server may have accepted the message. The pending
+          // label names what the device knows: offline → "queued" (the send
+          // never left; the outbox replays it on reconnect), link up →
+          // "reconciling" (genuinely unknown). The next sync or realtime
+          // event reconciles via clientMessageId either way.
+          const pendingStatus = await pendingStatusForFailedSend();
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === localId ? { ...m, status: "reconciling" as const } : m,
+              m.id === localId ? { ...m, status: pendingStatus } : m,
             ),
           );
-          patchStoreMessage({ clientMessageId }, { status: "reconciling" });
+          patchStoreMessage({ clientMessageId }, { status: pendingStatus });
           // P0.14: Persist to the durable outbox so the message is flushed
           // automatically when connectivity returns. The clientMessageId
           // ensures idempotent replay — the server will return the original
@@ -1440,13 +1485,16 @@ export function useConversationMessages({
             { id: msgId, clientMessageId },
             { id: serverMsg.id, status: "sent", uploadStatus: "sent", mediaUri: canonicalUrl, date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
+          // The send succeeded — clear any outbox row for this
+          // clientMessageId (no-op when the first send never had one).
+          removeChatOutboxEntry(clientMessageId).catch(() => undefined);
         })
-        .catch((err: unknown) => {
+        .catch(async (err: unknown) => {
           // Terminal rejections mirror the text/document paths — a scam
           // block (400) or a recipient-block/membership loss (403) can
           // never succeed on retry. Queueing it to the outbox would
           // promise an impossible delivery: the drain drops 400s but
-          // retries 403s five times and then stops, leaving the bubble
+          // backoff-retries 403s until exhaustion, leaving the bubble
           // 'reconciling' forever. Fail visibly instead.
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
@@ -1468,18 +1516,20 @@ export function useConversationMessages({
           }
           // P0.4: The upload succeeded but the message send response was
           // dropped — this is an UNKNOWN outcome, not a known failure. The
-          // server may have created the message. Enter reconciling state and
-          // enqueue to the durable outbox so the drain can replay with the
-          // same clientMessageId (server dedups) and canonical URL (no
-          // re-upload needed).
+          // server may have created the message. The pending label names
+          // what the device knows (offline → queued, link up →
+          // reconciling) and the message goes to the durable outbox so the
+          // drain can replay with the same clientMessageId (server dedups)
+          // and canonical URL (no re-upload needed).
+          const pendingStatus = await pendingStatusForFailedSend();
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, status: "reconciling" as const, uploadStatus: "sent" as const, mediaUri: canonicalUrl } : m,
+              m.id === msgId ? { ...m, status: pendingStatus, uploadStatus: "sent" as const, mediaUri: canonicalUrl } : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { status: "reconciling", uploadStatus: "sent", mediaUri: canonicalUrl },
+            { status: pendingStatus, uploadStatus: "sent", mediaUri: canonicalUrl },
           );
           enqueueChatMessage({
             conversationId,
@@ -1575,8 +1625,11 @@ export function useConversationMessages({
             { id: msgId, clientMessageId },
             { id: serverMsg.id, status: "sent", uploadStatus: "sent", documentUri: canonicalUrl, date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
+          // The send succeeded — clear any outbox row for this
+          // clientMessageId (no-op when the first send never had one).
+          removeChatOutboxEntry(clientMessageId).catch(() => undefined);
         })
-        .catch((err: unknown) => {
+        .catch(async (err: unknown) => {
           // Terminal rejections mirror the text path — a block/membership
           // loss can never succeed on retry.
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
@@ -1597,15 +1650,18 @@ export function useConversationMessages({
             );
             return;
           }
-          // Upload succeeded, send outcome unknown — reconcile, don't fail.
+          // Upload succeeded, send outcome unknown — the pending label
+          // names what the device knows (offline → queued, link up →
+          // reconciling); don't fail.
+          const pendingStatus = await pendingStatusForFailedSend();
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, status: "reconciling" as const, uploadStatus: "sent" as const, documentUri: canonicalUrl } : m,
+              m.id === msgId ? { ...m, status: pendingStatus, uploadStatus: "sent" as const, documentUri: canonicalUrl } : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { status: "reconciling", uploadStatus: "sent", documentUri: canonicalUrl },
+            { status: pendingStatus, uploadStatus: "sent", documentUri: canonicalUrl },
           );
           enqueueChatMessage({
             conversationId,
@@ -1690,13 +1746,16 @@ export function useConversationMessages({
             { id: msgId, clientMessageId },
             { id: serverMsg.id, status: "sent", uploadStatus: "sent", voiceUri: canonicalUrl, date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
+          // The send succeeded — clear any outbox row for this
+          // clientMessageId (no-op when the first send never had one).
+          removeChatOutboxEntry(clientMessageId).catch(() => undefined);
         })
-        .catch((err: unknown) => {
+        .catch(async (err: unknown) => {
           // Terminal rejections mirror the text/media/document paths — a
           // scam block (400) or a recipient-block/membership loss (403)
           // can never succeed on retry, so the bubble must fail visibly
-          // instead of entering 'reconciling' + the outbox and promising
-          // a delivery that is impossible.
+          // instead of entering the pending state + the outbox and
+          // promising a delivery that is impossible.
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
               err.status === 400
@@ -1715,15 +1774,18 @@ export function useConversationMessages({
             );
             return;
           }
-          // Upload succeeded, send outcome unknown — reconcile, don't fail.
+          // Upload succeeded, send outcome unknown — the pending label
+          // names what the device knows (offline → queued, link up →
+          // reconciling); don't fail.
+          const pendingStatus = await pendingStatusForFailedSend();
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === msgId ? { ...m, status: "reconciling" as const, uploadStatus: "sent" as const, voiceUri: canonicalUrl } : m,
+              m.id === msgId ? { ...m, status: pendingStatus, uploadStatus: "sent" as const, voiceUri: canonicalUrl } : m,
             ),
           );
           patchStoreMessage(
             { id: msgId, clientMessageId },
-            { status: "reconciling", uploadStatus: "sent", voiceUri: canonicalUrl },
+            { status: pendingStatus, uploadStatus: "sent", voiceUri: canonicalUrl },
           );
           enqueueChatMessage({
             conversationId,
@@ -1976,12 +2038,19 @@ export function useConversationMessages({
                 { id: msgId, clientMessageId },
                 { id: serverMsg.id, status: "sent", readStatus: "sent", date: serverMsg.date, moderationState: serverMsg.moderationState },
               );
+              // The retry won — clear the durable row for this
+              // clientMessageId. An exhausted entry settled the bubble to
+              // 'failed'; without this the row would keep claiming a
+              // failure the sent message no longer carries.
+              removeChatOutboxEntry(clientMessageId).catch(() => undefined);
             })
-            .catch((err: unknown) => {
+            .catch(async (err: unknown) => {
               // Mirror the first-send contract: terminal rejections (scam
               // block 400, recipient-block/membership loss 403) fail
               // visibly; a dropped response is an UNKNOWN outcome and goes
-              // back to reconciling + the durable outbox, not a hard fail.
+              // back to the pending state + the durable outbox, not a hard
+              // fail. The pending label names what the device knows
+              // (offline → queued, link up → reconciling).
               if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
                 show(
                   err.status === 400
@@ -1997,12 +2066,13 @@ export function useConversationMessages({
                 patchStoreMessage({ id: msgId, clientMessageId }, { status: "failed" });
                 return;
               }
+              const pendingStatus = await pendingStatusForFailedSend();
               setMessages((p) =>
                 p.map((m) =>
-                  m.id === msgId ? { ...m, status: "reconciling" as const } : m,
+                  m.id === msgId ? { ...m, status: pendingStatus } : m,
                 ),
               );
-              patchStoreMessage({ id: msgId, clientMessageId }, { status: "reconciling" });
+              patchStoreMessage({ id: msgId, clientMessageId }, { status: pendingStatus });
               enqueueChatMessage({
                 conversationId,
                 clientMessageId,
@@ -2205,12 +2275,15 @@ export function useConversationMessages({
             { clientMessageId },
             { id: serverMsg.id, status: 'sent', readStatus: 'sent', date: serverMsg.date, moderationState: serverMsg.moderationState },
           );
+          // The send succeeded — clear any outbox row for this
+          // clientMessageId (no-op when the first send never had one).
+          removeChatOutboxEntry(clientMessageId).catch(() => undefined);
         })
-        .catch((err: unknown) => {
+        .catch(async (err: unknown) => {
           // Terminal rejections mirror the text/media/document/voice paths —
           // a scam block (400) or recipient-block/membership loss (403) can
           // never succeed on retry, so the card must fail visibly instead of
-          // sitting in 'reconciling' and promising an impossible delivery.
+          // entering the pending state and promising an impossible delivery.
           if (err instanceof ApiRequestError && (err.status === 400 || err.status === 403)) {
             show(
               err.status === 400
@@ -2227,15 +2300,18 @@ export function useConversationMessages({
             return;
           }
           // Dropped response — unknown outcome. The server may have created
-          // the card; reconcile via clientMessageId and queue the durable
-          // outbox replay exactly like a text send (the listingShare
-          // snapshot rides in metadata, which the drain replays verbatim).
+          // the card; the pending label names what the device knows
+          // (offline → queued, link up → reconciling) and the durable
+          // outbox replay is queued exactly like a text send (the
+          // listingShare snapshot rides in metadata, which the drain
+          // replays verbatim).
+          const pendingStatus = await pendingStatusForFailedSend();
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === localId ? { ...m, status: 'reconciling' as const } : m,
+              m.id === localId ? { ...m, status: pendingStatus } : m,
             ),
           );
-          patchStoreMessage({ clientMessageId }, { status: 'reconciling' });
+          patchStoreMessage({ clientMessageId }, { status: pendingStatus });
           enqueueChatMessage({
             conversationId,
             clientMessageId,

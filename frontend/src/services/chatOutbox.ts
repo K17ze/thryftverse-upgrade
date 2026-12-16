@@ -10,17 +10,35 @@
  *
  * Lifecycle:
  *   1. User sends message → optimistic bubble painted with `clientMessageId`
- *   2. HTTP send fails (network error) → message enters `reconciling` state
- *   3. If still failing after retry → message is enqueued to the outbox
- *   4. NetInfo reconnect event → `drainChatOutbox()` fires
- *   5. Each pending message is sent via the canonical API with its original
+ *   2. HTTP send fails (network error) → the message is enqueued to the
+ *      outbox and the bubble enters a pending state that names the truth:
+ *      `queued` when NetInfo reports the device offline (the send never
+ *      left, or its reply was lost to the dropped link — "waiting for
+ *      connection"), `reconciling` when the link was up (the server may or
+ *      may not hold the message — "confirming delivery")
+ *   3. NetInfo reconnect event → `drainChatOutbox()` fires (also app start,
+ *      foreground, and conversation open)
+ *   4. Each pending message is sent via the canonical API with its original
  *      `clientMessageId` → server replays or creates, returns server ID
- *   6. On success → outbox row deleted, local message reconciled to `sent`
- *   7. On terminal refusal (400 scam block / invalid payload, 403 block or
+ *   5. On success → outbox row deleted, settlement reported through
+ *      `onReconciled` so the local bubble reaches `sent`
+ *   6. On terminal refusal (400 scam block / invalid payload, 403 block or
  *      membership loss) → row deleted, settlement reported through
  *      `onRejected` so the local bubble fails visibly — retrying can never
  *      succeed, so backoff would promise an impossible delivery
- *   8. On transient failure → exponential backoff, `attempt_count` incremented
+ *   7. On transient failure → `attempt_count` incremented; the row stays
+ *      pending for the next drain
+ *   8. When the attempts reach `CHAT_OUTBOX_MAX_ATTEMPTS` the row settles
+ *      as `failed` and leaves the pending set — settlement reported through
+ *      `onExhausted` so the bubble shows the failure with its retry
+ *      affordance instead of promising a delivery no automatic attempt will
+ *      ever carry again. Unlike a terminal refusal, a MANUAL retry re-sends
+ *      with the same `clientMessageId` and can still succeed.
+ *
+ * The drain never runs while the device is offline: an offline drain cannot
+ * deliver anything, and every attempt it makes would burn an
+ * `attempt_count` toward exhaustion for a send the device could not make.
+ * It waits for the reconnect trigger instead.
  */
 import NetInfo from '@react-native-community/netinfo';
 import { getDb, isDbAvailable } from '../storage/db';
@@ -45,8 +63,47 @@ export interface ChatOutboxEntry {
 }
 
 /**
+ * Transient failures a chat send tolerates before the outbox entry settles
+ * as `failed` and stops being retried automatically. The entry exhausts on
+ * the attempt that brings its count to this number — the SQL in
+ * `markChatOutboxEntryFailed` and its doc comment state the same threshold,
+ * so the retry promise the bubble makes is the one this number keeps.
+ */
+const CHAT_OUTBOX_MAX_ATTEMPTS = 4;
+
+/**
+ * True when NetInfo reports the device disconnected right now. Two chat
+ * paths ask it, and they ask opposite questions with the same answer:
+ *
+ * - the drain — an offline drain cannot deliver anything, so it returns
+ *   without touching a row instead of burning `attempt_count` on sends the
+ *   device could not make (the reconnect listener re-runs it when the link
+ *   returns);
+ * - the send-failure classifier in `useConversationMessages` — a send that
+ *   failed with the link down is `queued` ("waiting for connection"), not
+ *   `reconciling` ("confirming delivery"), because there is nothing to
+ *   confirm until the connection returns.
+ *
+ * `isConnected === null` (unknown) is NOT offline — only a provable
+ * disconnect blocks. NetInfo itself rejecting (bare bridge, web/test
+ * runtime with no network module) is not offline either: a missing
+ * detector must never block a drain that might deliver.
+ */
+export async function isDeviceOffline(): Promise<boolean> {
+  try {
+    const state = await NetInfo.fetch();
+    return state.isConnected === false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Enqueue a chat message to the durable outbox. Called when the network
- * send fails and the message enters the "reconciling" → "queued" path.
+ * send fails and the bubble enters its pending state — `queued` when the
+ * device is offline, `reconciling` when the outcome is genuinely unknown.
+ * The row is what makes the pending state honest: the drain replays it
+ * with the same `clientMessageId` when connectivity returns.
  */
 export async function enqueueChatMessage(input: {
   conversationId: string;
@@ -130,26 +187,43 @@ export async function removeChatOutboxEntry(operationId: string, scope: AccountS
 
 /**
  * Mark an outbox entry as failed with an error message and incremented
- * attempt count. After 5 attempts, the entry is marked as 'failed' and
- * stops being retried automatically.
+ * attempt count. The entry exhausts — settles as `failed` and stops being
+ * retried automatically — once its attempt count reaches
+ * `CHAT_OUTBOX_MAX_ATTEMPTS`.
+ *
+ * Returns the state the row actually settled into, read back from the row
+ * itself: the drain reports exhaustion from the row's real state, never by
+ * re-deriving the threshold in a second place that could drift from the SQL.
+ * With no database (or a stale account scope) nothing was recorded, so the
+ * honest answer is `pending` — no settlement is reported for a row that
+ * does not exist.
  */
 export async function markChatOutboxEntryFailed(
   operationId: string,
   error: string,
   scope: AccountScope = getAccountScope(),
-): Promise<void> {
-  if (!isDbAvailable()) return;
+): Promise<'failed' | 'pending'> {
+  if (!isDbAvailable()) return 'pending';
   const db = await getDb(scope);
-  if (!isAccountScopeCurrent(scope)) return;
+  if (!isAccountScopeCurrent(scope)) return 'pending';
+  // `attempt_count + 1` states the post-increment count explicitly: the
+  // entry exhausts when the count THIS failure produces reaches the
+  // threshold, not one attempt earlier or later.
   db.execute(
     `UPDATE mutation_outbox
      SET attempt_count = attempt_count + 1,
          last_error = ?,
-         state = CASE WHEN attempt_count >= 4 THEN 'failed' ELSE 'pending' END
+         state = CASE WHEN attempt_count + 1 >= ${CHAT_OUTBOX_MAX_ATTEMPTS} THEN 'failed' ELSE 'pending' END
      WHERE operation_id = ?;`,
     error,
     operationId,
   );
+  const settled = db.execute(
+    `SELECT state FROM mutation_outbox WHERE operation_id = ?;`,
+    operationId,
+  );
+  const row = settled.rows.length > 0 ? settled.rows.item(0) : undefined;
+  return row !== undefined && String(row.state) === 'failed' ? 'failed' : 'pending';
 }
 
 /**
@@ -157,9 +231,9 @@ export async function markChatOutboxEntryFailed(
  * bubble reaches its honest state without waiting for the next thread
  * sync: 'sent' when the server confirmed (or replayed) the message,
  * 'failed' when the drain met a terminal refusal (400 scam block / invalid
- * payload, 403 recipient block / membership loss). Matched by
- * `clientMessageId`; a no-op when the row is not in the store — the
- * settlement never fabricates one.
+ * payload, 403 recipient block / membership loss) or the entry's transient
+ * retries ran out. Matched by `clientMessageId`; a no-op when the row is
+ * not in the store — the settlement never fabricates one.
  */
 export function settleDrainedChatMessage(
   conversationId: string,
@@ -175,7 +249,7 @@ export function settleDrainedChatMessage(
 
 /**
  * Drain the chat outbox — attempt to send all pending messages.
- * Called on NetInfo reconnect and on app foreground.
+ * Called on NetInfo reconnect, app foreground and conversation open.
  *
  * Uses the original `clientMessageId` for idempotent replay: the server
  * will either return the already-created message (if the original send
@@ -185,16 +259,31 @@ export function settleDrainedChatMessage(
  * a 403 (recipient block / membership loss) are terminal refusals — the
  * send paths' own assertions say retrying can never succeed. Silently
  * deleting the row would leave the local bubble 'reconciling' forever
- * (400), and five backoff retries on an impossible delivery are a promise
- * the server already broke (403). Both stop here and report the settlement
+ * (400), and backoff retries on an impossible delivery are a promise the
+ * server already broke (403). Both stop here and report the settlement
  * through `onRejected` so the caller can fail the bubble visibly.
+ *
+ * Exhaustion (messages department, outbox-truth wave): when transient
+ * failures reach `CHAT_OUTBOX_MAX_ATTEMPTS` the row settles as `failed`
+ * and leaves the pending set — no automatic attempt will ever carry it
+ * again. The settlement is reported through `onExhausted` so the bubble
+ * shows the failure with its retry affordance instead of sitting in
+ * 'reconciling' forever. This is NOT a terminal refusal: a manual retry
+ * re-sends with the same `clientMessageId` and can still succeed, which
+ * is why it settles through its own callback instead of `onRejected`.
  */
 export async function drainChatOutbox(
   onReconciled?: (conversationId: string, clientMessageId: string) => void,
   onRejected?: (conversationId: string, clientMessageId: string, reason: 'invalid' | 'forbidden') => void,
+  onExhausted?: (conversationId: string, clientMessageId: string, lastError: string) => void,
 ): Promise<void> {
   const scope = getAccountScope();
   if (!scope.ownerId) return;
+  // Connectivity guard: an offline drain cannot deliver anything, and
+  // every attempt it makes would burn an `attempt_count` toward
+  // exhaustion for a send the device could not make. Wait for the
+  // reconnect trigger instead — the rows are durable, nothing is lost.
+  if (await isDeviceOffline()) return;
   const entries = await getPendingChatOutbox(scope);
   if (!isAccountScopeCurrent(scope)) return;
   if (entries.length === 0) return;
@@ -250,7 +339,16 @@ export async function drainChatOutbox(
         continue;
       }
       const errorMsg = error instanceof Error ? error.message : String(error);
-      await markChatOutboxEntryFailed(entry.operationId, errorMsg, scope);
+      const settled = await markChatOutboxEntryFailed(entry.operationId, errorMsg, scope);
+      if (!isAccountScopeCurrent(scope)) return;
+      // The retries ran out: the row left the pending set, so no automatic
+      // attempt will ever carry it again. Report the settlement so the
+      // bubble can stop promising a delivery and show the failure with its
+      // retry affordance — the retry is the user's, and it re-sends with
+      // the same `clientMessageId`.
+      if (settled === 'failed') {
+        onExhausted?.(entry.conversationId, entry.clientMessageId, errorMsg);
+      }
     }
   }
 }
@@ -265,13 +363,14 @@ let isDraining = false;
 export function initChatOutboxDrain(
   onReconciled?: (conversationId: string, clientMessageId: string) => void,
   onRejected?: (conversationId: string, clientMessageId: string, reason: 'invalid' | 'forbidden') => void,
+  onExhausted?: (conversationId: string, clientMessageId: string, lastError: string) => void,
 ): void {
   if (unsubscribeNetInfo) return;
 
   unsubscribeNetInfo = NetInfo.addEventListener((state) => {
     if (state.isConnected && !isDraining) {
       isDraining = true;
-      drainChatOutbox(onReconciled, onRejected)
+      drainChatOutbox(onReconciled, onRejected, onExhausted)
         .catch(() => undefined)
         .finally(() => {
           isDraining = false;

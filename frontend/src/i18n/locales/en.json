@@ -2751,6 +2751,8 @@
       "deselectMessage": "Deselect message",
       "pinnedMessageA11y": "Pinned message from {{name}}",
       "confirmingDelivery": "Confirming delivery",
+      "waitingForConnection": "Waiting for connection",
+      "couldntDeliver": "Couldn't deliver",
       "heldForReview": "Only you can see this",
       "heldForReviewA11y": "Held for review — only you can see this message",
       "sending": "Sending…",

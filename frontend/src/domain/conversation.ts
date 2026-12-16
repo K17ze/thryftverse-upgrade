@@ -82,8 +82,16 @@ export interface Message {
   botId?: string;
   /** True when the message was generated in demo mode (clearly labelled). */
   isDemo?: boolean;
-  /** Delivery lifecycle for optimistic/synced messages. */
-  status?: 'sending' | 'sent' | 'failed' | 'draft' | 'reconciling';
+  /** Delivery lifecycle for optimistic/synced messages.
+   *  `queued` is the offline pending state: the send failed while the
+   *  device was disconnected, so it never reached the server (or its reply
+   *  was lost to the dropped link) and the durable outbox replays it when
+   *  the connection returns. `reconciling` is the genuinely unknown
+   *  outcome — the link was up and the server may or may not hold the
+   *  message. The two never collapse into one glyph: telling an offline
+   *  user "confirming delivery" about a message that was never sent is the
+   *  same lie as claiming it was delivered. */
+  status?: 'sending' | 'sent' | 'failed' | 'draft' | 'reconciling' | 'queued';
   /**
    * A risk decision held this message: the row was stored, the sender can
    * read it, and no other participant ever receives it. Server verdict only

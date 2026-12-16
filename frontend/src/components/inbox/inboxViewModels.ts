@@ -68,6 +68,9 @@ export function deriveInboxDeliveryStatus(message?: Message): InboxDeliveryStatu
   if (
     message.status === 'sending' ||
     message.status === 'reconciling' ||
+    // Offline-queued is still an unconfirmed send — the row is in the
+    // durable outbox waiting for the connection, not delivered.
+    message.status === 'queued' ||
     message.status === 'draft' ||
     message.uploadStatus === 'uploading'
   ) {
