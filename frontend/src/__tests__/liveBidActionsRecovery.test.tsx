@@ -16,17 +16,20 @@ import TestRenderer, { act } from 'react-test-renderer';
 const placeStreamBidMock = vi.hoisted(() => vi.fn());
 const checkBidStatusMock = vi.hoisted(() => vi.fn());
 const lookupBidOutcomeMock = vi.hoisted(() => vi.fn());
+const buyNowDuringStreamMock = vi.hoisted(() => vi.fn());
+const settleLotMock = vi.hoisted(() => vi.fn());
 vi.mock('../services/liveShoppingApi', () => ({
   placeStreamBid: (...args: unknown[]) => placeStreamBidMock(...args),
   checkBidStatus: (...args: unknown[]) => checkBidStatusMock(...args),
   lookupBidOutcome: (...args: unknown[]) => lookupBidOutcomeMock(...args),
-  buyNowDuringStream: vi.fn(),
-  settleLot: vi.fn(),
+  buyNowDuringStream: (...args: unknown[]) => buyNowDuringStreamMock(...args),
+  settleLot: (...args: unknown[]) => settleLotMock(...args),
 }));
 
 // ── Hook leaf dependencies ───────────────────────────────────────────────
+const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: vi.fn(), goBack: vi.fn() }),
+  useNavigation: () => ({ navigate: navigateMock, goBack: vi.fn() }),
   useFocusEffect: () => {},
 }));
 vi.mock('../hooks/useHaptic', () => ({
@@ -60,6 +63,7 @@ import {
   saveLiveBidAttempt,
   type LiveBidAttempt,
 } from '../services/liveBidAttemptStore';
+import { ApiRequestError } from '../lib/apiClient';
 import type { LiveLot } from '../services/liveShoppingApi';
 
 // ── Probe — exposes the hook's return + lets the test rotate the lot ─────
@@ -136,7 +140,10 @@ beforeEach(() => {
   placeStreamBidMock.mockReset();
   checkBidStatusMock.mockReset();
   lookupBidOutcomeMock.mockReset();
+  buyNowDuringStreamMock.mockReset();
+  settleLotMock.mockReset();
   showToastMock.mockReset();
+  navigateMock.mockReset();
 });
 
 describe('handleBid — the attempt identity precedes the POST', () => {
@@ -269,5 +276,203 @@ describe('check result — recovery ignores the displayed lot', () => {
       amount: 42,
       clientBidId,
     });
+  });
+});
+
+// ── Buy-now unknown outcome (§37.7 discipline on the money mutation) ─────
+// A lost buy-now response is ambiguous — the purchase may have committed.
+// The contract: a warning-state pin with the "Check result" path, never an
+// error toast (the old couldNotPurchase lie) and never a success; the
+// retry resolves through the engine's idempotent replay on the SAME lot.
+describe('buy-now unknown outcome', () => {
+  it('a lost buy-now response pins the unknown outcome — no error toast, no success', async () => {
+    buyNowDuringStreamMock.mockRejectedValue(new Error('socket hangup'));
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleBuyNow();
+    });
+
+    // The pin carries the mutation and the lot it was created for.
+    expect(api.current!.purchaseCheck).toEqual({ action: 'buy_now', lotId: 'lot-1' });
+    expect(api.current!.purchaseCheckPending).toBe(false);
+    // Neither direction fabricated: no failure claim, no completion claim.
+    expect(showToastMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('the retry resolves the committed order through the same-lot replay', async () => {
+    buyNowDuringStreamMock
+      .mockRejectedValueOnce(new Error('socket hangup'))
+      .mockResolvedValueOnce({
+        success: true,
+        lot: { status: 'sold', orderId: 'ord-9' },
+        orderId: 'ord-9',
+        reservationId: 'rsv-1',
+      });
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleBuyNow();
+    });
+    expect(api.current!.purchaseCheck).toEqual({ action: 'buy_now', lotId: 'lot-1' });
+
+    await act(async () => {
+      await api.current!.handleCheckPurchaseStatus();
+    });
+
+    // The retry hit the SAME endpoint with the SAME lot identity — the
+    // engine's replay (winner_id + order_id anchored on the lot) resolves
+    // the committed order instead of creating a second one.
+    expect(buyNowDuringStreamMock).toHaveBeenCalledTimes(2);
+    expect(buyNowDuringStreamMock.mock.calls[1]).toEqual(['sess-1', 'lot-1']);
+    expect(navigateMock).toHaveBeenCalledWith('Checkout', { orderId: 'ord-9', reservationId: 'rsv-1' });
+    // Resolved — the notice clears and the lot keeps the order link.
+    expect(api.current!.purchaseCheck).toBeNull();
+    expect(api.current!.purchaseCheckPending).toBe(false);
+  });
+
+  it('a deterministic server refusal keeps its honest error and pins nothing', async () => {
+    // The service returns the parsed 409 reason for terminal refusals —
+    // only the ambiguous (network-class) window becomes unknown.
+    buyNowDuringStreamMock.mockResolvedValue({
+      success: false,
+      lot: null,
+      orderId: null,
+      reservationId: null,
+      error: 'This lot has already been sold',
+    });
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleBuyNow();
+    });
+
+    expect(showToastMock).toHaveBeenCalledWith('This lot has already been sold', 'error');
+    expect(api.current!.purchaseCheck).toBeNull();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('a further transport failure on the check keeps the notice — the outcome stays unknown', async () => {
+    buyNowDuringStreamMock
+      .mockRejectedValueOnce(new Error('socket hangup'))
+      .mockRejectedValueOnce(new Error('still down'));
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleBuyNow();
+    });
+
+    await act(async () => {
+      await api.current!.handleCheckPurchaseStatus();
+    });
+
+    // Still unknown — the check remains offered; nothing is fabricated.
+    expect(api.current!.purchaseCheck).toEqual({ action: 'buy_now', lotId: 'lot-1' });
+    expect(showToastMock).not.toHaveBeenCalled();
+  });
+
+  it('dismissing the notice clears it without fabricating an outcome', async () => {
+    buyNowDuringStreamMock.mockRejectedValue(new Error('socket hangup'));
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleBuyNow();
+    });
+
+    await act(async () => {
+      api.current!.dismissPurchaseCheck();
+    });
+
+    expect(api.current!.purchaseCheck).toBeNull();
+    expect(showToastMock).not.toHaveBeenCalled();
+  });
+});
+
+// ── Settle unknown outcome — the same discipline on the settlement call ──
+describe('settle unknown outcome', () => {
+  it('a lost settle response pins the unknown outcome — the order may exist', async () => {
+    settleLotMock.mockRejectedValue(new Error('socket hangup'));
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleCompleteCheckout();
+    });
+
+    expect(api.current!.purchaseCheck).toEqual({ action: 'settle', lotId: 'lot-1' });
+    expect(showToastMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('a server refusal (409) on settle is a terminal error, not an unknown outcome', async () => {
+    settleLotMock.mockRejectedValue(
+      new ApiRequestError("Lot cannot be settled from status 'passed'", 409),
+    );
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleCompleteCheckout();
+    });
+
+    // The server answered — the honest error stands; no unknown state.
+    expect(api.current!.purchaseCheck).toBeNull();
+    expect(showToastMock).toHaveBeenCalledWith(
+      "Lot cannot be settled from status 'passed'",
+      'error',
+    );
+  });
+
+  it('the settle retry resolves the committed order through the lot.order_id replay', async () => {
+    settleLotMock
+      .mockRejectedValueOnce(new Error('socket hangup'))
+      .mockResolvedValueOnce({
+        orderId: 'ord-7',
+        reservationId: 'rsv-2',
+        reservationStatus: 'active',
+        reservationExpiresAt: '2026-12-16T12:00:00.000Z',
+        status: 'order_created',
+      });
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleCompleteCheckout();
+    });
+    expect(api.current!.purchaseCheck).toEqual({ action: 'settle', lotId: 'lot-1' });
+
+    await act(async () => {
+      await api.current!.handleCheckPurchaseStatus();
+    });
+
+    expect(settleLotMock).toHaveBeenCalledTimes(2);
+    expect(settleLotMock.mock.calls[1]).toEqual(['sess-1', 'lot-1']);
+    expect(navigateMock).toHaveBeenCalledWith('Checkout', { orderId: 'ord-7', reservationId: 'rsv-2' });
+    expect(api.current!.purchaseCheck).toBeNull();
+  });
+
+  it('a terminal refusal on the settle retry clears the notice with the honest error', async () => {
+    settleLotMock
+      .mockRejectedValueOnce(new Error('socket hangup'))
+      .mockRejectedValueOnce(new ApiRequestError('Lot has no winner to settle against', 409));
+
+    const api: { current: Api | null } = { current: null };
+    await mountProbe(api);
+    await act(async () => {
+      await api.current!.handleCompleteCheckout();
+    });
+
+    await act(async () => {
+      await api.current!.handleCheckPurchaseStatus();
+    });
+
+    expect(api.current!.purchaseCheck).toBeNull();
+    expect(showToastMock).toHaveBeenCalledWith('Lot has no winner to settle against', 'error');
   });
 });

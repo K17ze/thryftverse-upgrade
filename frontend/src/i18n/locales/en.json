@@ -6899,7 +6899,11 @@
       "title": "Bid status unknown",
       "subtitle": "We couldn't confirm your bid.",
       "checkResult": "Check result",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "purchaseTitle": "Order status unknown",
+      "purchaseSubtitle": "We lost connection before your purchase was confirmed. It may have gone through.",
+      "settleTitle": "Checkout status unknown",
+      "settleSubtitle": "We lost connection before checkout was confirmed. It may have gone through."
     },
     "extension": {
       "remaining": "ext {{count}}/{{max}}",
@@ -6925,6 +6929,8 @@
       "closeBidSheet": "Close bid sheet",
       "checkBidStatus": "Check bid status",
       "dismissBidStatus": "Dismiss bid status notice",
+      "checkOrderStatus": "Check order status",
+      "dismissOrderStatus": "Dismiss order status notice",
       "completeCheckout": "Complete checkout for your won lot",
       "viewLotDetails": "View {{title}} details",
       "viewLotDetailsFallback": "View lot details",
@@ -16061,7 +16067,19 @@
       "futureTimeError": "Pick a future time to schedule this show.",
       "goLiveFailed": "Could not start the stream — try again.",
       "scheduleFailed": "Could not schedule the show — try again.",
-      "listingA11y": "{{title}}, {{price}}"
+      "listingA11y": "{{title}}, {{price}}",
+      "buyNowLabel": "Buy now",
+      "buyNowA11y": "Buy now price",
+      "reserveLabel": "Reserve",
+      "reserveA11y": "Reserve price",
+      "invalidBuyNow": "Enter a valid buy now price",
+      "buyNowBelowListing": "Buy now must be greater than the listing price",
+      "invalidReserve": "Enter a valid reserve price",
+      "reserveBelowListing": "Reserve price must be at least the listing price",
+      "reserveAboveBuyNow": "Reserve must be at or below the Buy Now price",
+      "windowLabel": "Bidding window",
+      "windowPreset": "{{minutes}} min",
+      "windowPresetA11y": "Bidding window {{minutes}} min"
     },
     "live": {
       "starting": "Starting…",
@@ -16115,7 +16133,11 @@
       "toastCloseFailed": "Could not close the lot — try again.",
       "toastCancelFailed": "Could not cancel the lot — try again.",
       "toastNextFailed": "Could not move to the next lot — try again.",
-      "toastSettleFailed": "Could not settle the lot — try again."
+      "toastSettleFailed": "Could not settle the lot — try again.",
+      "termsBuyNow": "Buy now {{price}}",
+      "termsReserve": "Reserve {{price}}",
+      "termsWindow": "{{minutes}} min window",
+      "termsClosesAt": "Closes {{time}}"
     },
     "summary": {
       "title": "Stream ended",

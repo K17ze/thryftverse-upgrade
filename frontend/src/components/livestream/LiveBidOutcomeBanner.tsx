@@ -1,7 +1,13 @@
 /**
- * LiveBidOutcomeBanner — shown when a bid's outcome is unknown: the bid may
- * have committed, so the banner offers a real idempotent re-check instead
- * of fabricating a confirmation.
+ * LiveBidOutcomeBanner — the live viewer's unknown-outcome notice: the bid,
+ * buy-now or settlement response was lost, so the mutation may have
+ * committed and the surface offers a real idempotent re-check instead of
+ * fabricating a confirmation or a failure.
+ *
+ * The copy is passed in — the bid and the purchase grammars each name
+ * their own mutation — while the warning register (accent, surface,
+ * border, and the polite live-region announcement every status surface
+ * uses) is the one PaymentStateBanner's unknown_outcome stage established.
  */
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
@@ -12,33 +18,49 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { useAppTranslation } from '../../i18n/useAppTranslation';
+
+/** The notice's copy — every string the banner renders, resolved by the
+ *  caller from its own namespace so the mutation is named truthfully. */
+export interface LiveOutcomeBannerCopy {
+  title: string;
+  subtitle: string;
+  checkLabel: string;
+  dismissLabel: string;
+  checkA11yLabel: string;
+  dismissA11yLabel: string;
+}
 
 interface LiveBidOutcomeBannerProps {
   checkPending: boolean;
   onCheck: () => void;
   onDismiss: () => void;
+  copy: LiveOutcomeBannerCopy;
 }
 
-export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss }: LiveBidOutcomeBannerProps) {
+export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss, copy }: LiveBidOutcomeBannerProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { t } = useAppTranslation('liveStreamViewer');
 
   return (
     <View
       style={[styles.unknownBanner, { backgroundColor: colors.surface, borderColor: colors.warningBorder, top: insets.top + Space.lg }]}
       pointerEvents="box-none"
+      // The interim state must announce: a lost response leaves the screen
+      // visually quiet, so the notice is the only signal the outcome is
+      // unresolved — the same polite live-region contract the payment and
+      // withdrawal surfaces give their reconciling states.
+      accessibilityLiveRegion="polite"
+      accessibilityRole="alert"
     >
       <View style={styles.unknownBannerContent}>
         <AppIcon name="warning" size={IconSize.md} color="warningText" accessible={false} />
         <View style={styles.unknownBannerText}>
           <Text style={[styles.unknownBannerTitle, { color: colors.textPrimary }]}>
-            {t('unknown.title')}
+            {copy.title}
           </Text>
           <Text style={[styles.unknownBannerSubtitle, { color: colors.textSecondary }]}>
-            {t('unknown.subtitle')}
+            {copy.subtitle}
           </Text>
         </View>
       </View>
@@ -49,14 +71,14 @@ export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss }: LiveB
           style={[styles.unknownCheckBtn, { backgroundColor: colors.warning }]}
           hapticFeedback="medium"
           accessibilityRole="button"
-          accessibilityLabel={t('a11y.checkBidStatus')}
+          accessibilityLabel={copy.checkA11yLabel}
           accessibilityState={{ busy: checkPending }}
         >
           {checkPending ? (
             <ActivityIndicator size="small" color={colors.onWarning} />
           ) : (
             <Text style={[styles.unknownCheckBtnText, { color: colors.onWarning }]}>
-              {t('unknown.checkResult')}
+              {copy.checkLabel}
             </Text>
           )}
         </AnimatedPressable>
@@ -65,10 +87,10 @@ export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss }: LiveB
           style={styles.unknownDismissBtn}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel={t('a11y.dismissBidStatus')}
+          accessibilityLabel={copy.dismissA11yLabel}
         >
           <Text style={[styles.unknownDismissBtnText, { color: colors.textSecondary }]}>
-            {t('unknown.dismiss')}
+            {copy.dismissLabel}
           </Text>
         </AnimatedPressable>
       </View>

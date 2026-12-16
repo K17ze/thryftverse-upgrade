@@ -78,6 +78,61 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.caption.size,
     fontFamily: TypographyV2.caption.fontFamily,
     fontVariant: ['tabular-nums'] },
+  // ── Setup: per-lot terms + bidding window ──
+  // The terms block sits under a selected lot's row in the same list —
+  // hairlines and label-over-field grammar carry it, no nested surface.
+  lotTermsBlock: {
+    paddingLeft: Space.xxl + Space.sm,
+    paddingRight: Space.xs,
+    paddingBottom: Space.sm,
+    gap: Space.xxs },
+  lotTermsFieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    minHeight: Control.row },
+  // minWidth aligns the two amount fields' left edges across the buy-now
+  // and reserve rows — the labels differ by a few points and the fields
+  // must start on one line.
+  lotTermsFieldLabel: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    minWidth: 72 },
+  lotTermsAmount: {
+    flex: 1,
+    maxWidth: 160 },
+  // Switch grammar matches the auction create surface (48×28 track, 24
+  // thumb); AnimatedPressable's default hit slop carries the 44pt target.
+  lotTermsSwitch: {
+    width: 48,
+    height: 28,
+    borderRadius: Radius.full,
+    padding: Space.xxs,
+    justifyContent: 'center' },
+  lotTermsSwitchThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: Radius.full,
+    backgroundColor: colors.textInverse },
+  lotTermsSwitchThumbOn: {
+    alignSelf: 'flex-end' },
+  lotTermsError: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily },
+  windowChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Space.xs },
+  windowChip: {
+    paddingVertical: Space.xs,
+    paddingHorizontal: Space.md,
+    borderRadius: Radius.md,
+    borderWidth: Stroke.standard,
+    minHeight: Control.row },
+  windowChipText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    fontVariant: ['tabular-nums'] },
   footer: {
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,

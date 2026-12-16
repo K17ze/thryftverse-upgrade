@@ -64,6 +64,9 @@ export function LiveStreamSellerScreen() {
     setLots: broadcast.setLots,
     setCurrentLotIndex: broadcast.setCurrentLotIndex,
     setSettlementStatus: broadcast.setSettlementStatus,
+    // The show's configured bidding window — sent as durationSeconds when
+    // a lot opens; null (resumed session) falls back to the default.
+    openWindowSeconds: broadcast.lotWindowSeconds,
     recordSale: broadcast.recordSale });
 
   const handleTitleChange = useCallback((text: string) => {
@@ -154,6 +157,7 @@ export function LiveStreamSellerScreen() {
               lotActionPending={lotControls.lotActionPending}
               settlePending={lotControls.settlePending}
               endingStream={broadcast.endingStream}
+              configuredWindowSeconds={broadcast.lotWindowSeconds}
               onOpenLot={lotControls.handleOpenLot}
               onCloseLot={lotControls.handleCloseLot}
               onCancelLot={lotControls.handleCancelLot}

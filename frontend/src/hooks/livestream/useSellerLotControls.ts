@@ -37,6 +37,11 @@ interface UseSellerLotControlsOptions {
   setLots: React.Dispatch<React.SetStateAction<LiveLotAggregate[]>>;
   setCurrentLotIndex: React.Dispatch<React.SetStateAction<number>>;
   setSettlementStatus: React.Dispatch<React.SetStateAction<LotSettlementStatus | null>>;
+  /** The show's configured bidding window (seconds), sent as
+   *  durationSeconds when a lot opens. Null — a resumed session, or a
+   *  caller that configured none — falls back to the historical fixed
+   *  default; the schedule stores no window and the engine keeps none. */
+  openWindowSeconds?: number | null;
   /** Record a confirmed sale (sold status + positive high bid) into the
    *  broadcast stats owned by useSellerBroadcast. lotId dedupes against
    *  the realtime lot.sold event. */
@@ -50,6 +55,7 @@ export function useSellerLotControls({
   setLots,
   setCurrentLotIndex,
   setSettlementStatus,
+  openWindowSeconds,
   recordSale }: UseSellerLotControlsOptions) {
   const haptic = useHaptic();
   const { show } = useToast();
@@ -104,10 +110,11 @@ export function useSellerLotControls({
     setLotActionPending(true);
     haptic.medium();
     try {
-      // Send the default duration so the server sets closes_at and the
-      // auto-close sweep can pick the lot up if the host walks away.
+      // Send the show's configured window so the server sets closes_at and
+      // the auto-close sweep can pick the lot up if the host walks away;
+      // no configured window falls back to the historical fixed default.
       const updated = await openLot(sessionId, currentLot.id, {
-        durationSeconds: DEFAULT_LOT_DURATION_SECONDS,
+        durationSeconds: openWindowSeconds ?? DEFAULT_LOT_DURATION_SECONDS,
       });
       setLots((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
       setSettlementStatus(null);
@@ -117,7 +124,7 @@ export function useSellerLotControls({
     } finally {
       setLotActionPending(false);
     }
-  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, setSettlementStatus, t]);
+  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, setSettlementStatus, openWindowSeconds, t]);
 
   const handleCloseLot = useCallback(async () => {
     if (!sessionId || !currentLot || lotActionPending) return;

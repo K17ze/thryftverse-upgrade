@@ -26,6 +26,10 @@ interface LiveSellerLotPanelProps {
   lotActionPending: boolean;
   settlePending: boolean;
   endingStream: boolean;
+  /** The show's configured bidding window (seconds) — stated on a
+   *  scheduled lot as the window it will open with. Null (resumed session,
+   *  no setup submitted) states nothing. */
+  configuredWindowSeconds?: number | null;
   onOpenLot: () => void;
   onCloseLot: () => void;
   onCancelLot: () => void;
@@ -46,6 +50,7 @@ export function LiveSellerLotPanel({
   lotActionPending,
   settlePending,
   endingStream,
+  configuredWindowSeconds,
   onOpenLot,
   onCloseLot,
   onCancelLot,
@@ -113,6 +118,32 @@ export function LiveSellerLotPanel({
     }
     return lotStatusLabel(currentLot.status, t);
   })();
+
+  // The lot's configured terms, stated before the hammer: the buy-now and
+  // reserve the schedule wrote (fail-closed — null renders no segment; the
+  // viewer projection deliberately carries neither reserve), and the
+  // window — the configured window while the lot is scheduled, the
+  // authoritative deadline once it is open (closes_at moves with
+  // anti-snipe extensions, so the deadline shown is the server's).
+  const termsLine = (() => {
+    if (['sold', 'passed', 'cancelled'].includes(currentLot.status)) return null;
+    const segments: string[] = [];
+    if (currentLot.buyNowPriceMinor != null && currentLot.buyNowPriceMinor > 0) {
+      segments.push(t('lot.termsBuyNow', { price: formatFromFiat(currentLot.buyNowPriceMinor / 100, 'GBP') }));
+    }
+    if (currentLot.reservePriceMinor != null) {
+      segments.push(t('lot.termsReserve', { price: formatFromFiat(currentLot.reservePriceMinor / 100, 'GBP') }));
+    }
+    if (currentLot.status === 'scheduled' && configuredWindowSeconds != null) {
+      segments.push(t('lot.termsWindow', { minutes: configuredWindowSeconds / 60 }));
+    } else if (
+      (currentLot.status === 'open' || currentLot.status === 'closing')
+      && currentLot.closesAt
+    ) {
+      segments.push(t('lot.termsClosesAt', { time: formatTime(currentLot.closesAt) }));
+    }
+    return segments.length > 0 ? segments.join(' · ') : null;
+  })();
   const settleText = settlementLabel(settlementStatus, t)
     ?? (currentLot.orderId ? t('lot.settleOrderCreated') : null);
 
@@ -139,6 +170,11 @@ export function LiveSellerLotPanel({
               {statusText}
             </Text>
           </View>
+          {termsLine ? (
+            <Text style={[styles.lotPanelSettle, { color: colors.textSecondary }]}>
+              {termsLine}
+            </Text>
+          ) : null}
           {bidLine ? (
             <Text style={[styles.lotPanelSettle, { color: colors.textSecondary }]}>
               {bidLine}

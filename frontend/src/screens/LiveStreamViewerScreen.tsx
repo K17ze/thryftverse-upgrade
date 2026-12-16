@@ -107,11 +107,15 @@ export function LiveStreamViewerScreen() {
     bidOutcome,
     bidCheckPending,
     settlePending,
+    purchaseCheck,
+    purchaseCheckPending,
     handleBid,
     handleCheckBidStatus,
     handleBuyNow,
     handleCompleteCheckout,
-    dismissUnknownBid } = useLiveBidActions({ sessionId, currentLot, setCurrentLot, closeBidSheet });
+    handleCheckPurchaseStatus,
+    dismissUnknownBid,
+    dismissPurchaseCheck } = useLiveBidActions({ sessionId, currentLot, setCurrentLot, closeBidSheet });
 
   const {
     isFollowing,
@@ -256,13 +260,41 @@ export function LiveStreamViewerScreen() {
         />
       </KeyboardAvoidingView>
 
-      {/* ── Unknown bid outcome — the bid may have committed; offer a real
-          idempotent re-check, never fabricate confirmation ── */}
-      {bidOutcome === 'unknown' ? (
+      {/* ── Unknown outcome — the bid or the purchase may have committed;
+          offer a real idempotent re-check, never fabricate confirmation.
+          One banner slot: an unresolved purchase (money) takes precedence
+          over the bid notice; resolving it lets the bid notice surface. ── */}
+      {purchaseCheck ? (
+        <LiveBidOutcomeBanner
+          checkPending={purchaseCheckPending}
+          onCheck={handleCheckPurchaseStatus}
+          onDismiss={dismissPurchaseCheck}
+          copy={{
+            title: purchaseCheck.action === 'settle'
+              ? t('unknown.settleTitle')
+              : t('unknown.purchaseTitle'),
+            subtitle: purchaseCheck.action === 'settle'
+              ? t('unknown.settleSubtitle')
+              : t('unknown.purchaseSubtitle'),
+            checkLabel: t('unknown.checkResult'),
+            dismissLabel: t('unknown.dismiss'),
+            checkA11yLabel: t('a11y.checkOrderStatus'),
+            dismissA11yLabel: t('a11y.dismissOrderStatus'),
+          }}
+        />
+      ) : bidOutcome === 'unknown' ? (
         <LiveBidOutcomeBanner
           checkPending={bidCheckPending}
           onCheck={handleCheckBidStatus}
           onDismiss={dismissUnknownBid}
+          copy={{
+            title: t('unknown.title'),
+            subtitle: t('unknown.subtitle'),
+            checkLabel: t('unknown.checkResult'),
+            dismissLabel: t('unknown.dismiss'),
+            checkA11yLabel: t('a11y.checkBidStatus'),
+            dismissA11yLabel: t('a11y.dismissBidStatus'),
+          }}
         />
       ) : null}
 

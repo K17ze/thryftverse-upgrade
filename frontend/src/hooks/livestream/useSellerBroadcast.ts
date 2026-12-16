@@ -48,6 +48,7 @@ import {
   type LotSnapshot,
   type LotSettlementStatus } from '../../services/liveShoppingApi';
 import type { SellerPhase } from './types';
+import type { LiveSellerLotSetup } from './liveLotConfig';
 
 /**
  * Host camera/mic publish lifecycle. 'unavailable' means the publish
@@ -97,6 +98,11 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
   // the live surface is stale until replay or a resnapshot lands, and the
   // UI says so rather than presenting it as fresh.
   const [reconnecting, setReconnecting] = useState(false);
+  // The show's configured bidding window (seconds), submitted with go-live.
+  // The schedule stores no window and the engine keeps none, so this is
+  // per-app-session state: a resumed show falls back to the default window
+  // at open. Exposed so the lot controls send it as durationSeconds.
+  const [lotWindowSeconds, setLotWindowSeconds] = useState<number | null>(null);
 
   const startedAtRef = useRef<number>(0);
   const sessionId = session?.roomId ?? null;
@@ -456,7 +462,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
 
   // ── Actions ──
 
-  const handleGoLive = useCallback(async () => {
+  const handleGoLive = useCallback(async (lotSetup?: LiveSellerLotSetup) => {
     if (selectedListings.length === 0 || goingLive) return;
     haptic.medium();
     setGoingLive(true);
@@ -465,14 +471,22 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       // 1. Create the session on the backend.
       const created = await createBroadcastSession({
         title: title.trim() || t('setup.defaultTitle') });
-      // 2. Schedule the selected listings as real lots.
+      // 2. Schedule the selected listings as real lots — each carries the
+      //    host's configured buy-now / reserve terms (scheduleLotSchema,
+      //    migration 357). No setup = auction-only lots, the historical
+      //    shape. The setup arrives pre-validated by the form; a lot with
+      //    no terms simply sends neither field.
       const scheduled: LiveLotAggregate[] = [];
       for (let i = 0; i < selectedListings.length; i += 1) {
         const listing = selectedListings[i];
+        const terms = lotSetup?.lots[listing.id];
         const lot = await scheduleLot(created.roomId, {
           listingId: listing.id,
           lotNumber: i + 1,
-          startPriceMinor: Math.round((listing.priceGbp ?? 0) * 100) });
+          startPriceMinor: Math.round((listing.priceGbp ?? 0) * 100),
+          ...(terms?.buyNowPriceMinor != null ? { buyNowPriceMinor: terms.buyNowPriceMinor } : {}),
+          ...(terms?.reservePriceMinor != null ? { reservePriceMinor: terms.reservePriceMinor } : {}),
+        });
         scheduled.push(lot);
       }
       // 3. Point viewers at the first lot.
@@ -509,6 +523,10 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         ? new Date(started.startedAt).getTime()
         : Date.now();
       setPhase('live');
+      // The show's window rides with the go-live: the lot controls send it
+      // as durationSeconds when lots open. Set only after the session is
+      // live — a failed go-live keeps the previous state untouched.
+      setLotWindowSeconds(lotSetup?.windowSeconds ?? null);
       haptic.success();
     } catch (e) {
       setSetupError(e instanceof Error ? e.message : t('setup.goLiveFailed'));
@@ -527,7 +545,10 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
    * Returns true when the session was created so the UI can advance to its
    * confirmation state; failures land in `setupError` like go-live errors.
    */
-  const handleScheduleShow = useCallback(async (scheduledStartAt: string): Promise<boolean> => {
+  const handleScheduleShow = useCallback(async (
+    scheduledStartAt: string,
+    lotSetup?: LiveSellerLotSetup,
+  ): Promise<boolean> => {
     if (selectedListings.length === 0 || goingLive || scheduling) return false;
     const start = new Date(scheduledStartAt).getTime();
     if (Number.isNaN(start) || start <= Date.now()) {
@@ -544,14 +565,21 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         title: title.trim() || t('setup.defaultTitle'),
         scheduledStartAt });
       // 2. Schedule the selected listings as real lots (same contract as
-      //    go-live — lot scheduling runs on 'created' sessions).
+      //    go-live — lot scheduling runs on 'created' sessions, buy-now and
+      //    reserve included). The configured window is NOT carried: the
+      //    seller navigates away from this surface, and the engine stores
+      //    no window — a scheduled show's lots open on the default window.
       const scheduled: LiveLotAggregate[] = [];
       for (let i = 0; i < selectedListings.length; i += 1) {
         const listing = selectedListings[i];
+        const terms = lotSetup?.lots[listing.id];
         const lot = await scheduleLot(created.roomId, {
           listingId: listing.id,
           lotNumber: i + 1,
-          startPriceMinor: Math.round((listing.priceGbp ?? 0) * 100) });
+          startPriceMinor: Math.round((listing.priceGbp ?? 0) * 100),
+          ...(terms?.buyNowPriceMinor != null ? { buyNowPriceMinor: terms.buyNowPriceMinor } : {}),
+          ...(terms?.reservePriceMinor != null ? { reservePriceMinor: terms.reservePriceMinor } : {}),
+        });
         scheduled.push(lot);
       }
       // 3. Point the session at the first lot — best-effort, same as go-live.
@@ -614,6 +642,10 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     setLots,
     currentLotIndex,
     setCurrentLotIndex,
+    /** The show's configured bidding window — null when no setup was
+     *  submitted (resumed session). The lot controls send it as
+     *  durationSeconds when a lot opens. */
+    lotWindowSeconds,
     settlementStatus,
     setSettlementStatus,
     viewerCount,
