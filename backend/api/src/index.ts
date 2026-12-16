@@ -384,7 +384,7 @@ import {
   evaluatePreBidCancellation,
   foldDueAuctionPreBids,
 } from './lib/auctionPreBids.js';
-import { maskBidderHandle } from './lib/bidderMask.js';
+import { maskBidderHandleForViewer } from './lib/bidderHandle.js';
 import {
   readDatabaseNow,
   resolveCanonicalLifecycle,
@@ -40987,9 +40987,10 @@ app.get('/auctions/:auctionId/bids', async (request, reply) => {
       // Masked at the source (G-02): everyone but the viewer sees the
       // eBay-shape alias; the viewer's own row stays whole so the UI
       // can say "You". bidActivity is masked identically.
-      bidderUsername: maskBidderHandle(row.bidder_username, {
-        isViewer: viewerUserId === row.bidder_id,
-      }),
+      bidderUsername: maskBidderHandleForViewer(
+        row.bidder_username,
+        viewerUserId === row.bidder_id,
+      ),
       amountGbp: Number(row.amount_gbp),
       // Server-generated proxy defence/advance row — clients may tag it
       // "Automatic" in the bid ledger.
@@ -43791,9 +43792,10 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       // projection as GET /auctions/:auctionId/bids) — a raw id to third
       // parties would defeat the masked handle via the public profile read.
       bidderId: viewerUserId === b.bidder_id ? b.bidder_id : null,
-      bidderUsername: maskBidderHandle(b.bidder_username, {
-        isViewer: viewerUserId === b.bidder_id,
-      }),
+      bidderUsername: maskBidderHandleForViewer(
+        b.bidder_username,
+        viewerUserId === b.bidder_id,
+      ),
       amountGbp: Number(b.amount_gbp),
       createdAt: b.created_at,
       isAuto: b.is_auto === true,

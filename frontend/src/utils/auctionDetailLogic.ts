@@ -1301,21 +1301,22 @@ function anonymizeBidder(username: string, isViewer: boolean): string {
   if (isViewer) return t('auction.presentation.bidder.you');
   if (!username) return t('auction.presentation.bidder.anonymous');
   // The server now masks other bidders' handles before they leave the API
-  // (`maskBidderHandle` → "m***y", or "unknown" when the row has no handle) and
-  // sends the viewer's own row verbatim. Masking a mask would render "j*•••", so an
-  // already-masked wire value passes through unchanged. Older servers still send
-  // full usernames, and those are masked here exactly as before — this only stops
-  // the double mask.
+  // (canonical `maskBidderHandle`: "m***y", or "u***"/"a***" for absent and
+  // 1–2-char handles) and sends the viewer's own row verbatim. Masking a mask
+  // would render "j*•••", so an already-masked wire value passes through
+  // unchanged. Older servers still send full usernames, and those are masked
+  // here exactly as before — this only stops the double mask.
   if (SERVER_MASKED_HANDLE.test(username)) return username;
   // Show first 2 chars + "•••" to preserve privacy while giving a sense of identity
   if (username.length <= 2) return `${username[0]}•••`;
   return `${username.slice(0, 2)}•••`;
 }
 
-/** A wire handle the server has already masked: first char + "***" + last char,
- *  or the literal placeholder it sends for an absent handle. Usernames cannot
- *  contain '*', so this cannot collide with a real handle. */
-const SERVER_MASKED_HANDLE = /^.\*{3}.$|^unknown$/i;
+/** A wire handle the server has already masked under the canonical grammar:
+ *  first char + "***" + optional last char ("m***y", or "u***"/"a***" for
+ *  absent and 1–2-char handles). Usernames cannot contain '*', so this
+ *  cannot collide with a real handle. */
+const SERVER_MASKED_HANDLE = /^.\*{3}[a-z]?$/i;
 
 export function formatBidActivityRow(
   bid: {

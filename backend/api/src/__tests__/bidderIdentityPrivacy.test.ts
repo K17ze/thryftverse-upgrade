@@ -1,8 +1,8 @@
 // Bidder identity is masked on every public read path — and the mask is only
 // a mask if the raw id never rides along beside it.
 //
-// The auction surfaces mask handles at the source (lib/bidderMask.ts,
-// lib/bidderHandle.ts: "a leaked id is what this exists to prevent") and the
+// The auction surfaces mask handles at the source (lib/bidderHandle.ts — the
+// one canonical mask module: "a leaked id is what this exists to prevent") and the
 // retraction broadcast already states the rule in code: "No bidderId — the
 // topic is public and unmasking who dropped out leaks the masked-ledger
 // identity." Three paths violated it by shipping the raw `bidder_id` next to
