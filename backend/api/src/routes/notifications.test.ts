@@ -4,7 +4,11 @@ import test from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 
-import { registerNotificationRoutes } from "./notifications.js";
+import {
+  registerNotificationRoutes,
+  ACTION_REQUIRED_EVENT_TYPES,
+  NOTIFICATION_BADGE_DISPLAY_CAP,
+} from "./notifications.js";
 import {
   NOTIFICATION_EVENT_REGISTRY,
   NOTIFICATION_FILTER_EVENT_TYPES,
@@ -73,6 +77,10 @@ const isReadAllQuery = (text: string) =>
   text.includes("UPDATE notification_events") &&
   text.includes("read_at IS NULL") &&
   !text.includes("RETURNING");
+
+const isUnreadCountQuery = (text: string) =>
+  text.includes("COUNT(*) FILTER") &&
+  text.includes("FROM notification_events");
 
 // ── Test app builder ─────────────────────────────────────────────────────────
 
@@ -415,6 +423,145 @@ test("GET /notifications/events requires authentication", async () => {
   });
 
   assert.equal(response.statusCode, 401);
+
+  await app.close();
+});
+
+// ── GET /notifications/unread-count — badge split contract ───────────────────
+// The badge count splits into the raw unread total, its action-required
+// subset (the feed's "Needs attention" classification), and the
+// badge-display-capped total. The split must never invent an urgency
+// taxonomy: the subset derives from the V2 registry's requiresAction plus
+// the producer payload raise — the exact expression the events endpoint's
+// V2 projection computes — so badge and feed section cannot disagree.
+
+test("GET /notifications/unread-count returns the split counts", async () => {
+  let countParams: unknown[] | null = null;
+  const db = createMockDb((text, params) => {
+    if (isUnreadCountQuery(text)) {
+      countParams = params;
+      return rows([{ count: "12", urgent: "3" }]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/notifications/unread-count",
+    headers: authHeaders("user_1"),
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), {
+    ok: true,
+    unreadCount: 12,
+    urgentCount: 3,
+    displayCount: 12,
+  });
+  // The urgent subset is scoped to the requesting user.
+  assert.equal(countParams?.[0], "user_1");
+
+  await app.close();
+});
+
+test("GET /notifications/unread-count caps displayCount at the badge display cap", async () => {
+  const db = createMockDb((text) => {
+    if (isUnreadCountQuery(text)) {
+      // 150 unread, 7 of them action-required.
+      return rows([{ count: "150", urgent: "7" }]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/notifications/unread-count",
+    headers: authHeaders("user_1"),
+  });
+
+  assert.equal(response.statusCode, 200);
+  const payload = response.json();
+  // The raw total and the urgent subset stay uncapped — the cap is a
+  // display concern, and a consumer that renders the subset caps it too.
+  assert.equal(payload.unreadCount, 150);
+  assert.equal(payload.urgentCount, 7);
+  assert.equal(payload.displayCount, NOTIFICATION_BADGE_DISPLAY_CAP);
+  assert.equal(NOTIFICATION_BADGE_DISPLAY_CAP, 99);
+
+  await app.close();
+});
+
+test("GET /notifications/unread-count requires authentication", async () => {
+  const db = createMockDb(() => undefined);
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/notifications/unread-count",
+  });
+
+  assert.equal(response.statusCode, 401);
+
+  await app.close();
+});
+
+test("the urgent subset derives from the registry's requiresAction classification, not the quiet-hours critical set", async () => {
+  // The badge and the feed's Needs-attention section read ONE classification:
+  // the V2 registry's requiresAction. CRITICAL_EVENT_TYPES (workerHelpers)
+  // is a different taxonomy — quiet-hours push timing — and must NOT leak
+  // into the badge: order_cancelled and safety_outcome are critical but ask
+  // nothing of the reader, so the feed files them under Today, not Needs
+  // attention.
+  assert.ok(ACTION_REQUIRED_EVENT_TYPES.includes("auction_outbid"));
+  assert.ok(ACTION_REQUIRED_EVENT_TYPES.includes("offer_created"));
+  assert.ok(ACTION_REQUIRED_EVENT_TYPES.includes("dispatch_extension_proposed"));
+  assert.ok(!ACTION_REQUIRED_EVENT_TYPES.includes("order_cancelled"));
+  assert.ok(!ACTION_REQUIRED_EVENT_TYPES.includes("safety_outcome"));
+  assert.ok(!ACTION_REQUIRED_EVENT_TYPES.includes("chat_message"));
+  assert.ok(!ACTION_REQUIRED_EVENT_TYPES.includes("price_drop"));
+
+  // And the set is exactly the registry's action-required types — derived,
+  // not a hand-maintained list that can drift from the classification the
+  // events endpoint projects.
+  const registryActionTypes = Object.entries(NOTIFICATION_EVENT_REGISTRY)
+    .filter(([, metadata]) => metadata.requiresAction)
+    .map(([eventType]) => eventType)
+    .sort();
+  assert.deepEqual([...ACTION_REQUIRED_EVENT_TYPES].sort(), registryActionTypes);
+});
+
+test("the unread-count query counts the registry subset plus the producer payload raise", async () => {
+  let capturedText = "";
+  let capturedParams: unknown[] | null = null;
+  const db = createMockDb((text, params) => {
+    if (isUnreadCountQuery(text)) {
+      capturedText = text;
+      capturedParams = params;
+      return rows([{ count: "1", urgent: "1" }]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "GET",
+    url: "/notifications/unread-count",
+    headers: authHeaders("user_1"),
+  });
+
+  assert.equal(response.statusCode, 200);
+  // The registry subset is passed as the ANY() parameter…
+  assert.deepEqual(capturedParams?.[1], [...ACTION_REQUIRED_EVENT_TYPES]);
+  // …and the raise predicate mirrors upgradeNotificationEventV2's expression
+  // (payload.requiresAction === true) so an event raised to an action by its
+  // producer counts as urgent exactly where the feed sections it.
+  assert.ok(capturedText.includes("ne.event_type = ANY($2::text[])"));
+  assert.ok(capturedText.includes("payload->'requiresAction' = 'true'::jsonb"));
+  // Unread + non-suppressed scoping is unchanged from the raw count.
+  assert.ok(capturedText.includes("read_at IS NULL"));
+  assert.ok(capturedText.includes("status != 'suppressed'"));
 
   await app.close();
 });

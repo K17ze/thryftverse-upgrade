@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NotificationEventRegistry } from '../services/notificationsApi';
+import { NOTIFICATION_BADGE_DISPLAY_CAP } from '../components/notifications/notificationViewModels';
 
 /**
  * Backend↔frontend registry parity — the client keeps a local mirror of
@@ -22,6 +23,11 @@ type Scalars = { semanticRole: string; attention: string; requiresAction: string
 const BACKEND_REGISTRY_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../../backend/api/src/lib/notificationEventRegistry.ts',
+);
+
+const BACKEND_ROUTE_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../backend/api/src/routes/notifications.ts',
 );
 
 /** Extract the top-level `{ ... }` literal that follows `marker`. */
@@ -127,4 +133,24 @@ describe('backend ↔ frontend notification registry parity', () => {
       expect(frontendEntries[eventType]).toEqual(backendEntries[eventType]);
     },
   );
+});
+
+/**
+ * Badge display-cap parity. The unread-count endpoint caps `displayCount`
+ * at the backend's NOTIFICATION_BADGE_DISPLAY_CAP; the badge grammar caps
+ * its rendered label at the frontend's constant of the same name. The two
+ * must be one number or the server-canonical cap and the client-rendered
+ * cap disagree — source-scanned for the same reason the registry is.
+ */
+describe('badge display-cap parity', () => {
+  it('the frontend cap equals the backend unread-count display cap', () => {
+    const routeSrc = fs.readFileSync(BACKEND_ROUTE_PATH, 'utf-8');
+    const match = /export const NOTIFICATION_BADGE_DISPLAY_CAP\s*=\s*(\d+)/.exec(routeSrc);
+    expect(match, 'backend route must export NOTIFICATION_BADGE_DISPLAY_CAP').not.toBeNull();
+    expect(Number(match?.[1])).toBe(NOTIFICATION_BADGE_DISPLAY_CAP);
+    // The cap is the iOS app-badge convention — the value the app's badge
+    // family has always rendered past (HomeHeader, AppIconButton,
+    // TabNavigator, web notifications page).
+    expect(NOTIFICATION_BADGE_DISPLAY_CAP).toBe(99);
+  });
 });

@@ -154,6 +154,38 @@ for (const [filter, types] of Object.entries(NOTIFICATION_FILTER_EVENT_TYPES)) {
 }
 
 /**
+ * Badge display cap — the largest unread number a badge renders before the
+ * overflow form ("99+"). 99 is the iOS app-badge convention and the cap the
+ * app's badge family already renders (HomeHeader bell, AppIconButton,
+ * TabNavigator inbox, the web notifications page). GET
+ * /notifications/unread-count caps `displayCount` at this value; the
+ * frontend badge grammar applies the same cap to its live count —
+ * notificationBackendParity.test.ts locks the two constants equal so the
+ * server-canonical cap and the client-rendered cap cannot drift.
+ */
+export const NOTIFICATION_BADGE_DISPLAY_CAP = 99;
+
+/**
+ * The urgent subset of the unread badge: exactly the events the feed's
+ * "Needs attention" section buckets. Derived from the V2 registry's
+ * requiresAction classification — the same field `upgradeNotificationEventV2`
+ * projects onto every event row and the feed's sectioning reads — plus the
+ * producer payload raise (`payload.requiresAction === true`), the exact
+ * expression the V2 projection computes. No new urgency taxonomy: the badge
+ * and the feed section read one classification and cannot disagree.
+ *
+ * Deliberately NOT workerHelpers' CRITICAL_EVENT_TYPES: that set governs
+ * quiet-hours push timing (order_cancelled and safety_outcome are critical
+ * but ask nothing of the reader), so counting it as "urgent" would make the
+ * badge claim urgency the feed's Needs-attention section does not show.
+ */
+export const ACTION_REQUIRED_EVENT_TYPES: readonly string[] = Object.entries(
+  NOTIFICATION_EVENT_REGISTRY,
+)
+  .filter(([, metadata]) => metadata.requiresAction)
+  .map(([eventType]) => eventType);
+
+/**
  * Per-filter totals for the notification feed's tab badges, keyed by the
  * frontend NotificationFilter keys ('all' | 'unread' | the
  * NOTIFICATION_FILTER_EVENT_TYPES buckets). Counts describe the user's
@@ -629,18 +661,35 @@ export const registerNotificationRoutes = ({
       return unauthorized(reply);
     }
 
-    const result = await db.query<{ count: string }>(
+    // One pass, two counts: the raw unread total and its action-required
+    // subset. The FILTER predicate is the V2 projection's requiresAction
+    // expression verbatim — registry action types, plus a producer that
+    // raised this particular event (`payload.requiresAction === true`) — so
+    // `urgentCount` and the feed's "Needs attention" section can never
+    // disagree. `displayCount` is the badge-ready cap (iOS convention: 99);
+    // `urgentCount` stays the raw subset count — the cap is a display
+    // concern, and a consumer that renders it caps it the same way.
+    const result = await db.query<{ count: string; urgent: string }>(
       `
-        SELECT COUNT(*)::text AS count
-        FROM notification_events
-        WHERE user_id = $1 AND read_at IS NULL AND status != 'suppressed'
+        SELECT COUNT(*)::text AS count,
+               COUNT(*) FILTER (
+                 WHERE ne.event_type = ANY($2::text[])
+                    OR ne.payload->'requiresAction' = 'true'::jsonb
+               )::text AS urgent
+          FROM notification_events ne
+         WHERE ne.user_id = $1 AND ne.read_at IS NULL AND ne.status != 'suppressed'
       `,
-      [authUserId],
+      [authUserId, ACTION_REQUIRED_EVENT_TYPES],
     );
+
+    const unreadCount = Number.parseInt(result.rows[0].count, 10) || 0;
+    const urgentCount = Number.parseInt(result.rows[0].urgent, 10) || 0;
 
     return {
       ok: true,
-      unreadCount: Number.parseInt(result.rows[0].count, 10) || 0,
+      unreadCount,
+      urgentCount,
+      displayCount: Math.min(unreadCount, NOTIFICATION_BADGE_DISPLAY_CAP),
     };
   });
 

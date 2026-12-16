@@ -115,6 +115,32 @@ export function filterLabelForKey(key: NotificationFilter): string {
 }
 
 /**
+ * The badge display cap — the largest unread number the notification badge
+ * renders before the overflow form. Mirrors the backend's
+ * NOTIFICATION_BADGE_DISPLAY_CAP (GET /notifications/unread-count caps its
+ * `displayCount` at the same value); notificationBackendParity.test.ts
+ * locks the two constants equal so the server-canonical cap and the
+ * client-rendered cap cannot drift.
+ */
+export const NOTIFICATION_BADGE_DISPLAY_CAP = 99;
+
+/**
+ * The notification bell badge label. The store's count is the RAW unread
+ * total — every propagation path (realtime bump, mark-read decrement, feed
+ * resync) does arithmetic on it — so the cap is applied here at render:
+ * the count up to the cap, the cap's overflow form past it. Zero (or less)
+ * renders no badge: null tells the caller to hide it rather than showing
+ * "0".
+ */
+export function notificationBadgeLabel(count: number): string | null {
+  if (count <= 0) return null;
+  if (count > NOTIFICATION_BADGE_DISPLAY_CAP) {
+    return `${NOTIFICATION_BADGE_DISPLAY_CAP}+`;
+  }
+  return String(count);
+}
+
+/**
  * Direct mapping from known NotificationEventType → NotificationCardType.
  * This is the structured contract: category is NEVER derived from title/body text.
  * All event types in the V2 registry are covered here.

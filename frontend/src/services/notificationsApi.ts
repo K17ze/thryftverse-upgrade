@@ -1252,9 +1252,31 @@ export async function listNotificationEvents(
   };
 }
 
-export async function getUnreadCount(): Promise<number> {
+/**
+ * The unread-count split. `unreadCount` is the raw total every badge
+ * propagation path maintains (realtime bump, mark-read decrement, feed
+ * resync); `urgentCount` is its action-required subset — the feed's
+ * Needs-attention classification — and `displayCount` is the badge-display
+ * cap applied server-side. `urgentCount` is null when the backend predates
+ * the split: urgency is unknown, not zero (fail-closed — a consumer must
+ * not render "nothing urgent" from an absence).
+ */
+export type NotificationUnreadCounts = {
+  unreadCount: number;
+  urgentCount: number | null;
+  displayCount: number;
+};
+
+export async function getUnreadCount(): Promise<NotificationUnreadCounts> {
   const payload = await fetchJson<NotificationUnreadCountResponse>('/notifications/unread-count');
-  return payload.unreadCount;
+  const unreadCount = typeof payload.unreadCount === 'number' ? payload.unreadCount : 0;
+  return {
+    unreadCount,
+    urgentCount: typeof payload.urgentCount === 'number' ? payload.urgentCount : null,
+    // A pre-split backend reports no capped value; the raw total is the
+    // honest stand-in for the badge's display number.
+    displayCount: typeof payload.displayCount === 'number' ? payload.displayCount : unreadCount,
+  };
 }
 
 export async function markNotificationRead(eventId: string): Promise<void> {

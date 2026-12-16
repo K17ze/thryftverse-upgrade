@@ -294,7 +294,18 @@ export interface NotificationEventsResponse {
 
 export interface NotificationUnreadCountResponse {
   ok: true;
+  /** Raw unread total — every non-suppressed event with `read_at IS NULL`. */
   unreadCount: number;
+  /** Unread events that require user action — the same classification the
+   *  feed's "Needs attention" section uses (V2 registry `requiresAction`
+   *  plus the producer payload raise), so badge and feed can never disagree.
+   *  A raw subset count, not display-capped. Absent on backends predating
+   *  the split — clients must treat absent as unknown, not zero. */
+  urgentCount?: number;
+  /** `unreadCount` capped for badge display at the iOS-convention 99 —
+   *  render it as-is; compare `unreadCount` against the cap for the
+   *  overflow ("99+") form. Absent on backends predating the split. */
+  displayCount?: number;
 }
 
 // ── Devices ─────────────────────────────────────────────────────────────────

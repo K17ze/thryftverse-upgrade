@@ -15,8 +15,15 @@ export function useUnreadNotificationCount() {
       return;
     }
     try {
-      const count = await getUnreadCount();
-      setNotificationCount(count);
+      // The store keeps the RAW unread total — every propagation path
+      // (realtime bump, mark-read decrement, feed resync) does arithmetic
+      // on it, and the badge caps it at render time (notificationBadgeLabel,
+      // same 99 cap the server applies to displayCount). The split's urgent
+      // subset is payload-only until a surface renders it: no badge grammar
+      // consumes urgency today, so nothing here invents client-side urgent
+      // state that could drift from the server's classification.
+      const counts = await getUnreadCount();
+      setNotificationCount(counts.unreadCount);
       lastFetchRef.current = Date.now();
     } catch {
       // best-effort

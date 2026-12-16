@@ -19,6 +19,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { notificationBadgeLabel } from '../notifications/notificationViewModels';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -55,6 +56,11 @@ export function HomeHeader({
     .getParent()
     ?.getParent<NativeStackNavigationProp<RootStackParamList>>();
   const { requireAuth } = useSignupWall();
+
+  // The badge renders the display-capped form of the raw store count — the
+  // same 99 cap the server applies to displayCount (locked equal by
+  // notificationBackendParity.test.ts).
+  const badgeLabel = notificationBadgeLabel(notificationCount);
 
   const headerHeightStyle = useAnimatedStyle(() => {
     return { height: headerHeightSV.value };
@@ -187,10 +193,10 @@ export function HomeHeader({
             accessibilityHint={t('header.notificationsA11yHint')}
           >
             <AppIcon concept="notification" size="lg" color="textPrimary" decorative />
-            {notificationCount > 0 && (
+            {badgeLabel !== null && (
               <View style={styles.notificationBadge} pointerEvents="none" accessible={false}>
                 <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-                  {notificationCount > 99 ? '99+' : notificationCount}
+                  {badgeLabel}
                 </Text>
               </View>
             )}
