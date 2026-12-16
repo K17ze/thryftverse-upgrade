@@ -846,6 +846,7 @@
         "coOwnOrders": "Co-own orders",
         "coOwnHoldings": "Co-own holdings",
         "consents": "Consents",
+        "privacyConsents": "Privacy consents",
         "kycCases": "KYC cases",
         "amlAlerts": "AML alerts",
         "aiUsageEvents": "AI usage events",

@@ -22,6 +22,7 @@ import { db } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { putBinaryObject, presignGetObject, deleteObject } from '../../lib/s3.js';
 import { summariseExportRecords } from '../../lib/exportRecordCounts.js';
+import { EXPORT_ROW_LIMITS, buildExportRowLimits } from '../../lib/exportRowLimits.js';
 
 export interface DsarExportJobData {
   requestId: string;
@@ -43,6 +44,10 @@ interface ExportRow {
   coOwnOrders: unknown[];
   coOwnHoldings: unknown[];
   consents: unknown[];
+  /** The privacy-consent toggles the settings screens write
+   *  (user_privacy_consents) — distinct from `consents`, which records
+   *  acceptance of legal documents. One row per user (primary key). */
+  privacyConsents: unknown | null;
   complianceProfile: unknown | null;
   kycCases: unknown[];
   amlAlerts: unknown[];
@@ -77,6 +82,7 @@ async function gatherExportData(
     coOwnOrders,
     coOwnHoldings,
     consents,
+    privacyConsents,
     profile,
     kycCases,
     amlAlerts,
@@ -104,41 +110,46 @@ async function gatherExportData(
     pool.query('SELECT * FROM user_addresses WHERE user_id = $1 ORDER BY updated_at DESC', [userId]),
     pool.query('SELECT * FROM user_payment_methods WHERE user_id = $1 ORDER BY updated_at DESC', [userId]),
     pool.query('SELECT id, created_at, last_seen_at, revoked_at, user_agent, ip_address FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC', [userId]),
-    pool.query('SELECT * FROM interactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM orders WHERE buyer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM auction_bids WHERE bidder_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM coOwn_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM coOwn_holdings WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM user_consents WHERE user_id = $1 ORDER BY accepted_at DESC LIMIT 1000', [userId]),
+    pool.query(`SELECT * FROM interactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.interactions}`, [userId]),
+    pool.query(`SELECT * FROM orders WHERE buyer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.orders}`, [userId]),
+    pool.query(`SELECT * FROM auction_bids WHERE bidder_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.auctionBids}`, [userId]),
+    pool.query(`SELECT * FROM coOwn_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.coOwnOrders}`, [userId]),
+    pool.query(`SELECT * FROM coOwn_holdings WHERE user_id = $1 ORDER BY updated_at DESC LIMIT ${EXPORT_ROW_LIMITS.coOwnHoldings}`, [userId]),
+    pool.query(`SELECT * FROM user_consents WHERE user_id = $1 ORDER BY accepted_at DESC LIMIT ${EXPORT_ROW_LIMITS.consents}`, [userId]),
+    // The settings consent toggles write here (PATCH /users/me/consent).
+    // Erasure already deletes this table (userErasure.ts); the export used
+    // to skip it, so a data subject could see their legal-document consents
+    // but never the privacy toggles they actually set.
+    pool.query('SELECT * FROM user_privacy_consents WHERE user_id = $1 LIMIT 1', [userId]),
     pool.query('SELECT * FROM user_compliance_profiles WHERE user_id = $1 LIMIT 1', [userId]),
-    pool.query('SELECT * FROM kyc_cases WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
-    pool.query('SELECT * FROM aml_alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
+    pool.query(`SELECT * FROM kyc_cases WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.kycCases}`, [userId]),
+    pool.query(`SELECT * FROM aml_alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.amlAlerts}`, [userId]),
     pool.query(
       `SELECT id, conversation_id, bot_id, provider, model, status,
               input_tokens, output_tokens, total_tokens,
               estimated_cost_microusd, pricing_version, created_at
-       FROM ai_usage_events WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000`,
+       FROM ai_usage_events WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.aiUsageEvents}`,
       [userId],
     ),
-    pool.query('SELECT id, request_type, status, requested_at, completed_at FROM gdpr_requests WHERE user_id = $1 ORDER BY requested_at DESC LIMIT 100', [userId]),
-    pool.query('SELECT * FROM listings WHERE seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
+    pool.query(`SELECT id, request_type, status, requested_at, completed_at FROM gdpr_requests WHERE user_id = $1 ORDER BY requested_at DESC LIMIT ${EXPORT_ROW_LIMITS.gdprHistory}`, [userId]),
+    pool.query(`SELECT * FROM listings WHERE seller_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.listings}`, [userId]),
     pool.query(
-      'SELECT id, conversation_id, kind, text, created_at, edited_at, deleted_at FROM chat_messages WHERE sender_user_id = $1 ORDER BY created_at DESC LIMIT 5000',
+      `SELECT id, conversation_id, kind, text, created_at, edited_at, deleted_at FROM chat_messages WHERE sender_user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.chatMessages}`,
       [userId]
     ),
     pool.query(
       `SELECT wl.* FROM wallet_ledger wl
        JOIN wallets w ON w.id = wl.wallet_id
-       WHERE w.user_id = $1 ORDER BY wl.created_at DESC LIMIT 2000`,
+       WHERE w.user_id = $1 ORDER BY wl.created_at DESC LIMIT ${EXPORT_ROW_LIMITS.walletLedger}`,
       [userId]
     ),
-    pool.query('SELECT * FROM wallet_ize_operations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 2000', [userId]),
-    pool.query('SELECT * FROM payout_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM order_reviews WHERE reviewer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-    pool.query('SELECT * FROM user_saved_listings WHERE user_id = $1 ORDER BY created_at DESC LIMIT 2000', [userId]),
-    pool.query('SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
-    pool.query('SELECT * FROM user_follows WHERE follower_id = $1 OR following_id = $1 ORDER BY created_at DESC LIMIT 5000', [userId]),
-    pool.query('SELECT * FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
+    pool.query(`SELECT * FROM wallet_ize_operations WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.walletOperations}`, [userId]),
+    pool.query(`SELECT * FROM payout_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.payoutRequests}`, [userId]),
+    pool.query(`SELECT * FROM order_reviews WHERE reviewer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.orderReviews}`, [userId]),
+    pool.query(`SELECT * FROM user_saved_listings WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.savedListings}`, [userId]),
+    pool.query(`SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.savedSearches}`, [userId]),
+    pool.query(`SELECT * FROM user_follows WHERE follower_id = $1 OR following_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.follows}`, [userId]),
+    pool.query(`SELECT * FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.blocks}`, [userId]),
     pool.query('SELECT * FROM notification_preferences WHERE user_id = $1 LIMIT 1', [userId]),
     pool.query('SELECT * FROM user_email_preferences WHERE user_id = $1 LIMIT 1', [userId]),
   ]);
@@ -154,6 +165,7 @@ async function gatherExportData(
     coOwnOrders: coOwnOrders.rows,
     coOwnHoldings: coOwnHoldings.rows,
     consents: consents.rows,
+    privacyConsents: privacyConsents.rows[0] ?? null,
     complianceProfile: profile.rows[0] ?? null,
     kycCases: kycCases.rows,
     amlAlerts: amlAlerts.rows,
@@ -189,6 +201,11 @@ export async function processDsarExport(
       ...exportData,
       exportedAt: new Date().toISOString(),
       requestId,
+      // The caps the queries above applied, disclosed in the artifact itself:
+      // a bounded copy that says nothing about its bound reads as the whole
+      // picture (Art. 15(3)). Built from the same constants the LIMIT clauses
+      // interpolate, so the disclosure cannot drift from the queries.
+      rowLimits: buildExportRowLimits(),
     };
 
     const jsonBuffer = Buffer.from(JSON.stringify(exportPayload, null, 2), 'utf8');
@@ -233,6 +250,10 @@ export async function processDsarExport(
           // messages, wallet records, reviews, saved items and follows.
           records: summariseExportRecords(exportData),
           deliveryMethod: 'async_s3_signed_url',
+          // The stored audit row states the same caps as the downloaded
+          // bundle, so the bound travels with the request record, not only
+          // with the file.
+          rowLimits: buildExportRowLimits(),
         }),
       ],
     );

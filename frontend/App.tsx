@@ -55,6 +55,7 @@ import {
   subscribeThemePreferenceChange,
 } from './src/theme/themePreference';
 import { restoreAuthSession } from './src/services/authApi';
+import { shouldGateAppLaunchOnBiometrics } from './src/store/biometricLoginGate';
 import { resumeCreatorUploads } from './src/creator/core/upload';
 import { reconcilePublicationAttempts } from './src/creator/publish/publicationAttemptStore';
 import { getAuthStoreGeneration, useStore } from './src/store/useStore';
@@ -555,8 +556,15 @@ export default function App() {
         // (so the navigator knows they are authenticated) but set the
         // pending flag so AppNavigator shows BiometricLogin as the initial
         // route instead of MainTabs. The BiometricLogin screen clears the
-        // flag after a successful Face ID / Touch ID prompt.
-        if (storedSettings.biometricLoginEnabled) {
+        // flag after a successful Face ID / Touch ID prompt. The gate fires
+        // only with the opt-in preference, a restored session, AND enrolled
+        // biometric hardware (see store/biometricLoginGate.ts) — a device
+        // with no enrolled biometrics must not be force-logged-out on every
+        // launch by the screen's unavailable-hardware fallback.
+        if (await shouldGateAppLaunchOnBiometrics({
+          biometricLoginEnabled: storedSettings.biometricLoginEnabled,
+          snapshot: localAuthSnapshot,
+        })) {
           store.setBiometricLoginPending(true);
         }
         store.login(localAuthSnapshot.user);

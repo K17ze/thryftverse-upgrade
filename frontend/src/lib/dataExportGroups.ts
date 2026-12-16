@@ -2,7 +2,7 @@
  * Every category this app exports, and the group it belongs to.
  *
  * This exists so a claim can be checked instead of asserted. The export screen tells a person their
- * data falls into eight groups; the server produces twenty-seven categories. "The groups cover
+ * data falls into eight groups; the server produces twenty-eight categories. "The groups cover
  * everything" is the kind of sentence that goes false quietly, the same way the earlier thirteen-entry
  * category list went false while the export grew. So the mapping is data here, and
  * dataExportCopyContract.test.ts fails if a category is in no group, in two groups, or in a group that
@@ -86,6 +86,6 @@ export const DATA_EXPORT_GROUPS: DataExportGroup[] = [
     icon: 'notifications',
     titleKey: 'dataExport.groups.choices.title',
     detailKey: 'dataExport.groups.choices.detail',
-    categories: ['consents', 'notificationPreferences', 'emailPreferences', 'gdprHistory'],
+    categories: ['consents', 'privacyConsents', 'notificationPreferences', 'emailPreferences', 'gdprHistory'],
   },
 ];

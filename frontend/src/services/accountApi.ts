@@ -26,6 +26,10 @@ interface RequestDataExportResponse {
     coOwnOrders?: unknown[];
     coOwnHoldings?: unknown[];
     consents?: unknown[];
+    // The settings consent toggles (PATCH /users/me/consent) — one row per
+    // user, sent as a row or null, same shape convention as the preference
+    // rows below.
+    privacyConsents?: Record<string, unknown> | null;
     complianceProfile?: Record<string, unknown> | null;
     kycCases?: unknown[];
     amlAlerts?: unknown[];
@@ -86,7 +90,7 @@ export interface DeleteAccountResult {
  * Field names here are the API contract; the labels are not, and they do not belong in a data-access
  * module. Adding a category to the endpoint means adding one line here and its label in the catalogues.
  *
- * All twenty-seven categories the export builders gather are listed. The thirteen that used to be here
+ * All twenty-eight categories the export builders gather are listed. The thirteen that used to be here
  * left out listings, messages, the wallet ledger and payouts, reviews, saved listings and searches,
  * follows, blocks, the compliance profile and the notification and email preference rows — so a person
  * was told their export held fewer records than the file they downloaded actually contained.
@@ -103,6 +107,7 @@ const EXPORT_CATEGORY_KEYS: { key: keyof RequestDataExportResponse['export']; la
   { key: 'coOwnOrders', labelKey: 'dataExport.categories.coOwnOrders' },
   { key: 'coOwnHoldings', labelKey: 'dataExport.categories.coOwnHoldings' },
   { key: 'consents', labelKey: 'dataExport.categories.consents' },
+  { key: 'privacyConsents', labelKey: 'dataExport.categories.privacyConsents' },
   { key: 'kycCases', labelKey: 'dataExport.categories.kycCases' },
   { key: 'amlAlerts', labelKey: 'dataExport.categories.amlAlerts' },
   { key: 'aiUsageEvents', labelKey: 'dataExport.categories.aiUsageEvents' },

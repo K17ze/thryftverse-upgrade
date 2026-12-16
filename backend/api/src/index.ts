@@ -255,6 +255,8 @@ import {
   resolveClientIp,
   resolveJurisdictionRule,
 } from './lib/compliance.js';
+import { EXPORT_ROW_LIMITS, buildExportRowLimits } from './lib/exportRowLimits.js';
+import { summariseExportRecords } from './lib/exportRecordCounts.js';
 import { clientIpBucket } from './lib/analyticsDedupe.js';
 import {
   getConfiguredClusters,
@@ -17086,6 +17088,7 @@ app.get('/users/me/export', async (request, reply) => {
       coOwnOrders,
       coOwnHoldings,
       consents,
+      privacyConsents,
       profile,
       kycCases,
       amlAlerts,
@@ -17107,15 +17110,20 @@ app.get('/users/me/export', async (request, reply) => {
       client.query('SELECT * FROM user_addresses WHERE user_id = $1 ORDER BY updated_at DESC', [userId]),
       client.query('SELECT * FROM user_payment_methods WHERE user_id = $1 ORDER BY updated_at DESC', [userId]),
       client.query('SELECT id, created_at, last_seen_at, revoked_at, user_agent, ip_address FROM user_sessions WHERE user_id = $1 ORDER BY created_at DESC', [userId]),
-      client.query('SELECT * FROM interactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-      client.query('SELECT * FROM orders WHERE buyer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-      client.query('SELECT * FROM auction_bids WHERE bidder_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-      client.query('SELECT * FROM coOwn_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-      client.query('SELECT * FROM coOwn_holdings WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1000', [userId]),
-      client.query('SELECT * FROM user_consents WHERE user_id = $1 ORDER BY accepted_at DESC LIMIT 1000', [userId]),
+      client.query(`SELECT * FROM interactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.interactions}`, [userId]),
+      client.query(`SELECT * FROM orders WHERE buyer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.orders}`, [userId]),
+      client.query(`SELECT * FROM auction_bids WHERE bidder_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.auctionBids}`, [userId]),
+      client.query(`SELECT * FROM coOwn_orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.coOwnOrders}`, [userId]),
+      client.query(`SELECT * FROM coOwn_holdings WHERE user_id = $1 ORDER BY updated_at DESC LIMIT ${EXPORT_ROW_LIMITS.coOwnHoldings}`, [userId]),
+      client.query(`SELECT * FROM user_consents WHERE user_id = $1 ORDER BY accepted_at DESC LIMIT ${EXPORT_ROW_LIMITS.consents}`, [userId]),
+      // The settings consent toggles write here (PATCH /users/me/consent).
+      // Mirrors the async worker — erasure deletes this table, so the export
+      // must carry it or the synchronous copy silently omits the privacy
+      // toggles the person actually set.
+      client.query('SELECT * FROM user_privacy_consents WHERE user_id = $1 LIMIT 1', [userId]),
       client.query('SELECT * FROM user_compliance_profiles WHERE user_id = $1 LIMIT 1', [userId]),
-      client.query('SELECT * FROM kyc_cases WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
-      client.query('SELECT * FROM aml_alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
+      client.query(`SELECT * FROM kyc_cases WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.kycCases}`, [userId]),
+      client.query(`SELECT * FROM aml_alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.amlAlerts}`, [userId]),
       client.query(
         `SELECT
            id, conversation_id, bot_id, provider, model, status,
@@ -17124,37 +17132,43 @@ app.get('/users/me/export', async (request, reply) => {
          FROM ai_usage_events
          WHERE user_id = $1
          ORDER BY created_at DESC
-         LIMIT 1000`,
+         LIMIT ${EXPORT_ROW_LIMITS.aiUsageEvents}`,
         [userId],
       ),
-      client.query('SELECT id, request_type, status, requested_at, completed_at FROM gdpr_requests WHERE user_id = $1 ORDER BY requested_at DESC LIMIT 100', [userId]),
+      client.query(`SELECT id, request_type, status, requested_at, completed_at FROM gdpr_requests WHERE user_id = $1 ORDER BY requested_at DESC LIMIT ${EXPORT_ROW_LIMITS.gdprHistory}`, [userId]),
       // Own listings — content the user authored is personal data under GDPR.
-      client.query('SELECT * FROM listings WHERE seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
+      client.query(`SELECT * FROM listings WHERE seller_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.listings}`, [userId]),
       // Messages authored by the user (content + metadata only).
       client.query(
-        'SELECT id, conversation_id, kind, text, created_at, edited_at, deleted_at FROM chat_messages WHERE sender_user_id = $1 ORDER BY created_at DESC LIMIT 5000',
+        `SELECT id, conversation_id, kind, text, created_at, edited_at, deleted_at FROM chat_messages WHERE sender_user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.chatMessages}`,
         [userId]
       ),
       // Wallet ledger + 1ZE operations — financial records belonging to the user.
       client.query(
         `SELECT wl.* FROM wallet_ledger wl
          JOIN wallets w ON w.id = wl.wallet_id
-         WHERE w.user_id = $1 ORDER BY wl.created_at DESC LIMIT 2000`,
+         WHERE w.user_id = $1 ORDER BY wl.created_at DESC LIMIT ${EXPORT_ROW_LIMITS.walletLedger}`,
         [userId]
       ),
-      client.query('SELECT * FROM wallet_ize_operations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 2000', [userId]),
-      client.query('SELECT * FROM payout_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
+      client.query(`SELECT * FROM wallet_ize_operations WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.walletOperations}`, [userId]),
+      client.query(`SELECT * FROM payout_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.payoutRequests}`, [userId]),
       // Reviews the user wrote or received as seller.
-      client.query('SELECT * FROM order_reviews WHERE reviewer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
-      client.query('SELECT * FROM user_saved_listings WHERE user_id = $1 ORDER BY created_at DESC LIMIT 2000', [userId]),
-      client.query('SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
-      client.query('SELECT * FROM user_follows WHERE follower_id = $1 OR following_id = $1 ORDER BY created_at DESC LIMIT 5000', [userId]),
-      client.query('SELECT * FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
+      client.query(`SELECT * FROM order_reviews WHERE reviewer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.orderReviews}`, [userId]),
+      client.query(`SELECT * FROM user_saved_listings WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.savedListings}`, [userId]),
+      client.query(`SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.savedSearches}`, [userId]),
+      client.query(`SELECT * FROM user_follows WHERE follower_id = $1 OR following_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.follows}`, [userId]),
+      client.query(`SELECT * FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1 ORDER BY created_at DESC LIMIT ${EXPORT_ROW_LIMITS.blocks}`, [userId]),
       client.query('SELECT * FROM notification_preferences WHERE user_id = $1 LIMIT 1', [userId]),
       client.query('SELECT * FROM user_email_preferences WHERE user_id = $1 LIMIT 1', [userId]),
     ]);
 
-    const exportPayload = {
+    // The gathered categories, assembled apart from the export metadata so
+    // the stored record counts are derived from the payload itself (the rule
+    // src/lib/exportRecordCounts.ts exists to enforce). This route used to
+    // write a hand-made map of twelve counts beside a payload carrying
+    // twenty-seven — the exact under-report that module was built to end,
+    // and the map silently dropped every category added after it.
+    const exportData = {
       user,
       addresses: addresses.rows,
       paymentMethods: paymentMethods.rows,
@@ -17165,6 +17179,7 @@ app.get('/users/me/export', async (request, reply) => {
       coOwnOrders: coOwnOrders.rows,
       coOwnHoldings: coOwnHoldings.rows,
       consents: consents.rows,
+      privacyConsents: privacyConsents.rows[0] ?? null,
       complianceProfile: profile.rows[0] ?? null,
       kycCases: kycCases.rows,
       amlAlerts: amlAlerts.rows,
@@ -17182,7 +17197,15 @@ app.get('/users/me/export', async (request, reply) => {
       blocks: blocks.rows,
       notificationPreferences: notificationPrefs.rows[0] ?? null,
       emailPreferences: emailPrefs.rows[0] ?? null,
+    };
+
+    const exportPayload = {
+      ...exportData,
       exportedAt: new Date().toISOString(),
+      // The caps the queries above applied, disclosed in the response itself:
+      // a bounded copy that says nothing about its bound reads as the whole
+      // picture (Art. 15(3)). Same constants the LIMIT clauses interpolate.
+      rowLimits: buildExportRowLimits(),
     };
 
     await client.query(
@@ -17198,20 +17221,10 @@ app.get('/users/me/export', async (request, reply) => {
       [
         gdprRequestId,
         toJsonString({
-          records: {
-            addresses: addresses.rowCount ?? 0,
-            paymentMethods: paymentMethods.rowCount ?? 0,
-            sessions: sessions.rowCount ?? 0,
-            interactions: interactions.rowCount ?? 0,
-            orders: orders.rowCount ?? 0,
-            auctionBids: auctionBids.rowCount ?? 0,
-            coOwnOrders: coOwnOrders.rowCount ?? 0,
-            coOwnHoldings: coOwnHoldings.rowCount ?? 0,
-            consents: consents.rowCount ?? 0,
-            kycCases: kycCases.rowCount ?? 0,
-            amlAlerts: amlAlerts.rowCount ?? 0,
-            aiUsageEvents: aiUsageEvents.rowCount ?? 0,
-          },
+          records: summariseExportRecords(exportData),
+          // The stored audit row states the same caps as the returned
+          // export, so the bound travels with the request record.
+          rowLimits: buildExportRowLimits(),
         }),
       ]
     );
