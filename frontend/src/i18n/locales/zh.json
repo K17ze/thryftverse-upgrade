@@ -1485,6 +1485,7 @@
       "cannotSend": "你无法在此对话中发送消息。",
       "conversationClosed": "你已无法在此对话中发送消息。",
       "blockedByRecipient": "你无法向该用户发送消息。",
+      "messagingNotAllowed": "此人不会接收你的消息。",
       "listingShareUnconfirmed": "发布可能未成功分享。请检查你的网络连接。",
       "agentConnected": "已连接 {{name}}"
     },

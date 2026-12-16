@@ -1345,15 +1345,17 @@ export function useConversationMessages({
             return;
           }
           // Terminal rejections — never reconciling, never outbox-queued.
-          // Retrying a recipient-block or a revoked-membership send can
-          // never succeed; leaving the bubble 'reconciling' would promise
-          // a delivery that is impossible.
+          // Retrying a recipient-block, a privacy refusal, or a
+          // revoked-membership send can never succeed; leaving the bubble
+          // 'reconciling' would promise a delivery that is impossible.
           if (err instanceof ApiRequestError && err.status === 403) {
             const code = parseApiError(err).code;
             show(
               code === 'BLOCKED_BY_RECIPIENT'
                 ? namespaceT('messaging')('outcomes.blockedByRecipient')
-                : namespaceT('messaging')('outcomes.conversationClosed'),
+                : code === 'MESSAGING_NOT_ALLOWED'
+                  ? namespaceT('messaging')('outcomes.messagingNotAllowed')
+                  : namespaceT('messaging')('outcomes.conversationClosed'),
               "error",
             );
             setMessages((prev) =>

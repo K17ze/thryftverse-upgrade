@@ -152,8 +152,15 @@ vi.mock('../../lib/pushPermission', () => ({
 vi.mock('../../lib/apiClient', () => ({
   ApiRequestError: class ApiRequestError extends Error {
     status?: number;
+    details?: unknown;
   },
-  parseApiError: () => ({ message: 'error' }),
+  // The real parser reads the refusal code off the response body the error
+  // carries; the stub does the same so code-aware terminal branches
+  // (BLOCKED_BY_RECIPIENT, MESSAGING_NOT_ALLOWED) are testable.
+  parseApiError: (err: unknown) => ({
+    message: 'error',
+    code: (err as { details?: { code?: string } } | undefined)?.details?.code ?? null,
+  }),
 }));
 
 vi.mock('../../utils/media', () => ({ isVideoUri: () => false }));
@@ -233,9 +240,10 @@ function apiPage(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function makeApiError(status: number) {
+function makeApiError(status: number, code?: string) {
   const err = new ApiRequestError('rejected');
   err.status = status;
+  if (code !== undefined) err.details = { code };
   return err;
 }
 
@@ -526,6 +534,35 @@ describe('useConversationMessages open head-sync', () => {
 });
 
 describe('useConversationMessages terminal send rejections', () => {
+  it('fails a text send terminally on a privacy refusal (403 MESSAGING_NOT_ALLOWED) — no reconciling, no outbox', async () => {
+    fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
+    const options = makeOptions();
+    const { result } = renderHook(
+      (props: Options) => useConversationMessages(props),
+      options,
+    );
+    await act(async () => {});
+
+    // The recipient tightened "Who can message me" — the send is refused
+    // with a distinct code. Terminal like a block: never reconciling, never
+    // outbox-queued (a retry can never succeed), and the toast names the
+    // privacy refusal instead of a closed conversation.
+    sendMessageMock.mockRejectedValueOnce(makeApiError(403, 'MESSAGING_NOT_ALLOWED'));
+    act(() => {
+      result.current.sendMessage('hello', null, vi.fn(), vi.fn());
+    });
+    await act(async () => {});
+
+    const outgoing = result.current.messages.find((m) => m.text === 'hello');
+    expect(outgoing?.status).toBe('failed');
+    expect(enqueueMock).not.toHaveBeenCalled();
+    // The suite stubs translation as identity, so the key is what arrives.
+    expect(options.show).toHaveBeenCalledWith(
+      'outcomes.messagingNotAllowed',
+      'error',
+    );
+  });
+
   it('fails a voice send terminally on 403 — no reconciling, no outbox', async () => {
     fetchMessagesMock.mockResolvedValue(apiPage({ messages: [] }));
     const options = makeOptions();

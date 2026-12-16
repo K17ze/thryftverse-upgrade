@@ -1389,6 +1389,7 @@
       "cannotSend": "In dieser Unterhaltung können keine Nachrichten gesendet werden.",
       "conversationClosed": "In dieser Unterhaltung können keine Nachrichten mehr gesendet werden.",
       "blockedByRecipient": "Du kannst diesem Nutzer keine Nachrichten senden.",
+      "messagingNotAllowed": "Diese Person nimmt deine Nachrichten nicht an.",
       "listingShareUnconfirmed": "Das Inserat-Teilen wurde möglicherweise nicht gesendet. Prüfe deine Verbindung.",
       "agentConnected": "{{name}} verbunden"
     }

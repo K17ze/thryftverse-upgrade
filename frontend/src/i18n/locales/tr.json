@@ -1492,6 +1492,7 @@
       "cannotSend": "Bu sohbete mesaj gönderemezsiniz.",
       "conversationClosed": "Bu sohbete artık mesaj gönderemezsiniz.",
       "blockedByRecipient": "Bu kullanıcıya mesaj gönderemezsiniz.",
+      "messagingNotAllowed": "Bu kişi mesajlarınızı kabul etmiyor.",
       "listingShareUnconfirmed": "İlan paylaşılmamış olabilir. Bağlantınızı kontrol edin.",
       "agentConnected": "{{name}} bağlandı"
     },

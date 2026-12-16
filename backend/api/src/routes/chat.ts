@@ -2902,6 +2902,74 @@ app.post('/chat/conversations/:conversationId/messages', {
           code: 'BLOCKED_BY_RECIPIENT',
         };
       }
+
+      // Who-can-message privacy is re-evaluated on every send, not only at
+      // DM creation — otherwise tightening the setting leaves existing
+      // threads free to keep landing in the recipient's inbox, and the
+      // control would not perform its represented action. The evaluation
+      // mirrors POST /chat/dm exactly: 'everyone' admits every sender,
+      // 'following' admits senders the recipient follows, 'nobody' admits
+      // no one.
+      //
+      // Scope — the gate guards the recipient's MAIN inbox. When the
+      // recipient's own per-conversation state is already 'pending' or
+      // 'declined', the sender's messages belong to the established
+      // message-request flow (DM creation deliberately routes gated
+      // senders there), so the send is allowed and lands in requests —
+      // notifications and read receipts stay suppressed by the existing
+      // pending-state rules. Only an accepted thread, one sitting in the
+      // recipient's inbox, is refused. Group threads are out of scope:
+      // membership is an explicit invitation and DM creation never applied
+      // this setting to groups either.
+      //
+      // Tightening the setting does NOT demote existing threads (the
+      // restrict precedent demotes, but that fits per-person moderation):
+      // a global tightening would move the owner's entire inbox to
+      // requests, where the actor-state check below then blocks the
+      // owner's own replies until every thread is re-accepted, while
+      // senders would still deliver silently into requests. Refusing the
+      // send performs the setting's action outright and leaves the
+      // owner's conversations answerable.
+      const recipientPrivacy = await db.query<{
+        allow_messages_from: string;
+        request_status: string | null;
+      }>(
+        `SELECT u.allow_messages_from,
+                (SELECT cus.request_status
+                 FROM chat_conversation_user_state cus
+                 WHERE cus.user_id = u.id AND cus.conversation_id = $2
+                 LIMIT 1) AS request_status
+         FROM users u
+         WHERE u.id = $1
+         LIMIT 1`,
+        [recipientId, conversationId],
+      );
+      const recipientAllowMessages =
+        recipientPrivacy.rows[0]?.allow_messages_from ?? 'everyone';
+      const recipientRequestStatus = recipientPrivacy.rows[0]?.request_status ?? null;
+      const inboxThread =
+        recipientRequestStatus !== 'pending' && recipientRequestStatus !== 'declined';
+      if (inboxThread) {
+        let admitted = recipientAllowMessages === 'everyone';
+        if (!admitted && recipientAllowMessages === 'following') {
+          // Same one-directional edge DM creation checks: the recipient
+          // follows the sender.
+          const followResult = await db.query<{ id: string }>(
+            `SELECT id FROM user_follows
+             WHERE follower_id = $1 AND following_id = $2 LIMIT 1`,
+            [recipientId, actorUserId],
+          );
+          admitted = Boolean(followResult.rowCount);
+        }
+        if (!admitted) {
+          reply.code(403);
+          return {
+            ok: false,
+            error: 'This person is not accepting messages',
+            code: 'MESSAGING_NOT_ALLOWED',
+          };
+        }
+      }
     }
   }
 

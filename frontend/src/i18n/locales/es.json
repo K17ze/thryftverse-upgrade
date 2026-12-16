@@ -1417,6 +1417,7 @@
       "cannotSend": "No puedes enviar mensajes en esta conversación.",
       "conversationClosed": "Ya no puedes enviar mensajes en esta conversación.",
       "blockedByRecipient": "No puedes enviar mensajes a este usuario.",
+      "messagingNotAllowed": "Esta persona no acepta tus mensajes.",
       "listingShareUnconfirmed": "Es posible que no se haya enviado el contenido del anuncio. Comprueba tu conexión.",
       "agentConnected": "{{name}} conectado"
     }

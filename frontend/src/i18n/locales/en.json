@@ -3506,6 +3506,7 @@
       "cannotSend": "You can't send messages in this conversation.",
       "conversationClosed": "You can't send messages in this conversation anymore.",
       "blockedByRecipient": "You can't send messages to this user.",
+      "messagingNotAllowed": "This person isn't accepting messages from you.",
       "listingShareUnconfirmed": "The listing share may not have been sent. Check your connection.",
       "agentConnected": "{{name}} connected"
     }

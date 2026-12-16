@@ -1545,6 +1545,7 @@
       "cannotSend": "لا يمكنك إرسال الرسائل في هذه المحادثة.",
       "conversationClosed": "لم يعد بإمكانك إرسال الرسائل في هذه المحادثة.",
       "blockedByRecipient": "لا يمكنك إرسال الرسائل إلى هذا المستخدم.",
+      "messagingNotAllowed": "لا يقبل هذا الشخص رسائلك.",
       "listingShareUnconfirmed": "قد لا تكون مشاركة الإعلان قد أُرسلت. تحقق من اتصالك.",
       "agentConnected": "تم ربط {{name}}"
     },

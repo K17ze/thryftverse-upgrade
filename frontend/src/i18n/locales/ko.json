@@ -1485,6 +1485,7 @@
       "cannotSend": "이 대화에는 메시지를 보낼 수 없습니다.",
       "conversationClosed": "더 이상 이 대화에 메시지를 보낼 수 없습니다.",
       "blockedByRecipient": "이 사용자에게 메시지를 보낼 수 없습니다.",
+      "messagingNotAllowed": "이 사용자는 당신의 메시지를 허용하지 않습니다.",
       "listingShareUnconfirmed": "상품 공유가 전송되지 않았을 수 있습니다. 연결을 확인하세요.",
       "agentConnected": "{{name}} 연결됨"
     },

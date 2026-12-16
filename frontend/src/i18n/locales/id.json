@@ -1468,6 +1468,7 @@
       "cannotSend": "Anda tidak dapat mengirim pesan dalam percakapan ini.",
       "conversationClosed": "Anda tidak lagi dapat mengirim pesan dalam percakapan ini.",
       "blockedByRecipient": "Anda tidak dapat mengirim pesan kepada pengguna ini.",
+      "messagingNotAllowed": "Orang ini tidak menerima pesan dari Anda.",
       "listingShareUnconfirmed": "Iklan mungkin belum terbagikan. Periksa koneksi Anda.",
       "agentConnected": "{{name}} terhubung"
     },

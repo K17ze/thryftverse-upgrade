@@ -1483,6 +1483,7 @@
       "cannotSend": "この会話にはメッセージを送信できません。",
       "conversationClosed": "この会話にはこれ以上メッセージを送信できません。",
       "blockedByRecipient": "このユーザーにメッセージを送信できません。",
+      "messagingNotAllowed": "この人はあなたのメッセージを受け付けていません。",
       "listingShareUnconfirmed": "出品の共有が送信されていない可能性があります。接続を確認してください。",
       "agentConnected": "{{name}} を接続しました"
     },

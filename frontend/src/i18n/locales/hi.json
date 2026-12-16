@@ -1499,6 +1499,7 @@
       "cannotSend": "इस बातचीत में आप संदेश नहीं भेज सकते।",
       "conversationClosed": "अब इस बातचीत में आप संदेश नहीं भेज सकते।",
       "blockedByRecipient": "आप इस उपयोगकर्ता को संदेश नहीं भेज सकते।",
+      "messagingNotAllowed": "यह व्यक्ति आपके संदेश स्वीकार नहीं कर रहा है।",
       "listingShareUnconfirmed": "लिस्टिंग शेयर नहीं हुई हो सकती। अपना कनेक्शन जाँचें।",
       "agentConnected": "{{name}} जुड़ गया"
     },
