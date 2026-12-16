@@ -14,7 +14,7 @@ import Reanimated, {
 import { Control, Space, Radius, Stroke, AspectRatio, IconGrammar, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
@@ -55,15 +55,18 @@ function highlightSearchMatch(
   let cursor = 0;
   let key = 0;
 
+  // Nested <Text> does not inherit the parent's maxFontSizeMultiplier, so
+  // the content-tier ceiling is restated on every segment — a highlighted
+  // body that dropped the cap would scale past the bubble's grammar.
   while (cursor < text.length) {
     const matchIdx = lowerText.indexOf(lowerQuery, cursor);
     if (matchIdx === -1) {
-      segments.push(<Text key={key++} style={{ color: baseColor }}>{text.slice(cursor)}</Text>);
+      segments.push(<Text key={key++} style={{ color: baseColor }} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{text.slice(cursor)}</Text>);
       break;
     }
     // Text before the match
     if (matchIdx > cursor) {
-      segments.push(<Text key={key++} style={{ color: baseColor }}>{text.slice(cursor, matchIdx)}</Text>);
+      segments.push(<Text key={key++} style={{ color: baseColor }} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{text.slice(cursor, matchIdx)}</Text>);
     }
     // The match itself — highlighted with a subtle background
     segments.push(
@@ -75,6 +78,7 @@ function highlightSearchMatch(
           borderRadius: Radius.xs,
           paddingHorizontal: Space.xxs,
         }}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
       >
         {text.slice(matchIdx, matchIdx + query.length)}
       </Text>,
@@ -528,11 +532,16 @@ function MessageBubbleBase({
             >
               <AppIcon name="document-outline" size={IconGrammar.standard} color={isMe ? colors.textInverse : colors.brand} decorative />
               <View style={styles.documentMeta}>
-                <Text style={[styles.documentName, { color: bubbleText }]} numberOfLines={1}>
+                {/* The filename is the row's title — the value a user reads
+                    to decide what to open. It gets the heading ceiling and
+                    a two-line wrap floor instead of one-line ellipsis: a
+                    name that truncated at large text hides which document
+                    this is. Short names still render on one line. */}
+                <Text style={[styles.documentName, { color: bubbleText }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                   {documentName ?? 'Document'}
                 </Text>
                 {documentMimeType ? (
-                  <Text style={[styles.documentMime, { color: metaColor }]} numberOfLines={1}>
+                  <Text style={[styles.documentMime, { color: metaColor }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {documentMimeType}
                   </Text>
                 ) : null}
@@ -549,7 +558,7 @@ function MessageBubbleBase({
                   <Text style={[styles.draftLabel, { color: colors.textMuted }]}>{t('conversation.draft')}</Text>
                 </View>
               ) : null}
-              <Text style={[styles.messageText, { color: bubbleText }]}>
+              <Text style={[styles.messageText, { color: bubbleText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                 {searchHighlight && text
                   ? highlightSearchMatch(text, searchHighlight, bubbleText, colors.brand, isDark)
                   : text}
@@ -560,7 +569,7 @@ function MessageBubbleBase({
                 <View style={styles.translationRow}>
                   {isTranslated && translatedText ? (
                     <>
-                      <Text style={[styles.translatedText, { color: bubbleText }]}>
+                      <Text style={[styles.translatedText, { color: bubbleText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                         {translatedText}
                       </Text>
                       <View style={styles.translationMetaRow}>

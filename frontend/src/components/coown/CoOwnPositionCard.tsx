@@ -4,7 +4,7 @@ import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, LetterSpacing, Radius, Space, State, Stroke, ThumbSize } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../data/coOwnModels';
@@ -228,7 +228,7 @@ export function CoOwnPositionCard({
                   </View>
                 )}
               </View>
-              <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>{title}</Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{title}</Text>
               <Text style={[styles.ownership, { color: colors.textSecondary }]}>
                 {ownershipLabel}
               </Text>
@@ -263,8 +263,8 @@ export function CoOwnPositionCard({
               units follow as concise secondary context, not equally-weighted
               tiles. Hierarchy, not a grid. */}
           <View style={[styles.heroRow, { borderColor: colors.border }]}>
-            <Text style={[styles.heroLabel, { color: colors.textMuted }]} numberOfLines={1}>{t('money.position.markedValue')}</Text>
-            <Text style={[styles.heroValue, { color: colors.textPrimary }]} >{currentValueLabel}</Text>
+            <Text style={[styles.heroLabel, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.markedValue')}</Text>
+            <Text style={[styles.heroValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{currentValueLabel}</Text>
           </View>
 
           <Pressable onPress={() => setExpanded(value => !value)} accessibilityRole="button"
@@ -290,11 +290,15 @@ export function CoOwnPositionCard({
               </View>
               <View style={styles.markValueCol}>
                 <Text style={[styles.markValueLabel, { color: colors.textMuted }]}>{t('money.position.markValue')}</Text>
-                <Text style={[styles.markValue, { color: markColor }]} numberOfLines={1}>
+                {/* Money values reflow instead of ellipsising: the one-line
+                    truncation hid the figure at large OS text. The rows grow
+                    with the value; tabular-nums geometry at default scale is
+                    unchanged. */}
+                <Text style={[styles.markValue, { color: markColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {markValueLabel}
                 </Text>
                 {localFiatLabel && (
-                  <Text style={[styles.localFiat, { color: colors.textMuted }]} numberOfLines={1}>
+                  <Text style={[styles.localFiat, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                     {localFiatLabel}
                   </Text>
                 )}
@@ -302,28 +306,32 @@ export function CoOwnPositionCard({
             </View>
           )}
 
-          {/* U37: Concise cost/P&L context — compact hairline rows */}
+          {/* U37: Concise cost/P&L context — compact hairline rows.
+              Fee-row grammar per CheckoutFooter: the label takes the utility
+              ceiling, the money value the financial one, and neither row
+              ellipsises — at large text the row grows instead of hiding the
+              figure or the label it belongs to. */}
           <View style={styles.contextRows}>
             <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-              <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.averageEntryPerUnit')}</Text>
-              <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{avgEntryLabel ?? '—'}</Text>
+              <Text style={[styles.contextLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.averageEntryPerUnit')}</Text>
+              <Text style={[styles.contextValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{avgEntryLabel ?? '—'}</Text>
             </View>
             {unrealizedLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.unrealised')}</Text>
-                <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{unrealizedLabel}</Text>
+                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.unrealised')}</Text>
+                <Text style={[styles.contextValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{unrealizedLabel}</Text>
               </View>
             ) : null}
             {realizedLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.realised')}</Text>
-                <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{realizedLabel}</Text>
+                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.realised')}</Text>
+                <Text style={[styles.contextValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{realizedLabel}</Text>
               </View>
             ) : null}
             {estimatedSaleProceedsLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
-                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} numberOfLines={1}>{t('money.position.estimatedSaleProceeds')}</Text>
-                <Text style={[styles.contextValue, { color: colors.textPrimary }]} numberOfLines={1}>{estimatedSaleProceedsLabel}</Text>
+                <Text style={[styles.contextLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.estimatedSaleProceeds')}</Text>
+                <Text style={[styles.contextValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{estimatedSaleProceedsLabel}</Text>
               </View>
             ) : null}
           </View>
@@ -352,7 +360,7 @@ export function CoOwnPositionCard({
           {/* Phase 3: NAV + premium of last/NAV — the truth-telling line */}
           {navPerUnitLabel && (
             <View style={styles.navRow}>
-              <Text style={[styles.navLabel, { color: colors.textMuted }]} numberOfLines={1}>
+              <Text style={[styles.navLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {t('money.position.navPerUnit')} {navPerUnitLabel}
                 {navValuedAt && ` · ${navValuedAt}`}
               </Text>
@@ -370,6 +378,7 @@ export function CoOwnPositionCard({
                             : colors.textSecondary,
                       },
                     ]}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
                   >
                     {formatRatePercent(percentNumberToRatio(premiumLastNavPct), 1, { signed: true })}
                   </Text>
@@ -426,7 +435,10 @@ export function CoOwnPositionCard({
                 accessibilityLabel={status === 'open' ? t('money.actions.buyMoreA11y', { title }) : t('money.actions.buyUnavailableA11y', { status: statusLabel })}
                 accessibilityHint={status === 'open' ? undefined : t('money.actions.itemStatusHint', { status: statusLabel.toLowerCase() })}
               >
-                <Text style={[styles.buyBtnText, { color: status === 'open' ? colors.coownUp : colors.textMuted }]}>
+                {/* Action labels take the financial tier like every other
+                    commit control (CheckoutFooter's wallet buttons); the
+                    button's minHeight floor lets it grow with the text. */}
+                <Text style={[styles.buyBtnText, { color: status === 'open' ? colors.coownUp : colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {status === 'open' ? t('money.actions.buyMore') : statusLabel}
                 </Text>
               </Pressable>
@@ -441,7 +453,7 @@ export function CoOwnPositionCard({
                 accessibilityLabel={sellable ? t('money.actions.sellA11y', { title }) : t('money.actions.sellUnavailableA11y', { title })}
                 accessibilityHint={sellable ? undefined : t('money.actions.noSellableUnitsA11y')}
               >
-                <Text style={[styles.sellBtnText, { color: sellable ? colors.coownDown : colors.textMuted }]}>
+                <Text style={[styles.sellBtnText, { color: sellable ? colors.coownDown : colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {sellable ? t('money.actions.sell') : t('money.actions.noSellable')}
                 </Text>
               </Pressable>

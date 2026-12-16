@@ -14,7 +14,7 @@ import { AppInput } from './AppInput';
 import { CachedImage } from '../CachedImage';
 import { Meta, Headline } from './Text';
 import { Control, HitSlop, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens'
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
@@ -584,7 +584,7 @@ export function PreBidSheet({
               </View>
               <View style={styles.bidContextRow}>
                 <Text style={styles.bidContextLabel}>{t('preBidSheet.context.minimumPreBid')}</Text>
-                <Text style={styles.bidContextValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
+                <Text style={styles.bidContextValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               {auction.preBidCount > 0 && (
                 <View style={styles.bidContextRow}>
@@ -601,7 +601,7 @@ export function PreBidSheet({
             {ownPreBid ? (
               <View style={styles.ownPreBidRow}>
                 <View style={styles.ownPreBidTextWrap}>
-                  <Text style={[styles.ownPreBidTitle, { color: themed.textPrimary }]}>
+                  <Text style={[styles.ownPreBidTitle, { color: themed.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                     {t('preBidSheet.entry.ownPreBid', { amount: formatFromFiat(ownPreBid.amountGbp, 'GBP') })}
                     {ownPreBid.maxBidGbp != null
                       ? ` ${t('preBidSheet.entry.ownPreBidMax', { amount: formatFromFiat(ownPreBid.maxBidGbp, 'GBP') })}`
@@ -623,7 +623,7 @@ export function PreBidSheet({
               </View>
             ) : null}
 
-            <Text style={styles.entryHeading}>
+            <Text style={styles.entryHeading} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
               {ownPreBid ? t('preBidSheet.entry.raiseHeading') : t('preBidSheet.entry.placeHeading')}
             </Text>
 
@@ -641,7 +641,7 @@ export function PreBidSheet({
               />
             </View>
 
-            <Text style={styles.amountIzeEquivalent}>
+            <Text style={styles.amountIzeEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {formatIzeAmount(toIze(Number(bidInput) || 0, currencyCode, fxRates), 2)}
             </Text>
 
@@ -694,7 +694,7 @@ export function PreBidSheet({
                     containerStyle={styles.amountInput}
                   />
                 </View>
-                <Text style={styles.amountIzeEquivalent}>
+                <Text style={styles.amountIzeEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {formatIzeAmount(toIze(Number(maxBidInput) || 0, currencyCode, fxRates), 2)}
                 </Text>
               </>
@@ -755,38 +755,44 @@ export function PreBidSheet({
         {/* ── Review stage ── */}
         {stage === 'review' && (
           <View style={styles.stageContent}>
-            <Text style={styles.reviewHeading}>{t('preBidSheet.review.heading')}</Text>
+            <Text style={styles.reviewHeading} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('preBidSheet.review.heading')}</Text>
 
+            {/* The financial tier reflows instead of capping the user's
+                text — this value wraps rather than truncating at large OS
+                text; at default scale it still renders on one line. */}
             <View style={styles.reviewAmountBlock}>
-              <Text style={styles.reviewAmountValue} numberOfLines={1} accessibilityLabel={`${currencyCode} ${bidInput}`}>
+              <Text style={styles.reviewAmountValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial} accessibilityLabel={`${currencyCode} ${bidInput}`}>
                 {currencyCode} {bidInput}
               </Text>
-              <Text style={styles.reviewAmountIze}>
+              <Text style={styles.reviewAmountIze} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {formatIzeAmount(gbpAmount ? toIze(gbpAmount, 'GBP', fxRates) : 0, 2)}
               </Text>
               {isNonGbp && gbpEquivalentText && (
-                <Text style={styles.reviewGbpEquivalent}>{gbpEquivalentText}</Text>
+                <Text style={styles.reviewGbpEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{gbpEquivalentText}</Text>
               )}
             </View>
 
             <View style={styles.reviewReceipt}>
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.review.openingMinimum')}</Text>
-                <Text style={styles.reviewReceiptValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               {proxyEnabled && maxBidGbp != null && (
                 <View style={styles.reviewReceiptRow}>
                   <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.review.maximumBid')}</Text>
-                  <Text style={styles.reviewReceiptValue}>{formatFromFiat(maxBidGbp, 'GBP')}</Text>
+                  <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(maxBidGbp, 'GBP')}</Text>
                 </View>
               )}
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.context.biddingOpens')}</Text>
-                <Text style={styles.reviewReceiptValue}>{auction.countdownText}</Text>
+                {/* One tier for the receipt's value column — the money rows
+                    set the tier and the time/name rows ride it rather than
+                    rendering a second scale grammar in one column. */}
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{auction.countdownText}</Text>
               </View>
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('preBidSheet.review.seller')}</Text>
-                <Text style={styles.reviewReceiptValue}>{auction.sellerName}</Text>
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{auction.sellerName}</Text>
               </View>
             </View>
 
@@ -882,7 +888,7 @@ export function PreBidSheet({
             <View style={styles.successIcon}>
               <AppIcon name="checkmark-circle" size={IconSize.display} color={themed.success} decorative />
             </View>
-            <Text style={styles.successTitle}>
+            <Text style={styles.successTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
               {pendingAction === 'withdraw'
                 ? t('preBidSheet.success.withdrawn')
                 : replaced ? t('preBidSheet.success.raised') : t('preBidSheet.success.placed')}
@@ -910,7 +916,7 @@ export function PreBidSheet({
             <View style={styles.errorIconSmall}>
               <AppIcon name="alert-circle-outline" size={IconSize.lg} color={themed.danger} decorative />
             </View>
-            <Text style={styles.errorTitle}>{transactionErrorText(t, error)}</Text>
+            <Text style={styles.errorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{transactionErrorText(t, error)}</Text>
             <View style={styles.actions}>
               {error.canRetry && (
                 <AppButton

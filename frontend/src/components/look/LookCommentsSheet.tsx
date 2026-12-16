@@ -20,7 +20,7 @@ import { BottomSheet } from '../BottomSheet';
 import { Space, Radius, Stroke, Control, AvatarSize, IconGrammar, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFillMomentSequence } from '../../hooks/useFillMomentSequence';
 import { useToast } from '../../context/ToastContext';
@@ -310,7 +310,10 @@ const CommentRow = React.memo(function CommentRow({
 
       <View style={[rowStyles.body, (isPending || isFailed) && rowStyles.bodyPending]}>
         <View style={rowStyles.authorRow}>
-          <Text style={rowStyles.author} numberOfLines={1}>
+          {/* Row identity stays one line with the utility ceiling — the
+              username ellipsis is the platform's standard pattern; the
+              comment body below is the content that must reflow. */}
+          <Text style={rowStyles.author} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {comment.author.username ?? t('comments.unknownUser')}
           </Text>
           {/* Fail-closed trust: badge only when a backend row evidences it */}
@@ -328,7 +331,7 @@ const CommentRow = React.memo(function CommentRow({
             </View>
           )}
         </View>
-        <Text style={rowStyles.text}>{comment.body}</Text>
+        <Text style={rowStyles.text} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{comment.body}</Text>
 
         {isFailed ? (
           <Pressable
@@ -957,7 +960,7 @@ export function LookCommentsSheet({
       <SafeAreaView style={styles.container} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>{t('comments.title')}</Text>
+          <Text style={styles.headerTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('comments.title')}</Text>
           <AnimatedPressable
             style={styles.closeBtn}
             onPress={onClose}
@@ -978,7 +981,7 @@ export function LookCommentsSheet({
               accessibilityState={{ selected: sort === 'top' }}
               accessibilityLabel={t('comments.sortTop')}
             >
-              <Text style={[styles.sortText, sort === 'top' && styles.sortTextActive]}>{t('comments.top')}</Text>
+              <Text style={[styles.sortText, sort === 'top' && styles.sortTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('comments.top')}</Text>
             </Pressable>
             <View style={styles.sortDivider} />
             <Pressable
@@ -987,7 +990,7 @@ export function LookCommentsSheet({
               accessibilityState={{ selected: sort === 'latest' }}
               accessibilityLabel={t('comments.sortLatest')}
             >
-              <Text style={[styles.sortText, sort === 'latest' && styles.sortTextActive]}>{t('comments.latest')}</Text>
+              <Text style={[styles.sortText, sort === 'latest' && styles.sortTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('comments.latest')}</Text>
             </Pressable>
           </View>
         )}
@@ -1067,7 +1070,7 @@ export function LookCommentsSheet({
       {/* Long-press context menu — destructive actions live one level deep */}
       <BottomSheet visible={menuComment !== null} onDismiss={closeMenu} snapPoint={0.45} scrollable={false}>
           <View style={styles.menuContent}>
-            <Text style={styles.menuTitle} numberOfLines={1}>
+            <Text style={styles.menuTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {menuComment?.author.username ?? t('comments.menuFallback')}
             </Text>
             <Pressable style={styles.menuItem} onPress={handleMenuReply} accessibilityRole="button" accessibilityLabel={t('comments.reply')} accessibilityHint={t('comments.replyHint')}>

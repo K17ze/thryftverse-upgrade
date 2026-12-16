@@ -14,7 +14,7 @@ import { AppInput } from './AppInput';
 import { CachedImage } from '../CachedImage';
 import { Meta, Headline } from './Text';
 import { Control, HitSlop, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
   sanitizeDecimalInput,
@@ -587,11 +587,11 @@ export function BidSheet({
             <View style={styles.bidContextStack}>
               <View style={styles.bidContextRow}>
                 <Text style={styles.bidContextLabel}>{t('bidSheet.context.currentBid')}</Text>
-                <Text style={styles.bidContextValue}>{formatFromFiat(auction.currentBidGbp, 'GBP')}</Text>
+                <Text style={styles.bidContextValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(auction.currentBidGbp, 'GBP')}</Text>
               </View>
               <View style={styles.bidContextRow}>
                 <Text style={styles.bidContextLabel}>{t('bidSheet.context.minToLead')}</Text>
-                <Text style={styles.bidContextValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
+                <Text style={styles.bidContextValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               <View style={styles.bidContextRow}>
                 <Text style={styles.bidContextLabel}>{t('bidSheet.context.timeRemaining')}</Text>
@@ -616,7 +616,7 @@ export function BidSheet({
               </View>
             )}
 
-            <Text style={styles.entryHeading}>{t('bidSheet.entry.heading')}</Text>
+            <Text style={styles.entryHeading} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('bidSheet.entry.heading')}</Text>
 
             {/* Large amount input — dominates the sheet */}
             <View style={styles.amountContainer}>
@@ -634,7 +634,7 @@ export function BidSheet({
             </View>
 
             {/* 1ZE equivalent — platform value */}
-            <Text style={styles.amountIzeEquivalent}>
+            <Text style={styles.amountIzeEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {formatIzeAmount(toIze(Number(bidInput) || 0, currencyCode, fxRates), 2)}
             </Text>
 
@@ -694,7 +694,7 @@ export function BidSheet({
                     containerStyle={styles.amountInput}
                   />
                 </View>
-                <Text style={styles.amountIzeEquivalent}>
+                <Text style={styles.amountIzeEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {formatIzeAmount(toIze(Number(maxBidInput) || 0, currencyCode, fxRates), 2)}
                 </Text>
               </>
@@ -757,18 +757,22 @@ export function BidSheet({
         {/* ── Review stage — clean confirmation receipt ── */}
         {stage === 'review' && (
           <View style={styles.stageContent}>
-            <Text style={styles.reviewHeading}>{t('bidSheet.review.heading')}</Text>
+            <Text style={styles.reviewHeading} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('bidSheet.review.heading')}</Text>
 
-            {/* Dominant bid amount */}
+            {/* Dominant bid amount. The financial tier reflows instead of
+                capping the user's text — so this value wraps rather than
+                truncating at large OS text (the old numberOfLines={1}
+                ellipsised the exact number the user is about to commit).
+                At default scale the amount still renders on one line. */}
             <View style={styles.reviewAmountBlock}>
-              <Text style={styles.reviewAmountValue} numberOfLines={1} accessibilityLabel={`${currencyCode} ${bidInput}`}>
+              <Text style={styles.reviewAmountValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial} accessibilityLabel={`${currencyCode} ${bidInput}`}>
                 {currencyCode} {bidInput}
               </Text>
-              <Text style={styles.reviewAmountIze}>
+              <Text style={styles.reviewAmountIze} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {formatIzeAmount(gbpAmount ? toIze(gbpAmount, 'GBP', fxRates) : 0, 2)}
               </Text>
               {isNonGbp && gbpEquivalentText && (
-                <Text style={styles.reviewGbpEquivalent}>{gbpEquivalentText}</Text>
+                <Text style={styles.reviewGbpEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{gbpEquivalentText}</Text>
               )}
             </View>
 
@@ -776,26 +780,29 @@ export function BidSheet({
             <View style={styles.reviewReceipt}>
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('bidSheet.review.currentValue')}</Text>
-                <Text style={styles.reviewReceiptValue}>{formatFromFiat(auction.currentBidGbp, 'GBP')}</Text>
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(auction.currentBidGbp, 'GBP')}</Text>
               </View>
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('bidSheet.context.minToLead')}</Text>
-                <Text style={styles.reviewReceiptValue}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(currentMinimum, 'GBP')}</Text>
               </View>
               {proxyEnabled && maxBidGbp != null && (
                 <View style={styles.reviewReceiptRow}>
                   <Text style={styles.reviewReceiptLabel}>{t('bidSheet.review.maxBid')}</Text>
-                  <Text style={styles.reviewReceiptValue}>{formatFromFiat(maxBidGbp, 'GBP')}</Text>
+                  <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatFromFiat(maxBidGbp, 'GBP')}</Text>
                 </View>
               )}
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('bidSheet.context.timeRemaining')}</Text>
-                <Text style={styles.reviewReceiptValue}>{auction.countdownText}</Text>
+                {/* One tier for the receipt's value column — the money rows
+                    set the tier and the time/notice/name rows ride it rather
+                    than rendering a second scale grammar in one column. */}
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{auction.countdownText}</Text>
               </View>
               {(auction.extensionState === 'may_extend' || auction.extensionState === 'extended') && (
                 <View style={styles.reviewReceiptRow}>
                   <Text style={styles.reviewReceiptLabel}>{t('auction.extendedBidding')}</Text>
-                  <Text style={styles.reviewReceiptValue}>
+                  <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                     {auction.extensionState === 'extended'
                       ? t('auction.extended')
                       : t('auction.mayExtend')}
@@ -804,7 +811,7 @@ export function BidSheet({
               )}
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>{t('bidSheet.review.seller')}</Text>
-                <Text style={styles.reviewReceiptValue}>{auction.sellerName}</Text>
+                <Text style={styles.reviewReceiptValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{auction.sellerName}</Text>
               </View>
             </View>
 
@@ -904,7 +911,7 @@ export function BidSheet({
             <View style={styles.successIcon}>
               <AppIcon name="checkmark-circle" size={IconSize.display} color={themed.success} decorative />
             </View>
-            <Text style={styles.successTitle}>{t('bidSheet.success.title')}</Text>
+            <Text style={styles.successTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('bidSheet.success.title')}</Text>
             <Text style={styles.successDetail}>
               {t('bidSheet.success.detail', { amount: formatFromFiat(gbpAmount ?? 0, 'GBP') })}
             </Text>
@@ -940,7 +947,7 @@ export function BidSheet({
             <View style={styles.conflictIconRow}>
               <AppIcon concept="info" size={IconSize.xl} color={themed.brand} decorative />
             </View>
-            <Text style={styles.conflictHeading}>{t('bidSheet.conflict.heading')}</Text>
+            <Text style={styles.conflictHeading} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('bidSheet.conflict.heading')}</Text>
             <Text style={styles.conflictExplanation}>{transactionErrorText(t, error)}</Text>
             {error.buyNowPriceGbp && (
               <View style={styles.conflictPriceRow}>

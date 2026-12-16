@@ -11,7 +11,7 @@ import { AppButton } from './AppButton';
 import { CachedImage } from '../CachedImage';
 import { Meta, Body, Headline } from './Text';
 import { HitSlop, LetterSpacing, Radius, Space, ThumbSize } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
@@ -356,25 +356,28 @@ export function BuyNowSheet({
         {/* ── Review stage — distinct fixed-price experience ── */}
         {stage === 'review' && (
           <View style={styles.stageContent}>
-            <Text style={styles.fixedPriceLabel}>{t('buyNowSheet.review.fixedPriceLabel')}</Text>
+            <Text style={styles.fixedPriceLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('buyNowSheet.review.fixedPriceLabel')}</Text>
 
-            {/* Large centered 1ZE value — dominates */}
+            {/* Large centered 1ZE value — dominates. The financial tier
+                reflows instead of capping the user's text, so the price
+                wraps rather than truncating at large OS text; at default
+                scale it still renders on one line. */}
             <View style={styles.fixedPriceBlock}>
-              <Text style={styles.fixedPriceValue} numberOfLines={1}>{priceText}</Text>
+              <Text style={styles.fixedPriceValue} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{priceText}</Text>
               {displayPriceGbp && (
-                <Text style={styles.fixedPriceIze}>
+                <Text style={styles.fixedPriceIze} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {formatAuctionIze(toIze(displayPriceGbp, 'GBP'))}
                 </Text>
               )}
               {displayPriceText && (
-                <Text style={styles.fixedPriceEquivalent}>
+                <Text style={styles.fixedPriceEquivalent} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {displayPriceText} {currencyCode}
                 </Text>
               )}
             </View>
 
             {/* Calm fixed-price context — not form rows */}
-            <Text style={styles.fixedPriceContext}>
+            <Text style={styles.fixedPriceContext} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {t('buyNowSheet.review.context')}
             </Text>
 
@@ -473,7 +476,7 @@ export function BuyNowSheet({
             <View style={styles.successIcon}>
               <AppIcon name="checkmark-circle" size={IconSize.display} color="successText" decorative />
             </View>
-            <Text style={styles.successTitle}>{t('buyNowSheet.success.title')}</Text>
+            <Text style={styles.successTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('buyNowSheet.success.title')}</Text>
             <Text style={styles.successDetail}>
               {t('buyNowSheet.success.detail', { price: priceText })}
             </Text>
@@ -533,7 +536,7 @@ export function BuyNowSheet({
                 color={error.isAmbiguous ? 'warningText' : 'dangerText'}
               />
             </View>
-            <Text style={styles.errorTitle}>{transactionErrorText(t, error)}</Text>
+            <Text style={styles.errorTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{transactionErrorText(t, error)}</Text>
             {/* R09: Unknown-outcome recovery — when isAmbiguous is true,
              * the client cannot determine whether the transaction
              * committed. Show a clear explanation that retrying uses
