@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { PromoteListingSheet, SellerPromotionsPanel } from '../components/promotions';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useToast } from '../context/ToastContext';
 import type { ListingApiItem } from '../services/listingsApi';
 import {
@@ -108,6 +109,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     loadMoreError,
     isOffline,
     error,
+    refreshError,
     summary,
     load,
     loadMore,
@@ -297,6 +299,20 @@ export default function InventoryManagementScreen({ navigation }: Props) {
             A new scope clears the rows it cannot answer, so the list area
             skeletonises while the search bar, the rail and the sort row stay
             where the seller's thumb already is. */}
+        {/* A failed revalidation never replaces the seller's rows: the retained
+            listings stay and the inline notice names the failure
+            (useInventoryData's refreshError channel — the useWalletData
+            split). */}
+        {refreshError !== null ? (
+          <View style={styles.refreshNotice}>
+            <SyncRetryBanner
+              message={refreshError}
+              onRetry={() => void load(true)}
+              retryLabel={ti('retry')}
+              telemetryContext="inventory_sync"
+            />
+          </View>
+        ) : null}
         {isScopeLoading ? (
           <InventoryLoadingSkeleton slots="list" />
         ) : storeEmpty ? (

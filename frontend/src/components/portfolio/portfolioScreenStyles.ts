@@ -10,6 +10,12 @@ export const portfolioScreenStyles = StyleSheet.create({
   listContent: {
     paddingHorizontal: Space.md,
   },
+  // Inline refresh notice (WalletScreen's status-band geometry): inset to the
+  // list's horizontal padding so it aligns with the positions below.
+  refreshNotice: {
+    marginHorizontal: Space.md,
+    marginTop: Space.sm,
+  },
   // ── Partial-failure warning banner ──
   // Inline warning when some asset fetches failed. Does not replace the
   // positions list — sits above it as an additional advisory.

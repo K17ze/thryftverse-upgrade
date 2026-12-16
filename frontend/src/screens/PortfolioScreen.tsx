@@ -8,6 +8,7 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { Space } from '../theme/designTokens';
 import { FlagshipScreen } from '../components/flagship';
 import { CoOwnPositionActionSheet, CoOwnOfflineBanner } from '../components/coown';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import type { CoOwnPositionVM } from '../services/coOwnPortfolio';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
@@ -47,6 +48,7 @@ export default function PortfolioScreen() {
     summary,
     isLoading,
     isError,
+    refreshError,
     refreshing,
     isPartial,
     loadPortfolio,
@@ -155,7 +157,22 @@ export default function PortfolioScreen() {
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
-      <CoOwnOfflineBanner isOffline={isOffline} />
+      {/* ── Status band — one notice at a time ──
+          A failed background refetch never replaces the populated portfolio:
+          the retained positions stay and the inline notice names the failure
+          (usePortfolioData's refreshError channel — the useWalletData split).
+          While the notice stands it owns this band, so the passive offline
+          banner is not stacked beneath it. */}
+      {refreshError !== null ? (
+        <SyncRetryBanner
+          message={refreshError}
+          onRetry={handleRefresh}
+          telemetryContext="portfolio_positions"
+          containerStyle={styles.refreshNotice}
+        />
+      ) : (
+        <CoOwnOfflineBanner isOffline={isOffline} />
+      )}
 
       {/* Partial results: the banner qualifies the totals below and offers
           a visible retry wired to the same handler as pull-to-refresh.

@@ -180,10 +180,22 @@ describe('Co-Own catalogue interactions', () => {
     await act(async () => list.props.refreshControl.props.onRefresh());
     expect(text(tree)).toContain('Initial market');
     expect(text(tree)).toContain("Couldn't refresh markets. Showing previous results.");
+    // The toast belongs to the load channel only: a failed refresh over
+    // retained results rides the inline band — no toast over markets the
+    // reader can still see (useWalletData's error-channel split).
+    expect(mock.show).not.toHaveBeenCalled();
     mock.catalogue.mockResolvedValue({ items: [asset('fresh', 'Refreshed market')], nextCursor: null });
     await act(async () => button(tree, 'Retry refreshing markets').props.onPress());
     expect(text(tree)).toContain('Refreshed market');
     expect(text(tree)).not.toContain("Couldn't refresh markets.");
+  });
+
+  it('toasts only when the first catalogue load fails, not on a later refresh', async () => {
+    mock.catalogue.mockRejectedValueOnce(new Error('offline'));
+    const tree = await mount();
+    // Nothing ever loaded — the load channel keeps the toast and the canvas.
+    expect(text(tree)).toContain("Couldn't load markets");
+    expect(mock.show).toHaveBeenCalledWith('Failed to load marketplace', 'error');
   });
 
   it('retires old results on filter change and retries failed criteria without presenting an empty result', async () => {

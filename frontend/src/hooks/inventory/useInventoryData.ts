@@ -72,7 +72,20 @@ export function useInventoryData(scope: InventoryBrowseScope) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [totals, setTotals] = useState<SellerInventoryTotals | null>(null);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `error` is the LOAD channel: this scope's read has never succeeded, so
+  // nothing is on screen and the full error state is the honest surface.
+  // `refreshError` is the REFRESH channel: this scope's rows are on screen
+  // and a later read failed — they stay, and the failure rides the inline
+  // notice instead of a silent stale list.
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // Whether this scope has ever loaded successfully. An empty bucket is a
+  // legitimate answer, so `listings` cannot tell a loaded-empty scope from a
+  // never-loaded one — the ledger lives here. Reset on scope change: the new
+  // bucket's first read is a load, never a refresh over the previous
+  // bucket's rows.
+  const hasLoadedRef = useRef(false);
   // Tracks whether rows exist so focus revalidates silently instead of
   // unmounting the list behind a full-screen loading state.
   const hasRowsRef = useRef(false);
@@ -104,6 +117,9 @@ export function useInventoryData(scope: InventoryBrowseScope) {
     activeScopeKeyRef.current = key;
     inFlightScopeKeyRef.current = key;
     setError(null);
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshError(null);
     if (isScopeChange) {
       setListings([]);
       setCursor(null);
@@ -111,6 +127,10 @@ export function useInventoryData(scope: InventoryBrowseScope) {
       setLoadMoreError(null);
       failedCursorRef.current = null;
       hasRowsRef.current = false;
+      // The rows above belonged to the previous scope — this bucket's first
+      // read is the load channel, never a refresh failure over another
+      // bucket's listings.
+      hasLoadedRef.current = false;
       setIsScopeLoading(true);
     } else if (!silent && !hasRowsRef.current) {
       setIsLoading(true);
@@ -123,6 +143,9 @@ export function useInventoryData(scope: InventoryBrowseScope) {
       // A slow answer to a question the seller has already moved on from must
       // not paint the previous bucket's rows under the tab they just opened.
       if (scopeKeyOf(scopeRef.current) !== key) return;
+      // The read succeeded: these rows are now last-good data, so a later
+      // failed revalidation is a refresh failure over them, not a load failure.
+      hasLoadedRef.current = true;
       const held = heldListings(res.items);
       setListings(held);
       hasRowsRef.current = held.length > 0;
@@ -136,7 +159,15 @@ export function useInventoryData(scope: InventoryBrowseScope) {
       if (scopeKeyOf(scopeRef.current) !== key) return;
       const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
       const parsed = parseApiError(err, isNetworkError ? 'You appear to be offline. Check your connection and try again.' : undefined);
-      setError(parsed.message);
+      // With this scope's rows on screen a failed revalidation is a REFRESH
+      // failure: the retained rows stay and the failure rides the inline
+      // notice. The full error state is reserved for the load channel — a
+      // scope whose read never succeeded, so nothing is on screen to keep.
+      if (hasLoadedRef.current) {
+        setRefreshError(parsed.message);
+      } else {
+        setError(parsed.message);
+      }
     } finally {
       // Only the request that still owns the screen may clear its own loading
       // state; a stale answer leaving it cleared would dismiss a newer request's
@@ -266,6 +297,9 @@ export function useInventoryData(scope: InventoryBrowseScope) {
     loadMoreError,
     isOffline,
     error,
+    /** Refresh failure with this scope's rows on screen — the inline-notice
+     *  channel. `error` stays null whenever this is set. */
+    refreshError,
     summary,
     load,
     loadMore,

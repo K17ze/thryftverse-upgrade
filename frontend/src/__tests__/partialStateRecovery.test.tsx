@@ -327,8 +327,14 @@ describe('usePortfolioData — failed refresh keeps the partial qualifier', () =
     // cannot present the same incomplete totals as complete.
     expect(current.isPartial).toBe(true);
     expect(current.positions).toHaveLength(1);
-    expect(current.isError).toBe(true);
-    expect(harness.show).toHaveBeenCalledWith('Unavailable', 'error');
+    // Error-channel split (useWalletData's pattern, 4cb4ad5b): with positions
+    // on screen a failed refresh is the refresh channel — the retained data
+    // stays, the inline notice carries the failure, and the toast is reserved
+    // for the load channel. Pre-fix this toasted and raised isError over a
+    // portfolio the user could still read.
+    expect(current.isError).toBe(false);
+    expect(current.refreshError).toBeTruthy();
+    expect(harness.show).not.toHaveBeenCalled();
     act(() => { tree.unmount(); });
   });
 

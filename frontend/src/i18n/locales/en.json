@@ -4124,6 +4124,7 @@
         "countAuction_other": "{{count}} auctions",
         "countFallback": "Auction listings",
         "relistA11y": "Relist this auction",
+        "refreshFailed": "Couldn't refresh your auctions.",
         "pagination": {
           "loadingMore": "Loading more auctions",
           "loadMoreFailed": "Couldn't load more auctions.",
@@ -7895,7 +7896,8 @@
       },
       "error": {
         "cantLoad": "Couldn't load markets",
-        "cantLoadBody": "Your search and sort are saved. Try loading these results again."
+        "cantLoadBody": "Your search and sort are saved. Try loading these results again.",
+        "refreshFailed": "Couldn't refresh markets. Showing previous results."
       },
       "toast": {
         "loadFailed": "Failed to load marketplace"
@@ -19279,6 +19281,7 @@
       "listingTitle": "Listing analytics",
       "loadErrorTitle": "Couldn't load your analytics",
       "loadErrorSubtitle": "Check your connection and try again.",
+      "refreshFailed": "Couldn't refresh your analytics. Showing the last loaded figures.",
       "partial": {
         "loadFailed": "Some data didn't load. Figures shown may be incomplete.",
         "stalePeriod": "Showing the previous period — pull to refresh."

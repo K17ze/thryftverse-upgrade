@@ -8,6 +8,12 @@ import { TypographyV2 } from '../../theme/typography.v2';
 export function createInventoryScreenStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1 },
+    // Inline refresh notice (WalletScreen's status-band geometry): inset to
+    // the screen's horizontal padding so it aligns with the search bar and
+    // the rows below.
+    refreshNotice: {
+      marginHorizontal: Space.md,
+      marginTop: Space.sm },
     headerAction: {
       width: Control.hit,
       height: Control.hit,

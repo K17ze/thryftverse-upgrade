@@ -19,6 +19,7 @@ import {
   CoOwnStateCanvas,
   CoOwnOfflineBanner,
 } from '../components/coown';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnGbp } from '../utils/currency';
@@ -51,8 +52,22 @@ export default function AssetLeaderboardScreen() {
 
   const [assets, setAssets] = React.useState<LeaderboardAsset[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `isError` is the LOAD channel: the board read has never succeeded for the
+  // current period, so nothing is on screen and the full-screen canvas is the
+  // honest surface. `refreshError` is the REFRESH channel: the board is on
+  // screen and a later read failed — it stays, and the failure rides the
+  // inline SyncRetryBanner instead of swapping a populated market for "the
+  // market is gone" over one network blip.
   const [isError, setIsError] = React.useState(false);
+  const [refreshError, setRefreshError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
+  // Whether the board read has ever succeeded for the current period. An
+  // empty market is a legitimate result, so the state cannot answer this —
+  // the ledger lives here. Reset on every initial (non-refresh) load: a period
+  // switch asks a new question, and its failed first read is a load failure,
+  // never a refresh failure over the previous period's board.
+  const hasLoadedRef = React.useRef(false);
   const [period, setPeriod] = React.useState<'24h' | '7d' | '30d'>('24h');
   const [sortKey, setSortKey] = React.useState<'name' | 'price' | 'move' | 'volume' | 'holders' | 'allocated'>('volume');
   const [periodMoves, setPeriodMoves] = React.useState<Record<string, number | null>>({});
@@ -60,9 +75,16 @@ export default function AssetLeaderboardScreen() {
 
   const loadLeaderboard = React.useCallback((mode: 'initial' | 'refresh' = 'initial') => {
     let cancelled = false;
-    if (mode === 'refresh') setRefreshing(true);
-    else setIsLoading(true);
+    if (mode === 'refresh') {
+      setRefreshing(true);
+    } else {
+      setIsLoading(true);
+      hasLoadedRef.current = false;
+    }
     setIsError(false);
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshError(null);
 
     (async () => {
       const interval = period === '24h' ? '1h' : period === '7d' ? '4h' : '1d';
@@ -73,6 +95,9 @@ export default function AssetLeaderboardScreen() {
     })()
       .then(({assets:items,windowMetrics}) => {
         if (cancelled) return;
+        // The read succeeded: this board is now last-good data, so a later
+        // failed refetch is a refresh failure over it, not a load failure.
+        hasLoadedRef.current = true;
         const metricById = new Map(windowMetrics.items.map((row) => [row.assetId, row.candles]));
         const moves: Record<string, number | null> = {};
         const series: Record<string, number[]> = {};
@@ -103,6 +128,15 @@ export default function AssetLeaderboardScreen() {
       .catch((err) => {
         if (cancelled) return;
         const parsed = parseApiError(err, 'Unable to load leaderboard');
+        // With the board on screen a failed refresh is a REFRESH failure: the
+        // retained rows stay and the failure rides the inline notice. The
+        // toast and the full-screen canvas are reserved for the load channel —
+        // a read that never succeeded, so nothing is on screen to keep.
+        if (hasLoadedRef.current) {
+          setIsError(false);
+          setRefreshError(parsed.message);
+          return;
+        }
         show(parsed.message, 'error');
         setIsError(true);
       })
@@ -250,6 +284,10 @@ export default function AssetLeaderboardScreen() {
     );
   }
 
+  // Load channel only: loadLeaderboard sets isError when the board read has
+  // never succeeded for this period, so nothing is on screen and the
+  // full-screen canvas is the honest surface. A failed refresh keeps the
+  // board below and rides the inline notice instead.
   if (isError) {
     return (
       <FlagshipScreen
@@ -306,7 +344,22 @@ export default function AssetLeaderboardScreen() {
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
-      <CoOwnOfflineBanner isOffline={isOffline} />
+      {/* ── Status band — one notice at a time ──
+          A failed refresh never replaces the populated board: the retained
+          rows stay and the inline notice names the failure (loadLeaderboard's
+          refreshError channel — the useWalletData split). While the notice
+          stands it owns this band, so the passive offline banner is not
+          stacked beneath it. */}
+      {refreshError !== null ? (
+        <SyncRetryBanner
+          message={refreshError}
+          onRetry={() => void loadLeaderboard('refresh')}
+          telemetryContext="coown_leaderboard_sync"
+          containerStyle={styles.refreshNotice}
+        />
+      ) : (
+        <CoOwnOfflineBanner isOffline={isOffline} />
+      )}
 
       <View style={{ paddingHorizontal: Space.md, paddingTop: Space.md, gap: Space.sm }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Space.xs }}>
@@ -381,6 +434,12 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Space.md,
     paddingTop: Space.xs,
+  },
+  // Inline refresh notice (WalletScreen's status-band geometry): inset to the
+  // content's horizontal padding so it aligns with the period chips below.
+  refreshNotice: {
+    marginHorizontal: Space.md,
+    marginTop: Space.sm,
   },
   periodChip: { paddingHorizontal: Space.sm, paddingVertical: Space.xs, borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.full },
   section: {

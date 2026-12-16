@@ -179,7 +179,10 @@ export default function WalletScreen({ navigation }: Props) {
     return (
       <WalletErrorScreen
         onBack={handleBack}
-        onRetry={loadBalance}
+        // Explicit zero-arg call: AnimatedPressable invokes onPress with the
+        // gesture event, which would land in `silent` as a truthy value and
+        // turn the retry into a silent, skeleton-free load.
+        onRetry={() => void loadBalance()}
       />
     );
   }

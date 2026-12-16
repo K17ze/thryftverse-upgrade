@@ -15,8 +15,8 @@ import { ChromeGeometry, Space, Radius, LetterSpacing, Stroke, Control } from '.
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { CachedImage } from '../components/CachedImage';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useStore } from '../store/useStore';
-import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import {
   fetchSellerVerificationDemands,
@@ -54,26 +54,60 @@ export default function SellerVerificationScreen() {
   const { t } = useAppTranslation('coOwn');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const currentUser = useStore((s) => s.currentUser);
-  const { show } = useToast();
   const haptic = useHaptic();
 
   const [demands, setDemands] = useState<SellerVerificationDemand[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `error` is the LOAD channel: the demands read has never succeeded for this
+  // identity, so nothing is on screen and the full-screen state is the honest
+  // surface. `refreshError` is the REFRESH channel: last-good demands are on
+  // screen and a later read failed — they stay, and the failure rides the
+  // inline SyncRetryBanner instead of swapping a populated list for "your
+  // verification requests are gone" over one network blip.
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // Whether the demands read has ever succeeded for the current identity. An
+  // empty list is a legitimate result, so the state cannot answer this — the
+  // ledger lives here. Reset on every non-silent load: a fresh identity's
+  // first read is not "last-good data" for the previous identity's demands.
+  const hasLoadedRef = React.useRef(false);
 
   const loadDemands = useCallback(async (silent = false) => {
     if (!currentUser?.id) {
       setIsLoading(false);
       return;
     }
-    if (!silent) setIsLoading(true);
+    if (!silent) {
+      setIsLoading(true);
+      // Non-silent = this identity's first read (mount / identity change) or
+      // an explicit retry from the error state. The demands in state are the
+      // previous identity's — the "has ever loaded" ledger resets so a failed
+      // read here surfaces as the load channel, never as a refresh failure
+      // over someone else's requests.
+      hasLoadedRef.current = false;
+    }
     setError(null);
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshError(null);
     try {
       const result = await fetchSellerVerificationDemands(currentUser.id);
+      // The read succeeded: these demands are now last-good data, so a later
+      // failed refetch is a refresh failure over them, not a load failure.
+      hasLoadedRef.current = true;
       setDemands(result.demands);
     } catch (err) {
       const parsed = parseApiError(err);
+      // With last-good demands on screen a failed refetch is a REFRESH
+      // failure: the retained list stays and the failure rides the inline
+      // notice. The full-screen state is reserved for the load channel — a
+      // read that never succeeded, so nothing is on screen to keep.
+      if (hasLoadedRef.current) {
+        setRefreshError(parsed.message);
+        return;
+      }
       setError(parsed.message);
     } finally {
       setIsLoading(false);
@@ -234,6 +268,10 @@ export default function SellerVerificationScreen() {
     );
   }
 
+  // Load channel only: loadDemands sets `error` when the demands read has
+  // never succeeded for this identity, so nothing is on screen and the
+  // full-screen state is the honest surface. A failed refresh keeps the list
+  // below and rides the inline notice instead.
   if (error) {
     return (
       <FlagshipScreen header={<FlagshipHeader title={t('verification.title')} onBack={() => navigation.goBack()} />}>
@@ -265,6 +303,20 @@ export default function SellerVerificationScreen() {
           />
         }
       >
+        {/* ── Status band — one notice at a time ──
+            A failed background refresh never replaces the populated list: the
+            retained demands stay and the inline notice names the failure
+            (loadDemands' refreshError channel — the useWalletData split). */}
+        {refreshError !== null ? (
+          <SyncRetryBanner
+            message={refreshError}
+            onRetry={() => void loadDemands(true)}
+            retryLabel={t('common:buttons.retry')}
+            telemetryContext="seller_verification_demands"
+            containerStyle={styles.refreshNotice}
+          />
+        ) : null}
+
         {/* Summary banner */}
         {demands.length > 0 && (
           <View style={[styles.summaryBanner, { backgroundColor: colors.surface }]}>
@@ -340,6 +392,11 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
       paddingBottom: ChromeGeometry.screenBottomInset },
+    // Inline refresh notice (WalletScreen's status-band geometry): the scroll
+    // content is already inset to Space.md, so the notice only needs its
+    // breathing room below.
+    refreshNotice: {
+      marginBottom: Space.md },
     summaryBanner: {
       flexDirection: 'row',
       alignItems: 'center',

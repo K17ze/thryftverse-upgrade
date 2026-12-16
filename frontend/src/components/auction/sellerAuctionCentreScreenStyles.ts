@@ -44,6 +44,11 @@ export function createSellerAuctionCentreScreenStyles(colors: ThemeColors) {
     // ── List ──
     listContent: {
       paddingBottom: Space.xl },
+    // Inline refresh notice (WalletScreen's status-band geometry): inset to
+    // the rows' horizontal padding so it aligns with the list below.
+    refreshNotice: {
+      marginHorizontal: Space.md,
+      marginTop: Space.sm },
     rowSeparator: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,

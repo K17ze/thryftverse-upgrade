@@ -102,7 +102,20 @@ export function useSellerAnalytics() {
   const [isListingLoading, setIsListingLoading] = useState(false);
   const [listingError, setListingError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `isError` is the LOAD channel: the listings read has never succeeded, so
+  // nothing is on screen and the full error state is the honest surface.
+  // `refreshFailed` is the REFRESH channel: the figures are on screen and a
+  // later read failed — they stay, and the inline notice carries the failure
+  // instead of a silent stale screen or a swapped-out dashboard.
   const [isError, setIsError] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  // Whether a read has ever succeeded for the current scope. An empty shelf
+  // is a legitimate result, so the state cannot answer this — the ledger
+  // lives here. Reset on every full (effect-driven) load: a period switch or
+  // a new identity asks a new question, and its failed first read is a load
+  // failure, never a refresh failure over the previous selection's figures.
+  const hasLoadedRef = useRef(false);
   const [partialError, setPartialError] = useState(false);
   // The period that produced the currently rendered data. While a refetch
   // for a new period is in flight (or failed), dataPeriodKey lags `period`
@@ -138,6 +151,10 @@ export function useSellerAnalytics() {
       // A newer request superseded this one — drop the stale response so
       // an old period's numbers can never overwrite the newer selection.
       if (seq !== generalSeq.current) return;
+      // The read succeeded: these figures are now last-good data, so a later
+      // failed refetch is a refresh failure over them, not a load failure.
+      hasLoadedRef.current = true;
+      setRefreshFailed(false);
       // The listings endpoint returns every status; the analytics scope is
       // real inventory only — drafts and deleted rows have no market data.
       setListings(listingsRes.items.filter((l) => l.status !== 'draft' && l.status !== 'deleted'));
@@ -159,7 +176,15 @@ export function useSellerAnalytics() {
       }
     } catch {
       if (seq !== generalSeq.current) return;
-      setIsError(true);
+      // Channel split: with the figures on screen a failed refetch is a
+      // REFRESH failure — the retained data stays and the inline notice
+      // carries it. The full error state is reserved for the load channel: a
+      // read that never succeeded, so nothing is on screen to keep.
+      if (hasLoadedRef.current) {
+        setRefreshFailed(true);
+      } else {
+        setIsError(true);
+      }
     }
   }, [currentUser?.id, period]);
 
@@ -192,6 +217,12 @@ export function useSellerAnalytics() {
   useEffect(() => {
     let mounted = true;
     setIsLoading(true);
+    // A full load (mount, identity change, period switch) asks a new question:
+    // reset the has-loaded ledger so a failed read here surfaces as the load
+    // channel, never as a refresh failure over the previous selection's
+    // figures. Pull-to-refresh calls load() directly and keeps the ledger.
+    hasLoadedRef.current = false;
+    setRefreshFailed(false);
     load().finally(() => {
       if (mounted) setIsLoading(false);
     });
@@ -237,6 +268,6 @@ export function useSellerAnalytics() {
   const isStalePeriodData =
     dataPeriodKey !== null && dataPeriodKey !== periodKey(period);
 
-  return { a11yRef, colors, styles, navigation, currentUser, isOffline, formatFromFiat, currencyCode, selectedListingId, listings, analytics, listingAnalytics, period, setPeriod, activeDimension, chartViewMode, setChartViewMode, isLoading, isListingLoading, listingError, isRefreshing, isError, partialError, isStalePeriodData, loadListingAnalytics, load, onRefresh, hasZeroListings, handleListingSelect, handleDimensionChange, ...insights };
+  return { a11yRef, colors, styles, navigation, currentUser, isOffline, formatFromFiat, currencyCode, selectedListingId, listings, analytics, listingAnalytics, period, setPeriod, activeDimension, chartViewMode, setChartViewMode, isLoading, isListingLoading, listingError, isRefreshing, isError, refreshFailed, partialError, isStalePeriodData, loadListingAnalytics, load, onRefresh, hasZeroListings, handleListingSelect, handleDimensionChange, ...insights };
 }
 export type SellerAnalyticsModel = ReturnType<typeof useSellerAnalytics>;

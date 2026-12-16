@@ -23,6 +23,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { Space, HitSlop } from '../theme/designTokens';
 import { ListPaginationFooter } from '../components/ListPaginationFooter';
 import { ListPrefetch } from '../constants/listPrefetch';
@@ -61,6 +62,7 @@ export default function SellerAuctionCentreScreen() {
     loading,
     refreshing,
     error,
+    refreshFailed,
     cursor,
     loadingMore,
     pageError,
@@ -252,8 +254,24 @@ export default function SellerAuctionCentreScreen() {
         </View>
       </View>
 
-      {/* Offline banner */}
-      <OfflineBanner onRetry={() => void fetchAuctions(false)} />
+      {/* ── Status band — one notice at a time ──
+          A failed refresh never replaces the seller's auctions: the retained
+          list stays and the inline notice names the failure (the hook's
+          refreshFailed channel — the useWalletData split). While the notice
+          stands it owns this band, so the passive offline banner is not
+          stacked beneath it. */}
+      {refreshFailed ? (
+        <View style={styles.refreshNotice}>
+          <SyncRetryBanner
+            message={t('auction.sellerCentre.refreshFailed')}
+            onRetry={() => void fetchAuctions(true)}
+            retryLabel={t('common:buttons.retry')}
+            telemetryContext="seller_auction_centre_sync"
+          />
+        </View>
+      ) : (
+        <OfflineBanner onRetry={() => void fetchAuctions(false)} />
+      )}
 
       {/* Single authoritative tab selector */}
       {renderSectionHeader()}

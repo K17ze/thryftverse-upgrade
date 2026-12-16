@@ -20,6 +20,9 @@ export interface UseSellerAuctionCentreDataResult {
   loading: boolean;
   refreshing: boolean;
   error: string | null;
+  /** Refresh failure with auctions on screen — the inline-notice channel.
+   *  `error` stays null whenever this is true. */
+  refreshFailed: boolean;
   cursor: string | null;
   loadingMore: boolean;
   /** The last page fetch failed. A fact only — the footer supplies the words. */
@@ -36,10 +39,22 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
   const [allItems, setAllItems] = React.useState<AuctionHomeItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `error` is the LOAD channel: no read has ever succeeded, so nothing is on
+  // screen and the in-list error state is the honest surface. `refreshFailed`
+  // is the REFRESH channel: the auctions are on screen and a later read
+  // failed — they stay, and the inline notice carries the failure instead of
+  // a silent stale list.
   const [error, setError] = React.useState<string | null>(null);
+  const [refreshFailed, setRefreshFailed] = React.useState(false);
   const [cursor, setCursor] = React.useState<string | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [pageError, setPageError] = React.useState(false);
+  // Whether a read has ever succeeded. An empty bucket is a legitimate
+  // result, so the items cannot answer this — the ledger lives here. Reset on
+  // every non-refresh (load) fetch: the load channel's failed first read is
+  // never a refresh failure over retained auctions.
+  const hasLoadedRef = useRef(false);
 
   const requestIdRef = useRef(0);
   // The cursor whose page already failed, so passive scrolling cannot re-fire it.
@@ -47,11 +62,23 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
 
   const fetchAuctions = React.useCallback(async (isRefresh: boolean) => {
     const reqId = ++requestIdRef.current;
-    if (!isRefresh) setLoading(true);
+    if (!isRefresh) {
+      setLoading(true);
+      // Non-refresh = this list's first read (mount) or an explicit retry from
+      // the error state. The ledger resets so a failed read here surfaces as
+      // the load channel, never as a refresh failure over retained auctions.
+      hasLoadedRef.current = false;
+    }
     setError(null);
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshFailed(false);
     try {
       const result = await listAuctions({ seller: 'me', status: 'all', sort: 'endingSoon', limit: 50 });
       if (reqId !== requestIdRef.current) return;
+      // The read succeeded: these auctions are now last-good data, so a later
+      // failed refetch is a refresh failure over them, not a load failure.
+      hasLoadedRef.current = true;
       setAllItems(result.items.map(toViewModel));
       setCursor(result.nextCursor);
       // A successful fresh page supersedes any stale pagination error.
@@ -59,7 +86,15 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
       failedCursorRef.current = null;
     } catch {
       if (reqId === requestIdRef.current) {
-        setError('Unable to load your auctions');
+        // Channel split: with auctions on screen a failed refetch is a REFRESH
+        // failure — the retained list stays and the inline notice carries it.
+        // The in-list error state is reserved for the load channel: a read
+        // that never succeeded, so nothing is on screen to keep.
+        if (hasLoadedRef.current) {
+          setRefreshFailed(true);
+        } else {
+          setError('Unable to load your auctions');
+        }
       }
     } finally {
       if (reqId === requestIdRef.current) {
@@ -188,6 +223,7 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
     loading,
     refreshing,
     error,
+    refreshFailed,
     cursor,
     loadingMore,
     pageError,

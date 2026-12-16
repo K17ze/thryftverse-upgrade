@@ -361,7 +361,13 @@ export default function CoOwnHubScreen() {
       })
       .catch(() => {
         if (cancelled || !mountedRef.current || epoch !== catalogueEpochRef.current) return;
-        show(t('hub.toast.loadFailed'), 'error');
+        // The toast belongs to the LOAD channel only: with the catalogue
+        // already on screen a failed refresh is a refresh failure — the
+        // retained results stay and the inline band carries it. A background
+        // refetch must not alarm over markets the reader can still see.
+        if (!hasLoadedRef.current) {
+          show(t('hub.toast.loadFailed'), 'error');
+        }
         setIsError(true);
       })
       .finally(() => {
@@ -514,6 +520,10 @@ export default function CoOwnHubScreen() {
     // Rows from different criteria cannot represent this result set. Keep
     // personal holdings/watchlist intact, but retire the previous catalogue.
     setRemoteAssets([]);
+    // The retired rows were the last-good data for the previous criteria —
+    // this question's first read is the load channel (toast + full error),
+    // never a refresh failure over the previous criteria's results.
+    hasLoadedRef.current = false;
     setIsError(false);
     setLoadMoreError(false);
     setIsSyncing(true);
@@ -1164,7 +1174,7 @@ export default function CoOwnHubScreen() {
       {isError && !isSyncing && activeSegment !== 'watchlist' && (
         <View style={styles.refreshFailure}>
           <Text accessibilityRole="alert" style={[styles.refreshFailureText, { color: colors.textSecondary }]}>
-            Couldn't refresh markets. Showing previous results.
+            {t('hub.error.refreshFailed')}
           </Text>
           <AnimatedPressable accessibilityRole="button" accessibilityLabel={t('hub.a11y.retryRefreshing')}
             onPress={() => loadData({ catalogueOnly: true })} style={styles.refreshRetry}>

@@ -44,7 +44,7 @@ function formatCustomRangeLabel(period: { startDate: string; endDate: string }):
 
 export default function SellerAnalyticsScreen() {
  const model = useSellerAnalytics();
- const { a11yRef, styles, colors, navigation, selectedListingId, isLoading, isError, hasZeroListings, load, isOffline, onRefresh, partialError, isStalePeriodData, isRefreshing, period, setPeriod, handleListingSelect, listings } = model;
+ const { a11yRef, styles, colors, navigation, selectedListingId, isLoading, isError, refreshFailed, hasZeroListings, load, isOffline, onRefresh, partialError, isStalePeriodData, isRefreshing, period, setPeriod, handleListingSelect, listings } = model;
  const [isRangeSheetVisible, setRangeSheetVisible] = useState(false);
  const customTriggerRef = useRef<View>(null);
 
@@ -156,7 +156,17 @@ export default function SellerAnalyticsScreen() {
     >
       {isOffline ? <OfflineBanner onRetry={() => void onRefresh()} /> : null}
 
-      {partialError ? (
+      {/* A failed refresh over retained figures degrades to this screen's own
+          advisory row — the last-good numbers stay, never a swapped-out
+          dashboard (useSellerAnalytics' refreshFailed channel — the
+          useWalletData split). */}
+      {refreshFailed ? (
+        <View style={[styles.partialBanner, { borderBottomColor: colors.border }]}>
+          <Text style={[styles.partialBannerText, { color: colors.textMuted }]}>
+            {tt('refreshFailed')}
+          </Text>
+        </View>
+      ) : partialError ? (
         <View style={[styles.partialBanner, { borderBottomColor: colors.border }]}>
           <Text style={[styles.partialBannerText, { color: colors.textMuted }]}>
             {tt('partial.loadFailed')}
