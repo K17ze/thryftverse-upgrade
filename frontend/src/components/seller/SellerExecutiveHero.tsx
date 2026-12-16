@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -72,7 +72,7 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.labelRow}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>{t('sellerHub.executive.availablePayout')}</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.executive.availablePayout')}</Text>
         <AnimatedPressable
           style={styles.transferHit}
           onPress={onOpenWallet}
@@ -82,7 +82,7 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
           accessibilityRole="button"
           accessibilityLabel={t('sellerHub.executive.withdrawA11y')}
         >
-          <Text style={[styles.transferText, { color: colors.brand }]}>{t('sellerHub.executive.transfer')}</Text>
+          <Text style={[styles.transferText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.executive.transfer')}</Text>
           <AppIcon concept="forward" size={IconSize.xs} color="brand" opticalCenter accessible={false} />
         </AnimatedPressable>
       </View>
@@ -94,14 +94,15 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
           duration={Motion.duration.slow}
           animateOnMount={false}
           style={[styles.heroValue, { color: colors.textPrimary }]}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
         />
       ) : (
-        <Text style={[styles.heroValue, { color: colors.textMuted }]}>—</Text>
+        <Text style={[styles.heroValue, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>—</Text>
       )}
 
       {/* Rolling reserve safeguard — only when money is actually held */}
       {heldGbp > 0 && (
-        <Text style={[styles.reserveLine, { color: colors.textMuted }]}>
+        <Text style={[styles.reserveLine, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
           {t('sellerHub.executive.rollingReserve', { amount: formatMoney(heldGbp) })}
         </Text>
       )}
@@ -114,10 +115,10 @@ export const SellerExecutiveHero: React.FC<SellerExecutiveHeroProps> = ({
               <View style={[styles.subDivider, { backgroundColor: colors.borderSubtle }]} />
             )}
             <View style={styles.subCell}>
-              <Text style={[styles.subLabel, { color: colors.textMuted }]} numberOfLines={1}>
+              <Text style={[styles.subLabel, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {metric.label}
               </Text>
-              <Text style={[styles.subValue, { color: colors.textPrimary }]} numberOfLines={1}>
+              <Text style={[styles.subValue, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {metric.value}
               </Text>
             </View>

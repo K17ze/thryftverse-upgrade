@@ -4,7 +4,7 @@ import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, MediaTile } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -43,15 +43,15 @@ export function OrderDetailSummary({
         transition={Motion.transitions.mediaLoad.duration}
       />
       <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={2}>{title}</Text>
+        <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{title}</Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
+          <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{subtitle}</Text>
         ) : null}
-        <Text style={styles.price}>{priceLabel}</Text>
+        <Text style={styles.price} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{priceLabel}</Text>
         {!listingAvailable ? (
           <View style={styles.unavailableRow}>
             <AppIcon concept="info" size="xs" color="textMuted" decorative />
-            <Text style={styles.unavailableText}>{t('detail.listingUnavailable')}</Text>
+            <Text style={styles.unavailableText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('detail.listingUnavailable')}</Text>
           </View>
         ) : null}
       </View>

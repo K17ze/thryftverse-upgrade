@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { Space, Control, IconGrammar, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { t } from '../../i18n';
 
@@ -33,8 +33,8 @@ export function CompletedOrderSummary({
 
   return (
     <View style={styles.completedSection}>
-      <Text style={[styles.sectionLabel, themed.label]}>{t('orderDetail.completed.label')}</Text>
-      <Text style={[styles.completedTitle, themed.title]}>
+      <Text style={[styles.sectionLabel, themed.label]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('orderDetail.completed.label')}</Text>
+      <Text style={[styles.completedTitle, themed.title]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {t('orderDetail.completed.title')}
       </Text>
 
@@ -46,7 +46,7 @@ export function CompletedOrderSummary({
         accessibilityLabel={t('orderDetail.completed.viewReceiptA11y')}
       >
         <AppIcon concept="receipt" size={IconGrammar.standard} color="brand" accessible={false} />
-        <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.viewReceipt')}</Text>
+        <Text style={[styles.completedActionText, themed.actionText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('orderDetail.completed.viewReceipt')}</Text>
         <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
       </Pressable>
 
@@ -59,7 +59,7 @@ export function CompletedOrderSummary({
           accessibilityLabel={t('orderDetail.completed.leaveReviewA11y')}
         >
           <AppIcon concept="star" size={IconGrammar.standard} color="brand" accessible={false} />
-          <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.leaveReview')}</Text>
+          <Text style={[styles.completedActionText, themed.actionText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('orderDetail.completed.leaveReview')}</Text>
           <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
         </Pressable>
       ) : null}
@@ -72,7 +72,7 @@ export function CompletedOrderSummary({
         accessibilityLabel={t('orderDetail.completed.buyAgainA11y')}
       >
         <AppIcon concept="bag" size={IconGrammar.standard} color="brand" accessible={false} />
-        <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.buyAgain')}</Text>
+        <Text style={[styles.completedActionText, themed.actionText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('orderDetail.completed.buyAgain')}</Text>
         <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
       </Pressable>
 
@@ -84,7 +84,7 @@ export function CompletedOrderSummary({
         accessibilityLabel={t('orderDetail.completed.supportHistoryA11y')}
       >
         <AppIcon concept="help" size={IconGrammar.standard} color="brand" accessible={false} />
-        <Text style={[styles.completedActionText, themed.actionText]}>{t('orderDetail.completed.supportHistory')}</Text>
+        <Text style={[styles.completedActionText, themed.actionText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('orderDetail.completed.supportHistory')}</Text>
         <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
       </Pressable>
     </View>

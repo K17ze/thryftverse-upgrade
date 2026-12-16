@@ -44,7 +44,7 @@ import { AppIcon } from '../../common/AppIcon';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import { CachedImage } from '../../CachedImage';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { Control, LetterSpacing, Radius, RowGeometry, Space, Stroke, ThumbSize } from '../../../theme/designTokens';
 import { useToast } from '../../../context/ToastContext';
 import { useConfirmation } from '../../../hooks/useConfirmation';
@@ -468,8 +468,8 @@ export function SyndicatePoolsPanel({
   if (unavailable) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.unavailableTitle')}</Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('pools.unavailableTitle')}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {t('pools.unavailableBody')}
         </Text>
       </View>
@@ -479,15 +479,15 @@ export function SyndicatePoolsPanel({
   if (error) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.loadErrorTitle')}</Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{error}</Text>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('pools.loadErrorTitle')}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{error}</Text>
         <AnimatedPressable
           onPress={() => void load('initial')}
           style={[styles.retryButton, { borderColor: colors.border }]}
           accessibilityRole="button"
           accessibilityLabel={t('pools.retryA11y')}
         >
-          <Text style={[styles.retryText, { color: colors.textPrimary }]}>{t('pools.tryAgain')}</Text>
+          <Text style={[styles.retryText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('pools.tryAgain')}</Text>
         </AnimatedPressable>
       </View>
     );
@@ -544,8 +544,8 @@ export function SyndicatePoolsPanel({
       {pools.length === 0 ? (
         <View style={styles.emptyWrap}>
           <AppIcon concept="people" size="lg" color="textMuted" decorative />
-          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.emptyTitle')}</Text>
-          <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('pools.emptyTitle')}</Text>
+          <Text style={[styles.emptyBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('pools.emptyBody')}
           </Text>
         </View>
@@ -579,10 +579,10 @@ export function SyndicatePoolsPanel({
                 <AppIcon concept="package" size="sm" color="textMuted" decorative />
               </View>
               <View style={styles.fallbackBody}>
-                <Text style={[styles.fallbackName, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text style={[styles.fallbackName, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                   {pool.name}
                 </Text>
-                <Text style={[styles.fallbackMeta, { color: colors.textMuted }]} numberOfLines={1}>
+                <Text style={[styles.fallbackMeta, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {t('pools.membersMeta', { count: pool.memberCount, cap: pool.memberCap })}
                 </Text>
               </View>
@@ -648,8 +648,8 @@ function PoolDetail({
   if (error || !syndicate) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.detail.poolUnavailable')}</Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{error ?? t('pools.detail.poolLoadFallback')}</Text>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('pools.detail.poolUnavailable')}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{error ?? t('pools.detail.poolLoadFallback')}</Text>
         <View style={styles.detailActionsRow}>
           <ActionButton label={t('pools.detail.backToPools')} variant="outline" onPress={onBack} disabled={false} colors={colors} />
           <ActionButton label={t('pools.tryAgain')} variant="primary" onPress={onRetry} disabled={false} colors={colors} />
@@ -660,8 +660,8 @@ function PoolDetail({
   if (!asset) {
     return (
       <View style={styles.center}>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('pools.detail.assetUnavailable')}</Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('pools.detail.assetUnavailable')}</Text>
+        <Text style={[styles.emptyBody, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {t('pools.detail.assetUnavailableBody')}
         </Text>
         <View style={styles.detailActionsRow}>
@@ -699,12 +699,12 @@ function PoolDetail({
         accessibilityLabel={t('pools.detail.backA11y')}
       >
         <AppIcon concept="back" size="sm" color="textSecondary" decorative />
-        <Text style={[styles.backText, { color: colors.textSecondary }]}>{t('pools.title')}</Text>
+        <Text style={[styles.backText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('pools.title')}</Text>
       </AnimatedPressable>
 
       <View style={styles.detailHeader}>
         <View style={styles.detailTitleRow}>
-          <Text style={[styles.detailTitle, { color: colors.textPrimary }]} numberOfLines={2}>
+          <Text style={[styles.detailTitle, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
             {syndicate.name}
           </Text>
           <SyndicateStatusTag
@@ -713,7 +713,7 @@ function PoolDetail({
             viewerIsMember={member != null}
           />
         </View>
-        <Text style={[styles.detailMeta, { color: colors.textSecondary }]} numberOfLines={2}>
+        <Text style={[styles.detailMeta, { color: colors.textSecondary }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {t('pools.detail.organizedBy', { user: syndicate.organizerUsername, count: syndicate.memberCount, cap: syndicate.memberCap, date: formatDeadline(syndicate.createdAt) })}
         </Text>
       </View>
@@ -739,10 +739,10 @@ function PoolDetail({
             emptyIcon="cube-outline"
           />
           <View style={styles.targetBody}>
-            <Text style={[styles.targetTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+            <Text style={[styles.targetTitle, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
               {asset.title}
             </Text>
-            <Text style={[styles.targetMeta, { color: colors.textMuted }]} numberOfLines={1}>
+            <Text style={[styles.targetMeta, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('pools.detail.unitTarget', { price: formatCoOwnGbp(asset.unitPriceGbp), units: syndicate.unitsTarget })}
             </Text>
           </View>
@@ -751,18 +751,24 @@ function PoolDetail({
 
         <View style={styles.meterBlock}>
           <View style={styles.meterHeader}>
-            <Text style={styles.meterAmountRow} numberOfLines={1}>
+            {/* The funding line is the pool detail's dominant object. It
+                reflows at large text instead of ellipsising: the one-line
+                constraint is dropped so the held amount — the number the
+                member commits against — is never truncated, and every
+                nested Text restates the ceiling (nested <Text> does not
+                inherit maxFontSizeMultiplier). */}
+            <Text style={styles.meterAmountRow} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
               {/* The dominant number: what the pool holds, at the price-hero
                   rung with tabular figures; the target recedes beside it. */}
-              <Text style={[styles.meterAmount, { color: colors.textPrimary }]}>
+              <Text style={[styles.meterAmount, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {formatCoOwnGbp(pooled)}
               </Text>
-              <Text style={[styles.meterContext, { color: colors.textSecondary }]}>
+              <Text style={[styles.meterContext, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                 {t('pools.detail.pooledOf')}
-                <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(target)}</Text>
+                <Text style={{ color: colors.textPrimary }} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatCoOwnGbp(target)}</Text>
               </Text>
             </Text>
-            <Text style={[styles.meterPct, { color: colors.textMuted }]}>
+            <Text style={[styles.meterPct, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {phase === 'open' ? t('pools.detail.toGo', { amount: formatCoOwnGbp(remaining) }) : t('pools.detail.pctFunded', { pct })}
             </Text>
           </View>
@@ -771,7 +777,7 @@ function PoolDetail({
 
         {phase === 'funded' && syndicate.fundedPriceGbp != null &&
           Math.abs(syndicate.fundedPriceGbp - asset.unitPriceGbp) > 0.005 ? (
-          <Text style={[styles.driftNote, { color: colors.textSecondary }]}>
+          <Text style={[styles.driftNote, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('pools.detail.driftNote', { funded: formatCoOwnGbp(syndicate.fundedPriceGbp), current: formatCoOwnGbp(asset.unitPriceGbp) })}
           </Text>
         ) : null}
@@ -784,17 +790,17 @@ function PoolDetail({
               color={deadlinePassed ? 'antiqueGold' : 'textMuted'}
               decorative
             />
-            <Text style={[styles.noteText, { color: colors.textSecondary }]}>{lockCopy}</Text>
+            <Text style={[styles.noteText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{lockCopy}</Text>
           </View>
         ) : null}
 
         {phase === 'executed' ? (
-          <Text style={[styles.phaseNote, { color: colors.textSecondary }]}>
+          <Text style={[styles.phaseNote, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('pools.detail.executedNote')}
           </Text>
         ) : null}
         {phase === 'dissolved' ? (
-          <Text style={[styles.phaseNote, { color: colors.textSecondary }]}>
+          <Text style={[styles.phaseNote, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('pools.detail.dissolvedNote')}
           </Text>
         ) : null}
@@ -804,12 +810,12 @@ function PoolDetail({
           second grey panel competing with the funding hero. */}
       {(canContribute || member || canExecute || canDissolve) && (
         <View style={[styles.detailSection, { borderTopColor: colors.border }]}>
-          <Text style={[styles.cardLabel, { color: colors.textMuted }]}>
+          <Text style={[styles.cardLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {phase === 'open' ? (member ? t('pools.detail.positionTitle') : t('pools.detail.joinTitle')) : t('pools.detail.statusTitle')}
           </Text>
           {member ? (
-            <Text style={[styles.positionLine, { color: colors.textSecondary }]}>
-              <Text style={{ color: colors.textPrimary }}>{formatCoOwnGbp(member.contributionGbp)}</Text>
+            <Text style={[styles.positionLine, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              <Text style={{ color: colors.textPrimary }} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatCoOwnGbp(member.contributionGbp)}</Text>
               {t('pools.detail.committed')}
               {sharePct != null ? t('pools.detail.ofPooledBuy', { pct: formatRatePercent(sharePct / 100, 1) }) : ''}
             </Text>
@@ -823,11 +829,12 @@ function PoolDetail({
                 placeholder={t('pools.detail.amountPlaceholder', { min: formatCoOwnGbp(syndicate.minContributionGbp) })}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"
+                maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
                 style={[styles.amountInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
                 accessibilityLabel={t('pools.detail.amountA11y')}
               />
               {amountInput.length > 0 && contributionIssue ? (
-                <Text style={[styles.issueText, { color: colors.textSecondary }]}>
+                <Text style={[styles.issueText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {contributionIssue === 'below_min'
                     ? t('pools.issues.belowMin', { min: formatCoOwnGbp(syndicate.minContributionGbp) })
                     : contributionIssue === 'above_max'
@@ -846,7 +853,7 @@ function PoolDetail({
                   a new key and never claimed as settled. */}
               {pendingContribution ? (
                 <View style={styles.pendingRow} accessibilityRole="alert">
-                  <Text style={[styles.pendingText, { color: colors.textSecondary }]}>
+                  <Text style={[styles.pendingText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {pendingContribution.resolving
                       ? t('pools.contribute.confirming')
                       : t('pools.contribute.checkBody')}
@@ -864,6 +871,7 @@ function PoolDetail({
                           styles.pendingAction,
                           { color: colors.brand, opacity: busy != null ? 0.5 : 1 },
                         ]}
+                        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                       >
                         {t('pools.contribute.checkResult')}
                       </Text>
@@ -910,7 +918,7 @@ function PoolDetail({
               />
             ) : null}
             {!userId ? (
-              <Text style={[styles.guestNote, { color: colors.textMuted }]}>
+              <Text style={[styles.guestNote, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('pools.detail.guestNote')}
               </Text>
             ) : null}
@@ -928,7 +936,7 @@ function PoolDetail({
           for each other, and neither defaults to a false zero. */}
       <View style={styles.section}>
         <View style={styles.sectionLabelRow}>
-          <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+          <Text style={[styles.sectionLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {t('pools.detail.membersLabel', { count: syndicate.memberCount, cap: syndicate.memberCap })}
           </Text>
           {syndicate.members == null ? (
@@ -940,21 +948,21 @@ function PoolDetail({
 
       {/* Order history */}
       <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>{t('pools.detail.orderHistory')}</Text>
+        <Text style={[styles.sectionLabel, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('pools.detail.orderHistory')}</Text>
         <ExecutionList syndicate={syndicate} formatGbp={formatCoOwnGbp} />
       </View>
 
       {syndicate.termsNote ? (
         <View style={[styles.noteRow, styles.termsRow]}>
           <AppIcon name="document" size="xs" color="textMuted" decorative />
-          <Text style={[styles.noteText, { color: colors.textSecondary }]}>
+          <Text style={[styles.noteText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             <Text style={{ color: colors.textPrimary }}>{t('pools.detail.termsPrefix')}</Text>
             {syndicate.termsNote}
           </Text>
         </View>
       ) : null}
 
-      <Text style={[styles.footnote, { color: colors.textMuted }]}>
+      <Text style={[styles.footnote, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
         {t('pools.detail.footnote')}
       </Text>
     </ScrollView>
@@ -1000,7 +1008,7 @@ function ActionButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
     >
-      <Text style={[styles.actionButtonText, { color: fg }]}>{label}</Text>
+      <Text style={[styles.actionButtonText, { color: fg }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{label}</Text>
     </AnimatedPressable>
   );
 }

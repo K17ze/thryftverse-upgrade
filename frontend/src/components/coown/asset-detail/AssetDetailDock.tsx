@@ -44,7 +44,7 @@ import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { CommerceDetailStateDock } from '../../commerce/detail/CommerceDetailStateDock';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { FontFamily } from '../../../theme/fontFamily';
 import { Space, Radius, HitSlop } from '../../../theme/designTokens';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -139,7 +139,7 @@ export function AssetDetailDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.warningText }]}>
+          <Text style={[styles.stateBadge, { color: colors.warningText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('money.dock.statePositionUnavailable')}
           </Text>
         }
@@ -159,7 +159,7 @@ export function AssetDetailDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.warningText }]}>
+          <Text style={[styles.stateBadge, { color: colors.warningText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {reconciliationActive
               ? t('money.dock.stateMarketUpdating')
               : t('money.dock.stateMarketUnavailable')}
@@ -183,7 +183,7 @@ export function AssetDetailDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.warningText }]}>
+          <Text style={[styles.stateBadge, { color: colors.warningText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('money.dock.stateTradingUnavailable')}
           </Text>
         }
@@ -201,7 +201,7 @@ export function AssetDetailDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.textPrimary }]}>
+          <Text style={[styles.stateBadge, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('money.dock.stateIssuerView')}
           </Text>
         }
@@ -221,7 +221,7 @@ export function AssetDetailDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.textSecondary }]}>
+          <Text style={[styles.stateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('money.dock.stateTradingPaused')}
           </Text>
         }
@@ -240,7 +240,7 @@ export function AssetDetailDock({
     return (
       <CommerceDetailStateDock
         stateBadge={
-          <Text style={[styles.stateBadge, { color: colors.textSecondary }]}>
+          <Text style={[styles.stateBadge, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {t('money.dock.stateFullyAllocated')}
           </Text>
         }
@@ -292,6 +292,7 @@ export function AssetDetailDock({
         <Text
           style={[styles.feeDisclosureText, { color: colors.textSecondary }]}
           numberOfLines={1}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
         >
           {feeDisclosure.text}
         </Text>
@@ -321,6 +322,7 @@ export function AssetDetailDock({
               <Text
                 style={[styles.chipText, { color: colors.textPrimary }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {t('money.dock.openOrdersChip', { count: openOrderCount })}
               </Text>
@@ -340,6 +342,7 @@ export function AssetDetailDock({
               <Text
                 style={[styles.chipText, { color: colors.warningText }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {t('money.dock.distributionPendingChip')}
               </Text>

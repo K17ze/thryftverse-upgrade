@@ -17,7 +17,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, Control, ThumbSize } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
@@ -183,7 +183,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       {/* ── Section header — title + View all; the triage line below
              states ship count and money at stake exactly once. ── */}
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>{t('sellerHub.orders')}</Text>
+        <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('sellerHub.orders')}</Text>
         <AnimatedPressable
           onPress={onViewAllOrders}
           activeOpacity={0.7}
@@ -193,14 +193,18 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
           accessibilityLabel={t('sellerHub.viewAllOrdersA11y', { count: orders30dCount })}
           style={styles.viewAllHit}
         >
-          <Text style={styles.viewAllText}>{t('sellerHub.viewAll')}</Text>
+          <Text style={styles.viewAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.viewAll')}</Text>
         </AnimatedPressable>
       </View>
 
+      {/* The triage line states the next action once: ship count, payment
+          count and money at stake. Nested <Text> does not inherit
+          maxFontSizeMultiplier, so each fact-bearing segment restates the
+          ceiling (the ' · ' separators are punctuation chrome). */}
       {(pendingOrdersCount > 0 || awaitingPaymentCount > 0 || atStakeGbp > 0) && (
-        <Text style={styles.triageLine} accessibilityRole="text">
+        <Text style={styles.triageLine} accessibilityRole="text" maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           {pendingOrdersCount > 0 ? (
-            <Text style={[styles.triageShip, { color: colors.dangerText }]}>
+            <Text style={[styles.triageShip, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {t('sellerHub.toShip', { count: pendingOrdersCount })}
             </Text>
           ) : null}
@@ -208,7 +212,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
             <Text style={{ color: colors.textMuted }}> · </Text>
           ) : null}
           {awaitingPaymentCount > 0 ? (
-            <Text style={{ color: colors.warningText }}>
+            <Text style={{ color: colors.warningText }} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {t('sellerHub.awaitingPaymentCount', { count: awaitingPaymentCount })}
             </Text>
           ) : null}
@@ -216,7 +220,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
             <Text style={{ color: colors.textMuted }}> · </Text>
           ) : null}
           {atStakeGbp > 0 ? (
-            <Text style={{ color: colors.textSecondary }}>
+            <Text style={{ color: colors.textSecondary }} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {t('sellerHub.atStake', { amount: formatMoney(atStakeGbp) })}
             </Text>
           ) : null}
@@ -254,14 +258,14 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
                   </View>
                 )}
                 <View style={styles.orderCopy}>
-                  <Text style={styles.orderTitle} numberOfLines={2}>{order.title}</Text>
-                  <Text style={styles.orderPrice}>{formatMoney(order.totalGbp)}</Text>
+                  <Text style={styles.orderTitle} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{order.title}</Text>
+                  <Text style={styles.orderPrice} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{formatMoney(order.totalGbp)}</Text>
                   {sla ? (
                     <Text style={[styles.orderStatus, {
                       color: sla.tone === 'danger' ? colors.dangerText
                         : sla.tone === 'pending' ? colors.warningText : colors.textSecondary,
-                    }]}>{sla.label}</Text>
-                  ) : <Text style={styles.orderStatus}>{humaniseStatus(normaliseOrderStatus(order.status))}</Text>}
+                    }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{sla.label}</Text>
+                  ) : <Text style={styles.orderStatus} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{humaniseStatus(normaliseOrderStatus(order.status))}</Text>}
                 </View>
               </AnimatedPressable>
             );
@@ -272,7 +276,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       {/* ── Orders-only empty state ── */}
       {ordersEmpty ? (
         <View style={styles.emptyRow}>
-          <Text style={styles.emptyTitle}>{t('sellerHub.noOrdersYet')}</Text>
+          <Text style={styles.emptyTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.noOrdersYet')}</Text>
         </View>
       ) : null}
 
@@ -300,15 +304,18 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
                 accessibilityLabel={`${taskTitle(task)}${dueLabel ? `, ${dueLabel}` : ''}`}
               >
                 <View style={styles.taskInfo}>
-                  <Text style={[styles.taskTitle, { color: critical ? colors.dangerText : colors.textPrimary }]}>
+                  <Text style={[styles.taskTitle, { color: critical ? colors.dangerText : colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
                     {taskTitle(task)}
                   </Text>
-                  <Text style={styles.taskConsequence} numberOfLines={1}>
+                  {/* The consequence line carries the at-stake amount when
+                      the task has one — it reflows at large text instead of
+                      ellipsising the money away on one line. */}
+                  <Text style={styles.taskConsequence} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {subtitle}
                   </Text>
                 </View>
                 {dueLabel ? (
-                  <Text style={[styles.taskDue, { color: urgent ? colors.dangerText : colors.textMuted }]}>
+                  <Text style={[styles.taskDue, { color: urgent ? colors.dangerText : colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {dueLabel}
                   </Text>
                 ) : null}
@@ -320,8 +327,10 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
       ) : showClearRow ? (
         /* ── Clear state — honest, and qualified when sources are stale ── */
         <View style={styles.clearRow}>
-          <Text style={styles.clearTitle}>{t('sellerHub.allClear')}</Text>
-          <Text style={styles.clearSub} numberOfLines={1}>
+          <Text style={styles.clearTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('sellerHub.allClear')}</Text>
+          {/* The stale qualifier is an honesty caveat — it reflows rather
+              than truncating at large text. */}
+          <Text style={styles.clearSub} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {tasksStale ? t('sellerHub.allClearStale') : t('sellerHub.allClearSub')}
           </Text>
         </View>

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { DetailRow } from './OrderDetailRows';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { CommerceOrder } from '../../services/commerceApi';
@@ -44,20 +44,22 @@ export function ShipmentDetails({
 
   return (
     <View style={styles.shipmentSection}>
-      <Text style={[styles.sectionLabel, themed.sectionLabel]}>{t('shipment.title')}</Text>
+      <Text style={[styles.sectionLabel, themed.sectionLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('shipment.title')}</Text>
       {order.shippingProvider ? (
         <DetailRow label={t('commerce:order.receipt.rowCarrier')} value={order.shippingProvider} />
       ) : null}
       {order.trackingNumber ? (
         <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, themed.detailLabel]}>{t('shipment.trackingNumber')}</Text>
+          <Text style={[styles.detailLabel, themed.detailLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('shipment.trackingNumber')}</Text>
           <Pressable
             onPress={() => onCopyTracking(order.trackingNumber!)}
             style={styles.copyRow}
             accessibilityRole="button"
             accessibilityLabel={t('shipment.copyTrackingA11y', { number: order.trackingNumber })}
           >
-            <Text style={[styles.detailValueLink, themed.detailValueLink]}>{order.trackingNumber}</Text>
+            {/* The tracking number is the row's dominant datum — the figure
+                the user reads and copies; content ceiling, wraps. */}
+            <Text style={[styles.detailValueLink, themed.detailValueLink]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{order.trackingNumber}</Text>
             <AppIcon name="copy-outline" size="sm" color="brand" decorative />
           </Pressable>
         </View>
@@ -69,7 +71,7 @@ export function ShipmentDetails({
           accessibilityRole="link"
           accessibilityLabel={t('shipment.trackOnCarrierA11y')}
         >
-          <Text style={[styles.textLink, themed.detailValueLink]}>{t('shipment.trackOnCarrier')}</Text>
+          <Text style={[styles.textLink, themed.detailValueLink]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('shipment.trackOnCarrier')}</Text>
           <AppIcon name="open-outline" size="xs" color="brand" decorative />
         </Pressable>
       ) : null}
@@ -90,7 +92,7 @@ export function ShipmentDetails({
           accessibilityLabel={t('shipment.openLabel')}
         >
           <AppIcon name="open-outline" size="sm" color="brand" decorative />
-          <Text style={[styles.shippingLabelBtnText, themed.shippingLabelBtnText]}>{t('shipment.openLabel')}</Text>
+          <Text style={[styles.shippingLabelBtnText, themed.shippingLabelBtnText]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('shipment.openLabel')}</Text>
         </Pressable>
       ) : null}
     </View>

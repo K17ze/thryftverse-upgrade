@@ -15,7 +15,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
 import { Headline } from '../ui/Text';
 import { Space, FontFamily, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import {
   formatBidActivityRow,
@@ -170,6 +170,7 @@ export function AuctionBidHistorySheet({
                 { color: row.isRetracted ? colors.textMuted : colors.textPrimary },
                 row.isRetracted && styles.retractedAmount,
               ]}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
             >
               {row.amountText}
             </Text>
@@ -181,10 +182,14 @@ export function AuctionBidHistorySheet({
                   </Text>
                 </View>
               )}
+              {/* The masked handle keeps its one-line ellipsis by design —
+                  it is the least critical datum on the name line and
+                  absorbs the shrink so the state badges never move. */}
               <Text
                 testID={`bid-history-row-${bid.id}-handle`}
                 style={[styles.bidderName, { color: colors.textSecondary }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {row.bidderLabel}
               </Text>
@@ -288,7 +293,7 @@ export function AuctionBidHistorySheet({
           a partial ledger the reader can still read is worth more than a screen that replaced it. */}
       {ledger.isError && (
         <View style={[styles.subSectionError, { backgroundColor: colors.surfaceAlt }]}>
-          <Text style={[styles.subSectionErrorText, { color: colors.textMuted }]}>{copy.unavailable}</Text>
+          <Text style={[styles.subSectionErrorText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{copy.unavailable}</Text>
           <Pressable
             onPress={ledger.retry}
             hitSlop={HitSlop.around(IconSize.md)}
@@ -296,17 +301,17 @@ export function AuctionBidHistorySheet({
             accessibilityRole="button"
             accessibilityLabel={copy.retryUnavailable}
           >
-            <Text style={[styles.retryText, { color: colors.brand }]}>{t('common:buttons.retry')}</Text>
+            <Text style={[styles.retryText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </View>
       )}
 
       {!ledger.isError && ledger.rows.length === 0 && ledger.isReading && (
-        <Text style={[styles.noBidsText, { color: colors.textMuted }]}>{copy.loading}</Text>
+        <Text style={[styles.noBidsText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{copy.loading}</Text>
       )}
 
       {!ledger.isError && ledger.rows.length === 0 && !ledger.isReading && (
-        <Text style={[styles.noBidsText, { color: colors.textMuted }]}>{copy.empty}</Text>
+        <Text style={[styles.noBidsText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{copy.empty}</Text>
       )}
 
       {ledger.rows.length > 0 && (
@@ -321,7 +326,7 @@ export function AuctionBidHistorySheet({
             statesLedgerEnd ? (
             <View style={[styles.ledgerEnd, { borderTopColor: colors.border }]}>
               {coverageCopy ? (
-                <Text style={[styles.coverageNote, { color: colors.textMuted }]}>
+                <Text style={[styles.coverageNote, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {coverageCopy}
                 </Text>
               ) : null}
@@ -330,7 +335,7 @@ export function AuctionBidHistorySheet({
                   reader is told only that the next page did not come. */}
               {ledger.olderReadFailed ? (
                 <View style={styles.olderError}>
-                  <Text style={[styles.olderErrorText, { color: colors.textMuted }]}>
+                  <Text style={[styles.olderErrorText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {copy.loadMoreFailed}
                   </Text>
                   <Pressable
@@ -340,7 +345,7 @@ export function AuctionBidHistorySheet({
                     accessibilityRole="button"
                     accessibilityLabel={copy.retryMore}
                   >
-                    <Text style={[styles.retryText, { color: colors.brand }]}>{copy.retryMore}</Text>
+                    <Text style={[styles.retryText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{copy.retryMore}</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -360,14 +365,14 @@ export function AuctionBidHistorySheet({
                   accessibilityLabel={copy.loadMore}
                   accessibilityHint={copy.loadMoreHint}
                 >
-                  <Text style={[styles.loadOlderText, { color: colors.brand }]}>
+                  <Text style={[styles.loadOlderText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {ledger.isReadingOlder ? copy.loadMoreLoading : copy.loadMore}
                   </Text>
                 </Pressable>
               ) : ledger.reachedEnd ? (
                 /* The closing line only appears after the reader asked for more — it answers a question
                    that control raised, instead of announcing an ending nobody was looking for. */
-                <Text style={[styles.coverageNote, { color: colors.textMuted }]}>
+                <Text style={[styles.coverageNote, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   {copy.endOfList}
                 </Text>
               ) : null}
@@ -380,7 +385,7 @@ export function AuctionBidHistorySheet({
       {/* Honest eligibility note — a participating bidder whose window has
           closed reads why the affordance is gone instead of guessing. */}
       {retractionClosedNote && ledger.rows.length > 0 ? (
-        <Text style={[styles.retractionNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
+        <Text style={[styles.retractionNote, { color: colors.textMuted, borderTopColor: colors.border }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {retractionClosedNote}
         </Text>
       ) : null}

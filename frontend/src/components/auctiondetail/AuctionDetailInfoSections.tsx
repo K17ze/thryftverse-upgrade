@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Space, FontFamily, PressScale } from '../../theme/designTokens';
 import { AuctionDescription } from './AuctionDescription';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
 import { CommerceDetailSection } from '../commerce/detail/CommerceDetailSection';
@@ -160,15 +160,18 @@ export function AuctionDetailInfoSections({
             return (
               <View style={[styles.bidActivityRow, stacked && styles.bidActivityStacked]}>
                 <View style={styles.bidActivityLeft}>
-                  <Text style={[styles.bidActivityLabel, { color: colors.textSecondary }]}>
+                  <Text style={[styles.bidActivityLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                     {recordCopy.leadingBidLabel}
                   </Text>
-                  <Text style={[styles.bidActivityBidder, { color: colors.textPrimary }]}>
+                  <Text style={[styles.bidActivityBidder, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                     {topBid.bidderLabel}
                     {topBid.relativeTime ? `  ·  ${topBid.relativeTime}` : ''}
                   </Text>
                 </View>
-                <Text style={[styles.bidActivityAmount, stacked && styles.bidActivityAmountStacked, { color: colors.textPrimary }]}>
+                {/* The standing bid amount — the lot's dominant figure. The
+                    row already stacks above fontScale 1.2, so the financial
+                    ceiling bounds growth and the stacked layout carries it. */}
+                <Text style={[styles.bidActivityAmount, stacked && styles.bidActivityAmountStacked, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>
                   {topBid.amountText}
                 </Text>
               </View>
@@ -208,6 +211,7 @@ export function AuctionDetailInfoSections({
               <Text
                 style={[styles.ledgerBidder, { color: colors.textPrimary }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               >
                 {display.bidderLabel}
                 {display.relativeTime ? `  ·  ${display.relativeTime}` : ''}
@@ -218,6 +222,7 @@ export function AuctionDetailInfoSections({
                   stacked && styles.bidActivityAmountStacked,
                   { color: colors.textPrimary },
                 ]}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
               >
                 {display.amountText}
               </Text>

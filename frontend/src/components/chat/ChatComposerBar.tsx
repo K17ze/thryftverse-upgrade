@@ -12,7 +12,7 @@ import { Space, Radius, HitSlop, Control } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { VoiceMessageRecorder } from './VoiceMessageRecorder';
@@ -112,7 +112,9 @@ export function ChatComposerBar({
         <View style={styles.dangerBanner}>
           <View style={styles.dangerBannerContent}>
             <AppIcon name="warning" variant="filled" size={IconSize.xs} color={colors.dangerText} decorative />
-            <Text style={styles.dangerBannerText}>{dangerWarning}</Text>
+            {/* The danger warning is the composer's dominant content — the
+                scam warning the user must actually read before sending. */}
+            <Text style={styles.dangerBannerText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{dangerWarning}</Text>
           </View>
           {onDismissDangerWarning ? (
             <Pressable
@@ -131,7 +133,7 @@ export function ChatComposerBar({
       {safetyWarning && !dangerWarning && !cautionWarning ? (
         <View style={styles.safetyBanner}>
           <AppIcon name="lock" size={IconSize.micro} color={colors.textMuted} decorative />
-          <Text style={styles.safetyBannerText} numberOfLines={2}>{safetyWarning}</Text>
+          <Text style={styles.safetyBannerText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{safetyWarning}</Text>
         </View>
       ) : null}
 
@@ -140,7 +142,7 @@ export function ChatComposerBar({
         <View style={styles.cautionBanner}>
           <View style={styles.cautionBannerContent}>
             <AppIcon name="alert" size={IconSize.xs} color={colors.warningText} decorative />
-            <Text style={styles.cautionBannerText}>{cautionWarning}</Text>
+            <Text style={styles.cautionBannerText} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{cautionWarning}</Text>
           </View>
           {onDismissCautionWarning ? (
             <Pressable
@@ -208,7 +210,7 @@ export function ChatComposerBar({
               accessibilityRole="button"
               accessibilityLabel={t('compose.quickReply', { label: qr.label })}
             >
-              <Text style={styles.quickReplyText} numberOfLines={1}>{qr.label}</Text>
+              <Text style={styles.quickReplyText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{qr.label}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -250,6 +252,7 @@ export function ChatComposerBar({
               placeholderTextColor={colors.textMuted}
               multiline
               maxLength={MAX_CHARS}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
               editable={!disabled && !isSending}
               autoCapitalize="sentences"
               autoCorrect

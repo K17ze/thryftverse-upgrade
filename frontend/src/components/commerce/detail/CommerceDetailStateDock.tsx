@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { CommerceLayout, Control, DockConstants, Elevation, PressScale, Radius, Space, Stroke, ZIndex } from '../../../theme/designTokens';
-import { TypographyV2 } from '../../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -212,7 +212,7 @@ export function CommerceDetailStateDock({
                 color={colors.textSecondary}
                 decorative
               />
-              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {tt('detail.dock.tierBrokered')}
               </Text>
             </View>
@@ -229,7 +229,7 @@ export function CommerceDetailStateDock({
                 color={colors.successText}
                 decorative
               />
-              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {tt('detail.dock.tierLuxury')}
               </Text>
             </View>
@@ -246,7 +246,7 @@ export function CommerceDetailStateDock({
                 color={colors.textSecondary}
                 decorative
               />
-              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {tt('detail.dock.tierSpecialist')}
               </Text>
             </View>
@@ -267,7 +267,7 @@ export function CommerceDetailStateDock({
                 color={colors.successText}
                 decorative
               />
-              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {tt('detail.dock.buyerProtection')}
               </Text>
             </View>
@@ -305,17 +305,23 @@ export function CommerceDetailStateDock({
                 style={[styles.originalValue, { color: colors.textMuted }]}
                 accessibilityRole="text"
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
               >
                 {originalValue}
               </Text>
             ) : null}
             {value ? (
+              /* The dock's dominant figure — the actionable price. The
+                 financial ceiling bounds OS growth; the existing
+                 adjustsFontSizeToFit/0.7 floor remains the shrink guard,
+                 so a very long value still fits instead of ellipsising. */
               <Text
                 style={[styles.value, { color: colors.textPrimary }]}
                 accessibilityRole="text"
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
               >
                 {value}
               </Text>
@@ -324,6 +330,7 @@ export function CommerceDetailStateDock({
               <Text
                 style={[styles.valueEquivalent, { color: colors.textMuted }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
               >
                 {valueEquivalent}
               </Text>
@@ -332,6 +339,7 @@ export function CommerceDetailStateDock({
               <Text
                 style={[styles.valueLabel, { color: colors.textSecondary }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {valueLabel}
               </Text>
@@ -340,6 +348,7 @@ export function CommerceDetailStateDock({
               <Text
                 style={[styles.subtitle, { color: colors.textSecondary }]}
                 numberOfLines={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {subtitle}
               </Text>
@@ -348,6 +357,7 @@ export function CommerceDetailStateDock({
               <Text
                 style={[styles.shippingHint, { color: colors.textMuted }]}
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
               >
                 {shippingHint}
               </Text>
@@ -367,6 +377,7 @@ export function CommerceDetailStateDock({
               style={[styles.lowStockHint, { color: colors.warningText }]}
               numberOfLines={1}
               accessibilityRole="text"
+              maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
             >
               {lowStockHint}
             </Text>
@@ -401,6 +412,7 @@ export function CommerceDetailStateDock({
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                 >
                   {secondaryAction.label}
                 </Text>
@@ -453,6 +465,7 @@ export function CommerceDetailStateDock({
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.75}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
                   onLayout={(e) => {
                     const w = e.nativeEvent.layout.width;
                     if (w > 0) setPrimaryLabelWidth(w);

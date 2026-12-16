@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 // --- Transaction row (monetary line item) ---
 
@@ -15,8 +15,10 @@ export function TxRow({ label, value, bold }: { label: string; value: string; bo
     valueBold: { color: colors.textPrimary } }), [colors]);
   return (
     <View style={txStyles.row}>
-      <Text style={[txStyles.label, txThemed.label, bold && txStyles.labelBold, bold && txThemed.labelBold]}>{label}</Text>
-      <Text style={[txStyles.value, txThemed.value, bold && txStyles.valueBold, bold && txThemed.valueBold]}>{value}</Text>
+      <Text style={[txStyles.label, txThemed.label, bold && txStyles.labelBold, bold && txThemed.labelBold]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{label}</Text>
+      {/* The transaction value is a monetary figure (the bold variant is the
+          paid total) — financial ceiling; it wraps, never ellipsises. */}
+      <Text style={[txStyles.value, txThemed.value, bold && txStyles.valueBold, bold && txStyles.valueBold]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{value}</Text>
     </View>
   );
 }
@@ -30,8 +32,10 @@ export function DetailRow({ label, value }: { label: string; value: string }) {
     value: { color: colors.textPrimary } }), [colors]);
   return (
     <View style={styles.detailRow}>
-      <Text style={[styles.detailLabel, detailThemed.label]}>{label}</Text>
-      <Text style={[styles.detailValue, detailThemed.value]}>{value}</Text>
+      <Text style={[styles.detailLabel, detailThemed.label]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{label}</Text>
+      {/* The value is the row's dominant datum (tracking number, destination,
+          package summary) — content ceiling, wraps at large text. */}
+      <Text style={[styles.detailValue, detailThemed.value]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{value}</Text>
     </View>
   );
 }

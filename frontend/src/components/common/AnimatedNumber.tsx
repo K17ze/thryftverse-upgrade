@@ -29,6 +29,11 @@ export interface AnimatedNumberProps {
   animateOnMount?: boolean;
   style?: StyleProp<TextStyle>;
   testID?: string;
+  /** Dynamic-type ceiling forwarded to the underlying <Text> — callers that
+   *  render a dominant figure pass a MAX_FONT_SCALE tier here (the component
+   *  previously dropped it, leaving the hero the one uncapped money value on
+   *  its screen). */
+  maxFontSizeMultiplier?: number;
 }
 
 /** Animates from the previously displayed value to `value` (from 0 on mount unless animateOnMount is false). */
@@ -39,6 +44,7 @@ export function AnimatedNumber({
   animateOnMount = true,
   style,
   testID,
+  maxFontSizeMultiplier,
 }: AnimatedNumberProps): React.ReactElement {
   const reducedMotion = useReducedMotion();
   const instantFirst = reducedMotion || !animateOnMount;
@@ -104,7 +110,7 @@ export function AnimatedNumber({
   );
 
   return (
-    <Text style={style} testID={testID}>
+    <Text style={style} testID={testID} maxFontSizeMultiplier={maxFontSizeMultiplier}>
       {text}
     </Text>
   );

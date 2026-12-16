@@ -1,8 +1,10 @@
 /**
  * dominantTextScaleContract.test.ts — ratchet for the 2026-12-16 dynamic-type
- * sweeps of the commit/conversation surfaces (tier 1) and the inbox,
+ * sweeps of the commit/conversation surfaces (tier 1), the inbox,
  * notification, orders, profile, chat-chrome, auction-discovery and search
- * rows (tier 2).
+ * rows (tier 2), and the orders-detail chain, the commerce state dock, the
+ * co-own pools/asset dock, the auction bid-ledger rows, the chat composer
+ * and the seller-hub modules (tier 3).
  *
  * The gap this closes: the repo publishes four dynamic-type ceiling tiers
  * (`MAX_FONT_SCALE` in theme/typography.v2.ts) but only five files were
@@ -24,6 +26,22 @@
  * consumers inherit the ceiling from the one component), the auction grid
  * and programme rows, the discovery grid tiles, and the two search
  * surfaces whose chrome was already mostly locked.
+ *
+ * Tier 3 pushed the grammar into the next tier of high-traffic surfaces:
+ * the order-detail chain (status header, item summary, the shared monetary
+ * TxRow / DetailRow grammar, completed summary, shipment details), the
+ * commerce state dock (the one dock whose value cluster carries the
+ * dominant price of the auction, product and co-own asset detail screens),
+ * the co-own syndicate pools panel and asset-detail dock, the auction bid
+ * history ledger and the auction detail's standing-bid/ledger rows, the
+ * chat composer's safety banners and input, and the seller hub's orders
+ * module and executive hero. Two mechanics were new this wave:
+ *   - AnimatedNumber gained a maxFontSizeMultiplier passthrough — the
+ *     component previously dropped the prop, which left the seller hub's
+ *     hero balance the one uncapped money figure on its screen.
+ *   - The syndicate funding line and the seller task-consequence line
+ *     reflowed (their numberOfLines={1} was dropped) because they carry
+ *     commit-relevant amounts; a ceiling alone still ellipsises them.
  *
  * What is checked (contract locks in the accessibilityStateContract style —
  * source-read, scoped, and named after a defect that existed):
@@ -60,6 +78,15 @@
  * anchor them: PinterestMasonryGrid's inline-styled scrim overlays (look
  * breaks, moodboard titles) and the ProfileHero bio, whose style is
  * forwarded as a prop into BioText — neither has a registerable key today.
+ *
+ * Tier 3 hold-outs, capped in source but not lockable by either shape:
+ * the inline-styled nested amounts (the syndicate target/committed figures,
+ * the seller triage line's payment/at-stake segments), the composer's
+ * TextInput (a `<TextInput>`, not a `<Text>`), and the seller hero's
+ * AnimatedNumber usage — the register's scanners anchor `<Text>` tags, so
+ * component-wrapped or inline-styled dominants stay code-capped only. A
+ * lock shape that scans arbitrary component tags (or forwards style props)
+ * is the future improvement that would close these.
  *
  * One element is intentionally absent: the lot title (`styles.itemTitle`)
  * in all three sheets renders through the `Headline` primitive
@@ -112,6 +139,22 @@ const PRODUCT_CARD = 'components/ProductCard.tsx';
 const DISCOVERY_SEARCH_RESULTS_VIEW = 'components/discovery/DiscoverySearchResultsView.tsx';
 const AUCTION_SEARCH_OVERLAY = 'components/auctionhome/SearchOverlay.tsx';
 
+// ── Tier 3 — orders detail, commerce dock, co-own pools/asset dock, ──
+// ── auction bid ledger, chat composer, seller hub modules ──
+const ORDER_DETAIL_STATUS_HEADER = 'components/orders/OrderDetailStatusHeader.tsx';
+const ORDER_DETAIL_SUMMARY = 'components/orders/OrderDetailSummary.tsx';
+const ORDER_DETAIL_ROWS = 'components/orders/OrderDetailRows.tsx';
+const COMPLETED_ORDER_SUMMARY = 'components/orders/CompletedOrderSummary.tsx';
+const SHIPMENT_DETAILS = 'components/orders/ShipmentDetails.tsx';
+const COMMERCE_DETAIL_STATE_DOCK = 'components/commerce/detail/CommerceDetailStateDock.tsx';
+const SYNDICATE_POOLS_PANEL = 'components/coown/syndicate/SyndicatePoolsPanel.tsx';
+const ASSET_DETAIL_DOCK = 'components/coown/asset-detail/AssetDetailDock.tsx';
+const AUCTION_BID_HISTORY_SHEET = 'components/auction/AuctionBidHistorySheet.tsx';
+const AUCTION_DETAIL_INFO_SECTIONS = 'components/auctiondetail/AuctionDetailInfoSections.tsx';
+const CHAT_COMPOSER_BAR = 'components/chat/ChatComposerBar.tsx';
+const SELLER_ORDERS_MODULE = 'components/seller/SellerOrdersModule.tsx';
+const SELLER_EXECUTIVE_HERO = 'components/seller/SellerExecutiveHero.tsx';
+
 const SWEPT_FILES = [
   BID_SHEET,
   PRE_BID_SHEET,
@@ -141,6 +184,19 @@ const SWEPT_FILES = [
   PRODUCT_CARD,
   DISCOVERY_SEARCH_RESULTS_VIEW,
   AUCTION_SEARCH_OVERLAY,
+  ORDER_DETAIL_STATUS_HEADER,
+  ORDER_DETAIL_SUMMARY,
+  ORDER_DETAIL_ROWS,
+  COMPLETED_ORDER_SUMMARY,
+  SHIPMENT_DETAILS,
+  COMMERCE_DETAIL_STATE_DOCK,
+  SYNDICATE_POOLS_PANEL,
+  ASSET_DETAIL_DOCK,
+  AUCTION_BID_HISTORY_SHEET,
+  AUCTION_DETAIL_INFO_SECTIONS,
+  CHAT_COMPOSER_BAR,
+  SELLER_ORDERS_MODULE,
+  SELLER_EXECUTIVE_HERO,
 ];
 
 type Tier = keyof typeof MAX_FONT_SCALE;
@@ -337,6 +393,146 @@ const DOMINANT_CAPS: CapLock[] = [
   { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleRowText', tier: 'utility' },
   { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleFallbackTitle', tier: 'utility' },
   { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleFallbackBody', tier: 'utility' },
+
+  // ── Tier 3 ──────────────────────────────────────────────────────────────
+
+  // ── OrderDetailStatusHeader — the status label is the order's dominant
+  //    state; the explanation is its body copy. The order number and the
+  //    updated stamp are reference chrome. ──
+  { file: ORDER_DETAIL_STATUS_HEADER, styleRef: 'styles.statusBadgeText', tier: 'content' },
+  { file: ORDER_DETAIL_STATUS_HEADER, styleRef: 'styles.statusExplanation', tier: 'content' },
+  { file: ORDER_DETAIL_STATUS_HEADER, styleRef: 'styles.orderNumber', tier: 'utility' },
+  { file: ORDER_DETAIL_STATUS_HEADER, styleRef: 'styles.lastUpdated', tier: 'utility' },
+
+  // ── OrderDetailSummary — the item title reflows on two lines; the price
+  //    is the row's money. ──
+  { file: ORDER_DETAIL_SUMMARY, styleRef: 'styles.title', tier: 'heading' },
+  { file: ORDER_DETAIL_SUMMARY, styleRef: 'styles.price', tier: 'financial' },
+  { file: ORDER_DETAIL_SUMMARY, styleRef: 'styles.subtitle', tier: 'utility' },
+  { file: ORDER_DETAIL_SUMMARY, styleRef: 'styles.unavailableText', tier: 'utility' },
+
+  // ── OrderDetailRows — the shared monetary and detail row grammar. The
+  //    TxRow value (bold = the paid total) is financial; the DetailRow
+  //    value is the row's dominant datum (tracking number, destination)
+  //    and wraps at the content ceiling. ──
+  { file: ORDER_DETAIL_ROWS, styleRef: 'txStyles.value', tier: 'financial' },
+  { file: ORDER_DETAIL_ROWS, styleRef: 'txStyles.label', tier: 'utility' },
+  { file: ORDER_DETAIL_ROWS, styleRef: 'styles.detailValue', tier: 'content' },
+  { file: ORDER_DETAIL_ROWS, styleRef: 'styles.detailLabel', tier: 'utility' },
+
+  // ── CompletedOrderSummary — the completion title and the action rows
+  //    that lead somewhere. ──
+  { file: COMPLETED_ORDER_SUMMARY, styleRef: 'styles.completedTitle', tier: 'heading' },
+  { file: COMPLETED_ORDER_SUMMARY, styleRef: 'styles.completedActionText', tier: 'content' },
+  { file: COMPLETED_ORDER_SUMMARY, styleRef: 'styles.sectionLabel', tier: 'utility' },
+
+  // ── ShipmentDetails — the tracking number is the section's dominant
+  //    datum; the rest is quiet shipment chrome. ──
+  { file: SHIPMENT_DETAILS, styleRef: 'styles.detailValueLink', tier: 'content' },
+  { file: SHIPMENT_DETAILS, styleRef: 'styles.detailLabel', tier: 'utility' },
+  { file: SHIPMENT_DETAILS, styleRef: 'styles.sectionLabel', tier: 'utility' },
+  { file: SHIPMENT_DETAILS, styleRef: 'styles.textLink', tier: 'utility' },
+  { file: SHIPMENT_DETAILS, styleRef: 'styles.shippingLabelBtnText', tier: 'utility' },
+
+  // ── CommerceDetailStateDock — the one dock whose value cluster carries
+  //    the dominant price of the auction, product and co-own asset detail
+  //    screens. Its value keeps adjustsFontSizeToFit as the shrink guard;
+  //    the financial ceiling bounds OS growth on top of it. ──
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.value', tier: 'financial' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.originalValue', tier: 'financial' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.valueEquivalent', tier: 'financial' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.valueLabel', tier: 'utility' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.subtitle', tier: 'utility' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.shippingHint', tier: 'utility' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.lowStockHint', tier: 'utility' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.protectionText', tier: 'utility' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.primaryActionText', tier: 'content' },
+  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.secondaryActionText', tier: 'content' },
+
+  // ── SyndicatePoolsPanel — the pool detail's funding line is the
+  //    dominant object and reflows: the one-line constraint on the amount
+  //    row was dropped so the held amount never ellipsises at 2x. The
+  //    nested inline-styled target/committed figures are code-capped but
+  //    not registerable (hold-out, see header). ──
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.meterAmountRow', tier: 'financial' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.meterAmount', tier: 'financial' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.meterContext', tier: 'financial' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.positionLine', tier: 'content' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.detailTitle', tier: 'heading' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.fallbackName', tier: 'heading' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.targetTitle', tier: 'heading' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.emptyTitle', tier: 'heading' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.emptyBody', tier: 'content' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.phaseNote', tier: 'content' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.issueText', tier: 'content' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.pendingText', tier: 'content' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.pendingAction', tier: 'content' },
+  { file: SYNDICATE_POOLS_PANEL, styleRef: 'styles.actionButtonText', tier: 'content' },
+
+  // ── AssetDetailDock — the dock's own state badge is the dock's
+  //    dominant state label; the chips and the fee line are quiet
+  //    indicators riding the notice slot. ──
+  { file: ASSET_DETAIL_DOCK, styleRef: 'styles.stateBadge', tier: 'content' },
+  { file: ASSET_DETAIL_DOCK, styleRef: 'styles.chipText', tier: 'utility' },
+  { file: ASSET_DETAIL_DOCK, styleRef: 'styles.feeDisclosureText', tier: 'utility' },
+
+  // ── AuctionBidHistorySheet — the bid amount is the ledger row's
+  //    primary datum and wraps; the masked handle keeps its one-line
+  //    ellipsis by design. The footer statements about the reading are
+  //    utility chrome. ──
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.bidAmount', tier: 'financial' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.bidderName', tier: 'utility' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.noBidsText', tier: 'content' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.subSectionErrorText', tier: 'utility' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.coverageNote', tier: 'utility' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.olderErrorText', tier: 'utility' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.retractionNote', tier: 'utility' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.retryText', tier: 'utility' },
+  { file: AUCTION_BID_HISTORY_SHEET, styleRef: 'styles.loadOlderText', tier: 'utility' },
+
+  // ── AuctionDetailInfoSections — the standing bid and the recent ledger
+  //    rows. The row already stacks above fontScale 1.2, so the financial
+  //    ceiling bounds growth and the stacked layout carries the width. ──
+  { file: AUCTION_DETAIL_INFO_SECTIONS, styleRef: 'styles.bidActivityAmount', tier: 'financial' },
+  { file: AUCTION_DETAIL_INFO_SECTIONS, styleRef: 'styles.ledgerAmount', tier: 'financial' },
+  { file: AUCTION_DETAIL_INFO_SECTIONS, styleRef: 'styles.bidActivityBidder', tier: 'content' },
+  { file: AUCTION_DETAIL_INFO_SECTIONS, styleRef: 'styles.ledgerBidder', tier: 'content' },
+  { file: AUCTION_DETAIL_INFO_SECTIONS, styleRef: 'styles.bidActivityLabel', tier: 'utility' },
+
+  // ── ChatComposerBar — the danger/caution warnings are the composer's
+  //    dominant content (the scam copy the user must read); the standing
+  //    reminder and quick replies are quiet chrome. ──
+  { file: CHAT_COMPOSER_BAR, styleRef: 'styles.dangerBannerText', tier: 'content' },
+  { file: CHAT_COMPOSER_BAR, styleRef: 'styles.cautionBannerText', tier: 'content' },
+  { file: CHAT_COMPOSER_BAR, styleRef: 'styles.safetyBannerText', tier: 'utility' },
+  { file: CHAT_COMPOSER_BAR, styleRef: 'styles.quickReplyText', tier: 'utility' },
+
+  // ── SellerOrdersModule — the order queue's title and money, the task
+  //    rows, and the triage line. The consequence line reflows: it carries
+  //    the at-stake amount, which must not ellipsis on one line. ──
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.sectionTitle', tier: 'heading' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.orderTitle', tier: 'heading' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.orderPrice', tier: 'financial' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.orderStatus', tier: 'content' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.triageLine', tier: 'content' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.triageShip', tier: 'content' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.taskTitle', tier: 'heading' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.taskConsequence', tier: 'content' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.taskDue', tier: 'utility' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.clearTitle', tier: 'heading' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.clearSub', tier: 'content' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.viewAllText', tier: 'utility' },
+  { file: SELLER_ORDERS_MODULE, styleRef: 'styles.emptyTitle', tier: 'utility' },
+
+  // ── SellerExecutiveHero — the hub's dominant object is the payout
+  //    figure. The fallback dash Text carries the lock; the AnimatedNumber
+  //    usage is code-capped through the new passthrough but is not a
+  //    <Text> tag the register can anchor (hold-out, see header). ──
+  { file: SELLER_EXECUTIVE_HERO, tagContains: 'styles.heroValue', tier: 'financial' },
+  { file: SELLER_EXECUTIVE_HERO, styleRef: 'styles.reserveLine', tier: 'financial' },
+  { file: SELLER_EXECUTIVE_HERO, styleRef: 'styles.subValue', tier: 'financial' },
+  { file: SELLER_EXECUTIVE_HERO, styleRef: 'styles.subLabel', tier: 'utility' },
+  { file: SELLER_EXECUTIVE_HERO, styleRef: 'styles.transferText', tier: 'utility' },
 ];
 
 /**

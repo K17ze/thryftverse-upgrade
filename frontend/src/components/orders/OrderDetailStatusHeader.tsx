@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { formatTimelineDate } from '../../utils/orderDetailLogic';
 import { DispatchCountdown } from './DispatchCountdown';
 import { OrderHoldNotice } from './OrderHoldNotice';
@@ -52,18 +53,20 @@ export function OrderDetailStatusHeader({
 
   return (
     <View style={styles.statusHeader}>
-      <Text style={[styles.orderNumber, themed.orderNumber]}>Order #{shortOrderId}</Text>
+      <Text style={[styles.orderNumber, themed.orderNumber]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>Order #{shortOrderId}</Text>
       <View style={styles.statusBadgeRow}>
         <View style={[styles.statusBadge, { backgroundColor: statusSubtleColor }]}>
           <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-          <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+          {/* The status label is this header's dominant state — the one
+              sentence that tells the buyer/seller where the money is. */}
+          <Text style={[styles.statusBadgeText, { color: statusColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
             {statusLabel}
           </Text>
         </View>
       </View>
-      <Text style={[styles.statusExplanation, themed.statusExplanation]}>{statusExplanation}</Text>
+      <Text style={[styles.statusExplanation, themed.statusExplanation]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{statusExplanation}</Text>
       {updatedAt ? (
-        <Text style={[styles.lastUpdated, themed.lastUpdated]}>
+        <Text style={[styles.lastUpdated, themed.lastUpdated]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           Last updated {formatTimelineDate(updatedAt)}
         </Text>
       ) : null}
