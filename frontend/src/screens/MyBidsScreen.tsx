@@ -18,11 +18,12 @@ import { TradeHeader } from '../components/trade';
 import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
+import { resolveAuctionCardMediaProps } from '../components/auction/auctionCardMedia';
 import { ListPaginationFooter } from '../components/ListPaginationFooter';
 import { Meta, Body, BodyEmphasis } from '../components/ui/Text';
 import { ChromeGeometry, Space, Radius, Typography, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
-import { getMyAuctionBids, getWatchlist, listAuctions, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
+import { getMyAuctionBids, getWatchlist, listAuctions, type AuctionCoverMedia, type MyAuctionBid, type MarketAuction } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
 import { useBucketedServerClock, resolveAuctionTiming } from '../hooks/useServerClock';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -63,6 +64,11 @@ type ActivityItem = {
   sellerUsername: string;
   lifecycle: string;
   terminalReason: string | null;
+  /** Cover-media placeholder grammar for `imageUrl` — the blurhash/LQIP/
+   *  focal/rendition ladder of the media row that owns the cover URL.
+   *  Null when the wire carries no media for the lot: the row renders the
+   *  plain image exactly as before. */
+  coverMedia?: AuctionCoverMedia | null;
 };
 
 /**
@@ -95,7 +101,8 @@ function marketAuctionToActivity(a: MarketAuction): ActivityItem {
     createdAt: a.createdAt,
     sellerUsername: a.seller.username,
     lifecycle: a.lifecycle,
-    terminalReason: a.terminalReason };
+    terminalReason: a.terminalReason,
+    coverMedia: a.coverMedia ?? null };
 }
 
 // /users/me/auction-bids returns one row per LEDGER ROW — a proxy bid
@@ -145,7 +152,8 @@ function bidToActivity(b: MyAuctionBid): ActivityItem {
     createdAt: b.createdAt,
     sellerUsername: b.auction.sellerUsername,
     lifecycle: b.auction.lifecycle,
-    terminalReason: b.auction.terminalReason };
+    terminalReason: b.auction.terminalReason,
+    coverMedia: b.auction.coverMedia ?? null };
 }
 
 /**
@@ -483,6 +491,12 @@ export default function MyBidsScreen() {
               style={styles.activityImage}
               containerStyle={styles.activityImageContainer}
               contentFit="cover"
+              // The ledger row's placeholder grammar — the same feed-tile
+              // treatment the auction card family ships (this row predates
+              // it; no category heuristic exists on this payload, so the
+              // utility's neutral default anchors the crop).
+              {...resolveAuctionCardMediaProps(item.coverMedia, null)}
+              downscaleWidth={ACTIVITY_THUMB}
             />
           ) : (
             <View style={styles.activityImagePlaceholder}>

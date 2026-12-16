@@ -5,7 +5,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Elevation, HitSlop, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
-import { getCategoryFocalPoint } from '../../utils/media';
+import { resolveAuctionCardMediaProps } from './auctionCardMedia';
+import type { AuctionCoverMedia } from '../../services/marketApi';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
@@ -18,9 +19,13 @@ interface Props {
   title: string;
   imageUrl: string | null;
   brand?: string | null;
-  /** Lot category — drives the art-directed cover crop via the shared
-   *  category focal heuristic (same treatment as the grid card). */
+  /** Lot category — the focal-crop fallback when the cover projection
+   *  carries no authored focal point (same treatment as the grid card). */
   category?: string | null;
+  /** Cover-media derivative projection — blurhash/LQIP placeholder and
+   *  rendition ladder of the media row that owns `imageUrl`. Null/absent
+   *  renders the plain image exactly as before. */
+  coverMedia?: AuctionCoverMedia | null;
   /** 1ZE primary text e.g. "24.60 1ZE" */
   primaryText: string;
   /** Local currency e.g. "£123.00" */
@@ -51,6 +56,7 @@ function AuctionRunwayCardBase({
   imageUrl,
   brand,
   category,
+  coverMedia,
   primaryText,
   equivalentText,
   valueState = 'current',
@@ -101,7 +107,8 @@ function AuctionRunwayCardBase({
             style={styles.image}
             containerStyle={styles.imageContainer}
             contentFit="cover"
-            focalPoint={getCategoryFocalPoint(category)}
+            {...resolveAuctionCardMediaProps(coverMedia, category)}
+            downscaleWidth={cardWidth}
           />
           {/* Subtle top gradient only for badge legibility */}
           <LinearGradient
@@ -183,7 +190,8 @@ function AuctionRunwayCardBase({
           style={styles.image}
           containerStyle={styles.imageContainer}
           contentFit="cover"
-          focalPoint={getCategoryFocalPoint(category)}
+          {...resolveAuctionCardMediaProps(coverMedia, category)}
+          downscaleWidth={cardWidth}
         />
         {/* Bottom gradient — deeper for text legibility */}
         <LinearGradient

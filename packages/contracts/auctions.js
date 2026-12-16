@@ -40,6 +40,7 @@ const AUCTION_BID_RETRACTION_REASONS = new Set([
   'seller_unreachable',
 ]);
 const AUCTION_PAYMENT_STATUSES = new Set(['pending', 'paid', 'failed', 'unpaid']);
+const AUCTION_MEDIA_KINDS = new Set(['image', 'video']);
 const AUCTION_HOME_ATTENTION_REASONS = new Set([
   'won_action',
   'outbid',
@@ -196,6 +197,31 @@ function assertAuctionMediaItem(value, label = 'auction media item') {
   return item;
 }
 
+/**
+ * Cover-media derivative projection (AuctionCoverMediaContract) — the
+ * card placeholder grammar every auction list read carries. Validated
+ * when present; tolerated absent at the boundary like `hasWinner`, so a
+ * payload predating the field does not hard-fail the read. Null is the
+ * stated absence: no media row demonstrably owns the row's imageUrl.
+ */
+function nullableCoverMedia(value, key, label) {
+  const cover = value[key];
+  if (cover === undefined || cover === null) return;
+  const entry = record(cover, `${label} ${key}`);
+  memberOf(entry, 'kind', AUCTION_MEDIA_KINDS, `${label} ${key}`);
+  nullableText(entry, 'blurhash', `${label} ${key}`);
+  nullableText(entry, 'lqip', `${label} ${key}`);
+  if (entry.focalPoint !== null) {
+    const focal = record(entry.focalPoint, `${label} ${key} focalPoint`);
+    requiredNumber(focal, 'x', `${label} ${key} focalPoint`);
+    requiredNumber(focal, 'y', `${label} ${key} focalPoint`);
+  }
+  if (!Array.isArray(entry.derivatives)) {
+    throw new TypeError(`Invalid ${label} ${key} derivatives`);
+  }
+  entry.derivatives.forEach((d) => assertAuctionMediaDerivative(d, `${label} ${key} derivative`));
+}
+
 /** The universal auction row — every field the board list, home rails,
  *  watchlist and detail serializers all emit. */
 function assertAuctionCard(value, label = 'auction') {
@@ -241,6 +267,7 @@ function assertAuctionListItem(value, label = 'auction list item') {
   requiredText(auction, 'status', label);
   nullableText(auction, 'cancelledAt', label);
   nullableText(auction, 'settledAt', label);
+  nullableCoverMedia(auction, 'coverMedia', label);
   return auction;
 }
 
@@ -253,6 +280,7 @@ function assertAuctionHomeItem(value, label = 'auction home item') {
   requiredText(auction, 'status', label);
   nullableText(auction, 'cancelledAt', label);
   nullableText(auction, 'settledAt', label);
+  nullableCoverMedia(auction, 'coverMedia', label);
   return auction;
 }
 
@@ -264,6 +292,7 @@ function assertAuctionWatchlistItem(value, label = 'auction watchlist item') {
     throw new TypeError(`Invalid ${label} isWatched`);
   }
   requiredText(auction, 'watchedAt', label);
+  nullableCoverMedia(auction, 'coverMedia', label);
   return auction;
 }
 
@@ -351,6 +380,7 @@ function assertAuctionMyBid(value, label = 'auction my bid') {
   nullableText(auction, 'winnerBidderId', `${label} auction`);
   requiredText(auction, 'status', `${label} auction`);
   nullableText(auction, 'paidAt', `${label} auction`);
+  nullableCoverMedia(auction, 'coverMedia', `${label} auction`);
   return bid;
 }
 
@@ -555,6 +585,7 @@ function parseAuctionHomeResponse(value) {
     requiredText(entry, 'categoryKey', label);
     requiredText(entry, 'displayName', label);
     nullableText(entry, 'representativeImageUrl', label);
+    nullableCoverMedia(entry, 'representativeCoverMedia', label);
     optionalNumber(entry, 'availableCount', label, { nonNegative: true, integer: true });
   });
 

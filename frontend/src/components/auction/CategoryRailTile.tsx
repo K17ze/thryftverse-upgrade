@@ -11,7 +11,7 @@ import { haptics } from '../../utils/haptics';
 import { Space, Radius, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { CategoryWorld } from '../../services/marketApi';
-import { getCategoryFocalPoint } from '../../utils/media';
+import { resolveAuctionCardMediaProps } from './auctionCardMedia';
 
 // ════════════════════════════════════════════════════════════════
 // CATEGORY RAIL — compact horizontal image rail, max 3 visible
@@ -41,8 +41,10 @@ export const CategoryRailTile = memo(function CategoryRailTile({
           containerStyle={StyleSheet.absoluteFill}
           contentFit="cover"
           // The rail tile's own category — the representative image belongs to
-          // exactly this world, so the category focal heuristic anchors it.
-          focalPoint={getCategoryFocalPoint(world.categoryKey)}
+          // exactly this world, so its projection (or the category heuristic
+          // when the wire carries none) anchors the crop.
+          {...resolveAuctionCardMediaProps(world.representativeCoverMedia, world.categoryKey)}
+          downscaleWidth={cardWidth}
         />
       ) : (
         // Deliberate editorial placeholder — not a skeleton

@@ -37,10 +37,72 @@
         "winnerBidderId": null,
         "cancelledAt": null,
         "settledAt": null,
-        "createdAt": "2026-11-18T09:12:44.000Z"
+        "createdAt": "2026-11-18T09:12:44.000Z",
+        "coverMedia": {
+          "kind": "image",
+          "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+          "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+          "focalPoint": { "x": 0.5, "y": 0.46 },
+          "derivatives": [
+            {
+              "variant": "webp_400w",
+              "url": "https://cdn.thryftverse.test/media/yeezy-350-01.webp",
+              "width": 400,
+              "height": 533,
+              "format": "webp",
+              "contentType": "image/webp"
+            }
+          ]
+        }
       }
     ],
     "nextCursor": "eyJ0cyI6IjIwMjYtMTEtMjRUMTg6MDA6MDAuMDAwWiIsImlkIjoiYXVjXzAxSjhLNEkyTSJ9",
+    "serverNow": "2026-11-24T18:00:00.000Z"
+  },
+  "invalidListPageCoverMedia": {
+    "ok": true,
+    "items": [
+      {
+        "id": "auc_bad_cover",
+        "listingId": "lst_bad",
+        "seller": { "id": "usr_x", "username": "x", "displayName": null, "avatarUrl": null },
+        "title": "Bad cover media",
+        "imageUrl": "https://cdn.thryftverse.test/media/bad.jpg",
+        "brand": null,
+        "category": null,
+        "conditionLabel": null,
+        "startsAt": "2026-11-20T18:00:00.000Z",
+        "endsAt": "2026-11-27T18:00:00.000Z",
+        "startingBidGbp": 10,
+        "currentBidGbp": 10,
+        "minimumNextBidGbp": 10.5,
+        "buyNowPriceGbp": null,
+        "reservePriceGbp": null,
+        "bidCount": 0,
+        "reserveStatus": "not_set",
+        "reserveMet": true,
+        "preBidCount": 0,
+        "watcherCount": 0,
+        "lifecycle": "live",
+        "terminalReason": null,
+        "status": "live",
+        "viewerState": "not_participating",
+        "isWatched": false,
+        "hasWinner": false,
+        "winnerBidderId": null,
+        "cancelledAt": null,
+        "settledAt": null,
+        "createdAt": "2026-11-18T09:12:44.000Z",
+        "coverMedia": {
+          "kind": "gif",
+          "blurhash": null,
+          "lqip": null,
+          "focalPoint": null,
+          "derivatives": []
+        }
+      }
+    ],
+    "nextCursor": null,
     "serverNow": "2026-11-24T18:00:00.000Z"
   },
   "invalidListPageLifecycle": {
@@ -114,7 +176,14 @@
         "hasWinner": false,
         "winnerBidderId": null,
         "watchedAt": "2026-11-22T10:00:00.000Z",
-        "createdAt": "2026-11-19T08:00:00.000Z"
+        "createdAt": "2026-11-19T08:00:00.000Z",
+        "coverMedia": {
+          "kind": "image",
+          "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+          "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+          "focalPoint": { "x": 0.5, "y": 0.4 },
+          "derivatives": []
+        }
       }
     ],
     "nextCursor": null
@@ -132,6 +201,22 @@
       },
       "title": "Supreme Box Logo Hoodie FW24",
       "imageUrl": "https://cdn.thryftverse.test/media/supreme-hoodie.jpg",
+      "coverMedia": {
+        "kind": "image",
+        "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+        "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+        "focalPoint": { "x": 0.5, "y": 0.35 },
+        "derivatives": [
+          {
+            "variant": "thumb",
+            "url": "https://cdn.thryftverse.test/media/supreme-hoodie.thumb.webp",
+            "width": 200,
+            "height": 267,
+            "format": "webp",
+            "contentType": "image/webp"
+          }
+        ]
+      },
       "mediaItems": [
         {
           "id": "med_01",
@@ -287,7 +372,14 @@
           "status": "live",
           "paidAt": null,
           "startsAt": "2026-11-20T18:00:00.000Z",
-          "endsAt": "2026-11-27T18:00:00.000Z"
+          "endsAt": "2026-11-27T18:00:00.000Z",
+          "coverMedia": {
+            "kind": "image",
+            "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+            "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+            "focalPoint": { "x": 0.5, "y": 0.35 },
+            "derivatives": []
+          }
         }
       },
       {
@@ -314,7 +406,8 @@
           "status": "awaiting_payment",
           "paidAt": null,
           "startsAt": "2026-11-05T18:00:00.000Z",
-          "endsAt": "2026-11-12T18:00:00.000Z"
+          "endsAt": "2026-11-12T18:00:00.000Z",
+          "coverMedia": null
         }
       }
     ],
@@ -368,7 +461,14 @@
         "winnerBidderId": null,
         "cancelledAt": null,
         "settledAt": null,
-        "createdAt": "2026-11-18T07:00:00.000Z"
+        "createdAt": "2026-11-18T07:00:00.000Z",
+        "coverMedia": {
+          "kind": "image",
+          "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+          "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+          "focalPoint": { "x": 0.5, "y": 0.4 },
+          "derivatives": []
+        }
       },
       "reason": "leading_ending"
     },
@@ -388,12 +488,20 @@
         "categoryKey": "watches",
         "displayName": "Watches",
         "representativeImageUrl": "https://cdn.thryftverse.test/media/datejust.jpg",
+        "representativeCoverMedia": {
+          "kind": "image",
+          "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+          "lqip": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+          "focalPoint": { "x": 0.5, "y": 0.4 },
+          "derivatives": []
+        },
         "availableCount": 6
       },
       {
         "categoryKey": "sneakers",
         "displayName": "Sneakers",
-        "representativeImageUrl": null
+        "representativeImageUrl": null,
+        "representativeCoverMedia": null
       }
     ],
     "recentlyClosed": [],

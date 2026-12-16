@@ -231,6 +231,35 @@ export interface AuctionMediaItemContract {
   derivatives: AuctionMediaDerivativeContract[];
 }
 
+/**
+ * Cover-media derivative projection carried on auction card reads — the
+ * placeholder grammar the discovery feed's tiles ship (blurhash / LQIP /
+ * authored focal point / rendition ladder), scoped to the single media
+ * row that owns the row's `imageUrl`. Resolved server-side through the
+ * listing media projection (media_bindings → media_assets →
+ * media_derivatives); every field is null/empty when the pipeline has not
+ * produced it — never a fabricated stand-in.
+ *
+ * `coverMedia` is null on a row when no media row demonstrably owns the
+ * imageUrl (legacy drift, listing without media rows): clients then
+ * render the plain image exactly as before, with no placeholder.
+ */
+export interface AuctionCoverMediaContract {
+  /** Media kind — a video cover's `imageUrl` is already its poster still;
+   *  the rendition ladder is image-context only (the feed tile's rule). */
+  kind: 'image' | 'video';
+  /** Decodable BlurHash placeholder; null when not yet processed. */
+  blurhash: string | null;
+  /** 20px blurred-JPEG data URI placeholder; null when not yet processed. */
+  lqip: string | null;
+  /** Authored focal anchor in unit-interval coordinates; null when unset
+   *  — clients fall back to their category heuristic, never a guess. */
+  focalPoint: { x: number; y: number } | null;
+  /** Responsive rendition ladder, ascending by variant width; empty
+   *  until processing completes. */
+  derivatives: AuctionMediaDerivativeContract[];
+}
+
 /** AML alert stub echoed on money-moving mutation responses — null
  *  when the assessment created no alert. */
 export interface AuctionAmlAlertContract {
@@ -296,6 +325,9 @@ export interface AuctionListItemContract extends AuctionCardContract {
   status: AuctionStoredStatusContract;
   cancelledAt: string | null;
   settledAt: string | null;
+  /** Cover-media placeholder grammar for `imageUrl` — null when no media
+   *  row owns the URL (the card renders the plain image, as before). */
+  coverMedia: AuctionCoverMediaContract | null;
 }
 
 /** GET /auctions/home mapRow — identical to the list row minus
@@ -308,6 +340,9 @@ export interface AuctionHomeItemContract extends AuctionCardContract {
   status: AuctionStoredStatusContract;
   cancelledAt: string | null;
   settledAt: string | null;
+  /** Cover-media placeholder grammar for `imageUrl` — null when no media
+   *  row owns the URL (the card renders the plain image, as before). */
+  coverMedia: AuctionCoverMediaContract | null;
 }
 
 /** GET /auctions/watchlist row — card fields plus the watch metadata.
@@ -317,6 +352,9 @@ export interface AuctionHomeItemContract extends AuctionCardContract {
 export interface AuctionWatchlistItemContract extends AuctionCardContract {
   isWatched: true;
   watchedAt: string;
+  /** Cover-media placeholder grammar for `imageUrl` — null when no media
+   *  row owns the URL (the card renders the plain image, as before). */
+  coverMedia: AuctionCoverMediaContract | null;
 }
 
 /** GET /auctions/:auctionId `auction` — the full detail projection.
@@ -434,6 +472,9 @@ export interface AuctionMyBidContract {
      *  client that is not given it cannot repeat that derivation. */
     startsAt: string;
     endsAt: string;
+    /** Cover-media placeholder grammar for `imageUrl` — null when no media
+     *  row owns the URL (the row renders the plain image, as before). */
+    coverMedia: AuctionCoverMediaContract | null;
   };
 }
 
@@ -565,6 +606,10 @@ export interface AuctionCategoryWorldContract {
   categoryKey: string;
   displayName: string;
   representativeImageUrl: string | null;
+  /** Cover-media placeholder grammar of the representative image — the
+   *  projection of the rail item whose imageUrl it is. Null when no media
+   *  row owns that URL (the tile renders the plain image, as before). */
+  representativeCoverMedia: AuctionCoverMediaContract | null;
   availableCount?: number;
 }
 

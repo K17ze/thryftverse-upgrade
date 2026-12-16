@@ -69,6 +69,7 @@ export function AuctionGridItem({
       imageUrl={item.imageUrl || null}
       brand={item.brand ?? null}
       category={item.category ?? null}
+      coverMedia={item.coverMedia ?? null}
       primaryText={valueLockup.primaryText}
       equivalentText={valueLockup.equivalentText}
       valueState={valueStateForStanding(standing)}

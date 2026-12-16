@@ -262,9 +262,9 @@ describe('auction search overlay — idle categories', () => {
   it('renders categories through the category index tile at the grid width, and selects the category name', () => {
     renderOverlay({
       categoryWorlds: [
-        { categoryKey: 'watches', displayName: 'Watches', representativeImageUrl: null, availableCount: 12 },
-        { categoryKey: 'bags', displayName: 'Bags', representativeImageUrl: null },
-        { categoryKey: 'sneakers', displayName: 'Sneakers', representativeImageUrl: null },
+        { categoryKey: 'watches', displayName: 'Watches', representativeImageUrl: null, representativeCoverMedia: null, availableCount: 12 },
+        { categoryKey: 'bags', displayName: 'Bags', representativeImageUrl: null, representativeCoverMedia: null },
+        { categoryKey: 'sneakers', displayName: 'Sneakers', representativeImageUrl: null, representativeCoverMedia: null },
       ],
     });
 

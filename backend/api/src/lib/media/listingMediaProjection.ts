@@ -295,3 +295,61 @@ export function listingImageUrls(
 export function listingMediaImageUrl(item: ListingMediaItem): string {
   return item.kind === 'video' ? item.poster ?? item.uri : item.uri;
 }
+
+/**
+ * The media item whose image-context delivery URL is exactly the given
+ * cover URL — the poster still for video items, the canonical uri for
+ * images. Null when no row demonstrably owns the URL.
+ *
+ * This is the backend twin of the frontend's `findListingMediaRecord`
+ * (frontend/src/utils/media.ts): metadata is useful only when it belongs
+ * to the image actually displayed, never to an unrelated sibling row.
+ */
+export function findListingMediaByCoverUrl(
+  media: ListingMediaItem[] | undefined,
+  coverUrl: string | null,
+): ListingMediaItem | null {
+  if (!media || media.length === 0 || !coverUrl) return null;
+  return media.find((item) => listingMediaImageUrl(item) === coverUrl) ?? null;
+}
+
+/**
+ * Card-facing cover-media projection for auction list rows — the
+ * placeholder grammar the discovery feed's tiles already ship
+ * (blurhash / LQIP / authored focal point / rendition ladder), scoped to
+ * the one media item that owns the row's `imageUrl`.
+ *
+ * Fail-closed by construction: null when the listing has no media rows or
+ * no row's delivery URL matches the projected cover URL (a legacy listing
+ * whose `listings.image_url` drifted from its `listing_images` rows
+ * projects nothing rather than borrowing a sibling's placeholder). The
+ * `kind` travels so a video cover — whose `imageUrl` is already its
+ * poster — can keep the rendition ladder image-context-only, the same
+ * rule the feed tile applies.
+ */
+export interface ListingCoverMediaProjection {
+  kind: 'image' | 'video';
+  /** Decodable BlurHash placeholder; null when not yet processed. */
+  blurhash: string | null;
+  /** 20px blurred-JPEG data URI placeholder; null when not yet processed. */
+  lqip: string | null;
+  /** Authored focal anchor in unit-interval coordinates; null when unset. */
+  focalPoint: { x: number; y: number } | null;
+  /** Responsive rendition ladder; empty until processing completes. */
+  derivatives: ListingMediaDerivative[];
+}
+
+export function projectListingCoverMedia(
+  media: ListingMediaItem[] | undefined,
+  coverUrl: string | null,
+): ListingCoverMediaProjection | null {
+  const cover = findListingMediaByCoverUrl(media, coverUrl);
+  if (!cover) return null;
+  return {
+    kind: cover.kind,
+    blurhash: cover.blurhash,
+    lqip: cover.lqip,
+    focalPoint: cover.focalPoint,
+    derivatives: cover.derivatives,
+  };
+}

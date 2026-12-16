@@ -789,6 +789,9 @@ export function useAuctionHome() {
           categoryKey: cat,
           displayName: cat.charAt(0).toUpperCase() + cat.slice(1),
           representativeImageUrl: null,
+          // The web's derived worlds carry no media projection — null is
+          // the honest absence (the tile renders the plain image).
+          representativeCoverMedia: null,
           availableCount: 0,
         };
       if (!w.representativeImageUrl && item.image) {

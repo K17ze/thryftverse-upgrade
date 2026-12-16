@@ -1,5 +1,5 @@
 import { resolveAuctionTiming, formatCountdown, type AuctionTimingInput, type AuctionEffectiveState } from '../hooks/useServerClock';
-import type { AuctionScope, AuctionSortMode, MarketAuction, AttentionReason, CategoryWorld, AuctionHomeActivity, SellerSummary } from '../services/marketApi';
+import type { AuctionScope, AuctionSortMode, AuctionCoverMedia, MarketAuction, AttentionReason, CategoryWorld, AuctionHomeActivity, SellerSummary } from '../services/marketApi';
 import type { AuctionViewerStateContract } from '../../../packages/contracts/auctions.js';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
 import type { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -115,6 +115,12 @@ export interface AuctionHomeItem {
   lifecycle: string;
   terminalReason: string | null;
   category?: string | null;
+  /** Cover-media placeholder grammar for `imageUrl` — the blurhash/LQIP/
+   *  focal/rendition ladder of the media row that owns the cover URL.
+   *  Null/absent when the wire carries no media for the lot: cards then
+   *  render the plain image exactly as before (fail-closed, no
+   *  fabricated placeholder). */
+  coverMedia?: AuctionCoverMedia | null;
 }
 
 // ── Urgency bands ──
@@ -550,6 +556,9 @@ export function toViewModel(api: MarketAuction): AuctionHomeItem {
     lifecycle: api.lifecycle,
     terminalReason: api.terminalReason,
     category: api.category,
+    // Cover-media projection — the card family's placeholder grammar.
+    // Null passes through as null: the cards render the plain image.
+    coverMedia: api.coverMedia ?? null,
   };
 }
 

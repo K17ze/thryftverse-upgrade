@@ -11,7 +11,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { Space, Radius, ThumbSize, PressScale } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import type { AuctionHomeItem } from '../../utils/auctionHomeLogic';
-import { getCategoryFocalPoint } from '../../utils/media';
+import { resolveAuctionCardMediaProps } from './auctionCardMedia';
 import { AuctionValueLockup } from './AuctionValueLockup';
 
 // ════════════════════════════════════════════════════════════════
@@ -55,7 +55,8 @@ export const UpcomingRow = memo(function UpcomingRow({
             style={styles.upcomingImage}
             containerStyle={StyleSheet.absoluteFill}
             contentFit="cover"
-            focalPoint={getCategoryFocalPoint(item.category)}
+            {...resolveAuctionCardMediaProps(item.coverMedia, item.category)}
+            downscaleWidth={ThumbSize.md}
           />
         ) : (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />

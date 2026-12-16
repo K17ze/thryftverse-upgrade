@@ -243,4 +243,42 @@ describe('shared auction contracts used by mobile, web, and API', () => {
     assert.equal(error.code, 'BID_BELOW_MINIMUM');
     assert.throws(() => parseAuctionErrorResponse({ ok: true, error: 'nope' }), /ok/);
   });
+
+  it('validates the cover-media projection on every card read — and rejects a drifted kind', () => {
+    // The card placeholder grammar: list, watchlist, home, my-bids and
+    // detail rows all carry `coverMedia` (null = no media row owns the
+    // imageUrl — the card renders the plain image, as before).
+    const list = parseAuctionListPageResponse(responses.validListPage);
+    assert.equal(list.items[0]?.coverMedia?.kind, 'image');
+    assert.equal(list.items[0]?.coverMedia?.blurhash, 'LEHV6nWB2yk8pyo0adR*.7kCMdnj');
+    assert.equal(list.items[0]?.coverMedia?.focalPoint?.y, 0.46);
+    assert.equal(list.items[0]?.coverMedia?.derivatives.length, 1);
+
+    const watchlist = parseAuctionWatchlistPageResponse(responses.validWatchlistPage);
+    assert.equal(watchlist.items[0]?.coverMedia?.kind, 'image');
+    assert.deepEqual(watchlist.items[0]?.coverMedia?.derivatives, []);
+
+    const home = parseAuctionHomeResponse(responses.validHomeResponse);
+    assert.equal(home.attention.item?.coverMedia?.kind, 'image');
+    // The category rail tile carries the representative image's own
+    // projection; a world without a representative image states null.
+    assert.equal(home.categoryWorlds[0]?.representativeCoverMedia?.kind, 'image');
+    assert.equal(home.categoryWorlds[1]?.representativeCoverMedia, null);
+
+    const myBids = parseAuctionMyBidsPageResponse(responses.validMyBidsPage);
+    assert.equal(myBids.items[0]?.auction.coverMedia?.kind, 'image');
+    // The no-media row states the absence instead of inventing one.
+    assert.equal(myBids.items[1]?.auction.coverMedia, null);
+
+    const detail = parseAuctionDetailResponse(responses.validDetailResponse);
+    assert.equal(detail.auction.coverMedia?.kind, 'image');
+    assert.equal(detail.auction.coverMedia?.focalPoint?.y, 0.35);
+
+    // A drifted media kind fails at the boundary — the placeholder grammar
+    // reads `kind` to keep video covers' ladders image-context-only.
+    assert.throws(
+      () => parseAuctionListPageResponse(responses.invalidListPageCoverMedia),
+      /kind/,
+    );
+  });
 });

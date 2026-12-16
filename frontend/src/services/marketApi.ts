@@ -43,6 +43,7 @@ import type {
   AuctionCancelResponseContract,
   AuctionCardContract,
   AuctionCategoryWorldContract,
+  AuctionCoverMediaContract,
   AuctionCreateResponseContract,
   AuctionFacetsContract,
   AuctionHomeAttentionReasonContract,
@@ -99,6 +100,15 @@ export type AuctionSortMode = 'endingSoon' | 'newest' | 'mostBids' | 'priceLow' 
 export type AuctionSeller = AuctionSellerContract;
 
 /**
+ * Cover-media derivative projection carried on auction card reads — the
+ * placeholder grammar the discovery feed's tiles ship (blurhash / LQIP /
+ * authored focal point / rendition ladder), scoped to the media row that
+ * owns the row's imageUrl. Null when no media row owns the URL: the card
+ * then renders the plain image exactly as before, with no placeholder.
+ */
+export type AuctionCoverMedia = AuctionCoverMediaContract;
+
+/**
  * The auction row the client holds — a union of the wire projections
  * (GET /auctions list rows, /auctions/home rails, /auctions/watchlist
  * rows, the detail read and mutation echoes all flow through this type).
@@ -125,6 +135,11 @@ export interface MarketAuction extends AuctionCardContract {
   settledAt?: string | null;
   /** Watchlist rows only. */
   watchedAt?: string;
+  /** Cover-media placeholder grammar for `imageUrl` (list/home/watchlist
+   *  rows and the detail read). Optional in this tolerant union because
+   *  dev-mock rows and cached payloads may predate the field — the wire
+   *  emits it on every card read, null when no media row owns the URL. */
+  coverMedia?: AuctionCoverMedia | null;
   // ── Detail-layer fields (GET /auctions/:id) ──
   description?: string | null;
   /** The listing's own price — distinct from the auction's bid prices. */
@@ -1154,10 +1169,10 @@ function getMockAuctionHome(): AuctionHomeResponse {
       }),
     ],
     categoryWorlds: [
-      { categoryKey: 'watches', displayName: 'Watches', representativeImageUrl: null, availableCount: 12 },
-      { categoryKey: 'bags', displayName: 'Bags', representativeImageUrl: null, availableCount: 8 },
-      { categoryKey: 'sneakers', displayName: 'Sneakers', representativeImageUrl: null, availableCount: 15 },
-      { categoryKey: 'cameras', displayName: 'Cameras', representativeImageUrl: null, availableCount: 5 },
+      { categoryKey: 'watches', displayName: 'Watches', representativeImageUrl: null, representativeCoverMedia: null, availableCount: 12 },
+      { categoryKey: 'bags', displayName: 'Bags', representativeImageUrl: null, representativeCoverMedia: null, availableCount: 8 },
+      { categoryKey: 'sneakers', displayName: 'Sneakers', representativeImageUrl: null, representativeCoverMedia: null, availableCount: 15 },
+      { categoryKey: 'cameras', displayName: 'Cameras', representativeImageUrl: null, representativeCoverMedia: null, availableCount: 5 },
     ],
     recentlyClosed: [
       mockAuction('mock-rc-1', 'Omega Speedmaster Pro', {

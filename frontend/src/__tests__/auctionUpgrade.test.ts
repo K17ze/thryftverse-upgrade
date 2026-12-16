@@ -49,6 +49,7 @@ describe('auction contract types', () => {
       cancelledReason: null,
       antiSniping: null,
       createdAt: '2025-01-01T00:00:00Z',
+      coverMedia: null,
     };
 
     expect(auction.seller.id).toBe('seller_1');
@@ -129,6 +130,7 @@ describe('auction contract types', () => {
       cancelledReason: null,
       antiSniping: null,
       createdAt: '2025-01-01T00:00:00Z',
+      coverMedia: null,
     };
 
     expect(detail.winnerBidderId).toBe('bidder_1');
@@ -164,6 +166,7 @@ describe('auction contract types', () => {
         paidAt: null,
         startsAt: '2025-01-01T00:00:00Z',
         endsAt: '2025-01-01T06:00:00Z',
+        coverMedia: null,
       },
     };
 

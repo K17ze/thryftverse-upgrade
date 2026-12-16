@@ -15,9 +15,11 @@ import {
   stripImageExif,
 } from '../lib/media/sharpPipeline.js';
 import {
+  findListingMediaByCoverUrl,
   loadListingMedia,
   listingImageUrls,
   listingMediaImageUrl,
+  projectListingCoverMedia,
   type ListingMediaItem,
 } from '../lib/media/listingMediaProjection.js';
 
@@ -262,6 +264,75 @@ describe('listingImageUrls', () => {
     expect(listingImageUrls([], 'https://cdn.example.com/cover.jpg')).toEqual([
       'https://cdn.example.com/cover.jpg',
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// projectListingCoverMedia — the card-facing cover projection the auction
+// list reads emit (`coverMedia` on every card row). It must belong to the
+// image actually displayed: exact delivery-URL match (poster for video
+// covers, uri for images), null when no row owns the URL — never a
+// sibling row's placeholder borrowed for a drifted cover.
+// ---------------------------------------------------------------------------
+
+describe('projectListingCoverMedia', () => {
+  it('projects the derivatives of the media row that owns the cover URL', async () => {
+    const db = fakeDb(async (text) =>
+      text.includes('FROM media_derivatives') ? { rows: [DERIVATIVE_ROW] } : { rows: [IMAGE_ROW] });
+    const map = await loadListingMedia(db, ['lst_1']);
+    const media = map.get('lst_1');
+
+    const projection = projectListingCoverMedia(media, 'https://cdn.example.com/a.jpg');
+    expect(projection).not.toBeNull();
+    expect(projection!.kind).toBe('image');
+    // The processing-computed blurhash (the legacy hex digest on the row
+    // was filtered at the seam) and the LQIP travel verbatim.
+    expect(projection!.blurhash).toBe('LGF5]+Yk^6#M@-5c,1J5@[or[Q6.');
+    expect(projection!.lqip).toBe('data:image/jpeg;base64,AAAA');
+    expect(projection!.focalPoint).toEqual({ x: 0.4, y: 0.6 });
+    // The same ladder the feed serves — by reference, not a copy.
+    expect(projection!.derivatives).toBe(media![0].derivatives);
+    expect(projection!.derivatives).toHaveLength(1);
+  });
+
+  it('matches a video cover through its poster still', () => {
+    const videoItem: ListingMediaItem = {
+      id: 'li_vid_1',
+      uri: 'https://cdn.example.com/hls/master.m3u8',
+      url: 'https://cdn.example.com/hls/master.m3u8',
+      kind: 'video',
+      sortOrder: 0,
+      width: null,
+      height: null,
+      focalPoint: null,
+      poster: 'https://cdn.example.com/hls/poster.jpg',
+      posterVerifiedAt: null,
+      blurhash: 'ZH+0tQ%2?b~q%2M{xtRO%2M{~qRO-;ROt7%2M{',
+      lqip: null,
+      derivatives: [],
+    };
+    const projection = projectListingCoverMedia([videoItem], 'https://cdn.example.com/hls/poster.jpg');
+    expect(projection).not.toBeNull();
+    // The row's imageUrl IS the poster; the projection says "video" so the
+    // card keeps its rendition ladder image-context-only.
+    expect(projection!.kind).toBe('video');
+    expect(projection!.blurhash).toBe(videoItem.blurhash);
+  });
+
+  it('returns null when no media row owns the cover URL — never a sibling placeholder', () => {
+    const items = [
+      { kind: 'image', uri: 'https://cdn.example.com/a.jpg', blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.' },
+      { kind: 'image', uri: 'https://cdn.example.com/b.jpg', blurhash: 'l:K7Eo~q00D%00D%00%May00~qD%00May0D%00~qD%%May0D%00' },
+    ] as ListingMediaItem[];
+    // The listing's image_url drifted from every listing_images row.
+    expect(findListingMediaByCoverUrl(items, 'https://cdn.example.com/legacy.jpg')).toBeNull();
+    expect(projectListingCoverMedia(items, 'https://cdn.example.com/legacy.jpg')).toBeNull();
+  });
+
+  it('returns null for absent media or an absent cover URL', () => {
+    expect(projectListingCoverMedia(undefined, 'https://cdn.example.com/a.jpg')).toBeNull();
+    expect(projectListingCoverMedia([], 'https://cdn.example.com/a.jpg')).toBeNull();
+    expect(projectListingCoverMedia([{ kind: 'image', uri: 'https://cdn.example.com/a.jpg' }] as ListingMediaItem[], null)).toBeNull();
   });
 });
 

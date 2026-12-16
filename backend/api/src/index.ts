@@ -367,6 +367,8 @@ import {
   loadListingMedia,
   listingImageUrls,
   listingMediaImageUrl,
+  projectListingCoverMedia,
+  type ListingCoverMediaProjection,
   type ListingMediaItem,
 } from './lib/media/listingMediaProjection.js';
 import {
@@ -39873,8 +39875,35 @@ app.get('/auctions/home', async (request, reply) => {
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
       createdAt: row.created_at,
+      // Cover-media derivative projection — the card's blurhash/LQIP/
+      // focal/rendition ladder, scoped to the media row that owns the
+      // projected imageUrl. Null when no media row owns it (fail-closed:
+      // the card renders exactly as before).
+      coverMedia: projectListingCoverMedia(coverMediaByListing.get(row.listing_id), row.image_url),
     };
   }
+
+  // Cover-media derivatives — the feed's placeholder grammar. One
+  // `loadListingMedia` pair of queries for every rail above, the same
+  // source of truth /feed/home serves (lib/media/listingMediaProjection):
+  // the card's blurhash/LQIP/focal/rendition ladder, scoped to the media
+  // row that owns the row's projected imageUrl. Fail-closed: a row whose
+  // cover URL no media row owns projects null and renders as before.
+  const railRows: Array<{ listing_id: string | null }> = [
+    ...liveRes.rows,
+    ...upcomingRes.rows,
+    ...endedRes.rows,
+    ...sellerRes.rows,
+    ...watchlistRes.rows,
+  ];
+  const railListingIds = [
+    ...new Set(
+      railRows
+        .map((r) => r.listing_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
+  const coverMediaByListing = await loadListingMedia(db, railListingIds);
 
   const liveItems = liveRes.rows.map(mapRow);
   const upcomingItems = upcomingRes.rows.map(mapRow);
@@ -39993,6 +40022,9 @@ app.get('/auctions/home', async (request, reply) => {
     categoryKey: string;
     displayName: string;
     representativeImageUrl: string | null;
+    /** Cover-media projection of the representative image — same
+     *  fail-closed rule as the rows: null when no media row owns it. */
+    representativeCoverMedia: ListingCoverMediaProjection | null;
     availableCount?: number;
   }> = [];
 
@@ -40008,6 +40040,9 @@ app.get('/auctions/home', async (request, reply) => {
       categoryKey: cat,
       displayName: categoryDisplayName(cat),
       representativeImageUrl: repItem?.imageUrl ?? null,
+      // The representative item's own cover projection — resolved against
+      // its imageUrl above, so it belongs to exactly this tile's image.
+      representativeCoverMedia: repItem?.coverMedia ?? null,
       availableCount: categoryCountBySlug.get(cat) || undefined,
     });
   }
@@ -40435,6 +40470,19 @@ app.get('/auctions', async (request, reply) => {
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
+  // Cover-media derivatives — the feed's placeholder grammar, one
+  // `loadListingMedia` pair of queries for the whole page (no per-row
+  // fetch). Fail-closed: a row whose cover URL no media row owns projects
+  // null and renders exactly as before.
+  const pageListingIds = [
+    ...new Set(
+      pageRows
+        .map((r) => r.listing_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
+  const coverMediaByListing = await loadListingMedia(db, pageListingIds);
+
   const items = pageRows.map((row) => {
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: row.cancelled_at,
@@ -40535,6 +40583,11 @@ app.get('/auctions', async (request, reply) => {
       cancelledAt: row.cancelled_at,
       settledAt: row.settled_at,
       createdAt: row.created_at,
+      // Cover-media derivative projection — the card's blurhash/LQIP/
+      // focal/rendition ladder, scoped to the media row that owns the
+      // projected imageUrl. Null when no media row owns it (fail-closed:
+      // the card renders exactly as before).
+      coverMedia: projectListingCoverMedia(coverMediaByListing.get(row.listing_id), row.image_url),
     };
   });
 
@@ -43698,6 +43751,15 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       },
       title: row.title ?? 'Untitled',
       imageUrl: (auctionMedia[0] ? listingMediaImageUrl(auctionMedia[0]) : row.image_url) ?? null,
+      // Cover-media projection of the same imageUrl the list rows carry —
+      // every auction card read states its placeholder grammar, so a
+      // client rendering this row's image never lacks the fields its
+      // siblings get. Null when no media row owns the URL (the synthetic
+      // fallback row above carries no derivatives by construction).
+      coverMedia: projectListingCoverMedia(
+        auctionMedia,
+        auctionMedia[0] ? listingMediaImageUrl(auctionMedia[0]) : row.image_url,
+      ),
       // Per spec 02_AUCTION Â§7: canonical media array. Empty until
       // the listing_media table is populated. imageUrl remains as a
       // compatibility field.
@@ -43938,6 +44000,19 @@ app.get('/auctions/watchlist', async (request, reply) => {
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
+  // Cover-media derivatives — the feed's placeholder grammar, one
+  // `loadListingMedia` pair of queries for the whole page (no per-row
+  // fetch). Fail-closed: a row whose cover URL no media row owns projects
+  // null and renders exactly as before.
+  const pageListingIds = [
+    ...new Set(
+      pageRows
+        .map((r) => r.listing_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
+  const coverMediaByListing = await loadListingMedia(db, pageListingIds);
+
   const items = pageRows.map((row) => {
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: row.cancelled_at,
@@ -44011,6 +44086,11 @@ app.get('/auctions/watchlist', async (request, reply) => {
           : null,
       watchedAt: row.watched_at,
       createdAt: row.created_at,
+      // Cover-media derivative projection — the card's blurhash/LQIP/
+      // focal/rendition ladder, scoped to the media row that owns the
+      // projected imageUrl. Null when no media row owns it (fail-closed:
+      // the card renders exactly as before).
+      coverMedia: projectListingCoverMedia(coverMediaByListing.get(row.listing_id), row.image_url),
     };
   });
 
@@ -44200,6 +44280,19 @@ app.get('/users/me/auction-bids', async (request, reply) => {
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
+  // Cover-media derivatives — the feed's placeholder grammar, one
+  // `loadListingMedia` pair of queries for the whole page (no per-row
+  // fetch). Fail-closed: a row whose cover URL no media row owns projects
+  // null and renders exactly as before.
+  const pageListingIds = [
+    ...new Set(
+      pageRows
+        .map((r) => r.listing_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  ];
+  const coverMediaByListing = await loadListingMedia(db, pageListingIds);
+
   const items = pageRows.map((row) => {
     const canonical = resolveCanonicalLifecycle({
       cancelledAt: row.cancelled_at,
@@ -44274,6 +44367,14 @@ app.get('/users/me/auction-bids', async (request, reply) => {
         // countdown. The row already selected it.
         startsAt: row.starts_at,
         endsAt: row.ends_at,
+        // Cover-media derivative projection — the row thumbnail's
+        // blurhash/LQIP/focal/rendition ladder, scoped to the media row
+        // that owns the projected imageUrl. Null when no media row owns it
+        // (fail-closed: the row renders exactly as before).
+        coverMedia: projectListingCoverMedia(
+          row.listing_id ? coverMediaByListing.get(row.listing_id) : undefined,
+          row.image_url,
+        ),
       },
     };
   });

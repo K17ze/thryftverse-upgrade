@@ -103,6 +103,7 @@ const baseAuction: AuctionDetail = {
   cancelledReason: null,
   antiSniping: null,
   createdAt: '2025-06-28T10:00:00Z',
+  coverMedia: null,
 };
 
 const baseAsset: MarketCoOwnAsset = {
