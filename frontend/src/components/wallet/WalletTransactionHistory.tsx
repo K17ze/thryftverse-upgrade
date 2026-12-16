@@ -32,6 +32,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { EmptyState } from '../EmptyState';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { OfflineBanner } from '../OfflineBanner';
+import { SyncRetryBanner } from '../SyncRetryBanner';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useHaptic } from '../../hooks/useHaptic';
 import { WalletLedgerDetailSheet } from './WalletLedgerDetailSheet';
@@ -87,8 +88,23 @@ export function WalletTransactionHistory({
 
   const [items, setItems] = useState<WalletLedgerItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `isError` is the LOAD channel: the first read (or a retry after it)
+  // failed and no rows are on screen, so the full error state is the honest
+  // surface. `refreshFailed` is the REFRESH channel: the last-good ledger is
+  // on screen and a later read failed — the rows stay and the failure rides
+  // the inline SyncRetryBanner instead of swapping a populated activity list
+  // for "your history is gone" over one network blip.
   const [isError, setIsError] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // Whether the ledger read has ever succeeded for the current identity and
+  // filter scope. The items array cannot answer this — an empty ledger is a
+  // legitimate result — so the ledger lives here. Reset on every non-silent
+  // load: a fresh scope's first read is not "last-good data" for the previous
+  // scope's rows, so a failed first read there is a load failure, never a
+  // refresh failure over someone else's history.
+  const hasLoadedRef = React.useRef(false);
   // Keyset pagination: the endpoint hands back an opaque `nextCursor`
   // (null = exhausted); pages append deduped by id so a refresh that lands
   // mid-scroll never duplicates rows.
@@ -102,19 +118,42 @@ export function WalletTransactionHistory({
   const fetchLedger = useCallback(async (showLoading: boolean) => {
     if (!currentUser?.id) return;
     const epoch = ++requestEpoch.current;
-    if (showLoading) setIsLoading(true);
+    if (showLoading) {
+      setIsLoading(true);
+      // Non-silent = this scope's first read (mount / identity / filter
+      // change) or an explicit retry from the error state. The rows in state
+      // belong to the previous scope — the "has ever loaded" ledger resets
+      // so a failed read here surfaces as the load channel, never as a
+      // refresh failure qualifying another scope's rows.
+      hasLoadedRef.current = false;
+    }
     setIsError(false);
     setPageError(false);
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshFailed(false);
 
     try {
       const response = await getWalletLedger(currentUser.id, { asset: assetFilter, limit });
       if (epoch !== requestEpoch.current) return;
+      // The read succeeded: these rows are now last-good data, so a later
+      // failed refetch is a refresh failure over them, not a load failure.
+      hasLoadedRef.current = true;
       setItems(response.items);
       setNextCursor(response.nextCursor ?? null);
       setHasMore(response.nextCursor != null);
     } catch {
       if (epoch !== requestEpoch.current) return;
-      setIsError(true);
+      // With last-good rows on screen a failed refetch is a REFRESH failure:
+      // the retained ledger stays and the failure rides the inline notice.
+      // The full error state is reserved for the LOAD channel — a read that
+      // never succeeded, so nothing is on screen to keep.
+      if (hasLoadedRef.current) {
+        setIsError(false);
+        setRefreshFailed(true);
+      } else {
+        setIsError(true);
+      }
     } finally {
       if (epoch === requestEpoch.current) {
         setIsLoading(false);
@@ -308,6 +347,10 @@ export function WalletTransactionHistory({
     );
   }
 
+  // Load channel only: fetchLedger sets isError when the first read (or a
+  // retry after it) failed and no rows are on screen, so this full error
+  // state is the honest surface. A failed refresh over a populated ledger
+  // keeps the list mounted below and rides the inline notice instead.
   if (isError) {
     return (
       <View style={styles.stateContainer}>
@@ -336,7 +379,24 @@ export function WalletTransactionHistory({
 
   return (
     <View style={styles.container}>
-      {isOffline && <OfflineBanner compact />}
+      {/* ── Status band — one notice at a time ──
+          A failed pull-to-refresh never replaces the populated ledger: the
+          retained rows stay and the inline notice names the failure
+          (fetchLedger's refresh channel — the useWalletData split). When the
+          device is offline the notice says offline in the wallet family's
+          copy — the cause — and while the notice stands it owns this band,
+          so the passive compact banner is not stacked beneath it. */}
+      {refreshFailed ? (
+        <SyncRetryBanner
+          message={isOffline ? t('stateCopy:wallet.offline') : t('wallet.history.errorSubtitle')}
+          onRetry={() => void fetchLedger(false)}
+          retryLabel={t('wallet.history.retry')}
+          telemetryContext="wallet_history_sync"
+          containerStyle={styles.refreshNotice}
+        />
+      ) : isOffline ? (
+        <OfflineBanner compact />
+      ) : null}
       <FlashList
         data={flattenedData}
         keyExtractor={keyExtractor}
@@ -372,6 +432,11 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: {
       flex: 1 },
+    // Inline refresh notice (WalletScreen's status-band geometry): inset to
+    // the list's horizontal padding so it aligns with the rows below.
+    refreshNotice: {
+      marginHorizontal: Space.md,
+      marginTop: Space.sm },
     listContent: {
       paddingHorizontal: Space.md },
     loadingContainer: {

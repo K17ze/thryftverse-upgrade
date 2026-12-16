@@ -48,6 +48,8 @@ import { parseApiError } from '../lib/apiClient';
 import { haptics } from '../utils/haptics';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
+import { useConnectivity } from '../hooks/useConnectivity';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 
@@ -74,24 +76,57 @@ export default function SellerEarningsScreen({ navigation }: Props) {
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat } = useFormattedPrice();
   const { show } = useToast();
+  const { isOffline } = useConnectivity();
 
   const [balances, setBalances] = React.useState<SellerBalances | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `isError` is the LOAD channel: the balances read has never succeeded, so
+  // nothing is on screen and the full-screen canvas is the honest surface.
+  // `refreshError` is the REFRESH channel: last-good balances are on screen
+  // and a later read failed — they stay, and the failure rides the inline
+  // SyncRetryBanner instead of swapping a populated money screen for
+  // "your earnings are gone" over one network blip.
   const [isError, setIsError] = React.useState(false);
+  const [refreshError, setRefreshError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
+  // Whether the balances read has ever succeeded for the current identity.
+  // The balances state cannot answer this — zeros are a legitimate balance —
+  // so the ledger lives here. Reset on every non-silent load: a fresh
+  // identity's first read is not "last-good data" for the previous identity's
+  // balances, so a failed first read for the new identity is a load failure,
+  // never a refresh failure over someone else's money.
+  const hasLoadedRef = React.useRef(false);
 
-  const loadBalances = React.useCallback(() => {
+  // `silent` skips the full-screen skeleton — pull-to-refresh calls it so an
+  // already-rendered breakdown never flashes loading chrome (the
+  // RefreshControl spinner is the loading affordance during a pull).
+  const loadBalances = React.useCallback((silent: boolean = false) => {
     if (!currentUser?.id) {
       setIsLoading(false);
       return;
     }
     let cancelled = false;
-    setIsLoading(true);
-    setIsError(false);
+    if (!silent) {
+      setIsLoading(true);
+      // Non-silent = this identity's first read (mount / identity change) or
+      // an explicit retry from the error canvas. The balances in state are
+      // the previous attempt's — the "has ever loaded" ledger resets so a
+      // failed read here surfaces as the load channel, never as a refresh
+      // failure qualifying another identity's money.
+      hasLoadedRef.current = false;
+    }
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshError(null);
 
     getSellerWalletBalances(currentUser.id)
       .then((sellerWallet) => {
         if (cancelled) return;
+        // The read succeeded: these balances are now last-good data, so a
+        // later failed refetch is a refresh failure over them, not a load
+        // failure.
+        hasLoadedRef.current = true;
         setBalances({
           availableGbp: sellerWallet.balances.availableGbp,
           pendingGbp: sellerWallet.balances.pendingGbp,
@@ -104,6 +139,17 @@ export default function SellerEarningsScreen({ navigation }: Props) {
       .catch((err) => {
         if (cancelled) return;
         const parsed = parseApiError(err, 'Unable to load seller earnings');
+        // With last-good balances on screen a failed refetch is a REFRESH
+        // failure: the retained figures stay and the failure rides the inline
+        // notice. The toast and the full-screen canvas are reserved for the
+        // load channel — a background refetch must not alarm over a balance
+        // the user can still read, and a network blip on a money surface
+        // must never read as "my earnings are gone".
+        if (hasLoadedRef.current) {
+          setIsError(false);
+          setRefreshError(parsed.message);
+          return;
+        }
         show(parsed.message, 'error');
         setIsError(true);
       })
@@ -126,7 +172,10 @@ export default function SellerEarningsScreen({ navigation }: Props) {
 
   const handleRefresh = React.useCallback(() => {
     setRefreshing(true);
-    loadBalances();
+    // Silent: a non-silent load would flip isLoading and unmount the
+    // ScrollView mid-pull, flashing the full skeleton over an
+    // already-rendered earnings breakdown (useWalletData's handleRefresh).
+    loadBalances(true);
   }, [loadBalances]);
 
   const handleBack = React.useCallback(() => {
@@ -168,15 +217,39 @@ export default function SellerEarningsScreen({ navigation }: Props) {
       }
       scrollEnabled={false}
     >
-      <OfflineBanner onRetry={() => void handleRefresh()} />
+      {/* ── Status band — one notice at a time ──
+          A failed background refresh never replaces the populated breakdown:
+          the retained balances stay and the inline notice names the failure
+          (loadBalances' refreshError channel — the useWalletData split). When
+          the device is offline the notice says offline in the wallet family's
+          copy — the cause — and while the failure stands it owns this band,
+          so the passive offline banner is not stacked beneath it (WalletScreen's
+          status band: offline wins, never both). */}
+      {refreshError !== null ? (
+        <SyncRetryBanner
+          message={isOffline ? t('wallet.offline') : refreshError}
+          onRetry={() => void handleRefresh()}
+          retryLabel={t('common:buttons.retry')}
+          telemetryContext="seller_earnings_balances"
+          containerStyle={styles.refreshNotice}
+        />
+      ) : (
+        <OfflineBanner onRetry={() => void handleRefresh()} />
+      )}
       {isLoading ? (
         <CoOwnWalletBreakdownSkeleton />
       ) : isError ? (
+        // Load channel only: isError is set when the balances read has never
+        // succeeded for this identity, so nothing is on screen and the
+        // full-screen canvas is the honest surface. A failed refresh keeps
+        // the breakdown below and rides the inline notice instead.
         <CoOwnStateCanvas
           variant="error"
           subtitle={t('wallet.error')}
           actionLabel={t('common:buttons.retry')}
-          onAction={loadBalances}
+          // Explicit zero-arg call: AnimatedPressable invokes onPress with the
+          // gesture event, which would land in `silent` as a truthy value.
+          onAction={() => void loadBalances()}
         />
       ) : (
         <ScrollView
@@ -323,6 +396,12 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Space.md,
     paddingTop: Space.md },
+
+  // Inline refresh notice (WalletScreen's status-band geometry): inset to
+  // the content's horizontal padding so it aligns with the balances below.
+  refreshNotice: {
+    marginHorizontal: Space.md,
+    marginTop: Space.sm },
 
   // ── Hero — flat, no card ──
   heroBlock: {
