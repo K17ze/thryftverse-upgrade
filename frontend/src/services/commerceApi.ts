@@ -8,6 +8,7 @@ import type {
   OrderDetailPayload,
   OrderDetailResponse,
   OrderListItem,
+  OrderLedgerEntry,
   OrderParcelEvent,
   OrderParcelEventsResponse,
   OrderReturnCaseSummary,
@@ -37,6 +38,7 @@ export type {
   FulfilmentSnapshot,
   OrderAuthentication,
   OrderAuthenticationStatus,
+  OrderLedgerEntry,
   OrderParcelEvent,
   OrderReturnCaseSummary,
   OrderSaleReceipt,
@@ -721,6 +723,35 @@ export async function getOrderSaleReceipt(
   } catch (error) {
     const status = (error as { status?: number }).status;
     if (status === 403 || status === 404) return null;
+    throw error;
+  }
+}
+
+// ── Order money-movement ledger ───────────────────────────────────────────────
+//
+// GET /orders/:orderId/ledger is participant-gated (buyer, seller, admin) and
+// returns the order's posted double-entry legs — the payment charge, the
+// escrow release, refunds and their reversals — keyed by the order. This is
+// the itemized money movement behind the order's quote; `items: []` is the
+// honest empty projection (the ledger tables may be absent, or nothing has
+// posted yet), never a fabricated zero.
+
+/** OrderLedgerEntry is re-exported from packages/contracts/orders — the
+ *  canonical projection shape. Resolves null for a non-party read (403/404):
+ *  an absence verdict, so the section stays hidden instead of inventing
+ *  movements; other errors propagate to the caller. */
+export async function getOrderLedger(
+  orderId: string
+): Promise<OrderLedgerEntry[] | null> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; items?: OrderLedgerEntry[] }>(
+      `/orders/${encodeURIComponent(orderId)}/ledger`
+    );
+    if (!payload.ok) return null;
+    return payload.items ?? [];
+  } catch (error) {
+    const parsed = parseApiError(error, 'Could not load the order ledger');
+    if (parsed.status === 403 || parsed.status === 404) return null;
     throw error;
   }
 }

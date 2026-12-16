@@ -5454,7 +5454,10 @@
       "toastExtensionDeclined": "Extension declined.",
       "toastCancelChecking": "We are confirming the cancellation. Please do not retry yet.",
       "toastDeliveryChecking": "We are confirming delivery. Please do not retry yet.",
-      "toastExtensionChecking": "We are confirming your extension response. Please do not retry yet."
+      "toastExtensionChecking": "We are confirming your extension response. Please do not retry yet.",
+      "moneyMovementTitle": "Money movement",
+      "moneyMovementEmpty": "No money movements recorded.",
+      "moneyMovementRowA11y": "{{label}}, {{direction}} {{amount}}, {{date}}"
     },
     "list": {
       "title": "Orders",

@@ -15,6 +15,13 @@
  *     not by the phone's clock: the escrow/inspection banners on the order
  *     surface render from resolveEscrowReleaseState, and the sentences they can
  *     name exist in all 13 catalogues.
+ *  6. The "Money movement" section itemizes the order's posted ledger legs
+ *     truthfully: the amount tone comes from the wallet ledger's one gate
+ *     (never the sign alone), the labels cover every line type the backend
+ *     can post and fail closed on a new one, only the reader's own legs are
+ *     shown, an empty projection says nothing is recorded instead of
+ *     rendering a £0.00 total, and a gated or failed read leaves the section
+ *     absent.
  */
 
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -34,7 +41,16 @@ import {
 import { namespaceT, setI18nLocale, SUPPORTED_LOCALES } from '../i18n/i18n';
 import type { SupportedLocale } from '../i18n/i18n';
 import { buildEscrowFootnote } from '../components/sellerfulfilment/fulfilmentViewModels';
-import type { CommerceOrder } from '../services/commerceApi';
+import {
+  getOrderLedgerLineLabel,
+  humanizeOrderLedgerLineType,
+  ORDER_LEDGER_LINE_LABELS,
+  orderMoneyMovementVisible,
+  resolveOrderLedgerAmountTone,
+  selectViewerLedgerEntries,
+} from '../components/orders/orderMoneyMovement';
+import { resolveLedgerAmountTone } from '../components/wallet/ledgerViewModels';
+import type { CommerceOrder, OrderLedgerEntry } from '../services/commerceApi';
 
 // ── Hold-notice resolution ───────────────────────────────────────────────────
 
@@ -476,5 +492,173 @@ describe('the seller fulfilment footnote answers the same window from the same f
     expect(body).not.toMatch(/Date\.now\(\)/);
     expect(body).not.toMatch(/Math\.ceil\(/);
     expect(body).toContain('resolveEscrowReleaseState(');
+  });
+});
+
+// ── Money movement: the order's posted ledger legs ───────────────────────────
+//
+// The order-detail "Money movement" section itemizes GET /orders/:id/ledger
+// for the reader — their own legs, in the wallet ledger's grammar. The
+// failure shapes these locks exist for: a tone picked from the sign instead
+// of the state gate; a line type rendered as a raw enum or silently dropped;
+// the platform's book shown to one party; a £0.00 total invented from an
+// empty projection; a gated read rendered as "no movements" when the truth
+// is "could not read".
+
+const MONEY_MOVEMENT_VIEW_MODEL = readSource('components', 'orders', 'orderMoneyMovement.ts');
+const MONEY_MOVEMENT_SECTION = readSource('components', 'orders', 'OrderMoneyMovementSection.tsx');
+const ORDER_DETAIL_SCREEN = readSource('screens', 'OrderDetailScreen.tsx');
+const COMMERCE_API = readSource('services', 'commerceApi.ts');
+const ORDER_DETAIL_HOOK = readSource('hooks', 'useOrderDetail.ts');
+
+// Every line type the backend can post for an order-keyed ledger leg:
+// postOrderPaymentLedger (order_payment), the escrow release (order_delivery)
+// and postCommerceOrderRefundLedgerReversal (refund) — backend index.ts.
+const BACKEND_ORDER_LEDGER_LINE_TYPES = [
+  'buyer_charge',
+  'platform_commission_credit',
+  'postage_fee_credit',
+  'seller_payable_release',
+  'buyer_refund',
+  'platform_commission_reversal',
+  'postage_fee_reversal',
+  'seller_payable_recovery',
+] as const;
+
+const ledgerEntry = (over: Partial<OrderLedgerEntry> = {}): OrderLedgerEntry => ({
+  id: 1,
+  direction: 'debit',
+  amountGbp: 25,
+  sourceType: 'order_payment',
+  lineType: 'buyer_charge',
+  createdAt: '2026-08-12T10:00:00.000Z',
+  account: { ownerType: 'user', ownerId: 'buyer-1', code: 'buyer_spend' },
+  counterparty: { ownerType: 'platform', ownerId: 'platform', code: 'escrow_liability' },
+  ...over,
+});
+
+describe('the money-movement section itemizes the reader\'s own ledger legs', () => {
+  it('every line type the backend can post for an order has an explicit label', () => {
+    for (const lineType of BACKEND_ORDER_LEDGER_LINE_TYPES) {
+      expect(ORDER_LEDGER_LINE_LABELS[lineType], `${lineType} is missing from the label map`).toBeDefined();
+      // An explicit label, not the humanized fallback dressed up as one —
+      // the map is the completeness contract, the fallback is the safety net.
+      expect(getOrderLedgerLineLabel(lineType)).not.toBe(humanizeOrderLedgerLineType(lineType));
+    }
+  });
+
+  it('a line type this build has never seen renders humanized, never dropped or mislabeled', () => {
+    expect(humanizeOrderLedgerLineType('interest_accrual_v2')).toBe('Interest accrual v2');
+    expect(getOrderLedgerLineLabel('interest_accrual_v2')).toBe('Interest accrual v2');
+    expect(getOrderLedgerLineLabel('').length).toBeGreaterThan(0);
+  });
+
+  it('the amount tone comes from the wallet ledger\'s one gate, never the sign alone', () => {
+    // An order leg is posted when money actually moved, so there is no
+    // unsettled state in this projection: the gate resolves its settled
+    // default — a credit wears success, a debit primary (a purchase is not
+    // a loss).
+    expect(resolveOrderLedgerAmountTone('credit')).toBe(resolveLedgerAmountTone(null, 'successText'));
+    expect(resolveOrderLedgerAmountTone('debit')).toBe(resolveLedgerAmountTone(null, 'textPrimary'));
+    // A direction outside the closed set lands on the neutral default,
+    // never an invented tone.
+    expect(resolveOrderLedgerAmountTone('reversal' as OrderLedgerEntry['direction'])).toBe('textPrimary');
+    // The view model reaches the gate through the wallet module — a second
+    // tone table would let this section disagree with the wallet ledger
+    // about the same money.
+    expect(MONEY_MOVEMENT_VIEW_MODEL).toContain("from '../wallet/ledgerViewModels'");
+    expect(MONEY_MOVEMENT_VIEW_MODEL).toContain('resolveLedgerAmountTone(');
+    // The component takes its ink from the resolver, never a sign ternary.
+    expect(MONEY_MOVEMENT_SECTION).toContain('resolveOrderLedgerAmountTone(entry.direction)');
+    expect(MONEY_MOVEMENT_SECTION).not.toMatch(/entry\.direction === 'credit' \? colors\./);
+  });
+
+  it('only the reader\'s own legs are itemized — platform-side legs stay off the surface', () => {
+    const buyerView = [
+      ledgerEntry({ id: 1, lineType: 'buyer_charge', direction: 'debit', amountGbp: 25 }),
+      // The escrow-side leg of the same movement — the platform's book.
+      ledgerEntry({
+        id: 2, lineType: 'buyer_charge', direction: 'credit',
+        account: { ownerType: 'platform', ownerId: 'platform', code: 'escrow_liability' },
+        counterparty: { ownerType: 'user', ownerId: 'buyer-1', code: 'buyer_spend' },
+      }),
+      // A fee credit — escrow to platform revenue, nobody's reader legs.
+      ledgerEntry({
+        id: 3, lineType: 'platform_commission_credit', direction: 'debit', amountGbp: 2.5,
+        account: { ownerType: 'platform', ownerId: 'platform', code: 'escrow_liability' },
+        counterparty: { ownerType: 'platform', ownerId: 'platform', code: 'platform_revenue' },
+      }),
+      // The refund — the leg "where is my refund" reads.
+      ledgerEntry({ id: 4, lineType: 'buyer_refund', sourceType: 'refund', direction: 'credit', amountGbp: 25 }),
+    ];
+    expect(selectViewerLedgerEntries(buyerView, 'buyer-1').map((e) => e.id)).toEqual([1, 4]);
+    // The seller sees the release — not the buyer's charge.
+    const sellerView = [
+      ledgerEntry({ id: 1, lineType: 'buyer_charge', direction: 'debit' }),
+      ledgerEntry({
+        id: 5, lineType: 'seller_payable_release', sourceType: 'order_delivery', direction: 'credit',
+        account: { ownerType: 'user', ownerId: 'seller-1', code: 'seller_payable' },
+        counterparty: { ownerType: 'platform', ownerId: 'platform', code: 'escrow_liability' },
+      }),
+    ];
+    expect(selectViewerLedgerEntries(sellerView, 'seller-1').map((e) => e.id)).toEqual([5]);
+    // No viewer, no projection — nothing selected, never everything.
+    expect(selectViewerLedgerEntries(buyerView, null)).toEqual([]);
+    expect(selectViewerLedgerEntries(null, 'buyer-1')).toEqual([]);
+  });
+
+  it('the section mounts only on a projection it can render honestly', () => {
+    const mine = [ledgerEntry()];
+    const theirs = [ledgerEntry({ id: 9, account: { ownerType: 'platform', ownerId: 'platform', code: 'escrow_liability' } })];
+    // No readable projection (loading, gated 403/404, failed first read).
+    expect(orderMoneyMovementVisible({ entries: null, viewerId: 'buyer-1', awaitingPayment: false })).toBe(false);
+    // The reader's legs — rows, even while the order still awaits payment.
+    expect(orderMoneyMovementVisible({ entries: mine, viewerId: 'buyer-1', awaitingPayment: false })).toBe(true);
+    expect(orderMoneyMovementVisible({ entries: mine, viewerId: 'buyer-1', awaitingPayment: true })).toBe(true);
+    // Nothing posted while the order awaits payment — the hold notice owns
+    // that story; an empty projection here restates the obvious.
+    expect(orderMoneyMovementVisible({ entries: [], viewerId: 'buyer-1', awaitingPayment: true })).toBe(false);
+    // Nothing posted, order past creation — the honest empty line.
+    expect(orderMoneyMovementVisible({ entries: [], viewerId: 'buyer-1', awaitingPayment: false })).toBe(true);
+    // Legs exist but none of the reader's — absent, not "none recorded".
+    expect(orderMoneyMovementVisible({ entries: theirs, viewerId: 'buyer-1', awaitingPayment: false })).toBe(false);
+  });
+
+  it('a gated read stays absent and a failed read never blanks or fabricates', () => {
+    // The service resolves null for 403/404 — an absence verdict, the same
+    // convention the verification record and sale receipt reads use.
+    const serviceStart = COMMERCE_API.indexOf('export async function getOrderLedger');
+    const serviceEnd = COMMERCE_API.indexOf('export async function', serviceStart + 1);
+    const service = COMMERCE_API.slice(serviceStart, serviceEnd);
+    expect(service.length).toBeGreaterThan(0);
+    expect(service).toContain('parsed.status === 403 || parsed.status === 404');
+    expect(service).toContain('return null');
+    // The hook rides the order's refresh cycle and keeps the last readable
+    // projection on a failed poll — it never writes a fabricated empty one.
+    const hookStart = ORDER_DETAIL_HOOK.indexOf('const fetchOrderLedger');
+    const hookEnd = ORDER_DETAIL_HOOK.indexOf('// --- Full refresh ---');
+    const hook = ORDER_DETAIL_HOOK.slice(hookStart, hookEnd);
+    expect(hook.length).toBeGreaterThan(0);
+    expect(hook).toContain('getOrderLedger(orderId)');
+    expect(hook).not.toContain('setOrderLedger([])');
+    expect(hook).not.toContain('setOrderLedger(null)');
+  });
+
+  it('an empty projection says nothing is recorded — it never renders a zero total', () => {
+    const en = JSON.parse(readSource('i18n', 'locales', 'en.json')) as {
+      orders?: { detail?: Record<string, string> };
+    };
+    const detail = en.orders?.detail ?? {};
+    expect(detail.moneyMovementTitle).toBe('Money movement');
+    expect(detail.moneyMovementEmpty).toMatch(/no money movements/i);
+    // No sum of legs is computed anywhere — a "net" or total over ledger
+    // legs would be a figure the projection never stated.
+    expect(MONEY_MOVEMENT_SECTION).not.toMatch(/\.reduce\(/);
+    expect(MONEY_MOVEMENT_VIEW_MODEL).not.toMatch(/\.reduce\(/);
+  });
+
+  it('the order-detail screen mounts the section through the one visibility predicate', () => {
+    expect(ORDER_DETAIL_SCREEN).toContain('<OrderMoneyMovementSection');
+    expect(ORDER_DETAIL_SCREEN).toContain('orderMoneyMovementVisible({');
   });
 });

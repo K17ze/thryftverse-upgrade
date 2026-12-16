@@ -11,9 +11,11 @@ import {
 import {
   type CommerceOrder,
   type OrderAuthentication,
+  type OrderLedgerEntry,
   type OrderParcelEvent,
   getOrder,
   getOrderAuthentication,
+  getOrderLedger,
   getOrderParcelEvents,
   cancelOrder,
   deliverOrder,
@@ -52,6 +54,14 @@ export interface UseOrderDetailResult {
    * durable `verificationRequested` flag on the order still applies.
    */
   orderAuthentication: OrderAuthentication | null;
+  /**
+   * The order's posted money-movement ledger (GET /orders/:orderId/ledger).
+   * `null` is "no readable projection" — the read is in flight, gated
+   * (403/404), or its first read failed; an array, even empty, is the
+   * projection having answered. The Money movement section mounts only on
+   * an answer it can render honestly (orderMoneyMovementVisible).
+   */
+  orderLedger: OrderLedgerEntry[] | null;
   isInitialLoading: boolean;
   isRefreshing: boolean;
   loadError: string | null;
@@ -79,6 +89,8 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
   const [reviewOwner, setReviewOwner] = useState<string | null>(null);
   const [orderAuthentication, setOrderAuthentication] = useState<OrderAuthentication | null>(null);
   const [authenticationOwner, setAuthenticationOwner] = useState<string | null>(null);
+  const [orderLedger, setOrderLedger] = useState<OrderLedgerEntry[] | null>(null);
+  const [orderLedgerOwner, setOrderLedgerOwner] = useState<string | null>(null);
   const [completedRefreshOwner, setCompletedRefreshOwner] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshingOwner, setRefreshingOwner] = useState<string | null>(null);
@@ -215,6 +227,27 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     }
   }, [orderId]);
 
+  // --- Fetch the order's money-movement ledger (party-gated) ---
+  const fetchOrderLedger = useCallback(async (order: CommerceOrder | null | undefined, generation: number) => {
+    if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
+    // A failed getOrder returns null while retaining the current order. The
+    // ledger read waits for a real order — the endpoint 404s without one.
+    if (!order) return;
+    try {
+      const entries = await getOrderLedger(orderId);
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
+      // null is the absence verdict (403/404 — the section stays hidden);
+      // an array, even empty, is the projection having answered.
+      setOrderLedger(entries);
+      setOrderLedgerOwner(orderId);
+    } catch {
+      // A failed ledger read must not degrade the order surface. Keep the
+      // last readable projection — a flaky poll must not blank money the
+      // reader has already seen — and never invent movements for the failure.
+      if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
+    }
+  }, [orderId]);
+
   // --- Full refresh ---
   const refreshOrder = useCallback(async (isManual: boolean = false) => {
     if (!isMountedRef.current || currentOrderIdRef.current !== orderId) return;
@@ -234,6 +267,10 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
       fetchParcelEvents(generation),
       fetchReview(generation),
       orderPromise.then((order) => fetchAuthentication(order, generation)),
+      // The ledger rides the order's own refresh cycle so a refund or an
+      // escrow release posted mid-session lands here without a re-mount
+      // (AGENTS.md §37.6 — the mutation propagates to its full surface set).
+      orderPromise.then((order) => fetchOrderLedger(order, generation)),
     ]);
 
     if (!isMountedRef.current || currentOrderIdRef.current !== orderId || refreshGenerationRef.current !== generation) return;
@@ -243,7 +280,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     setCompletedRefreshOwner(orderId);
 
     return orderResult;
-  }, [fetchOrder, fetchParcelEvents, fetchReview, fetchAuthentication, orderId]);
+  }, [fetchOrder, fetchParcelEvents, fetchReview, fetchAuthentication, fetchOrderLedger, orderId]);
 
   // --- Focus-aware refresh ---
   useFocusEffect(
@@ -385,6 +422,7 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     hasReview: reviewOwner === orderId ? hasReview : false,
     orderReview: reviewOwner === orderId ? orderReview : null,
     orderAuthentication: authenticationOwner === orderId ? orderAuthentication : null,
+    orderLedger: orderLedgerOwner === orderId ? orderLedger : null,
     isInitialLoading: completedRefreshOwner !== orderId && loadErrorOwner !== orderId,
     isRefreshing: refreshingOwner === orderId && isRefreshing && refreshInFlightRef.current,
     loadError: loadErrorOwner === orderId ? loadError : null,

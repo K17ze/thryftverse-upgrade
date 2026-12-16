@@ -31,6 +31,8 @@ import { OrderCounterpartySection } from '../components/orders/OrderCounterparty
 import { EscrowBanner } from '../components/orders/EscrowBanner';
 import { ShipmentDetails } from '../components/orders/ShipmentDetails';
 import { TransactionBreakdown } from '../components/orders/TransactionBreakdown';
+import { OrderMoneyMovementSection } from '../components/orders/OrderMoneyMovementSection';
+import { orderMoneyMovementVisible } from '../components/orders/orderMoneyMovement';
 import { OrderSupportSection } from '../components/orders/OrderSupportSection';
 import { OrderAuthenticationSection } from '../components/orders/OrderAuthenticationSection';
 import { OrderVerificationDecision } from '../components/orders/OrderVerificationDecisionCard';
@@ -120,6 +122,7 @@ export default function OrderDetailScreen() {
   // --- Data (fetch/poll/mutations live in hooks/useOrderDetail) ---
   const {
     backendOrder, parcelEvents, hasReview, orderReview, orderAuthentication,
+    orderLedger,
     isInitialLoading, isRefreshing, loadError, parcelError, orderMutation,
     isMountedRef, refreshOrder, handleCancel, handleDeliver } = useOrderDetail(orderId);
 
@@ -140,6 +143,12 @@ export default function OrderDetailScreen() {
     shipmentLive,
     contextualIssues, packageSummary, showShipmentDetails } = useOrderDetailTracking({
     backendOrder, parcelEvents, hasReview, orderReview, normalisedStatus, isBuyer, openTicket });
+
+  // The Money movement section's one gate on an empty projection: while the
+  // order still awaits payment ('created' — the hold notice's own state),
+  // an empty ledger restates what the hold notice already says, so the
+  // section stays absent until money may have moved.
+  const awaitingPayment = normalisedStatus === 'created';
 
   // --- Review prompt (auto-surface after eligibility window) ---
   const {
@@ -481,6 +490,27 @@ export default function OrderDetailScreen() {
         />
 
         <View style={[styles.sectionDivider, themed.sectionDivider]} />
+
+        {/* 7a. Money movement — the order's posted ledger legs (a buyer:
+            their charge and any refund; a seller: the release and any
+            recovery). The read rides the order's refresh cycle and is
+            participant-gated; a gated or failed read leaves the section
+            absent rather than inventing movements, and an empty projection
+            says so honestly instead of rendering a £0.00 total. */}
+        {orderMoneyMovementVisible({
+          entries: orderLedger,
+          viewerId: currentUser?.id,
+          awaitingPayment,
+        }) ? (
+          <>
+            <OrderMoneyMovementSection
+              entries={orderLedger}
+              viewerId={currentUser?.id}
+              awaitingPayment={awaitingPayment}
+            />
+            <View style={[styles.sectionDivider, themed.sectionDivider]} />
+          </>
+        ) : null}
 
         <CheckoutSellerPolicies key={backendOrder?.id} snapshot={backendOrder?.sellerPolicySnapshot} reviewing={false} />
 

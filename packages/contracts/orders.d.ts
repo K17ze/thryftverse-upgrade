@@ -592,3 +592,38 @@ export interface OrderSaleReceipt {
   };
   timeline: SaleReceiptTimelineEntry[];
 }
+
+// ── Order money-movement ledger (GET /orders/:orderId/ledger) ───────────────
+
+/** One posted double-entry leg of an order's money movement — a row of
+ *  `ledger_entries` keyed by the order (`source_id = orderId`). The
+ *  projection admits the three order-keyed source types: the payment charge
+ *  (`order_payment`), the escrow release (`order_delivery`) and the order's
+ *  refunds and their reversals (`refund`). `items: []` is the honest empty
+ *  projection — the ledger tables may be absent, or nothing has posted yet —
+ *  and is never read as a fabricated zero. */
+export interface OrderLedgerEntry {
+  id: number;
+  /** Which side of the leg this entry posts against. For a viewer's own legs
+   *  (the ones whose `account` they own) the direction is the viewer's
+   *  in/out: credit is money in, debit is money out. */
+  direction: 'debit' | 'credit';
+  /** Major units, always positive — the sign is carried by `direction`,
+   *  never folded into the amount. */
+  amountGbp: number;
+  sourceType: 'order_payment' | 'order_delivery' | 'refund';
+  /** Open on purpose: a line type this build has never seen still renders
+   *  (humanized, neutral) instead of being dropped or mislabeled. */
+  lineType: string;
+  createdAt: string;
+  account: {
+    ownerType: 'platform' | 'user';
+    ownerId: string;
+    code: string;
+  };
+  counterparty: {
+    ownerType: 'platform' | 'user';
+    ownerId: string;
+    code: string;
+  };
+}

@@ -7,6 +7,7 @@ const services = vi.hoisted(() => ({
   getOrderParcelEvents: vi.fn(),
   getOrderReview: vi.fn(),
   getOrderAuthentication: vi.fn(),
+  getOrderLedger: vi.fn(),
   cancelOrder: vi.fn(),
   deliverOrder: vi.fn(),
 }));
@@ -34,7 +35,7 @@ vi.mock('../services/reviewApi', () => ({ getOrderReview: services.getOrderRevie
 vi.mock('../lib/apiClient', () => ({ parseApiError: (error: unknown) => ({ message: String(error) }) }));
 
 import { useOrderDetail } from './useOrderDetail';
-import type { CommerceOrder, OrderAuthentication, OrderParcelEvent } from '../services/commerceApi';
+import type { CommerceOrder, OrderAuthentication, OrderLedgerEntry, OrderParcelEvent } from '../services/commerceApi';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -65,6 +66,7 @@ beforeEach(() => {
   services.getOrderParcelEvents.mockResolvedValue([] as OrderParcelEvent[]);
   services.getOrderReview.mockResolvedValue(null);
   services.getOrderAuthentication.mockResolvedValue(null);
+  services.getOrderLedger.mockResolvedValue([]);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -191,6 +193,76 @@ describe('useOrderDetail refresh ordering', () => {
     expect(result.current.backendOrder?.status).toBe('shipped');
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(services.getOrder).toHaveBeenCalledTimes(3);
+    unmount();
+  });
+});
+
+describe('useOrderDetail money-movement ledger read', () => {
+  const chargeEntry = {
+    id: 1,
+    direction: 'debit',
+    amountGbp: 25,
+    sourceType: 'order_payment',
+    lineType: 'buyer_charge',
+    createdAt: '2026-08-12T10:00:00.000Z',
+    account: { ownerType: 'user', ownerId: 'buyer-1', code: 'buyer_spend' },
+    counterparty: { ownerType: 'platform', ownerId: 'platform', code: 'escrow_liability' },
+  } satisfies OrderLedgerEntry;
+
+  it('publishes the ledger projection alongside the order on every refresh', async () => {
+    services.getOrder.mockResolvedValue(order('paid'));
+    services.getOrderLedger.mockResolvedValue([chargeEntry]);
+    const { result, unmount } = renderHook();
+
+    await act(async () => { await result.current.refreshOrder(false); });
+    expect(result.current.orderLedger).toEqual([chargeEntry]);
+    // A refund posted after mount lands on the next cycle without a re-mount
+    // — the mutation propagates to its full surface set.
+    services.getOrderLedger.mockResolvedValue([
+      chargeEntry,
+      { ...chargeEntry, id: 2, direction: 'credit', sourceType: 'refund', lineType: 'buyer_refund', amountGbp: 25 },
+    ]);
+    await act(async () => { await result.current.refreshOrder(false); });
+    expect(result.current.orderLedger).toHaveLength(2);
+    unmount();
+  });
+
+  it('keeps the last readable projection when a ledger poll fails — never blanks, never fabricates', async () => {
+    services.getOrder.mockResolvedValue(order('paid'));
+    services.getOrderLedger.mockResolvedValue([chargeEntry]);
+    const { result, unmount } = renderHook();
+    await act(async () => { await result.current.refreshOrder(false); });
+    expect(result.current.orderLedger).toEqual([chargeEntry]);
+
+    services.getOrderLedger.mockRejectedValue(new Error('ledger read dropped'));
+    await act(async () => { await result.current.refreshOrder(false); });
+    // The order surface still renders; the money already read stays readable.
+    expect(result.current.backendOrder?.status).toBe('paid');
+    expect(result.current.orderLedger).toEqual([chargeEntry]);
+    unmount();
+  });
+
+  it('a gated read (null) hides the projection instead of reading it as empty', async () => {
+    services.getOrder.mockResolvedValue(order('paid'));
+    services.getOrderLedger.mockResolvedValue(null);
+    const { result, unmount } = renderHook();
+
+    await act(async () => { await result.current.refreshOrder(false); });
+    // null is "no readable projection" — the section stays absent, which is
+    // distinct from the projection having answered with [].
+    expect(result.current.orderLedger).toBeNull();
+    unmount();
+  });
+
+  it('hides the old order\'s ledger on route change', async () => {
+    services.getOrder.mockImplementation(async (id: string) => order('paid', id));
+    services.getOrderLedger.mockResolvedValue([chargeEntry]);
+    const { result, rerender, unmount } = renderHook();
+    await act(async () => { await result.current.refreshOrder(false); });
+    expect(result.current.orderLedger).toEqual([chargeEntry]);
+
+    rerender('order-2');
+    expect(result.current.orderLedger).toBeNull();
     unmount();
   });
 });

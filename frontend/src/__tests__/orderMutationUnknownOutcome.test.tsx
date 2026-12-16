@@ -38,6 +38,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getOrderMock = vi.hoisted(() => vi.fn());
 const getOrderParcelEventsMock = vi.hoisted(() => vi.fn());
 const getOrderAuthenticationMock = vi.hoisted(() => vi.fn());
+const getOrderLedgerMock = vi.hoisted(() => vi.fn());
 const cancelOrderMock = vi.hoisted(() => vi.fn());
 const deliverOrderMock = vi.hoisted(() => vi.fn());
 const respondDispatchExtensionMock = vi.hoisted(() => vi.fn());
@@ -46,6 +47,7 @@ vi.mock('../services/commerceApi', () => ({
   getOrder: getOrderMock,
   getOrderParcelEvents: getOrderParcelEventsMock,
   getOrderAuthentication: getOrderAuthenticationMock,
+  getOrderLedger: getOrderLedgerMock,
   cancelOrder: cancelOrderMock,
   deliverOrder: deliverOrderMock,
   respondDispatchExtension: respondDispatchExtensionMock,
@@ -165,6 +167,7 @@ function seedReads(order: CommerceOrder) {
   getOrderMock.mockResolvedValue(order);
   getOrderParcelEventsMock.mockResolvedValue([]);
   getOrderAuthenticationMock.mockResolvedValue(null);
+  getOrderLedgerMock.mockResolvedValue([]);
 }
 
 function toastCalls(type: string) {

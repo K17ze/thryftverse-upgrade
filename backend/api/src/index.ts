@@ -37161,6 +37161,13 @@ app.get('/orders/:orderId/ledger', async (request, reply) => {
     counterparty_owner_type: 'platform' | 'user';
     counterparty_owner_id: string;
   }>(
+    // The order's money movement includes its refunds: refund legs post
+    // with source_type 'refund' keyed by the same source_id (buyer_refund
+    // plus the fee and seller-payable reversals — see
+    // postCommerceOrderRefundLedgerReversal). Filtering them out would leave
+    // the surface structurally unable to answer "where is my refund". The
+    // participant gate above is unchanged: these rows are visible to the
+    // order's parties exactly as the payment legs are.
     `
       SELECT
         le.id,
@@ -37180,7 +37187,7 @@ app.get('/orders/:orderId/ledger', async (request, reply) => {
         ON account_entry.id = le.account_id
       INNER JOIN ledger_accounts counterparty
         ON counterparty.id = le.counterparty_account_id
-      WHERE le.source_type IN ('order_payment', 'order_delivery')
+      WHERE le.source_type IN ('order_payment', 'order_delivery', 'refund')
         AND le.source_id = $1
       ORDER BY le.created_at ASC, le.id ASC
     `,
