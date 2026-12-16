@@ -323,12 +323,84 @@ describe('useLiveStreamSession — the checkout hold a lot purchase creates (R46
 
   it('an event that names no reservation puts no hold on the lot', async () => {
     await mount();
+    // Identity privacy: the shared frame carries no winner id — the event
+    // states the lot's facts and nothing about who won.
     await emitStreamEvent({
       type: 'lot_update',
-      payload: { lotId: 'lot-1', listingId: 'listing-1', status: 'closing', winnerId: 'viewer-1' },
+      payload: { lotId: 'lot-1', listingId: 'listing-1', status: 'closing' },
     });
-    expect(latest?.currentLot?.winnerId).toBe('viewer-1');
+    expect(latest?.currentLot?.winnerId ?? null).toBeNull();
     expect(latest?.currentLot?.reservationExpiresAt ?? null).toBeNull();
+  });
+
+  it('a sold lifecycle event re-reads the entitled projection — the winner learns they won', async () => {
+    await mount();
+    // The shared lot.sold frame states the sale and no identity; the
+    // per-user projection is what answers "did I win?".
+    fetchCurrentLotMock.mockResolvedValue(
+      makeLot({ lotId: 'lot-1', status: 'sold', winnerId: 'viewer-1' }),
+    );
+    expect(latest?.currentLot?.winnerId ?? null).toBeNull();
+
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: {
+        lot: { id: 'lot-1', listingId: 'listing-1', status: 'sold', highBidMinor: 6000 },
+        highBidMinor: 6000,
+      },
+    });
+    // Flush the bounded re-read the event armed.
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+    expect(fetchCurrentLotMock).toHaveBeenCalledTimes(1);
+    expect(latest?.currentLot?.winnerId).toBe('viewer-1');
+    expect(latest?.currentLot?.status).toBe('sold');
+  });
+
+  it('a third party\'s projection states no winner — the dock crowns nobody', async () => {
+    await mount();
+    // Same sold event; the entitled read answers null for a viewer who did
+    // not win — null means "not yours", never "someone else won".
+    fetchCurrentLotMock.mockResolvedValue(
+      makeLot({ lotId: 'lot-1', status: 'sold', winnerId: null }),
+    );
+
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: { lot: { id: 'lot-1', listingId: 'listing-1', status: 'sold' } },
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+    expect(fetchCurrentLotMock).toHaveBeenCalledTimes(1);
+    expect(latest?.currentLot?.winnerId ?? null).toBeNull();
+    expect(latest?.currentLot?.status).toBe('sold');
+  });
+
+  it('one bounded re-read per lot — a sold fan-out does not re-read per frame', async () => {
+    await mount();
+    fetchCurrentLotMock.mockResolvedValue(
+      makeLot({ lotId: 'lot-1', status: 'sold', winnerId: 'viewer-1' }),
+    );
+
+    // buy-now fans out closed + sold + settlement_started + order_created —
+    // four frames, one question.
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: { lot: { id: 'lot-1', listingId: 'listing-1', status: 'sold' } },
+    });
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: { lot: { id: 'lot-1', listingId: 'listing-1', status: 'sold' }, orderId: 'order-9' },
+    });
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: { lotId: 'lot-1', orderId: 'order-9', reservationId: 'lres_9', expiresAt: '2099-01-01T00:31:00.000Z' },
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+    expect(fetchCurrentLotMock).toHaveBeenCalledTimes(1);
+    expect(latest?.currentLot?.winnerId).toBe('viewer-1');
+    expect(latest?.currentLot?.orderId).toBe('order-9');
   });
 
   it('re-reads the authoritative lot at the instant its stated hold answer runs out', async () => {

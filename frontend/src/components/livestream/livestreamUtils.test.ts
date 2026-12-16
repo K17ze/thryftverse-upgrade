@@ -198,7 +198,8 @@ const soldLot = (overrides: Partial<LiveLot> = {}): LiveLot => ({
 
 describe('the winner rule only crowns the real winner (isWinningViewer)', () => {
   it('the sold lot crowns the viewer whose id the engine recorded', () => {
-    // lot.sold carries winnerId — the liveLotEngine's authoritative winner.
+    // winnerId is the entitlement-projected field — the per-user read states
+    // it to the winner themself; the shared lot frames carry no identity.
     expect(isWinningViewer(soldLot({ winnerId: 'viewer-1' }), 'viewer-1')).toBe(true);
     expect(isWinningViewer(soldLot({ winnerId: 'viewer-1' }), 'viewer-9')).toBe(false);
   });

@@ -505,6 +505,10 @@ export interface LiveLot {
   startPrice: number;
   /** Standing high bid — 0 until the first bid lands. */
   highBid: number;
+  /** Entitlement-projected server-side: the queue read states the leader's
+   *  id to the leader themself only (the isHighBidder self-check), the
+   *  winner's id to the winner and the show's host. The shared lot
+   *  lifecycle events carry no identity at all. */
   highBidderId: string | null;
   winnerId: string | null;
   /** The settlement order once one exists — the winner's checkout link
@@ -569,6 +573,8 @@ interface BackendLotAggregate {
   buyNowPriceMinor?: number | null;
   minIncrementMinor: number;
   highBidMinor: number;
+  /** Entitlement-projected (routes/liveLotEngine.ts): raw leader/winner ids
+   *  to the leader, the winner and the host; null for every other reader. */
   highBidderId: string | null;
   winnerId: string | null;
   orderId?: string | null;

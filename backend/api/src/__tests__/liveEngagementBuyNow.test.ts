@@ -859,6 +859,8 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
     assert.equal(body.ok, true);
     assert.equal(body.idempotent, false);
     assert.equal(body.lot.status, 'sold');
+    // The response IS the entitled per-user read — the buyer's own purchase
+    // carries their own id. The shared-topic frames below must not.
     assert.equal(body.lot.winnerId, 'buyer-1');
     assert.equal(body.lot.highBidMinor, 9000, 'committed price is the buy-now price');
     assert.equal(body.lot.buyNowPriceMinor, 9000);
@@ -938,16 +940,43 @@ describe('POST /streaming/sessions/:sessionId/lots/:lotId/buy-now', () => {
     );
 
     // Realtime fan-out mirrors the close+settle vocabulary — viewers
-    // converge without a new event type.
+    // converge without a new event type. Identity privacy: the shared
+    // session topic carries NO winner/buyer identity (the bid broadcast's
+    // rule — an id here is an enumeration channel); the buyer reads their
+    // own id from the response above, and the amount facts stay.
     const soldEvents = eventsFor(sessionId, 'lot.sold');
     assert.equal(soldEvents.length, 1);
-    assert.equal(soldEvents[0].payload.winnerId, 'buyer-1');
+    assert.equal(soldEvents[0].payload.winnerId, undefined);
     assert.equal(soldEvents[0].payload.trigger, 'buy_now');
+    assert.equal(soldEvents[0].payload.highBidMinor, 9000);
+    const soldLotDto = soldEvents[0].payload.lot as Record<string, unknown>;
+    assert.equal(soldLotDto.winnerId, undefined, 'the shared lot frame must not carry the winner id');
+    assert.equal(soldLotDto.highBidderId, undefined, 'the shared lot frame must not carry the high bidder id');
+    assert.equal(soldLotDto.status, 'sold', 'the sale fact stays on the shared frame');
+    assert.ok(soldLotDto.orderId, 'the order reference stays so the host panel converges');
+
     const closedEvents = eventsFor(sessionId, 'lot.closed');
     assert.equal(closedEvents.length, 1);
+    assert.equal(closedEvents[0].payload.winnerId, undefined);
     assert.equal(closedEvents[0].payload.reason, 'buy_now');
-    assert.equal(eventsFor(sessionId, 'lot.settlement_started').length, 1);
-    assert.equal(eventsFor(sessionId, 'lot.order_created').length, 1);
+    assert.equal(
+      (closedEvents[0].payload.lot as Record<string, unknown>).highBidderId,
+      undefined,
+    );
+
+    const settlementEvents = eventsFor(sessionId, 'lot.settlement_started');
+    assert.equal(settlementEvents.length, 1);
+    assert.equal(settlementEvents[0].payload.winnerId, undefined);
+    assert.ok(settlementEvents[0].payload.orderId, 'the settlement frame keeps its order reference');
+
+    const orderCreatedEvents = eventsFor(sessionId, 'lot.order_created');
+    assert.equal(orderCreatedEvents.length, 1);
+    const orderDto = orderCreatedEvents[0].payload.order as Record<string, unknown>;
+    assert.equal(orderDto.buyerId, undefined, 'the shared order frame must not carry the buyer id');
+    assert.equal(orderDto.sellerId, undefined, 'the shared order frame must not carry the seller id');
+    assert.equal(orderDto.status, 'created', 'the order fact stays');
+    assert.ok(orderCreatedEvents[0].payload.reservationId);
+    assert.ok(orderCreatedEvents[0].payload.expiresAt);
   });
 
   it('rejects purchase when the session is not live', async () => {

@@ -395,14 +395,18 @@ describe('useSellerBroadcast — lot_update lifecycle merge (H-1)', () => {
     await emitBid({ lotId: 'lot-1', bid: { id: 'b1', bidderId: 'viewer-1' }, newCurrentPrice: 60, newBidCount: 2 });
 
     // The close path emits lot.closed then lot.sold — both carry the
-    // closed aggregate; the sale must count once.
-    const closed = lotDto({ status: 'sold', highBidMinor: 6000, highBidderId: 'viewer-1', winnerId: 'viewer-1', version: 3, closedAt: '2026-10-10T10:07:00.000Z' });
-    await emitLotUpdate({ lot: closed, outcome: 'sold', winnerId: 'viewer-1', highBidMinor: 6000, reason: 'auto_close' });
-    await emitLotUpdate({ lot: closed, winnerId: 'viewer-1', highBidMinor: 6000 });
+    // closed aggregate; the sale must count once. Identity privacy: the
+    // shared frames carry no winner/high-bidder id — the host's entitled
+    // copy arrives through the lot-list read (the resnapshot case below).
+    const closed = lotDto({ status: 'sold', highBidMinor: 6000, version: 3, closedAt: '2026-10-10T10:07:00.000Z' });
+    await emitLotUpdate({ lot: closed, outcome: 'sold', highBidMinor: 6000, reason: 'auto_close' });
+    await emitLotUpdate({ lot: closed, highBidMinor: 6000 });
 
     const lot = latest!.lots.find((l) => l.id === 'lot-1')!;
     expect(lot.status).toBe('sold');
-    expect(lot.winnerId).toBe('viewer-1');
+    // The shared frame states the sale, never the winner identity — the
+    // host's entitled copy arrives through the lot-list read.
+    expect(lot.winnerId).toBeNull();
     expect(lot.highBidMinor).toBe(6000);
     expect(latest!.lotsSold).toBe(1);
     expect(latest!.totalSalesMinor).toBe(6000);
@@ -411,7 +415,7 @@ describe('useSellerBroadcast — lot_update lifecycle merge (H-1)', () => {
   it('a stale-version event cannot roll a newer snapshot back', async () => {
     await goLive();
     await openLotOne();
-    await emitLotUpdate({ lot: lotDto({ status: 'sold', highBidMinor: 6000, winnerId: 'viewer-1', version: 3, closedAt: '2026-10-10T10:07:00.000Z' }) });
+    await emitLotUpdate({ lot: lotDto({ status: 'sold', highBidMinor: 6000, version: 3, closedAt: '2026-10-10T10:07:00.000Z' }) });
 
     // A replayed lot.opened from before the close — version 2 < 3.
     await emitLotUpdate({ lot: lotDto({ status: 'open', version: 2 }) });
@@ -451,6 +455,9 @@ describe('useSellerBroadcast — lot_update lifecycle merge (H-1)', () => {
 
     expect(fetchSessionLotsMock).toHaveBeenCalledWith('s1');
     expect(latest!.lots.find((l) => l.id === 'lot-1')!.status).toBe('sold');
+    // The lot-list read is the host's entitled copy — the winner identity
+    // the shared frames deliberately never carry arrives here.
+    expect(latest!.lots.find((l) => l.id === 'lot-1')!.winnerId).toBe('viewer-1');
 
     // A signal for another topic must not refetch.
     fetchSessionLotsMock.mockClear();

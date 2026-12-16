@@ -584,6 +584,9 @@ interface BackendCurrentLot {
   /** Authoritative live_lots linkage (joined server-side). */
   lotId?: string | null;
   lotStatus?: string | null;
+  /** Entitlement-projected server-side (mapCurrentLotRow): the winner's id
+   *  and order link are stated to the winner themself, null to every other
+   *  reader — this read is the per-user answer to "did I win?". */
   winnerId?: string | null;
   orderId?: string | null;
   highBidderId?: string | null;
@@ -1465,11 +1468,20 @@ export interface LiveLot {
   currentHighBidder?: string;
   bidCount: number;
   status: 'upcoming' | 'active' | 'sold' | 'passed';
-  /** Winner of a sold lot (real user id from the lot engine). */
+  /** Winner of a sold lot — entitlement-projected: the per-user current-lot
+   *  read and the buyer's own buy-now/settle response state the winner's id
+   *  to the winner themself, null to everyone else. The shared lot lifecycle
+   *  events carry NO winner identity (a public topic cannot know its
+   *  subscriber), so a lot that just sold learns this through the session
+   *  hook's bounded entitled re-read, not through the event. */
   winnerId?: string | null;
-  /** Order bound to the lot after settlement begins. */
+  /** Order bound to the lot after settlement begins. The shared
+   *  lot.order_created frame keeps this reference (the lot's commerce fact —
+   *  the order read itself is party-gated); the entitled reads state it to
+   *  the winner. */
   orderId?: string | null;
-  /** Current high bidder's user id. */
+  /** Current high bidder's user id — entitlement-projected (own id only,
+   *  from the per-user reads); absent on shared events. */
   highBidderId?: string | null;
   /** Minimum bid increment in minor units — bids below
    *  currentPrice + minIncrement are rejected server-side. */
@@ -2991,6 +3003,10 @@ interface BackendLotAggregate {
   buyNowPriceMinor?: number | null;
   highBidMinor: number;
   highBidderId: string | null;
+  /** Entitlement-projected server-side: the lot-list read states the raw
+   *  winner/leader ids to the host (who runs the sale) and the named person
+   *  only — null for every other reader. The shared lot lifecycle events
+   *  carry no identity at all. */
   winnerId: string | null;
   orderId: string | null;
   version: number;

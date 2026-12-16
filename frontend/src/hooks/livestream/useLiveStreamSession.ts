@@ -7,6 +7,9 @@
  * - Stream, current lot, viewer count, chat history + live messages
  * - Seller identity resolution (contract name, else public profile fetch)
  * - Realtime subscriptions: chat, viewer count, bids, lot changes, stream end
+ * - Entitled identity re-read: the shared lot lifecycle events carry no
+ *   winner identity, so one bounded re-read of the per-user current-lot
+ *   projection settles "did I win?" when a lot sells
  * - Checkout-hold currency: a lot's stated reservation deadline is carried from
  *   lot.order_created, and one bounded wake at the instant that answer stops
  *   being evidence re-reads the authoritative current lot
@@ -198,6 +201,46 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
         // carry the lot aggregate; lot.extension (anti-snipe) carries the new
         // deadline at the top level. Both merge into the current lot so the
         // dock countdown and terminal states follow the server.
+        //
+        // Identity privacy: the shared session topic carries NO winner or
+        // high-bidder id (routes/liveLotEngine.ts strips them — a public
+        // topic cannot know its subscriber), so this merge reads the lot's
+        // facts only. The viewer-state question — "did I win?" — is answered
+        // by rereadEntitledLotState below, against the per-user projection.
+        const soldRereadArmed = new Set<string>();
+        const rereadEntitledLotState = async (lotId: string) => {
+          if (soldRereadArmed.has(lotId)) return;
+          soldRereadArmed.add(lotId);
+          try {
+            const latest = await fetchCurrentLot(sessionId);
+            if (cancelled || !latest) return;
+            setCurrentLot((prev) => {
+              if (!prev) return prev;
+              // Same-lot guard — the bid subscription's identity rule: a
+              // rotated table's projection must never adopt onto the lot on
+              // screen.
+              const sameLot =
+                (latest.lotId != null &&
+                  (latest.lotId === prev.lotId ||
+                    latest.lotId === prev.id ||
+                    latest.lotId === prev.listingId)) ||
+                latest.listingId === prev.listingId;
+              if (!sameLot) return prev;
+              // The entitled fields only: the projection states winnerId and
+              // the order link to the winner themself and null to everyone
+              // else. Hold facts keep their existing owners (the
+              // order_created merge and the stated-hold wake).
+              return {
+                ...prev,
+                winnerId: latest.winnerId ?? null,
+                orderId: latest.orderId ?? prev.orderId,
+              };
+            });
+          } catch {
+            // The read failed — the lot keeps the facts the events stated;
+            // the next read (resnapshot, reconnect, hold wake) answers again.
+          }
+        };
         unsubLotLifecycle = subscribeToStreamEvents(sessionId, (event) => {
           if (event.type !== 'lot_update') return;
           const raw = event.payload as Record<string, unknown>;
@@ -208,8 +251,6 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
             closesAt?: string | null;
             extensionCount?: number;
             highBidMinor?: number;
-            highBidderId?: string | null;
-            winnerId?: string | null;
             orderId?: string | null;
             buyNowPriceMinor?: number | null;
           } | null;
@@ -218,6 +259,13 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
             title?: string;
             imageUrl?: string | null;
           } | null;
+          // A lot that just sold: one bounded re-read of the entitled
+          // per-user projection settles who won — the shared frames state
+          // the sale, never the identity.
+          if (dto?.status === 'sold') {
+            const soldLotId = dto.id ?? (raw.lotId as string | undefined);
+            if (soldLotId) void rereadEntitledLotState(soldLotId);
+          }
           setCurrentLot((prev) => {
             if (!prev) return prev;
             const lotId = dto?.id ?? (raw.lotId as string | undefined);
@@ -235,7 +283,6 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
               if (typeof dto.highBidMinor === 'number' && dto.highBidMinor > 0) {
                 next.currentPrice = Math.max(prev.currentPrice, dto.highBidMinor / 100);
               }
-              if (dto.highBidderId !== undefined) next.highBidderId = dto.highBidderId;
               // The buy-now price is immutable after schedule — keep the
               // dock affordance in step with the authoritative aggregate.
               if (dto.buyNowPriceMinor !== undefined) {
@@ -251,10 +298,9 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
                 next.status = 'passed';
               }
             }
-            // lot.sold carries winnerId both inside the lot dto and at the
-            // payload top level; the order link arrives on lot.order_created.
-            const winnerId = dto?.winnerId ?? (raw.winnerId as string | null | undefined);
-            if (winnerId !== undefined) next.winnerId = winnerId;
+            // The order link arrives on lot.order_created (the shared frame
+            // keeps the reference — it is the lot's commerce fact, not an
+            // identity); the winner identity does not arrive here at all.
             const orderId = dto?.orderId ?? (raw.orderId as string | null | undefined);
             if (orderId) next.orderId = orderId;
             // The order link and the hold arrive together: routes/liveLotEngine.ts

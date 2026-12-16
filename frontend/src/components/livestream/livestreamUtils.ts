@@ -153,9 +153,13 @@ export function suggestedBidAmounts(base: number, minIncrementMinor?: number | n
   return [...new Set(ladder.map((v) => Math.round(v * 100) / 100))];
 }
 
-/** True only for the winning viewer of a sold lot. The real contract
- *  carries `winnerId` (the winner's user id) on `lot.sold`; 'You' is the
- *  demo-path marker kept for mock sessions. */
+/** True only for the winning viewer of a sold lot. `winnerId` is the
+ *  entitlement-projected field: the per-user current-lot read (and the
+ *  buyer's own buy-now/settle response) states it to the winner themself
+ *  and null to everyone else — the shared lot lifecycle broadcasts carry no
+ *  winner identity, so a null here means "not yours (or not yet read)",
+ *  never "someone else won". 'You'/'me' are the demo-path markers kept for
+ *  mock sessions. */
 export function isWinningViewer(currentLot: LiveLot | null, viewerUserId?: string | null): boolean {
   if (currentLot?.status !== 'sold') return false;
   if (currentLot.winnerId) {

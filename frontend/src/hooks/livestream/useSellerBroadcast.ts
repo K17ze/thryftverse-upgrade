@@ -271,8 +271,11 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         if (dto) {
           next.status = dto.status;
           if (typeof dto.highBidMinor === 'number') next.highBidMinor = dto.highBidMinor;
-          if (dto.highBidderId !== undefined) next.highBidderId = dto.highBidderId;
-          if (dto.winnerId !== undefined) next.winnerId = dto.winnerId;
+          // Identity privacy: the shared lot frames carry no winner/leader
+          // id (routes/liveLotEngine.ts strips them) — the host's entitled
+          // copy of those ids comes from the lot-list read (fetchSessionLots),
+          // which the resnapshot path rebuilds from. The order reference
+          // stays: it is the lot's commerce fact the settle panel converges on.
           if (dto.orderId !== undefined) next.orderId = dto.orderId;
           if (typeof dto.version === 'number') next.version = dto.version;
           if (dto.opensAt !== undefined) next.opensAt = dto.opensAt;

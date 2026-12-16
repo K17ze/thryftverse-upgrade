@@ -172,6 +172,24 @@ const mapLotRow = (row: LiveLotRow) => ({
   updatedAt: row.updated_at,
 });
 
+/**
+ * The shared-topic projection of a lot DTO. The session topic is public to
+ * every subscriber, so an id on a lot lifecycle event is an enumeration
+ * channel — the rule streaming.ts's bid broadcast states in code ("an id on
+ * this event is an enumeration channel"). The winner and high-bidder
+ * identities are stripped here; they travel only through reads the server can
+ * entitlement-project: the current-lot projection, the lot reads below (host /
+ * winner / leader entitled) and the buyer's own settle/buy-now response.
+ * `undefined` serializes away, so a client's `!== undefined` merge reads the
+ * fields as absent. Amount facts, status, order/reservation references and
+ * timestamps stay — they are the lot's own numbers, not identities.
+ */
+const sharedLotProjection = (lot: ReturnType<typeof mapLotRow>) => ({
+  ...lot,
+  winnerId: undefined,
+  highBidderId: undefined,
+});
+
 const mapSnapshotRow = (row: LiveLotSnapshotRow) => ({
   lotId: row.lot_id,
   listingId: row.listing_id,
@@ -729,7 +747,10 @@ async function createLiveLotCheckoutOrder(
     eventType: 'lot.settlement_started',
     eventVersion: settledLot.version,
     actorId: input.actorId,
-    payload: { lotId, orderId, winnerId: input.buyerId },
+    // No winnerId in the payload — the durable winner identity is the
+    // live_lots.winner_id column (never cleared once sold) and the order's
+    // buyer_id; the log carries the facts, not a second copy of the id.
+    payload: { lotId, orderId },
   });
   await appendLotEvent(client, {
     lotId,
@@ -874,12 +895,12 @@ export async function closeLiveLot(
       eventType: 'lot.closed',
       eventVersion: closedLot.version,
       actorId: input.actorId,
+      // Facts, not identity — the winner lives in live_lots.winner_id.
       payload: {
         lotId: input.lotId,
         status: newStatus,
         highBidMinor,
         reservePriceMinor,
-        winnerId,
         closeReason: input.reason,
       },
     });
@@ -891,7 +912,7 @@ export async function closeLiveLot(
         eventType: 'lot.sold',
         eventVersion: closedLot.version,
         actorId: input.actorId,
-        payload: { lotId: input.lotId, winnerId, highBidMinor },
+        payload: { lotId: input.lotId, highBidMinor },
       });
     } else {
       await appendLotEvent(client, {
@@ -916,13 +937,16 @@ export async function closeLiveLot(
 
     const lotDto = mapLotRow(closedLot);
 
+    // Shared-topic fan-out: the fact (outcome + amount + reason) is what
+    // subscribers get; the winner/leader identity rides the entitled reads
+    // only (sharedLotProjection). The close-route response below keeps the
+    // raw winner id — the host who runs the sale is entitled to it.
     void publishRealtimeEvent({
       topic: liveSessionTopic(input.sessionId),
       type: 'lot.closed',
       payload: {
-        lot: lotDto,
+        lot: sharedLotProjection(lotDto),
         outcome: newStatus,
-        winnerId,
         highBidMinor,
         reason: input.reason,
       },
@@ -934,7 +958,7 @@ export async function closeLiveLot(
       void publishRealtimeEvent({
         topic: liveSessionTopic(input.sessionId),
         type: 'lot.sold',
-        payload: { lot: lotDto, winnerId, highBidMinor },
+        payload: { lot: sharedLotProjection(lotDto), highBidMinor },
         seq: true,
         version: 1,
       });
@@ -943,7 +967,7 @@ export async function closeLiveLot(
         topic: liveSessionTopic(input.sessionId),
         type: 'lot.passed',
         payload: {
-          lot: lotDto,
+          lot: sharedLotProjection(lotDto),
           reason: hasBids ? 'reserve_not_met' : 'no_bids',
         },
         seq: true,
@@ -1219,7 +1243,13 @@ export const registerLiveLotEngineRoutes = ({
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: 'lot.scheduled',
-        payload: { lot: lotDto, snapshot: snapshot ? mapSnapshotRow(snapshot) : null },
+        // Shared-topic projection — one rule for every lot lifecycle frame
+        // (a freshly scheduled lot carries no identity to strip, but the
+        // grammar must not depend on remembering that per event).
+        payload: {
+          lot: sharedLotProjection(lotDto),
+          snapshot: snapshot ? mapSnapshotRow(snapshot) : null,
+        },
         seq: true,
         version: 1,
       });
@@ -1375,8 +1405,10 @@ export const registerLiveLotEngineRoutes = ({
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: 'lot.opened',
+        // Shared-topic projection (re-open nulls the round's identity
+        // fields, but the rule is uniform, not per-event).
         payload: {
-          lot: lotDto,
+          lot: sharedLotProjection(lotDto),
           snapshot: snapshot ? mapSnapshotRow(snapshot) : null,
         },
         seq: true,
@@ -1496,7 +1528,13 @@ export const registerLiveLotEngineRoutes = ({
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: 'lot.cancelled',
-        payload: { lot: lotDto, previousStatus: lot.status },
+        // Shared-topic projection — a lot cancelled from 'passed' still
+        // carries the round's high bidder on the row; the strip keeps that
+        // identity off the public topic.
+        payload: {
+          lot: sharedLotProjection(lotDto),
+          previousStatus: lot.status,
+        },
         seq: true,
         version: 1,
       });
@@ -1512,7 +1550,7 @@ export const registerLiveLotEngineRoutes = ({
 
   // ── 5. GET /streaming/sessions/:sessionId/lots — list lots ────────────────
   app.get('/streaming/sessions/:sessionId/lots', async (request) => {
-    resolveAuthenticatedUserId(request);
+    const viewerId = resolveAuthenticatedUserId(request);
     const { sessionId } = sessionIdParamsSchema.parse(request.params);
 
     const session = await fetchSessionRow(db, sessionId);
@@ -1544,8 +1582,25 @@ export const registerLiveLotEngineRoutes = ({
         .filter((id): id is string => typeof id === 'string' && id.length > 0),
     );
 
+    // Identity privacy (the rule streaming.ts's current-lot projection
+    // states): the queue is readable by any authenticated viewer, so the raw
+    // winner id reveals only to the person it names or to the host who runs
+    // the sale, and the leader id only to the leader themself (the
+    // isHighBidder self-check) — every other reader gets the lot's facts and
+    // the masked handle. The order link is not an identity: the shared
+    // settlement frames state it publicly so the host panel and countdown
+    // converge, and the order read itself is party-gated.
+    const isHost =
+      session.host_user_id === viewerId || request.authUser?.role === 'admin';
+    const entitledLotIds = (row: LiveLotRow) => ({
+      winnerId: isHost || row.winner_id === viewerId ? row.winner_id : null,
+      highBidderId:
+        row.high_bidder_id === viewerId ? row.high_bidder_id : null,
+    });
+
     const lots = lotResult.rows.map((row) => ({
       ...mapLotRow(row),
+      ...entitledLotIds(row),
       ...lotHoldResponseFacts(holdByOrderId.get(row.order_id ?? '')),
       snapshot: snapshotByLotId.has(row.id)
         ? mapSnapshotRow(snapshotByLotId.get(row.id)!)
@@ -1557,7 +1612,7 @@ export const registerLiveLotEngineRoutes = ({
 
   // ── 6. GET /streaming/sessions/:sessionId/lots/:lotId — single lot ────────
   app.get('/streaming/sessions/:sessionId/lots/:lotId', async (request) => {
-    resolveAuthenticatedUserId(request);
+    const viewerId = resolveAuthenticatedUserId(request);
     const { sessionId, lotId } = lotParamsSchema.parse(request.params);
 
     const session = await fetchSessionRow(db, sessionId);
@@ -1579,8 +1634,9 @@ export const registerLiveLotEngineRoutes = ({
     // Current high bid info from the bid ledger — including the armed
     // ceiling fields (migration 358) so a proxy-armed leader reads back
     // the same contract the bid response committed. The users join feeds
-    // the eBay-grammar masked handle — the leader's raw id already rides
-    // bidderId for isHighBidder checks, but the render handle is masked.
+    // the eBay-grammar masked handle; the leader's raw id rides bidderId
+    // only for the leader themself (the isHighBidder self-check) — every
+    // other reader gets the masked handle and nothing else.
     const highBidResult = await db.query<{
       id: string;
       bidder_id: string;
@@ -1602,14 +1658,27 @@ export const registerLiveLotEngineRoutes = ({
     );
     const highBid = highBidResult.rows[0] ?? null;
 
+    // Identity privacy — same entitlement rule as the lot-list read above:
+    // raw winner id to the person it names or the host, leader id to the
+    // leader themself, null for every other reader.
+    const isHost =
+      session.host_user_id === viewerId || request.authUser?.role === 'admin';
+
     return {
       ok: true,
-      lot: mapLotRow(lot),
+      lot: {
+        ...mapLotRow(lot),
+        winnerId: isHost || lot.winner_id === viewerId ? lot.winner_id : null,
+        highBidderId:
+          lot.high_bidder_id === viewerId ? lot.high_bidder_id : null,
+      },
       snapshot: snapshot ? mapSnapshotRow(snapshot) : null,
       highBid: highBid
         ? {
             id: highBid.id,
-            bidderId: highBid.bidder_id,
+            // The raw leader id only for the leader themself — the
+            // isHighBidder self-check; null for every other reader.
+            bidderId: highBid.bidder_id === viewerId ? highBid.bidder_id : null,
             bidderHandleMasked: maskBidderHandle(highBid.username),
             amount: Number(highBid.amount),
             maxBid: highBid.max_bid_gbp === null ? null : Number(highBid.max_bid_gbp),
@@ -1711,6 +1780,24 @@ export const registerLiveLotEngineRoutes = ({
         throw createApiError('LOT_NOT_FOUND', `Lot ${lotId} not found in session ${sessionId}`);
       }
 
+      // Authorisation: host/admin or the winner themselves. Checked BEFORE
+      // the idempotent replay below — the replay returns the order and lot
+      // rows with their raw ids, so a third party probing settle on an
+      // already-settled lot must not read them; the replay exists for the
+      // entitled caller's own retry.
+      const isHostOrAdmin =
+        session.host_user_id === userId || request.authUser?.role === 'admin';
+      const isWinner = lot.winner_id === userId;
+      if (!isHostOrAdmin && !isWinner) {
+        await client.query('ROLLBACK');
+        reply.code(403);
+        return {
+          ok: false,
+          error: 'Forbidden: only the host, admin, or winner can settle a lot',
+          code: 'FORBIDDEN',
+        };
+      }
+
       // Idempotent: if an order already exists for this lot, return it.
       if (lot.order_id) {
         const existing = await fetchLotOrderWithHold(client, lot.order_id);
@@ -1729,20 +1816,6 @@ export const registerLiveLotEngineRoutes = ({
             ...(hold ? { checkout: hold } : {}),
           };
         }
-      }
-
-      // Authorisation: host/admin or the winner themselves.
-      const isHostOrAdmin =
-        session.host_user_id === userId || request.authUser?.role === 'admin';
-      const isWinner = lot.winner_id === userId;
-      if (!isHostOrAdmin && !isWinner) {
-        await client.query('ROLLBACK');
-        reply.code(403);
-        return {
-          ok: false,
-          error: 'Forbidden: only the host, admin, or winner can settle a lot',
-          code: 'FORBIDDEN',
-        };
       }
 
       if (lot.status !== 'sold') {
@@ -1816,10 +1889,15 @@ export const registerLiveLotEngineRoutes = ({
       const lotDto = mapLotRow(settledLot);
       const orderDto = mapLotOrderRow(orderRow);
 
+      // Shared-topic fan-out: facts only. The winner identity is not on the
+      // public topic — the winner reads it from this response and the
+      // entitled current-lot projection; the order's buyer/seller ids stay
+      // off the shared frame for the same reason (amounts and references
+      // remain so the host panel and countdown converge).
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: 'lot.settlement_started',
-        payload: { lot: lotDto, orderId, winnerId: lot.winner_id },
+        payload: { lot: sharedLotProjection(lotDto), orderId },
         seq: true,
         version: 1,
       });
@@ -1827,8 +1905,8 @@ export const registerLiveLotEngineRoutes = ({
         topic: liveSessionTopic(sessionId),
         type: 'lot.order_created',
         payload: {
-          lot: lotDto,
-          order: orderDto,
+          lot: sharedLotProjection(lotDto),
+          order: { ...orderDto, buyerId: undefined, sellerId: undefined },
           reservationId,
           expiresAt: checkoutExpiresAt,
         },
@@ -2080,11 +2158,12 @@ export const registerLiveLotEngineRoutes = ({
         eventType: 'lot.closed',
         eventVersion: soldLot.version,
         actorId: userId,
+        // Facts, not identity — the buyer is live_lots.winner_id and the
+        // order's buyer_id; the log carries neither twice.
         payload: {
           lotId,
           status: 'sold',
           highBidMinor: buyNowPriceMinor,
-          winnerId: userId,
           closeReason: 'buy_now',
         },
       });
@@ -2096,7 +2175,6 @@ export const registerLiveLotEngineRoutes = ({
         actorId: userId,
         payload: {
           lotId,
-          winnerId: userId,
           highBidMinor: buyNowPriceMinor,
           trigger: 'buy_now',
         },
@@ -2157,14 +2235,15 @@ export const registerLiveLotEngineRoutes = ({
 
       // Same fan-out vocabulary as the close + settle paths so viewers'
       // lot state, countdown and checkout surface converge on the
-      // purchase without a new event type.
+      // purchase without a new event type. Shared-topic projection: the
+      // buyer's identity is not on the public topic — it rides this
+      // response (the entitled read) and the current-lot projection.
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: 'lot.closed',
         payload: {
-          lot: lotDto,
+          lot: sharedLotProjection(lotDto),
           outcome: 'sold',
-          winnerId: userId,
           highBidMinor: buyNowPriceMinor,
           reason: 'buy_now',
         },
@@ -2175,8 +2254,7 @@ export const registerLiveLotEngineRoutes = ({
         topic: liveSessionTopic(sessionId),
         type: 'lot.sold',
         payload: {
-          lot: lotDto,
-          winnerId: userId,
+          lot: sharedLotProjection(lotDto),
           highBidMinor: buyNowPriceMinor,
           trigger: 'buy_now',
         },
@@ -2186,7 +2264,7 @@ export const registerLiveLotEngineRoutes = ({
       void publishRealtimeEvent({
         topic: liveSessionTopic(sessionId),
         type: 'lot.settlement_started',
-        payload: { lot: lotDto, orderId, winnerId: userId },
+        payload: { lot: sharedLotProjection(lotDto), orderId },
         seq: true,
         version: 1,
       });
@@ -2194,8 +2272,8 @@ export const registerLiveLotEngineRoutes = ({
         topic: liveSessionTopic(sessionId),
         type: 'lot.order_created',
         payload: {
-          lot: lotDto,
-          order: orderDto,
+          lot: sharedLotProjection(lotDto),
+          order: { ...orderDto, buyerId: undefined, sellerId: undefined },
           reservationId,
           expiresAt: checkoutExpiresAt,
         },

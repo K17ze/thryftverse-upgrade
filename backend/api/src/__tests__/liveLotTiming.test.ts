@@ -29,13 +29,15 @@ import { register } from 'node:module';
 
 // Substitute no-op modules for the realtime transport (Redis) and the order
 // chat-card emitter (db pool + message encryption) before the dynamic import
-// so the lot engine can be exercised without infrastructure.
+// so the lot engine can be exercised without infrastructure. The realtime
+// stub CAPTURES events (the privacy locks below assert on the shared-topic
+// payloads); the chat-card emitter stays a no-op.
 const loaderSource = [
   'export async function load(url, context, nextLoad) {',
   "  if (url.includes('/lib/realtime')) {",
   '    return {',
   '      format: "module",',
-  "      source: 'export async function publishRealtimeEvent() { return 0; }',",
+  "      source: 'globalThis.__capturedRealtime = globalThis.__capturedRealtime || []; export async function publishRealtimeEvent(e) { globalThis.__capturedRealtime.push(e); return 0; }',",
   '      shortCircuit: true,',
   '    };',
   '  }',
@@ -188,6 +190,26 @@ const createApiError = (code: string, message: string) =>
   Object.assign(new Error(message), { code });
 const resolveUser = (request: CapturedRequest) =>
   request.authUser?.userId ?? 'user-1';
+
+// ── Captured realtime events (the lib/realtime stub above) ──────────────────
+
+type CapturedEvent = {
+  topic: string;
+  type: string;
+  payload: Record<string, unknown>;
+};
+
+const capturedEvents = (): CapturedEvent[] =>
+  (globalThis as { __capturedRealtime?: CapturedEvent[] }).__capturedRealtime ?? [];
+
+const resetCapturedEvents = () => {
+  (globalThis as { __capturedRealtime?: CapturedEvent[] }).__capturedRealtime = [];
+};
+
+const eventsFor = (sessionId: string, type: string): CapturedEvent[] =>
+  capturedEvents().filter(
+    (e) => e.type === type && e.topic === `live.session:${sessionId}`,
+  );
 
 // ── Engine-route client mock ─────────────────────────────────────────────────
 // Routes the per-transaction queries the engine issues (BEGIN, FOR UPDATE
@@ -997,6 +1019,29 @@ describe('lot settlement pricing', () => {
         if (sql.includes('SELECT NOW()::timestamptz AS now')) {
           return { rows: [{ now: new Date() }] };
         }
+        // The idempotent-replay read (LOT_ORDER_WITH_HOLD_SQL) — the existing
+        // order plus its hold, resolved for an entitled caller's retry.
+        if (sql.includes('FROM orders o')) {
+          return {
+            rows: [{
+              id: 'ord-existing',
+              buyer_id: String(opts.lot.winner_id ?? 'bidder-1'),
+              seller_id: 'seller-1',
+              listing_id: 'listing-1',
+              subtotal_gbp: 72,
+              buyer_protection_fee_gbp: 5,
+              postage_fee_gbp: 0,
+              total_gbp: 77,
+              status: 'created',
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              reservation_id: null,
+              reservation_status: null,
+              reservation_expires_at: null,
+              reservation_expired: null,
+            }],
+          };
+        }
         if (sql.includes('INSERT INTO orders')) {
           orderInsertArgs = args;
           return {
@@ -1102,6 +1147,327 @@ describe('lot settlement pricing', () => {
     assert.equal(reply._sentCode, 409);
     assert.equal((result as { code: string }).code, 'LOT_NO_WINNING_BID');
     assert.equal(settle.orderInsertArgs, null, 'no £0 order may be created');
+  });
+
+  // ── Settlement identity privacy ───────────────────────────────────────────
+  //
+  // The session topic is public: the settlement frames carry the facts
+  // (order reference, hold deadline, amounts) and no winner/buyer identity.
+  // The identity rides the entitled reads — the caller's own response and
+  // the current-lot projection.
+
+  it('settles with the identity off the shared topic and on the entitled response', async () => {
+    const soldLot = LIVE_LOT_ROW({
+      status: 'sold',
+      winner_id: 'bidder-1',
+      high_bid_minor: '7200',
+      high_bidder_id: 'bidder-1',
+      closed_at: new Date().toISOString(),
+    });
+    const settle = createSettleClient({ lot: soldLot });
+    const handlers = setupSettle(settle.client, () => 5);
+    resetCapturedEvents();
+
+    const { result, reply } = await invoke(
+      handlers,
+      settlePath,
+      { sessionId: 'sess-1', lotId: 'lot-1' },
+      {},
+      { userId: 'host-1' },
+    );
+    assert.equal(reply._sentCode, 201);
+
+    // The response IS the entitled per-user read — the host (or winner)
+    // keeps every id the response needs to run the sale.
+    const body = result as {
+      lot: { winnerId: string; highBidderId: string };
+      order: { buyerId: string; sellerId: string };
+    };
+    assert.equal(body.lot.winnerId, 'bidder-1');
+    assert.equal(body.order.buyerId, 'bidder-1');
+
+    // The shared frames: facts, no identity.
+    const settlement = eventsFor('sess-1', 'lot.settlement_started');
+    assert.equal(settlement.length, 1);
+    assert.equal(settlement[0].payload.winnerId, undefined);
+    assert.equal(
+      (settlement[0].payload.lot as Record<string, unknown>).winnerId,
+      undefined,
+      'the shared settlement frame must not carry the winner id',
+    );
+    assert.ok(settlement[0].payload.orderId, 'the settlement frame keeps its order reference');
+
+    const orderCreated = eventsFor('sess-1', 'lot.order_created');
+    assert.equal(orderCreated.length, 1);
+    const orderDto = orderCreated[0].payload.order as Record<string, unknown>;
+    assert.equal(orderDto.buyerId, undefined, 'the shared order frame must not carry the buyer id');
+    assert.equal(orderDto.sellerId, undefined, 'the shared order frame must not carry the seller id');
+    assert.equal(orderDto.status, 'created', 'the order fact stays');
+    assert.ok(orderCreated[0].payload.reservationId);
+    assert.ok(orderCreated[0].payload.expiresAt);
+  });
+
+  it('refuses a third party probing settle on a settled lot — the replay no longer reads out the winner', async () => {
+    const soldLot = LIVE_LOT_ROW({
+      status: 'sold',
+      winner_id: 'bidder-1',
+      high_bid_minor: '7200',
+      high_bidder_id: 'bidder-1',
+      order_id: 'ord-existing',
+      closed_at: new Date().toISOString(),
+    });
+    const settle = createSettleClient({ lot: soldLot });
+    const handlers = setupSettle(settle.client, () => 5);
+
+    const { result, reply } = await invoke(
+      handlers,
+      settlePath,
+      { sessionId: 'sess-1', lotId: 'lot-1' },
+      {},
+      { userId: 'viewer-9' },
+    );
+    assert.equal(reply._sentCode, 403);
+    assert.equal((result as { code: string }).code, 'FORBIDDEN');
+    assert.equal(
+      settle.orderInsertArgs,
+      null,
+      'a refused probe must not create or re-read an order',
+    );
+  });
+
+  it('the winner\'s own replay still resolves their existing order', async () => {
+    const soldLot = LIVE_LOT_ROW({
+      status: 'sold',
+      winner_id: 'bidder-1',
+      high_bid_minor: '7200',
+      high_bidder_id: 'bidder-1',
+      order_id: 'ord-existing',
+      closed_at: new Date().toISOString(),
+    });
+    const settle = createSettleClient({ lot: soldLot });
+    const handlers = setupSettle(settle.client, () => 5);
+
+    const { result, reply } = await invoke(
+      handlers,
+      settlePath,
+      { sessionId: 'sess-1', lotId: 'lot-1' },
+      {},
+      { userId: 'bidder-1' },
+    );
+    // The replay branch resolves without a 201 — the fresh settlement is
+    // the only path that creates.
+    assert.equal(reply._sentCode, 200);
+    const body = result as { ok: boolean; idempotent: boolean; order: { id: string; buyerId: string } };
+    assert.equal(body.ok, true);
+    assert.equal(body.idempotent, true);
+    assert.equal(body.order.id, 'ord-existing');
+    assert.equal(body.order.buyerId, 'bidder-1');
+    assert.equal(settle.orderInsertArgs, null, 'a replay must not create a second order');
+  });
+});
+
+// ── 6b. Lot lifecycle identity privacy ──────────────────────────────────────
+//
+// The live.session topic is public to every subscriber — an id on a lot
+// lifecycle event is an enumeration channel, the rule streaming.ts's bid
+// broadcast states in code. The shared frames carry the lot's facts (status,
+// amount, order reference) and no winner/leader identity; the identity rides
+// the entitled reads: the host's close response, the lot reads (host / winner
+// / leader), and the buyer's own settle/buy-now response.
+
+describe('lot lifecycle identity privacy', () => {
+  it('closeLiveLot sold: shared frames carry no winner identity, facts stay', async () => {
+    const lot = LIVE_LOT_ROW({
+      reserve_price_minor: '4000',
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+    });
+    const engine = createEngineClient([lot]);
+    const { db } = createEngineDb(engine.client);
+    resetCapturedEvents();
+
+    const result = await closeLiveLot(db as never, {
+      sessionId: 'sess-1',
+      lotId: 'lot-1',
+      actorId: 'host-1',
+      reason: 'host',
+    });
+    assert.equal(result.closed, true);
+    // The server-side result keeps the winner — the close route's entitled
+    // response reads it from here.
+    if (result.closed) {
+      assert.equal(result.outcome, 'sold');
+      assert.equal(result.winnerId, 'bidder-1');
+    }
+
+    const closed = eventsFor('sess-1', 'lot.closed');
+    assert.equal(closed.length, 1);
+    assert.equal(closed[0].payload.winnerId, undefined);
+    assert.equal(closed[0].payload.outcome, 'sold');
+    assert.equal(closed[0].payload.highBidMinor, 5000);
+    const closedLot = closed[0].payload.lot as Record<string, unknown>;
+    assert.equal(closedLot.winnerId, undefined, 'the shared close frame must not carry the winner id');
+    assert.equal(closedLot.highBidderId, undefined, 'the shared close frame must not carry the high bidder id');
+    assert.equal(closedLot.status, 'sold', 'the sale fact stays');
+
+    const sold = eventsFor('sess-1', 'lot.sold');
+    assert.equal(sold.length, 1);
+    assert.equal(sold[0].payload.winnerId, undefined);
+    assert.equal(sold[0].payload.highBidMinor, 5000);
+    assert.equal(
+      (sold[0].payload.lot as Record<string, unknown>).winnerId,
+      undefined,
+    );
+  });
+
+  it('closeLiveLot passed: the shared frame carries no high-bidder identity', async () => {
+    const lot = LIVE_LOT_ROW({
+      reserve_price_minor: '9000',
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+    });
+    const engine = createEngineClient([lot]);
+    const { db } = createEngineDb(engine.client);
+    resetCapturedEvents();
+
+    const result = await closeLiveLot(db as never, {
+      sessionId: 'sess-1',
+      lotId: 'lot-1',
+      actorId: 'host-1',
+      reason: 'host',
+    });
+    assert.equal(result.closed, true);
+    if (result.closed) {
+      assert.equal(result.outcome, 'passed');
+    }
+
+    const passed = eventsFor('sess-1', 'lot.passed');
+    assert.equal(passed.length, 1);
+    assert.equal(passed[0].payload.reason, 'reserve_not_met');
+    const passedLot = passed[0].payload.lot as Record<string, unknown>;
+    assert.equal(
+      passedLot.highBidderId,
+      undefined,
+      'a reserve-not-met pass keeps the top bidder on the row — the shared frame must not carry them',
+    );
+    assert.equal(passedLot.winnerId, undefined);
+  });
+
+  it('the host close route response keeps the entitled winner id', async () => {
+    const lot = LIVE_LOT_ROW({
+      reserve_price_minor: '4000',
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+    });
+    const engine = createEngineClient([lot]);
+    const { db } = createEngineDb(engine.client);
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 5) as never,
+    });
+
+    const { result, reply } = await invoke(
+      handlers,
+      '/streaming/sessions/:sessionId/lots/:lotId/close',
+      { sessionId: 'sess-1', lotId: 'lot-1' },
+      {},
+      { userId: 'host-1' },
+    );
+    assert.equal(reply._sentCode, 200);
+    const body = result as { ok: boolean; outcome: string; winnerId: string | null };
+    assert.equal(body.ok, true);
+    assert.equal(body.outcome, 'sold');
+    assert.equal(body.winnerId, 'bidder-1', 'the host who runs the sale is entitled to the winner');
+  });
+
+  const soldLotRow = () =>
+    LIVE_LOT_ROW({
+      status: 'sold',
+      winner_id: 'bidder-1',
+      high_bid_minor: '5000',
+      high_bidder_id: 'bidder-1',
+      order_id: 'ord-1',
+      closed_at: new Date().toISOString(),
+    });
+
+  function setupLotReads(lot: Record<string, unknown>) {
+    const engine = createEngineClient([lot]);
+    const { db } = createEngineDb(engine.client, {
+      sessionRow: SESSION_ROW(),
+      lotRows: [lot],
+      bidRows: [{
+        id: 'bid-1',
+        bidder_id: 'bidder-1',
+        amount: '5000',
+        max_bid_gbp: null,
+        is_proxy: false,
+        is_auto: false,
+        created_at: new Date().toISOString(),
+        username: 'bidder_one',
+      }],
+    });
+    const { app, handlers } = createMockApp();
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 5) as never,
+    });
+    return handlers;
+  }
+
+  it('the lot-list read serves the raw winner id to the host and the winner only', async () => {
+    const handlers = setupLotReads(soldLotRow());
+    const listPath = '/streaming/sessions/:sessionId/lots';
+
+    const asHost = await invoke(handlers, listPath, { sessionId: 'sess-1' }, {}, { userId: 'host-1' });
+    const hostLots = (asHost.result as { lots: Array<Record<string, unknown>> }).lots;
+    assert.equal(hostLots.length, 1);
+    assert.equal(hostLots[0].winnerId, 'bidder-1', 'the host runs the sale — entitled');
+    assert.equal(hostLots[0].highBidderId, null, 'the leader id is a self-read, never a host read');
+    assert.equal(hostLots[0].orderId, 'ord-1');
+
+    const asWinner = await invoke(handlers, listPath, { sessionId: 'sess-1' }, {}, { userId: 'bidder-1' });
+    const winnerLots = (asWinner.result as { lots: Array<Record<string, unknown>> }).lots;
+    assert.equal(winnerLots[0].winnerId, 'bidder-1', 'the winner reads their own id');
+    assert.equal(winnerLots[0].highBidderId, 'bidder-1', 'the winner is the standing leader on a sold lot');
+
+    const asStranger = await invoke(handlers, listPath, { sessionId: 'sess-1' }, {}, { userId: 'viewer-9' });
+    const strangerLots = (asStranger.result as { lots: Array<Record<string, unknown>> }).lots;
+    assert.equal(strangerLots[0].winnerId, null, 'a third party must not enumerate the winner');
+    assert.equal(strangerLots[0].highBidderId, null);
+    assert.equal(strangerLots[0].status, 'sold', 'the lot facts stay public');
+    assert.equal(strangerLots[0].highBidMinor, 5000);
+  });
+
+  it('the single-lot read serves the raw ids to the host, the winner and the leader', async () => {
+    const handlers = setupLotReads(soldLotRow());
+    const lotPath = '/streaming/sessions/:sessionId/lots/:lotId';
+
+    const asHost = await invoke(handlers, lotPath, { sessionId: 'sess-1', lotId: 'lot-1' }, {}, { userId: 'host-1' });
+    const hostResult = asHost.result as { lot: Record<string, unknown>; highBid: Record<string, unknown> };
+    assert.equal(hostResult.lot.winnerId, 'bidder-1', 'the host runs the sale — entitled');
+    assert.equal(hostResult.lot.highBidderId, null, 'the leader id is a self-read, never a host read');
+    assert.equal(hostResult.highBid.bidderId, null);
+    assert.equal(hostResult.highBid.bidderHandleMasked, 'b***e', 'the masked handle is the host\'s leader identity');
+
+    const asLeader = await invoke(handlers, lotPath, { sessionId: 'sess-1', lotId: 'lot-1' }, {}, { userId: 'bidder-1' });
+    const leaderResult = asLeader.result as { lot: Record<string, unknown>; highBid: Record<string, unknown> };
+    assert.equal(leaderResult.lot.winnerId, 'bidder-1');
+    assert.equal(leaderResult.lot.highBidderId, 'bidder-1');
+    assert.equal(leaderResult.highBid.bidderId, 'bidder-1', 'the isHighBidder self-check reads the leader\'s own id');
+
+    const asStranger = await invoke(handlers, lotPath, { sessionId: 'sess-1', lotId: 'lot-1' }, {}, { userId: 'viewer-9' });
+    const strangerResult = asStranger.result as { lot: Record<string, unknown>; highBid: Record<string, unknown> };
+    assert.equal(strangerResult.lot.winnerId, null);
+    assert.equal(strangerResult.lot.highBidderId, null);
+    assert.equal(strangerResult.highBid.bidderId, null, 'the masked handle is the only leader identity a stranger gets');
+    assert.equal(strangerResult.highBid.bidderHandleMasked, 'b***e');
   });
 });
 
@@ -1977,14 +2343,18 @@ describe('lot bid history', () => {
       }],
     });
 
+    // Invoked as the standing leader — the raw id rides bidderId only for
+    // the leader themself (the isHighBidder self-check); every other reader
+    // gets the masked handle.
     const { result } = await invoke(
       handlers,
       '/streaming/sessions/:sessionId/lots/:lotId',
       historyParams,
       undefined,
+      { userId: 'bidder-1' },
     );
     const highBid = (result as {
-      highBid: { bidderId: string; bidderHandleMasked: string; maxBid: number | null };
+      highBid: { bidderId: string | null; bidderHandleMasked: string; maxBid: number | null };
     }).highBid;
     assert.equal(highBid.bidderId, 'bidder-1');
     assert.equal(highBid.bidderHandleMasked, 'c***m');
