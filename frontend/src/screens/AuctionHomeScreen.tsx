@@ -244,7 +244,6 @@ export default function AuctionHomeScreen() {
         query={searchQuery}
         onChangeQuery={handleSearchChange}
         onClose={() => { setSearchOverlayVisible(false); handleClearSearch(); }}
-        onClearQuery={handleClearSearch}
         isSearching={isSearching}
         searchState={searchState}
         secondClock={secondClock}

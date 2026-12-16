@@ -328,10 +328,15 @@ const DOMINANT_CAPS: CapLock[] = [
   { file: PRODUCT_CARD, styleRef: 'priceStyles.priceWasOnMedia', tier: 'financial' },
 
   // ── Search chrome completions — the two surfaces whose remaining chrome
-  //    was already locked before this wave. ──
+  //    was already locked before this wave. The auction overlay's scope band
+  //    and recents pill cloud were re-authored into the grammar the discovery
+  //    landing and the category index already ship (flat clock rows, the
+  //    shared search capsule, index tiles); the row text and the cold-start
+  //    note keep the same utility ceiling the band and the pills carried. ──
   { file: DISCOVERY_SEARCH_RESULTS_VIEW, styleRef: 'styles.resultsMetaText', tier: 'utility' },
-  { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchScopeText', tier: 'utility' },
-  { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleChipText', tier: 'utility' },
+  { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleRowText', tier: 'utility' },
+  { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleFallbackTitle', tier: 'utility' },
+  { file: AUCTION_SEARCH_OVERLAY, styleRef: 'styles.searchIdleFallbackBody', tier: 'utility' },
 ];
 
 /**

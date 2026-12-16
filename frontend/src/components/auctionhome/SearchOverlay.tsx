@@ -3,24 +3,26 @@ import {
   View,
   Text,
   ScrollView,
-  TextInput,
   StyleSheet,
    } from 'react-native';
 import { AppRefreshControl } from '../AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, LetterSpacing, HitSlop } from '../../theme/designTokens';
+import { Space, LetterSpacing, HitSlop, FeedLayout, SearchLayout } from '../../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
+import { AppSearchBar } from '../ui/AppSearchBar';
+import { VisualCategoryTile } from '../discover/VisualCategoryTile';
 import { EmptyState } from '../EmptyState';
 import { AuctionSkeletons } from '../auction';
 import { AuctionGridItem } from './AuctionGridItem';
 import { useAuctionHomeLayout } from '../../hooks/auctionhome/useAuctionHomeLayout';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { ListPaginationFooter } from '../ListPaginationFooter';
+import { categoryGridLayout } from '../../utils/categoryGridLayout';
 import type { AuctionScope, CategoryWorld } from '../../services/marketApi';
 import type {
   AuctionHomeItem,
@@ -34,13 +36,24 @@ import { ListPrefetch } from '../../constants/listPrefetch';
  * Full-screen search surface — preserves the active scope as context.
  * Searching shows a 2-column results grid; idle shows recent searches
  * and category shortcuts.
+ *
+ * Chrome contract: the field is `AppSearchBar` — the same published capsule
+ * discovery, inbox, settings and new-message search through — so the market's
+ * search surface is no longer the one search field in the app with its own
+ * fill, radius, border and height. The field is also the only containment in
+ * the header: the scope this surface searches in is named in full by the
+ * placeholder per scope, so the band that restated it under a second
+ * hairline is gone, and the header's own hairline went with it. Idle content
+ * follows the surfaces that own this grammar already — recents are flat 44pt
+ * rows with the app's history mark (DiscoverySearchLanding), categories are
+ * the category index's own tiles, and the cold-start fallback is the auction
+ * family's inline two-line note (SellerAuctionEmptyState).
  */
 export function SearchOverlay({
   scope,
   query,
   onChangeQuery,
   onClose,
-  onClearQuery,
   isSearching,
   searchState,
   secondClock,
@@ -60,7 +73,6 @@ export function SearchOverlay({
   query: string;
   onChangeQuery: (text: string) => void;
   onClose: () => void;
-  onClearQuery: () => void;
   isSearching: boolean;
   searchState: AuctionSearchState;
   secondClock: number;
@@ -86,6 +98,11 @@ export function SearchOverlay({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('commerce');
 
+  // The category index grid resolves its cells from the same published owner
+  // the CategoryTree screen uses, at the width this surface actually uses —
+  // the tile never measures the window itself.
+  const categoryGrid = useMemo(() => categoryGridLayout(layout.width), [layout.width]);
+
   // Words for the shared end-of-window row. A search window has no honest
   // 'end' claim — the server never says a query is exhausted — so no `end`
   // label is passed.
@@ -95,13 +112,11 @@ export function SearchOverlay({
     retry: t('auction.home.retryMore'),
   }), [t]);
 
-  // The scope is context the user already chose on the auction home; the
-  // placeholder names it in full per scope rather than assembling a sentence
-  // out of a word that belongs to a chip.
-  const scopeLabel = scope === 'live' ? t('auction.search.scopeLive')
-    : scope === 'upcoming' ? t('auction.search.scopeUpcoming')
-    : scope === 'results' ? t('auction.search.scopeResults')
-    : t('auction.search.scopeWatching');
+  // The scope is the segment the user chose on the auction home, and the
+  // placeholder names it in full per scope — the field is the one place the
+  // scope is stated on this surface. A band under the header restated it a
+  // third time; the rail behind the overlay and this sentence already carry
+  // it, so the band is gone.
   const searchPlaceholder = scope === 'live' ? t('auction.search.placeholderLive')
     : scope === 'upcoming' ? t('auction.search.placeholderUpcoming')
     : scope === 'results' ? t('auction.search.placeholderResults')
@@ -128,31 +143,18 @@ export function SearchOverlay({
         >
           <AppIcon concept="back" variant="filled" size="lg" color="textPrimary" decorative />
         </AnimatedPressable>
-        <TextInput autoCorrect={false} autoCapitalize="none"
+        {/* The published search capsule owns its fill, boundary, focus weight,
+            height and its own clear affordance — the container only claims the
+            band's remaining width, the same contract DiscoverySearchHeader
+            holds. Clearing routes through onChangeText, which resets the query
+            and the search window exactly as the surface's clear did. */}
+        <AppSearchBar
+          placeholder={searchPlaceholder}
           value={query}
           onChangeText={onChangeQuery}
-          placeholder={searchPlaceholder}
-          autoFocus
-          returnKeyType="search"
-          placeholderTextColor={colors.textMuted}
-          style={styles.searchOverlayInput}
+          containerStyle={styles.searchFieldSlot}
+          inputProps={{ autoFocus: true, returnKeyType: 'search' }}
         />
-        {query.length > 0 && (
-          <AnimatedPressable
-            onPress={onClearQuery}
-            hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel={t('search:autocomplete.clearQueryA11y')}
-            scaleValue={0.97}
-          >
-            <AppIcon name="closeCircle" variant="filled" size="md" color="textMuted" decorative />
-          </AnimatedPressable>
-        )}
-      </View>
-
-      {/* Scope context indicator */}
-      <View style={styles.searchScopeContext}>
-        <Text style={styles.searchScopeText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('auction.search.scopeNotice', { scope: scopeLabel })}</Text>
       </View>
 
       {isSearching ? (
@@ -211,6 +213,10 @@ export function SearchOverlay({
           style={styles.searchIdleScroll}
           contentContainerStyle={styles.searchIdleContent}
           showsVerticalScrollIndicator={false}
+          // The field auto-focuses, so the keyboard is up over this content:
+          // rows must be tappable on the first tap, the same rule the
+          // discovery search landing holds for its history rows.
+          keyboardShouldPersistTaps="always"
         >
           {/* Recent searches */}
           {recentSearches.length > 0 && (
@@ -231,19 +237,24 @@ export function SearchOverlay({
                   </Text>
                 </AnimatedPressable>
               </View>
-              <View style={styles.searchIdleChips}>
-                {recentSearches.map((term, idx) => (
+              {/* Recents are flat 44pt rows with the app's own history mark —
+                  the grammar DiscoverySearchLanding ships for the same job —
+                  not a pill cloud carrying a queue-position glyph. */}
+              <View>
+                {recentSearches.map((term, index) => (
                   <AnimatedPressable
-                    key={idx}
-                    style={styles.searchIdleChip}
+                    key={term}
+                    style={[styles.searchIdleRow, index > 0 && styles.searchIdleRowBorder]}
                     onPress={() => { haptics.tap(); onChangeQuery(term); }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Search for ${term}`}
+                    accessibilityLabel={t('search:autocomplete.recentA11y', { term })}
+                    accessibilityHint={t('search:autocomplete.fillAndSearchHint')}
                     scaleValue={0.97}
-                    hapticFeedback="light"
                   >
-                    <AppIcon concept="pending" size={IconSize.xs} color="textMuted" decorative />
-                    <Text style={styles.searchIdleChipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{term}</Text>
+                    <AppIcon concept="clock" size={IconSize.sm} color="textMuted" decorative />
+                    <Text style={styles.searchIdleRowText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                      {term}
+                    </Text>
                   </AnimatedPressable>
                 ))}
               </View>
@@ -256,30 +267,35 @@ export function SearchOverlay({
               <Text style={styles.searchIdleSectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('search:sections.browseCategories')}
               </Text>
-              <View style={styles.searchIdleChips}>
-                {categoryWorlds.slice(0, 6).map((world) => (
-                  <AnimatedPressable
+              {/* The category index's own tile — a bare mark, the name, and no
+                  plate — on the flat canvas. A world the backend cannot count
+                  carries no line rather than a fabricated one. */}
+              <View style={styles.searchIdleCategoryGrid}>
+                {categoryWorlds.slice(0, 6).map((world, index) => (
+                  <VisualCategoryTile
                     key={world.categoryKey}
-                    style={styles.searchIdleChip}
+                    categoryId={world.categoryKey}
+                    title={world.displayName}
+                    width={categoryGrid.tileWidthAt(index)}
+                    accessibilityLabel={t('search:autocomplete.categoryA11y', { term: world.displayName })}
                     onPress={() => { haptics.tap(); onSelectCategory(world.displayName); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Search ${world.displayName} auctions`}
-                    scaleValue={0.97}
-                    hapticFeedback="light"
-                  >
-                    <AppIcon concept="cart" size={IconSize.xs} color="textMuted" decorative />
-                    <Text style={styles.searchIdleChipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{world.displayName}</Text>
-                  </AnimatedPressable>
+                  />
                 ))}
               </View>
             </View>
           )}
 
-          {/* Fallback hint when no recent searches and no categories */}
+          {/* Cold start: no recents and no categories — the auction family's
+              inline two-line note on the flat canvas, not a lone centred
+              line. The first line says what the field accepts; the second
+              says what this surface keeps. */}
           {recentSearches.length === 0 && categoryWorlds.length === 0 && (
             <View style={styles.searchIdleFallback}>
-              <Text style={styles.searchIdleHint} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              <Text style={styles.searchIdleFallbackTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('auction.search.idleHint')}
+              </Text>
+              <Text style={styles.searchIdleFallbackBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {t('auction.search.idleRecentNote')}
               </Text>
             </View>
           )}
@@ -301,46 +317,18 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.sm,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border },
-    searchOverlayInput: {
-      flex: 1,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      borderRadius: Radius.md,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.smPlus,
-      fontSize: TypographyV2.bodyStrong.size,
-      color: colors.textPrimary,
-      fontFamily: TypographyV2.bodyStrong.fontFamily,
-      backgroundColor: colors.surfaceAlt },
-    searchScopeContext: {
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border },
-    searchScopeText: {
-      fontSize: TypographyV2.meta.size,
-      color: colors.textSecondary,
-      fontFamily: TypographyV2.meta.fontFamily,
- },
+      paddingVertical: Space.sm },
+    // The field slot claims the band's remaining width; the capsule's own
+    // container (fill, boundary, focus weight, height) is never overridden
+    // here — the same contract DiscoverySearchHeader holds.
+    searchFieldSlot: {
+      flex: 1 },
     searchIdleScroll: {
       flex: 1 },
     searchIdleContent: {
       paddingHorizontal: Space.md,
       paddingVertical: Space.lg,
       gap: Space.xl },
-    searchIdleFallback: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: Space.xxl },
-    searchIdleHint: {
-      fontSize: TypographyV2.body.size,
-      color: colors.textMuted,
-      fontFamily: TypographyV2.body.fontFamily,
-      textAlign: 'center' },
     searchIdleSection: {
       gap: Space.sm },
     searchIdleSectionHeader: {
@@ -356,21 +344,44 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       color: colors.brand,
       fontFamily: TypographyV2.meta.fontFamily },
-    searchIdleChips: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Space.xs },
-    searchIdleChip: {
+    // Recents: flat rows on the published 44pt suggestion rhythm, a hairline
+    // between rows instead of a pill cloud.
+    searchIdleRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs,
-      paddingHorizontal: Space.smPlus,
-      paddingVertical: Space.xsSm,
-      borderRadius: Radius.full,
-      backgroundColor: colors.surfaceAlt },
-    searchIdleChipText: {
-      fontSize: TypographyV2.meta.size,
+      gap: Space.sm,
+      minHeight: SearchLayout.suggestionRowHeight,
+      paddingVertical: Space.xs },
+    searchIdleRowBorder: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border },
+    searchIdleRowText: {
+      flex: 1,
+      fontSize: TypographyV2.body.size,
       color: colors.textPrimary,
-      fontFamily: TypographyV2.meta.fontFamily,
-      maxWidth: 140 } });
+      fontFamily: TypographyV2.body.fontFamily },
+    // Categories: the category index's own grid geometry — the feed gutter
+    // between columns, a row break the flat canvas needs between cells.
+    searchIdleCategoryGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: FeedLayout.gridGap,
+      rowGap: Space.lg },
+    // Cold-start fallback: the inline empty grammar the auction family ships
+    // — a title line and a supporting line, left-aligned at the content
+    // keyline, no icon and no container.
+    searchIdleFallback: {
+      paddingTop: Space.xl,
+      alignItems: 'flex-start' },
+    searchIdleFallbackTitle: {
+      fontSize: TypographyV2.sectionTitle.size,
+      lineHeight: TypographyV2.sectionTitle.lineHeight,
+      color: colors.textPrimary,
+      fontFamily: TypographyV2.sectionTitle.fontFamily },
+    searchIdleFallbackBody: {
+      fontSize: TypographyV2.body.size,
+      color: colors.textSecondary,
+      fontFamily: TypographyV2.body.fontFamily,
+      marginTop: Space.xsSm,
+      lineHeight: TypographyV2.body.lineHeight } });
 }

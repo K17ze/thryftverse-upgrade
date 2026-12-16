@@ -4097,6 +4097,7 @@
       "search": {
         "closeA11y": "Close auction search",
         "idleHint": "Search by title, brand, or category",
+        "idleRecentNote": "Recent searches will appear here.",
         "scopeLive": "Live",
         "scopeUpcoming": "Upcoming",
         "scopeResults": "Results",
