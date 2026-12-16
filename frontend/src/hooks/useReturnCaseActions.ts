@@ -22,7 +22,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { parseApiError } from '../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import { useConnectivity } from './useConnectivity';
 import {
   acceptReturnRemedy,
   appealReturnCase,
@@ -39,9 +40,22 @@ import {
 } from '../services/returnsApi';
 import type { ReturnCaseAction } from '../components/orders/ReturnCaseActions';
 
-export type ReturnCaseActionOutcome =
-  | { ok: true; message: string }
-  | { ok: false; message: string };
+export interface ReturnCaseActionOutcome {
+  /** The server accepted the transition. */
+  ok: boolean;
+  /**
+   * The transition was sent but its answer was lost — a dropped response, a
+   * 5xx, or no answer at all (§37.7). Meaningful only when `ok` is false:
+   * some of these gates move money (a remedy acceptance queues a refund
+   * execution), so the outcome is never rendered as a refusal (the server
+   * may have committed) and never as a success (no evidence yet). The
+   * caller's case re-read is the resolution.
+   */
+  unknown?: boolean;
+  /** The server's wording on refusal; the accepted copy otherwise; the
+   *  pending line when the outcome is unknown. */
+  message: string;
+}
 
 export interface UseReturnCaseActionsOptions {
   /** Runs after the server accepted the transition. */
@@ -60,6 +74,9 @@ export function useReturnCaseActions(
 ): UseReturnCaseActionsResult {
   const { t } = useAppTranslation('orders');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // The device's own answer about the wire — the input the unknown-outcome
+  // classification reads (the wallet family threads it through identically).
+  const { isOffline } = useConnectivity();
   const isMountedRef = useRef(true);
   // The guard a disabled control cannot be trusted to provide on its own: two
   // surfaces, or one surface pressed twice, must not send two transitions of the
@@ -189,12 +206,21 @@ export function useReturnCaseActions(
       await onAcceptedRef.current?.(action);
       return { ok: true, message };
     } catch (error) {
-      return { ok: false, message: parseApiError(error).message };
+      const parsed = parseApiError(error);
+      if (isMutationOutcomeUnknown(parsed, isOffline)) {
+        // §37.7 — the transition was sent but its answer was lost. The case
+        // may have moved (and some of these gates queue money): the outcome
+        // is pending, never a refusal and never a success. The routes are
+        // status-guarded, so a replay cannot double-transition — the caller's
+        // case re-read is what resolves the ambiguity to the record's truth.
+        return { ok: false, unknown: true, message: t('returnCase.outcome.unknown') };
+      }
+      return { ok: false, unknown: false, message: parsed.message };
     } finally {
       inFlightRef.current = false;
       if (isMountedRef.current) setIsSubmitting(false);
     }
-  }, [t]);
+  }, [t, isOffline]);
 
   return { run, isSubmitting };
 }

@@ -14,6 +14,7 @@ import { openProfile } from '../navigation/openProfile';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useOrderDetail } from '../hooks/useOrderDetail';
+import { resolveAutoFeedbackNoticeMs } from '../utils/orderDetailLogic';
 import {
   useOrderDetailViewModel,
   useOrderDetailTracking,
@@ -146,6 +147,18 @@ export default function OrderDetailScreen() {
   } = useReviewPrompt({
     backendOrder, currentUserId: currentUser?.id, isMountedRef, hasReview });
 
+  // The auto-feedback horizon disclosure — the pre-warning a buyer who defers
+  // the review is owed before the platform records positive feedback for the
+  // seller at day N. The horizon is the order read's stated value (backend
+  // lib/autoFeedback.ts — the sweep's own rule); this resolver only gates the
+  // rendering: a review row exists, or the date is no longer ahead, and the
+  // line is not rendered (§37.5 fail-closed). `orderReview` covers the
+  // platform-generated row too — a recorded horizon is spent either way.
+  const autoFeedbackNoticeMs = useMemo(
+    () => resolveAutoFeedbackNoticeMs(backendOrder, orderReview !== null, Date.now()),
+    [backendOrder, orderReview],
+  );
+
   // --- Sheet/overlay state ---
   const {
     actionsSheetVisible, setActionsSheetVisible, issueSelectorVisible,
@@ -186,12 +199,15 @@ export default function OrderDetailScreen() {
   // Each legal transition the card surfaces is dispatched by the shared owner of
   // those transitions (hooks/useReturnCaseActions.ts) — the same one the returns
   // list uses. This page supplies the case it is looking at, says what the server
-  // said, and leaves the wording to the dispatcher rather than restating it.
+  // said, and leaves the wording to the dispatcher rather than restating it. The
+  // toast is the third ending's announcer too (§37.7): an unknown outcome rides
+  // 'info' — the toast's own accessibility announcement carries it — because it
+  // is neither a refusal nor a proven acceptance.
   const handleReturnCaseAction = async (action: ReturnCaseAction) => {
     if (!returnCase) return;
     haptics.tap();
     const outcome = await returnCaseActions.run(returnCase.id, action);
-    show(outcome.message, outcome.ok ? 'success' : 'error');
+    show(outcome.message, outcome.ok ? 'success' : outcome.unknown ? 'info' : 'error');
   };
 
   // --- Interaction handlers + footer/overflow action configs ---
@@ -559,6 +575,7 @@ export default function OrderDetailScreen() {
         reviewItemTitle={backendOrder?.listingTitle}
         reviewItemImage={backendOrder?.listingImageUrl}
         reviewSellerName={counterparty?.username}
+        autoFeedbackNoticeMs={autoFeedbackNoticeMs}
         onCloseReviewPrompt={closeReviewPrompt}
         onDeferReviewPrompt={deferReviewPrompt}
         onWriteReview={(rating) => {

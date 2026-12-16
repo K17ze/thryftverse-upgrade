@@ -185,7 +185,20 @@ export function ReturnCaseActionSheet<T>({
         ) : null}
 
         {state.outcome ? (
-          <Text style={state.outcome.tone === 'ok' ? styles.confirmation : styles.refusal}>
+          // Three endings, three renderings: the confirmation above the next
+          // move, the refusal above the form that can still be corrected, and
+          // — for a transition whose answer was lost (§37.7) — the pending
+          // line, stated in the warning register rather than the refusal one
+          // and announced, because the reader cannot see the wire and the
+          // case re-read under it is still in flight.
+          <Text
+            style={
+              state.outcome.tone === 'ok' ? styles.confirmation
+                : state.outcome.tone === 'unknown' ? styles.pending
+                  : styles.refusal
+            }
+            accessibilityLiveRegion={state.outcome.tone === 'unknown' ? 'polite' : undefined}
+          >
             {state.outcome.text}
           </Text>
         ) : null}
@@ -298,12 +311,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary,
   },
   // What the server said, said in the surface that asked: the refusal above the form
-  // that can still be corrected, the confirmation above the next move.
+  // that can still be corrected, the confirmation above the next move, and the
+  // pending line — a transition whose answer was lost — in the warning register:
+  // not danger (nothing was refused) and not confirmation (nothing was proven).
   refusal: {
     fontSize: TypographyV2.caption.size,
     lineHeight: TypographyV2.caption.lineHeight,
     fontFamily: FontFamily.regular,
     color: colors.dangerText,
+  },
+  pending: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.medium,
+    color: colors.warningText,
   },
   confirmation: {
     fontSize: TypographyV2.caption.size,

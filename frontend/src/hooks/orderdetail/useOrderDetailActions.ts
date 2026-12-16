@@ -11,7 +11,8 @@ import { createDmConversationOnApi } from '../../services/chatApi';
 import { respondDispatchExtension } from '../../services/commerceApi';
 import type { CommerceOrder } from '../../services/commerceApi';
 import type { OrderMutation } from '../useOrderDetail';
-import { parseApiError } from '../../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../../lib/apiClient';
+import { useConnectivity } from '../useConnectivity';
 import type { OrderCapability, DispatchExtension } from '../../components/orders/orderCapabilities';
 import type { CounterpartyInfo } from '../../components/orders/OrderCounterpartySection';
 import type { OrderActionConfig } from '../../components/orders/OrderActionFooter';
@@ -153,6 +154,9 @@ export function useOrderDetailActions({
   }, [navigation, orderId, setIssueSelectorVisible]);
 
   const [isRespondingExtension, setIsRespondingExtension] = useState(false);
+  // The device's own answer about the wire — the input the unknown-outcome
+  // classification reads (the wallet family threads it through identically).
+  const { isOffline } = useConnectivity();
 
   const handleRespondExtension = useCallback(async (accept: boolean) => {
     if (isRespondingExtension || !pendingExtension) return;
@@ -169,11 +173,27 @@ export function useOrderDetailActions({
       // Refetch so the accepted shipByDate / cleared extension flows through.
       await refreshOrder(false);
     } catch (error) {
-      show(parseApiError(error).message, 'error');
+      const parsed = parseApiError(error);
+      if (isMutationOutcomeUnknown(parsed, isOffline)) {
+        // §37.7 — the response was lost after send. The accept/decline may
+        // have committed and the SLA clock may already have moved: never an
+        // error toast (a re-tap can only meet the route's status guard) and
+        // never a success (no evidence yet). Replay sweep finding: the route
+        // locks the order FOR UPDATE and reads the extension only while it
+        // is 'pending', so a replay of a committed response 404s — it cannot
+        // duplicate the response — and the read-back below, not a replay, is
+        // what resolves the ambiguity. The responding state is held until
+        // the read lands so the banner resolves to the committed deadline or
+        // the still-open offer instead of offering a re-tap into that 404.
+        show(t('detail.toastExtensionChecking'), 'info');
+        await refreshOrder(false);
+      } else {
+        show(parsed.message, 'error');
+      }
     } finally {
       if (isMountedRef.current) setIsRespondingExtension(false);
     }
-  }, [isRespondingExtension, pendingExtension, orderId, show, refreshOrder, isMountedRef, t]);
+  }, [isRespondingExtension, pendingExtension, orderId, show, refreshOrder, isMountedRef, t, isOffline]);
 
   // --- Build action footer from canonical capabilities ---
   const footerActions = useMemo((): { primary?: OrderActionConfig; secondary?: OrderActionConfig } => {

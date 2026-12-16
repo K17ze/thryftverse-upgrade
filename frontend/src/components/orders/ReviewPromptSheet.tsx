@@ -11,6 +11,7 @@ import { haptics } from '../../utils/haptics';
 import { BottomSheet } from '../BottomSheet';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, HitSlop } from '../../theme/designTokens';
+import { formatShortDate } from '../../utils/dateFormat';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +32,14 @@ export interface ReviewPromptSheetProps {
   onWriteReview: (rating?: number) => void;
   /** Called when the user taps "Maybe later" — defers the prompt to a better moment. */
   onDefer?: () => void;
+  /**
+   * The auto-feedback horizon (epoch ms) the order read stated — null when
+   * the order cannot earn the disclosure (no horizon, a review exists, or
+   * the date is no longer ahead). Resolved by the caller through
+   * resolveAutoFeedbackNoticeMs; the sheet renders it verbatim and never
+   * computes a horizon itself.
+   */
+  autoFeedbackNoticeMs?: number | null;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -42,11 +51,21 @@ export function ReviewPromptSheet({
   sellerName,
   onClose,
   onWriteReview,
-  onDefer }: ReviewPromptSheetProps) {
+  onDefer,
+  autoFeedbackNoticeMs }: ReviewPromptSheetProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('orders');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [selectedRating, setSelectedRating] = useState(0);
+
+  // The pre-disclosure of the platform's auto-positive feedback: a buyer who
+  // defers past the horizon is told, before deferring, what silence records.
+  // Fail-closed — the line exists only when the read stated a horizon that is
+  // still ahead (the caller's resolver), so an unknown horizon renders nothing
+  // rather than a guessed date.
+  const autoFeedbackNotice = autoFeedbackNoticeMs != null
+    ? t('reviewPrompt.autoFeedbackNotice', { date: formatShortDate(autoFeedbackNoticeMs) })
+    : null;
 
   const handleStarPress = useCallback((star: number) => {
     haptics.tap();
@@ -129,6 +148,13 @@ export function ReviewPromptSheet({
           {ratingLabel && (
             <Text style={styles.ratingLabel}>{ratingLabel}</Text>
           )}
+
+          {/* The auto-feedback horizon — stated above the defer decision it
+              qualifies. One quiet line: the object (the review) is the label,
+              and the date comes from the order read, never from this device. */}
+          {autoFeedbackNotice ? (
+            <Text style={styles.autoFeedbackNotice}>{autoFeedbackNotice}</Text>
+          ) : null}
 
           {/* Actions */}
           <View style={styles.actions}>
@@ -220,6 +246,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.brand,
     textAlign: 'center',
     marginTop: Space.sm },
+  // The horizon disclosure — quieter than the prompt's own copy: it is a
+  // condition of the decision, not a call to action.
+  autoFeedbackNotice: {
+    fontSize: TypographyV2.caption.size,
+    fontFamily: TypographyV2.caption.fontFamily,
+    color: colors.textMuted,
+    textAlign: 'center',
+    lineHeight: TypographyV2.caption.lineHeight,
+    marginTop: Space.md,
+    marginHorizontal: Space.lg },
   actions: {
     alignItems: 'center',
     gap: Space.md,

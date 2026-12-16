@@ -20,6 +20,10 @@ interface OrderDetailSheetsProps {
   reviewItemTitle?: string;
   reviewItemImage?: string | null;
   reviewSellerName?: string;
+  /** The auto-feedback horizon the order read stated (epoch ms), or null when
+   *  nothing may be disclosed. The prompt sheet renders the pre-disclosure
+   *  from it; a client never computes the horizon. */
+  autoFeedbackNoticeMs?: number | null;
   onCloseReviewPrompt: () => void;
   onDeferReviewPrompt: () => void;
   onWriteReview: (rating?: number) => void;
@@ -53,6 +57,7 @@ export function OrderDetailSheets({
   reviewItemTitle,
   reviewItemImage,
   reviewSellerName,
+  autoFeedbackNoticeMs,
   onCloseReviewPrompt,
   onDeferReviewPrompt,
   onWriteReview,
@@ -82,6 +87,7 @@ export function OrderDetailSheets({
         itemTitle={reviewItemTitle}
         itemImage={reviewItemImage ?? null}
         sellerName={reviewSellerName}
+        autoFeedbackNoticeMs={autoFeedbackNoticeMs ?? null}
         onClose={onCloseReviewPrompt}
         onDefer={onDeferReviewPrompt}
         onWriteReview={onWriteReview}

@@ -401,6 +401,7 @@ import {
   resolveAntiSnipeExtension,
 } from './lib/auctionClock.js';
 import { escrowReleaseStateSql, escrowReleaseWindowClosedSql } from './lib/escrowRelease.js';
+import { autoFeedbackHorizonSql } from './lib/autoFeedback.js';
 import {
   processCatalogImportDiscovery,
   processCatalogImportHydration,
@@ -37273,6 +37274,11 @@ app.get('/orders/:orderId', async (request, reply) => {
     /** Database-decided escrow release window: the release sweep's own window test,
      *  evaluated by this statement. */
     release_window_closed: boolean;
+    /** The buyer-silence horizon the auto-feedback sweep records at —
+     *  lib/autoFeedback.ts autoFeedbackHorizonSql, the sweep's own anchor +
+     *  window. Null when the order cannot earn the projection (not a
+     *  reviewable status, a review exists, no anchor). */
+    auto_feedback_at: Date | null;
   }>(
     `
       SELECT
@@ -37310,6 +37316,11 @@ app.get('/orders/:orderId', async (request, reply) => {
         -- shared by both reads).
         ${escrowReleaseStateSql({ orderAlias: 'o' })} AS escrow_state,
         ${escrowReleaseWindowClosedSql({ orderAlias: 'o' })} AS release_window_closed,
+        -- The auto-feedback horizon: the same anchor + window + no-review guard
+        -- the buyer-silence sweep evaluates (lib/autoFeedback.ts), so the review
+        -- disclosure states the sweep's own horizon and never a client guess.
+        -- Bound from the configured policy the sweep's policy carries.
+        ${autoFeedbackHorizonSql({ orderAlias: 'o', windowDaysParam: '$2' })} AS auto_feedback_at,
         o.created_at::text,
         o.updated_at::text,
         bu.username AS buyer_username,
@@ -37348,7 +37359,7 @@ app.get('/orders/:orderId', async (request, reply) => {
       WHERE o.id = $1
       LIMIT 1
     `,
-    [orderId]
+    [orderId, config.autoFeedbackWindowDays]
   );
 
   if (!result.rowCount) {
@@ -37706,6 +37717,14 @@ app.get('/orders/:orderId', async (request, reply) => {
       // renders without recomputing policy.
       shipByDate,
       inspectionDeadlineAt,
+      // The buyer-silence horizon the auto-feedback sweep records at, stated
+      // by the sweep's own rule (lib/autoFeedback.ts) — the review-defer
+      // disclosure renders this date instead of guessing one from
+      // deliveredAt. Null when the order cannot earn the projection; ISO-8601
+      // because raw Postgres ::text parses as NaN on Hermes.
+      autoFeedbackAt: row.auto_feedback_at
+        ? new Date(row.auto_feedback_at).toISOString()
+        : null,
       slaBreach,
       fulfilmentSnapshot,
       // Server-derived open-resolution flag — the same predicate the list
@@ -37924,6 +37943,13 @@ app.get('/users/:userId/orders', async (request, reply) => {
 
   const whereClause = conditions.join(' AND ');
 
+  // The buyer-silence horizon's window parameter — the configured policy
+  // value the sweep's own policy carries (lib/autoFeedback.ts). Bound after
+  // the WHERE params and before the LIMIT placeholder the query below
+  // splices in.
+  const autoFeedbackWindowParam = `$${paramIdx}`;
+  paramIdx += 1;
+
   // Dispatch extension table is optional (migration 280) — probe once and
   // splice the accepted-extension join in only when it exists.
   const extensionsAvailable = await orderDispatchExtensionsTableAvailable(db);
@@ -38007,6 +38033,10 @@ app.get('/users/:userId/orders', async (request, reply) => {
      *  claim that a request is outstanding. */
     return_case_evidence_requested?: boolean | null;
     return_case_updated_at: string | null;
+    /** The buyer-silence horizon the auto-feedback sweep records at —
+     *  lib/autoFeedback.ts autoFeedbackHorizonSql. Null when the order
+     *  cannot earn the projection. */
+    auto_feedback_at: Date | null;
   }>(
     `
       SELECT
@@ -38054,6 +38084,10 @@ app.get('/users/:userId/orders', async (request, reply) => {
           SELECT 1 FROM order_reviews rv
           WHERE rv.order_id = o.id AND rv.is_auto IS NOT TRUE
         ) AS has_review,
+        -- The same horizon projection the detail read ships (lib/autoFeedback.ts),
+        -- so a list row and its detail page state one answer about the review
+        -- deadline without a per-row detail fetch.
+        ${autoFeedbackHorizonSql({ orderAlias: 'o', windowDaysParam: autoFeedbackWindowParam })} AS auto_feedback_at,
         (
           EXISTS (
             SELECT 1 FROM support_tickets st
@@ -38096,7 +38130,7 @@ app.get('/users/:userId/orders', async (request, reply) => {
       ${sort === 'work' ? workOrderClause : 'ORDER BY o.created_at DESC, o.id DESC'}
       LIMIT $${paramIdx}
     `,
-    [...params, limit + 1]
+    [...params, config.autoFeedbackWindowDays, limit + 1]
   );
 
   const hasMore = result.rows.length > limit;
@@ -38215,6 +38249,12 @@ app.get('/users/:userId/orders', async (request, reply) => {
         buyerUsername: row.buyer_username,
         sellerUsername: row.seller_username,
         hasReview: row.has_review === true,
+        // The auto-feedback horizon the detail read states, projected from the
+        // sweep's own rule — list rows and the detail page agree by
+        // construction. ISO-8601; null when the order cannot earn it.
+        autoFeedbackAt: row.auto_feedback_at
+          ? new Date(row.auto_feedback_at).toISOString()
+          : null,
         hasOpenResolution: row.has_open_resolution === true,
         returnCase: summariseOrderReturnCase({
           id: row.return_case_id,

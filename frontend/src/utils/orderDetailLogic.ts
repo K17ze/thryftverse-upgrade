@@ -610,6 +610,42 @@ export function computeReviewEligibleAtMs(
   return ms + eligibleHours * 60 * 60 * 1000;
 }
 
+/**
+ * The auto-feedback horizon the review-defer disclosure states, in epoch ms —
+ * or null when nothing may be disclosed.
+ *
+ * The horizon itself is the order read's `autoFeedbackAt`, projected by the
+ * backend from the auto-feedback sweep's own rule (backend
+ * lib/autoFeedback.ts — the same anchor, window and no-review guard the
+ * sweep evaluates). This resolver adds only the rendering gates, and they
+ * fail closed:
+ *
+ *  - no order, no stated horizon, or an unparseable one → nothing to say;
+ *  - a review row already exists (buyer-authored or platform-generated) →
+ *    the horizon is spent; the review, not a warning about it, is the story;
+ *  - a horizon in the past → a disclosure is a pre-warning, and it only
+ *    reads as one while the date is still ahead. A past horizon with no
+ *    review is the sweep's backlog or a deferred rail — the copy would be
+ *    noise, and the review row when it lands is the truth.
+ *
+ * The client never computes the horizon from `deliveredAt`: the window lives
+ * in backend policy (config.autoFeedbackWindowDays), and a client-side guess
+ * is exactly the fabricated trust signal §37.5 forbids.
+ */
+export function resolveAutoFeedbackNoticeMs(
+  order: CommerceOrder | null | undefined,
+  hasAnyReview: boolean,
+  nowMs: number,
+): number | null {
+  if (!order || hasAnyReview) return null;
+  const stated = order.autoFeedbackAt;
+  if (!stated) return null;
+  const ms = new Date(stated).getTime();
+  if (!Number.isFinite(ms)) return null;
+  if (ms <= nowMs) return null;
+  return ms;
+}
+
 // --- ETA window formatting from fulfilment snapshot ---
 
 /**

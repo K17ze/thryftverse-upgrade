@@ -91,6 +91,57 @@ export interface AutoFeedbackResult {
 }
 
 // ---------------------------------------------------------------------------
+// Buyer-silence horizon projection — the read-side disclosure of the rule
+// this module evaluates.
+// ---------------------------------------------------------------------------
+
+/**
+ * The buyer-silence horizon as SQL — the instant at which the sweep records
+ * auto-positive feedback for an order whose buyer stays silent.
+ *
+ * `evaluateBuyerSilence` selects orders whose `COALESCE(delivered_at,
+ * updated_at)` is at least `windowDays` old and inserts the auto-positive
+ * row on its next pass. This fragment projects the same arithmetic on order
+ * reads — the same anchor, the same window, the same "no review exists yet"
+ * guard — so a surface can disclose the horizon the sweep will act on
+ * instead of a client guessing one from the delivery date. The window
+ * arrives as a bound parameter: the caller passes the configured policy
+ * value the sweep's own policy carries (`config.autoFeedbackWindowDays`),
+ * never a literal — one constant, two consumers.
+ *
+ * Null whenever the order cannot earn the projection: not in a reviewable
+ * status, a review row already exists (the sweep's own NOT EXISTS guard —
+ * a buyer review written between sweeps wins), or no anchor timestamp
+ * exists. Fail-closed: no horizon, no disclosure.
+ *
+ * The sweep's other rails (open support ticket, open return case, open PSP
+ * dispute) DEFER the recording rather than cancel it — the order stays in
+ * a reviewable status and the row lands on a later pass once the rails
+ * clear — so they do not suppress the horizon here; suppressing on them
+ * would claim the feedback will never come when it will, only later.
+ */
+export function autoFeedbackHorizonSql(options: {
+  orderAlias: string;
+  /** Bound-parameter placeholder for the window days ($n). */
+  windowDaysParam: string;
+}): string {
+  const { orderAlias, windowDaysParam } = options;
+  return [
+    '(',
+    '  CASE',
+    `    WHEN ${orderAlias}.status IN ('delivered', 'completed')`,
+    `      AND COALESCE(${orderAlias}.delivered_at, ${orderAlias}.updated_at) IS NOT NULL`,
+    '      AND NOT EXISTS (',
+    `        SELECT 1 FROM order_reviews rv WHERE rv.order_id = ${orderAlias}.id`,
+    '      )',
+    `    THEN COALESCE(${orderAlias}.delivered_at, ${orderAlias}.updated_at)`,
+    `      + make_interval(days => ${windowDaysParam}::int)`,
+    '  END',
+    ')',
+  ].join('\n');
+}
+
+// ---------------------------------------------------------------------------
 // Ship-by resolution — mirrors computeBaseShipByDate in src/index.ts plus the
 // accepted-extension override. Kept pure so tests pin the clock.
 // ---------------------------------------------------------------------------

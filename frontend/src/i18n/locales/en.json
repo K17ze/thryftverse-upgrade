@@ -5451,7 +5451,10 @@
       "toastUnableOpenShippingLabel": "Unable to open shipping label",
       "toastConversationFailed": "Could not start conversation. Try again.",
       "toastExtensionAccepted": "Extension accepted — the seller has a new dispatch deadline.",
-      "toastExtensionDeclined": "Extension declined."
+      "toastExtensionDeclined": "Extension declined.",
+      "toastCancelChecking": "We are confirming the cancellation. Please do not retry yet.",
+      "toastDeliveryChecking": "We are confirming delivery. Please do not retry yet.",
+      "toastExtensionChecking": "We are confirming your extension response. Please do not retry yet."
     },
     "list": {
       "title": "Orders",
@@ -5745,7 +5748,8 @@
       "writeReview": "Write a review",
       "writeReviewA11y": "Write a detailed review",
       "skipA11y": "Skip review for now",
-      "maybeLater": "Maybe later"
+      "maybeLater": "Maybe later",
+      "autoFeedbackNotice": "No review by {{date}} — positive feedback is recorded automatically."
     },
     "actionsSheet": {
       "title": "Order options",
@@ -5842,7 +5846,8 @@
         "withdrawn": "Return withdrawn. The seller has been told.",
         "evidenceAdded": "Evidence added to this return.",
         "evidenceRemoved": "That attachment is no longer on this return.",
-        "evidenceRequested": "The buyer has been asked for more evidence on this return."
+        "evidenceRequested": "The buyer has been asked for more evidence on this return.",
+        "unknown": "We could not confirm this change yet."
       },
       "statusLabel": {
         "requested": "Return requested — waiting for the seller",

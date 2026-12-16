@@ -19,7 +19,8 @@ import {
   deliverOrder,
 } from '../services/commerceApi';
 import { getOrderReview, type OrderReview } from '../services/reviewApi';
-import { parseApiError } from '../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
+import { useConnectivity } from './useConnectivity';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useToast } from '../context/ToastContext';
 import { useStore } from '../store/useStore';
@@ -87,6 +88,10 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
   const [parcelErrorOwner, setParcelErrorOwner] = useState<string | null>(null);
   const [orderMutation, setOrderMutation] = useState<OrderMutation>(null);
   const [isFocused, setIsFocused] = useState(false);
+  // The device's own answer about the wire — the same input every money
+  // mutation's unknown-outcome classification reads (the wallet family
+  // threads it through identically).
+  const { isOffline } = useConnectivity();
 
   const isMountedRef = useRef(true);
   const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -312,11 +317,35 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
       void refreshListings();
       await refreshOrder(false);
     } catch (error) {
-      show(parseApiError(error).message, 'error');
+      const parsed = parseApiError(error);
+      if (isMutationOutcomeUnknown(parsed, isOffline)) {
+        // §37.7 — the response was lost after send. The cancel may have
+        // committed: never an error toast (that invites a re-tap that can
+        // only meet the route's status guard) and never a success (no
+        // evidence yet). The order read is the resolution — the refresh
+        // below and the status poll converge to the order's real state.
+        show(t('detail.toastCancelChecking'), 'info');
+        void refreshOrder(false);
+      } else if (parsed.status === 409) {
+        // The route answered — but a cancel refusal can also state the goal
+        // is already reached: the order was cancelled by this request's lost
+        // twin or by another surface. Read the order back before wording the
+        // refusal; if the read confirms the cancellation the state speaks for
+        // itself and no error is invented. Anything else keeps the server's
+        // own wording.
+        const refreshed = await refreshOrder(false);
+        if (refreshed?.status === 'cancelled') {
+          show(t('detail.toastCancelled'), 'info');
+        } else {
+          show(parsed.message, 'error');
+        }
+      } else {
+        show(parsed.message, 'error');
+      }
     } finally {
       if (isMountedRef.current) setOrderMutation(null);
     }
-  }, [orderMutation, orderId, show, refreshOrder, backendOrder, queryClient, refreshListings, t]);
+  }, [orderMutation, orderId, show, refreshOrder, backendOrder, queryClient, refreshListings, t, isOffline]);
 
   const handleDeliver = useCallback(async () => {
     if (orderMutation) return;
@@ -332,11 +361,23 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
       }
       await refreshOrder(false);
     } catch (error) {
-      show(parseApiError(error).message, 'error');
+      const parsed = parseApiError(error);
+      if (isMutationOutcomeUnknown(parsed, isOffline)) {
+        // §37.7 — deliver releases escrowed money, and a lost response after
+        // send may follow a committed release. Never an error toast (it
+        // invites a re-tap and misreports a settled order as failed) and
+        // never a success (no evidence yet). The route is idempotent
+        // server-side, so the read-back is safe either way: the refresh
+        // below and the status poll converge to the order's real state.
+        show(t('detail.toastDeliveryChecking'), 'info');
+        void refreshOrder(false);
+      } else {
+        show(parsed.message, 'error');
+      }
     } finally {
       if (isMountedRef.current) setOrderMutation(null);
     }
-  }, [orderMutation, orderId, show, refreshOrder, t]);
+  }, [orderMutation, orderId, show, refreshOrder, t, isOffline]);
 
   return {
     backendOrder: backendOrderOwner === orderId ? backendOrder : null,

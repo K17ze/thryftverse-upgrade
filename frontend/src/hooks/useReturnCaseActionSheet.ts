@@ -48,9 +48,12 @@ import { useReturnCaseActions } from './useReturnCaseActions';
 
 export type ReturnCaseSheetPhase = 'reading' | 'ready' | 'failed';
 
-/** What the server said about the transition the reader attempted. */
+/** What the server said about the transition the reader attempted. `unknown`
+ *  is the third ending (§37.7): the transition was sent but its answer was
+ *  lost — not a refusal (the server may have committed) and not a success
+ *  (no evidence yet). The case re-read below is the resolution. */
 export interface ReturnCaseSheetOutcome {
-  tone: 'ok' | 'error';
+  tone: 'ok' | 'error' | 'unknown';
   text: string;
 }
 
@@ -193,7 +196,15 @@ export function useReturnCaseActionSheet<T>(
     if (!result.ok) {
       // The server's own wording, in the sheet that asked, above the form the
       // reader can still correct. Not a toast behind a sheet they are looking at.
-      setOutcome({ tone: 'error', text: result.message });
+      // An unknown outcome (§37.7) is neither: the pending line states what
+      // is true of the attempt, and the case re-read — the sheet's own natural
+      // read-back — resolves it to the record's truth instead of leaving the
+      // reader on a guess. A refusal keeps no re-read: the form above is the
+      // reader's to correct.
+      setOutcome({ tone: result.unknown ? 'unknown' : 'error', text: result.message });
+      if (result.unknown) {
+        await read(target);
+      }
       return;
     }
     setOutcome({ tone: 'ok', text: result.message });

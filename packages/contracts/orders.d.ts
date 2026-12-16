@@ -290,6 +290,13 @@ export interface OrderDetailPayload extends OrderVerificationPointers {
    *  policy. shipByDate already folds in any accepted dispatch extension. */
   shipByDate: string | null;
   inspectionDeadlineAt: string | null;
+  /** The buyer-silence horizon the auto-feedback sweep records at (ISO-8601)
+   *  — the same anchor + window + no-review guard the sweep evaluates
+   *  (backend lib/autoFeedback.ts). The review-defer disclosure renders this
+   *  date; a client must never compute one from deliveredAt. Null when the
+   *  order cannot earn the projection: not a reviewable status, a review row
+   *  already exists, or no anchor timestamp. */
+  autoFeedbackAt: string | null;
   slaBreach: OrderSlaBreach | null;
   fulfilmentSnapshot: FulfilmentSnapshot | null;
   /** Latest pending dispatch extension awaiting buyer response, or null. */
@@ -376,6 +383,10 @@ export interface OrderListItem {
   /** Server-computed: a buyer-authored review exists (platform auto-feedback
    *  rows don't set it). List read only — the detail read omits it. */
   hasReview: boolean;
+  /** The buyer-silence horizon the auto-feedback sweep records at (ISO-8601)
+   *  — the same projection the detail read ships. Null when the order cannot
+   *  earn it (not a reviewable status, a review exists, no anchor). */
+  autoFeedbackAt: string | null;
   /** Server-derived: an open protection claim / return / support ticket is
    *  attached to this order. */
   hasOpenResolution: boolean;
