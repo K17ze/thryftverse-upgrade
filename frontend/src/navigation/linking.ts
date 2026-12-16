@@ -176,6 +176,11 @@ export const linking: LinkingOptions<RootStackParamList> = {
 
       // Auth — password reset deep link (thryftverse://auth/reset-password?token=…)
       ResetPassword: 'auth/reset-password',
+      // Auth — email-verification deep link
+      // (thryftverse://auth/verify-email?token=…), same grammar as the
+      // password-reset link; the tokenless form is the step_up signup
+      // landing surface.
+      VerifyEmail: 'auth/verify-email',
 
       // Auctions
       AuctionHome: 'auctions',

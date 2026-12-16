@@ -301,6 +301,19 @@ export const config = {
     process.env.AUTH_PASSWORD_RESET_BASE_URL?.trim() || 'thryftverse://auth/reset-password',
   authOtpTtlSeconds: asNumber(process.env.AUTH_OTP_TTL_SECONDS, 5 * 60),
   authOtpMaxAttempts: asNumber(process.env.AUTH_OTP_MAX_ATTEMPTS, 5),
+  // ── Email verification (onboarding/auth closure) ──────────────────────
+  // Longer TTL than the login-critical tokens (magic link 15m, reset 20m):
+  // a verification token never grants access — it only sets
+  // users.email_verified_at — so the cost of a longer window is bounded
+  // while the user-friendliness cost of a short one (link dead by the time
+  // the mailbox is checked) is not. 24h matches the industry norm for
+  // account email verification.
+  authEmailVerificationTtlSeconds: asNumber(process.env.AUTH_EMAIL_VERIFICATION_TOKEN_TTL_SECONDS, 24 * 60 * 60),
+  // Deep link the verification email carries — consumed by the app's
+  // VerifyEmail screen (thryftverse://auth/verify-email?token=…), same
+  // grammar as the password-reset link.
+  authEmailVerificationBaseUrl:
+    process.env.AUTH_EMAIL_VERIFICATION_BASE_URL?.trim() || 'thryftverse://auth/verify-email',
   // ── WebAuthn / Passkeys (AUTH-017) ────────────────────────────────────
   // The RP name shown to users in the passkey prompt. The RP ID is derived
   // from the app URL's hostname. In production, set WEBAUTHN_RP_ID to the

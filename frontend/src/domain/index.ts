@@ -75,6 +75,7 @@ export type {
   Dac7Step,
   KycStatusValue,
   KycIdentityFields,
+  EmailVerificationSendState,
 } from './verification';
 export {
   EU_COUNTRIES,

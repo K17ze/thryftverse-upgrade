@@ -267,6 +267,10 @@ export interface OfferSubmittedProperties {
 
 export interface UserSignedUpProperties {
   method: 'google' | 'apple' | 'email';
+  /** Email signup only: which risk outcome the account landed on.
+   *  'account_under_review' means the account exists but no session was
+   *  issued — the funnel must not read it as a completed entry. */
+  outcome?: 'allow' | 'verify_email' | 'account_under_review';
 }
 
 export interface UserLoggedInProperties {

@@ -15372,6 +15372,12 @@
       "hidePassword": "Hide password",
       "loginLink": "Log in",
       "loginLinkHint": "Sign in to the existing account instead",
+      "underReview": {
+        "title": "Account under review",
+        "body": "Your account is being reviewed. If you believe this is a mistake, contact support."
+      },
+      "contactSupport": "Contact support",
+      "contactSupportA11y": "Open the Thryftverse support page",
       "social": {
         "googleNoToken": "Google sign-up failed: Unable to get identity token.",
         "providerFailed": "{{provider}} sign-up failed: {{message}}",
@@ -15553,6 +15559,26 @@
       "errorOffline": "You're offline. Connect to the internet and try again.",
       "errorInvalidLink": "This link is invalid or has expired. Request a new reset link.",
       "errorFailed": "Unable to reset your password right now."
+    },
+    "verifyEmail": {
+      "title": "Verify your email",
+      "subtitle": "Confirm your email address for order updates and account recovery.",
+      "sendAction": "Send verification link",
+      "sendActionInProgress": "Sending link...",
+      "sendAgain": "Send again",
+      "sentTitle": "Check your inbox",
+      "sentBody": "We sent a verification link to your email address. Open it to finish.",
+      "verifying": "Verifying...",
+      "verifiedTitle": "Email verified",
+      "verifiedBody": "Thanks — your email address is confirmed.",
+      "invalidTitle": "Link not valid",
+      "invalidBody": "This verification link is invalid or has expired. Request a new one to continue.",
+      "requestNew": "Send a new link",
+      "continueAction": "Continue",
+      "doneAction": "Done",
+      "noSessionTitle": "Sign in to verify",
+      "noSessionBody": "Verification is linked to your account. Sign in to continue.",
+      "noSessionAction": "Sign in"
     }
   },
   "notifications": {
@@ -16819,6 +16845,11 @@
       "emailPending": "Pending — check your inbox",
       "emailValueConfirmed": "Confirmed",
       "emailValuePending": "Pending",
+      "emailValueVerify": "Verify",
+      "emailSubtitleSend": "Send a verification link to this address",
+      "emailSubtitleSending": "Sending link…",
+      "emailSubtitleSent": "Link sent — check your inbox",
+      "emailSendA11y": "Send a verification link",
       "identityTitle": "Identity verification",
       "identitySubtitleVerified": "ID verified",
       "identitySubtitlePending": "Verification under review",

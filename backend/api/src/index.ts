@@ -1562,6 +1562,10 @@ function isPublicRoute(method: string, path: string) {
     'POST /auth/otp/verify',
     'POST /auth/password-reset/request',
     'POST /auth/password-reset/confirm',
+    // Token-authenticated like password-reset/confirm — the verification
+    // link may be opened on a device without a session. The request half
+    // stays authenticated (it emails the session user's own address).
+    'POST /auth/verify-email/confirm',
     'POST /compliance/kyc/webhook',
     'POST /compliance/kyc/webhooks/stripe',
     // Telemetry ingest is optional-auth: the handler scrubs PII

@@ -64,18 +64,38 @@ export function deriveVerificationTierInfo(
         description: 'Verify your identity with a government document to get the trust badge' };
 }
 
+/** Lifecycle of the "send verification link" action on the email row. */
+export type EmailVerificationSendState = 'idle' | 'sending' | 'sent' | 'error';
+
 /**
  * Copy resolution returns keys in the `verification` i18n namespace —
  * components run them through `t()`. Keeping the selection logic pure
  * keeps the status→copy mapping unit-testable without rendering.
+ *
+ * The unverified copy states what the row DOES ("send a verification
+ * link"), not a claim that mail is already on the way — the old
+ * "Pending — check your inbox" was untruthful while no link had ever
+ * been sent. Only the `sent` state may claim an inbox.
  */
-export function resolveEmailRowKeys(emailVerified: boolean): {
+export function resolveEmailRowKeys(
+  emailVerified: boolean,
+  sendState: EmailVerificationSendState = 'idle'
+): {
   subtitleKey: string;
   valueKey: string;
 } {
-  return emailVerified
-    ? { subtitleKey: 'steps.emailConfirmed', valueKey: 'steps.emailValueConfirmed' }
-    : { subtitleKey: 'steps.emailPending', valueKey: 'steps.emailValuePending' };
+  if (emailVerified) {
+    return { subtitleKey: 'steps.emailConfirmed', valueKey: 'steps.emailValueConfirmed' };
+  }
+  if (sendState === 'sending') {
+    return { subtitleKey: 'steps.emailSubtitleSending', valueKey: 'steps.emailValuePending' };
+  }
+  if (sendState === 'sent') {
+    return { subtitleKey: 'steps.emailSubtitleSent', valueKey: 'steps.emailValuePending' };
+  }
+  // idle and error both offer the action again; the error surface renders
+  // its own resolved message over the subtitle slot.
+  return { subtitleKey: 'steps.emailSubtitleSend', valueKey: 'steps.emailValueVerify' };
 }
 
 export function resolveIdentityRowKeys(

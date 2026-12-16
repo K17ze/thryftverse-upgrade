@@ -360,6 +360,10 @@ export type RootStackParamList = {
   // Phase 28
   ForgotPassword: undefined;
   ResetPassword: { token: string };
+  /** Email-verification landing: the step_up signup outcome lands here
+   *  (no token — send the link), and the verification email's deep link
+   *  lands here with the token to consume. */
+  VerifyEmail: { token?: string };
   ChangePassword: undefined;
   TwoFactorSetup: undefined;
   WriteReview: { orderId: string; initialRating?: number };
@@ -736,6 +740,7 @@ export const ROOT_STACK_ROUTES = [
   'NotificationsList',
   'ForgotPassword',
   'ResetPassword',
+  'VerifyEmail',
   'ChangePassword',
   'TwoFactorSetup',
   'WriteReview',

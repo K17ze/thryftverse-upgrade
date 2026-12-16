@@ -91,6 +91,14 @@ type MagicLinkTokenRow = {
   consumed_at: string | null;
 };
 
+type EmailVerificationTokenRow = {
+  id: number;
+  user_id: string;
+  email: string;
+  expires_at: string;
+  consumed_at: string | null;
+};
+
 type OtpChallengeRow = {
   id: string;
   user_id: string | null;
@@ -118,6 +126,31 @@ type RecoveryCodeRow = {
  * Typed next action returned by the signup flow when the authoritative
  * risk decision is not `allow`. The client uses this to route the user
  * to the correct surface instead of receiving unrestricted credentials.
+ *
+ * ── POST /auth/signup response contract (the four outcomes) ──────────
+ *
+ * The response is only a *session* when `accessToken` is present. That
+ * invariant is the whole point of this type:
+ *
+ *   allow            201 { ok: true, user, accessToken, refreshToken, … }
+ *                    — no nextAction; normal entry.
+ *   step_up /        201 { ok: true, user, accessToken, refreshToken, …,
+ *   unavailable        nextAction: { type: 'verify_email', … } }
+ *                    — a REAL session is issued, but the client must land
+ *                      on the verification surface, not the app.
+ *   manual_review    201 { ok: true, user, nextAction: { type:
+ *                      'account_under_review', … } }
+ *                    — NO session fields exist on this body. There is
+ *                      nothing to persist; a client that treats it as a
+ *                      success and stores "a session" has fabricated a
+ *                      logged-in state (every later call 401s).
+ *   deny             403 { ok: false, error, nextAction: { type:
+ *                      'denied', … } }
+ *                    — no account created.
+ *
+ * `route` names the surface the client should show; the client branches
+ * on `type`, and for session-less users '/support' maps to the public
+ * web support page (the in-app HelpSupport screen requires a session).
  */
 type SignupNextAction =
   | { type: 'verify_email'; route: '/auth/verify-email' }
@@ -199,6 +232,31 @@ function buildOtpEmail(code: string) {
         <p style="margin-bottom: 12px;">Enter this code to continue signing in:</p>
         <p style="font-size: 30px; letter-spacing: 6px; font-weight: 700; margin: 0 0 16px;">${code}</p>
         <p style="margin-bottom: 0; color: #525252;">This code expires in ${Math.round(config.authOtpTtlSeconds / 60)} minutes.</p>
+      </div>
+    `.trim(),
+  };
+}
+
+// ── Email-verification link (onboarding/auth closure) ─────────────────
+// Same grammar as the magic-link and password-reset emails: one deep link
+// carrying the opaque token, consumed by the app's VerifyEmail screen.
+
+function buildEmailVerificationUrl(token: string): string {
+  const separator = config.authEmailVerificationBaseUrl.includes('?') ? '&' : '?';
+  return `${config.authEmailVerificationBaseUrl}${separator}token=${encodeURIComponent(token)}`;
+}
+
+function buildEmailVerificationEmail(url: string) {
+  const ttlHours = Math.round(config.authEmailVerificationTtlSeconds / 3600);
+  return {
+    subject: 'Confirm your email address',
+    text: `Confirm your Thryftverse email address: ${url}\n\nThis link expires in ${ttlHours} hours.`,
+    html: `
+      <div style="font-family: Inter, Arial, sans-serif; line-height: 1.5; color: #171717;">
+        <h2 style="margin-bottom: 12px;">Confirm your email</h2>
+        <p style="margin-bottom: 16px;">Use the secure link below to confirm your email address:</p>
+        <p style="margin-bottom: 20px;"><a href="${url}" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;border-radius:999px;text-decoration:none;">Confirm email</a></p>
+        <p style="margin-bottom: 0; color: #525252;">This link expires in ${ttlHours} hours.</p>
       </div>
     `.trim(),
   };
@@ -783,17 +841,42 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
       //                   user-safe message that never reveals the fraud
       //                   signal.
       // manual_review   — create the user with account_risk_state =
-      //                   'suspected' and issue NO session.
+      //                   'suspected' and issue NO session. The response
+      //                   carries no token fields (see the response
+      //                   contract on SignupNextAction).
       // step_up         — create the user with email_verified_at = NULL
-      //                   and issue a verification-only session. The
-      //                   middleware enforces the restriction based on
-      //                   email_verified_at being NULL.
+      //                   and issue a session, with nextAction
+      //                   verify_email routing the client to the
+      //                   verification surface.
       // unavailable     — failover policy: create the user with
       //                   account_risk_state = 'suspected' and issue a
-      //                   restricted session requiring email verification.
+      //                   session with the same verify_email nextAction.
       //                   Unrestricted credentials are NEVER issued when
-      //                   the risk evaluation is unavailable.
+      //                   the risk evaluation is unavailable — the
+      //                   session exists, but the client is contractually
+      //                   routed to verification first.
       // allow           — normal signup: create user + issue session.
+      //
+      // ── Enforcement posture (stated honestly — this block used to
+      // claim a middleware restriction that was never built) ──────────
+      //
+      // Nothing in this codebase enforces email_verified_at or
+      // account_risk_state at request time: there is no "verification-
+      // only" session type, no middleware gate, and /auth/login does not
+      // inspect account_risk_state. The step_up/unavailable session
+      // issued below is an ordinary session.
+      //
+      // What the restriction actually consists of:
+      //   1. The typed nextAction contract above — the client lands the
+      //      user on the verification surface instead of the app, and
+      //      the verify-email completion path (request/confirm below)
+      //      makes verification real.
+      //   2. Money operations remain gated by evaluateWalletCapability
+      //      (lib/compliance.ts), which requires verified KYC for
+      //      sensitive capabilities — a strictly stronger gate than
+      //      email verification. Email verification is a contact /
+      //      recovery assurance, not an access gate, and no comment or
+      //      copy may imply otherwise.
       if (riskDecision.ownerDecision === 'deny') {
         await recordExecution(db, {
           decisionId: riskDecision.decisionId,
@@ -903,10 +986,10 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
       }
 
       // allow / step_up / unavailable: issue a session. For step_up and
-      // unavailable the session is verification-only — the middleware
-      // enforces the restriction because email_verified_at is NULL. No
-      // unrestricted credentials are issued while the decision is
-      // unresolved.
+      // unavailable this is an ORDINARY session (see the enforcement
+      // posture note above) — the restriction is the verify_email
+      // nextAction contract plus the completion path below, not a
+      // server-side session restriction.
       const authSession = await issueAuthSession(
         {
           userId: user.id,
@@ -2308,6 +2391,272 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
       }
 
       return issueSessionForAuthUser(user, request);
+    }
+  );
+
+  // ── POST /auth/verify-email/request ─────────────────────────────────
+  // Sends the email-verification link for the SIGNED-IN user's own
+  // address. Authenticated by design: the recipient is always the session
+  // user's email, so the endpoint has no enumeration vector (the
+  // password-reset family needs its per-email budget because it accepts
+  // arbitrary addresses; this one cannot be aimed at another mailbox).
+  // The per-IP route limit bounds send frequency; a distributed sender
+  // would need the victim's session, which is already game over.
+  app.post(
+    '/auth/verify-email/request',
+    {
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      if (!request.authUser) {
+        reply.code(401);
+        return {
+          ok: false,
+          error: 'Unauthorized',
+          code: 'UNAUTHORIZED',
+        };
+      }
+
+      const user = await loadAuthUserById(db, request.authUser.userId, false);
+      if (!user) {
+        reply.code(404);
+        return {
+          ok: false,
+          error: 'User not found',
+          code: 'USER_NOT_FOUND',
+        };
+      }
+
+      // Already verified: answer honestly instead of sending a link that
+      // would be a no-op — the client renders the verified state.
+      if (user.email_verified_at) {
+        return {
+          ok: true,
+          alreadyVerified: true,
+          message: 'Your email address is already verified.',
+        };
+      }
+
+      if (!user.email) {
+        // Accounts created without an email (some OAuth identities) have
+        // nothing to verify. Say so instead of silently succeeding.
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'This account does not have an email address to verify.',
+          code: 'EMAIL_MISSING',
+        };
+      }
+
+      const token = createPublicToken('evf');
+      const tokenHash = hashOpaqueValue(token);
+      const expiresAt = createFutureIsoTimestamp(config.authEmailVerificationTtlSeconds);
+
+      await db.query(
+        `
+          INSERT INTO auth_email_verifications (
+            user_id,
+            email,
+            token_hash,
+            expires_at,
+            requested_ip,
+            requested_user_agent
+          )
+          VALUES ($1, $2, $3, $4, $5, $6)
+        `,
+        [
+          user.id,
+          normalizeAuthEmail(user.email),
+          tokenHash,
+          expiresAt,
+          resolveRequestIpAddress(request),
+          resolveRequestUserAgent(request),
+        ]
+      );
+
+      const verificationUrl = buildEmailVerificationUrl(token);
+      const verificationEmail = buildEmailVerificationEmail(verificationUrl);
+
+      try {
+        await sendAuthEmail({
+          to: normalizeAuthEmail(user.email),
+          subject: verificationEmail.subject,
+          html: verificationEmail.html,
+          text: verificationEmail.text,
+        });
+      } catch (error) {
+        request.log.error({ err: error }, 'Verification email delivery failed');
+        reply.code(502);
+        return {
+          ok: false,
+          error: 'Unable to send the verification email right now',
+          code: 'EMAIL_DELIVERY_FAILED',
+        };
+      }
+
+      const response: {
+        ok: true;
+        message: string;
+        developmentMagicLink?: string;
+        developmentToken?: string;
+      } = {
+        ok: true,
+        message: 'A verification link has been sent to your email address.',
+      };
+
+      if (config.nodeEnv !== 'production' && config.authExposeDevelopmentArtifacts) {
+        response.developmentMagicLink = verificationUrl;
+        response.developmentToken = token;
+      }
+
+      return response;
+    }
+  );
+
+  // ── POST /auth/verify-email/confirm ─────────────────────────────────
+  // Consumes a verification token and sets users.email_verified_at.
+  // PUBLIC (token-authenticated), following the password-reset/confirm
+  // grammar: the token is the secret and the link may be opened on a
+  // device without a session. Possession of the mailbox is the proof —
+  // the same evidence the magic-link family accepts.
+  app.post(
+    '/auth/verify-email/confirm',
+    {
+      config: {
+        rateLimit: {
+          // Token-guessing surface — per-IP limiting is the right control,
+          // matching password-reset/confirm.
+          max: 10,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const bodySchema = z.object({
+        token: z.string().min(20),
+      });
+
+      const payload = bodySchema.parse(request.body ?? {});
+      const tokenHash = hashOpaqueValue(payload.token);
+
+      const client = await db.connect();
+      let verified = false;
+      let failure:
+        | {
+            status: number;
+            body: { ok: false; error: string; code: string };
+          }
+        | null = null;
+
+      try {
+        await client.query('BEGIN');
+
+        const tokenResult = await client.query<EmailVerificationTokenRow>(
+          `
+            SELECT id, user_id, email, expires_at, consumed_at
+            FROM auth_email_verifications
+            WHERE token_hash = $1
+            LIMIT 1
+            FOR UPDATE
+          `,
+          [tokenHash]
+        );
+
+        const tokenRow = tokenResult.rows[0];
+        if (!tokenRow || tokenRow.consumed_at || new Date(tokenRow.expires_at).getTime() <= Date.now()) {
+          await client.query('ROLLBACK');
+          failure = {
+            status: 400,
+            body: {
+              ok: false,
+              error: 'Verification link is invalid or expired',
+              code: 'EMAIL_VERIFICATION_INVALID',
+            },
+          };
+        } else {
+          const user = await loadAuthUserById(client, tokenRow.user_id, true);
+          const tokenEmail = normalizeAuthEmail(tokenRow.email);
+
+          if (!user || !user.email || normalizeAuthEmail(user.email) !== tokenEmail) {
+            // The account was deleted, or its address changed after this
+            // link was issued — the token proves control of an address
+            // this account no longer has. Never verify the new address.
+            await client.query('ROLLBACK');
+            failure = {
+              status: 400,
+              body: {
+                ok: false,
+                error: 'This verification link no longer matches your email address',
+                code: 'EMAIL_VERIFICATION_EMAIL_MISMATCH',
+              },
+            };
+          } else {
+            await client.query(
+              `
+                UPDATE users
+                SET email_verified_at = COALESCE(email_verified_at, NOW())
+                WHERE id = $1
+              `,
+              [user.id]
+            );
+
+            await client.query(
+              `
+                UPDATE auth_email_verifications
+                SET consumed_at = NOW()
+                WHERE id = $1
+              `,
+              [tokenRow.id]
+            );
+
+            // Single effective token per user: a re-sent link supersedes
+            // the outstanding ones (password-reset grammar), so an older
+            // link cannot complete later.
+            await client.query(
+              `
+                UPDATE auth_email_verifications
+                SET consumed_at = NOW()
+                WHERE user_id = $1
+                  AND consumed_at IS NULL
+                  AND id <> $2
+              `,
+              [user.id, tokenRow.id]
+            );
+
+            verified = true;
+            await client.query('COMMIT');
+          }
+        }
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+
+      if (failure) {
+        reply.code(failure.status);
+        return failure.body;
+      }
+
+      if (!verified) {
+        reply.code(500);
+        return {
+          ok: false,
+          error: 'Unable to complete email verification',
+        };
+      }
+
+      return {
+        ok: true,
+        emailVerified: true,
+        message: 'Email address verified',
+      };
     }
   );
 

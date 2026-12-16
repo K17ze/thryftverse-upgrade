@@ -264,6 +264,7 @@ export default function AppNavigator() {
       <Stack.Screen name="BiometricLogin" getComponent={() => require('../screens/BiometricLoginScreen').default} options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="ForgotPassword" getComponent={() => require('../screens/ForgotPasswordScreen').default} />
       <Stack.Screen name="ResetPassword" getComponent={() => require('../screens/ResetPasswordScreen').default} />
+      <Stack.Screen name="VerifyEmail" getComponent={() => require('../screens/VerifyEmailScreen').default} />
       <Stack.Screen name="Personalisation" getComponent={() => require('../screens/PersonalisationScreen').default} options={{ headerShown: false }} />
 
       {/* ── Main Tabs ── */}

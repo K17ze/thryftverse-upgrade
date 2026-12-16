@@ -79,6 +79,66 @@ interface AuthFailureResponse {
   error: string;
 }
 
+/**
+ * Typed next action the signup flow returns when the authoritative risk
+ * decision is not `allow` (backend SignupNextAction). The screen branches
+ * on `type` — never on the message text — so a locale can never hide the
+ * way out of an outcome.
+ */
+export interface SignupNextAction {
+  type: 'verify_email' | 'account_under_review' | 'denied';
+  route: string;
+}
+
+/**
+ * The signup wire contract — four outcomes, one invariant: a persistable
+ * session exists only when `accessToken` is present.
+ *
+ * - allow: session issued, no nextAction — normal entry.
+ * - step_up / unavailable: session issued AND nextAction verify_email —
+ *   the client must land on the verification surface, not the app.
+ * - manual_review: NO token fields exist on this body. There is nothing
+ *   to persist; treating it as a success and storing "a session" would
+ *   fabricate a logged-in state (every later call 401s).
+ */
+interface SignupSessionSuccess {
+  ok: true;
+  user: AuthUser;
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresInSeconds: number;
+  refreshTokenExpiresAt: string;
+  nextAction?: { type: 'verify_email'; route: string };
+}
+
+interface SignupUnderReviewSuccess {
+  ok: true;
+  user: AuthUser;
+  nextAction: { type: 'account_under_review'; route: string };
+}
+
+type SignupSuccessResponse = SignupSessionSuccess | SignupUnderReviewSuccess;
+
+/** What signupWithPassword hands back, per outcome. */
+export type SignupResult =
+  | {
+      outcome: 'allow' | 'verify_email';
+      user: AuthUser;
+      storeUser: { id: string; username: string; avatar: string | null };
+    }
+  | {
+      outcome: 'account_under_review';
+      user: AuthUser;
+    };
+
+/** Signup failure carrying the transport context the screen branches on
+ *  (denied / rate-limited / offline) instead of substring-matching copy. */
+export interface SignupFailureError extends Error {
+  code?: string;
+  status?: number;
+  nextAction?: SignupNextAction;
+}
+
 interface LoginFailureResponse extends AuthFailureResponse {
   code?: string;
   attemptsRemaining?: number;
@@ -145,6 +205,29 @@ export interface LoginWithPasswordError extends Error {
 export interface PasswordResetError extends Error {
   code?: string;
   status?: number;
+}
+
+/** Error shape for email-verification calls — same contract as the
+ *  password-reset family: the invalid-token code (EMAIL_VERIFICATION_INVALID)
+ *  and transport context stay distinct from server prose. */
+export interface EmailVerificationError extends Error {
+  code?: string;
+  status?: number;
+}
+
+interface EmailVerificationRequestSuccessResponse {
+  ok: true;
+  message: string;
+  alreadyVerified?: boolean;
+  developmentMagicLink?: string;
+  developmentToken?: string;
+}
+
+export interface EmailVerificationRequestResult {
+  message: string;
+  alreadyVerified: boolean;
+  developmentMagicLink?: string;
+  developmentToken?: string;
 }
 
 interface TwoFactorEnrollResponse {
@@ -235,6 +318,15 @@ function toFriendlyError(error: unknown, fallback: string) {
 }
 
 async function persistAuthSession(payload: AuthSessionPayload) {
+  // Source-of-truth guard: a session without tokens is not a session. The
+  // manual_review signup outcome carries no tokens — persisting it would
+  // fabricate a logged-in state (§11). Throwing here closes the dishonest
+  // path at the owner layer instead of relying on every call site to
+  // remember the guard.
+  if (!payload.accessToken || !payload.refreshToken) {
+    throw new Error('Refusing to persist an auth session without tokens');
+  }
+
   await setAuthSession({
     userId: payload.user.id,
     accessToken: payload.accessToken,
@@ -356,6 +448,46 @@ function toPasswordResetError(error: unknown, fallback: string): PasswordResetEr
   return resetError;
 }
 
+/**
+ * Signup failures keep the typed nextAction (denied routes the screen to
+ * the support copy) alongside the transport classification, so the screen
+ * branches on outcome — never on message text.
+ */
+function toSignupError(error: unknown, fallback: string): SignupFailureError {
+  if (error instanceof ApiRequestError) {
+    const details = error.details;
+    if (details && typeof details === 'object' && !Array.isArray(details)) {
+      const detailRecord = details as { error?: unknown; code?: unknown; nextAction?: unknown };
+      const signupError = new Error(
+        typeof detailRecord.error === 'string' ? detailRecord.error : fallback
+      ) as SignupFailureError;
+      signupError.code = typeof detailRecord.code === 'string' ? detailRecord.code : undefined;
+      signupError.status = error.status;
+      if (detailRecord.nextAction && typeof detailRecord.nextAction === 'object') {
+        signupError.nextAction = detailRecord.nextAction as SignupNextAction;
+      }
+      // A 429 body has no `code` — fill it so the UI can name the failure.
+      signupError.code = signupError.code ?? transportContextFor(error).code;
+      return signupError;
+    }
+  }
+
+  const signupError = new Error(toFriendlyError(error, fallback)) as SignupFailureError;
+  const context = transportContextFor(error);
+  signupError.code = context.code;
+  signupError.status = context.status;
+  return signupError;
+}
+
+/** Email-verification calls carry the same transport classification. */
+function toEmailVerificationError(error: unknown, fallback: string): EmailVerificationError {
+  const verificationError = new Error(toFriendlyError(error, fallback)) as EmailVerificationError;
+  const context = transportContextFor(error);
+  verificationError.code = context.code;
+  verificationError.status = context.status;
+  return verificationError;
+}
+
 export async function loginWithPassword(input: {
   email: string;
   password: string;
@@ -387,26 +519,52 @@ export async function loginWithPassword(input: {
   }
 }
 
-export async function signupWithPassword(input: { username: string; email: string; password: string; referralCode?: string }) {
+export async function signupWithPassword(input: { username: string; email: string; password: string; referralCode?: string }): Promise<SignupResult> {
   try {
-    const payload = await fetchJson<AuthSuccessResponse | AuthFailureResponse>('/auth/signup', {
+    const payload = await fetchJson<
+      SignupSuccessResponse | (AuthFailureResponse & { code?: string; nextAction?: SignupNextAction })
+    >('/auth/signup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     }, AUTH_FAIL_FAST);
 
-    if (!isAuthSuccess(payload)) {
-      throw new Error('Unable to create account');
+    if (payload.ok !== true) {
+      // 409 email-exists / 403 denied / validation — carry the typed
+      // nextAction (denied) so the screen can route honestly.
+      const signupError = new Error(payload.error || 'Unable to create account') as SignupFailureError;
+      signupError.code = payload.code;
+      signupError.nextAction = payload.nextAction;
+      throw signupError;
     }
 
+    // account_under_review: the account exists but NO session was issued.
+    // Never persist — hand the outcome back so the screen can show the
+    // under-review state without entering the app.
+    if (payload.nextAction?.type === 'account_under_review') {
+      return { outcome: 'account_under_review', user: payload.user };
+    }
+
+    // The wire invariant: a persistable session exists only when tokens
+    // are present. The shipped contract's only token-less 2xx is
+    // account_under_review (handled above) — a token-less body here is
+    // malformed and is refused, never persisted as a fabricated login.
+    if (!('accessToken' in payload)) {
+      throw new Error('Unable to create account right now.');
+    }
+
+    // allow / verify_email: a real session was issued. Persist it, then
+    // report the outcome so the screen routes step_up signups to the
+    // verification surface.
     await persistAuthSession(payload);
 
     return {
+      outcome: payload.nextAction?.type === 'verify_email' ? 'verify_email' : 'allow',
       user: payload.user,
       storeUser: toStoreUser(payload.user),
     };
   } catch (error) {
-    throw new Error(toFriendlyError(error, 'Unable to create account right now.'));
+    throw toSignupError(error, 'Unable to create account right now.');
   }
 }
 
@@ -439,6 +597,79 @@ export async function confirmPasswordReset(
     return { passkeysEnrolled: result.passkeysEnrolled ?? false };
   } catch (error) {
     throw toPasswordResetError(error, 'Unable to reset your password right now.');
+  }
+}
+
+// ── Email verification (onboarding/auth closure) ──────────────────────
+// The completion path for the step_up verify_email nextAction and the
+// verification surface's email row. The request half is authenticated
+// (it emails the session user's own address); the confirm half is
+// public and token-authenticated, following the password-reset grammar.
+
+export async function requestEmailVerification(): Promise<EmailVerificationRequestResult> {
+  try {
+    const payload = await fetchJson<
+      EmailVerificationRequestSuccessResponse | (AuthFailureResponse & { code?: string })
+    >('/auth/verify-email/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    }, AUTH_FAIL_FAST);
+
+    if (!('ok' in payload) || payload.ok !== true) {
+      const failure = payload as AuthFailureResponse & { code?: string };
+      throw new Error(failure.error || 'Unable to send the verification email');
+    }
+
+    return {
+      message: payload.message,
+      alreadyVerified: payload.alreadyVerified === true,
+      developmentMagicLink: payload.developmentMagicLink,
+      developmentToken: payload.developmentToken,
+    };
+  } catch (error) {
+    throw toEmailVerificationError(error, 'Unable to send the verification email right now.');
+  }
+}
+
+export async function confirmEmailVerification(token: string): Promise<{ emailVerified: boolean }> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; emailVerified?: boolean }>(
+      '/auth/verify-email/confirm',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      },
+      AUTH_FAIL_FAST
+    );
+
+    if (payload.ok !== true) {
+      throw new Error('Unable to verify your email');
+    }
+
+    return { emailVerified: payload.emailVerified === true };
+  } catch (error) {
+    throw toEmailVerificationError(error, 'Unable to verify your email right now.');
+  }
+}
+
+/** GET /auth/me — the account record the verification row flips from. */
+export async function fetchAuthMeUser(): Promise<AuthUser> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; user?: AuthUser; error?: string }>(
+      '/auth/me',
+      { method: 'GET' },
+      AUTH_FAIL_FAST
+    );
+
+    if (payload.ok !== true || !payload.user) {
+      throw new Error(payload.error || 'Unable to load your account');
+    }
+
+    return payload.user;
+  } catch (error) {
+    throw toEmailVerificationError(error, 'Unable to load your account right now.');
   }
 }
 

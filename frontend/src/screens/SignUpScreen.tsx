@@ -10,7 +10,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
-import { signupWithPassword, loginWithAppleIdentityToken, loginWithGoogleIdToken } from '../services/authApi';
+import { signupWithPassword, loginWithAppleIdentityToken, loginWithGoogleIdToken, AUTH_ERROR_CODE_RATE_LIMITED, type SignupFailureError } from '../services/authApi';
 import { track, trackFunnelStep } from '../analytics/track';
 import { AppInput } from '../components/ui/AppInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -21,12 +21,19 @@ import { useHaptic } from '../hooks/useHaptic';
 import { Motion } from '../theme/motionTokens';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { Control, DockConstants, Radius, Space, Stroke, Typography } from '../theme/designTokens';
+import { IconSize } from '../theme/iconTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { StepProgressIndicator } from '../onboarding/StepProgressIndicator';
 
 WebBrowser.maybeCompleteAuthSession();
 
 type SignUpStep = 0 | 1 | 2;
+
+// The payload's '/support' route, mapped to the surface a session-less
+// user can actually reach: the public support page (the in-app
+// HelpSupport screen requires a session this user does not have). Same
+// established link grammar as the terms/privacy targets below.
+const SUPPORT_URL = 'https://thryftverse.com/support';
 
 export default function SignUpScreen() {
   const navigation = useNavigation<any>();
@@ -58,6 +65,13 @@ export default function SignUpScreen() {
   // Depop email-taken recovery: the signup error carries a "Log in" path
   // (signup_email_existing_error → "…please use another or Log in").
   const [showLoginRecovery, setShowLoginRecovery] = useState(false);
+  // Risk-engine outcomes that are not a normal entry. account_under_review:
+  // the account exists but NO session was issued — the screen replaces the
+  // form with the honest under-review state and never enters MainTabs.
+  // denied: the risk engine refused the account — the error line gains the
+  // support path the payload names.
+  const [underReview, setUnderReview] = useState(false);
+  const [deniedOutcome, setDeniedOutcome] = useState(false);
   const reducedMotionEnabled = useReducedMotion();
 
   const hasGoogleOAuth = Boolean(
@@ -256,6 +270,13 @@ export default function SignUpScreen() {
 
   const handleBack = useCallback(() => {
     haptic.light();
+    // The under-review state replaced the form — stepping "back" would be
+    // a control with no visible effect. Leaving the screen is the honest
+    // exit (the user can sign up with a different email from the door).
+    if (underReview) {
+      navigation.goBack();
+      return;
+    }
     if (step > 0) {
       setStep((s) => (s - 1) as SignUpStep);
       setErrorMsg('');
@@ -266,7 +287,7 @@ export default function SignUpScreen() {
     } else {
       navigation.goBack();
     }
-  }, [step, haptic, navigation]);
+  }, [step, underReview, haptic, navigation]);
 
   const handleSignUp = async () => {
     if (isSubmitting) return;
@@ -306,18 +327,49 @@ export default function SignUpScreen() {
         password,
         ...(normalizedReferralCode ? { referralCode: normalizedReferralCode } : {}) });
 
+      if (result.outcome === 'account_under_review') {
+        // The account exists but NO session was issued — never enter the
+        // app, never fabricate a logged-in state. Show the honest
+        // under-review state with the support path.
+        setUnderReview(true);
+        track('user_signed_up', { method: 'email', outcome: 'account_under_review' });
+        return;
+      }
+
+      if (result.outcome === 'verify_email') {
+        // The risk engine asked for email verification before full
+        // access. The session is real (persisted by the service), but the
+        // store is deliberately NOT logged in here: logging in flips
+        // isAuthenticated, which remounts the root navigator at MainTabs
+        // and would swallow this navigation. VerifyEmailScreen completes
+        // the entry (login + MainTabs) once verification is confirmed.
+        track('user_signed_up', { method: 'email', outcome: 'verify_email' });
+        trackFunnelStep('signup', 'signup_completed', { method: 'email' });
+        navigation.replace('VerifyEmail');
+        return;
+      }
+
       login(result.storeUser);
       setTwoFactorEnabled(result.user.twoFactorEnabled);
-      track('user_signed_up', { method: 'email' });
+      track('user_signed_up', { method: 'email', outcome: result.outcome });
       trackFunnelStep('signup', 'signup_completed', { method: 'email' });
       navigation.replace('MainTabs');
     } catch (error) {
-      const message = (error as Error).message || t('signUp.errors.createFailed');
-      setErrorMsg(message);
+      const signupError = error as SignupFailureError;
+      const message = signupError.message || t('signUp.errors.createFailed');
       // The backend returns 409 "An account with this email already
       // exists" for a taken email — offer Depop's recovery path ("please
       // use another or Log in") instead of a dead-end error.
       setShowLoginRecovery(/already exists|already in use|is taken/i.test(message));
+      // deny → the risk engine refused the account: the error line gains
+      // the support path the payload names. Branch on the typed
+      // nextAction (or the 403 it rides on), never on message text.
+      setDeniedOutcome(signupError.nextAction?.type === 'denied' || signupError.status === 403);
+      if (signupError.status === 429 || signupError.code === AUTH_ERROR_CODE_RATE_LIMITED) {
+        setErrorMsg(t('errors.rateLimited'));
+      } else {
+        setErrorMsg(message);
+      }
       triggerErrorFeedback();
     } finally {
       setIsSubmitting(false);
@@ -347,6 +399,31 @@ export default function SignUpScreen() {
         </AnimatedPressable>
       </View>
 
+      {/* Under review — the risk engine held the account (manual_review).
+          No session was issued, so there is nothing to enter: the form is
+          replaced by the honest outcome state with the support path the
+          payload names. The progress bar and the form never render for a
+          user who cannot proceed. */}
+      {underReview ? (
+        <View style={styles.outcomeContainer}>
+          <AppIcon concept="shield" size={IconSize.display} color="textMuted" accessible={false} />
+          <Text style={styles.outcomeTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">
+            {t('signUp.underReview.title')}
+          </Text>
+          <Text style={styles.outcomeBody} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('signUp.underReview.body')}
+          </Text>
+          <AppButton
+            title={t('signUp.contactSupport')}
+            onPress={() => void Linking.openURL(SUPPORT_URL)}
+            variant="primary"
+            size="lg"
+            style={styles.outcomeAction}
+            accessibilityLabel={t('signUp.contactSupportA11y')}
+          />
+        </View>
+      ) : (
+        <>
       {/* Progress — segmented, honest (StepProgressIndicator, REA 2026-12-15:
           neither TikTok's NUJ nor Instagram's data-driven signup paints a bar
           that claims completion the flow hasn't earned). The old fill bar hit
@@ -687,6 +764,16 @@ export default function SignUpScreen() {
                   {' '}{t('signUp.loginLink')}
                 </Text>
               ) : null}
+              {deniedOutcome ? (
+                <Text
+                  style={styles.errorLoginLink}
+                  onPress={() => void Linking.openURL(SUPPORT_URL)}
+                  accessibilityRole="link"
+                  accessibilityLabel={t('signUp.contactSupportA11y')}
+                >
+                  {' '}{t('signUp.contactSupport')}
+                </Text>
+              ) : null}
             </Reanimated.Text>
           )}
 
@@ -718,6 +805,8 @@ export default function SignUpScreen() {
           </Reanimated.View>
         </View>
       </KeyboardAwareScrollView>
+        </>
+      )}
     </SafeAreaView>
   );
 }
@@ -870,6 +959,39 @@ function createStyles(colors: ThemeColors) {
   termsLink: { fontFamily: Typography.family.semibold, color: colors.textPrimary, textDecorationLine: 'underline' },
 
   footer: { paddingBottom: Space.sm, position: 'relative' },
+
+  // Under-review outcome state — the screen's honest dead-end: one icon,
+  // one sentence, one way out. No progress bar, no form, no fabricated
+  // entry into the app.
+  outcomeContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Space.lg,
+    paddingBottom: Space.lg,
+  },
+  outcomeTitle: {
+    fontSize: TypographyV2.screenTitle.size,
+    fontFamily: TypographyV2.screenTitle.fontFamily,
+    color: colors.textPrimary,
+    lineHeight: TypographyV2.screenTitle.lineHeight,
+    letterSpacing: TypographyV2.screenTitle.letterSpacing,
+    marginTop: Space.lg,
+    marginBottom: Space.md,
+    textAlign: 'center',
+  },
+  outcomeBody: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
+    maxWidth: 300,
+  },
+  outcomeAction: {
+    marginTop: Space.lg,
+    alignSelf: 'stretch',
+  },
   errorText: { color: colors.dangerText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textAlign: 'center', marginBottom: Space.smMd },
   // Recovery link inside the error line — weight + underline affordance in
   // the same danger hue, matching Depop's bold-not-coloured link grammar.

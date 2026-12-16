@@ -6,6 +6,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import {
   resolveEmailRowKeys,
   resolveIdentityRowKeys,
+  type EmailVerificationSendState,
   type KycStatusValue,
 } from '../../domain/verification';
 import { AppIcon } from '../common/AppIcon';
@@ -18,6 +19,15 @@ export interface VerificationStatusSectionProps {
   kycVerified: boolean;
   kycStatus?: KycStatusValue | null;
   onStartKyc?: () => void;
+  /** Sends the email-verification link — the email row's action while
+   *  the address is unverified. Omitted: the row stays a status read. */
+  onSendVerificationEmail?: () => void;
+  /** Lifecycle of that action — drives the row's honest copy (only the
+   *  'sent' state may claim an inbox). */
+  verificationSendState?: EmailVerificationSendState;
+  /** Resolved failure copy for the send action (rate-limit / offline /
+   *  delivery). Rendered in the danger tone over the subtitle slot. */
+  verificationSendError?: string;
 }
 
 interface VerificationRowProps {
@@ -27,6 +37,10 @@ interface VerificationRowProps {
   verified: boolean;
   pending?: boolean;
   onPress?: () => void;
+  /** Accessible name for the pressable row — defaults to the title. */
+  pressLabel?: string;
+  /** Renders the subtitle in the danger tone (action failures). */
+  subtitleDanger?: boolean;
 }
 
 function VerifiedBanner({ verified }: { verified: boolean }) {
@@ -80,6 +94,8 @@ function VerificationRow({
   verified,
   pending,
   onPress,
+  pressLabel,
+  subtitleDanger,
 }: VerificationRowProps) {
   const { colors } = useAppTheme();
 
@@ -97,7 +113,12 @@ function VerificationRow({
         <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>
           {title}
         </Text>
-        <Text style={[styles.rowSubtitle, { color: colors.textMuted }]}>
+        <Text
+          style={[
+            styles.rowSubtitle,
+            { color: subtitleDanger ? colors.dangerText : colors.textMuted },
+          ]}
+        >
           {subtitle}
         </Text>
       </View>
@@ -144,7 +165,7 @@ function VerificationRow({
           { opacity: pressed ? 0.7 : 1, minHeight: MIN_TOUCH_TARGET },
         ]}
         accessibilityRole="button"
-        accessibilityLabel={title}
+        accessibilityLabel={pressLabel ?? title}
       >
         {content}
       </Pressable>
@@ -159,6 +180,9 @@ export function VerificationStatusSection({
   kycVerified,
   kycStatus,
   onStartKyc,
+  onSendVerificationEmail,
+  verificationSendState = 'idle',
+  verificationSendError,
 }: VerificationStatusSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('verification');
@@ -173,8 +197,15 @@ export function VerificationStatusSection({
     effectiveStatus === 'rejected' ||
     effectiveStatus === 'expired';
   const showIdentityButton = onStartKyc !== undefined && identityActionable;
-  const emailKeys = resolveEmailRowKeys(emailVerified);
+  const emailKeys = resolveEmailRowKeys(emailVerified, verificationSendState);
   const identityKeys = resolveIdentityRowKeys(effectiveStatus);
+
+  // The email row's action: while unverified the row IS the send control
+  // (the same whole-row grammar the identity row uses for Start). While
+  // a send is in flight the row is a status read — no double-tap.
+  const emailSendable = !emailVerified && onSendVerificationEmail !== undefined;
+  const emailRowBusy = verificationSendState === 'sending';
+  const showErrorSubtitle = emailSendable && verificationSendState === 'error' && !!verificationSendError;
 
   return (
     <View style={styles.container}>
@@ -182,9 +213,13 @@ export function VerificationStatusSection({
 
       <VerificationRow
         title={t('steps.emailTitle')}
-        subtitle={t(emailKeys.subtitleKey)}
+        subtitle={showErrorSubtitle ? (verificationSendError as string) : t(emailKeys.subtitleKey)}
         value={t(emailKeys.valueKey)}
         verified={emailVerified}
+        pending={verificationSendState === 'sending' || verificationSendState === 'sent'}
+        onPress={emailSendable && !emailRowBusy ? onSendVerificationEmail : undefined}
+        pressLabel={emailSendable ? t('steps.emailSendA11y') : undefined}
+        subtitleDanger={showErrorSubtitle}
       />
 
       <VerificationRow

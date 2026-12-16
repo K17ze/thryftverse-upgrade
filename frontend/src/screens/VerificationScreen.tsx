@@ -9,7 +9,7 @@ import {
   KycFlowCard,
   Dac7Section,
   VerificationFooter } from '../components/verification';
-import { useVerificationStatus, useKycFlow, useDac7Flow } from '../hooks/verification';
+import { useVerificationStatus, useKycFlow, useDac7Flow, useEmailVerification } from '../hooks/verification';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 
@@ -25,6 +25,9 @@ export default function VerificationScreen({ navigation }: Props) {
     kycStatus: status.kycStatus?.status ?? null,
     refreshKycStatus: status.refreshKycStatus });
   const dac7Flow = useDac7Flow({ onSaved: status.applyDac7Info });
+  // The email row's action: send the verification link, with honest
+  // rate-limit/offline attribution and already-verified reconciliation.
+  const emailVerification = useEmailVerification();
 
   return (
     <FlagshipScreen
@@ -65,10 +68,13 @@ export default function VerificationScreen({ navigation }: Props) {
           />
         ) : (
           <VerificationStatusSection
-            emailVerified={status.emailVerified}
+            emailVerified={status.emailVerified || emailVerification.alreadyVerified}
             kycVerified={status.kycVerified}
             kycStatus={status.kycStatus?.status ?? null}
             onStartKyc={kycFlow.start}
+            onSendVerificationEmail={() => void emailVerification.send()}
+            verificationSendState={emailVerification.sendState}
+            verificationSendError={emailVerification.sendError}
           />
         )}
 
