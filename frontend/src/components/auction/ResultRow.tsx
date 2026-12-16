@@ -1,5 +1,6 @@
 import React, { memo, useMemo } from 'react';
 import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
+import { getCategoryFocalPoint } from '../../utils/media';
 import {
   View,
   StyleSheet,
@@ -91,6 +92,7 @@ export const ResultRow = memo(function ResultRow({
             style={styles.resultImage}
             containerStyle={StyleSheet.absoluteFill}
             contentFit="cover"
+            focalPoint={getCategoryFocalPoint(item.category)}
           />
         ) : (
           <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} />

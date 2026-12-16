@@ -5,6 +5,7 @@ import { AspectRatio, Control, FeedLayout, LetterSpacing, PressScale, Radius, Sp
 import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { resolveAuctionBidCountText } from '../../utils/auctionCopyResolution';
+import { getCategoryFocalPoint } from '../../utils/media';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -15,6 +16,12 @@ interface Props {
   title: string;
   imageUrl: string | null;
   brand?: string | null;
+  /** Lot category — drives the art-directed cover crop, the same treatment the
+   *  browse card ships (ProductCard: `getCategoryFocalPoint(item.category)`).
+   *  The `/auctions` wire carries it on every card row; when a surface's
+   *  payload genuinely omits it the utility's neutral default anchors the
+   *  crop instead of a blind center cover. */
+  category?: string | null;
   /** 1ZE primary text e.g. "24.60 1ZE" */
   primaryText: string;
   /** Local currency e.g. "£123.00" */
@@ -58,6 +65,7 @@ function AuctionGridCardBase({
   title,
   imageUrl,
   brand,
+  category,
   primaryText,
   equivalentText,
   valueState = 'current',
@@ -116,6 +124,10 @@ function AuctionGridCardBase({
           style={styles.image}
           containerStyle={styles.imageContainer}
           contentFit="cover"
+          // Category-sensitive focal crop — same treatment the browse card
+          // ships (ProductCard). The auction list wire has no per-media
+          // focalPoint, so the category heuristic is the whole answer.
+          focalPoint={getCategoryFocalPoint(category)}
         />
         {/* Single live dot — not a full badge */}
         {state === 'live' && (

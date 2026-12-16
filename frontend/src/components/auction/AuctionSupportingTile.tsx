@@ -5,6 +5,7 @@ import { AspectRatio, Radius, Space, Typography } from '../../theme/designTokens
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { getCategoryFocalPoint } from '../../utils/media';
 import { AuctionValueLockup } from './AuctionValueLockup';
 
 interface Props {
@@ -12,6 +13,9 @@ interface Props {
   imageUrl: string | null;
   /** Brand name shown above the title for card hierarchy completeness */
   brand?: string | null;
+  /** Lot category — drives the art-directed cover crop via the shared
+   *  category focal heuristic (same treatment as the grid card). */
+  category?: string | null;
   /** 1ZE primary text e.g. "24.60 1ZE" */
   primaryText: string;
   /** Local currency e.g. "£123.00" */
@@ -30,6 +34,7 @@ function AuctionSupportingTileBase({
   title,
   imageUrl,
   brand,
+  category,
   primaryText,
   equivalentText,
   valueState = 'current',
@@ -55,6 +60,7 @@ function AuctionSupportingTileBase({
           style={styles.image}
           containerStyle={styles.imageContainer}
           contentFit="cover"
+          focalPoint={getCategoryFocalPoint(category)}
         />
         {/* Single live dot only */}
         {state === 'live' && (

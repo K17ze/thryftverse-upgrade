@@ -64,6 +64,7 @@ export function LiveComposition({
         title={featured.title}
         imageUrl={featured.imageUrl || null}
         brand={featured.brand ?? null}
+        category={featured.category ?? null}
         primaryText={featuredValue.primaryText}
         equivalentText={featuredValue.equivalentText}
         valueState={valueStateForStanding(featuredStanding)}
@@ -115,6 +116,7 @@ export function LiveComposition({
                   title={item.title}
                   imageUrl={item.imageUrl || null}
                   brand={item.brand}
+                  category={item.category}
                   primaryText={valueLockup.primaryText}
                   equivalentText={valueLockup.equivalentText}
                   valueState={valueStateForStanding(standing)}
