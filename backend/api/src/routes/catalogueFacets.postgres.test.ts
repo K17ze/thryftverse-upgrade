@@ -85,6 +85,11 @@ test('embedded PostgreSQL proves catalogue counts and search/browse filter seman
     const body = await read();
     assert.deepEqual(counts(body.groups.brands), { Nike: 34, nike: 34, 'Nike Golf': 1, Adidas: 1 });
     assert.deepEqual(counts(body.groups.sizes), { S: 34, XS: 1, M: 1 });
+    // The conditions group: every fixture row carries condition 'good', so
+    // the count is the fixture's whole visible set — 40 inserted rows minus
+    // sold, draft and the suspended seller's row (37), blanks and null-brand
+    // rows included (the condition filter never looks at brand).
+    assert.deepEqual(counts(body.groups.conditions), { good: 37 });
     assert.equal(body.groups.brands.matchLeg, 'browse');
     assert.equal(body.groups.brands.truncated, false);
     assert.deepEqual(await read('page=99&limit=1&sort=price_desc&cursor=ignored'), body);

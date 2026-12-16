@@ -64,6 +64,45 @@ type ConversationRow =
   | { kind: 'message'; message: ChatMessage }
   | { kind: 'typing' };
 
+/**
+ * The Browse handoff contract — what "View results" carries. The updates are
+ * exactly the fields BrowseFilterState owns; the query text is what Browse's
+ * search runs. Colours, styles and `sustainableOnly` have no Browse filter
+ * slot, so they never enter `updates` — styles ride the query only when they
+ * are the sole descriptive signal (the composition below). Exported for the
+ * handoff contract tests: the chip row, the confidence count and the
+ * affordance gate all read this mapping, so it is the single source of what
+ * the handoff can act on.
+ */
+export function browseHandoffFromFilters(filters: SearchFilters): {
+  updates: Partial<BrowseFilterState>;
+  queryText: string;
+} {
+  const updates: Partial<BrowseFilterState> = {};
+  if (filters.brands?.length) updates.brands = filters.brands;
+  if (filters.sizes?.length) updates.sizes = filters.sizes;
+  // The parser maps condition keywords onto the ListingCondition union
+  // (CONDITION_MAP in the service), so the first value is a valid browse
+  // condition — a targeted cast, not an `any` escape.
+  const condition = filters.conditions?.[0];
+  if (condition) updates.condition = condition as BrowseFilterState['condition'];
+  // The price chip promises a bound — Browse must open with that bound
+  // applied, or the displayed filter is a scope the destination ignores.
+  if (filters.priceRange?.min !== undefined) updates.priceMin = filters.priceRange.min;
+  if (filters.priceRange?.max !== undefined) updates.priceMax = filters.priceRange.max;
+  // Use the first category as the search query so Browse's text filter
+  // catches category-relevant listings. `||` not `??`: an empty array
+  // joins to '' (not nullish), which must still fall through to brands
+  // and styles rather than committing an empty query.
+  const queryText =
+    filters.categories?.join(' ') ||
+    filters.brands?.join(' ') ||
+    filters.styles?.join(' ') ||
+    '';
+  if (queryText) updates.query = queryText;
+  return { updates, queryText };
+}
+
 export default function ConversationalSearchScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
@@ -194,28 +233,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
   // ── Navigate to Browse with extracted filters applied ──
   const handleViewResults = useCallback(
     (filters: SearchFilters) => {
-      const updates: Partial<BrowseFilterState> = {};
-      if (filters.brands?.length) updates.brands = filters.brands;
-      if (filters.sizes?.length) updates.sizes = filters.sizes;
-      // The parser maps condition keywords onto the ListingCondition union
-      // (CONDITION_MAP in the service), so the first value is a valid browse
-      // condition — a targeted cast, not an `any` escape.
-      const condition = filters.conditions?.[0];
-      if (condition) updates.condition = condition as BrowseFilterState['condition'];
-      // The price chip promises a bound — Browse must open with that bound
-      // applied, or the displayed filter is a scope the destination ignores.
-      if (filters.priceRange?.min !== undefined) updates.priceMin = filters.priceRange.min;
-      if (filters.priceRange?.max !== undefined) updates.priceMax = filters.priceRange.max;
-      // Use the first category as the search query so Browse's text filter
-      // catches category-relevant listings. `||` not `??`: an empty array
-      // joins to '' (not nullish), which must still fall through to brands
-      // and styles rather than committing an empty query.
-      const queryText =
-        filters.categories?.join(' ') ||
-        filters.brands?.join(' ') ||
-        filters.styles?.join(' ') ||
-        '';
-      if (queryText) updates.query = queryText;
+      const { updates, queryText } = browseHandoffFromFilters(filters);
       navigation.navigate('Browse', {
         categoryId: 'search',
         title: t('browseTitle'),
@@ -244,27 +262,35 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
     [colors.surfaceAlt, colors.border, colors.textSecondary],
   );
 
-  // ── Build the list of filter chips for an assistant message ──
-  const buildFilterChips = useCallback(
-    (filters: SearchFilters): { label: string; key: string }[] => {
-      const chips: { label: string; key: string }[] = [];
+  // ── The parse disclosure — every dimension the parser matched ──
+  // One table feeds three readers: the chip row (the `actable` subset — the
+  // handoff's filter preview), the confidence count, and the trust
+  // citation. Colours and styles are `actable: false` because Browse's
+  // filter contract (BrowseFilterState) has no colour or style slot — a
+  // chip for them would promise a refinement "View results" cannot keep
+  // (AGENTS.md §11). They stay in the table so the assistant's summary and
+  // the trust signal still disclose what was understood; the parser itself
+  // is unchanged and the backend keeps parsing them.
+  const buildMatchedDimensions = useCallback(
+    (filters: SearchFilters): { label: string; key: string; actable: boolean }[] => {
+      const dimensions: { label: string; key: string; actable: boolean }[] = [];
       if (filters.brands?.length) {
-        chips.push({ label: t('filters.brand', { value: filters.brands.join(', ') }), key: 'brand' });
+        dimensions.push({ label: t('filters.brand', { value: filters.brands.join(', ') }), key: 'brand', actable: true });
       }
       if (filters.categories?.length) {
-        chips.push({ label: t('filters.category', { value: filters.categories.join(', ') }), key: 'cat' });
+        dimensions.push({ label: t('filters.category', { value: filters.categories.join(', ') }), key: 'cat', actable: true });
       }
       if (filters.sizes?.length) {
-        chips.push({ label: t('filters.size', { value: filters.sizes.join(', ') }), key: 'size' });
+        dimensions.push({ label: t('filters.size', { value: filters.sizes.join(', ') }), key: 'size', actable: true });
       }
       if (filters.conditions?.length) {
-        chips.push({ label: t('filters.condition', { value: filters.conditions.join(', ') }), key: 'cond' });
+        dimensions.push({ label: t('filters.condition', { value: filters.conditions.join(', ') }), key: 'cond', actable: true });
       }
       if (filters.colors?.length) {
-        chips.push({ label: t('filters.colour', { value: filters.colors.join(', ') }), key: 'colour' });
+        dimensions.push({ label: t('filters.colour', { value: filters.colors.join(', ') }), key: 'colour', actable: false });
       }
       if (filters.styles?.length) {
-        chips.push({ label: t('filters.style', { value: filters.styles.join(', ') }), key: 'style' });
+        dimensions.push({ label: t('filters.style', { value: filters.styles.join(', ') }), key: 'style', actable: false });
       }
       if (filters.priceRange) {
         const { min, max } = filters.priceRange;
@@ -273,9 +299,9 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
         if (min !== undefined && max !== undefined) priceLabel += `${formatFromFiat(min, 'GBP', fiat)}–${formatFromFiat(max, 'GBP', fiat)}`;
         else if (max !== undefined) priceLabel += t('filters.priceUnder', { value: formatFromFiat(max, 'GBP', fiat) });
         else if (min !== undefined) priceLabel += t('filters.priceOver', { value: formatFromFiat(min, 'GBP', fiat) });
-        chips.push({ label: priceLabel, key: 'price' });
+        dimensions.push({ label: priceLabel, key: 'price', actable: true });
       }
-      return chips;
+      return dimensions;
     },
     [formatFromFiat, t],
   );
@@ -283,17 +309,28 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
   // ── Render an assistant message bubble ──
   const renderAssistantMessage = useCallback(
     (message: ChatMessage) => {
-      const chips = message.filterResults ? buildFilterChips(message.filterResults) : [];
-      const hasResults = !!message.filterResults && chips.length > 0;
-      // Confidence is derived from the number of matched keywords (honest
+      const dimensions = message.filterResults ? buildMatchedDimensions(message.filterResults) : [];
+      // The chips are the handoff's filter preview — only the dimensions the
+      // Browse handoff carries. Confidence and the trust citation describe
+      // the full parse (what was understood), not just the actable subset,
+      // so a colour-only parse still reads as "matched" in the disclosure
+      // while offering no filter it cannot apply.
+      const chips = dimensions.filter((dimension) => dimension.actable);
+      const handoff = message.filterResults ? browseHandoffFromFilters(message.filterResults) : null;
+      // View results appears when the handoff carries something Browse can
+      // act on — an applied filter or a query to run. A parse with only
+      // unactable dimensions and no query (colour alone) gets no button:
+      // the old gate offered one that handed off nothing.
+      const canHandOff = handoff !== null && Object.keys(handoff.updates).length > 0;
+      // Confidence is derived from the number of matched dimensions (honest
       // heuristic — the service uses deterministic keyword matching, not an
       // LLM). 3+ matches = high, 1–2 = medium, 0 = low.
-      const matchedCount = chips.length;
+      const matchedCount = dimensions.length;
       const confidence: AIConfidence =
         matchedCount >= 3 ? 'high' : matchedCount >= 1 ? 'medium' : 'low';
       const matchedSource =
         matchedCount > 0
-          ? t('trust.matchedKeywords', { keywords: chips.map((c) => c.label).join(', ') })
+          ? t('trust.matchedKeywords', { keywords: dimensions.map((dimension) => dimension.label).join(', ') })
           : t('trust.noMatch');
       return (
         <View
@@ -332,7 +369,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
           )}
 
           {/* View results + refinement suggestions */}
-          {hasResults && message.filterResults && (
+          {canHandOff && message.filterResults && (
             <View style={localStyles.actionsRow}>
               <AnimatedPressable
                 style={[
@@ -409,7 +446,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
       colors.brand,
       colors.surfaceAlt,
       colors.border,
-      buildFilterChips,
+      buildMatchedDimensions,
       renderFilterChip,
       handleViewResults,
       sendQuery,

@@ -1,8 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { createSearchAdapter, type SearchQuery } from '../lib/searchAdapter.js';
-import type { RetrievalMeta } from '../lib/retrievalMeta.js';
 
 type ConversationalSearchRouteDependencies = {
   app: FastifyInstance;
@@ -10,9 +8,12 @@ type ConversationalSearchRouteDependencies = {
   readDb: Pool;
 };
 
+// `limit` bounded the adapter page this route used to compute. The route is
+// parse-only now (see the POST handler), so the field is gone from the schema
+// — zod strips unknown keys, so an older client still sending `limit` is
+// unaffected.
 const conversationalSearchSchema = z.object({
   query: z.string().trim().min(1).max(300),
-  limit: z.coerce.number().int().min(1).max(100).default(24),
 });
 
 const BRAND_KEYWORDS: string[] = [
@@ -147,26 +148,6 @@ function extractFilters(query: string): ParsedFilters {
   return filters;
 }
 
-function buildSearchQueryText(parsed: ParsedFilters, originalQuery: string): string {
-  const tokens: string[] = [];
-  if (parsed.brands) tokens.push(...parsed.brands);
-  if (parsed.categories) tokens.push(...parsed.categories);
-  if (parsed.colors) tokens.push(...parsed.colors);
-  if (parsed.styles) tokens.push(...parsed.styles);
-  if (tokens.length === 0) return originalQuery;
-  return tokens.join(' ');
-}
-
-function buildSearchFilters(parsed: ParsedFilters): SearchQuery['filters'] {
-  const filters: SearchQuery['filters'] = {};
-  if (parsed.categories?.length) filters.category = parsed.categories[0];
-  if (parsed.conditions?.length) filters.condition = parsed.conditions[0];
-  if (parsed.sizes?.length) filters.size = parsed.sizes[0];
-  if (parsed.priceRange?.min !== undefined) filters.minPrice = parsed.priceRange.min;
-  if (parsed.priceRange?.max !== undefined) filters.maxPrice = parsed.priceRange.max;
-  return filters;
-}
-
 /**
  * Curated starting prompts for the conversational-search empty state.
  * Served from the backend so the list can be tuned without an app release.
@@ -202,49 +183,41 @@ export function registerConversationalSearchRoutes({
       };
     }
 
-    const { query, limit } = parsed.data;
+    const { query } = parsed.data;
     const parsedFilters = extractFilters(query);
 
-    const searchQuery: SearchQuery = {
-      query: buildSearchQueryText(parsedFilters, query),
-      filters: buildSearchFilters(parsedFilters),
-      limit,
+    // ── Parse-only contract ────────────────────────────────────────────────
+    // This route PARSES; it does not retrieve. The product's contract is the
+    // handoff: the client shows what was understood and refines the results
+    // in Browse, which re-runs the live search with the parsed filters. No
+    // client has ever consumed a result page from here (native reads only
+    // `parsedFilters`; the web resolves its own listings through
+    // `data.listings`), so the adapter page this route used to compute was
+    // dead work on every conversational query — and its `total` was an
+    // unlabeled page length, never a match count (the /search route's own
+    // contract is explicit that a page length is not a total). Both fields
+    // are gone rather than labelled, because with no items computed there is
+    // nothing honest to label.
+    //
+    // Two consequences worth stating:
+    //   • The live-status re-check the /search items leg performs (index ids
+    //     re-verified against live listing rows, because the index can lag
+    //     sold/paused/deleted state) dissolves with the compute — a
+    //     parse-only response returns no index documents, so there is
+    //     nothing stale to re-check.
+    //   • No I/O remains: body validation (400) is the only rejection path,
+    //     so the old 500 branch is removed rather than kept as dead code.
+    //
+    // Honest capability marker, unchanged: this is deterministic keyword
+    // parsing, NOT an AI/ML model. `retrievalMeta.method` stays
+    // 'keyword_parser'; the embedder/engine fields described a retrieval
+    // engine this route no longer runs, so they are not claimed here.
+    return {
+      ok: true,
+      query,
+      method: 'heuristic keyword matching, not AI',
+      retrievalMeta: { method: 'keyword_parser' as const },
+      parsedFilters,
     };
-
-    try {
-      const adapter = createSearchAdapter();
-      const results = await adapter.search(searchQuery);
-      const info = adapter.retrievalInfo();
-      // Honest capability marker: this route parses natural language into
-      // structured filters via keyword rules — it is NOT an AI/ML model.
-      // The structured retrievalMeta.method is 'keyword_parser' so the API
-      // contract is honest even if the product label stays "conversational".
-      const retrievalMeta: RetrievalMeta = {
-        method: 'keyword_parser',
-        embedderConfigured: info.embedderConfigured,
-        searchEngineVersion: info.searchEngineVersion,
-      };
-      return {
-        ok: true,
-        query,
-        method: 'heuristic keyword matching, not AI',
-        retrievalMeta,
-        parsedFilters,
-        total: results.length,
-        items: results.map((result) => ({
-          score: result.score,
-          ...result.document,
-        })),
-      };
-    } catch (error) {
-      request.log.error({ err: error, query }, 'Conversational search failed');
-      reply.code(500);
-      return {
-        ok: false,
-        error: 'Conversational search failed',
-        method: 'heuristic keyword matching, not AI',
-        parsedFilters,
-      };
-    }
   });
 }

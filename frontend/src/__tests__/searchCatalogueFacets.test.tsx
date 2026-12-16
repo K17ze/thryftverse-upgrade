@@ -16,6 +16,7 @@ const facetResponse = (brand: string, count: number) => ({
   groups: {
     brands: { options: [{ value: brand, label: brand.trim(), count }], matchLeg: 'primary', truncated: false },
     sizes: { options: [], matchLeg: 'primary', truncated: false },
+    conditions: { options: [{ value: 'good', label: 'good', count: 53 }], matchLeg: 'primary', truncated: false },
   },
 });
 
@@ -46,6 +47,9 @@ describe('native catalogue refinements', () => {
     expect(facetsUrl.searchParams.get('sizes')?.split(',').map(decodeURIComponent)).toEqual(filters.sizes);
     expect(api.fetchJson.mock.calls[0][2]).toEqual({ signal: controller.signal });
     expect(catalogue.groups.brands.options[0]).toEqual({ value: filters.brands[0], label: 'Levi, Strauss', count: 12 });
+    // The conditions group rides the same schema — the live condition counts
+    // the filter sheet's Condition section reads in live search mode.
+    expect(catalogue.groups.conditions.options[0]).toEqual({ value: 'good', label: 'good', count: 53 });
     expect(search.total).toBe(53);
   });
 
@@ -75,6 +79,7 @@ describe('native catalogue refinements', () => {
       await act(async () => { renderer = TestRenderer.create(render([])); });
       await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       expect(state.data?.groups.brands.options[0].count).toBe(9);
+      expect(state.data?.groups.conditions.options[0].count).toBe(53);
       await act(async () => renderer.update(render(['Other'])));
       expect(state.data).toBeUndefined();
       expect(state.loading).toBe(true);

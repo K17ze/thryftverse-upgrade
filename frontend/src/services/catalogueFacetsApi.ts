@@ -15,7 +15,7 @@ const facetsSchema = z.object({
   ok: z.literal(true),
   scope: z.literal('filtered_catalogue'),
   countMeaning: z.literal('all_other_supported_filters'),
-  groups: z.object({ brands: groupSchema, sizes: groupSchema }),
+  groups: z.object({ brands: groupSchema, sizes: groupSchema, conditions: groupSchema }),
 });
 
 export type CatalogueFacets = z.infer<typeof facetsSchema>;

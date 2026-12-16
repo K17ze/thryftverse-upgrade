@@ -49,6 +49,7 @@ import { useFilterScreenState } from '../hooks/filters/useFilterScreenState';
 import { useFilterResultCount } from '../hooks/filters/useFilterResultCount';
 import { useFacetCounts } from '../hooks/filters/useFacetCounts';
 import { useCatalogueFilterFacets } from '../hooks/filters/useCatalogueFilterFacets';
+import { usePriceHistogram } from '../hooks/filters/usePriceHistogram';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 // Side-effect import: initializes i18next for this screen's namespaced copy.
 import '../i18n/i18n';
@@ -231,16 +232,38 @@ export default function FilterScreen() {
     acceptsOffers: openToOffers || undefined,
     minSellerRating: sellerRating ?? undefined,
   }), [searchQuery, selectedBrands, selectedSizes, selectedCondition, parsedMin, parsedMax, openToOffers, sellerRating]);
+  // The price histogram rides the same live scope as the catalogue facets —
+  // MINUS the price bounds (the web's facet-scope rule: the histogram IS
+  // the domain, so it describes the set under the non-price facets and a
+  // bound being typed never collapses it). Live search context only, like
+  // the facet counts; browse mode keeps the plain fields.
+  const priceHistogramRequest = useMemo(() => ({
+    query: searchQuery,
+    brands: [...selectedBrands].sort(),
+    sizes: [...selectedSizes].sort(),
+    condition: selectedCondition === 'Any' ? undefined : selectedCondition,
+    acceptsOffers: openToOffers || undefined,
+    minSellerRating: sellerRating ?? undefined,
+  }), [searchQuery, selectedBrands, selectedSizes, selectedCondition, openToOffers, sellerRating]);
+  const priceHistogram = usePriceHistogram(priceHistogramRequest, useLiveCatalogue);
   const catalogue = useCatalogueFilterFacets(catalogueRequest, useLiveCatalogue && !priceInvalid);
   const brandMatches = catalogue.groups?.brands;
   const sizeMatches = catalogue.groups?.sizes;
   const liveBrandMatches = catalogue.data?.groups.brands;
   const liveSizeMatches = catalogue.data?.groups.sizes;
+  const liveConditionMatches = catalogue.data?.groups.conditions;
   const catalogueFallback = liveBrandMatches?.matchLeg === 'fallback' || liveSizeMatches?.matchLeg === 'fallback';
   const catalogueTruncated = liveBrandMatches?.truncated || liveSizeMatches?.truncated;
   const catalogueSizeCounts = React.useMemo(
     () => liveSizeMatches ? new Map(liveSizeMatches.options.map(option => [option.value, option.count])) : undefined,
     [liveSizeMatches],
+  );
+  // Server-side condition counts keyed by lowercased value — the live
+  // search mode's source of truth, mirroring how size counts flow. The
+  // snapshot counts stay the browse-mode fallback.
+  const catalogueConditionCounts = React.useMemo(
+    () => liveConditionMatches ? new Map(liveConditionMatches.options.map(option => [option.value.toLowerCase(), option.count])) : undefined,
+    [liveConditionMatches],
   );
 
   // Brand facet — the curated taxonomy is the canonical list; brands seen
@@ -672,6 +695,7 @@ export default function FilterScreen() {
                   value={selectedCondition}
                   onChange={setSelectedCondition}
                   counts={useLiveCatalogue ? undefined : facetCounts.conditionCounts}
+                  catalogueCounts={catalogueConditionCounts}
                 />
 
                 {/* Seller rating — the eBay refinement panel's rating floor.
@@ -699,6 +723,7 @@ export default function FilterScreen() {
                   error={priceValueInvalid
                     ? t('price.invalidValue', { defaultValue: 'Enter a price of 0 or more.' })
                     : priceRangeInvalid ? t('price.invalidRange') : undefined}
+                  histogram={priceHistogram}
                 />
 
                 {/* Open to offers — eBay's "Accepts offers" facet: a single

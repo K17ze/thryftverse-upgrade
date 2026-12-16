@@ -18,12 +18,16 @@ interface Props {
   onChange: (next: ConditionOption) => void;
   /** Dynamic facet counts keyed by lowercased condition value. */
   counts?: Record<string, number>;
+  /** Server-side catalogue counts keyed by lowercased condition value —
+   *  live search mode's source of truth (the snapshot counts are
+   *  approximations); takes precedence when present. */
+  catalogueCounts?: ReadonlyMap<string, number>;
 }
 
 // Condition section — single-select radio list fed by the taxonomy
 // conditions, prefixed with "Any". Same row grammar as sort; the collapsed
 // header echoes the chosen condition.
-function FilterConditionSectionBase({ expanded, onToggle, value, onChange, counts }: Props) {
+function FilterConditionSectionBase({ expanded, onToggle, value, onChange, counts, catalogueCounts }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
@@ -52,7 +56,9 @@ function FilterConditionSectionBase({ expanded, onToggle, value, onChange, count
             role="radio"
             label={option.label}
             selected={option.value === value}
-            count={option.value === 'Any' ? undefined : counts?.[option.value.toLowerCase()]}
+            count={option.value === 'Any'
+              ? undefined
+              : catalogueCounts?.get(option.value.toLowerCase()) ?? counts?.[option.value.toLowerCase()]}
             onPress={() => onChange(option.value)}
             showDivider={index < conditionOptions.length - 1}
             accessibilityLabel={option.accessibilityLabel}

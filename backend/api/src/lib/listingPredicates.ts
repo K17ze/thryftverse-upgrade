@@ -7,7 +7,9 @@ import { LIVE_LISTING_STATUS, PUBLIC_LISTING_STATUSES } from '../../../../packag
 
 export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
 export type ListingQueryMode = 'search' | 'browse';
-export type ListingFacetDimension = 'brand' | 'size';
+/** The dimensions a facet group can self-relax — the group's own dimension is
+ *  omitted from the predicate so its counts never count itself out. */
+export type ListingFacetDimension = 'brand' | 'size' | 'condition';
 
 export interface ListingFilterInput {
   q?: string;
@@ -143,10 +145,15 @@ export async function buildListingPredicate(
     conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTerms(db, filters.category))})`);
   }
   if (mode === 'search') {
-    if (filters.conditions?.length) {
-      conditions.push(`l.condition = ANY(${bind(filters.conditions)})`);
-    } else if (filters.condition) {
-      conditions.push(`l.condition = ${bind(filters.condition)}`);
+    // Self-relaxation gate: the conditions facet group omits its own
+    // dimension exactly like brand/size do, so a selected condition never
+    // zeroes the condition counts.
+    if (omitDimension !== 'condition') {
+      if (filters.conditions?.length) {
+        conditions.push(`l.condition = ANY(${bind(filters.conditions)})`);
+      } else if (filters.condition) {
+        conditions.push(`l.condition = ${bind(filters.condition)}`);
+      }
     }
     // Search has always applied scalar size AND plural sizes, unlike browse.
     if (omitDimension !== 'size' && filters.size) {
@@ -173,10 +180,15 @@ export async function buildListingPredicate(
         conditions.push(`l.${dimension} ILIKE ${bind(`%${filters[dimension]}%`)}`);
       }
     }
-    if (filters.conditions?.length) {
-      conditions.push(`l.condition = ANY(${bind(filters.conditions)})`);
-    } else if (filters.condition) {
-      conditions.push(`l.condition ILIKE ${bind(`%${filters.condition}%`)}`);
+    // Same self-relaxation gate as the search branch — the conditions
+    // facet group's counts describe the catalogue under every OTHER
+    // supported filter, condition included.
+    if (omitDimension !== 'condition') {
+      if (filters.conditions?.length) {
+        conditions.push(`l.condition = ANY(${bind(filters.conditions)})`);
+      } else if (filters.condition) {
+        conditions.push(`l.condition ILIKE ${bind(`%${filters.condition}%`)}`);
+      }
     }
   }
   if (filters.priceMin !== undefined) conditions.push(`l.price_gbp >= ${bind(filters.priceMin)}`);

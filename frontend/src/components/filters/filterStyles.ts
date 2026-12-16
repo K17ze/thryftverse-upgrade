@@ -489,6 +489,23 @@ export function createFilterStyles(colors: ThemeColors) {
     color: colors.dangerText,
     paddingHorizontal: Space.md,
     marginTop: Space.sm },
+  // ── Price distribution histogram ──
+  // The web slider draws the endpoint's buckets as thin bars rising above
+  // its track (the eBay SRP price grammar, web RangeSlider). This sheet has
+  // no slider, so the same read draws as one quiet strip above the min/max
+  // fields: one muted bar per bucket, 1pt gaps (the web's 1px gutter — a
+  // geometry fact, not a spacing token), the tallest bucket full height, a
+  // zero-count gap drawing nothing and a non-zero bucket keeping a visible
+  // sliver so sparse tails don't vanish.
+  priceHistogramRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    height: 24,
+    gap: 1,
+    paddingHorizontal: Space.md,
+    marginBottom: Space.sm },
+  priceHistogramBar: {
+    flex: 1 },
 
   // ── Applied-selection rail (FilterAppliedRail) ──
   // The selected-refinements strip: one hairline chip per draft selection

@@ -45,13 +45,19 @@ test('facets self-relax only their dimension, retain route scope and raw values'
   const aggregates = calls.filter(({ sql }) => isAggregate(sql));
   const brand = aggregates.find(({ sql }) => sql.includes('l.brand AS') || sql.includes('GROUP BY l.brand'))!;
   const size = aggregates.find(({ sql }) => (sql.includes('GROUP BY l.size') || sql.includes('l.size AS value')))!;
+  const conditions = aggregates.find(({ sql }) => (sql.includes('GROUP BY l.condition') || sql.includes('l.condition AS value')))!;
   assert.ok(!brand.sql.includes('l.brand = ANY'));
   assert.match(brand.sql, /l\.size = \$\d+.*AND l\.size = ANY/s);
   assert.ok(brand.args.includes('S'));
   assert.ok(!size.sql.includes('l.size = ANY'));
   assert.ok(!size.args.includes('S'));
   assert.match(size.sql, /l\.brand = ANY/);
-  for (const { sql, args } of aggregates) {
+  // The conditions group mirrors the same rule on its own dimension.
+  assert.ok(!conditions.sql.includes('l.condition = ANY'));
+  assert.ok(!conditions.args.includes('good'));
+  assert.match(conditions.sql, /l\.brand = ANY/);
+  assert.match(conditions.sql, /l\.size = ANY/);
+  for (const { sql, args } of aggregates.filter(({ sql }) => sql !== conditions.sql)) {
     assert.match(sql, /LOWER\(l\.category\) = ANY/);
     assert.match(sql, /l\.condition = ANY/);
     assert.match(sql, /l\.price_gbp >=/);
@@ -60,6 +66,54 @@ test('facets self-relax only their dimension, retain route scope and raw values'
     assert.ok(args.includes('coat'));
     assert.ok(args.some((value) => Array.isArray(value) && value.includes('shoes')));
   }
+  for (const { sql, args } of [conditions]) {
+    assert.match(sql, /LOWER\(l\.category\) = ANY/);
+    assert.match(sql, /l\.price_gbp >=/);
+    assert.match(sql, /l\.price_gbp <=/);
+    assert.match(sql, /reach_state.*<> 'suspended'/);
+    assert.ok(args.includes('coat'));
+  }
+});
+
+test('the conditions group self-relaxes its own dimension in both modes', async (t) => {
+  const { app, calls } = await fixture(({ sql }) => {
+    if (sql.includes('FROM taxonomy_nodes')) return [];
+    if (isAggregate(sql)) return [{ value: 'Very good', count: 7 }];
+    return [{ total: 9 }];
+  });
+  t.after(() => app.close());
+
+  // Search mode: exact condition grammar, self-relaxed.
+  calls.splice(0);
+  const search = await app.inject('/search/facets?q=coat&brands=Nike&sizes=S&condition=good&priceMin=10');
+  assert.equal(search.statusCode, 200);
+  const searchBody = search.json<CatalogueFacets>();
+  assert.deepEqual(searchBody.groups.conditions.options, [{ value: 'Very good', label: 'Very good', count: 7 }]);
+  assert.equal(searchBody.groups.conditions.matchLeg, 'primary');
+  const searchAggregate = calls.find(({ sql }) => isAggregate(sql) && (sql.includes('GROUP BY l.condition') || sql.includes('l.condition AS value')))!;
+  assert.ok(!searchAggregate.sql.includes('l.condition = ANY'));
+  assert.ok(!searchAggregate.args.includes('good'));
+  assert.match(searchAggregate.sql, /l\.brand = ANY/);
+  assert.match(searchAggregate.sql, /l\.size = ANY/);
+  assert.match(searchAggregate.sql, /l\.price_gbp >=/);
+  assert.ok(searchAggregate.args.includes('coat'));
+
+  // Browse mode: the ILIKE grammar the browse condition filter uses, also
+  // self-relaxed — the group's counts keep the result route's substring
+  // semantics ("Good" counts "Very good" rows exactly as the results do).
+  calls.splice(0);
+  const browse = await app.inject('/search/facets?brands=Nike&sizes=S&condition=good');
+  assert.equal(browse.statusCode, 200);
+  const browseBody = browse.json<CatalogueFacets>();
+  assert.equal(browseBody.groups.conditions.matchLeg, 'browse');
+  const browseAggregate = calls.find(({ sql }) => isAggregate(sql) && sql.includes('GROUP BY l.condition'))!;
+  // The condition FILTER (bound as '%good%') is self-relaxed away; the only
+  // l.condition ILIKE left is the substring-contribution predicate over the
+  // candidate values — the same grammar the browse result filter runs.
+  assert.ok(!browseAggregate.args.some((arg) => typeof arg === 'string' && arg.startsWith('%good%')));
+  assert.match(browseAggregate.sql, /l\.brand ILIKE ANY/);
+  assert.match(browseAggregate.sql, /l\.size ILIKE ANY/);
+  assert.match(browseAggregate.sql, /l\.condition ILIKE \('%' \|\| candidates\.value \|\| '%'\)/);
 });
 
 test('sorting, pagination and cursors do not affect catalogue facet SQL or results', async (t) => {
@@ -105,7 +159,8 @@ test('two-character search fallback omits trigrams and zero sets disclose their 
   const response = await app.inject('/search/facets?q=zz');
   const body = response.json<CatalogueFacets>();
   assert.deepEqual(body.groups.sizes, { options: [], matchLeg: 'fallback', truncated: false });
-  assert.equal(calls.length, 4);
+  // Three groups × two legs — brands, sizes and conditions each escalate.
+  assert.equal(calls.length, 6);
   assert.ok(calls.every(({ sql }) => !sql.includes('similarity(')));
 });
 

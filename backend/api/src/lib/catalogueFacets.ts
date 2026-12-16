@@ -20,7 +20,7 @@ export interface CatalogueFacets {
   ok: true;
   scope: 'filtered_catalogue';
   countMeaning: 'all_other_supported_filters';
-  groups: { brands: CatalogueFacetGroup; sizes: CatalogueFacetGroup };
+  groups: { brands: CatalogueFacetGroup; sizes: CatalogueFacetGroup; conditions: CatalogueFacetGroup };
 }
 
 async function computeGroup(
@@ -91,7 +91,10 @@ async function computeGroup(
 
 /** Counts are contributions under each self-relaxed group's disclosed leg,
  * not prospective OR-selection totals. Browse candidates use the result
- * route's substring grammar (Nike includes Nike Golf, S includes XS).
+ * route's substring grammar (Nike includes Nike Golf, S includes XS — and
+ * the condition facet inherits the same rule: browse's condition filter is
+ * `ILIKE %value%`, so "Good" counts "Very good" rows exactly as the result
+ * set does). Search matches conditions exactly, like its result contract.
  * Browse evaluates at most 201 most-frequent raw values (stable raw-value
  * tie-break), then sorts those by full-catalogue substring contributions.
  * It does not promise the globally highest substring-count options. Null
@@ -101,14 +104,15 @@ export async function computeCatalogueFacets(
   filters: ListingFilterInput,
 ): Promise<CatalogueFacets> {
   const normalized = { ...filters, q: filters.q?.trim() || undefined };
-  const [brands, sizes] = await Promise.all([
+  const [brands, sizes, conditions] = await Promise.all([
     computeGroup(db, normalized, 'brand'),
     computeGroup(db, normalized, 'size'),
+    computeGroup(db, normalized, 'condition'),
   ]);
   return {
     ok: true,
     scope: 'filtered_catalogue',
     countMeaning: 'all_other_supported_filters',
-    groups: { brands, sizes },
+    groups: { brands, sizes, conditions },
   };
 }

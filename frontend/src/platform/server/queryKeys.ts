@@ -1,5 +1,6 @@
 import type { UserListingBrowseOptions } from '../../services/listingsApi';
 import type { CatalogueFacetRequest } from '../../services/catalogueFacetsApi';
+import type { PriceHistogramRequest } from '../../services/priceHistogramApi';
 
 export const queryKeys = {
   user: {
@@ -25,6 +26,7 @@ export const queryKeys = {
     detail: (id: string) => ['listing', 'detail', id] as const,
     search: (query: string) => ['listing', 'search', query] as const,
     catalogueFacets: (request: CatalogueFacetRequest) => ['listing', 'catalogue-facets', request] as const,
+    priceHistogram: (request: PriceHistogramRequest) => ['listing', 'price-histogram', request] as const,
     category: (category: string) => ['listing', 'category', category] as const,
     recommendations: (id: string, sections?: string[]) =>
       ['listing', 'recommendations', id, sections ?? 'all'] as const,

@@ -339,17 +339,16 @@ interface ApiConversationalSearchResponse {
   method: string;
   /**
    * Structured retrieval capability metadata. `method: 'keyword_parser'`
-   * discloses that results come from keyword-rule parsing, not AI/ML.
+   * discloses that the parse comes from keyword rules, not AI/ML. The
+   * backend is parse-only (see routes/conversationalSearch.ts): the
+   * response carries the parsed filters and nothing else — no items, no
+   * total — because the product's contract is the handoff to Browse, which
+   * re-runs the live search with these filters.
    */
   retrievalMeta?: {
-    method: string;
-    fallbackReason?: string;
-    embedderConfigured: boolean;
-    searchEngineVersion?: string;
+    method?: string;
   };
   parsedFilters: Omit<SearchFilters, 'isDemo'>;
-  total: number;
-  items: Array<Record<string, unknown>>;
 }
 
 function apiFiltersToSearchFilters(
@@ -400,10 +399,12 @@ export async function startConversation(query: string): Promise<SearchConversati
   let isDemo = false;
 
   try {
+    // Parse-only request: the backend parses the query into filters and
+    // computes no result page — the handoff to Browse owns retrieval.
     const data = await fetchJson<ApiConversationalSearchResponse>('/search/conversational', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, limit: 24 }),
+      body: JSON.stringify({ query }),
     });
     filters = apiFiltersToSearchFilters(data.parsedFilters, false);
   } catch {
@@ -472,7 +473,7 @@ export async function continueConversation(
     const data = await fetchJson<ApiConversationalSearchResponse>('/search/conversational', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, limit: 24 }),
+      body: JSON.stringify({ query }),
     });
     newFilters = apiFiltersToSearchFilters(data.parsedFilters, false);
   } catch {
