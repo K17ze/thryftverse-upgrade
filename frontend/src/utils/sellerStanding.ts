@@ -11,7 +11,7 @@
  *   `${rating.toFixed(1)} · ${reviewCount} reviews`  components/commerce/detail/CommerceTrustDossier.tsx:77
  *   `${rating.toFixed(1)} (${reviewCount})`           components/commerce/detail/SellerInfoCard.tsx:88
  *   `listing.sellerRating.toFixed(1)` - no count at all  components/chat/MarketplaceChatCard.tsx:501
- *   `${user.rating?.toFixed(1) ?? '0.0'} · ${user.reviewCount ?? 0} reviews`  components/settings/IdentityCard.tsx:24
+ *   `${user.rating?.toFixed(1) ?? '0.0'} · ${user.reviewCount ?? 0} reviews`  components/settings/IdentityCard.tsx:24 (since deleted — dead scaffold; this owner superseded it)
  *
  * Four grammars for one fact is what §4 calls "no one owned the system": a buyer who saw a
  * seller's standing in one place could not recognise it in another, the fourth form dropped

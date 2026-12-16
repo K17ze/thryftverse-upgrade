@@ -6,7 +6,6 @@ export * from './SettingsPage';
 export * from './SettingsCard';
 export * from './SettingsInfoBanner';
 export * from './SettingsStickySaveBar';
-export * from './IdentityCard';
 export * from './PasswordStrengthBar';
 export * from './RadioButton';
 
