@@ -197,6 +197,20 @@ Notifications.setNotificationCategoryAsync('message', [
   {
     identifier: 'reply',
     buttonTitle: 'Reply',
+    // The action must do what it says. `textInput` makes iOS present an
+    // inline text field (UNTextInputNotificationAction) and deliver what the
+    // user typed on the response as `userText`, which
+    // usePushNotificationTap hands to the canonical chat send path
+    // (services/pushChatReply.ts) — a reply that actually sends. Before this
+    // the button was labelled "Reply" but only navigated, a control that
+    // promised one thing and delivered another (§11). Empty submissions
+    // arrive with no `userText` (the iOS bridge drops them) and a payload
+    // without a conversation id cannot be answered — both degrade to plain
+    // navigation, which is what the action used to be.
+    textInput: {
+      submitButtonTitle: 'Send',
+      placeholder: 'Message',
+    },
     options: { opensAppToForeground: false },
   },
   {

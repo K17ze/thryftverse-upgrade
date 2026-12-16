@@ -4,6 +4,7 @@ import { extractRouteFromPushData, resolveNotificationRoute, type ResolvedRoute 
 import { getAppNavigationRef } from '../platform/monitoring/appNavigation';
 import { markNotificationRead } from '../services/notificationsApi';
 import { surfacePersistedEvent } from '../services/inAppNotificationsApi';
+import { sendPushChatReply } from '../services/pushChatReply';
 import { useStore } from '../store/useStore';
 import { track } from '../analytics';
 
@@ -106,6 +107,25 @@ function markTappedEventRead(data: Record<string, unknown> | undefined) {
     .catch(() => {});
 }
 
+/**
+ * The conversation a push Reply action answers. Chat pushes carry the id in
+ * the resolved route (every chat fan-out site queues
+ * `route: { screen: 'Chat', params: { conversationId } }`), with the raw
+ * payload field as the fallback for legacy shapes.
+ */
+function readPushReplyConversationId(
+  route: ResolvedRoute,
+  data: Record<string, unknown> | undefined,
+): string | null {
+  if (route && 'screen' in route && route.screen === 'Chat') {
+    const fromRoute = route.params?.conversationId;
+    if (typeof fromRoute === 'string' && fromRoute) return fromRoute;
+  }
+  const fromPayload = data?.conversationId;
+  if (typeof fromPayload === 'string' && fromPayload) return fromPayload;
+  return null;
+}
+
 function handleNotificationResponse(response: Notifications.NotificationResponse) {
   const data = response.notification.request.content.data as Record<string, unknown> | undefined;
   const actionId = response.actionIdentifier;
@@ -117,11 +137,33 @@ function handleNotificationResponse(response: Notifications.NotificationResponse
   // the payload carries its event id.
   markTappedEventRead(data);
 
-  if (actionId && actionId !== 'mark_as_read') {
-    queueRoute(route);
-  } else if (!actionId) {
-    // Regular tap (no action button) — navigate to the route
-    queueRoute(route);
+  // The 'reply' action is a REPLY, not a navigation: the category's
+  // textInput delivers the typed text as `userText` (empty submissions
+  // arrive with no userText at all — the iOS bridge drops them). When both
+  // the text and the conversation id are present, the message goes through
+  // the canonical chat send grammar and the action is consumed — reply-
+  // and-dismiss, the reference grammar; the OS keeps the user where they
+  // were. When either is missing the reply cannot be performed, so the
+  // action degrades to the navigation it used to be instead of pretending.
+  let replyConsumed = false;
+  if (actionId === 'reply') {
+    const userText = typeof response.userText === 'string' ? response.userText : '';
+    const conversationId = readPushReplyConversationId(route, data);
+    if (userText.trim() && conversationId) {
+      replyConsumed = true;
+      // Fire-and-forget: the send settles its own honest state (sent /
+      // failed / queued / reconciling) on the store row and the outbox.
+      void sendPushChatReply(conversationId, userText);
+    }
+  }
+
+  if (!replyConsumed) {
+    if (actionId && actionId !== 'mark_as_read') {
+      queueRoute(route);
+    } else if (!actionId) {
+      // Regular tap (no action button) — navigate to the route
+      queueRoute(route);
+    }
   }
 
   // Fire-and-forget analytics. PostHog no-ops in dev (no API key), and we

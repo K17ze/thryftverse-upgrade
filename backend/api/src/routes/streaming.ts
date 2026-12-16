@@ -3211,6 +3211,20 @@ export const registerStreamingRoutes = ({
       // the incoming bidder when the incumbent's armed ceiling instantly
       // outbid them (outbidUserId carries both). Failure is logged, never
       // propagated — a notification must not fail a committed bid.
+      //
+      // Bidder-identity policy for the auction notification family (one
+      // rule, three emitters — auction_bid, auction_outbid, live_outbid):
+      // identity rides only with the ENTITLED reader. The recipient here is
+      // a displaced bidder — a third party to the new leader, exactly the
+      // reader the masked ledger and the live.bid.placed broadcast exist to
+      // protect identity FROM (lib/bidderHandle.ts: "a leaked id is what
+      // this exists to prevent" — a raw actor id resolves back to a full
+      // profile through the public user read). So this notification carries
+      // no actorUserId: the family's sibling auction_outbid says "Someone
+      // outbid you" with no actor, and this row must not disagree with it
+      // or name the outbidder in its a11y label while its body says
+      // "Someone". The seller's entitlement (auction_bid's private
+      // bidderId) is a different reader class and stays where it is.
       if (proxyPlan.outbidUserId) {
         try {
           const notify = await resolveNotify(queueUserNotification);
@@ -3221,7 +3235,6 @@ export const registerStreamingRoutes = ({
               title: "You've been outbid",
               body: `Someone outbid you with ${proxyPlan.currentBidGbp.toFixed(2)} GBP on ${lotTitle}. Place a new bid to reclaim the top spot.`,
               eventType: "live_outbid",
-              actorUserId: proxyPlan.leadingBidderId,
               payload: {
                 event: "live_outbid",
                 sessionId,

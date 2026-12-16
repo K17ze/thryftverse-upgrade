@@ -2209,12 +2209,27 @@ describe('live_outbid notification', () => {
     assert.equal(note.title, "You've been outbid");
     assert.match(String(note.body), /60\.00 GBP/);
     assert.match(String(note.body), /Y2K shoulder bag/, 'item context rides the body');
+    // Bidder-identity family rule: the recipient is a third party to the new
+    // leader, so the notification carries NO actor identity — the body says
+    // "Someone outbid you" and the row must not name the outbidder beside
+    // it (the auctions engine's auction_outbid follows the same rule;
+    // bidderIdentityPrivacy.test.ts locks the rule across the family).
+    assert.equal(
+      note.actorUserId,
+      undefined,
+      'the displaced bidder must not receive the outbidder\'s actor id',
+    );
     const payload = note.payload as Record<string, unknown>;
     assert.equal(payload.event, 'live_outbid');
     assert.equal(payload.sessionId, 'sess-1');
     assert.equal(payload.lotId, 'lot-1');
     assert.equal(payload.newBidAmountGbp, 60);
     assert.equal(payload.minimumNextBidGbp, 61, 'next bid prefills resolved price + increment');
+    assert.equal(
+      payload.bidderId,
+      undefined,
+      'the outbid payload carries no bidder identity for a third-party reader',
+    );
     const route = note.route as { screen: string; params: Record<string, unknown> };
     assert.equal(route.screen, 'LiveStreamViewer', 'deep link returns to the live room');
     assert.equal(route.params.sessionId, 'sess-1');

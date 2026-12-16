@@ -117,6 +117,74 @@ test('the seller-side bid notification keeps the bidder id (entitled surface int
   );
 });
 
+// ── The auction notification family's actor identity (one rule, three emitters) ──
+//
+// The family has two reader classes and one rule: identity rides only with
+// the ENTITLED reader.
+//
+//   auction_bid    → the SELLER, the auction owner — entitled (locked above:
+//                    the private payload keeps the bidder id).
+//   auction_outbid → the displaced bidder — a THIRD PARTY to the new leader.
+//   live_outbid    → the displaced party — the same third-party class.
+//
+// Third parties get no actor: the masked bid ledger, the scrubbed public
+// bid broadcast and the "Someone outbid you" copy all promise the same
+// anonymity, and a raw actor id on their private row resolves back to a
+// full identity through the public GET /users/:userId/profile — the exact
+// channel lib/bidderHandle.ts exists to prevent. live_outbid used to carry
+// `actorUserId: proxyPlan.leadingBidderId`, which disagreed with its own
+// sibling emitter and named the outbidder in the row's a11y label while the
+// body said "Someone". These locks fail if either outbid emitter grows an
+// actor id or a bidder id again.
+//
+// No-database discipline as above — the emitted call shapes are the contract;
+// the runtime emission is locked in liveLotTiming.test.ts's live_outbid suite.
+
+const streamingSource = fs.readFileSync(
+  path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..', 'routes', 'streaming.ts',
+  ),
+  'utf8',
+);
+
+test('the outbid notifications carry no actor identity to third parties', () => {
+  // auctions engine — the displaced bidder's row. The slice covers the
+  // queued call's payload and options; the entitlement comment above the
+  // call names the withheld fields without emitting them.
+  const outbidNotify = sliceBetween(
+    "eventType: 'auction_outbid',",
+    "route: { screen: 'AuctionDetail', params: { auctionId, openBidSheet: true } },",
+    'auction_outbid notification',
+  );
+
+  assert.ok(
+    !/\bactorUserId\s*[,:]/.test(outbidNotify),
+    'the auction_outbid notification grew an actorUserId for a third-party recipient',
+  );
+  assert.ok(
+    !/\bbidderId\s*[,:]/.test(outbidNotify),
+    'the auction_outbid notification grew a bidderId for a third-party recipient',
+  );
+
+  // live-lot engine — the displaced party's row.
+  const liveOutbidNotify = sliceIn(
+    streamingSource,
+    'eventType: "live_outbid",',
+    'metadata: { source: "live_outbid_route" },',
+    'live_outbid notification',
+  );
+
+  assert.ok(
+    !/\bactorUserId\s*[,:]/.test(liveOutbidNotify),
+    'the live_outbid notification grew an actorUserId for a third-party recipient — the family must not disagree with auction_outbid',
+  );
+  assert.ok(
+    !/\bbidderId\s*[,:]/.test(liveOutbidNotify),
+    'the live_outbid notification grew a bidderId for a third-party recipient',
+  );
+});
+
 // ── Winner / second-chance identity class (857faa40 covered the ledger) ──
 //
 // The masked ledger only holds if the winner/second-chance identity never

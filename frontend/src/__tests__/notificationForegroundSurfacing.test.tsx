@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => {
     rtHandler: null as null | ((envelope: { type: string; payload?: Record<string, unknown> }) => void),
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
+    sendReply: vi.fn(() => Promise.resolve('sent' as const)),
+    navigate: vi.fn(),
   };
 });
 
@@ -86,6 +88,25 @@ vi.mock('../services/notificationsApi', () => ({
 
 vi.mock('../i18n/i18n', () => ({ namespaceT: () => (key: string) => key }));
 vi.mock('../analytics', () => ({ track: vi.fn() }));
+
+// The Reply action's send path is its own contract (pushChatReply.test.ts);
+// the tap-handler tests here assert the ROUTING — that a reply with text and
+// a conversation id is handed to it and consumes the action (no navigation),
+// and that a reply missing either degrades to navigation instead of
+// pretending. The navigation ref is mockable so "did not navigate" is an
+// observation, not an absence of side effects.
+vi.mock('../services/pushChatReply', () => ({
+  sendPushChatReply: mocks.sendReply,
+}));
+vi.mock('../platform/monitoring/appNavigation', () => ({
+  getAppNavigationRef: () => ({
+    isReady: () => true,
+    navigate: mocks.navigate,
+    // The feed-focus check reads the current route; an unregistered ref in
+    // the old tests resolved to null and read as "not focused" — mirror that.
+    getCurrentRoute: () => null,
+  }),
+}));
 
 function pushNotification(
   data: Record<string, unknown>,
@@ -264,5 +285,151 @@ describe('foreground single-surfacing (push received + realtime bridge)', () => 
     expect(mocks.setCount).not.toHaveBeenCalled();
     expect(mocks.storeState.count).toBe(0);
     expect(getActiveNotifications()).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Item 4 — the notification 'Reply' action is a reply, not a navigation.
+//
+// The action's textInput delivers the typed text as `userText`; the handler
+// must hand it to the canonical chat send path and CONSUME the action (no
+// navigation — reply-and-dismiss). A reply missing the text (iOS drops empty
+// submissions) or the conversation id cannot be performed, so it degrades to
+// the navigation the action used to be — it never claims a send it did not
+// make. The send grammar itself is locked in pushChatReply.test.ts.
+// ---------------------------------------------------------------------------
+
+const CHAT_PUSH_DATA: Record<string, unknown> = {
+  eventId: 'evt_chat',
+  eventType: 'chat_message',
+  conversationId: 'conv_1',
+  route: { screen: 'Chat', params: { conversationId: 'conv_1' } },
+};
+
+function pushResponse(
+  data: Record<string, unknown>,
+  actionIdentifier: string,
+  userText?: string,
+): Notifications.NotificationResponse {
+  return {
+    actionIdentifier,
+    userText,
+    notification: pushNotification(data, 'tester', 'hey — you available?'),
+  } as unknown as Notifications.NotificationResponse;
+}
+
+describe('push Reply action routing', () => {
+  let renderer: ReactTestRenderer;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    __resetForTesting();
+    mocks.storeState.count = 0;
+    mocks.storeState.auth = true;
+    mocks.storeState.userId = 'user_1';
+    mocks.setCount.mockClear();
+    mocks.markRead.mockClear();
+    mocks.sendReply.mockClear();
+    mocks.navigate.mockClear();
+    mocks.received = null;
+    mocks.response = null;
+    mocks.rtHandler = null;
+    renderer = renderHooks();
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      renderer.unmount();
+    });
+    vi.useRealTimers();
+  });
+
+  it('a reply with text and a conversation id sends through the chat send path and consumes the action', () => {
+    act(() => {
+      mocks.response?.(pushResponse(CHAT_PUSH_DATA, 'reply', 'On my way!'));
+    });
+
+    expect(mocks.sendReply).toHaveBeenCalledTimes(1);
+    expect(mocks.sendReply).toHaveBeenCalledWith('conv_1', 'On my way!');
+    // The reply IS the action — the app must not also navigate somewhere.
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    // Responding to a notification marks it read, same as any tap.
+    expect(mocks.markRead).toHaveBeenCalled();
+  });
+
+  it('an empty reply submission degrades to navigation instead of a fabricated send', () => {
+    // The iOS bridge delivers empty textInput submissions with NO userText
+    // (NotificationRecords drops the empty string) — the handler must not
+    // send an empty message.
+    act(() => {
+      mocks.response?.(pushResponse(CHAT_PUSH_DATA, 'reply'));
+    });
+
+    expect(mocks.sendReply).not.toHaveBeenCalled();
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      'Chat',
+      expect.objectContaining({ conversationId: 'conv_1' }),
+    );
+  });
+
+  it('a whitespace-only reply degrades to navigation', () => {
+    act(() => {
+      mocks.response?.(pushResponse(CHAT_PUSH_DATA, 'reply', '   '));
+    });
+
+    expect(mocks.sendReply).not.toHaveBeenCalled();
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      'Chat',
+      expect.objectContaining({ conversationId: 'conv_1' }),
+    );
+  });
+
+  it('a reply on a payload without a conversation id cannot be performed — nothing is sent', () => {
+    // A chat-shaped payload that carries no conversation anywhere (every
+    // real fan-out site carries one — this is the malformed-payload
+    // branch). The reply cannot target anything, so nothing is sent, and
+    // the tap follows the family's existing route-less behaviour: marked
+    // read, no navigation, no invented destination.
+    act(() => {
+      mocks.response?.(pushResponse({ eventId: 'evt_orphan', eventType: 'chat_message' }, 'reply', 'hello?'));
+    });
+
+    expect(mocks.sendReply).not.toHaveBeenCalled();
+    expect(mocks.markRead).toHaveBeenCalled();
+  });
+
+  it('other inline actions still navigate — the reply grammar is not universal', () => {
+    act(() => {
+      mocks.response?.(
+        pushResponse(
+          {
+            eventId: 'evt_a',
+            eventType: 'auction_outbid',
+            route: { screen: 'AuctionDetail', params: { auctionId: 'auc_1' } },
+          },
+          'view_bid',
+        ),
+      );
+    });
+
+    expect(mocks.sendReply).not.toHaveBeenCalled();
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      'AuctionDetail',
+      expect.objectContaining({ auctionId: 'auc_1' }),
+    );
+  });
+
+  it('a plain notification tap still navigates', () => {
+    act(() => {
+      mocks.response?.(
+        pushResponse(CHAT_PUSH_DATA, 'expo.modules.notifications.actions.DEFAULT'),
+      );
+    });
+
+    expect(mocks.sendReply).not.toHaveBeenCalled();
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      'Chat',
+      expect.objectContaining({ conversationId: 'conv_1' }),
+    );
   });
 });

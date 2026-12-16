@@ -41774,6 +41774,16 @@ app.post('/auctions/:auctionId/bids', {
     // bidder; when the incumbent's armed ceiling instantly outbid the
     // incoming bid, the displaced party IS the incoming bidder — eBay's
     // instant "you were outbid" beat still applies to them.
+    //
+    // Bidder-identity policy for the auction notification family (one rule,
+    // three emitters): identity rides only with the ENTITLED reader. This
+    // recipient is a third party to the new leader — the same reader the
+    // masked bid ledger and the scrubbed public broadcast protect identity
+    // FROM — so this notification carries no actor id and no actor name:
+    // "Someone outbid you" is the honest copy, and live_outbid (the live-lot
+    // sibling) follows the same rule. The seller's entitlement is the
+    // auction_bid payload's private bidderId, documented at the broadcast
+    // scrub above.
     if (proxyPlan.outbidUserId) {
       try {
         await queueUserNotification({
