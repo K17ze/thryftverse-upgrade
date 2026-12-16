@@ -212,8 +212,12 @@ export interface AuctionDetail extends AuctionListItemContract {
   viewerPreBid: AuctionViewerPreBidContract | null;
   /** Winner's payment deadline (ISO) while a win awaits payment. */
   paymentDeadlineAt: string | null;
-  /** Viewer id the second-chance offer is addressed to. */
+  /** Second-chance recipient id — fail-closed projection: raw only for
+   *  the named recipient and the seller, null for everyone else. */
   secondChanceOfferedTo: string | null;
+  /** True when the second-chance offer names THIS viewer — recipient-ness
+   *  without carrying the id (contract AuctionDetailContract). */
+  viewerIsSecondChanceRecipient: boolean;
   /** Payment-capture instant once the winner paid. */
   paidAt: string | null;
   /** Server-computed max the viewer has bid — null for non-bidders. */
