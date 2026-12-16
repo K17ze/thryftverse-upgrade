@@ -9,6 +9,10 @@
  *  - The payout mutation claims success only on a server receipt; a
  *    dropped response keeps the idempotency key so the retry replays
  *    the original request instead of minting a second payout (§37.7).
+ *  - The per-content drill-down reads carry the tapped content's filter
+ *    (content_type + content_id); its states are loading, populated,
+ *    empty and error — including the deleted-content 404, stated as such
+ *    with no fabricated stats.
  */
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -37,8 +41,14 @@ vi.mock('../../useConnectivity', () => ({ useConnectivity: () => ({ isOffline: f
 vi.mock('../../useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ show: mocks.showToast }) }));
 
-import { useCreatorAnalyticsDashboard, useCreatorPayout } from '../index';
-import type { AnalyticsSummary } from '../../../services/creatorAnalyticsApi';
+import {
+  useCreatorAnalyticsDashboard,
+  useCreatorContentAnalytics,
+  useCreatorPayout } from '../index';
+import type {
+  AnalyticsSummary,
+  ContentRankingItem } from '../../../services/creatorAnalyticsApi';
+import type { PeriodKey } from '../../../components/creatoranalytics/creatorAnalyticsTypes';
 
 const metric = (value: number) => ({ value, comparison: 0, changeRatio: null });
 
@@ -192,5 +202,235 @@ describe('useCreatorPayout — success only on a server receipt', () => {
     expect(mocks.fetchEarningsSummary).not.toHaveBeenCalled();
     expect(onEarningsUpdated).not.toHaveBeenCalled();
     act(() => renderer.unmount());
+  });
+});
+
+describe('useCreatorContentAnalytics — per-content drill-down', () => {
+  const rankingItem = (over: Partial<ContentRankingItem> = {}): ContentRankingItem => ({
+    contentId: 'look-1',
+    contentType: 'look',
+    title: 'Silk scarf',
+    thumbnailUrl: null,
+    views: 120,
+    likes: 14,
+    saves: 6,
+    comments: 2,
+    shares: 1,
+    productClicks: 9,
+    engagementRate: 0.25,
+    publishedAt: null,
+    ...over,
+  });
+
+  const contentSummary = (over: Partial<AnalyticsSummary> = {}): AnalyticsSummary => ({
+    ...summaryFixture(),
+    summary: {
+      views: { value: 120, comparison: 80, changeRatio: 0.5 },
+      qualifiedViews: metric(10),
+      likes: { value: 14, comparison: 20, changeRatio: -0.3 },
+      saves: metric(6),
+      comments: metric(2),
+      shares: metric(1),
+      productClicks: metric(9),
+      profileVisits: metric(30),
+      engagementRate: metric(0.25),
+    },
+    ...over,
+  });
+
+  const contentTimeline = () => ({
+    metricVersion: 'v2',
+    timezone: 'UTC',
+    generatedAt: '2026-12-01T00:00:00.000Z',
+    watermark: '2026-11-30T00:00:00.000Z',
+    completeness: 'complete' as const,
+    range: { start: '2026-11-01', endExclusive: '2026-12-01' },
+    comparisonRange: { start: '2026-10-01', endExclusive: '2026-11-01' },
+    points: [{
+      date: '2026-11-15',
+      views: 40,
+      qualifiedViews: 3,
+      likes: 5,
+      saves: 2,
+      comments: 1,
+      shares: 0,
+      productClicks: 3,
+      profileVisits: 10,
+      engagementRate: 0.2,
+    }],
+  });
+
+  function mountContent(item: ContentRankingItem | null, period: PeriodKey = '30d') {
+    const result = {
+      current: undefined as unknown as ReturnType<typeof useCreatorContentAnalytics>,
+    };
+    function Probe({ item: probeItem, period: probePeriod }: { item: ContentRankingItem | null; period: PeriodKey }) {
+      result.current = useCreatorContentAnalytics(probeItem, probePeriod);
+      return null;
+    }
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(<Probe item={item} period={period} />); });
+    return {
+      result,
+      update: (nextItem: ContentRankingItem | null, nextPeriod: PeriodKey = period) => {
+        act(() => { renderer.update(<Probe item={nextItem} period={nextPeriod} />); });
+      },
+      unmount: () => act(() => renderer.unmount()),
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.fetchAnalyticsSummary.mockResolvedValue(contentSummary());
+    mocks.fetchAnalyticsTimeline.mockResolvedValue(contentTimeline());
+  });
+
+  it('reads the tapped content with its filter — content_id wiring on both reads', async () => {
+    const { result, unmount } = mountContent(rankingItem());
+    await flush();
+
+    // Both reads carry the content filter — the endpoints accept
+    // content_type + content_id natively; the unfiltered dashboard reads
+    // never pass them.
+    expect(mocks.fetchAnalyticsSummary).toHaveBeenCalledWith({
+      period: '30d',
+      contentType: 'look',
+      contentId: 'look-1',
+    });
+    expect(mocks.fetchAnalyticsTimeline).toHaveBeenCalledWith({
+      period: '30d',
+      contentType: 'look',
+      contentId: 'look-1',
+    });
+    expect(result.current.status).toBe('ready');
+    expect(result.current.summary?.summary.views.value).toBe(120);
+    expect(result.current.timeline?.points).toHaveLength(1);
+    unmount();
+  });
+
+  it('starts in loading with no rows while the read is in flight', () => {
+    let resolveSummary: (value: AnalyticsSummary) => void = () => {};
+    mocks.fetchAnalyticsSummary.mockReturnValue(new Promise((resolve) => { resolveSummary = resolve; }));
+    mocks.fetchAnalyticsTimeline.mockReturnValue(new Promise(() => {}));
+
+    const { result, unmount } = mountContent(rankingItem());
+    expect(result.current.status).toBe('loading');
+    expect(result.current.summary).toBeNull();
+    expect(result.current.timeline).toBeNull();
+
+    act(() => { resolveSummary(contentSummary()); });
+    unmount();
+  });
+
+  it('a failed read is an error with NO fabricated rows', async () => {
+    mocks.fetchAnalyticsSummary.mockRejectedValue(new Error('502'));
+    const { result, unmount } = mountContent(rankingItem());
+    await flush();
+
+    expect(result.current.status).toBe('error');
+    expect(result.current.summary).toBeNull();
+    expect(result.current.timeline).toBeNull();
+    expect(result.current.errorMessage).toBeTruthy();
+    expect(result.current.isNotFound).toBe(false);
+    unmount();
+  });
+
+  it('a 404 is the deleted-content path — stated as such, never zeros', async () => {
+    mocks.fetchAnalyticsSummary.mockRejectedValue(
+      Object.assign(new Error('Not found'), { status: 404 }),
+    );
+    const { result, unmount } = mountContent(rankingItem());
+    await flush();
+
+    expect(result.current.status).toBe('error');
+    expect(result.current.isNotFound).toBe(true);
+    // No rows stand in for the read that failed.
+    expect(result.current.summary).toBeNull();
+    expect(result.current.timeline).toBeNull();
+    unmount();
+  });
+
+  it('a period with no events for the content is the empty state', async () => {
+    const zeroSummary = contentSummary({
+      summary: {
+        views: metric(0),
+        qualifiedViews: metric(0),
+        likes: metric(0),
+        saves: metric(0),
+        comments: metric(0),
+        shares: metric(0),
+        productClicks: metric(0),
+        profileVisits: metric(0),
+        engagementRate: metric(0),
+      },
+    });
+    mocks.fetchAnalyticsSummary.mockResolvedValue(zeroSummary);
+    const { result, unmount } = mountContent(rankingItem());
+    await flush();
+
+    expect(result.current.status).toBe('ready');
+    expect(result.current.isEmpty).toBe(true);
+    unmount();
+  });
+
+  it('retry re-reads the same content after a failure', async () => {
+    mocks.fetchAnalyticsSummary.mockRejectedValueOnce(new Error('timeout'));
+    const { result, unmount } = mountContent(rankingItem());
+    await flush();
+    expect(result.current.status).toBe('error');
+
+    act(() => { result.current.retry(); });
+    await flush();
+    expect(result.current.status).toBe('ready');
+    expect(mocks.fetchAnalyticsSummary).toHaveBeenCalledTimes(2);
+    expect(mocks.fetchAnalyticsTimeline).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it('closing the sheet resets to closed with no rows — a reopen reads fresh', async () => {
+    const { result, update, unmount } = mountContent(rankingItem());
+    await flush();
+    expect(result.current.status).toBe('ready');
+
+    update(null);
+    expect(result.current.status).toBe('closed');
+    expect(result.current.summary).toBeNull();
+    expect(result.current.timeline).toBeNull();
+
+    // Reopening the same content re-reads rather than showing the last
+    // session's rows.
+    update(rankingItem());
+    await flush();
+    expect(result.current.status).toBe('ready');
+    expect(mocks.fetchAnalyticsSummary).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it('the read follows the selected period', async () => {
+    const { result, update, unmount } = mountContent(rankingItem(), '7d');
+    await flush();
+    expect(mocks.fetchAnalyticsSummary).toHaveBeenCalledWith({
+      period: '7d',
+      contentType: 'look',
+      contentId: 'look-1',
+    });
+
+    update(rankingItem(), '90d');
+    await flush();
+    expect(mocks.fetchAnalyticsSummary).toHaveBeenLastCalledWith({
+      period: '90d',
+      contentType: 'look',
+      contentId: 'look-1',
+    });
+    expect(result.current.status).toBe('ready');
+    unmount();
+  });
+
+  it('a closed sheet reads nothing at all', async () => {
+    const { result, unmount } = mountContent(null);
+    expect(result.current.status).toBe('closed');
+    expect(mocks.fetchAnalyticsSummary).not.toHaveBeenCalled();
+    expect(mocks.fetchAnalyticsTimeline).not.toHaveBeenCalled();
+    unmount();
   });
 });

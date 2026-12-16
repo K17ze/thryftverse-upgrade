@@ -236,13 +236,17 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
     let valueFormat: (v: number) => string = (v) => String(Math.round(v));
 
     if (activeDimension === 'sales') {
+      // No zero-clamp: a net series can hold a day whose refunds exceed its
+      // gross, and that day is negative — the BarChart draws it below the
+      // zero line. Clamping here would quietly rewrite a measured value
+      // into a fabricated zero and break the chart↔hero sum agreement.
       currentPoints = analytics.trend.current.map((d) => ({
         x: formatDayLabel(d.date),
-        y: Math.max(0, Math.round(d.value / 100)),
+        y: Math.round(d.value / 100),
       }));
       prevPoints = (analytics.trend.previous ?? []).map((d) => ({
         x: formatDayLabel(d.date),
-        y: Math.max(0, Math.round(d.value / 100)),
+        y: Math.round(d.value / 100),
       }));
       valueFormat = (v) => formatFromFiat(Math.round(v), 'GBP', { displayMode: 'fiat' });
 
@@ -327,12 +331,15 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
     ];
   }, [dimensionChartData, periodLabel, colors]);
 
-  // ── Sales sparkline (hero) — real daily net-sales values from the trend series.
-  // Y values only, in major units; empty when no daily data exists (never fabricated).
+  // ── Sales sparkline (hero) — the daily trend values the hero's chart
+  // draws: net of refunds and fees when the ledger is complete, gross on
+  // the fallback (the payload's trend.metric states which). Y values only,
+  // in major units — negatives kept, never clamped; empty when no daily
+  // data exists (never fabricated).
   const salesSparklineValues = useMemo<number[]>(() => {
     const trend = analytics?.trend?.current;
     if (!trend || trend.length === 0) return [];
-    return trend.map((d) => Math.max(0, Math.round(d.value / 100)));
+    return trend.map((d) => Math.round(d.value / 100));
   }, [analytics]);
 
   // ── Category & Portfolio Mix ──

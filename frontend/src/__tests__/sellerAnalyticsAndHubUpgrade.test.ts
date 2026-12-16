@@ -266,6 +266,56 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     });
   });
 
+  describe('Analytics net-sales daily trend — the chart labels the series it draws', () => {
+    const overviewPath = path.resolve(__dirname, '../components/seller/analytics/AnalyticsOverview.tsx');
+    const insightsPath = path.resolve(__dirname, '../components/seller/analytics/useAnalyticsInsights.ts');
+    const commerceApiPath = path.resolve(__dirname, '../services/commerceApi.ts');
+
+    it('the net-sales chart title resolves from the catalogue', async () => {
+      await setI18nLocale('en');
+      const analytics = namespaceT('analytics');
+
+      // The flipped title is a key, not a hardcode — the same migration the
+      // rest of this screen went through.
+      expect(analytics('seller.dimension.netSales')).toBe('Net sales trajectory');
+      // The gross label is unchanged — the fallback still reads "Sales".
+      expect(analytics('seller.dimension.sales')).toBe('Sales trajectory');
+      // The hero's net label pattern the flip mirrors.
+      expect(analytics('seller.hero.netSales')).toBe('Net sales');
+      expect(analytics('seller.hero.revenue')).toBe('Revenue');
+    });
+
+    it('the sales chart title flips on the payload trend metric, never on the hero label', () => {
+      const overview = fs.readFileSync(overviewPath, 'utf8');
+
+      // The flip reads the series' own metric — the chart titles itself from
+      // the data it draws, not from the hero's label (which could disagree
+      // on a stale or partial payload).
+      expect(overview).toContain("analytics?.trend?.metric === 'netSales'");
+      expect(overview).toContain("activeDimension === 'sales' && isNetTrendSeries ? 'dimension.netSales'");
+      // The gross fallback keeps the plain dimension label.
+      expect(overview).toContain('`dimension.${activeDimension}`');
+    });
+
+    it('the wire contract carries both trend metrics', () => {
+      const commerceApi = fs.readFileSync(commerceApiPath, 'utf8');
+      expect(commerceApi).toContain("metric: 'revenue' | 'netSales'");
+    });
+
+    it('a negative net day is never clamped to a fabricated zero', () => {
+      const insights = fs.readFileSync(insightsPath, 'utf8');
+
+      // The sales dimension maps the wire values straight through — a day
+      // whose refunds exceed its gross stays negative (the BarChart draws it
+      // below the zero line). The old Math.max(0, …) clamp rewrote measured
+      // negatives into zeros and broke the chart↔hero sum agreement.
+      expect(insights).toContain('y: Math.round(d.value / 100)');
+      expect(insights).not.toMatch(/Math\.max\(0, Math\.round\(d\.value/);
+      // The hero sparkline keeps the same honesty.
+      expect(insights).toContain('trend.map((d) => Math.round(d.value / 100))');
+    });
+  });
+
   describe('Commerce Analytics Domain Logic', () => {
     it('accurately computes revenue, AOV, and conversion rates', () => {
       const revenueGbpMinor = 245000; // £2,450.00

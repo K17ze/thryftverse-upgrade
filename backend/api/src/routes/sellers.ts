@@ -732,6 +732,123 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
     );
     const hasSourceColumn = sourceColumnCheck.rows[0]?.exists === true;
 
+    // Ledger tables gate two things: the period-level net-sales figure and
+    // the daily trend's metric. Checked before the batch so the trend
+    // queries can select their variant inside it — the trend must never
+    // reference ledger tables that may not exist.
+    const ledgerCheck = await readDb.query<{ exists: boolean }>(
+      `SELECT to_regclass('public.ledger_accounts') IS NOT NULL
+        AND to_regclass('public.ledger_entries') IS NOT NULL AS exists`
+    );
+    const hasLedger = ledgerCheck.rows[0]?.exists === true;
+
+    // 7/8. Daily trend SQL — run once per period window below (the current
+    //    and previous series are disjoint: the previous window ends one day
+    //    before the current one starts). The series is NET when the ledger
+    //    tables exist: per-day gross minus per-day refunds minus per-day
+    //    platform fees.
+    //
+    //    Anchoring decision (the invariant this preserves): refunds and fees
+    //    bucket on ledger_entries.created_at — the same anchor the
+    //    period-level net figure uses (the refunds/fees queries after the
+    //    batch filter created_at over the same window) — while gross buckets
+    //    on orders.paid_at, exactly as the gross variant and the revenue
+    //    query do. Every row in the window lands on one generated day, so
+    //    the daily net series sums to the hero net-sales figure for the same
+    //    period. Day bucketing uses this file's existing
+    //    date_trunc('day', …) convention on both sides.
+    //
+    //    Refunds and fees reuse the period-level filters verbatim — the
+    //    seller_payable account, source_type/direction (and line_type for
+    //    fees) — so the daily netting cannot drift from the hero figure.
+    //    A day whose refunds exceed its gross stays negative on the wire;
+    //    the client renders it below the zero line, never clamped to a
+    //    fabricated zero.
+    //
+    //    When the ledger is absent the series stays gross and the metric
+    //    label stays 'revenue' — a silent net mislabel is the failure this
+    //    branch prevents.
+    const dailyTrendSql = hasLedger
+      ? `
+        WITH date_range AS (
+          SELECT generate_series(
+            $2::date,
+            -- NOTE: $3 must be cast to date BEFORE subtracting. An untyped
+            -- parameter in (param - interval) resolves to interval - interval
+            -- (Postgres prefers the known operand's type), and interval::date
+            -- does not exist → error 42846. $3 is the exclusive end bound,
+            -- so $3::date - 1 day is the last included calendar day.
+            ($3::date - '1 day'::interval)::date,
+            '1 day'::interval
+          )::date AS d
+        ),
+        gross AS (
+          SELECT date_trunc('day', o.paid_at)::date AS d,
+                 SUM(o.subtotal_gbp) * 100 AS value
+          FROM orders o
+          WHERE o.seller_id = $1
+            AND o.status IN ('paid', 'shipped', 'delivered', 'completed')
+            AND o.paid_at IS NOT NULL
+            AND o.paid_at >= $2 AND o.paid_at < $3
+          GROUP BY 1
+        ),
+        refunds AS (
+          SELECT date_trunc('day', le.created_at)::date AS d,
+                 SUM(le.amount_gbp) * 100 AS value
+          FROM ledger_entries le
+          WHERE le.account_id = (
+            SELECT id FROM ledger_accounts
+            WHERE owner_type = 'user' AND owner_id = $1 AND account_code = 'seller_payable'
+            LIMIT 1
+          )
+            AND le.source_type = 'refund'
+            AND le.direction = 'debit'
+            AND le.created_at >= $2 AND le.created_at < $3
+          GROUP BY 1
+        ),
+        fees AS (
+          SELECT date_trunc('day', le.created_at)::date AS d,
+                 SUM(le.amount_gbp) * 100 AS value
+          FROM ledger_entries le
+          WHERE le.account_id = (
+            SELECT id FROM ledger_accounts
+            WHERE owner_type = 'user' AND owner_id = $1 AND account_code = 'seller_payable'
+            LIMIT 1
+          )
+            AND le.source_type = 'order_payment'
+            AND le.direction = 'debit'
+            AND le.line_type = 'platform_fee'
+            AND le.created_at >= $2 AND le.created_at < $3
+          GROUP BY 1
+        )
+        SELECT dr.d::text AS date,
+               (COALESCE(g.value, 0) - COALESCE(r.value, 0) - COALESCE(f.value, 0))::bigint AS value
+        FROM date_range dr
+        LEFT JOIN gross g ON g.d = dr.d
+        LEFT JOIN refunds r ON r.d = dr.d
+        LEFT JOIN fees f ON f.d = dr.d
+        ORDER BY dr.d
+      `
+      : `
+        WITH date_range AS (
+          SELECT generate_series(
+            $2::date,
+            ($3::date - '1 day'::interval)::date,
+            '1 day'::interval
+          )::date AS d
+        )
+        SELECT dr.d::text AS date,
+               COALESCE(SUM(o.subtotal_gbp) * 100, 0)::bigint AS value
+        FROM date_range dr
+        LEFT JOIN orders o ON date_trunc('day', o.paid_at)::date = dr.d
+          AND o.seller_id = $1
+          AND o.status IN ('paid', 'shipped', 'delivered', 'completed')
+          AND o.paid_at IS NOT NULL
+          AND o.paid_at >= $2 AND o.paid_at < $3
+        GROUP BY dr.d
+        ORDER BY dr.d
+      `;
+
     const [
       engagementResult,
       ordersResult,
@@ -850,59 +967,16 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         `,
         [sellerId, prevStart, prevEnd]
       ),
-      // 7. Daily trend — current period (zero-filled via generate_series)
-      //    Lower bound filter ensures orders before the period start are
-      //    excluded even on the boundary calendar day.
+      // 7. Daily trend — current period (net or gross per dailyTrendSql).
       readDb.query<{ date: string; value: string | number }>(
-        `
-          WITH date_range AS (
-            SELECT generate_series(
-              $2::date,
-              -- NOTE: $3 must be cast to date BEFORE subtracting. An untyped
-              -- parameter in (param - interval) resolves to interval - interval
-              -- (Postgres prefers the known operand's type), and interval::date
-              -- does not exist → error 42846. $3 is the exclusive end bound,
-              -- so $3::date - 1 day is the last included calendar day.
-              ($3::date - '1 day'::interval)::date,
-              '1 day'::interval
-            )::date AS d
-          )
-          SELECT dr.d::text AS date,
-                 COALESCE(SUM(o.subtotal_gbp) * 100, 0)::bigint AS value
-          FROM date_range dr
-          LEFT JOIN orders o ON date_trunc('day', o.paid_at)::date = dr.d
-            AND o.seller_id = $1
-            AND o.status IN ('paid', 'shipped', 'delivered', 'completed')
-            AND o.paid_at IS NOT NULL
-            AND o.paid_at >= $2 AND o.paid_at < $3
-          GROUP BY dr.d
-          ORDER BY dr.d
-        `,
+        dailyTrendSql,
         [sellerId, start, end]
       ),
-      // 8. Daily trend — previous period (zero-filled via generate_series)
-      //    Upper bound is exclusive: the series ends one day BEFORE the
-      //    current period starts, so the two series are disjoint.
+      // 8. Daily trend — previous period. Upper bound is exclusive: the
+      //    series ends one day BEFORE the current period starts, so the two
+      //    series are disjoint.
       readDb.query<{ date: string; value: string | number }>(
-        `
-          WITH date_range AS (
-            SELECT generate_series(
-              $2::date,
-              ($3::date - '1 day'::interval)::date,
-              '1 day'::interval
-            )::date AS d
-          )
-          SELECT dr.d::text AS date,
-                 COALESCE(SUM(o.subtotal_gbp) * 100, 0)::bigint AS value
-          FROM date_range dr
-          LEFT JOIN orders o ON date_trunc('day', o.paid_at)::date = dr.d
-            AND o.seller_id = $1
-            AND o.status IN ('paid', 'shipped', 'delivered', 'completed')
-            AND o.paid_at IS NOT NULL
-            AND o.paid_at >= $2 AND o.paid_at < $3
-          GROUP BY dr.d
-          ORDER BY dr.d
-        `,
+        dailyTrendSql,
         [sellerId, prevStart, prevEnd]
       ),
       // 9. Conversion funnel — impressions, views, saves, offers, inquiries,
@@ -1029,20 +1103,15 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       ),
     ]);
 
-    // 11. Ledger refunds/fees — dependent on a schema check, so runs after
-    //     the parallel batch. When ledger tables are absent, completeness is
-    //     'partial' and these remain null.
+    // 11. Ledger refunds/fees — the schema check ran before the batch (the
+    //     trend queries need it to pick their variant). When ledger tables
+    //     are absent, completeness is 'partial' and these remain null.
     let refundsGbpMinor: number | null = null;
     let feesGbpMinor: number | null = null;
     let prevRefundsGbpMinor: number | null = null;
     let prevFeesGbpMinor: number | null = null;
-    let completeness: 'complete' | 'partial' = 'partial';
-    const ledgerCheck = await readDb.query<{ exists: boolean }>(
-      `SELECT to_regclass('public.ledger_accounts') IS NOT NULL
-        AND to_regclass('public.ledger_entries') IS NOT NULL AS exists`
-    );
-    if (ledgerCheck.rows[0]?.exists) {
-      completeness = 'complete';
+    let completeness: 'complete' | 'partial' = hasLedger ? 'complete' : 'partial';
+    if (hasLedger) {
       const [refundsResult, feesResult, prevRefundsResult, prevFeesResult] = await Promise.all([
         readDb.query<{ refunds: string | null }>(
           `
@@ -1200,11 +1269,14 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
     };
 
     // ── Trend (daily series, current + previous) ──────────────────────
-    // NOTE: the daily series is gross revenue (SUM(subtotal_gbp)). Per-day
-    // refund/fee subtraction is not implemented yet, so the metric label is
-    // always 'revenue' to avoid mislabeling gross revenue as net sales.
+    // metric is 'netSales' exactly when the series values are net of
+    // refunds and fees (ledger tables present — see the trend queries); it
+    // stays 'revenue' (gross) on the fallback so the client can label the
+    // chart from the payload instead of guessing. Invariant: with the
+    // ledger present, the daily net series sums to netSalesGbpMinor for
+    // the same period (locked in sellerAnalyticsNetTrend.test.ts).
     const trend = {
-      metric: 'revenue' as const,
+      metric: (hasLedger ? 'netSales' : 'revenue') as 'netSales' | 'revenue',
       current: trendCurrentResult.rows.map((r) => ({
         date: r.date,
         value: Number(r.value ?? 0),

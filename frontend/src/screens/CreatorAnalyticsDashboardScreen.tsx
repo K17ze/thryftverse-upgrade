@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -30,6 +30,7 @@ import {
   CreatorAnalyticsMetrics,
   CreatorAnalyticsChart,
   CreatorAnalyticsTopContent,
+  CreatorContentAnalyticsSheet,
   CreatorAnalyticsEarnings,
   CreatorAnalyticsSkeleton,
   createCreatorAnalyticsStyles,
@@ -84,9 +85,21 @@ export default function CreatorAnalyticsDashboardScreen() {
 
   const { isPayoutLoading, payoutError, onPayout } = useCreatorPayout(setEarnings);
 
+  // The content whose per-content insights sheet is open (null = closed).
+  const [contentItem, setContentItem] = useState<ContentRankingItem | null>(null);
+
   const onPressContentItem = (item: ContentRankingItem) => {
-    // Navigate to content detail — looks have a detail screen,
-    // posters use the story viewer.
+    // Tapping a ranked item opens its insights sheet. Navigation to the
+    // content itself lives inside the sheet as its secondary action —
+    // the capability is preserved, not lost.
+    setContentItem(item);
+  };
+
+  // The sheet's secondary action — the dashboard's original row navigation.
+  // Closes the sheet first: the reader asked to go see the content, and a
+  // sheet left open over the pushed screen would strand it.
+  const onViewContent = (item: ContentRankingItem) => {
+    setContentItem(null);
     if (item.contentType === 'look') {
       navigation.navigate('LookDetail', { lookId: item.contentId });
     } else if (item.contentType === 'poster') {
@@ -182,6 +195,7 @@ export default function CreatorAnalyticsDashboardScreen() {
   const s = currentSummary.summary;
 
   return (
+    <>
     <FlagshipScreen
       ref={a11yRef}
       header={
@@ -279,5 +293,15 @@ export default function CreatorAnalyticsDashboardScreen() {
         <View style={{ height: Space.xl }} />
       </ScrollView>
     </FlagshipScreen>
+      {/* The per-content insights sheet — a sibling of the screen shell so
+          its backdrop covers the full surface, header included: the period
+          selector behind it must not stay live under an open sheet. */}
+      <CreatorContentAnalyticsSheet
+        item={contentItem}
+        period={period}
+        onDismiss={() => setContentItem(null)}
+        onViewContent={onViewContent}
+      />
+    </>
   );
 }

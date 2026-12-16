@@ -1142,9 +1142,11 @@ export interface SellerAnalyticsTrendPoint {
 }
 
 export interface SellerAnalyticsTrend {
-  /** The daily series metric. Currently always 'revenue' (gross). Per-day
-   *  refund/fee subtraction is not yet implemented in the backend. */
-  metric: 'revenue';
+  /** The daily series metric. 'netSales' when the series is net of refunds
+   *  and fees (ledger tables present on the backend); 'revenue' (gross) on
+   *  the fallback when the ledger is absent. The chart labels itself from
+   *  this field — never from a guess about which figure the hero shows. */
+  metric: 'revenue' | 'netSales';
   current: SellerAnalyticsTrendPoint[];
   previous: SellerAnalyticsTrendPoint[];
 }

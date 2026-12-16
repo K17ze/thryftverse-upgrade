@@ -271,3 +271,71 @@ export function createSkeletonStyles(colors: ThemeColors) {
     skelContentInfo: {
       flex: 1 } });
 }
+
+// ── Per-content analytics sheet ──────────────────────────────────────
+// The drill-down sheet's own geometry. Metric rows keep the dashboard's
+// flat-ledger grammar (FlagshipMetricLine's label/value pair) with the
+// period delta added beside the value — the sheet's rows carry deltas the
+// dashboard's do not, so they are not the same component.
+export function createContentSheetStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    sheetHeader: {
+      paddingHorizontal: Space.md,
+      paddingTop: Space.xs,
+      paddingBottom: Space.sm },
+    sheetTitle: {
+      fontSize: TypographyV2.itemTitle.size,
+      lineHeight: TypographyV2.itemTitle.lineHeight,
+      fontFamily: FontFamily.semibold,
+      letterSpacing: TypographyV2.itemTitle.letterSpacing },
+    // The sheet engine's contentWrap owns the horizontal padding — this
+    // adds only the trailing breath so the last row clears the sheet edge.
+    sheetBody: {
+      paddingBottom: Space.lg },
+    // Metric row with delta — the dashboard's metric-line grammar (same
+    // padding rhythm as FlagshipMetricLine) plus the signed period change
+    // beside the value.
+    metricSeparator: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border },
+    metricRowContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: Space.md,
+      paddingVertical: Space.sm },
+    metricLabel: {
+      flex: 1,
+      minWidth: 0,
+      fontSize: TypographyV2.body.size,
+      fontFamily: FontFamily.regular,
+      letterSpacing: TypographyV2.body.letterSpacing,
+      lineHeight: TypographyV2.body.lineHeight },
+    metricRight: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: Space.sm },
+    metricValue: {
+      ...Numeric.numericMeta,
+      fontFamily: FontFamily.semibold,
+      fontSize: TypographyV2.bodyStrong.size,
+      lineHeight: TypographyV2.bodyStrong.lineHeight,
+      fontVariant: ['tabular-nums'] },
+    metricDelta: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: FontFamily.semibold,
+      fontVariant: ['tabular-nums'] },
+    // Secondary action — a flat navigation row, restrained next to the
+    // stats it follows.
+    viewContentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: Control.row,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      marginTop: Space.md },
+    viewContentLabel: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: FontFamily.semibold,
+      letterSpacing: TypographyV2.body.letterSpacing } });
+}

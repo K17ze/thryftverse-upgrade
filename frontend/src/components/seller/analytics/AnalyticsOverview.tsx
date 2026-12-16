@@ -107,7 +107,13 @@ const TRAFFIC_SOURCE_LABEL_KEY: Record<string, string> = {
 };
 
 export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
- const { styles, colors, heroLabel, heroValue, revenueDelta, prevRevenueGbp, periodLabel, comparisonLabel, formatFromFiat, activeDimension, handleDimensionChange, itemsSold, avgOrderValue, totalViews, periodDays, conversionRate, dimensionChartData, chartViewMode, setChartViewMode, chartSeries, salesSparklineValues, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, activeListings, followers, inquiries, trafficSources } = model;
+ const { styles, colors, analytics, heroLabel, heroValue, revenueDelta, prevRevenueGbp, periodLabel, comparisonLabel, formatFromFiat, activeDimension, handleDimensionChange, itemsSold, avgOrderValue, totalViews, periodDays, conversionRate, dimensionChartData, chartViewMode, setChartViewMode, chartSeries, salesSparklineValues, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, activeListings, followers, inquiries, trafficSources } = model;
+ // The chart titles itself from the series it actually draws: the sales
+ // dimension says "Net sales" only when the backend's trend metric is net
+ // (ledger present); on the gross fallback the label stays "Sales". The
+ // hero and the chart agree because both read the same payload — the chart
+ // never guesses from the hero's label.
+ const isNetTrendSeries = analytics?.trend?.metric === 'netSales';
  return (<>
             {/* ── Dominant metric: Net Sales (flat, no card) ── */}
             <View style={styles.heroMetricWrap}>
@@ -208,7 +214,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
               <View style={styles.chartToolbar}>
                 <View style={styles.chartTitleBlock}>
                   <Text style={[styles.chartActiveTitle, { color: colors.textPrimary }]}>
-                    {tt(`dimension.${activeDimension}`)}
+                    {tt(activeDimension === 'sales' && isNetTrendSeries ? 'dimension.netSales' : `dimension.${activeDimension}`)}
                   </Text>
                   {dimensionChartData.peakText ? (
                     <Text style={[styles.chartPeakSubtitle, { color: colors.textMuted }]}>

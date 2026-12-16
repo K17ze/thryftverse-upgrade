@@ -5,6 +5,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type {
   ContentRankingItem,
   ContentRankingResponse } from '../../services/creatorAnalyticsApi';
@@ -21,6 +22,7 @@ export function CreatorAnalyticsTopContent({
   onPressItem: (item: ContentRankingItem) => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('analytics');
   const styles = useMemo(() => createCreatorAnalyticsStyles(colors), [colors]);
   if (!ranking || ranking.items.length === 0) return null;
   return (
@@ -34,7 +36,9 @@ export function CreatorAnalyticsTopContent({
           onPress={() => onPressItem(item)}
           style={styles.contentRowPress}
           accessibilityRole="button"
-          accessibilityLabel={`Open ${item.title}`}
+          // The tap opens the per-content insights sheet — the label says
+          // what the press does, not what it used to do.
+          accessibilityLabel={t('creator.rowLabel', { title: item.title })}
         >
           <ContentRankingRow
             item={item}

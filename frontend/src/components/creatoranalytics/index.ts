@@ -4,6 +4,7 @@ export { CreatorAnalyticsHero } from './CreatorAnalyticsHero';
 export { CreatorAnalyticsMetrics } from './CreatorAnalyticsMetrics';
 export { CreatorAnalyticsChart } from './CreatorAnalyticsChart';
 export { CreatorAnalyticsTopContent } from './CreatorAnalyticsTopContent';
+export { CreatorContentAnalyticsSheet } from './CreatorContentAnalyticsSheet';
 export { CreatorAnalyticsEarnings } from './CreatorAnalyticsEarnings';
 export { CreatorAnalyticsSkeleton } from './CreatorAnalyticsSkeleton';
 export { createCreatorAnalyticsStyles } from './creatorAnalyticsStyles';

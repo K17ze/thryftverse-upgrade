@@ -19290,6 +19290,7 @@
       },
       "dimension": {
         "sales": "Sales trajectory",
+        "netSales": "Net sales trajectory",
         "orders": "Order volume",
         "views": "Store traffic",
         "conversion": "Conversion trajectory"
@@ -19455,6 +19456,16 @@
         "showDimension": "Show the {{label}} chart",
         "adjustPrice": "Adjust the price of {{title}}"
       }
+    },
+    "creator": {
+      "rowLabel": "View insights for {{title}}",
+      "empty": "No activity for this content in this period",
+      "emptyHint": "Insights appear here as viewers interact with it.",
+      "errorTitle": "Couldn't load insights",
+      "notFoundTitle": "This content is no longer available",
+      "notFoundBody": "It may have been removed.",
+      "retry": "Try again",
+      "viewContent": "View content"
     },
     "listingDetail": {
       "status": {
