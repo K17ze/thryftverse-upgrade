@@ -3319,7 +3319,9 @@
       "browseResults": "View results in browse",
       "retry": "Retry search",
       "retryHint": "Re-sends your last search query",
-      "noMatches": "No matches"
+      "noMatches": "No matches",
+      "searching": "Searching…",
+      "searchFailed": "Couldn't search older messages"
     },
     "common": {
       "cancel": "Cancel",

@@ -1442,7 +1442,9 @@
       "closeSearch": "Aramayı kapat",
       "browseResults": "Sonuçlara göz at",
       "retry": "Aramayı yeniden dene",
-      "retryHint": "Son arama sorgunuzu yeniden gönderir"
+      "retryHint": "Son arama sorgunuzu yeniden gönderir",
+      "searching": "Aranıyor…",
+      "searchFailed": "Eski mesajlar aranamadı"
     },
     "common": {
       "cancel": "İptal",

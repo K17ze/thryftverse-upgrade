@@ -2758,6 +2758,12 @@ export function useConversationMessages({
     retryOlderMessages,
     isLoadingOlder,
     hasMoreOlder,
+    /** Older history can actually be paged in: a head sync landed (a cursor
+     *  exists) and the server says more is older. False while the head sync
+     *  has not succeeded — `loadOlderMessages` would no-op without a cursor,
+     *  so callers that depend on warm progress (in-conversation search
+     *  coverage) must not claim one. */
+    canLoadOlderHistory: Boolean(oldestCursor) && hasMoreOlder,
     /** An older history page failed. The loaded thread is still truthful; the
      *  list header states the failure and `retryOlderMessages` re-reads it. */
     olderHistoryError,

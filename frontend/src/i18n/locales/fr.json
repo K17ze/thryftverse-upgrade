@@ -1299,7 +1299,9 @@
       "closeSearch": "Fermer la recherche",
       "browseResults": "Voir les résultats dans le navigateur",
       "retry": "Réessayer la recherche",
-      "retryHint": "Renvoie votre dernière requête de recherche"
+      "retryHint": "Renvoie votre dernière requête de recherche",
+      "searching": "Recherche en cours…",
+      "searchFailed": "Impossible de rechercher dans les messages plus anciens"
     },
     "common": {
       "cancel": "Annuler",

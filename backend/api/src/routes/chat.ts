@@ -135,6 +135,53 @@ function buildGroupInviteLink(inviteToken: string): string {
   return `thryftverse://group-invite?token=${encodeURIComponent(inviteToken)}`;
 }
 
+/**
+ * Lock-screen preview for a chat message push.
+ *
+ * The push title carries the sender's name (see the fan-out site) and the
+ * body carries a preview of the message — the same content-in-body shape the
+ * support-thread notifications use (`operatorSupport.ts` slices message
+ * bodies into the notification body). Whether the preview is actually
+ * displayed is NOT decided here: `pushHandler` projects the queued title/body
+ * through the recipient's per-category preview preference ('full' shows the
+ * preview, 'sender_only' keeps the title and replaces the body, 'hidden'
+ * replaces both), so this builder only has to produce honest content.
+ *
+ * Messages without text (media-only, voice, document, poll-without-question)
+ * have no previewable body — the honest fallback names the message type
+ * instead of pretending content exists.
+ */
+function buildChatPushPreview(input: {
+  bodyText: string;
+  messageType: 'text' | 'image' | 'video' | 'voice' | 'document' | 'poll';
+  pollQuestion?: string | null;
+}): string {
+  // One line, capped at the 200-char convention the support-thread fan-out
+  // uses — a lock-screen line is a preview, not the message.
+  const collapseAndCap = (value: string): string => {
+    const single = value.replace(/\s+/g, ' ').trim();
+    return single.length > 200 ? `${single.slice(0, 197)}…` : single;
+  };
+  const text = collapseAndCap(input.bodyText);
+  if (text) return text;
+  switch (input.messageType) {
+    case 'image':
+      return 'Sent a photo';
+    case 'video':
+      return 'Sent a video';
+    case 'voice':
+      return 'Sent a voice message';
+    case 'document':
+      return 'Sent a document';
+    case 'poll': {
+      const question = collapseAndCap(input.pollQuestion ?? '');
+      return question ? `Poll: ${question}` : 'Sent a poll';
+    }
+    default:
+      return 'New message';
+  }
+}
+
 async function ensureChatConversationAccess(
   client: DbQueryable,
   conversationId: string,
@@ -3459,16 +3506,57 @@ app.post('/chat/conversations/:conversationId/messages', {
   // Push notification fan-out â€” skipped for quarantine, deny, and
   // pending_review (step_up / manual_review / delay) decisions.
   if (!suppressNotifications && notifiableRecipientIds.length > 0) {
+    // Sender identity, resolved once per send (not per recipient) — the
+    // streaming live_started fan-out is the convention this follows: one
+    // users lookup, a display-name-first label with a neutral fallback, and
+    // the avatar passed as imageUrl (queueUserNotification persists it on
+    // the event row and rides it on the realtime fan-out; the Expo push
+    // payload itself carries no image).
+    //
+    // The TITLE carries the sender because the lock-screen preview policy
+    // projects around it: 'sender_only' keeps the title and replaces the
+    // body, so the sender identity survives every policy except 'hidden'
+    // (which replaces both). The BODY carries the message preview, which the
+    // recipient's per-category preference gates server-side in pushHandler
+    // (projectPushPreview) — the default 'full' shows it, and a user who
+    // chose 'sender_only'/'hidden' never sees message content on the lock
+    // screen. Same content-in-body shape as the support-thread fan-out.
+    const senderResult = await db.query<{
+      display_name: string | null;
+      username: string;
+      avatar: string | null;
+    }>(
+      `SELECT display_name, username, avatar FROM users WHERE id = $1 LIMIT 1`,
+      [actorUserId],
+    );
+    const senderRow = senderResult.rows[0];
+    const senderLabel = senderRow
+      ? senderRow.display_name?.trim() || senderRow.username?.trim() || 'Someone'
+      : 'Someone';
+    const pushPreview = buildChatPushPreview({
+      bodyText,
+      messageType: isMediaMessage
+        ? (payload.type === 'video' ? 'video' : 'image')
+        : isVoiceMessage
+          ? 'voice'
+          : isDocumentMessage
+            ? 'document'
+            : payload.type === 'poll'
+              ? 'poll'
+              : 'text',
+      pollQuestion: createdPoll?.question ?? null,
+    });
+
     await Promise.all(
       notifiableRecipientIds.map(async (memberId) => {
         try {
           await queueUserNotification({
             userId: memberId,
-            title: 'New message',
-            body: conversation.type === 'group'
-              ? `New message in ${conversation.title ?? 'your group chat'}`
-              : 'You have a new message in Thryftverse.',
+            title: senderLabel,
+            body: pushPreview,
             eventType: 'chat_message',
+            actorUserId,
+            imageUrl: senderRow?.avatar ?? undefined,
             payload: {
               conversationId,
               messageId: result.rows[0].id,

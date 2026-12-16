@@ -1433,7 +1433,9 @@
       "closeSearch": "検索を閉じる",
       "browseResults": "ブラウズで結果を表示",
       "retry": "検索を再試行",
-      "retryHint": "最後の検索クエリを再送信します"
+      "retryHint": "最後の検索クエリを再送信します",
+      "searching": "検索中…",
+      "searchFailed": "古いメッセージを検索できませんでした"
     },
     "common": {
       "cancel": "キャンセル",

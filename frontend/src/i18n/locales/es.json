@@ -1338,7 +1338,9 @@
       "closeSearch": "Cerrar búsqueda",
       "browseResults": "Ver resultados en explorar",
       "retry": "Reintentar búsqueda",
-      "retryHint": "Reenvía tu última consulta de búsqueda"
+      "retryHint": "Reenvía tu última consulta de búsqueda",
+      "searching": "Buscando…",
+      "searchFailed": "No se pudieron buscar los mensajes anteriores"
     },
     "common": {
       "cancel": "Cancelar",

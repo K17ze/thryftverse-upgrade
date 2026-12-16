@@ -51,6 +51,12 @@ interface ChatTopBarProps {
   onPreviousResult?: () => void;
   onNextResult?: () => void;
   onCloseSearch?: () => void;
+  /**
+   * Retry for a search that could not complete (a failed older-history page
+   * or head sync blocks the coverage pass). Rendered only while provided —
+   * a retry affordance for a real failure, never standing chrome.
+   */
+  onSearchRetry?: () => void;
 }
 
 export function ChatTopBar({
@@ -72,7 +78,8 @@ export function ChatTopBar({
   searchResultLabel,
   onPreviousResult,
   onNextResult,
-  onCloseSearch }: ChatTopBarProps) {
+  onCloseSearch,
+  onSearchRetry }: ChatTopBarProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -133,6 +140,19 @@ export function ChatTopBar({
                   accessibilityRole="button"
                 >
                   <AppIcon concept="chevron-down" size={IconSize.sm} color={colors.textPrimary} decorative />
+                </AnimatedPressable>
+              ) : null}
+              {onSearchRetry ? (
+                <AnimatedPressable
+                  onPress={onSearchRetry}
+                  style={styles.searchNavBtn}
+                  activeOpacity={0.6}
+                  scaleValue={0.97}
+                  hapticFeedback="light"
+                  accessibilityLabel={t('search.retry')}
+                  accessibilityRole="button"
+                >
+                  <AppIcon concept="refresh" size={IconSize.sm} color={colors.textPrimary} decorative />
                 </AnimatedPressable>
               ) : null}
             </View>

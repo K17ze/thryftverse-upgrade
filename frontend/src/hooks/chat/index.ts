@@ -10,6 +10,8 @@ export { useHydratedChatMessages } from "./useHydratedChatMessages";
 export { useChatHeaderData } from "./useChatHeaderData";
 export { useChatContextualStack } from "./useChatContextualStack";
 export { useChatSearchScroll } from "./useChatSearchScroll";
+export { useConversationServerSearch, resolveConversationSearchCoverage } from "./useConversationServerSearch";
+export type { ConversationServerSearchStatus, ConversationSearchCoverage } from "./useConversationServerSearch";
 export { useNewMessageTracker } from "./useNewMessageTracker";
 export { useUnreadDividerAnchor } from "./useUnreadDividerAnchor";
 export { useGroupSendPermission } from "./useGroupSendPermission";

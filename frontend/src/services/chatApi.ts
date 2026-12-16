@@ -712,10 +712,13 @@ export interface ChatSearchResponse {
 export async function searchConversationMessagesOnApi(
   conversationId: string,
   query: string,
+  options?: { signal?: AbortSignal },
 ): Promise<ChatSearchResponse> {
   const qs = `?q=${encodeURIComponent(query)}&limit=20`;
   return fetchJson<ChatSearchResponse>(
     `/chat/conversations/${encodeURIComponent(conversationId)}/search${qs}`,
+    undefined,
+    { signal: options?.signal },
   );
 }
 

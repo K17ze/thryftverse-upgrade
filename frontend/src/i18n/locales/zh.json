@@ -1435,7 +1435,9 @@
       "closeSearch": "关闭搜索",
       "browseResults": "在浏览中查看结果",
       "retry": "重试搜索",
-      "retryHint": "重新发送您上一次的搜索查询"
+      "retryHint": "重新发送您上一次的搜索查询",
+      "searching": "正在搜索…",
+      "searchFailed": "无法搜索更早的消息"
     },
     "common": {
       "cancel": "取消",

@@ -1418,7 +1418,9 @@
       "closeSearch": "Tutup pencarian",
       "browseResults": "Lihat hasil di mode jelajah",
       "retry": "Coba cari lagi",
-      "retryHint": "Mengirim ulang kueri pencarian terakhir Anda"
+      "retryHint": "Mengirim ulang kueri pencarian terakhir Anda",
+      "searching": "Mencari…",
+      "searchFailed": "Tidak dapat mencari pesan yang lebih lama"
     },
     "common": {
       "cancel": "Batal",

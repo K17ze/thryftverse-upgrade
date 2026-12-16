@@ -1449,7 +1449,9 @@
       "closeSearch": "Fechar pesquisa",
       "browseResults": "Ver resultados na navegação",
       "retry": "Tentar pesquisar novamente",
-      "retryHint": "Reenvia sua última consulta de pesquisa"
+      "retryHint": "Reenvia sua última consulta de pesquisa",
+      "searching": "Pesquisando…",
+      "searchFailed": "Não foi possível pesquisar mensagens mais antigas"
     },
     "common": {
       "cancel": "Cancelar",

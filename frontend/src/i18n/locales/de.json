@@ -1311,7 +1311,9 @@
       "closeSearch": "Suche schließen",
       "browseResults": "Ergebnisse im Browser ansehen",
       "retry": "Suche erneut versuchen",
-      "retryHint": "Sendet deine letzte Suchanfrage erneut"
+      "retryHint": "Sendet deine letzte Suchanfrage erneut",
+      "searching": "Suche läuft…",
+      "searchFailed": "Ältere Nachrichten konnten nicht durchsucht werden"
     },
     "common": {
       "cancel": "Abbrechen",

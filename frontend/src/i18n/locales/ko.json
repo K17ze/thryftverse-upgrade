@@ -1435,7 +1435,9 @@
       "closeSearch": "검색 닫기",
       "browseResults": "둘러보기에서 결과 보기",
       "retry": "검색 다시 시도",
-      "retryHint": "마지막 검색 쿼리를 다시 전송합니다"
+      "retryHint": "마지막 검색 쿼리를 다시 전송합니다",
+      "searching": "검색 중…",
+      "searchFailed": "이전 메시지를 검색할 수 없습니다"
     },
     "common": {
       "cancel": "취소",

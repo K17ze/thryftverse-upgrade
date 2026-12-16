@@ -52,6 +52,8 @@ import {
   useChatHeaderData,
   useChatContextualStack,
   useChatSearchScroll,
+  useConversationServerSearch,
+  resolveConversationSearchCoverage,
   useNewMessageTracker,
   useGroupSendPermission,
   useMentionComposer,
@@ -426,6 +428,9 @@ export default function ChatScreen({ navigation, route }: Props) {
     isLoadingOlder,
     olderHistoryError,
     retryOlderMessages,
+    loadOlderMessages,
+    hasMoreOlder,
+    canLoadOlderHistory,
     syncMessagesFromApi } = useConversationMessages({
     conversationId,
     routeOfferPayload,
@@ -636,6 +641,99 @@ export default function ChatScreen({ navigation, route }: Props) {
     searchMatchIndex,
     listRef });
 
+  // ─── Search coverage: server query + history warm ───
+  // The loaded-history scan above answers instantly but only for the pages
+  // on the device. Two server-side mechanisms extend it, and between them
+  // they make the "no matches" state truthful instead of false-empty:
+  //
+  // 1. The conversation search endpoint (debounced) reports matching message
+  //    IDs anywhere in the thread — bounded, newest-first. Its coverage is
+  //    what the endpoint actually documents: bodies stored as readable text
+  //    (bodies encrypted at rest cannot substring-match server-side), so its
+  //    empty result is never read as "the whole conversation has no match".
+  // 2. The warm pass below pages older history in through the existing
+  //    guarded pagination while a search with no loaded matches is active,
+  //    or while the endpoint reported matches outside the loaded window.
+  //    Once the warm exhausts the history, the loaded scan covers the whole
+  //    conversation (decrypted bodies) and "No matches" is a true claim.
+  const serverSearch = useConversationServerSearch({
+    conversationId,
+    isActive: isSearchActive,
+    query: searchQuery,
+    hasUnloadedHistory: hasMoreOlder });
+
+  // Server matches the loaded window does not hold yet — the warm's targets.
+  const offscreenServerMatches = useMemo(() => {
+    if (serverSearch.results.length === 0) return [];
+    const loadedIds = new Set(messages.map((message) => message.id));
+    return serverSearch.results.filter(
+      (match) => !loadedIds.has(match.messageId),
+    );
+  }, [serverSearch.results, messages]);
+
+  // Warm pass — page older history in while the search needs it. Two honest
+  // reasons: the loaded scan found nothing and older pages remain (the
+  // "no matches" claim requires the whole conversation scanned), or the
+  // endpoint reported matches outside the loaded window (they must be
+  // loaded to render and jump). Pages load one at a time through the
+  // existing cursor-guarded pagination — a scroll-triggered load and this
+  // warm share the same in-flight guard, and the FlashList's
+  // maintainVisibleContentPosition preserves the reader's place while
+  // older pages prepend.
+  useEffect(() => {
+    if (!isSearchActive) return;
+    if (!searchQuery.trim()) return;
+    if (!hasMoreOlder || isLoadingOlder || olderHistoryError) return;
+    if (!canLoadOlderHistory) return;
+    const needsCoverage = searchMatches.length === 0;
+    const needsTargets = offscreenServerMatches.length > 0;
+    if (!needsCoverage && !needsTargets) return;
+    void loadOlderMessages();
+  }, [
+    isSearchActive,
+    searchQuery,
+    hasMoreOlder,
+    isLoadingOlder,
+    olderHistoryError,
+    canLoadOlderHistory,
+    searchMatches.length,
+    offscreenServerMatches.length,
+    loadOlderMessages,
+  ]);
+
+  // The search label states only what was actually searched — the coverage
+  // resolver owns that decision (see useConversationServerSearch):
+  //  - matches found → position/count (the fast path, unchanged);
+  //  - a failed older-history page (or head sync) blocks the coverage pass →
+  //    the label says the search could not complete and offers a retry (the
+  //    failure itself is also surfaced by the list header's own retry row);
+  //  - older history remains and can be paged (or the endpoint query is in
+  //    flight) → "Searching…", never a premature empty;
+  //  - otherwise the loaded scan is the whole conversation → "No matches"
+  //    is a true claim.
+  const trimmedSearchQuery = searchQuery.trim();
+  const searchCoverage = resolveConversationSearchCoverage({
+    hasMatches: searchMatches.length > 0,
+    hasQuery: trimmedSearchQuery.length > 0,
+    hasMoreOlder,
+    olderHistoryError,
+    syncError,
+    syncPending: isSyncing,
+    canLoadOlderHistory,
+    serverSearchPending: serverSearch.status === 'searching',
+  });
+  const handleSearchCoverageRetry = useCallback(() => {
+    // Retry whichever layer is blocking the search: the failed older page
+    // first (it gates the warm), then the head sync when no cursor exists
+    // yet, and re-issue the endpoint query in the same gesture.
+    if (olderHistoryError) {
+      void retryOlderMessages();
+    } else {
+      void syncMessagesFromApi();
+    }
+    serverSearch.retry();
+  }, [olderHistoryError, retryOlderMessages, syncMessagesFromApi, serverSearch.retry]);
+
   // Adapter: bind selection state to hookBulkDelete's (selectedMessageIds, exitSelectionMode) signature
   const handleBulkDelete = useCallback(() => {
     hookBulkDelete(selectedMessageIds, exitSelectionMode);
@@ -800,11 +898,21 @@ export default function ChatScreen({ navigation, route }: Props) {
             setSearchMatchIndex(0);
           }}
           searchResultLabel={
-            searchMatches.length > 0
+            searchCoverage === "matches"
               ? `${searchMatchIndex + 1}/${searchMatches.length}`
-              : searchQuery.trim()
-                ? chatT("search.noMatches")
-                : undefined
+              : searchCoverage === "failed"
+                ? chatT("search.searchFailed")
+                : searchCoverage === "pending"
+                  ? chatT("search.searching")
+                  : searchCoverage === "empty"
+                    ? chatT("search.noMatches")
+                    : undefined
+          }
+          // The retry appears only when the search cannot complete — it
+          // retries the layer that is blocking (failed older page, head
+          // sync, endpoint query), never as standing chrome.
+          onSearchRetry={
+            searchCoverage === "failed" ? handleSearchCoverageRetry : undefined
           }
           // A query that matched nothing has no previous result and no next one.
           // The two controls are not rendered for it, rather than rendered and
