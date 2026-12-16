@@ -182,6 +182,70 @@ function metricValue(current: number, comparison: number) {
   };
 }
 
+// ── Audience dimension — followers vs everyone else ───────────────────
+//
+// The split answers "is this period's engagement coming from people who
+// already follow me, or from discovery?". Every v2 event carries
+// viewer_id — the ingest route requires auth and stamps the actor — so
+// events are classifiable against the creator's follower roster. A NULL
+// viewer_id row (the schema permits one; no writer produces one today)
+// lands in neither bucket rather than being guessed into one.
+//
+// Small-cohort suppression, the same grammar as the views floor the
+// summary has always carried:
+//   views < 5      — the dimension is suppressed outright (existing rule)
+//   followers < 5  — the roster is a knowable handful; a follower-side
+//                    count then reads as a claim about identifiable
+//                    people, and a comparison built on it is noise
+//
+// Aggregates only — the projection's input carries no viewer or follower
+// identity, so none can leave the route.
+
+export const AUDIENCE_MIN_VIEWS = 5;
+export const AUDIENCE_MIN_FOLLOWERS = 5;
+
+export interface AudienceSplitCounts {
+  /** Size of the creator's follower roster (user_follows rows). */
+  followerCount: number;
+  followerViews: number;
+  nonFollowerViews: number;
+  /** likes + saves + comments + shares + product_clicks — the
+   *  engagementRate numerator, split the same way. */
+  followerEngagement: number;
+  nonFollowerEngagement: number;
+  /** The period's total views — the floor input. */
+  views: number;
+}
+
+export interface AudienceSplit {
+  followerViews: number;
+  nonFollowerViews: number;
+  followerEngagement: number;
+  nonFollowerEngagement: number;
+  followerCount: number;
+}
+
+export interface AudienceProjection {
+  audience: AudienceSplit | null;
+  suppressed: boolean;
+}
+
+export function projectAudienceSplit(counts: AudienceSplitCounts): AudienceProjection {
+  if (counts.views < AUDIENCE_MIN_VIEWS || counts.followerCount < AUDIENCE_MIN_FOLLOWERS) {
+    return { audience: null, suppressed: true };
+  }
+  return {
+    audience: {
+      followerViews: counts.followerViews,
+      nonFollowerViews: counts.nonFollowerViews,
+      followerEngagement: counts.followerEngagement,
+      nonFollowerEngagement: counts.nonFollowerEngagement,
+      followerCount: counts.followerCount,
+    },
+    suppressed: false,
+  };
+}
+
 // ── Timeline raw event query (fallback when aggregate is empty) ────────
 
 async function queryTimelineFromRaw(
@@ -353,6 +417,65 @@ function rawToCounts(row: RawCounts) {
   };
 }
 
+// ── Audience split query ──────────────────────────────────────────────
+//
+// Raw-event scan (the daily aggregate carries no viewer dimension), LEFT
+// JOINed to the creator's follower roster. The SELECT list is counts only —
+// no viewer_id or follower_id value is selected, so no identity can leave
+// the route. `e.viewer_id IS NOT NULL` on the non-follower side keeps an
+// unattributable row out of both buckets instead of guessing it into one.
+// The engagement buckets count the engagementRate numerator's event types
+// (like/save/comment/share/product_click) — qualified_view and
+// profile_visit sit outside both buckets, matching the summary's own
+// metric split.
+
+async function queryAudienceSplit(
+  db: Pool,
+  creatorId: string,
+  range: DateRange,
+  contentType?: AnalyticsContentType,
+  contentId?: string,
+): Promise<Omit<AudienceSplitCounts, 'views'>> {
+  const conditions = ['e.creator_id = $1', 'e.occurred_at >= $2', 'e.occurred_at < $3'];
+  const params: (string | Date)[] = [creatorId, range.start, range.endExclusive];
+  let paramIdx = 4;
+  if (contentType) {
+    conditions.push(`e.content_type = $${paramIdx}`);
+    params.push(contentType);
+    paramIdx++;
+  }
+  if (contentId) {
+    conditions.push(`e.content_id = $${paramIdx}`);
+    params.push(contentId);
+  }
+  const result = await db.query<{
+    follower_count: string;
+    follower_views: string;
+    non_follower_views: string;
+    follower_engagement: string;
+    non_follower_engagement: string;
+  }>(
+    `SELECT
+       (SELECT COUNT(*) FROM user_follows WHERE following_id = $1)::text AS follower_count,
+       COUNT(*) FILTER (WHERE uf.follower_id IS NOT NULL AND e.event_type = 'view')::text AS follower_views,
+       COUNT(*) FILTER (WHERE uf.follower_id IS NULL AND e.viewer_id IS NOT NULL AND e.event_type = 'view')::text AS non_follower_views,
+       COUNT(*) FILTER (WHERE uf.follower_id IS NOT NULL AND e.event_type IN ('like', 'save', 'comment', 'share', 'product_click'))::text AS follower_engagement,
+       COUNT(*) FILTER (WHERE uf.follower_id IS NULL AND e.viewer_id IS NOT NULL AND e.event_type IN ('like', 'save', 'comment', 'share', 'product_click'))::text AS non_follower_engagement
+     FROM creator_analytics_events_v2 e
+     LEFT JOIN user_follows uf ON uf.follower_id = e.viewer_id AND uf.following_id = $1
+     WHERE ${conditions.join(' AND ')}`,
+    params,
+  );
+  const row = result.rows[0];
+  return {
+    followerCount: Number(row?.follower_count ?? 0),
+    followerViews: Number(row?.follower_views ?? 0),
+    nonFollowerViews: Number(row?.non_follower_views ?? 0),
+    followerEngagement: Number(row?.follower_engagement ?? 0),
+    nonFollowerEngagement: Number(row?.non_follower_engagement ?? 0),
+  };
+}
+
 // ── Route registration ─────────────────────────────────────────────────
 
 export const registerCreatorAnalyticsRoutes = ({
@@ -498,6 +621,19 @@ export const registerCreatorAnalyticsRoutes = ({
     const latestEventAt = watermarkResult.rows[0]?.latest ?? null;
     const completeness = computeCompleteness(latestEventAt, now);
 
+    // ── Audience dimension ──
+    // Queried only once the period clears the views floor — below it the
+    // dimension is suppressed regardless, and the roster join would be
+    // wasted work. The projection applies the follower-cohort floor and
+    // decides between a real split and the suppressed grammar.
+    const audienceProjection =
+      c.views < AUDIENCE_MIN_VIEWS
+        ? { audience: null, suppressed: true }
+        : projectAudienceSplit({
+            ...(await queryAudienceSplit(db, actorUserId, current, contentType, contentId)),
+            views: c.views,
+          });
+
     return {
       metricVersion: METRIC_VERSION,
       timezone: DEFAULT_TIMEZONE,
@@ -520,9 +656,13 @@ export const registerCreatorAnalyticsRoutes = ({
           computeEngagementRate(p.views, p.likes, p.saves, p.comments, p.shares, p.productClicks),
         ),
       },
-      suppressedDimensions: c.views < 5
+      // The split renders on the client ONLY when this array is empty for
+      // 'audience' — the suppressed callout and the split are mutually
+      // exclusive, never both and never neither.
+      suppressedDimensions: audienceProjection.suppressed
         ? [{ dimension: 'audience', reason: 'insufficient_data' }]
         : [],
+      audience: audienceProjection.audience,
     };
   });
 

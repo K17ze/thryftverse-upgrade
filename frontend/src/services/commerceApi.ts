@@ -1208,6 +1208,29 @@ export interface SellerAnalyticsFollowers {
   lost: number | null;
 }
 
+/** One side of a category benchmark — marketplace or seller. Aggregate
+ *  figures only; no per-seller identity exists in this shape. */
+export interface CategoryBenchmarkSide {
+  soldOrders: number;
+  /** Median settled-order subtotal, GBP minor. Null with no sales. */
+  medianSoldPriceGbpMinor: number | null;
+  /** Settled orders ÷ distinct listings sold. Null with no sales. */
+  soldVelocityPerListing: number | null;
+}
+
+/** Store-level category positioning ("how you compare"). The window is
+ *  fixed (90 days) for BOTH sides regardless of the selected period —
+ *  benchmarkWindowDays says so; the client labels the row from it. Null
+ *  (row suppressed) when the seller has no categorised inventory or the
+ *  category's marketplace sample is below the anonymity floor. */
+export interface SellerCategoryBenchmark {
+  /** The seller's dominant category — the token as filed. */
+  category: string;
+  benchmarkWindowDays: number;
+  marketplace: CategoryBenchmarkSide;
+  seller: CategoryBenchmarkSide;
+}
+
 export interface SellerAnalytics {
   totalListings: number;
   activeListings: number;
@@ -1248,6 +1271,11 @@ export interface SellerAnalytics {
   /** Per-source traffic breakdown. Absent/null when the backend has not run
    *  migration 407 — the section renders nothing rather than zeros. */
   trafficBySource?: SellerAnalyticsTrafficBySource | null;
+  /** Category positioning for the seller's dominant category. Null when
+   *  suppressed (no categorised inventory, or marketplace sample below the
+   *  anonymity floor) — the row renders nothing, never a fabricated
+   *  benchmark. */
+  categoryBenchmark?: SellerCategoryBenchmark | null;
 }
 
 export async function fetchSellerAnalytics(

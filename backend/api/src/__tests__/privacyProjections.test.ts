@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 // ── T09: Bidder/holder privacy projection tests ──
 //
@@ -255,4 +255,173 @@ test('T03: deleted listing rejects non-seller', () => {
   const result = checkListingAuth('u1', 'seller1', 'deleted');
   assert.equal(result.status, 403);
   assert.equal(result.authorized, false);
+});
+
+// ── Analytics aggregates: audience split, category benchmark, promotion
+//    attribution (analytics close-out wave) ──
+//
+// These import the ROUTES' OWN projections (creatorAnalytics.ts,
+// sellers.ts, promotions.ts) rather than simulating them — the privacy
+// contract is what the endpoints actually emit. All three carry aggregate
+// figures only: no viewer identity, no follower identity, no per-seller
+// identity, and every suppressed state is null with a reason, never a
+// fabricated number.
+
+import {
+  projectAudienceSplit,
+  AUDIENCE_MIN_VIEWS,
+  AUDIENCE_MIN_FOLLOWERS,
+} from '../routes/creatorAnalytics.js';
+import {
+  projectCategoryBenchmark,
+  CATEGORY_BENCHMARK_MIN_SAMPLES,
+} from '../routes/sellers.js';
+import { projectPromotionAttribution } from '../routes/promotions.js';
+import { closeRedisClient } from '../lib/redisClient.js';
+
+// Defensive: sellers.ts's import chain must not open a Redis connection, but
+// if one ever appears, close it so the process can exit (the
+// sellerAnalyticsTraffic boundary).
+after(() => {
+  void closeRedisClient().catch(() => {});
+});
+
+// ── Audience split: aggregate-only + small-cohort suppression ──
+
+const AUDIENCE_BASE = {
+  followerCount: 12,
+  followerViews: 18,
+  nonFollowerViews: 32,
+  followerEngagement: 5,
+  nonFollowerEngagement: 20,
+  views: 50,
+};
+
+test('Audience split: the projection carries counts only — no identity field exists', () => {
+  const projection = projectAudienceSplit(AUDIENCE_BASE);
+  assert.equal(projection.suppressed, false);
+  const audience = projection.audience!;
+  // The shape is exhaustive: five count fields. Any identity field
+  // (viewer id, follower id) added later fails this key-set assertion.
+  assert.deepEqual(Object.keys(audience).sort(), [
+    'followerCount',
+    'followerEngagement',
+    'followerViews',
+    'nonFollowerEngagement',
+    'nonFollowerViews',
+  ]);
+  const json = JSON.stringify(projection);
+  assert.ok(!/viewer|user_?\d|usr_/i.test(json.replace(/follower/g, '')), 'no identity token in the payload');
+});
+
+test('Audience split: both small-cohort floors suppress — null, never a thin split', () => {
+  // Views floor: below it the dimension is suppressed outright.
+  const lowViews = projectAudienceSplit({ ...AUDIENCE_BASE, views: AUDIENCE_MIN_VIEWS - 1 });
+  assert.equal(lowViews.suppressed, true);
+  assert.equal(lowViews.audience, null);
+
+  // Follower-cohort floor: a knowable handful reads as a claim about
+  // identifiable people.
+  const lowCohort = projectAudienceSplit({ ...AUDIENCE_BASE, followerCount: AUDIENCE_MIN_FOLLOWERS - 1 });
+  assert.equal(lowCohort.suppressed, true);
+  assert.equal(lowCohort.audience, null);
+
+  // Both floors are inclusive at exactly the minimum.
+  assert.equal(projectAudienceSplit({ ...AUDIENCE_BASE, views: AUDIENCE_MIN_VIEWS }).suppressed, false);
+  assert.equal(projectAudienceSplit({ ...AUDIENCE_BASE, followerCount: AUDIENCE_MIN_FOLLOWERS }).suppressed, false);
+});
+
+// ── Category benchmark: anonymity floor + aggregate-only ──
+
+const BENCHMARK_BASE = {
+  category: 'Outerwear',
+  marketplace: { soldOrders: 128, soldListings: 90, medianPriceGbpMinor: 4250 },
+  seller: { soldOrders: 6, soldListings: 5, medianPriceGbpMinor: 3800 },
+};
+
+test('Category benchmark: the anonymity floor suppresses the row below the minimum sample', () => {
+  const below = projectCategoryBenchmark({
+    ...BENCHMARK_BASE,
+    marketplace: { ...BENCHMARK_BASE.marketplace, soldOrders: CATEGORY_BENCHMARK_MIN_SAMPLES - 1 },
+  });
+  assert.equal(below, null, 'below the floor the row does not render at all');
+
+  const atFloor = projectCategoryBenchmark({
+    ...BENCHMARK_BASE,
+    marketplace: { ...BENCHMARK_BASE.marketplace, soldOrders: CATEGORY_BENCHMARK_MIN_SAMPLES },
+  });
+  assert.ok(atFloor, 'exactly the minimum sample renders');
+});
+
+test('Category benchmark: no categorised inventory suppresses the row', () => {
+  assert.equal(projectCategoryBenchmark({ ...BENCHMARK_BASE, category: null }), null);
+});
+
+test('Category benchmark: the projection is aggregate-only — no seller identity field exists', () => {
+  const benchmark = projectCategoryBenchmark(BENCHMARK_BASE)!;
+  assert.deepEqual(Object.keys(benchmark).sort(), [
+    'benchmarkWindowDays',
+    'category',
+    'marketplace',
+    'seller',
+  ]);
+  assert.deepEqual(Object.keys(benchmark.marketplace).sort(), [
+    'medianSoldPriceGbpMinor',
+    'soldOrders',
+    'soldVelocityPerListing',
+  ]);
+  // The seller side carries the viewer's OWN figures (an owner-only read) —
+  // still counts only, never another seller's identity.
+  assert.deepEqual(Object.keys(benchmark.seller).sort(), [
+    'medianSoldPriceGbpMinor',
+    'soldOrders',
+    'soldVelocityPerListing',
+  ]);
+  const json = JSON.stringify(benchmark);
+  assert.ok(!/seller_?\d|usr_|user_\d/i.test(json), 'no identity token in the payload');
+});
+
+test('Category benchmark: a seller with no sales in the category states the market alone', () => {
+  const benchmark = projectCategoryBenchmark({
+    ...BENCHMARK_BASE,
+    seller: { soldOrders: 0, soldListings: 0, medianPriceGbpMinor: null },
+  })!;
+  assert.equal(benchmark.seller.medianSoldPriceGbpMinor, null);
+  assert.equal(benchmark.seller.soldVelocityPerListing, null);
+  // The market side is still measured — context, never an invented comparison.
+  assert.equal(benchmark.marketplace.medianSoldPriceGbpMinor, 4250);
+});
+
+// ── Promotion attribution: fail-closed nulls, never an estimate ──
+
+test('Promotion attribution: no attributable order row means null figures, never £0', () => {
+  const attribution = projectPromotionAttribution({
+    attributedOrders: 0,
+    attributedSalesMinor: 0,
+    totalSpendMinor: 500,
+  });
+  assert.equal(attribution.attributedSalesGbpMinor, null);
+  assert.equal(attribution.roas, null);
+  assert.equal(attribution.attributedOrders, 0);
+});
+
+test('Promotion attribution: ROAS is null without posted spend to divide by', () => {
+  const attribution = projectPromotionAttribution({
+    attributedOrders: 1,
+    attributedSalesMinor: 4500,
+    totalSpendMinor: 0,
+  });
+  assert.equal(attribution.attributedSalesGbpMinor, 4500);
+  assert.equal(attribution.roas, null);
+});
+
+test('Promotion attribution: the basis label states the methodology, not causality', () => {
+  const attribution = projectPromotionAttribution({
+    attributedOrders: 1,
+    attributedSalesMinor: 4500,
+    totalSpendMinor: 500,
+  });
+  assert.match(attribution.basis, /7 days/);
+  assert.match(attribution.basis, /not a causal claim/);
+  assert.equal(attribution.roas, 9);
 });

@@ -434,3 +434,155 @@ describe('useCreatorContentAnalytics — per-content drill-down', () => {
     unmount();
   });
 });
+// ── Audience dimension — the dead slot now renders real data ─────────
+//
+// The summary once emitted a suppressed 'audience' dimension that no code
+// path could ever fulfil. These lock the other half of the contract: the
+// split renders from real backend counts, and a suppressed (null) audience
+// renders NOTHING — the screen's suppressed callout covers that case, and
+// the two are mutually exclusive.
+
+vi.mock('../../../theme/ThemeContext', async (importOriginal) => {
+  const { LIGHT_COLORS } = await import('../../../constants/colors');
+  return {
+    ...(await importOriginal<object>()),
+    useAppTheme: () => ({ colors: LIGHT_COLORS }),
+  };
+});
+
+// Real i18n — the audience row reads 'analytics.creator.audience.*'.
+import '../../../i18n/i18n';
+import { CreatorAnalyticsAudience } from '../../../components/creatoranalytics/CreatorAnalyticsAudience';
+import type { AudienceSplit } from '../../../services/creatorAnalyticsApi';
+
+/** Every string the rendered tree would show a reader, in order. */
+function visibleText(tree: TestRenderer.ReactTestRenderer): string[] {
+  const out: string[] = [];
+  const walk = (node: TestRenderer.ReactTestInstance) => {
+    const children = Array.isArray(node.children) ? node.children : [node.children];
+    for (const child of children) {
+      if (typeof child === 'string') out.push(child);
+      else if (child && typeof child === 'object' && 'children' in child) {
+        walk(child as TestRenderer.ReactTestInstance);
+      }
+    }
+  };
+  const root = tree.root;
+  walk(root as unknown as TestRenderer.ReactTestInstance);
+  return out;
+}
+
+describe('CreatorAnalyticsAudience — real split or nothing', () => {
+  const split: AudienceSplit = {
+    followerViews: 18,
+    nonFollowerViews: 32,
+    followerEngagement: 5,
+    nonFollowerEngagement: 20,
+    followerCount: 12,
+  };
+
+  it('renders the follower-vs-discovery split from the payload counts', () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(<CreatorAnalyticsAudience audience={split} />); });
+    const text = visibleText(renderer).join(' ');
+    // Label + value + engagement sub-line, all resolved from the catalogue.
+    expect(text).toContain('Followers');
+    expect(text).toContain('18 of 50 views');
+    expect(text).toContain('5 of 25 engagements');
+    act(() => renderer.unmount());
+  });
+
+  it('a discovery-only period renders — zero follower views is a measured zero', () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <CreatorAnalyticsAudience audience={{ ...split, followerViews: 0, followerEngagement: 0 }} />,
+      );
+    });
+    const text = visibleText(renderer).join(' ');
+    // 0 follower views of 32 classified; the engagement sub-line still
+    // reports the real split (0 of 20 came from followers).
+    expect(text).toContain('0 of 32 views');
+    expect(text).toContain('0 of 20 engagements');
+    act(() => renderer.unmount());
+  });
+
+  it('a period with no engagements at all renders the views split alone', () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <CreatorAnalyticsAudience audience={{ ...split, followerEngagement: 0, nonFollowerEngagement: 0 }} />,
+      );
+    });
+    const text = visibleText(renderer).join(' ');
+    expect(text).toContain('18 of 50 views');
+    // No engagement sub-line: there are no engagements to split.
+    expect(text).not.toContain('engagements');
+    act(() => renderer.unmount());
+  });
+
+  it('a null or absent audience renders NOTHING — the callout covers suppression', () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(<CreatorAnalyticsAudience audience={null} />); });
+    expect(renderer.toJSON()).toBeNull();
+    act(() => renderer.unmount());
+
+    act(() => { renderer = TestRenderer.create(<CreatorAnalyticsAudience audience={undefined} />); });
+    expect(renderer.toJSON()).toBeNull();
+    act(() => renderer.unmount());
+  });
+});
+
+describe('useCreatorAnalyticsDashboard — the audience payload passes through', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.fetchAnalyticsSummary.mockResolvedValue(summaryFixture());
+    mocks.fetchAnalyticsTimeline.mockResolvedValue({
+      metricVersion: 'v2', timezone: 'UTC', generatedAt: '2026-12-01T00:00:00.000Z',
+      watermark: '2026-11-30T00:00:00.000Z', completeness: 'complete',
+      range: { start: '2026-11-01', endExclusive: '2026-12-01' },
+      comparisonRange: { start: '2026-10-01', endExclusive: '2026-11-01' },
+      points: [],
+    });
+    mocks.fetchContentRanking.mockResolvedValue({ items: [] });
+    mocks.fetchEarningsSummary.mockResolvedValue({ recentEntries: [] });
+  });
+
+  it('carries the backend audience split to the screen verbatim', async () => {
+    const audience: AudienceSplit = {
+      followerViews: 18, nonFollowerViews: 32,
+      followerEngagement: 5, nonFollowerEngagement: 20,
+      followerCount: 12,
+    };
+    mocks.fetchAnalyticsSummary.mockResolvedValue(
+      summaryFixture({ audience, suppressedDimensions: [] }),
+    );
+    const result = { current: undefined as unknown as ReturnType<typeof useCreatorAnalyticsDashboard> };
+    function Probe() { result.current = useCreatorAnalyticsDashboard(); return null; }
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(<Probe />); });
+    await flush();
+    expect(result.current.summary?.audience).toEqual(audience);
+    expect(result.current.summary?.suppressedDimensions).toEqual([]);
+    act(() => renderer.unmount());
+  });
+
+  it('a suppressed payload carries no audience — the screen shows the callout instead', async () => {
+    mocks.fetchAnalyticsSummary.mockResolvedValue(
+      summaryFixture({
+        audience: null,
+        suppressedDimensions: [{ dimension: 'audience', reason: 'insufficient_data' }],
+      }),
+    );
+    const result = { current: undefined as unknown as ReturnType<typeof useCreatorAnalyticsDashboard> };
+    function Probe() { result.current = useCreatorAnalyticsDashboard(); return null; }
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => { renderer = TestRenderer.create(<Probe />); });
+    await flush();
+    expect(result.current.summary?.audience ?? null).toBeNull();
+    expect(result.current.summary?.suppressedDimensions).toEqual([
+      { dimension: 'audience', reason: 'insufficient_data' },
+    ]);
+    act(() => renderer.unmount());
+  });
+});

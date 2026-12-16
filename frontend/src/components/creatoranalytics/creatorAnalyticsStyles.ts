@@ -127,6 +127,11 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
       flex: 1,
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular },
+    // ── Audience split ──
+    // Hairline-bounded like the suppressed callout it replaces — the two
+    // occupy the same slot and must never both render.
+    audienceSection: {
+      marginTop: Space.xs },
     // ── Metrics ──
     metricsSection: {
       marginTop: Space.sm },

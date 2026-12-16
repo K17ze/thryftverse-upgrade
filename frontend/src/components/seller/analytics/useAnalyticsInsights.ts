@@ -344,6 +344,22 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
 
   // ── Category & Portfolio Mix ──
   const categoryIndex = useMemo(() => buildCategoryIndex(taxonomyCategories), [taxonomyCategories]);
+
+  // ── Category positioning ("how you compare") ──
+  // Fail-closed: the row exists only when the backend served a benchmark
+  // that cleared the anonymity floor. The category is labelled through the
+  // same taxonomy the category mix uses — a token the taxonomy does not
+  // carry renders as filed, never blank. The seller's own medians stay
+  // null until they have sales in the category; the row then states the
+  // market alone rather than inventing a comparison.
+  const categoryPosition = useMemo(() => {
+    const block = analytics?.categoryBenchmark;
+    if (!block) return null;
+    return {
+      ...block,
+      label: categoryDisplayName(categoryIndex, block.category) ?? block.category,
+    };
+  }, [analytics, categoryIndex]);
   const categoryMix = useMemo(() => {
     if (listings.length === 0) return [];
     // Grouping stays on the value the listing actually stores. Two filings that happen to display
@@ -473,5 +489,5 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
   const aovValue = analytics?.aovGbpMinor != null ? analytics.aovGbpMinor / 100 : avgOrderValue;
   const repeatBuyerRate = analytics?.repeatBuyerPct ?? null;
 
- return { currentListingItem, heroLabel, heroValue, itemsSold, totalViews, activeListings, avgRating, reviewCount, avgOrderValue, aovValue, repeatBuyerRate, conversionRate, funnelBottleneck, deltaPct, revenueDelta, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, comparisonLabel, prevRevenueGbp, periodDays, periodLabel, dimensionChartData, chartSeries, salesSparklineValues, categoryMix, funnelPipeline, topPerformers, needsAttention, trafficSources, followers, inquiries };
+ return { currentListingItem, heroLabel, heroValue, itemsSold, totalViews, activeListings, avgRating, reviewCount, avgOrderValue, aovValue, repeatBuyerRate, conversionRate, funnelBottleneck, deltaPct, revenueDelta, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, comparisonLabel, prevRevenueGbp, periodDays, periodLabel, dimensionChartData, chartSeries, salesSparklineValues, categoryMix, categoryPosition, funnelPipeline, topPerformers, needsAttention, trafficSources, followers, inquiries };
 }

@@ -60,6 +60,8 @@ interface FakeState {
   promotions: Map<string, Record<string, unknown>>;
   charges: Array<Record<string, unknown>>;
   impressions: Array<Record<string, unknown>>;
+  /** Settled/unsettled order facts for the attribution query (Item 7). */
+  orders: Array<Record<string, unknown>>;
   ledgerAccounts: Map<string, number>;
   ledgerEntries: Array<{ account_id: number; direction: string; amount_gbp: number; source_type: string; source_id: string; line_type: string }>;
   shopBoosts: Map<string, Record<string, unknown>>;
@@ -533,6 +535,7 @@ function fakeDb(state: FakeState) {
           viewer_id: viewerId ?? null,
           event_type: "click",
           surface: "tap_through",
+          created_at: new Date().toISOString(),
         });
       }
       return empty();
@@ -545,6 +548,7 @@ function fakeDb(state: FakeState) {
         state.impressions.push({
           promotion_id: p[i], listing_id: p[i + 1],
           viewer_id: p[i + 2], event_type: "impression", surface: p[i + 3],
+          created_at: new Date().toISOString(),
         });
       }
       return empty();
@@ -665,6 +669,40 @@ function fakeDb(state: FakeState) {
       }]) as QueryResult<T>;
     }
 
+    // stats: click-through attribution (Item 7). Keyed on the aliased
+    // output columns so the generic promotion_impressions aggregate below
+    // cannot capture it. Mirrors the route's rule: settled orders for the
+    // promoted listing whose buyer clicked this promotion within the 7-day
+    // window at or before order placement. Anonymous clicks (viewer_id
+    // null) attribute nothing.
+    if (text.includes("AS attributed_orders")) {
+      const [listingId, promotionId] = params as [string, string];
+      const settled = new Set(["paid", "shipped", "delivered", "completed"]);
+      let attributedOrders = 0;
+      let attributedSalesMinor = 0;
+      for (const o of state.orders) {
+        if (o.listing_id !== listingId) continue;
+        if (!settled.has(String(o.status))) continue;
+        const orderCreated = new Date(String(o.created_at)).getTime();
+        const attributed = state.impressions.some((i) => {
+          if (i.promotion_id !== promotionId) return false;
+          if (i.event_type !== "click") return false;
+          if (i.viewer_id == null) return false;
+          if (i.viewer_id !== o.buyer_id) return false;
+          const clicked = new Date(String(i.created_at)).getTime();
+          return clicked <= orderCreated && orderCreated <= clicked + 7 * 86_400_000;
+        });
+        if (attributed) {
+          attributedOrders += 1;
+          attributedSalesMinor += Math.round(Number(o.subtotal_gbp) * 100);
+        }
+      }
+      return rows([{
+        attributed_orders: String(attributedOrders),
+        attributed_sales_minor: String(attributedSalesMinor),
+      }]) as QueryResult<T>;
+    }
+
     // stats: impressions/clicks aggregate
     if (text.includes("FROM promotion_impressions")) {
       const promoId = (params as string[])[0];
@@ -733,6 +771,7 @@ function seedState(overrides: Partial<FakeState> = {}): FakeState {
     promotions: new Map(),
     charges: [],
     impressions: [],
+    orders: [],
     ledgerAccounts: new Map(),
     ledgerEntries: [],
     shopBoosts: new Map(),
@@ -947,6 +986,249 @@ test("GET /seller/promotions/:id/stats reports real posted spend and impressions
   assert.equal(stats.chargedTodayMinor, 400);
   assert.equal(stats.impressions, 0);
   assert.equal(stats.clicks, 0);
+});
+
+// ── Promotion → sales attribution (Item 7) ──────────────────────────────────
+// The stats endpoint reports attributed sales ONLY when an attributable
+// order row exists — never an estimate, fail-closed null otherwise. The
+// window rule (7 days from a sponsored click to order placement) and the
+// settled-order convention are documented on projectPromotionAttribution.
+
+interface AttributionFixture {
+  promotionId: string;
+  stats: { attribution: Record<string, unknown>; clicks: number };
+}
+
+async function statsWithAttribution(
+  state: FakeState,
+  clicks: Array<{ viewerId: string | null; createdAt?: Date }>,
+  orders: Array<{
+    id: string; listingId: string; buyerId: string;
+    status: string; subtotalGbp: number; createdAt: Date;
+  }>,
+): Promise<AttributionFixture> {
+  const app = await buildApp(state);
+  const created = await app.inject({
+    method: "POST",
+    url: "/seller/promotions",
+    payload: { listingId: "lst_mine", dailyBudgetMinor: 500, durationDays: 7 },
+  });
+  const promotionId = (created.json() as { promotion: { id: string } }).promotion.id;
+
+  const now = Date.now();
+  for (const c of clicks) {
+    state.impressions.push({
+      promotion_id: promotionId,
+      listing_id: "lst_mine",
+      viewer_id: c.viewerId,
+      event_type: "click",
+      surface: "tap_through",
+      created_at: (c.createdAt ?? new Date(now - 60_000)).toISOString(),
+    });
+  }
+  for (const o of orders) {
+    state.orders.push({
+      id: o.id,
+      listing_id: o.listingId,
+      buyer_id: o.buyerId,
+      status: o.status,
+      subtotal_gbp: String(o.subtotalGbp.toFixed(2)),
+      created_at: o.createdAt.toISOString(),
+    });
+  }
+
+  const res = await app.inject({ method: "GET", url: `/seller/promotions/${promotionId}/stats` });
+  assert.equal(res.statusCode, 200);
+  const stats = (res.json() as { stats: { attribution: Record<string, unknown>; clicks: number } }).stats;
+  return { promotionId, stats };
+}
+
+const DAY = 86_400_000;
+
+test("attribution: no clicks and no orders — the figure is null, never £0", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const { stats } = await statsWithAttribution(state, [], []);
+  assert.equal(stats.attribution.attributedOrders, 0);
+  assert.equal(stats.attribution.attributedSalesGbpMinor, null);
+  assert.equal(stats.attribution.roas, null);
+  // The basis label states the methodology — no causality beyond the window.
+  assert.match(String(stats.attribution.basis), /7 days/);
+  assert.match(String(stats.attribution.basis), /not a causal claim/);
+});
+
+test("attribution: a settled order within the window attributes its subtotal and drives ROAS", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - 2 * DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [{ viewerId: "usr_buyer_1", createdAt: clickedAt }],
+    [
+      {
+        id: "ord_1", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "paid", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + DAY),
+      },
+    ],
+  );
+  assert.equal(stats.attribution.attributedOrders, 1);
+  // £45.00 subtotal = 4500 minor; spend £5.00/day × 1 charged day.
+  assert.equal(stats.attribution.attributedSalesGbpMinor, 4500);
+  assert.equal(stats.attribution.roas, 9); // 4500 / 500
+});
+
+test("attribution: an order placed outside the 7-day window does not attribute", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - 10 * DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [{ viewerId: "usr_buyer_1", createdAt: clickedAt }],
+    [
+      {
+        id: "ord_late", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "paid", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + 8 * DAY),
+      },
+    ],
+  );
+  assert.equal(stats.attribution.attributedOrders, 0);
+  assert.equal(stats.attribution.attributedSalesGbpMinor, null);
+});
+
+test("attribution: an order placed before the click does not attribute", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [{ viewerId: "usr_buyer_1", createdAt: clickedAt }],
+    [
+      {
+        id: "ord_before", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "paid", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() - DAY),
+      },
+    ],
+  );
+  assert.equal(stats.attribution.attributedOrders, 0);
+});
+
+test("attribution: unpaid and cancelled orders never attribute — settled means money committed", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [{ viewerId: "usr_buyer_1", createdAt: clickedAt }],
+    [
+      {
+        id: "ord_unpaid", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "created", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + 60_000),
+      },
+      {
+        id: "ord_cancelled", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "cancelled", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + 120_000),
+      },
+    ],
+  );
+  assert.equal(stats.attribution.attributedOrders, 0);
+  assert.equal(stats.attribution.attributedSalesGbpMinor, null);
+});
+
+test("attribution: an anonymous click carries no viewer identity and attributes nothing", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [{ viewerId: null, createdAt: clickedAt }],
+    [
+      {
+        id: "ord_anon", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "paid", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + 60_000),
+      },
+    ],
+  );
+  // The click was recorded (metric honesty) but NULL never matches — the
+  // sale is not guessed into the numerator.
+  assert.equal(stats.clicks, 1);
+  assert.equal(stats.attribution.attributedOrders, 0);
+});
+
+test("attribution: another buyer's order, or another listing's order, does not attribute", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [{ viewerId: "usr_buyer_1", createdAt: clickedAt }],
+    [
+      {
+        id: "ord_other_buyer", listingId: "lst_mine", buyerId: "usr_buyer_2",
+        status: "paid", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + 60_000),
+      },
+      {
+        id: "ord_other_listing", listingId: "lst_theirs", buyerId: "usr_buyer_1",
+        status: "paid", subtotalGbp: 45, createdAt: new Date(clickedAt.getTime() + 60_000),
+      },
+    ],
+  );
+  assert.equal(stats.attribution.attributedOrders, 0);
+});
+
+test("attribution: one order counts once however many times its buyer clicked", async () => {
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const clickedAt = new Date(Date.now() - DAY);
+  const { stats } = await statsWithAttribution(
+    state,
+    [
+      { viewerId: "usr_buyer_1", createdAt: clickedAt },
+      { viewerId: "usr_buyer_1", createdAt: new Date(clickedAt.getTime() + 3600_000) },
+      { viewerId: "usr_buyer_1", createdAt: new Date(clickedAt.getTime() + 7200_000) },
+    ],
+    [
+      {
+        id: "ord_once", listingId: "lst_mine", buyerId: "usr_buyer_1",
+        status: "delivered", subtotalGbp: 30, createdAt: new Date(clickedAt.getTime() + 2 * DAY),
+      },
+    ],
+  );
+  assert.equal(stats.attribution.attributedOrders, 1);
+  assert.equal(stats.attribution.attributedSalesGbpMinor, 3000);
+});
+
+test("attribution: ROAS is null without posted spend to divide by", async () => {
+  // A promotion whose first-day charge has not posted (spend 0) with an
+  // attributed order: the sales figure is real, the ratio is not computable.
+  const state = seedState();
+  creditSeller(state, ME, 100);
+  const app = await buildApp(state);
+  const created = await app.inject({
+    method: "POST",
+    url: "/seller/promotions",
+    payload: { listingId: "lst_mine", dailyBudgetMinor: 500, durationDays: 7 },
+  });
+  const promotionId = (created.json() as { promotion: { id: string } }).promotion.id;
+  // Strip the day-1 charge so total spend is zero while the order exists.
+  state.charges.length = 0;
+  const clickedAt = new Date(Date.now() - DAY);
+  state.impressions.push({
+    promotion_id: promotionId, listing_id: "lst_mine",
+    viewer_id: "usr_buyer_1", event_type: "click", surface: "tap_through",
+    created_at: clickedAt.toISOString(),
+  });
+  state.orders.push({
+    id: "ord_nospend", listing_id: "lst_mine", buyer_id: "usr_buyer_1",
+    status: "paid", subtotal_gbp: "45.00",
+    created_at: new Date(clickedAt.getTime() + DAY).toISOString(),
+  });
+
+  const res = await app.inject({ method: "GET", url: `/seller/promotions/${promotionId}/stats` });
+  const stats = (res.json() as { stats: { attribution: Record<string, unknown>; totalSpendMinor: number } }).stats;
+  assert.equal(stats.totalSpendMinor, 0);
+  assert.equal(stats.attribution.attributedOrders, 1);
+  assert.equal(stats.attribution.attributedSalesGbpMinor, 4500);
+  assert.equal(stats.attribution.roas, null);
 });
 
 // ── Serving + blending ───────────────────────────────────────────────────────

@@ -53,6 +53,97 @@ const appealBodySchema = z.object({
   evidenceUrls: z.array(z.string().url()).max(3).optional(),
 });
 
+// ── Category benchmark — "how you compare" ────────────────────────────────
+// Store-level category positioning (eBay SellerPerformanceCategoryInsights
+// grammar): the marketplace's median sold price and sold velocity for a
+// category, beside the seller's own figures for the same category and
+// window. The marketplace side is an AGGREGATE projection — per-seller
+// identity never enters it, and the queries select no seller column.
+//
+// Anonymity floor: a category whose settled orders in the window fall below
+// CATEGORY_BENCHMARK_MIN_SAMPLES does not render. Below the floor the
+// "marketplace median" can be one seller's own pricing — possibly the
+// viewer's — and the comparison would be circular noise dressed as a
+// benchmark.
+//
+// Window: fixed 90 days for BOTH sides regardless of the seller's selected
+// period — a 7-day marketplace median is noise, and both sides must share
+// one window to be comparable at all. The contract carries
+// benchmarkWindowDays so the client labels the row instead of assuming the
+// selected period means the benchmark window.
+
+export const CATEGORY_BENCHMARK_WINDOW_DAYS = 90;
+export const CATEGORY_BENCHMARK_MIN_SAMPLES = 10;
+
+export interface CategoryBenchmarkSide {
+  soldOrders: number;
+  /** Median settled-order subtotal, GBP minor. Null with no sales. */
+  medianSoldPriceGbpMinor: number | null;
+  /** Settled orders ÷ distinct listings sold — how fast inventory moves
+   *  in the category. Null with no sales. */
+  soldVelocityPerListing: number | null;
+}
+
+export interface CategoryBenchmark {
+  /** The seller's dominant category — the token as filed (raw value; the
+   *  client resolves the display name through its taxonomy). */
+  category: string;
+  benchmarkWindowDays: number;
+  marketplace: CategoryBenchmarkSide;
+  /** The seller's own side over the same window. Zero sales still renders
+   *  the row (market context is measured); the seller's medians stay null. */
+  seller: CategoryBenchmarkSide;
+}
+
+export interface CategoryBenchmarkInput {
+  /** Dominant category token, or null when the seller has no categorised
+   *  real inventory. */
+  category: string | null;
+  marketplace: {
+    soldOrders: number;
+    soldListings: number;
+    medianPriceGbpMinor: number | null;
+  };
+  seller: {
+    soldOrders: number;
+    soldListings: number;
+    medianPriceGbpMinor: number | null;
+  };
+}
+
+function soldVelocityPerListing(soldOrders: number, soldListings: number): number | null {
+  if (soldOrders <= 0 || soldListings <= 0) return null;
+  return Math.round((soldOrders / soldListings) * 100) / 100;
+}
+
+export function projectCategoryBenchmark(input: CategoryBenchmarkInput): CategoryBenchmark | null {
+  if (!input.category) return null;
+  // Anonymity floor — below it the row does not render at all.
+  if (input.marketplace.soldOrders < CATEGORY_BENCHMARK_MIN_SAMPLES) return null;
+  return {
+    category: input.category,
+    benchmarkWindowDays: CATEGORY_BENCHMARK_WINDOW_DAYS,
+    marketplace: {
+      soldOrders: input.marketplace.soldOrders,
+      medianSoldPriceGbpMinor:
+        input.marketplace.soldOrders > 0 ? input.marketplace.medianPriceGbpMinor : null,
+      soldVelocityPerListing: soldVelocityPerListing(
+        input.marketplace.soldOrders,
+        input.marketplace.soldListings,
+      ),
+    },
+    seller: {
+      soldOrders: input.seller.soldOrders,
+      medianSoldPriceGbpMinor:
+        input.seller.soldOrders > 0 ? input.seller.medianPriceGbpMinor : null,
+      soldVelocityPerListing: soldVelocityPerListing(
+        input.seller.soldOrders,
+        input.seller.soldListings,
+      ),
+    },
+  };
+}
+
 /**
  * Register seller-profile routes on the Fastify instance:
  *   GET  /sellers/:sellerId                            — public seller profile
@@ -1346,6 +1437,94 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       };
     }
 
+    // ── Category benchmark — "how you compare" (Item 8) ─────────────────
+    // Runs after the main batch: the dominant-category read is cheap, and
+    // the two benchmark aggregates only run when a category exists. The
+    // window is fixed at 90 days for both sides (see projectCategoryBenchmark)
+    // — the seller's selected period does not move it. The marketplace
+    // queries select counts, distinct listings and a percentile only: no
+    // seller identity column, so none can leave the route.
+    let categoryBenchmark: CategoryBenchmark | null = null;
+    const dominantCategoryResult = await readDb.query<{ category: string }>(
+      `SELECT l.category AS category
+       FROM listings l
+       WHERE l.seller_id = $1
+         AND l.status NOT IN ('draft', 'deleted')
+         AND l.category IS NOT NULL
+       GROUP BY l.category
+       ORDER BY COUNT(*) DESC, l.category ASC
+       LIMIT 1`,
+      [sellerId]
+    );
+    const dominantCategory = dominantCategoryResult.rows[0]?.category ?? null;
+    if (dominantCategory) {
+      // Anchored like the endpoint's own periods: ends tomorrow 00:00 UTC
+      // (exclusive), starts WINDOW_DAYS earlier.
+      const benchmarkEnd = new Date();
+      benchmarkEnd.setUTCHours(0, 0, 0, 0);
+      benchmarkEnd.setUTCDate(benchmarkEnd.getUTCDate() + 1);
+      const benchmarkStart = new Date(benchmarkEnd);
+      benchmarkStart.setUTCDate(
+        benchmarkStart.getUTCDate() - CATEGORY_BENCHMARK_WINDOW_DAYS,
+      );
+
+      const [marketResult, sellerBenchResult] = await Promise.all([
+        // Marketplace side — every seller's settled orders in the category.
+        readDb.query<{
+          sold_orders: string;
+          sold_listings: string;
+          median_price_gbp: string | number | null;
+        }>(
+          `SELECT
+             COUNT(*)::text AS sold_orders,
+             COUNT(DISTINCT o.listing_id)::text AS sold_listings,
+             percentile_cont(0.5) WITHIN GROUP (ORDER BY o.subtotal_gbp)::numeric(12,2) AS median_price_gbp
+           FROM orders o
+           JOIN listings l ON l.id = o.listing_id
+           WHERE o.status IN ('paid', 'shipped', 'delivered', 'completed')
+             AND o.paid_at >= $1 AND o.paid_at < $2
+             AND LOWER(l.category) = LOWER($3)`,
+          [benchmarkStart, benchmarkEnd, dominantCategory]
+        ),
+        // The seller's own side — same window, same category match.
+        readDb.query<{
+          sold_orders: string;
+          sold_listings: string;
+          median_price_gbp: string | number | null;
+        }>(
+          `SELECT
+             COUNT(*)::text AS sold_orders,
+             COUNT(DISTINCT o.listing_id)::text AS sold_listings,
+             percentile_cont(0.5) WITHIN GROUP (ORDER BY o.subtotal_gbp)::numeric(12,2) AS median_price_gbp
+           FROM orders o
+           JOIN listings l ON l.id = o.listing_id
+           WHERE o.seller_id = $1
+             AND o.status IN ('paid', 'shipped', 'delivered', 'completed')
+             AND o.paid_at >= $2 AND o.paid_at < $3
+             AND LOWER(l.category) = LOWER($4)`,
+          [sellerId, benchmarkStart, benchmarkEnd, dominantCategory]
+        ),
+      ]);
+
+      const toMinor = (gbp: string | number | null): number | null =>
+        gbp == null ? null : Math.round(Number(gbp) * 100);
+      const market = marketResult.rows[0];
+      const sellerSide = sellerBenchResult.rows[0];
+      categoryBenchmark = projectCategoryBenchmark({
+        category: dominantCategory,
+        marketplace: {
+          soldOrders: Number(market?.sold_orders ?? 0),
+          soldListings: Number(market?.sold_listings ?? 0),
+          medianPriceGbpMinor: toMinor(market?.median_price_gbp ?? null),
+        },
+        seller: {
+          soldOrders: Number(sellerSide?.sold_orders ?? 0),
+          soldListings: Number(sellerSide?.sold_listings ?? 0),
+          medianPriceGbpMinor: toMinor(sellerSide?.median_price_gbp ?? null),
+        },
+      });
+    }
+
     return {
       ok: true,
       analytics: {
@@ -1379,6 +1558,11 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         // comment for why no interactions-based stage reads these).
         inquiries: Number(funnel.inquiries ?? 0),
         trafficBySource,
+        // Store-level category positioning. Null when the seller has no
+        // categorised real inventory, or the category's marketplace sample
+        // is below the anonymity floor — the row renders nothing rather
+        // than a benchmark made of noise.
+        categoryBenchmark,
       },
     };
   });

@@ -9,6 +9,7 @@ import {
   changeRatio,
   computePeriodRange,
   computeCompleteness,
+  projectAudienceSplit,
   registerCreatorAnalyticsRoutes,
 } from '../routes/creatorAnalytics.js';
 import Fastify from 'fastify';
@@ -380,4 +381,161 @@ test('earnings: the projection states only the states the payout rail produces',
   // produces. A bucket for it is a figure that reads zero on every read, so the
   // payload carries no such field and no screen can render a row for it.
   assert.equal(Object.hasOwn(body, 'finalized'), false);
+});
+
+// ── GET /creator/analytics/summary — audience dimension ─────────────
+// The audience slot was a promise the backend never kept: the summary
+// emitted a suppressed 'audience' dimension and no code path could ever
+// produce the data. These lock the real split, both suppression floors,
+// and the aggregate-only projection (no identity column is selected).
+
+interface SummaryOptions {
+  views: number;
+  followerCount: number;
+  followerViews: number;
+  nonFollowerViews: number;
+  followerEngagement: number;
+  nonFollowerEngagement: number;
+}
+
+function summaryPool(options: SummaryOptions) {
+  const calls: Array<{ text: string; params: unknown[] }> = [];
+  const pool = {
+    async query(sql: string, params: unknown[] = []) {
+      calls.push({ text: sql, params });
+      const text = sql.replace(/\s+/g, ' ').trim();
+      // Daily aggregate (current + comparison period) — the audience
+      // assertions never depend on the comparison figures.
+      if (text.includes('FROM creator_analytics_daily_v2')) {
+        return {
+          rows: [{
+            views: String(options.views), qualified_views: '0', likes: '0',
+            saves: '0', comments: '0', shares: '0', product_clicks: '0',
+            profile_visits: '0',
+          }],
+          rowCount: 1,
+        };
+      }
+      if (text.includes('MAX(occurred_at)')) {
+        return { rows: [{ latest: null }], rowCount: 1 };
+      }
+      // The audience query — the only statement aliasing follower_count.
+      if (text.includes('AS follower_count')) {
+        return {
+          rows: [{
+            follower_count: String(options.followerCount),
+            follower_views: String(options.followerViews),
+            non_follower_views: String(options.nonFollowerViews),
+            follower_engagement: String(options.followerEngagement),
+            non_follower_engagement: String(options.nonFollowerEngagement),
+          }],
+          rowCount: 1,
+        };
+      }
+      throw new Error(`Unexpected query in summary test double: ${text.slice(0, 120)}`);
+    },
+  };
+  return { pool: pool as unknown as Pool, calls };
+}
+
+async function readSummary(options: SummaryOptions) {
+  const { pool, calls } = summaryPool(options);
+  const app = Fastify();
+  registerCreatorAnalyticsRoutes({
+    app,
+    db: pool,
+    createApiError: (code, message) => Object.assign(new Error(message), { code }),
+    resolveAuthenticatedUserId: () => 'creator_1',
+  });
+  try {
+    const res = await app.inject({ method: 'GET', url: '/creator/analytics/summary?period=30d' });
+    assert.equal(res.statusCode, 200);
+    return { body: res.json() as Record<string, unknown>, calls };
+  } finally {
+    await app.close();
+  }
+}
+
+const AUDIENCE_FLOORS_CLEAR: SummaryOptions = {
+  views: 50,
+  followerCount: 12,
+  followerViews: 18,
+  nonFollowerViews: 32,
+  followerEngagement: 5,
+  nonFollowerEngagement: 20,
+};
+
+test('audience: the split renders from real follower-vs-discovery counts when both floors clear', async () => {
+  const { body } = await readSummary(AUDIENCE_FLOORS_CLEAR);
+  assert.deepEqual(body.audience, {
+    followerViews: 18,
+    nonFollowerViews: 32,
+    followerEngagement: 5,
+    nonFollowerEngagement: 20,
+    followerCount: 12,
+  });
+  assert.deepEqual(body.suppressedDimensions, []);
+});
+
+test('audience: suppressed below the views floor — and the roster query never fires', async () => {
+  const { body, calls } = await readSummary({ ...AUDIENCE_FLOORS_CLEAR, views: 3 });
+  assert.equal(body.audience, null);
+  assert.deepEqual(body.suppressedDimensions, [
+    { dimension: 'audience', reason: 'insufficient_data' },
+  ]);
+  assert.equal(
+    calls.filter((c) => c.text.includes('FROM user_follows uf')).length,
+    0,
+    'a suppressed dimension must not pay for the roster join',
+  );
+});
+
+test('audience: suppressed below the follower-cohort floor — the split would be a knowable-handful claim', async () => {
+  const { body } = await readSummary({ ...AUDIENCE_FLOORS_CLEAR, followerCount: 4 });
+  assert.equal(body.audience, null);
+  assert.deepEqual(body.suppressedDimensions, [
+    { dimension: 'audience', reason: 'insufficient_data' },
+  ]);
+});
+
+test('audience: both floors are inclusive at exactly 5', async () => {
+  const { body: atFive } = await readSummary({ ...AUDIENCE_FLOORS_CLEAR, views: 5, followerCount: 5 });
+  assert.ok(atFive.audience, 'views=5 and followers=5 clear the floors');
+
+  const { body: belowFive } = await readSummary({ ...AUDIENCE_FLOORS_CLEAR, views: 4, followerCount: 6 });
+  assert.equal(belowFive.audience, null);
+});
+
+test('audience: the split query selects counts only — no viewer or follower identity leaves the route', async () => {
+  const { calls } = await readSummary(AUDIENCE_FLOORS_CLEAR);
+  const sql = calls.find((c) => c.text.includes('AS follower_count'))?.text;
+  assert.ok(sql, 'the audience query must run when both floors clear');
+  // Every column the SELECT list aliases is a count. viewer_id and
+  // follower_id appear only inside FILTER/JOIN predicates — never as a
+  // selected value — so no identity can leave the route.
+  const selectList = sql.slice(0, sql.indexOf('FROM creator_analytics_events_v2'));
+  const aliases = [...selectList.matchAll(/AS (\w+)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(aliases, [
+    'follower_count',
+    'follower_engagement',
+    'follower_views',
+    'non_follower_engagement',
+    'non_follower_views',
+  ]);
+});
+
+test('projectAudienceSplit: the views floor and the follower-cohort floor both gate the split', () => {
+  const base = {
+    followerCount: 12, followerViews: 18, nonFollowerViews: 32,
+    followerEngagement: 5, nonFollowerEngagement: 20, views: 50,
+  };
+  assert.equal(projectAudienceSplit(base).suppressed, false);
+  assert.equal(projectAudienceSplit({ ...base, views: 4 }).suppressed, true);
+  assert.equal(projectAudienceSplit({ ...base, followerCount: 4 }).suppressed, true);
+  // Boundary: exactly 5 clears both.
+  assert.equal(projectAudienceSplit({ ...base, views: 5 }).suppressed, false);
+  assert.equal(projectAudienceSplit({ ...base, followerCount: 5 }).suppressed, false);
+  // A suppressed projection carries no split — the client renders the
+  // callout, never an empty or invented audience block.
+  assert.equal(projectAudienceSplit({ ...base, views: 0 }).audience, null);
 });

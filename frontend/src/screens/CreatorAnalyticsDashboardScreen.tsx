@@ -27,6 +27,7 @@ import {
   CreatorAnalyticsPeriodSelector,
   CreatorAnalyticsFreshnessStrip,
   CreatorAnalyticsHero,
+  CreatorAnalyticsAudience,
   CreatorAnalyticsMetrics,
   CreatorAnalyticsChart,
   CreatorAnalyticsTopContent,
@@ -239,8 +240,14 @@ export default function CreatorAnalyticsDashboardScreen() {
           {formatDateRange(currentSummary.range)} vs {formatDateRange(currentSummary.comparisonRange)}
         </Text>
 
-        {/* ── 4. SUPPRESSED DIMENSIONS — inline callout ─────────────── */}
-        {currentSummary.suppressedDimensions.length > 0 && (
+        {/* ── 4. AUDIENCE — real split, or the suppressed callout ──────
+            Mutually exclusive: the split renders only when the backend
+            served real data; the callout covers the suppressed case and
+            disappears ONLY when the split renders — never both, never
+            neither silently. */}
+        {currentSummary.audience ? (
+          <CreatorAnalyticsAudience audience={currentSummary.audience} />
+        ) : currentSummary.suppressedDimensions.length > 0 ? (
           <View style={styles.suppressedCallout}>
             <AppIcon concept="info" size={IconSize.xs} color="textMuted" decorative />
             <Text style={[styles.suppressedText, { color: colors.textMuted }]}>
@@ -249,7 +256,7 @@ export default function CreatorAnalyticsDashboardScreen() {
                 .join(' · ')}
             </Text>
           </View>
-        )}
+        ) : null}
 
         {/* ── 5. SECONDARY METRICS — flat lines, no cards ──────────── */}
         <CreatorAnalyticsMetrics summary={s} />

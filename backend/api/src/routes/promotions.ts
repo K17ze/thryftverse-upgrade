@@ -48,6 +48,86 @@ const MIN_DAILY_BUDGET_MINOR = 100;
 const MAX_DAILY_BUDGET_MINOR = 50_000;
 const ALLOWED_DURATIONS_DAYS = [7, 14, 30] as const;
 
+// ── Promotion → sales attribution ─────────────────────────────────────
+//
+// Click-through attribution over the promotion_impressions facts the
+// serving and tap-through paths already write (migration 301): an order
+// counts toward a promotion when its buyer clicked that promotion's
+// sponsored unit at or before the order was placed, and the order was
+// placed within the window below. This follows the attribution_touchpoints
+// / attribution_decisions model (migration 202) — a recorded fact plus a
+// stated model — not an estimate.
+//
+// WINDOW RULE (documented, load-bearing): 7 days from the click to order
+// placement. The click is the causal candidate; order placement
+// (orders.created_at) is the conversion moment — payment delay must not
+// break attribution. Settled means the repo's sale convention: status IN
+// ('paid', 'shipped', 'delivered', 'completed') — money committed;
+// 'created' (unpaid) and 'cancelled' never attribute.
+//
+// Honest limits, stated rather than papered over:
+//   * Anonymous clicks carry no viewer identity (promotion_impressions
+//     .viewer_id is NULL by design) — NULL never matches, so they stay
+//     out of the numerator instead of being guessed in.
+//   * Gross of refunds and fees: this is campaign-attributed sales, not
+//     attributed profit — the seller's netted revenue lives on the seller
+//     analytics surface. The basis label says so.
+//   * A windowed correlation is not causality: the buyer may have been
+//     headed to the listing anyway. The label never claims more.
+//   * Two promotions of the same listing can both claim the same order
+//     (historical rows); each report states its own clicks, which is the
+//     truth each one measured.
+
+export const PROMOTION_ATTRIBUTION_WINDOW_DAYS = 7;
+
+const PROMOTION_ATTRIBUTION_MODEL = 'promotion-click-through-v1';
+
+const PROMOTION_ATTRIBUTION_BASIS =
+  'Orders placed within 7 days of a sponsored click by the same buyer. ' +
+  'Settled orders only. Gross of refunds and fees. ' +
+  'Windowed correlation, not a causal claim.';
+
+export interface PromotionAttributionInput {
+  /** Attributed settled orders for the promoted listing. */
+  attributedOrders: number;
+  /** Their summed subtotal, GBP minor units. */
+  attributedSalesMinor: number;
+  /** Real posted spend (promotion_charges, status 'charged'). */
+  totalSpendMinor: number;
+}
+
+export interface PromotionAttribution {
+  windowDays: number;
+  model: string;
+  /** The methodology, stated — never a causality claim beyond the window. */
+  basis: string;
+  attributedOrders: number;
+  /** Null when no attributable order row exists — never an estimate. */
+  attributedSalesGbpMinor: number | null;
+  /** Attributed sales ÷ posted spend. Null without attributable orders
+   *  or without spend to divide by. */
+  roas: number | null;
+}
+
+export function projectPromotionAttribution(
+  input: PromotionAttributionInput,
+): PromotionAttribution {
+  // Fail-closed: the figure exists only when an attributable order row
+  // exists. Zero attributed orders render as null, never as £0 sales.
+  const hasAttributedOrders = input.attributedOrders > 0;
+  return {
+    windowDays: PROMOTION_ATTRIBUTION_WINDOW_DAYS,
+    model: PROMOTION_ATTRIBUTION_MODEL,
+    basis: PROMOTION_ATTRIBUTION_BASIS,
+    attributedOrders: input.attributedOrders,
+    attributedSalesGbpMinor: hasAttributedOrders ? input.attributedSalesMinor : null,
+    roas:
+      hasAttributedOrders && input.totalSpendMinor > 0
+        ? Math.round((input.attributedSalesMinor / input.totalSpendMinor) * 100) / 100
+        : null,
+  };
+}
+
 const createPromotionSchema = z.object({
   listingId: z.string().min(1).max(80),
   /** Flat daily fee in GBP minor units (pence). £1.00–£500.00/day. */
@@ -533,7 +613,7 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
       return { ok: false, error: 'Promotion not found' };
     }
 
-    const [eventsResult, chargesResult] = await Promise.all([
+    const [eventsResult, chargesResult, attributionResult] = await Promise.all([
       db.query<{ impressions: string; clicks: string }>(
         `SELECT
            COUNT(*) FILTER (WHERE event_type = 'impression')::text AS impressions,
@@ -554,11 +634,37 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
          WHERE promotion_id = $1 AND status = 'charged'`,
         [id]
       ),
+      // Click-through attribution over settled orders for the promoted
+      // listing (window rule + honest limits documented above the
+      // projection). The EXISTS is boolean — one order counts once no
+      // matter how many times its buyer clicked. Anonymous clicks carry
+      // no viewer id and match nothing.
+      db.query<{ attributed_orders: string; attributed_sales_minor: string }>(
+        `SELECT
+           COUNT(*)::text AS attributed_orders,
+           COALESCE(SUM(o.subtotal_gbp) * 100, 0)::bigint AS attributed_sales_minor
+         FROM orders o
+         WHERE o.listing_id = $1
+           AND o.status IN ('paid', 'shipped', 'delivered', 'completed')
+           AND EXISTS (
+             SELECT 1
+             FROM promotion_impressions pi
+             WHERE pi.promotion_id = $2
+               AND pi.event_type = 'click'
+               AND pi.viewer_id IS NOT NULL
+               AND pi.viewer_id = o.buyer_id
+               AND pi.created_at <= o.created_at
+               AND o.created_at <= pi.created_at + INTERVAL '7 days'
+           )`,
+        [promotion.listing_id, id]
+      ),
     ]);
 
     const events = eventsResult.rows[0];
     const charges = chargesResult.rows[0];
+    const attributionRow = attributionResult.rows[0];
     const todayUtc = new Date().toISOString().slice(0, 10);
+    const totalSpendMinor = Number(charges?.total_spend_minor ?? '0');
 
     return {
       ok: true,
@@ -566,8 +672,8 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
         promotionId: id,
         status: promotion.status,
         // Real posted spend only — never an estimate.
-        totalSpendMinor: Number(charges?.total_spend_minor ?? '0'),
-        totalSpendGbp: Number(charges?.total_spend_minor ?? '0') / 100,
+        totalSpendMinor,
+        totalSpendGbp: totalSpendMinor / 100,
         chargedDays: Number(charges?.charged_days ?? '0'),
         lastChargeDay: charges?.last_charge_day ?? null,
         chargedTodayMinor:
@@ -577,6 +683,11 @@ export const registerPromotionRoutes = ({ app, db, redis, fraudShadowService }: 
             : 0,
         impressions: Number(events?.impressions ?? '0'),
         clicks: Number(events?.clicks ?? '0'),
+        attribution: projectPromotionAttribution({
+          attributedOrders: Number(attributionRow?.attributed_orders ?? '0'),
+          attributedSalesMinor: Number(attributionRow?.attributed_sales_minor ?? '0'),
+          totalSpendMinor,
+        }),
       },
     };
   });

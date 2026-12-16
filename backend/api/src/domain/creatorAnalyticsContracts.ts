@@ -120,6 +120,18 @@ export type AnalyticsEventResponse = z.infer<typeof AnalyticsEventResponseSchema
 
 // ── GET /creator/analytics/summary ─────────────────────────────────────
 
+/** Follower vs non-follower engagement split for the period. Aggregate
+ *  counts only — no viewer or follower identity is ever selected. Null
+ *  (with a matching suppressedDimensions entry) whenever the small-cohort
+ *  floors suppress the dimension. */
+export const AudienceSplitSchema = z.object({
+  followerViews: z.number(),
+  nonFollowerViews: z.number(),
+  followerEngagement: z.number(),
+  nonFollowerEngagement: z.number(),
+  followerCount: z.number(),
+});
+
 export const AnalyticsSummaryResponseSchema = AnalyticsMetaSchema.extend({
   summary: z.object({
     views: MetricValueSchema,
@@ -133,6 +145,7 @@ export const AnalyticsSummaryResponseSchema = AnalyticsMetaSchema.extend({
     engagementRate: MetricValueSchema,
   }),
   suppressedDimensions: z.array(SuppressedDimensionSchema),
+  audience: AudienceSplitSchema.nullable(),
 });
 export type AnalyticsSummaryResponse = z.infer<typeof AnalyticsSummaryResponseSchema>;
 

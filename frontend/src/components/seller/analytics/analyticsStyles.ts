@@ -344,6 +344,17 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     categorySection: {
       marginTop: Space.xl,
     },
+
+    // ── Category Position ("how you compare") ──
+    categoryPositionSection: {
+      marginTop: Space.xl,
+    },
+    categoryPositionLine: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+      lineHeight: TypographyV2.body.lineHeight,
+      marginBottom: Space.xxs,
+    },
     categoryBarTrack: {
       height: 8,
       borderRadius: Radius.sm,

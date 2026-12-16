@@ -19415,6 +19415,13 @@
         "shipWithin24h": "Within 24h",
         "shipDays": "{{days}} days"
       },
+      "categoryPosition": {
+        "title": "Category position",
+        "comparison": "{{category}} · your median sale {{yours}} vs {{market}} marketplace",
+        "marketOnly": "{{category}} · marketplace median sale {{market}}",
+        "basis_one": "{{count}} marketplace sale · last {{days}} days",
+        "basis_other": "{{count}} marketplace sales · last {{days}} days"
+      },
       "listings": {
         "topPerformers": "Top performers",
         "velocity": "Velocity opportunities",
@@ -19465,7 +19472,12 @@
       "notFoundTitle": "This content is no longer available",
       "notFoundBody": "It may have been removed.",
       "retry": "Try again",
-      "viewContent": "View content"
+      "viewContent": "View content",
+      "audience": {
+        "followers": "Followers",
+        "viewsSplit": "{{followers}} of {{total}} views",
+        "engagementSplit": "{{followers}} of {{total}} engagements"
+      }
     },
     "listingDetail": {
       "status": {

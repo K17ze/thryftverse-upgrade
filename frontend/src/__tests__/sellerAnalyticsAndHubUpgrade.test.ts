@@ -1153,4 +1153,94 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(queueFile).not.toMatch(/holiday|72 \* 60|SELLER_RESPONSE_WINDOW|Date\.parse\(/);
     });
   });
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Analytics close-out — category positioning ("how you compare")
+  // ═══════════════════════════════════════════════════════════════════════
+
+  describe('Category benchmark positioning row', () => {
+    const portfolioPath = path.resolve(__dirname, '../components/seller/analytics/AnalyticsPortfolio.tsx');
+    const insightsPath = path.resolve(__dirname, '../components/seller/analytics/useAnalyticsInsights.ts');
+    const commerceApiPath = path.resolve(__dirname, '../services/commerceApi.ts');
+
+    it('the category-position copy all resolves from the catalogue', async () => {
+      await setI18nLocale('en');
+      const analytics = namespaceT('analytics');
+
+      // A hardcode here would strand every non-English reader on English
+      // source strings inside an otherwise localised screen.
+      expect(analytics('seller.categoryPosition.title')).toBe('Category position');
+      expect(analytics('seller.categoryPosition.comparison', {
+        category: 'Outerwear', yours: '£38.00', market: '£42.50',
+      })).toBe('Outerwear · your median sale £38.00 vs £42.50 marketplace');
+      expect(analytics('seller.categoryPosition.marketOnly', {
+        category: 'Outerwear', market: '£42.50',
+      })).toBe('Outerwear · marketplace median sale £42.50');
+      expect(analytics('seller.categoryPosition.basis', { count: 128, days: 90 }))
+        .toBe('128 marketplace sales · last 90 days');
+      expect(analytics('seller.categoryPosition.basis', { count: 1, days: 90 }))
+        .toBe('1 marketplace sale · last 90 days');
+    });
+
+    it('the positioning row renders fail-closed — no benchmark, no section', () => {
+      const portfolio = fs.readFileSync(portfolioPath, 'utf8');
+
+      // The section exists only when the backend served a benchmark that
+      // cleared the anonymity floor AND the marketplace median measured.
+      // A null benchmark renders nothing — never a zero or an estimate.
+      expect(portfolio).toContain(
+        'categoryPosition && categoryPosition.marketplace.medianSoldPriceGbpMinor != null',
+      );
+      // The window is the benchmark's own — stated from the payload, never
+      // assumed to be the selected period.
+      expect(portfolio).toContain('categoryPosition.benchmarkWindowDays');
+      expect(portfolio).toContain("tt('categoryPosition.basis'");
+    });
+
+    it('a seller with no sales in the category states the market alone — never an invented comparison', () => {
+      const portfolio = fs.readFileSync(portfolioPath, 'utf8');
+
+      // The comparison wording renders only over the seller's own measured
+      // median; otherwise the row states the market by itself.
+      expect(portfolio).toContain('categoryPosition.seller.soldOrders > 0');
+      expect(portfolio).toContain('categoryPosition.seller.medianSoldPriceGbpMinor != null');
+      expect(portfolio).toContain("tt('categoryPosition.marketOnly'");
+    });
+
+    it('the wire contract types the benchmark aggregate-only — no identity fields', () => {
+      const api = fs.readFileSync(commerceApiPath, 'utf8');
+
+      // The field is optional+nullable: backends predating it, and every
+      // suppressed state, render nothing rather than zeros.
+      expect(api).toContain('categoryBenchmark?: SellerCategoryBenchmark | null');
+
+      // Both side shapes are counts and medians — the interface bodies
+      // carry no identity token.
+      const sideIface = api.slice(
+        api.indexOf('export interface CategoryBenchmarkSide'),
+        api.indexOf('export interface SellerCategoryBenchmark'),
+      );
+      expect(sideIface).toContain('medianSoldPriceGbpMinor');
+      expect(sideIface).toContain('soldVelocityPerListing');
+      expect(sideIface).not.toMatch(/sellerId|userId|buyerId|viewerId/);
+      const benchIface = api.slice(
+        api.indexOf('export interface SellerCategoryBenchmark'),
+        api.indexOf('export async function fetchSellerAnalytics'),
+      );
+      expect(benchIface).toContain('marketplace: CategoryBenchmarkSide');
+      expect(benchIface).toContain('seller: CategoryBenchmarkSide');
+      expect(benchIface).not.toMatch(/sellerId|userId|buyerId|viewerId/);
+    });
+
+    it('the insights hook derives the position fail-closed and labels through the taxonomy', () => {
+      const insights = fs.readFileSync(insightsPath, 'utf8');
+
+      // Null benchmark → null position: the section never renders from a
+      // guess.
+      expect(insights).toMatch(/const block = analytics\?\.categoryBenchmark;\s*if \(!block\) return null/);
+      // The category is labelled through the same taxonomy the mix uses;
+      // an unknown token renders as filed, never blank.
+      expect(insights).toContain('categoryDisplayName(categoryIndex, block.category) ?? block.category');
+    });
+  });
 });

@@ -27,6 +27,7 @@ export function AnalyticsPortfolio({
     conversionRate,
     periodLabel,
     categoryMix,
+    categoryPosition,
     listings,
     formatFromFiat,
     activeListings,
@@ -176,6 +177,42 @@ export function AnalyticsPortfolio({
               </View>
             ))}
           </View>
+        </View>
+      ) : null}
+
+      {/* ── Category position — "how you compare" ── */}
+      {/* Fail-closed: renders only when the backend served a benchmark
+          that cleared the anonymity floor (categoryPosition != null and
+          the marketplace median measured). The window is the benchmark's
+          own — stated from the payload, never assumed to be the selected
+          period. Without the seller's own sales the row states the market
+          alone; it never invents a comparison. */}
+      {categoryPosition && categoryPosition.marketplace.medianSoldPriceGbpMinor != null ? (
+        <View style={styles.categoryPositionSection}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+              {tt('categoryPosition.title')}
+            </Text>
+          </View>
+          <Text style={[styles.categoryPositionLine, { color: colors.textSecondary }]}>
+            {categoryPosition.seller.soldOrders > 0 &&
+            categoryPosition.seller.medianSoldPriceGbpMinor != null
+              ? tt('categoryPosition.comparison', {
+                category: categoryPosition.label,
+                yours: formatFromFiat(categoryPosition.seller.medianSoldPriceGbpMinor / 100, 'GBP', { displayMode: 'fiat' }),
+                market: formatFromFiat(categoryPosition.marketplace.medianSoldPriceGbpMinor / 100, 'GBP', { displayMode: 'fiat' }),
+              })
+              : tt('categoryPosition.marketOnly', {
+                category: categoryPosition.label,
+                market: formatFromFiat(categoryPosition.marketplace.medianSoldPriceGbpMinor / 100, 'GBP', { displayMode: 'fiat' }),
+              })}
+          </Text>
+          <Text style={[styles.metricLineSub, { color: colors.textMuted }]}>
+            {tt('categoryPosition.basis', {
+              count: categoryPosition.marketplace.soldOrders,
+              days: categoryPosition.benchmarkWindowDays,
+            })}
+          </Text>
         </View>
       ) : null}
 

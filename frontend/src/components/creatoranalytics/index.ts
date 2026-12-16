@@ -1,6 +1,7 @@
 export { CreatorAnalyticsPeriodSelector } from './CreatorAnalyticsPeriodSelector';
 export { CreatorAnalyticsFreshnessStrip } from './CreatorAnalyticsFreshnessStrip';
 export { CreatorAnalyticsHero } from './CreatorAnalyticsHero';
+export { CreatorAnalyticsAudience } from './CreatorAnalyticsAudience';
 export { CreatorAnalyticsMetrics } from './CreatorAnalyticsMetrics';
 export { CreatorAnalyticsChart } from './CreatorAnalyticsChart';
 export { CreatorAnalyticsTopContent } from './CreatorAnalyticsTopContent';
