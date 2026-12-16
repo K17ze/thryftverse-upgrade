@@ -157,6 +157,11 @@ import { quietWindowDecision } from './lib/workerHelpers.js';
 import { getSloTracker } from './lib/sloTracker.js';
 import { fetchVitalsReport } from './lib/vitalsReport.js';
 import { queueUserNotification as queueCanonicalUserNotification } from './lib/workerRuntime.js';
+import {
+  queueOrderCancelledNotification,
+  queueOrderRefundedNotifications,
+  queueOrderTransitNotification,
+} from './lib/orderLifecycleNotifications.js';
 import { listingPatchSchema, listingAttributesSchema, type ListingPatchBody } from './lib/listingPatch.js';
 import { attachListingMedia, listingAttachmentSchema } from './lib/media/attachListingMedia.js';
 import {
@@ -9748,6 +9753,15 @@ async function sweepExpiredCheckoutReservations(
         'Failed to emit order_cancelled card after reservation sweep'
       );
     }
+    // Feed row + push for the buyer: the sweep is a background job — the
+    // buyer is not on any screen when their reservation lapses, so without
+    // this the order vanishes from their feed silently. order_cancelled is
+    // in CRITICAL_EVENT_TYPES, so the push bypasses quiet hours.
+    await queueOrderCancelledNotification(db, {
+      orderId: swept.orderId,
+      reason: 'checkout_expired',
+      source: 'reservation_sweep',
+    });
     void evaluateSavedSearchAlertsForListing({
       db,
       listingId: swept.listingId,
@@ -10782,93 +10796,13 @@ type NotificationEventType = typeof NOTIFICATION_EVENT_TYPES[number];
 const NOTIFICATION_PUSH_CATEGORIES = [
   'messages', 'offers', 'wishlist', 'followers', 'orderUpdates', 'priceDrops', 'auctionAlerts', 'news',
 ] as const;
-type NotificationPushCategory = typeof NOTIFICATION_PUSH_CATEGORIES[number];
 
-function mapEventToPushCategory(eventType: string): NotificationPushCategory | null {
-  if (eventType === 'chat_message') return 'messages';
-  // Offers — the whole offer lifecycle (created/countered/accepted/declined/
-  // expired/cancelled/sibling_declined) is preference-gated by `offers`.
-  // Prefix match mirrors the order_/auction_ handling so a future offer_*
-  // event type cannot silently fail closed into in-app-only delivery.
-  if (eventType.startsWith('offer_')) return 'offers';
-  // Smart Sell acting on the seller's behalf is offer lifecycle — same
-  // preference gate.
-  if (eventType === 'smart_sell_decision') return 'offers';
-  if (eventType.startsWith('order_')) return 'orderUpdates';
-  if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'orderUpdates';
-  if (eventType === 'payout_processed' || eventType === 'refund_completed') return 'orderUpdates';
-  if (eventType === 'price_drop') return 'priceDrops';
-  // Saved-search matches ride the `wishlist` preference — a user who opted
-  // into alerts on a saved search is asking for item-interest pushes.
-  if (eventType === 'saved_search_match') return 'wishlist';
-  // A relisted item a buyer asked about is the same class of push: explicit
-  // item interest, opted into via the wishlist category.
-  if (eventType === 'interest_relisted') return 'wishlist';
-  // Prefix match covers the whole auction_* family (outbid, won, ending
-  // soon, bid received, cancelled, reserve not met, sold, payment expired).
-  if (eventType.startsWith('auction_')) return 'auctionAlerts';
-  // A live-lot outbid is an auction alert — same opt-in category, channel
-  // and urgency grammar as auction_outbid, on the live surface.
-  if (eventType === 'live_outbid') return 'auctionAlerts';
-  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller') return 'followers';
-  // Go-live alerts ride the followers preference — same opt-in audience as
-  // new_listing_from_followed_seller.
-  if (eventType === 'live_started') return 'followers';
-  if (eventType.startsWith('review_')) return 'wishlist';
-  // Transactional order-adjacent events — payment failures, dispatch
-  // extension lifecycle, co-own trade outcomes.
-  if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orderUpdates';
-  // Support-case lifecycle is a conversation thread — gate by messages.
-  if (eventType.startsWith('support.')) return 'messages';
-  if (eventType.startsWith('scheduled_publication_') || eventType === 'ops_alert') return 'news';
-  if (eventType === 'generic' || eventType === 'safety_outcome') return 'news';
-  return null;
-}
-
-function mapEventTypeToChannelId(eventType: string): string {
-  if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 'orders';
-  if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orders';
-  if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
-  if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
-  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
-  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType === 'interest_relisted' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_')) return 'news';
-  if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'orders';
-  if (eventType === 'smart_sell_decision') return 'orders';
-  return 'default';
-}
-
-function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 'active' | 'timeSensitive' {
-  if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid' || eventType === 'auction_won') return 'timeSensitive';
-  // A live-lot outbid decays in seconds — the lot closes while a passive
-  // push still sits in the tray.
-  if (eventType === 'live_outbid') return 'timeSensitive';
-  if (eventType === 'order_dispatched' || eventType === 'order_out_for_delivery') return 'timeSensitive';
-  if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 'timeSensitive';
-  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType === 'price_drop' || eventType === 'generic' || eventType.startsWith('review_')) return 'passive';
-  if (eventType === 'auction_bid' || eventType === 'scheduled_publication_success') return 'passive';
-  // live_started stays 'active': a live show is ephemeral, so a passive
-  // (silent, no-wake) push would usually arrive too late to be useful.
-  return 'active';
-}
-
-function mapEventTypeToRelevanceScore(eventType: string): number {
-  if (eventType === 'auction_won') return 1.0;
-  if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid' || eventType === 'live_outbid') return 0.9;
-  if (eventType === 'ops_alert') return 0.9;
-  if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 0.8;
-  if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 0.8;
-  if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 0.8;
-  if (eventType.startsWith('offer_')) return 0.7;
-  if (eventType.startsWith('auction_')) return 0.7;
-  if (eventType.startsWith('support.')) return 0.7;
-  if (eventType === 'chat_message') return 0.6;
-  // Go-live alerts are ephemeral — rank with chat so summary surfaces them.
-  if (eventType === 'live_started') return 0.6;
-  if (eventType === 'price_drop') return 0.4;
-  if (eventType.startsWith('review_') || eventType.startsWith('scheduled_publication_')) return 0.3;
-  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller') return 0.2;
-  return 0.1;
-}
+// The local copies of mapEventToPushCategory / mapEventTypeToChannelId /
+// mapEventTypeToInterruptionLevel / mapEventTypeToRelevanceScore that used to
+// live here had ZERO call sites — every consumer (workerRuntime, pushHandler,
+// the notification contract tests) imports the canonical implementations from
+// lib/workerHelpers.ts, and the local copies had already drifted from them.
+// Deleted; workerHelpers.ts is the single source. Do not re-add local copies.
 
 // Notification queueing delegates to the canonical implementation in
 // lib/workerRuntime.ts — the previous local copy had drifted (missing the
@@ -10891,7 +10825,10 @@ async function queueUserNotification(input: {
 }
 
 function formatGbpAmount(amountGbp: number): string {
-  return `Â£${roundTo(Math.max(0, amountGbp), 2).toFixed(2)}`;
+  // The pound sign here was double-encoded (UTF-8 bytes read as Latin-1 and
+  // re-encoded), rendering as a corrupted glyph in payout/refund push copy.
+  // Mirrors the canonical lib/workerHelpers.ts formatGbpAmount.
+  return `£${roundTo(Math.max(0, amountGbp), 2).toFixed(2)}`;
 }
 
 async function queueCommercePaymentNotifications(input: {
@@ -31192,6 +31129,15 @@ app.post('/payments/intents', async (request, reply) => {
           stateType: 'order_cancelled',
           log: request.log,
         });
+        // Feed row + push: this lazy path and the periodic sweep race for
+        // the same order — the per-order idempotency key inside the emitter
+        // collapses whichever path loses, so the buyer gets exactly one
+        // order_cancelled row.
+        await queueOrderCancelledNotification(db, {
+          orderId: orderRow.id,
+          reason: 'checkout_expired',
+          source: 'payment_intent_reservation_expired',
+        });
         // Saved-search matcher: the cancellation fired the checkout
         // trigger's reactivation branch — the listing is back to 'active',
         // so run the alert scan post-commit, fire-and-forget. The
@@ -34057,6 +34003,21 @@ app.post('/webhooks/:provider', async (request, reply) => {
       });
     }
 
+    // Feed row + push for the SELLER when the order reached its full
+    // 'refunded' state — the seller's commission on this sale is being
+    // clawed back and they have never been notified of a refund. The buyer
+    // is deliberately NOT notified again here: the refund_completed
+    // notification above already announced this money movement to them.
+    // Partial refunds stay card-only (the order keeps its live status).
+    if (refundCompletedOrderId && refundCompletedIsFull && refundCompletedAmountGbp !== null) {
+      await queueOrderRefundedNotifications(db, {
+        orderId: refundCompletedOrderId,
+        amountGbp: refundCompletedAmountGbp,
+        source: 'provider_webhook',
+        notifyBuyer: false,
+      });
+    }
+
     return {
       ok: true,
       duplicate: false,
@@ -34982,6 +34943,31 @@ const handleShippingWebhook = async (request: FastifyRequest, reply: FastifyRepl
         shippingProvider: applied.order.shippingProvider,
         log: request.log,
       });
+
+      // Feed row + push for genuine carrier transit scans — mirrors the
+      // card gate in emitParcelOrderCards (shipped order + in-transit /
+      // out-for-delivery scan). The orders.status machine coarsens scans
+      // into 'shipped', but the scan itself is a durable order_parcel_events
+      // fact and the card layer already announces it; this keeps feed, push
+      // and card in agreement. Per-order idempotency keys keep it to one row
+      // per state per order, not per scan. Double-channel note: the SMS
+      // below fires on the paid→shipped status transition, this on the
+      // scan-level transit state — different facts, different channels, same
+      // moment on the first progress scan; accepted, not a duplicate.
+      if (
+        applied.order.status === 'shipped'
+        && (event.eventType === 'in_transit' || event.eventType === 'out_for_delivery')
+      ) {
+        await queueOrderTransitNotification({
+          orderId: applied.order.id,
+          buyerId: applied.order.buyerId,
+          eventType: event.eventType === 'out_for_delivery'
+            ? 'order_out_for_delivery'
+            : 'order_in_transit',
+          source: 'shipping_webhook',
+          provider: event.provider,
+        });
+      }
     }
 
     sendCommerceOrderSmsNotifications({
@@ -35889,6 +35875,15 @@ app.post('/orders', async (request, reply) => {
         stateType: 'order_cancelled',
         log: request.log,
       });
+      // Feed row + push for the STALE order's buyer — their reservation
+      // lapsed and this new checkout reclaimed it. The buyer is not on this
+      // request's screen; the emitter's per-order key dedupes against the
+      // sweep/lazy paths that may have cancelled the same order first.
+      await queueOrderCancelledNotification(db, {
+        orderId: expiredReservationOrderId,
+        reason: 'checkout_expired',
+        source: 'checkout_reclaim',
+      });
       // Saved-search matcher: cancelling the stale reservation's order
       // fired the checkout trigger's reactivation branch for this
       // listing. The reservation created above normally re-pauses it
@@ -36097,6 +36092,14 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         orderId,
         stateType: 'order_cancelled',
         log: request.log,
+      });
+      // Feed row + push: same transition as the payment-intent lazy path
+      // and the sweep — the emitter's per-order idempotency key keeps it to
+      // one order_cancelled row per order.
+      await queueOrderCancelledNotification(db, {
+        orderId,
+        reason: 'checkout_expired',
+        source: 'checkout_patch_reservation_expired',
       });
       // Saved-search matcher: the cancellation fired the checkout
       // trigger's reactivation branch — the listing is back to 'active'
@@ -36786,6 +36789,23 @@ app.post('/orders/:orderId/parcel/events', async (request, reply) => {
         shippingProvider: applied.order.shippingProvider,
         log: request.log,
       });
+
+      // Feed row + push for genuine carrier transit scans — same gate and
+      // dedupe grammar as the shipping-webhook path above.
+      if (
+        applied.order.status === 'shipped'
+        && (payload.eventType === 'in_transit' || payload.eventType === 'out_for_delivery')
+      ) {
+        await queueOrderTransitNotification({
+          orderId: applied.order.id,
+          buyerId: applied.order.buyerId,
+          eventType: payload.eventType === 'out_for_delivery'
+            ? 'order_out_for_delivery'
+            : 'order_in_transit',
+          source: 'admin_parcel_event',
+          provider: payload.provider,
+        });
+      }
     }
 
     sendCommerceOrderSmsNotifications({
@@ -37348,6 +37368,14 @@ app.get('/orders/:orderId', async (request, reply) => {
         orderId,
         stateType: 'order_cancelled',
         log: request.log,
+      });
+      // Feed row + push: the read-time reconcile commits the same
+      // reservation-expiry cancel — per-order idempotency key dedupes
+      // against the sweep and lazy paths.
+      await queueOrderCancelledNotification(db, {
+        orderId,
+        reason: 'checkout_expired',
+        source: 'order_read_reconcile',
       });
       // Saved-search matcher: the cancellation fired the checkout
       // trigger's reactivation branch — the listing is back to 'active',
@@ -38456,6 +38484,15 @@ app.post('/orders/:orderId/cancel', async (request, reply) => {
       stateType: 'order_cancelled',
       log: request.log,
     });
+    // Feed row + push for the buyer: the buyer cancelled, but the order
+    // lifecycle is their record too — same grammar as order_paid notifying
+    // the buyer who just paid. Best-effort inside the emitter; the cancel
+    // itself is already committed.
+    await queueOrderCancelledNotification(db, {
+      orderId,
+      reason: 'buyer_cancelled',
+      source: 'buyer_cancel',
+    });
     // Saved-search matcher: the order → 'cancelled' transition fires the
     // checkout-exclusivity trigger (migration 071), which returns the
     // listing to 'active' once no active reservation remains. That
@@ -39418,6 +39455,17 @@ app.post('/orders/:orderId/refund', async (request, reply) => {
         stateType: 'order_refunded',
         refundedAmountGbp: refundAmount,
         log: request.log,
+      });
+      // Feed row + push: this admin refund path notifies nobody today —
+      // neither the buyer (money back) nor the seller (commission clawed
+      // back). The provider-webhook refund path covers the buyer with
+      // refund_completed; this path has no such notification, so both
+      // parties get order_refunded here.
+      await queueOrderRefundedNotifications(db, {
+        orderId,
+        amountGbp: refundAmount,
+        source: 'admin_order_refund',
+        notifyBuyer: true,
       });
     }
 

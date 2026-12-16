@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
+import { queueOrderRefundedNotifications } from '../lib/orderLifecycleNotifications.js';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
 import { moneyFromMinor, type Money } from '../lib/money.js';
 import { confirmReturnCaseRefund } from './returns.js';
@@ -1315,6 +1316,21 @@ export function registerRefundRoutes({
           log: request.log,
         });
       }
+      // Feed row + push when the order reached its full 'refunded' state:
+      // neither the buyer (money back) nor the seller (commission clawed
+      // back) is notified anywhere on this operator path today — the card
+      // is the only signal. Partial refunds stay card-only: the order keeps
+      // its live status (resolveRefundCardState invariant) and a partial
+      // execution can recur, so a per-order feed row would misstate the
+      // order's state.
+      if (refundCardState === 'order_refunded') {
+        await queueOrderRefundedNotifications(db, {
+          orderId,
+          amountGbp,
+          source: 'refund_execute',
+          notifyBuyer: true,
+        });
+      }
       return {
         ok: true,
         refundExecutionId,
@@ -1653,6 +1669,16 @@ export function registerRefundRoutes({
           log: request.log,
         });
       }
+      // Feed row + push on the full-refund flip — same grammar and
+      // partial-refund exclusion as the direct-execute path above.
+      if (refundCardState === 'order_refunded') {
+        await queueOrderRefundedNotifications(db, {
+          orderId: execution.order_id,
+          amountGbp,
+          source: 'refund_check',
+          notifyBuyer: true,
+        });
+      }
       return {
         ok: true,
         refundExecutionId,
@@ -1975,6 +2001,17 @@ export function registerRefundRoutes({
             refundedAmountGbp: Number(execution.amount_gbp),
             eventKey: refundCardState === 'order_partially_refunded' ? refundExecutionId : undefined,
             log: request.log,
+          });
+        }
+        // Feed row + push on the full-refund flip — reconciliation is the
+        // path that confirms a deferred PSP refund, and it previously
+        // announced nothing beyond the card.
+        if (refundCardState === 'order_refunded') {
+          await queueOrderRefundedNotifications(db, {
+            orderId: execution.order_id,
+            amountGbp: Number(execution.amount_gbp),
+            source: 'refund_reconcile',
+            notifyBuyer: true,
           });
         }
       }

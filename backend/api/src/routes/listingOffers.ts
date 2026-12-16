@@ -8,6 +8,7 @@ import { fetchSellerAwayState } from '../lib/sellerAway.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
 import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
+import { queueOrderCancelledNotification } from '../lib/orderLifecycleNotifications.js';
 
 type ListingOffersRouteDependencies = {
   app: FastifyInstance;
@@ -2275,6 +2276,16 @@ export const registerListingOfferRoutes = ({
           orderId: cancelled.order_id,
           stateType: 'order_cancelled',
           log: request.log,
+        });
+        // Feed row + push for the buyer: the sweep is a background job and
+        // the buyer is not on any screen. The seller is already covered by
+        // the offer family (offer.checkout_expired → outbox drain notifies
+        // them); the emitter's per-order key dedupes against the direct-
+        // checkout sweep that may have cancelled the same order first.
+        await queueOrderCancelledNotification(db, {
+          orderId: cancelled.order_id,
+          reason: 'checkout_expired',
+          source: 'offer_checkout_sweep',
         });
       }
       for (const expired of expiredReservations.rows) {

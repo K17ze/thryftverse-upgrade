@@ -8,6 +8,7 @@ import { startLotClipEgress, stopLotClipEgress } from '../lib/streaming/lotEgres
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
+import { queueOrderCancelledNotification } from '../lib/orderLifecycleNotifications.js';
 import { COMMERCE_CHECKOUT_QUOTE_VERSION } from '../lib/orderPricing.js';
 import { maskBidderHandle } from '../lib/bidderHandle.js';
 import { readDatabaseNow } from '../lib/auctionClock.js';
@@ -1928,6 +1929,15 @@ export const registerLiveLotEngineRoutes = ({
           stateType: 'order_cancelled',
           log: request.log,
         });
+        // Feed row + push for the stale reservation's buyer — the previous
+        // winner's checkout lapsed and this settlement reclaimed it. They
+        // are not on this request's screen; the emitter's per-order key
+        // dedupes against the sweeps that may have cancelled it first.
+        await queueOrderCancelledNotification(db, {
+          orderId: expiredReservationOrderId,
+          reason: 'checkout_expired',
+          source: 'live_lot_settlement',
+        });
       }
 
       reply.code(201);
@@ -2294,6 +2304,13 @@ export const registerLiveLotEngineRoutes = ({
           orderId: expiredReservationOrderId,
           stateType: 'order_cancelled',
           log: request.log,
+        });
+        // Feed row + push for the stale reservation's buyer — same grammar
+        // as the settle route above.
+        await queueOrderCancelledNotification(db, {
+          orderId: expiredReservationOrderId,
+          reason: 'checkout_expired',
+          source: 'live_lot_buy_now',
         });
       }
 
