@@ -86,9 +86,14 @@ export default function PersonalisationScreen() {
   const { t } = useAppTranslation('personalisation');
   const fromOnboarding = route.params?.fromOnboarding === true;
 
+  // Browse-first exit (AppNavigator's front-door decision, 2026-12-16):
+  // onboarding ends in the guest MainTabs, not a wall at AuthLanding. The
+  // user browses; account-bound actions raise the signup wall, and the
+  // guest header + the Profile tab's "Sign in" carry the way back to auth.
+  // replace() keeps the onboarding screens out of the stack under the app.
   const handleContinue = useCallback(() => {
     haptic.medium();
-    navigation.replace('AuthLanding');
+    navigation.replace('MainTabs');
   }, [haptic, navigation]);
 
   // Every preference on this page writes the same way. Before, the audience
@@ -125,7 +130,7 @@ export default function PersonalisationScreen() {
 
   const handleSkip = useCallback(() => {
     haptic.light();
-    navigation.replace('AuthLanding');
+    navigation.replace('MainTabs');
   }, [haptic, navigation]);
 
   const handleSelectGender = useCallback(

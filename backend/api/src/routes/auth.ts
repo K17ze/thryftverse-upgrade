@@ -42,6 +42,7 @@ import {
   recordTotpFailure,
 } from '../lib/totpGuard.js';
 import { logger } from '../lib/logger.js';
+import { isCommonPassword } from '../lib/passwordScreening.js';
 import { resolveClientIp } from '../lib/compliance.js';
 import { checkFraudNonBlocking, generateDeviceFingerprint } from '../lib/fraudDetection.js';
 import { isProtectedChangeHoldActive } from '../lib/accountTakeoverService.js';
@@ -807,6 +808,29 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         return {
           ok: false,
           error: 'An account with this email already exists',
+        };
+      }
+
+      // ── Common-password screen (new-password creation only) ─────────
+      //
+      // Runs after the email-exists check so the 409 recovery path (the
+      // client offers "Log in") stays the first answer for a taken address,
+      // and before the risk evaluation so a weak password never reaches
+      // account creation. Fail-open on an internal error — the same posture
+      // as the password-reset email budget: a broken screening asset must
+      // not lock every signup out, and the failure is logged, not hidden.
+      let passwordIsCommon = false;
+      try {
+        passwordIsCommon = isCommonPassword(payload.password);
+      } catch (error) {
+        request.log.warn({ err: error }, 'Password screening failed — failing open');
+      }
+      if (passwordIsCommon) {
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'Choose a less common password',
+          code: 'PASSWORD_TOO_COMMON',
         };
       }
 
@@ -1705,6 +1729,13 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
     async (request: FastifyRequest, reply: FastifyReply) => {
       const bodySchema = z.object({
         identityToken: z.string().min(20),
+        // The raw nonce the client generated for this sign-in attempt
+        // (expo-apple-authentication's signInAsync({ nonce })). The verifier
+        // hashes it and compares against the identity token's nonce claim —
+        // see assertAppleNonceClaim in lib/identityProviders.ts. Optional
+        // during the rollout grace window: already-shipped clients send no
+        // nonce and their tokens carry no claim (documented in the verifier).
+        nonce: z.string().min(16).max(512).optional(),
         twoFactorCode: z.string().trim().min(4).max(12).optional(),
         recoveryCode: z.string().trim().min(6).max(32).optional(),
       });
@@ -1713,7 +1744,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       let identity: VerifiedSocialIdentity;
       try {
-        identity = await verifyAppleIdentityToken(payload.identityToken);
+        identity = await verifyAppleIdentityToken(payload.identityToken, payload.nonce);
       } catch {
         reply.code(401);
         return {
@@ -2837,6 +2868,23 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         return { ok: false, error: 'New password must be different from current password' };
       }
 
+      // Common-password screen — same posture as signup: after the
+      // specific same-password refusal, fail-open on an internal error.
+      let newPasswordIsCommon = false;
+      try {
+        newPasswordIsCommon = isCommonPassword(payload.newPassword);
+      } catch (error) {
+        request.log.warn({ err: error }, 'Password screening failed — failing open');
+      }
+      if (newPasswordIsCommon) {
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'Choose a less common password',
+          code: 'PASSWORD_TOO_COMMON',
+        };
+      }
+
       const userResult = await db.query<{ id: string; password_hash: string | null }>(
         `
           SELECT id, password_hash
@@ -3060,6 +3108,26 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         return {
           ok: false,
           error: 'Reset token invalid or expired',
+        };
+      }
+
+      // Common-password screen — after the token check so an expired link
+      // still answers with the actionable "request a new link" error first.
+      // Inside the transaction: a hit rolls back and refuses, exactly like
+      // every other refusal below.
+      let resetPasswordIsCommon = false;
+      try {
+        resetPasswordIsCommon = isCommonPassword(payload.newPassword);
+      } catch (error) {
+        request.log.warn({ err: error }, 'Password screening failed — failing open');
+      }
+      if (resetPasswordIsCommon) {
+        await client.query('ROLLBACK');
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'Choose a less common password',
+          code: 'PASSWORD_TOO_COMMON',
         };
       }
 

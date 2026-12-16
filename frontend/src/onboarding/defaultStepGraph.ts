@@ -21,8 +21,13 @@ import type { OnboardingStep } from './stepGraph';
  * 4. personalisation → finishOnboarding() does
  *    navigation.replace('Personalisation', { fromOnboarding: true }); the
  *    screen's onboarding footer then continues or skips onward.
- * 5. auth_entry → PersonalisationScreen handleContinue/handleSkip does
- *    navigation.replace('AuthLanding') — the auth entry for new users.
+ * 5. guest_entry → PersonalisationScreen handleContinue/handleSkip does
+ *    navigation.replace('MainTabs') — the browse-first exit (AppNavigator's
+ *    front-door decision, 2026-12-16): a first-run user enters the guest
+ *    tabs (Home + Explore; Inbox/Profile wall or route to sign-in), and
+ *    AuthLanding becomes an on-demand destination rather than the door.
+ *    (This step used to be `auth_entry`/`AuthLanding` while the front door
+ *    walled every unauthenticated user at the auth landing.)
  *
  * Deliberately NOT steps (they exist, but not as pre-run gated steps):
  * - the permission-denied recovery panel is a post-action STATE of the
@@ -61,7 +66,7 @@ export const DEFAULT_ONBOARDING_STEP_GRAPH: readonly OnboardingStep[] = [
     componentKey: 'Personalisation',
   },
   {
-    id: 'auth_entry',
-    componentKey: 'AuthLanding',
+    id: 'guest_entry',
+    componentKey: 'MainTabs',
   },
 ];

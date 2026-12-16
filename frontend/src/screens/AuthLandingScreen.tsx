@@ -350,6 +350,25 @@ export default function AuthLandingScreen() {
             </Text>
           </Pressable>
 
+          {/* Browse-first escape hatch (AppNavigator's front-door decision,
+              2026-12-16). This screen is no longer the door — it is reached
+              on demand (guest Profile tab, signup wall, sign-out) — so it
+              must not trap: the quiet text-tier entry below is the way back
+              into the guest MainTabs. Deliberately the LAST action above the
+              legal line: same text-link grammar as "Log in", no fill, no
+              separator — it never competes with the sign-in actions. */}
+          <Pressable
+            onPress={() => navigation.navigate('MainTabs')}
+            style={styles.textLinkBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('landing.browseGuest')}
+            accessibilityHint={t('landing.browseGuestHint')}
+          >
+            <Text style={styles.textLinkText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {t('landing.browseGuest')}
+            </Text>
+          </Pressable>
+
           {/* Legal links remain separate from authentication actions. */}
           <Text style={styles.termsText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
             {legalParts.map((part, index) => {

@@ -74,7 +74,7 @@ describe('onboarding step graph — golden parity (D1 step 2)', () => {
       'welcome',
       'push_pre_prompt',
       'personalisation',
-      'auth_entry',
+      'guest_entry',
     ]);
     expect(resolution.diagnostics).toHaveLength(0);
   });
@@ -90,7 +90,7 @@ describe('onboarding step graph — golden parity (D1 step 2)', () => {
       'welcome',
       'push_pre_prompt',
       'personalisation',
-      'auth_entry',
+      'guest_entry',
     ]);
     expect(resolution.diagnostics.map((diagnostic) => diagnostic.stepId)).toEqual(['age_gate']);
 
@@ -113,7 +113,7 @@ describe('onboarding step graph — golden parity (D1 step 2)', () => {
       'age_gate',
       'welcome',
       'personalisation',
-      'auth_entry',
+      'guest_entry',
     ]);
     expect(resolution.diagnostics.map((diagnostic) => diagnostic.stepId)).toEqual([
       'push_pre_prompt',

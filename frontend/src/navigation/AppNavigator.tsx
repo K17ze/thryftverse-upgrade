@@ -29,8 +29,9 @@ import {
 import { UploadFailureNotifier } from '../creator/publish/UploadFailureNotifier';
 
 // Eager — initial routes needed immediately at startup.
-// AuthLandingScreen is the initial route when unauthenticated;
-// TabNavigator (MainTabs) is the initial route when authenticated.
+// TabNavigator (MainTabs) is the initial route for both authenticated and
+// guest sessions; AuthLandingScreen is reachable on demand (Profile tab,
+// signup wall, sign-out) rather than being the door.
 import AuthLandingScreen from '../screens/AuthLandingScreen';
 import TabNavigator from './TabNavigator';
 import { IconSize } from '../theme/iconTokens';
@@ -133,19 +134,40 @@ export default function AppNavigator() {
   const navigationContainerRef = React.useContext(NavigationContainerRefContext);
   const restoredRef = React.useRef(false);
 
-  // First-launch users see the age gate, then onboarding, before auth.
-  // Returning users go straight to the auth/main entry point.
+  // First-launch users see the age gate, then onboarding, before the app.
   // When biometric login is enabled and a session was restored from
   // SecureStore, the user must pass Face ID / Touch ID before MainTabs.
+  //
+  // BROWSE-FIRST FRONT DOOR (product decision — Option A of the onboarding
+  // research, 2026-12-16): an unauthenticated user whose gates are cleared
+  // lands on the GUEST MainTabs, not on a wall at AuthLanding. The guest
+  // architecture already exists and is fully wired — gated tabs (Home +
+  // Explore only; Inbox walls to the signup sheet, Profile becomes "Sign
+  // in"), the "Browsing as guest" header, six account-bound action walls,
+  // and a backend that serves anonymous discovery (listings, search, feed,
+  // looks, auctions are public routes) — but the front door used to send
+  // every unauthenticated user to AuthLanding, which made all of that
+  // unreachable dead machinery. Benchmarks (eBay guest browsing, TikTok
+  // unlogin feed) browse first and wall at the action, not the door.
+  //
+  // The age gate keeps absolute precedence: it is a legal requirement and
+  // runs ahead of onboarding AND ahead of the guest entry — no route here
+  // skips it. (Known pre-existing gap, unchanged by this decision: a cold
+  // deep link resolves through linking.ts into the container's initial
+  // state, which replaces initialRouteName entirely — so a cold deep link
+  // can land a first-run user directly on the linked screen. Fixing that
+  // is boot-order surgery in App.tsx and belongs to its own task.)
+  //
+  // AuthLanding stays reachable on demand — the guest Profile tab, the
+  // signup-wall CTA, sign-out — and now carries a quiet "Browse without
+  // an account" entry back into these tabs.
   const initialRoute = needsAgeVerification
     ? 'AgeVerification'
     : needsOnboarding
       ? 'Onboarding'
-      : isAuthenticated
-        ? biometricLoginPending
-          ? 'BiometricLogin'
-          : 'MainTabs'
-        : 'AuthLanding';
+      : isAuthenticated && biometricLoginPending
+        ? 'BiometricLogin'
+        : 'MainTabs';
 
   React.useEffect(() => {
     if (!ageCheckChecked || !onboardingChecked) return;

@@ -350,14 +350,14 @@ describe('DEFAULT_ONBOARDING_STEP_GRAPH — today’s first-launch order', () =>
       'welcome',
       'push_pre_prompt',
       'personalisation',
-      'auth_entry',
+      'guest_entry',
     ]);
     expect(resolution.run.map((s) => s.componentKey)).toEqual([
       'AgeVerification',
       'OnboardingWelcome',
       'OnboardingPushPrePrompt',
       'Personalisation',
-      'AuthLanding',
+      'MainTabs',
     ]);
     expect(resolution.diagnostics).toHaveLength(0);
   });
@@ -371,7 +371,7 @@ describe('DEFAULT_ONBOARDING_STEP_GRAPH — today’s first-launch order', () =>
       'welcome',
       'push_pre_prompt',
       'personalisation',
-      'auth_entry',
+      'guest_entry',
     ]);
     expect(resolution.diagnostics.map((d) => d.stepId)).toEqual(['age_gate']);
   });
@@ -385,7 +385,7 @@ describe('DEFAULT_ONBOARDING_STEP_GRAPH — today’s first-launch order', () =>
       'age_gate',
       'welcome',
       'personalisation',
-      'auth_entry',
+      'guest_entry',
     ]);
     expect(resolution.diagnostics.map((d) => d.stepId)).toEqual(['push_pre_prompt']);
   });

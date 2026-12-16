@@ -7,9 +7,11 @@ import { trackRaw } from '../analytics/track';
  * Deep-link routes that require an authenticated session.
  *
  * When an unauthenticated user opens one of these via a Universal Link /
- * App Link / custom scheme, the hook stores the intended destination and
- * redirects to `AuthLanding`. After a successful login the stored
- * destination is replayed so the user lands where the link pointed.
+ * App Link / custom scheme, the hook stores the intended destination for a
+ * post-login replay (it does not redirect — React Navigation resolves the
+ * link to its screen either way; see the hook doc below). After a
+ * successful login the stored destination is replayed so the user lands
+ * where the link pointed.
  *
  * Routes NOT in this set are public — they navigate directly even for
  * guests (e.g. product detail, user profile, explore, live shopping).
@@ -150,14 +152,21 @@ export function clearPendingDeepLink(): void {
  *
  *   1. Stores the intended destination URL + path.
  *   2. Lets React Navigation's linking config resolve the URL to a
- *      navigation state — but the AppNavigator's `initialRoute` will be
- *      `AuthLanding` for unauthenticated users, so the deep-linked screen
- *      is never actually shown.
+ *      navigation state. Source-verified (@react-navigation/native v7,
+ *      useLinking.native): a resolved deep-link state becomes the
+ *      container's initial state and REPLACES the navigator's
+ *      initialRouteName — the linked screen renders even while
+ *      unauthenticated (the screen's own guest handling / API 401s are
+ *      what contain it). This hook adds the post-login replay on top; it
+ *      does not — and has never — blocked the direct resolution.
  *   3. After the user logs in, the replay effect navigates to the stored
  *      destination and clears the pending entry.
  *
  * For public routes (product detail, user profile, explore, live), the
- * hook does nothing — React Navigation resolves the link directly.
+ * hook does nothing — React Navigation resolves the link directly. Under
+ * the browse-first front door (AppNavigator, 2026-12-16) an unauthenticated
+ * cold start lands on the guest MainTabs, and a cold deep link still lands
+ * on the linked screen itself.
  *
  * Group-invite URLs are excluded here because they are already handled
  * manually in `App.tsx` (join + navigate to Chat). The `linking.ts`

@@ -62,7 +62,6 @@ export default function AgeVerificationScreen({ navigation }: Props) {
   const { t } = useAppTranslation('ageGate');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
-  const isAuthenticated = useStore((state) => state.isAuthenticated);
   const storeOnboardingComplete = useStore((state) => state.hasCompletedOnboarding);
   const [underAge, setUnderAge] = useState(false);
   // Persisting the attestation is async — a second tap while the write is
@@ -89,12 +88,14 @@ export default function AgeVerificationScreen({ navigation }: Props) {
   const navigateToNextGate = useCallback(() => {
     if (!storeOnboardingComplete) {
       navigation.replace('Onboarding');
-    } else if (isAuthenticated) {
-      navigation.replace('MainTabs');
     } else {
-      navigation.replace('AuthLanding');
+      // Browse-first front door (AppNavigator's decision, 2026-12-16): a
+      // gates-cleared user — authenticated or guest — enters the MainTabs.
+      // The unauthenticated branch used to replace into AuthLanding, which
+      // contradicted the guest routing the cold start now applies.
+      navigation.replace('MainTabs');
     }
-  }, [navigation, storeOnboardingComplete, isAuthenticated]);
+  }, [navigation, storeOnboardingComplete]);
 
   const handleConfirm18 = useCallback(async () => {
     if (isConfirming) {

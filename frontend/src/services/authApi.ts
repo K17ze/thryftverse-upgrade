@@ -696,12 +696,20 @@ export async function loginWithGoogleIdToken(idToken: string) {
   }
 }
 
-export async function loginWithAppleIdentityToken(identityToken: string) {
+/**
+ * `nonce` is the raw per-attempt nonce generated in lib/authNonce.ts and
+ * passed to the same signInAsync call that produced `identityToken`. The
+ * backend hashes it and compares it against the token's `nonce` claim
+ * (assertAppleNonceClaim) so a token minted for a different attempt is
+ * refused. Optional on the wire only for the rollout grace window — every
+ * current client generates one.
+ */
+export async function loginWithAppleIdentityToken(identityToken: string, nonce?: string) {
   try {
     const payload = await fetchJson<AuthSuccessResponse | AuthFailureResponse>('/auth/oauth/apple', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identityToken }),
+      body: JSON.stringify(nonce ? { identityToken, nonce } : { identityToken }),
     }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {

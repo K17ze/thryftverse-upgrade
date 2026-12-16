@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { config } from '../config.js';
 
@@ -97,7 +98,10 @@ export async function verifyGoogleIdentityToken(idToken: string): Promise<Verifi
   };
 }
 
-export async function verifyAppleIdentityToken(identityToken: string): Promise<VerifiedSocialIdentity> {
+export async function verifyAppleIdentityToken(
+  identityToken: string,
+  expectedRawNonce?: string,
+): Promise<VerifiedSocialIdentity> {
   if (!identityToken || identityToken.length < 20) {
     throw new Error('Invalid Apple identity token');
   }
@@ -119,6 +123,10 @@ export async function verifyAppleIdentityToken(identityToken: string): Promise<V
 
   const { payload } = await jwtVerify(identityToken, appleJwks, verificationOptions);
 
+  // Nonce binding — the token must have been minted for THIS auth attempt.
+  // See assertAppleNonceClaim for the convention this validates against.
+  assertAppleNonceClaim(payload.nonce, expectedRawNonce);
+
   const providerUserId = asNonEmptyString(payload.sub);
   if (!providerUserId) {
     throw new Error('Apple identity token payload is incomplete');
@@ -130,4 +138,60 @@ export async function verifyAppleIdentityToken(identityToken: string): Promise<V
     email: asNonEmptyString(payload.email),
     emailVerified: asBooleanLike(payload.email_verified),
   };
+}
+
+/**
+ * Validates the identity token's `nonce` claim against the raw nonce the
+ * client generated for this sign-in attempt.
+ *
+ * CONVENTION KNOWLEDGE — marked as such because live Apple documentation
+ * could not be consulted while writing this (web verification unavailable):
+ * Apple's native Sign In guidance requires the client to pass a nonce in the
+ * authorization request, and the identity token's `nonce` claim then carries
+ * the SHA-256 hash (hex) of that raw nonce — NOT the raw value. (Google, by
+ * contrast, echoes the raw nonce; the two providers differ and this verifier
+ * must not be copied across them.) The client therefore sends the RAW nonce
+ * alongside the token and this function hashes it for comparison.
+ *
+ * Posture:
+ *   - Claim present + matching hash        -> pass (the token was minted
+ *     for this exact attempt; a stolen or replayed token from a different
+ *     attempt fails here).
+ *   - Claim present + no client nonce       -> reject. The client asked
+ *     Apple for a nonce-bound token but never told the server what it was.
+ *   - Claim present + mismatching hash      -> reject (401 at the route).
+ *   - Claim absent + client nonce provided  -> reject. The client bound its
+ *     attempt with a nonce, so a claim-less token did not come from that
+ *     request (Apple embeds the claim whenever a nonce was requested).
+ *   - Claim absent + no client nonce        -> pass. That combination is a
+ *     legacy client that never requested a nonce. Rejecting here would
+ *     break every already-shipped app build on the next backend deploy;
+ *     the grace window closes by making the client parameter required once
+ *     the installed base has rolled over. (The nonce's job is binding the
+ *     token to the attempt — it was never a secret, and its absence in the
+ *     legacy case degrades to the pre-nonce security level, not below it.)
+ */
+export function assertAppleNonceClaim(
+  claimNonce: unknown,
+  expectedRawNonce: string | undefined,
+): void {
+  const claim = asNonEmptyString(claimNonce);
+
+  if (!expectedRawNonce) {
+    // Legacy client (no nonce requested) — nothing to bind. Documented
+    // grace window; see the doc comment above.
+    if (claim) {
+      throw new Error('Apple identity token nonce claim cannot be verified — client nonce missing');
+    }
+    return;
+  }
+
+  if (!claim) {
+    throw new Error('Apple identity token carries no nonce claim for a nonce-bound sign-in attempt');
+  }
+
+  const expected = createHash('sha256').update(expectedRawNonce, 'utf8').digest('hex');
+  if (expected.toLowerCase() !== claim.toLowerCase()) {
+    throw new Error('Apple identity token nonce claim does not match the sign-in attempt');
+  }
 }

@@ -15198,7 +15198,9 @@
       "headline": "Resale meets investment.",
       "support": "Independent sellers, live auctions, shared ownership.",
       "devBypass": "Developer sign-in (seed_u1)",
-      "devBypassHint": "Signs in as the seeded developer account for UI testing"
+      "devBypassHint": "Signs in as the seeded developer account for UI testing",
+      "browseGuest": "Browse without an account",
+      "browseGuestHint": "Opens the marketplace as a guest — no account needed"
     },
     "onboarding": {
       "offlineBanner": "You're offline. Onboarding continues, but some features may be limited.",
@@ -15403,6 +15405,7 @@
         "passwordRequiredMsg": "Create a password to continue.",
         "passwordRequired": "Password is required.",
         "passwordTooShort": "Password must be at least 8 characters.",
+        "passwordTooCommon": "Choose a less common password.",
         "usernameRequiredMsg": "Pick a username to continue.",
         "usernameRequired": "Username is required.",
         "usernameTooShort": "Username must be at least 3 characters.",

@@ -11,6 +11,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
 import { signupWithPassword, loginWithAppleIdentityToken, loginWithGoogleIdToken, AUTH_ERROR_CODE_RATE_LIMITED, type SignupFailureError } from '../services/authApi';
+import { generateAuthNonce } from '../lib/authNonce';
 import { track, trackFunnelStep } from '../analytics/track';
 import { AppInput } from '../components/ui/AppInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -142,13 +143,19 @@ export default function SignUpScreen() {
     }
     setSocialLoading('apple');
     try {
+      // Per-attempt nonce — same contract as the landing screen's Apple
+      // path (see lib/authNonce.ts): generated fresh per attempt, passed to
+      // signInAsync, and sent alongside the identity token so the backend
+      // can bind the token to this attempt (assertAppleNonceClaim).
+      const nonce = generateAuthNonce();
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ] });
+        ],
+        nonce });
       if (!credential.identityToken) throw new Error(t('signUp.social.missingToken'));
-      const result = await loginWithAppleIdentityToken(credential.identityToken);
+      const result = await loginWithAppleIdentityToken(credential.identityToken, nonce);
       login(result.storeUser);
       setTwoFactorEnabled(result.user.twoFactorEnabled);
       track('user_signed_up', { method: 'apple' });
@@ -367,6 +374,16 @@ export default function SignUpScreen() {
       setDeniedOutcome(signupError.nextAction?.type === 'denied' || signupError.status === 403);
       if (signupError.status === 429 || signupError.code === AUTH_ERROR_CODE_RATE_LIMITED) {
         setErrorMsg(t('errors.rateLimited'));
+      } else if (signupError.code === 'PASSWORD_TOO_COMMON') {
+        // The backend's common-password screen (signup / change / reset).
+        // Branch on the typed code, never on message text — the copy names
+        // the actual problem instead of relaying a server sentence. The
+        // rejection routes back to the password step: the fix lives in that
+        // field, and an error about a password nobody can see is not an
+        // honest error placement.
+        setStep(1);
+        setPasswordError(t('signUp.validation.passwordTooCommon'));
+        setErrorMsg(t('signUp.validation.passwordTooCommon'));
       } else {
         setErrorMsg(message);
       }

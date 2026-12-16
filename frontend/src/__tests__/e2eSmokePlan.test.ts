@@ -112,9 +112,12 @@ describe('E2E smoke test plan — critical user journeys', () => {
       expectMaestroFlow('onboarding-flow.yml', journey);
     });
 
-    it('should reach AuthLanding after completing onboarding — journey owned', () => {
-      const journey = 'should reach AuthLanding after completing onboarding';
-      expectScreen('AuthLandingScreen.tsx', journey);
+    it('should reach the guest home after completing onboarding — journey owned', () => {
+      // Browse-first front door (2026-12-16): onboarding ends in the guest
+      // MainTabs, not at AuthLanding. The journey's sign-in affordance is
+      // the guest header on Home.
+      const journey = 'should reach the guest home after completing onboarding';
+      expectScreen('HomeScreen.tsx', journey);
       expectMaestroFlow('onboarding-flow.yml', journey);
     });
 

@@ -9,6 +9,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
 import { useStore } from '../../store/useStore';
 import { consumeMagicLink, loginWithAppleIdentityToken, loginWithGoogleIdToken, type MagicLinkConsumeError } from '../../services/authApi';
+import { generateAuthNonce } from '../../lib/authNonce';
 import { authFailureMessage, isAuthTransportError } from '../../components/login/loginViewModels';
 import { isPasskeySupported, loginWithPasskey } from '../../services/passkeyApi';
 import { useAppleSignInAvailability } from '../login/useAppleSignInAvailability';
@@ -314,17 +315,26 @@ export function useAuthLanding() {
     setSocialLoading('apple');
 
     try {
+      // Per-attempt nonce (convention knowledge, marked in lib/authNonce.ts:
+      // Apple's native Sign In guidance requires a client nonce echoed as a
+      // SHA-256 hash in the identity token's nonce claim; the backend
+      // validates it — assertAppleNonceClaim). Generated fresh per attempt,
+      // never stored, so existing sessions are untouched; expo-auth-session
+      // is NOT the Apple path here — the installed expo-apple-authentication
+      // (~57.0.1) supports `nonce` on signInAsync directly.
+      const nonce = generateAuthNonce();
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
           AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
-        ] });
+        ],
+        nonce });
 
       if (!credential.identityToken) {
         throw new Error(t('errors.appleTokenMissing'));
       }
 
-      const result = await loginWithAppleIdentityToken(credential.identityToken);
+      const result = await loginWithAppleIdentityToken(credential.identityToken, nonce);
       login(result.storeUser);
       setTwoFactorEnabled(result.user.twoFactorEnabled);
       navigation.replace('MainTabs');

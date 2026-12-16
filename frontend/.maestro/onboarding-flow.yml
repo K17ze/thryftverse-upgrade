@@ -1,8 +1,9 @@
 # Maestro E2E flow — first-launch onboarding journey.
 #
 # Exercises the full first-run path: age gate (if present) → onboarding
-# slides → "Get started" → AuthLanding. Uses clearState so the app boots
-# into the first-run state every time.
+# slides → "Get started" → personalisation → guest MainTabs (browse-first
+# front door, 2026-12-16 — the journey used to end at AuthLanding). Uses
+# clearState so the app boots into the first-run state every time.
 #
 # Run: maestro test .maestro/onboarding-flow.yml
 appId: ${MAESTRO_APP_ID}
@@ -50,8 +51,20 @@ appId: ${MAESTRO_APP_ID}
 - tapOn:
     text: "Get started"
 
-# The user should land on the AuthLanding screen (sign-in / sign-up entry).
+# Personalisation interstitial (fromOnboarding footer). "Continue" advances
+# into the app; "Skip for now" takes the same exit.
+- assertVisible:
+    text: "Continue"
+    timeout: 8000
+- tapOn:
+    text: "Continue"
+
+# Browse-first exit: the user lands on the guest MainTabs. The Home header
+# carries the guest label ("Browsing as guest · Sign in") — the same
+# sign-in affordance the old AuthLanding landing offered, now from inside
+# the feed. NOTE: device verification pending — this flow has not been
+# run against a device since the front-door change.
 - assertVisible:
     text: ".*[Ss]ign.*"
     timeout: 8000
-- takeScreenshot: onboarding-complete-auth-landing
+- takeScreenshot: onboarding-complete-guest-home
