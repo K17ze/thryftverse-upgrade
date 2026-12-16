@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type {
   Listing,
   ListingCommerceServerContext,
@@ -23,7 +23,7 @@ import {
   setProductSessionId,
   ProductAnalytics,
 } from '../../platform/product';
-import { trackListingView } from '../../services/listingsApi';
+import { createListingViewIdempotencyKey, trackListingView } from '../../services/listingsApi';
 import { buildPdpRecommendationServe, type PdpRecommendationServe } from '../../platform/product/usePdpRecommendationImpressions';
 import { recordRecentlyViewed } from '../useRecentlyViewed';
 import { trackTelemetryEvent } from '../../lib/telemetry';
@@ -149,6 +149,23 @@ export function useItemDetailData(
   // ── Item view telemetry ──
   // Fires the itemView analytics event + feeds the backend interactions
   // table (the critical bridge for seller analytics). Fire-and-forget.
+  //
+  // The view key is stable for this mount + listing, following the like-path
+  // convention (`like_${id}` in useStore.setWishlisted): it collapses
+  // accidental double-fires within one session (StrictMode remounts,
+  // refetch-driven effect re-runs) via the server's interactions unique
+  // index. It is deliberately NOT a permanent per-listing key — a new seed
+  // per session keeps cross-session re-opens countable. The server-side
+  // 24h dedupe window (backend lib/analyticsDedupe.ts) is the actual
+  // anti-inflation guarantee; this key is only the session retry guard.
+  const viewKeyRef = useRef<{ listingId: string; key: string } | null>(null);
+  if (item && viewKeyRef.current?.listingId !== item.id) {
+    viewKeyRef.current = {
+      listingId: item.id,
+      key: createListingViewIdempotencyKey(item.id, Date.now().toString(36)),
+    };
+  }
+
   useEffect(() => {
     if (item) {
       ProductAnalytics.itemView(item.id, sectionKey, position, reasonCode, personalised);
@@ -157,7 +174,10 @@ export function useItemDetailData(
         seller_id: item.sellerId ?? item.seller?.id ?? '',
         price: item.price,
       });
-      trackListingView(item.id, { qualified: true }).catch(() => {});
+      trackListingView(item.id, {
+        qualified: true,
+        idempotencyKey: viewKeyRef.current?.key,
+      }).catch(() => {});
       // Feed the shared recently-viewed store so the PDP "Recently
       // viewed" rail (and Home's module) reflect real visits. Best-effort
       // — storage failures never break the screen. A listing without a

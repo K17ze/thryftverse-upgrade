@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AuthenticatedUser } from '../lib/auth.js';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
 import { isPubliclyViewableListingStatus } from '../../../../packages/domain/listingStatus.js';
+import { claimAnalyticsWindow, viewerDedupeKey } from '../lib/analyticsDedupe.js';
 
 // ── Listing interaction endpoints ──────────────────────────────────
 //
@@ -43,8 +44,9 @@ export const registerListingInteractionRoutes = ({
 
 // ── POST /listings/:listingId/view — record a listing view interaction ──
 // Feeds the `interactions` table so seller analytics (views, conversion
-// rate, top performers) have real data. Idempotent via a per-view
-// idempotency key. Self-views (seller viewing own listing) are skipped.
+// rate, top performers) have real data. Deduped server-side: one counted
+// view per viewer per listing per 24h window (lib/analyticsDedupe.ts).
+// Self-views (seller viewing own listing) are skipped.
 app.post('/listings/:listingId/view', async (request, reply) => {
   const paramsSchema = z.object({ listingId: z.string().min(2) });
   const { listingId } = paramsSchema.parse(request.params);
@@ -81,25 +83,60 @@ app.post('/listings/:listingId/view', async (request, reply) => {
     return { ok: true, recorded: false, reason: 'not_public' };
   }
 
+  // Server-side dedupe window (lib/analyticsDedupe.ts): one counted view
+  // per listing per viewer per 24h fixed window. This is the anti-
+  // inflation guarantee — the previous `view_${id}_${Date.now()}_${random}`
+  // default key was unique per call, so the interactions unique index
+  // could never conflict and every PDP re-open counted. A view is not a
+  // unique visitor: distinct viewers all count, and a returning viewer is
+  // re-admitted once the window expires. Deduped views deliberately do
+  // NOT write an interactions row — the seller-analytics readers count
+  // those rows, so writing them would keep the inflation alive.
+  const viewerKey = viewerDedupeKey(
+    viewerUserId,
+    request.ip,
+    request.headers['x-forwarded-for'],
+  );
+  const counted = await claimAnalyticsWindow(db, {
+    viewerKey,
+    subjectType: 'listing_view',
+    subjectId: listingId,
+  });
+  if (!counted) {
+    // The call succeeded; the counter did not move. Reported honestly
+    // instead of a blanket recorded:true.
+    return { ok: true, recorded: false, reason: 'deduped' };
+  }
+
   // Anonymous views record with a NULL user_id — still counted in
   // aggregate analytics. (A synthetic 'anon_<ip>' id used to be inserted
   // here, but interactions.user_id references users(id) so every insert
   // FK-violated and the endpoint lied about recorded:true.) Authed
   // viewers are existence-checked first — a JWT without a users row
   // fails the write path and reports recorded:false rather than lying.
+  //
+  // A client-supplied idempotency key still collapses accidental retries
+  // via the interactions unique index; with no key the column stays NULL
+  // (no unique-index dedupe — the server window above is the guarantee).
   const action = body.qualified ? 'qualified_detail_view' : 'view';
-  const idempotencyKey = body.idempotencyKey ?? `view_${listingId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const idempotencyKey = body.idempotencyKey ?? null;
 
   try {
     if (viewerUserId) {
       await ensureUserExists(viewerUserId);
     }
-    await db.query(
+    const inserted = await db.query(
       `INSERT INTO interactions (user_id, listing_id, action, strength, idempotency_key, created_at)
        VALUES ($1, $2, $3, 1.0, $4, NOW())
        ON CONFLICT DO NOTHING`,
       [viewerUserId ?? null, listingId, action, idempotencyKey],
     );
+    if (!(inserted.rowCount ?? 0)) {
+      // Same client key as an earlier write in this window (e.g. a retry
+      // storm that beat the window claim): the row already exists, so
+      // this call did not record a new view.
+      return { ok: true, recorded: false, reason: 'deduped' };
+    }
   } catch {
     // Best-effort — analytics must never break the viewing flow — but the
     // caller gets the truth: the write failed, so recorded is false.
@@ -149,7 +186,12 @@ app.post('/listings/:listingId/interact', async (request, reply) => {
   // (sellers.ts). Map the public vocabulary onto the stored one so a
   // 'like' write actually lands instead of CHECK-violating into the catch.
   const storedAction = body.action === 'like' ? 'wishlist' : body.action;
-  const idempotencyKey = body.idempotencyKey ?? `${body.action}_${listingId}_${userId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  // Same defect class as the view endpoint's old random default key: a
+  // unique-per-call key can never conflict, so the (user_id,
+  // idempotency_key) unique index never deduped. With no client key the
+  // column stays NULL — a stable client key (the like path sends
+  // `like_${id}`) now actually dedupes via the index.
+  const idempotencyKey = body.idempotencyKey ?? null;
 
   try {
     await ensureUserExists(userId);

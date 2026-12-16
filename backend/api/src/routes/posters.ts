@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { claimAnalyticsWindow, viewerDedupeKey } from '../lib/analyticsDedupe.js';
 
 type PosterRouteDependencies = {
   app: FastifyInstance;
@@ -520,23 +521,67 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
   });
 
   // POST /posters/:posterId/tags/:tagId/click — record a product tag click (public)
+  //
+  // click_count is a creator demand signal, so the counter is only
+  // incremented for a genuinely counted event. Contract (documented,
+  // honest — `recorded` tells the caller whether THIS call incremented):
+  //   { ok: true, recorded: true }                    — counted this call
+  //   { ok: true, recorded: false, reason: 'deduped' } — same viewer inside
+  //       the 24h window (lib/analyticsDedupe.ts); counter untouched
+  //   { ok: true, recorded: false, reason: 'self_click' } — the poster's own
+  //       creator clicking their tag is not buyer demand
+  // Viewer identity: authed → user id; anonymous → hashed IP bucket (the
+  // only honest bound without a viewer identity). See analyticsDedupe.ts.
   app.post('/posters/:posterId/tags/:tagId/click', async (request, reply) => {
     const { posterId, tagId } = tagParamsSchema.parse(request.params);
+    const actorUserId = (request as { authUser?: { userId?: string } }).authUser?.userId;
 
-    const result = await db.query(
-      `UPDATE poster_tags
-       SET click_count = click_count + 1,
-           last_clicked_at = NOW()
-       WHERE id = $1 AND poster_id = $2
-       RETURNING id`,
+    // Resolve the tag AND its poster's creator in one read: existence for
+    // the 404, creator for the self-click skip.
+    const tagResult = await db.query<{ creator_id: string }>(
+      `SELECT p.creator_id
+       FROM poster_tags t
+       JOIN posters p ON p.id = t.poster_id
+       WHERE t.id = $1 AND t.poster_id = $2
+       LIMIT 1`,
       [tagId, posterId]
     );
-
-    if (!result.rowCount) {
+    if (!tagResult.rowCount) {
       reply.code(404);
       return { ok: false, error: 'Tag not found' };
     }
 
-    return { ok: true };
+    // A creator tapping their own tag is not demand — skip, same rule the
+    // listing view endpoint applies to self-views.
+    if (actorUserId && tagResult.rows[0].creator_id === actorUserId) {
+      return { ok: true, recorded: false, reason: 'self_click' };
+    }
+
+    const viewerKey = viewerDedupeKey(
+      actorUserId,
+      request.ip,
+      request.headers['x-forwarded-for'],
+    );
+    const counted = await claimAnalyticsWindow(db, {
+      viewerKey,
+      subjectType: 'poster_tag_click',
+      subjectId: tagId,
+    });
+
+    if (!counted) {
+      // Deduped is not a failure — the endpoint succeeded; the counter
+      // simply did not move. Reported honestly instead of a blanket true.
+      return { ok: true, recorded: false, reason: 'deduped' };
+    }
+
+    await db.query(
+      `UPDATE poster_tags
+       SET click_count = click_count + 1,
+           last_clicked_at = NOW()
+       WHERE id = $1 AND poster_id = $2`,
+      [tagId, posterId]
+    );
+
+    return { ok: true, recorded: true };
   });
 };

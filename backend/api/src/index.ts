@@ -255,6 +255,7 @@ import {
   resolveClientIp,
   resolveJurisdictionRule,
 } from './lib/compliance.js';
+import { clientIpBucket } from './lib/analyticsDedupe.js';
 import {
   getConfiguredClusters,
   isGatewayConfigured,
@@ -852,24 +853,13 @@ void app.register(rateLimit, {
       retryAfterSeconds: Math.ceil(context.ttl / 1000),
     };
   },
-  // IPv6-safe key generator â€” fixes GHSA-grpc-p53c-r64v where IPv6 address
+  // IPv6-safe key generator — fixes GHSA-grpc-p53c-r64v where IPv6 address
   // rotation bypasses rate limits. We bucket by the /64 prefix (first 4
   // groups) so rotated addresses from the same /64 are counted together.
-  keyGenerator: (request) => {
-    const ip = request.ip;
-    // Normalize IPv6 â€” strip the interface suffix and lowercase so rotated
-    // IPv6 addresses from the same /64 are bucketed together.
-    // See GHSA-grpc-p53c-r64v: @fastify/rate-limit <= 11.1.0 was vulnerable.
-    if (ip.includes(':')) {
-      const base = ip.split('%')[0].toLowerCase();
-      const groups = base.split(':');
-      if (groups.length >= 4) {
-        return groups.slice(0, 4).join(':');
-      }
-      return base;
-    }
-    return ip;
-  },
+  // The derivation is shared with the engagement dedupe layer
+  // (lib/analyticsDedupe.ts clientIpBucket) so rate limiting and analytics
+  // dedupe identify a client identically — one derivation, not two.
+  keyGenerator: (request) => clientIpBucket(request.ip, request.headers['x-forwarded-for']),
 });
 
 // â”€â”€ User-based rate limiting for authenticated endpoints â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

@@ -1044,15 +1044,38 @@ export async function reportListing(
 }
 
 /**
+ * Stable, session-scoped idempotency key for a listing view beacon.
+ *
+ * Follows the like-path convention (`like_${id}` in useStore): stable
+ * within a session so a double-fired beacon collapses on the server's
+ * interactions unique index, with a fresh seed per session so
+ * cross-session re-opens remain countable. This key is only the session
+ * retry guard — the server-side 24h per-viewer dedupe window
+ * (backend lib/analyticsDedupe.ts, migration 406) is the actual
+ * anti-inflation guarantee.
+ */
+export function createListingViewIdempotencyKey(
+  listingId: string,
+  sessionSeed: string
+): string {
+  return `view_${listingId}_${sessionSeed}`;
+}
+
+/**
  * Record a listing view — feeds the `interactions` table so seller
  * analytics (views, conversion rate, top performers) have real data.
- * Fire-and-forget at call sites; the server handles idempotency.
+ * Fire-and-forget at call sites.
+ *
+ * Honest response contract: `recorded: false` with a `reason`
+ * ('deduped' inside the server's 24h per-viewer window, 'self_view',
+ * 'not_public', 'write_failed') means THIS call did not increment any
+ * counter — the call itself succeeded.
  */
 export async function trackListingView(
   listingId: string,
   options?: { qualified?: boolean; idempotencyKey?: string }
-): Promise<{ ok: boolean; recorded: boolean }> {
-  return fetchJson<{ ok: boolean; recorded: boolean }>(
+): Promise<{ ok: boolean; recorded: boolean; reason?: string }> {
+  return fetchJson<{ ok: boolean; recorded: boolean; reason?: string }>(
     `/listings/${encodeURIComponent(listingId)}/view`,
     {
       method: 'POST',

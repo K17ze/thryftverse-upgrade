@@ -934,8 +934,17 @@ export async function deletePosterTag(posterId: string, tagId: string): Promise<
   return fetchJson<{ ok: boolean }>(`/posters/${posterId}/tags/${tagId}`, { method: 'DELETE' });
 }
 
-export async function recordPosterTagClick(posterId: string, tagId: string): Promise<{ ok: boolean }> {
-  return fetchJson<{ ok: boolean }>(`/posters/${posterId}/tags/${tagId}/click`, {
+/**
+ * Record a poster tag click (public). Honest contract: `recorded: false`
+ * with a `reason` ('deduped' inside the server's 24h per-viewer window,
+ * 'self_click') means THIS call did not increment the creator's counter —
+ * the call itself succeeded.
+ */
+export async function recordPosterTagClick(
+  posterId: string,
+  tagId: string
+): Promise<{ ok: boolean; recorded: boolean; reason?: string }> {
+  return fetchJson<{ ok: boolean; recorded: boolean; reason?: string }>(`/posters/${posterId}/tags/${tagId}/click`, {
     method: 'POST',
   });
 }
