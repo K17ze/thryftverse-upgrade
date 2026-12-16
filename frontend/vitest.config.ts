@@ -44,6 +44,12 @@ export default defineConfig({
       '@shopify/flash-list': harness('shopifyFlashList.tsx'),
       'expo-video': harness('expoVideo.tsx'),
       'posthog-react-native': harness('posthogReactNative.ts'),
+      // Measured 2026-12-16: expo-linking's entry imports `Linking` from
+      // react-native (RNLinking.ts), which the test surface does not define.
+      // The graph reached it via navigation/deepLinkGate → linking.ts →
+      // linking.test.ts; the alias keeps the deep-link replay channel
+      // observable instead of uncollectable.
+      'expo-linking': harness('expoLinking.ts'),
     },
   },
   test: {

@@ -22,6 +22,7 @@ import {
   saveNavigationState,
   clearNavigationState,
 } from './navigationPersistence';
+import { isEntryGateHoldActive, releaseEntryGateHold } from './deepLinkGate';
 import {
   ScreenBoundaryLayout,
   withScreenErrorBoundary,
@@ -152,11 +153,12 @@ export default function AppNavigator() {
   //
   // The age gate keeps absolute precedence: it is a legal requirement and
   // runs ahead of onboarding AND ahead of the guest entry — no route here
-  // skips it. (Known pre-existing gap, unchanged by this decision: a cold
-  // deep link resolves through linking.ts into the container's initial
-  // state, which replaces initialRouteName entirely — so a cold deep link
-  // can land a first-run user directly on the linked screen. Fixing that
-  // is boot-order surgery in App.tsx and belongs to its own task.)
+  // skips it. Cold deep links used to skip it too: a resolved deep-link
+  // state becomes the container's initial state and replaces initialRouteName
+  // entirely, so a first-run user could land straight on the linked screen.
+  // The hold now lives in linking.ts's filter (deepLinkGate): while this
+  // chain is unresolved every deep link is captured and refused, and the
+  // release effect below replays it once the root reaches MainTabs.
   //
   // AuthLanding stays reachable on demand — the guest Profile tab, the
   // signup-wall CTA, sign-out — and now carries a quiet "Browse without
@@ -213,6 +215,48 @@ export default function AppNavigator() {
       restoredRef.current = false;
     }
   }, [isAuthenticated]);
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Entry-gate hold release — cold deep links
+  // ----------------------------------------------------------------------------
+  // linking.ts's filter holds every deep link while the entry-gate chain
+  // (AgeVerification → Onboarding → BiometricLogin) is unresolved, so a cold
+  // link can never become the container's initial state and land a first-run
+  // user straight on the linked screen (see deepLinkGate). This effect is
+  // the release trigger: when the root reaches MainTabs — however the chain
+  // was cleared (the gate screens replaced forward, biometric passed, or the
+  // bootstrap pre-read and these checks disagreed) — the hold ends and any
+  // held link is replayed through the same linking pipeline.
+  //
+  // The immediate call covers the disagreement case: the root may already be
+  // MainTabs when this effect attaches, with a link held under a hold these
+  // checks say was never needed.
+  // ──────────────────────────────────────────────────────────────────────────
+  React.useEffect(() => {
+    if (!ageCheckChecked || !onboardingChecked) return;
+    if (!navigationContainerRef) return;
+    // A hold the bootstrap already settled inactive means no link was ever
+    // captured (the filter only holds while it is active) — nothing to
+    // release or replay, and no listener to carry for the session.
+    if (!isEntryGateHoldActive()) return;
+
+    let released = false;
+    let stateUnsub: (() => void) | undefined;
+    const release = () => {
+      if (released) return;
+      const rootName = navigationContainerRef.getRootState()?.routes?.[0]?.name;
+      if (rootName !== 'MainTabs') return;
+      released = true;
+      stateUnsub?.();
+      releaseEntryGateHold();
+    };
+
+    stateUnsub = navigationContainerRef.addListener('state', release);
+    release();
+    return () => {
+      stateUnsub?.();
+    };
+  }, [ageCheckChecked, onboardingChecked, navigationContainerRef]);
 
   React.useEffect(() => {
     if (!__DEV__) return;

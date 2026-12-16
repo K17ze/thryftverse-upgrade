@@ -74,6 +74,7 @@ import type { RootStackParamList } from './src/navigation/types';
 import { extractGroupInviteToken } from './src/utils/groupInviteLink';
 import { initializeSslPinning } from './src/utils/sslPinning';
 import { linking } from './src/navigation/linking';
+import { setEntryGateHold } from './src/navigation/deepLinkGate';
 import { SignupWallProvider } from './src/hooks/useSignupWall';
 import { usePushNotificationTap, setNavigationReady } from './src/hooks/usePushNotificationTap';
 import { surfacePersistedNotifications } from './src/services/inAppNotificationsApi';
@@ -587,11 +588,21 @@ export default function App() {
       const preference = await getStoredThemePreference();
       applyThemePreference(preference);
 
-      const [storedProfileMedia, localAuthSnapshot, storedSettings] = await Promise.all([
-        getStoredProfileMedia(),
-        getStoredAuthSnapshot(),
-        getStoredSettingsPreferences(),
-      ]);
+      const [storedProfileMedia, localAuthSnapshot, storedSettings, ageVerified, onboardingComplete] =
+        await Promise.all([
+          getStoredProfileMedia(),
+          getStoredAuthSnapshot(),
+          getStoredSettingsPreferences(),
+          // Entry-gate pre-read (cold deep links): the navigation container's
+          // linking resolves the cold URL the moment the container mounts —
+          // before AppNavigator renders — so the deep-link hold must be
+          // settled from here. AppNavigator's own gate checks run too late
+          // to influence the cold resolution. Lazy requires keep these
+          // screens off the eager boot graph (AppNavigator already loads
+          // them through the same paths).
+          require('./src/screens/AgeVerificationScreen').isAgeVerified(),
+          require('./src/screens/OnboardingScreen').isOnboardingComplete(),
+        ]);
 
       const store = useStore.getState();
 
@@ -632,6 +643,18 @@ export default function App() {
       if (!mounted) {
         return;
       }
+
+      // Settle the cold deep-link hold (deepLinkGate): every entry-gate
+      // input is known at this point — the age attestation, the onboarding
+      // flag, and the biometric gate decided above. The hold stays on while
+      // any gate is unmet; the module default (hold) covers a bootstrap that
+      // never reaches here, and AppNavigator's release effect is the safety
+      // net when the two gate readers disagree.
+      setEntryGateHold(
+        !ageVerified ||
+          !onboardingComplete ||
+          useStore.getState().biometricLoginPending,
+      );
 
       const navigatorModule = require('./src/navigation/AppNavigator');
       setThemeReadyNavigator(() => navigatorModule.default);

@@ -36,6 +36,7 @@ const harnessProvides = [
   '@shopify/flash-list',
   'expo-video',
   'posthog-react-native',
+  'expo-linking',
 ];
 
 /**

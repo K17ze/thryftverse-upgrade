@@ -1,6 +1,17 @@
 import type { LinkingOptions } from '@react-navigation/native';
 import { getStateFromPath as defaultGetStateFromPath } from '@react-navigation/core';
 import type { RootStackParamList } from './types';
+import {
+  DEEP_LINK_PREFIXES,
+  holdDeepLink,
+  isEntryGateHoldActive,
+  shouldGateAuthRequiredDeepLink,
+} from './deepLinkGate';
+
+// The prefix list lives in deepLinkGate (the gate module owns the URL
+// vocabulary both this config and the hold read); re-exported so existing
+// importers of this module keep working.
+export { DEEP_LINK_PREFIXES };
 
 /**
  * Legacy deep-link path → converged path rewrites.
@@ -56,25 +67,6 @@ export function rewriteLegacyPath(path: string): string {
 }
 
 /**
- * URL prefixes that the navigation container will accept as deep links.
- *
- * 1. `thryftverse://` — the custom app scheme declared in `app.json` (`expo.scheme`).
- * 2. `https://thryftverse.com` — iOS Universal Links / Android App Links apex domain.
- * 3. `https://www.thryftverse.com` — the `www` variant so both hosts verify.
- *
- * The corresponding domain verification files must be served from the domains:
- *  - iOS:   `https://thryftverse.com/.well-known/apple-app-site-association`
- *  - Android: `https://thryftverse.com/.well-known/assetlinks.json`
- *
- * See `frontend/docs/DEEP_LINKS.md` for the full setup guide.
- */
-export const DEEP_LINK_PREFIXES: readonly string[] = [
-  'thryftverse://',
-  'https://thryftverse.com',
-  'https://www.thryftverse.com',
-];
-
-/**
  * React Navigation deep-linking configuration.
  *
  * Every screen name below MUST match a key in `RootStackParamList`
@@ -85,6 +77,18 @@ export const DEEP_LINK_PREFIXES: readonly string[] = [
  * Screens that are intentionally omitted from this map (auth, creation
  * flows, settings sub-screens, etc.) are not reachable via public deep
  * links — they are internal navigation destinations only.
+ *
+ * Two gates wrap the resolution (see `deepLinkGate.ts` for the mechanism and
+ * its source-verified rationale):
+ *
+ * 1. `filter` holds every deep link while the entry-gate chain
+ *    (AgeVerification → Onboarding → BiometricLogin) is unresolved — a cold
+ *    link would otherwise become the container's initial state and replace
+ *    initialRouteName, landing a first-run user straight on the linked
+ *    screen. The held link replays when the chain clears.
+ * 2. `getStateFromPath` resolves a guest's auth-required deep link to
+ *    AuthLanding instead of the linked screen's internals; the destination
+ *    is queued by useDeepLinkAuth for the post-login replay.
  */
 export const linking: LinkingOptions<RootStackParamList> = {
   prefixes: [...DEEP_LINK_PREFIXES],
@@ -92,12 +96,31 @@ export const linking: LinkingOptions<RootStackParamList> = {
   // Group-invite URLs are handled manually in `App.tsx` (join + navigate
   // to Chat). Excluding them here prevents React Navigation from trying
   // to resolve them to a screen and keeps the existing invite flow intact.
-  filter: (url: string) => !/group-invite/i.test(url),
+  //
+  // The entry-gate hold comes second: group invites own themselves even
+  // while the gate chain is unresolved (App.tsx queues them independently),
+  // so they must never be captured by the deep-link hold.
+  filter: (url: string) => {
+    if (/group-invite/i.test(url)) return false;
+    if (isEntryGateHoldActive()) {
+      holdDeepLink(url);
+      return false;
+    }
+    return true;
+  },
 
   // Rewrite legacy deep-link paths before parsing so external URLs that
   // reference removed routes still land on their converged destination.
-  getStateFromPath: (path, options) =>
-    defaultGetStateFromPath(rewriteLegacyPath(path), options),
+  // A guest deep link to an auth-required path resolves to the sign-in
+  // surface with the destination queued for post-login replay — never into
+  // the screen's internals, which for a guest will error or half-state.
+  getStateFromPath: (path, options) => {
+    const rewritten = rewriteLegacyPath(path);
+    if (shouldGateAuthRequiredDeepLink(rewritten)) {
+      return { routes: [{ name: 'AuthLanding' }] };
+    }
+    return defaultGetStateFromPath(rewritten, options);
+  },
 
   config: {
     screens: {
