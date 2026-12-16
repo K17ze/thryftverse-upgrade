@@ -940,10 +940,11 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     objectExtractor: getLiveSessionObject,
   },
 
-  // Dormant social events — declared in the index.ts event-type list and the
-  // push-category mappers, but previously unregistered here (they fell back
-  // to generic). Registered now so the V2 semantic contract matches the push
-  // taxonomy.
+  // A followed seller published a new listing — emitted by
+  // lib/followedSellerNotifications.ts (notifyFollowersOfNewListing) on the
+  // listing publish transitions (POST upsert / PATCH activation). Its
+  // sibling below is emitted by routes/savedSearches.ts on the same
+  // activation fan-out.
   new_listing_from_followed_seller: {
     semanticRole: "social",
     attention: "info",

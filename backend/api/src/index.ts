@@ -162,6 +162,7 @@ import {
   queueOrderRefundedNotifications,
   queueOrderTransitNotification,
 } from './lib/orderLifecycleNotifications.js';
+import { notifyFollowersOfNewListing } from './lib/followedSellerNotifications.js';
 import { listingPatchSchema, listingAttributesSchema, type ListingPatchBody } from './lib/listingPatch.js';
 import { attachListingMedia, listingAttachmentSchema } from './lib/media/attachListingMedia.js';
 import {
@@ -18524,6 +18525,23 @@ app.post('/listings', {
         );
       });
 
+      // Followed-seller fan-out — the same publish transition tells the
+      // publisher's followers (new_listing_from_followed_seller). The
+      // emitter self-gates on status='active' + no relist lineage, and the
+      // per-(listing, follower) idempotency key collapses a pause→resume
+      // to nothing for followers already notified at first publish.
+      // Non-blocking: the listing is durable regardless of delivery.
+      void notifyFollowersOfNewListing({
+        db,
+        listingId: payload.id,
+        queueNotification: queueUserNotification,
+      }).catch((followerError) => {
+        request.log.error(
+          { err: followerError, listingId: payload.id },
+          'Failed to notify followers after listing activation',
+        );
+      });
+
       // Boost shop auto-enrolment (migration 350): a seller whose boost is
       // on gets this newly-live listing its own promotion row and day-1
       // charge, matching the Depop "boosts new listings automatically"
@@ -20857,6 +20875,20 @@ async function applyListingPatch(request: FastifyRequest, reply: FastifyReply, u
         app.log.error(
           { err: matchError, listingId },
           'Failed to evaluate saved-search alerts after listing activation',
+        );
+      });
+
+      // Followed-seller fan-out on the same publish transition — the
+      // emitter's per-(listing, follower) idempotency key makes a re-run
+      // safe (a pause→resume re-fires but notifies nobody twice).
+      void notifyFollowersOfNewListing({
+        db,
+        listingId,
+        queueNotification: queueUserNotification,
+      }).catch((followerError) => {
+        app.log.error(
+          { err: followerError, listingId },
+          'Failed to notify followers after listing activation',
         );
       });
     }

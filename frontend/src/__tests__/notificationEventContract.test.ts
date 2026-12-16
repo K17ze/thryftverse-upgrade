@@ -117,6 +117,15 @@ describe('card presentation and filtering', () => {
       expect(order).toContain(t);
     }
   });
+
+  it('a look-shaped generic payload degrades to a generic card — the dead like grammar stays dead', () => {
+    // Marketplace likes do not push-notify (in-feed only): no emitter
+    // produces a like card, no registry extractor emits a 'look' object,
+    // and the 'like' card type was deleted. A generic event carrying a
+    // lookId must degrade to 'generic', never resurrect the dead grammar.
+    const card = mapEventToCard(makeEvent('generic', { lookId: 'look_1' }));
+    expect(card.type).toBe('generic');
+  });
 });
 
 describe('second-wave emitted types are first-class registry entries', () => {

@@ -10,7 +10,11 @@ import {
   upgradeToV2 } from '../../services/notificationsApi';
 import { namespaceT } from '../../i18n/i18n';
 
-export type NotificationCardType = 'new_item' | 'like' | 'review' | 'order' | 'price' | 'resolution' | 'auction' | 'generic';
+// No 'like' member: marketplace likes do NOT push-notify by design (noise —
+// every reference app's like flow is in-feed, not a notification category),
+// so no emitter produces a like card and the dead grammar was deleted rather
+// than wired. A 'look'-shaped objectRef degrades to 'generic' below.
+export type NotificationCardType = 'new_item' | 'review' | 'order' | 'price' | 'resolution' | 'auction' | 'generic';
 
 export type NotificationCard = {
   id: string;
@@ -31,7 +35,7 @@ export type NotificationCard = {
   route: NotificationRoute | null;
   /** Whether this event requires user action (outbid, ship order, dispute). */
   requiresAction: boolean;
-  /** Structured aggregation key from the V2 registry (e.g. "social.look_liked:look123"). */
+  /** Structured aggregation key from the V2 registry (e.g. "listing:lst_42"). */
   aggregationKey: string | null;
   /** V2 attention priority — critical/action/important/info. */
   attention: NotificationAttentionLevel;
@@ -228,8 +232,10 @@ function cardTypeFromObjectRef(objectRef: NotificationObjectRef | undefined): No
       return 'order';
     case 'auction':
       return 'auction';
-    case 'look':
-      return 'like';
+    // 'look' deliberately has no card mapping: no registry objectExtractor
+    // emits it and no likes emitter exists — marketplace likes are in-feed,
+    // never a notification category. A look-shaped payload on a generic
+    // event falls through to 'generic' rather than resurrecting dead grammar.
     case 'poster':
       return 'new_item';
     case 'conversation':
@@ -323,13 +329,16 @@ export function mapEventToCard(event: NotificationEvent): NotificationCard {
 
 /**
  * Aggregate similar notifications of the same type within a 24h window.
- * Merges events like "X liked your item", "Y liked your item" into
- * "X and 2 others liked your item" — Instagram-style notification grouping.
+ * Merges events like "X dropped the price on your saved item" into
+ * "X and 2 others dropped the price on …" — Instagram-style notification
+ * grouping.
  *
- * Only aggregates social/engagement types (likes, follows, price drops).
- * Order and resolution notifications are never aggregated (each is unique and actionable).
+ * Only aggregates the social/engagement card types (price drops, new items).
+ * Order and resolution notifications are never aggregated (each is unique and
+ * actionable). 'like' was removed with the dead like-card grammar — no
+ * emitter produces one.
  */
-const AGGREGATABLE_TYPES: NotificationCardType[] = ['like', 'price', 'new_item'];
+const AGGREGATABLE_TYPES: NotificationCardType[] = ['price', 'new_item'];
 const AGGREGATION_WINDOW_HOURS = 24;
 
 export function aggregateNotifications(notifications: NotificationCard[]): NotificationCard[] {
@@ -381,10 +390,10 @@ export function aggregateNotifications(notifications: NotificationCard[]): Notif
     const firstActor = uniqueActorNames[0] || t('a11y.someone');
 
     // Build clean aggregated text using the notification type — not regex parsing.
-    // "username and N others liked your item" — plural form resolves through
-    // the aggregation.text_one/_other catalogue pair via `count`.
+    // "username and N others dropped the price on your saved item" — plural
+    // form resolves through the aggregation.text_one/_other catalogue pair
+    // via `count`.
     const actionVerbByType: Record<string, string> = {
-      like: t('aggregation.verb.like'),
       price: t('aggregation.verb.price'),
       new_item: t('aggregation.verb.new_item') };
     const action = actionVerbByType[primary.type] ?? t('aggregation.verb.fallback');
