@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { extractRouteFromPushData, resolveNotificationRoute, type ResolvedRoute } from '../utils/notificationRouting';
 import { getAppNavigationRef } from '../platform/monitoring/appNavigation';
 import { markNotificationRead } from '../services/notificationsApi';
+import { surfacePersistedEvent } from '../services/inAppNotificationsApi';
 import { useStore } from '../store/useStore';
 import { track } from '../analytics';
 
@@ -78,16 +79,24 @@ function readNotificationType(data: Record<string, unknown> | undefined): string
 }
 
 /**
+ * The persisted event id a push payload carries, under whichever key this
+ * backend version used. Shared by the tap path (mark read) and the
+ * foreground path (claim + present) so both resolve the same identity.
+ */
+function readPushEventId(data: Record<string, unknown> | undefined): string | null {
+  if (typeof data?.eventId === 'string' && data.eventId) return data.eventId;
+  if (typeof data?.notificationId === 'string' && data.notificationId) return data.notificationId;
+  return null;
+}
+
+/**
  * Mark the persisted notification event read when the push payload carries
  * its event id (`data.eventId` is set by the push dispatcher). Best-effort —
  * the tap has already been handled; a failure only leaves the unread badge
  * stale until the next count poll.
  */
 function markTappedEventRead(data: Record<string, unknown> | undefined) {
-  const eventId =
-    typeof data?.eventId === 'string' ? data.eventId
-    : typeof data?.notificationId === 'string' ? data.notificationId
-    : null;
+  const eventId = readPushEventId(data);
   if (!eventId) return;
   markNotificationRead(eventId)
     .then(() => {
@@ -136,14 +145,39 @@ export function usePushNotificationTap() {
 
   const handleForegroundNotification = useCallback(
     (notification: Notifications.Notification) => {
-      if (isAuthenticated) {
+      const data = notification.request.content.data as Record<string, unknown> | undefined;
+      const eventId = readPushEventId(data);
+
+      if (isAuthenticated && eventId) {
+        // Single-surfacing: the push-received path and the realtime bridge
+        // share one claim set (claimPersistedEventSurface). Whichever path
+        // delivers an event first claims and presents it; the other no-ops,
+        // so the badge lands at exactly +1 per event and one banner shows.
+        // The push path is the realtime-disconnected fallback — it must
+        // present, not merely count, or a WS outage would silence foreground
+        // notifications entirely. Title/body are the delivery's own (the
+        // server's preview policy already applied); the feed stays the
+        // full-fidelity surface.
+        const claimed = surfacePersistedEvent({
+          id: eventId,
+          eventType: typeof data?.eventType === 'string' ? data.eventType : 'generic',
+          title: notification.request.content.title ?? '',
+          body: notification.request.content.body ?? '',
+          route: extractRouteFromPushData(data),
+        });
+        if (claimed) {
+          setNotificationCount(useStore.getState().notificationCount + 1);
+        }
+      } else if (isAuthenticated) {
+        // Legacy payload with no event id — nothing to claim or dedupe
+        // against, so this keeps the pre-existing badge-only behaviour. The
+        // event is still in the feed; the next count poll corrects the badge.
         setNotificationCount(useStore.getState().notificationCount + 1);
       }
 
       // Track foreground delivery — separate from the tap event. Fire-and-
       // forget; PostHog no-ops in dev, and we guard on __DEV__ anyway.
       if (!__DEV__) {
-        const data = notification.request.content.data as Record<string, unknown> | undefined;
         track('push_notification_received', {
           notification_type: readNotificationType(data),
         });

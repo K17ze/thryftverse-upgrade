@@ -15556,6 +15556,10 @@
     }
   },
   "notifications": {
+    "banner": {
+      "catchUpSummary_one": "{{count}} new notification",
+      "catchUpSummary_other": "{{count}} new notifications"
+    },
     "screen": {
       "title": "Notifications"
     },

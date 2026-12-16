@@ -68,6 +68,12 @@ const AWAITING_THEIR_SCREEN = [
   'moodboard.selection.selectedCount',
   'notifications.aggregation.text',
   'notifications.sections.attentionHint',
+  // The catch-up summary banner ("N new notifications") that replaced the
+  // sequential-banner backlog slideshow. English-only with the notification
+  // banner family it belongs to — the whole notifications.banner group is
+  // new English copy, so its forms arrive with the pass that localises the
+  // in-app banner surface as a unit.
+  'notifications.banner.catchUpSummary',
   'poster.activity.framesViewed',
   'poster.archive.highlightA11y',
   'poster.highlightCreate.framesSelected',

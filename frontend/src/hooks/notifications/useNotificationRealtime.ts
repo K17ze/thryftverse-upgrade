@@ -3,12 +3,22 @@
  * realtime topic the backend publishes from queueUserNotification.
  *
  * On `notification.queued`:
- *   - dedupe + surface an in-app banner via surfacePersistedEvent
+ *   - claim the event id in the shared surfaced set, then present the
+ *     in-app banner via presentPersistedEvent. The claim is shared with the
+ *     push-received listener and the catch-up poll, so one event surfaces
+ *     exactly once no matter which path delivers it first — and when the
+ *     realtime connection is down, the push path is the fallback presenter
+ *     (it claims the same set, so it never doubles this one).
  *   - bump the global unread badge (notificationCount) — only when the
- *     event was newly surfaced, so a realtime event that the catch-up
- *     poll already displayed never double-counts
+ *     event was newly claimed, so a realtime event the catch-up poll or the
+ *     push path already accounted for never double-counts
  *   - quiet-hours-deferred events (deferredUntil set) skip the banner but
  *     still bump the badge — the event is feed-visible immediately
+ *
+ * Presentation note: this used to call surfacePersistedEvent after having
+ * already claimed the id — the second claim failed and the banner was
+ * silently dropped, so realtime events bumped the badge without ever
+ * presenting. presentPersistedEvent presents an already-claimed event.
  *
  * Mount once inside RealtimeProvider (see NotificationRealtimeBridge in
  * App.tsx). NotificationsScreen additionally re-syncs its feed on these
@@ -19,7 +29,7 @@ import { useRealtimeSafe } from '../../platform/realtime';
 import { useStore } from '../../store/useStore';
 import {
   claimPersistedEventSurface,
-  surfacePersistedEvent,
+  presentPersistedEvent,
 } from '../../services/inAppNotificationsApi';
 
 interface NotificationQueuedPayload {
@@ -54,8 +64,9 @@ export function useNotificationRealtime(): void {
       const isNew = claimPersistedEventSurface(payload.id);
       if (!isNew) return;
 
-      // Badge truth: bump exactly once per event — a realtime event the
-      // catch-up poll already surfaced (or vice versa) never double-counts.
+      // Badge truth: bump exactly once per event. The claim above is the
+      // shared gate — an event the catch-up poll or the push-received path
+      // already accounted for never double-counts here, and vice versa.
       useStore.getState().setNotificationCount(
         useStore.getState().notificationCount + 1,
       );
@@ -63,7 +74,7 @@ export function useNotificationRealtime(): void {
       // Quiet-hours-deferred events are feed-visible now but must not
       // banner during the DND window — claim consumed, no toast.
       if (deferred) return;
-      surfacePersistedEvent({
+      presentPersistedEvent({
         id: payload.id,
         eventType: payload.eventType,
         title: payload.title,

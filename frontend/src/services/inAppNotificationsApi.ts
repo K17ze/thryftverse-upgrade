@@ -5,16 +5,28 @@
  * banners/toasts. This is the presentation layer for real-time notification UX:
  * priority-based ordering, max 3 concurrent banners, and type-aware auto-dismiss.
  *
+ * Single-surfacing: every path that presents a persisted event — the
+ * push-received listener, the realtime bridge, and the background→foreground
+ * catch-up poll — claims the event id in one shared set
+ * (claimPersistedEventSurface) before presenting. The first path to claim
+ * presents; the others no-op, so an event banners once and bumps the badge
+ * once however it is delivered. The in-app banner is the foreground
+ * presenter (the OS alert chrome is suppressed there — see App.tsx), and
+ * nothing presents over the focused Notifications feed.
+ *
  * In production, persisted notifications (order updates, safety outcomes, etc.)
  * are fetched from the backend via notificationsApi and surfaced as banners
- * through `surfacePersistedNotifications`. In dev mode, notifications created
- * locally via `showNotification` are labelled isDemo: true (per AGENTS.md §11).
+ * through `surfacePersistedNotifications` — batched: a backlog beyond two
+ * events becomes one summary banner, not a slideshow. In dev mode,
+ * notifications created locally via `showNotification` are labelled
+ * isDemo: true (per AGENTS.md §11).
  */
 
 import { makeStableId } from '../utils/createStableId';
 import { useStore } from '../store/useStore';
 import { listNotificationEvents, markNotificationRead } from './notificationsApi';
 import { namespaceT } from '../i18n/i18n';
+import { getAppNavigationRef } from '../platform/monitoring/appNavigation';
 
 // ---------------------------------------------------------------------------
 // Demo mode flag
@@ -82,6 +94,19 @@ export type ShowNotificationInput = Omit<
 
 /** Maximum concurrent visible banners. */
 const MAX_ACTIVE = 3;
+
+/**
+ * Catch-up batching threshold. A background→foreground catch-up of at most
+ * this many fresh events surfaces each one as its own banner — per-event
+ * routes and per-event read-state, the richest presentation. Beyond it the
+ * backlog collapses into ONE summary banner ("N new notifications") that
+ * opens the feed, where every event stays individually actionable.
+ *
+ * Chosen at 2 because two 4–6s banners still read as "your notifications";
+ * three or more sequential banners are where the slideshow defect begins —
+ * the measured case was a 60-event backlog playing for minutes.
+ */
+const CATCH_UP_INDIVIDUAL_LIMIT = 2;
 
 const PRIORITY_RANK: Record<NotificationPriority, number> = {
   low: 0,
@@ -330,15 +355,31 @@ export function claimPersistedEventSurface(eventId: string): boolean {
 }
 
 /**
- * Surface a single persisted event as an in-app banner, deduplicated by
- * event id. Shared by the catch-up poll (surfacePersistedNotifications) and
- * the realtime `notification.queued` consumer so an event can never banner
- * twice. Returns true when a banner was newly queued.
+ * True while the Notifications feed is the focused screen. A banner drawn
+ * over the feed it summarises is noise: the feed resyncs those events
+ * itself (its realtime subscription, its focus refetch, pull-to-refresh,
+ * and the app-state resync in useNotificationFeed). Callers still claim and
+ * badge — only the presentation is suppressed, so the event is never
+ * re-bannered on a later foreground and the unread count stays honest.
+ *
+ * Reads the app's single navigation ref — the same source the push-tap and
+ * banner-action paths navigate through. No ref / not ready (boot, tests)
+ * answers false: banners surface normally.
  */
-export function surfacePersistedEvent(
-  event: PersistedNotificationEventLike,
-): boolean {
-  if (!claimPersistedEventSurface(event.id)) return false;
+export function isNotificationsFeedFocused(): boolean {
+  const route = getAppNavigationRef()?.getCurrentRoute();
+  return route?.name === 'NotificationsList';
+}
+
+/**
+ * Present an already-claimed persisted event as an in-app banner. For
+ * callers that claimed the event themselves (the realtime bridge, the
+ * catch-up poll) so the claim happens exactly once per event. Focus-gated:
+ * while the Notifications feed is the focused screen the claim stands but
+ * nothing is presented — the feed is the surface for those events.
+ */
+export function presentPersistedEvent(event: PersistedNotificationEventLike): void {
+  if (isNotificationsFeedFocused()) return;
   showNotification({
     type: mapEventTypeToBannerType(event.eventType),
     title: event.title,
@@ -350,6 +391,24 @@ export function surfacePersistedEvent(
     priority: 'normal',
     persistedEventId: event.id,
   });
+}
+
+/**
+ * Claim a persisted event and present it as an in-app banner, deduplicated
+ * by event id. Shared by every presentation path — the push-received
+ * listener, the realtime bridge, and the catch-up poll — so one event can
+ * never banner or badge-count twice: the first path to claim presents, the
+ * others no-op.
+ *
+ * Returns true when the event was newly CLAIMED (the badge truth signal).
+ * That is not the same as a banner having been shown — the focus gate can
+ * claim without presenting.
+ */
+export function surfacePersistedEvent(
+  event: PersistedNotificationEventLike,
+): boolean {
+  if (!claimPersistedEventSurface(event.id)) return false;
+  presentPersistedEvent(event);
   return true;
 }
 
@@ -363,17 +422,33 @@ function mapEventTypeToBannerType(eventType: string): NotificationType {
 }
 
 /**
- * Fetch unread persisted notifications from the backend and surface any
- * not already shown as in-app banners. Returns the count of newly surfaced
- * notifications.
+ * Catch-up after backgrounding: fetch recent events and account for every
+ * unread one the banner system has not seen this session.
+ *
+ * Batching: at most CATCH_UP_INDIVIDUAL_LIMIT fresh events each surface as
+ * their own banner; beyond that the backlog becomes ONE summary banner
+ * ("N new notifications") that opens the feed, where every event remains
+ * individually actionable. A 60-event backlog used to become a multi-minute
+ * slideshow of sequential 4–6s banners.
+ *
+ * Focus gate: while the Notifications feed is the focused screen nothing is
+ * presented — the feed resyncs these events itself. Claims still stand, so
+ * the events are never re-bannered on a later foreground.
  *
  * Read-state contract: an event stays unread until the user engages with
  * its banner — manual dismiss or action tap (see dismissNotification).
  * Merely fetching, queueing, or letting a banner auto-expire must not
- * consume the unread state — the user may never have seen it (G8).
+ * consume the unread state — the user may never have seen it (G8). The
+ * summary banner carries no persistedEventId: engaging with a count is not
+ * engagement with any one event.
+ *
+ * Returns the number of newly claimed events this pass accounted for. The
+ * count is what was actually read — a backlog larger than the 2-page fetch
+ * window is represented by its evidenced portion; the feed stays the full
+ * truth.
  */
 export async function surfacePersistedNotifications(): Promise<number> {
-  let surfaced = 0;
+  const fresh: PersistedNotificationEventLike[] = [];
   let cursor: string | null = null;
 
   // Fetch up to 2 pages of recent events to catch up after backgrounding.
@@ -381,15 +456,37 @@ export async function surfacePersistedNotifications(): Promise<number> {
     const { items, nextCursor } = await listNotificationEvents({ limit: 30, cursor });
     for (const event of items) {
       if (event.readAt) continue;
-      if (surfacePersistedEvent(event)) {
-        surfaced += 1;
+      if (claimPersistedEventSurface(event.id)) {
+        fresh.push(event);
       }
     }
     if (!nextCursor) break;
     cursor = nextCursor;
   }
 
-  return surfaced;
+  if (fresh.length === 0) return 0;
+
+  // Focus gate — claimed, not presented (see isNotificationsFeedFocused).
+  // The count still reports what this pass accounted for.
+  if (isNotificationsFeedFocused()) return fresh.length;
+
+  if (fresh.length <= CATCH_UP_INDIVIDUAL_LIMIT) {
+    for (const event of fresh) {
+      presentPersistedEvent(event);
+    }
+    return fresh.length;
+  }
+
+  // One summary banner for the whole backlog — the eBay/Instagram grammar
+  // for "you missed a few things", not a per-event replay of them.
+  showNotification({
+    type: 'info',
+    title: namespaceT('notifications')('banner.catchUpSummary', { count: fresh.length }),
+    actionLabel: namespaceT('notifications')('actions.view'),
+    actionTarget: 'NotificationsList',
+    priority: 'normal',
+  });
+  return fresh.length;
 }
 
 /** Test-only helper to reset internal state between tests. */

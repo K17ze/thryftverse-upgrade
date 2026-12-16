@@ -82,7 +82,9 @@ export function MessageReactionsSheet({
             style={styles.closeButton}
             accessibilityRole="button"
             accessibilityLabel={t('common:buttons.close')}
-            hitSlop={Space.sm}
+            // The 44×44 box IS the target (HitSlop.floor) — a stated "no
+            // compensation needed here" per the hit-area derivation grammar.
+            hitSlop={0}
           >
             <AppIcon concept="close" size="sm" color="textPrimary" decorative />
           </Pressable>

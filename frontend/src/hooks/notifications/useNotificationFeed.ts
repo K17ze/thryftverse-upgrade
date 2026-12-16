@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRealtimeSafe } from '../../platform/realtime';
@@ -221,6 +222,20 @@ export function useNotificationFeed() {
       void syncRef.current();
     }, [])
   );
+
+  // The catch-up poll suppresses banners while this screen is focused — a
+  // banner over the focused feed is noise — on the premise that the feed is
+  // the surface for those events. That premise needs the feed to resync when
+  // the app returns to the foreground: navigation focus does not fire on an
+  // app-state change, and realtime replay may be unavailable (gap too large
+  // to replay). Silent resync on 'active' — the same convention
+  // useUnreadNotificationCount uses for the badge.
+  React.useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncRef.current({ silent: true });
+    });
+    return () => subscription.remove();
+  }, []);
 
   // Realtime: a `notification.queued` event on the user's topic means the
   // feed is stale — silently resync so the new row and its filter-count
