@@ -95,7 +95,10 @@ export default function WalletHistoryScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.listWrap}>
-        <WalletTransactionHistory assetFilter={assetFilter} limit={200} />
+        {/* exportable: the canonical Activity destination carries the one
+            CSV export action. It covers the loaded pages — the row states
+            the covered range while more pages exist. */}
+        <WalletTransactionHistory assetFilter={assetFilter} limit={200} exportable />
       </View>
     </FlagshipScreen>
   );

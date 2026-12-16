@@ -45,6 +45,10 @@ export interface PaymentIntentPayload {
   updatedAt: string;
 }
 
+/** The payout frequencies the schedule PUT admits (094_payout_scheduling.sql
+ *  CHECK + the route's zod enum — one vocabulary, stated by the backend). */
+export type PayoutScheduleFrequency = 'on_demand' | 'weekly' | 'biweekly' | 'monthly';
+
 export interface PayoutAccountPayload {
   id: number;
   userId: string;
@@ -56,6 +60,22 @@ export interface PayoutAccountPayload {
   metadata: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  /** Payout-schedule state (094_payout_scheduling.sql). Optional: a backend
+   *  predating the schedule columns omits them, and the surfaces that show
+   *  the schedule fail closed on their absence rather than defaulting it —
+   *  the same degrade rule as `nextCursor` on the ledger reads. */
+  payoutSchedule?: PayoutScheduleFrequency | string | null;
+  /** 0–6 (JS getDay convention). Null = the account never stated one; the
+   *  sweep's next-cycle computation defaults to Monday itself. */
+  payoutDayOfWeek?: number | null;
+  /** The minimum a scheduled payout waits for, in GBP major units. The
+   *  sweep compares the available balance against it; 0 is the migration
+   *  default, not a promise of "no minimum". */
+  payoutMinimumGbp?: number | null;
+  /** The backend-computed next scheduled payout instant, or null when no
+   *  payout is scheduled (on_demand, or the sweep stood down). Never
+   *  recomputed on the client. */
+  nextScheduledPayoutAt?: string | null;
 }
 
 export interface PayoutRequestPayload {
@@ -542,6 +562,49 @@ export async function createPayoutAccount(
   );
 
   return payload.item;
+}
+
+interface UpdatePayoutScheduleResponse {
+  ok: true;
+  payoutAccountId: number;
+  schedule: PayoutScheduleFrequency;
+  /** The backend-computed next scheduled payout for the new schedule —
+   *  null for on_demand. The client renders this value, never recomputes
+   *  it (the sweep's cycle arithmetic is the server's). */
+  nextScheduledPayoutAt: string | null;
+}
+
+/**
+ * Switch a payout account's schedule (PUT /users/:userId/payout-schedule).
+ * `payoutAccountId` is required by the route — the schedule lives on the
+ * account row. Omitted `payoutDayOfWeek`/`minimumGbp` let the server apply
+ * its own defaults; callers switch to on_demand without inventing either.
+ * The mutation is idempotent by nature (setting the same schedule twice is
+ * the same write), so a lost response is reconciled by re-reading the
+ * account, not by a key.
+ */
+export async function updatePayoutSchedule(
+  userId: string,
+  input: {
+    payoutAccountId: number;
+    schedule: PayoutScheduleFrequency;
+    payoutDayOfWeek?: number;
+    minimumGbp?: number;
+  }
+) {
+  return fetchJson<UpdatePayoutScheduleResponse>(
+    `/users/${encodeURIComponent(userId)}/payout-schedule`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        payoutAccountId: input.payoutAccountId,
+        schedule: input.schedule,
+        payoutDayOfWeek: input.payoutDayOfWeek,
+        minimumGbp: input.minimumGbp,
+      }),
+    }
+  );
 }
 
 export async function createPayoutRequest(

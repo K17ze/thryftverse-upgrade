@@ -11,11 +11,15 @@ import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { ListPaginationFooter, type ListPaginationFooterState } from '../ListPaginationFooter';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
-import { formatRelativeTime } from '../../utils/dateFormat';
+import { shareWalletLedgerCsv } from '../../services/walletLedgerExport';
+import { formatRelativeTime, formatDateRange } from '../../utils/dateFormat';
 import { formatCoOwnIze } from '../../utils/currency';
+import { AppIcon } from '../common/AppIcon';
+import { useToast } from '../../context/ToastContext';
+import { parseApiError } from '../../lib/apiClient';
 import {
   formatLedgerBalanceText,
   getLedgerKindMeta,
@@ -42,6 +46,12 @@ interface WalletTransactionHistoryProps {
   assetFilter?: 'ALL' | '1ZE' | 'FIAT';
   /** Limit number of items to fetch */
   limit?: number;
+  /** Renders the CSV export row above the list (the wallet history surface).
+   *  The export covers the LOADED pages — when more pages exist the row says
+   *  so, because a money record must not imply a full-history export. The
+   *  wallet home's activity section does not pass this: one canonical
+   *  export action lives on the canonical Activity destination. */
+  exportable?: boolean;
 }
 
 // Kind labels/icons are sourced from ledgerViewModels.getLedgerKindMeta —
@@ -76,7 +86,8 @@ function flattenSections(
 
 export function WalletTransactionHistory({
   assetFilter = 'ALL',
-  limit = 100 }: WalletTransactionHistoryProps) {
+  limit = 100,
+  exportable = false }: WalletTransactionHistoryProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const currentUser = useStore((state) => state.currentUser);
@@ -84,7 +95,11 @@ export function WalletTransactionHistory({
   const { isOffline } = useConnectivity();
   const { t, i18n } = useAppTranslation('commerce');
   const haptic = useHaptic();
+  const { show } = useToast();
   const [selectedItem, setSelectedItem] = useState<WalletLedgerItem | null>(null);
+  // The export's in-flight state — the row disables while the file is being
+  // written and the share sheet handed off (S1: a state change, no chrome).
+  const [isExporting, setIsExporting] = useState(false);
 
   const [items, setItems] = useState<WalletLedgerItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -196,6 +211,39 @@ export function WalletTransactionHistory({
     setRefreshing(true);
     void fetchLedger(false);
   }, [fetchLedger]);
+
+  // The date span the LOADED pages cover — oldest to newest, on the
+  // reader's clock. Derived from the rows in hand, because the export is
+  // exactly those rows: a range computed from anything else would describe
+  // a ledger this surface has not read.
+  const coveredRangeLabel = React.useMemo(() => {
+    if (items.length === 0) return '';
+    let oldest = items[0].createdAt;
+    let newest = items[0].createdAt;
+    for (const item of items) {
+      // Keyset pages arrive newest-first and append older rows, but the
+      // span is stated from comparison, not from array position — a page
+      // that landed out of order must not widen or shrink the claim.
+      if (item.createdAt < oldest) oldest = item.createdAt;
+      if (item.createdAt > newest) newest = item.createdAt;
+    }
+    return formatDateRange(oldest, newest);
+  }, [items]);
+
+  const handleExport = useCallback(async () => {
+    if (isExporting || items.length === 0) return;
+    setIsExporting(true);
+    try {
+      // The Co-Own statements grammar: write the loaded rows to the cache
+      // and hand them to the share sheet. A cancelled share is not a
+      // failure (failOnCancel: false).
+      await shareWalletLedgerCsv(items);
+    } catch (cause) {
+      show(parseApiError(cause, t('wallet.history.exportError')).message, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  }, [isExporting, items, show, t]);
 
   const renderTransactionRow = useCallback(({ item }: { item: WalletLedgerItem }) => {
     const kindInfo = getLedgerKindMeta(item.kind);
@@ -397,6 +445,38 @@ export function WalletTransactionHistory({
       ) : isOffline ? (
         <OfflineBanner compact />
       ) : null}
+      {/* ── CSV export — the one action, above the list it exports ──
+          The row covers the LOADED pages: the filename carries the covered
+          date range, and while more pages exist the meta line says so —
+          a money record must never imply a full-history export. */}
+      {exportable ? (
+        <View style={styles.exportBlock}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.exportRow,
+              (pressed || isExporting) && styles.exportPressed,
+            ]}
+            onPress={() => void handleExport()}
+            disabled={isExporting}
+            accessibilityRole="button"
+            accessibilityLabel={t('wallet.history.exportCsv')}
+            accessibilityHint={t('wallet.history.exportCsvHint')}
+            accessibilityState={{ disabled: isExporting, busy: isExporting }}
+          >
+            <AppIcon concept="download" size="sm" color="brand" decorative />
+            <Text style={[styles.exportRowText, { color: colors.brand }]}>
+              {t('wallet.history.exportCsv')}
+            </Text>
+          </Pressable>
+          {hasMore ? (
+            <Text style={[styles.exportMeta, { color: colors.textMuted }]}>
+              {coveredRangeLabel
+                ? t('wallet.history.exportPartial', { range: coveredRangeLabel })
+                : t('wallet.history.exportPartialNoRange')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       <FlashList
         data={flattenedData}
         keyExtractor={keyExtractor}
@@ -437,6 +517,35 @@ function createStyles(colors: ThemeColors) {
     refreshNotice: {
       marginHorizontal: Space.md,
       marginTop: Space.sm },
+    // ── CSV export row ──
+    // The family's text-action grammar (WithdrawPayoutSection's action
+    // row): a transparent 44pt target, brand text, no containment — the
+    // label is the affordance. Sits above the list, under the status band.
+    exportBlock: {
+      paddingHorizontal: Space.md,
+      paddingTop: Space.xs },
+    exportRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      minHeight: Control.row,
+      alignSelf: 'flex-start',
+      paddingRight: Space.md },
+    exportPressed: {
+      opacity: 0.6 },
+    exportRowText: {
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.body.fontFamily,
+      letterSpacing: TypographyV2.body.letterSpacing },
+    // The partial-coverage line — meta typeset, below the action it
+    // qualifies. It exists so a paginated ledger never exports quietly.
+    exportMeta: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      marginTop: Space.xxs },
     listContent: {
       paddingHorizontal: Space.md },
     loadingContainer: {

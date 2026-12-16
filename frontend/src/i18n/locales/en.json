@@ -4785,6 +4785,20 @@
         "exceptionHeld": "On hold — delivery exception",
         "showingOfTotal": "Showing {{shown}} of {{total}}"
       },
+      "payoutSchedule": {
+        "title": "Payout schedule",
+        "onDemand": "On demand",
+        "onDemandHint": "Withdraw whenever you choose",
+        "weekly": "Weekly",
+        "biweekly": "Every two weeks",
+        "monthly": "Monthly",
+        "nextPayout": "Next payout · {{date}}",
+        "minimumReached": "Sends when your available balance reaches {{amount}}",
+        "minimumMeets": "Sends when your available balance meets the minimum",
+        "switchToOnDemand": "Switch to on demand",
+        "switchToOnDemandHint": "Stops scheduled payouts — you withdraw whenever you choose",
+        "switching": "Switching…"
+      },
       "safeguarded": "Safeguarded",
       "safeguardingPending": "Safeguarding pending",
       "evidence": "Evidence",
@@ -4816,7 +4830,12 @@
         "filterFiat": "Fiat",
         "filterAllA11y": "Show all activity",
         "filter1zeA11y": "Show 1ZE activity",
-        "filterFiatA11y": "Show fiat activity"
+        "filterFiatA11y": "Show fiat activity",
+        "exportCsv": "Download / share CSV",
+        "exportCsvHint": "Exports the entries loaded in this view",
+        "exportError": "Could not export your activity",
+        "exportPartial": "Covers {{range}} — entries loaded so far",
+        "exportPartialNoRange": "Covers the entries loaded so far"
       },
       "direction": {
         "credit": "credit",

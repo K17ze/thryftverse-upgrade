@@ -27579,6 +27579,14 @@ app.get('/users/:userId/payout-accounts', async (request, reply) => {
     metadata: Record<string, unknown>;
     created_at: string;
     updated_at: string;
+    // Payout-schedule state (094_payout_scheduling.sql). The schedule lives
+    // on the account row, so the account read is where a client learns it —
+    // without these columns the schedule the PUT writes would be
+    // unreadable and any UI showing "your schedule" would be guessing.
+    payout_schedule: string;
+    payout_day_of_week: number | null;
+    payout_minimum_gbp: string;
+    next_scheduled_payout_at: string | null;
   }>(
     `
       SELECT
@@ -27591,7 +27599,11 @@ app.get('/users/:userId/payout-accounts', async (request, reply) => {
         status,
         metadata,
         created_at,
-        updated_at
+        updated_at,
+        payout_schedule,
+        payout_day_of_week,
+        payout_minimum_gbp::text,
+        next_scheduled_payout_at
       FROM payout_accounts
       WHERE user_id = $1
       ORDER BY updated_at DESC
@@ -27612,6 +27624,12 @@ app.get('/users/:userId/payout-accounts', async (request, reply) => {
       metadata: row.metadata,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      payoutSchedule: row.payout_schedule,
+      payoutDayOfWeek: row.payout_day_of_week,
+      // NUMERIC arrives as text (the sweep reads it the same way); the
+      // client formats it, it does not arithmetic on it.
+      payoutMinimumGbp: Number(row.payout_minimum_gbp),
+      nextScheduledPayoutAt: row.next_scheduled_payout_at,
     })),
   };
 });

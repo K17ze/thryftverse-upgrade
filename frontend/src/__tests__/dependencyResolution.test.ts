@@ -37,6 +37,12 @@ const harnessProvides = [
   'expo-video',
   'posthog-react-native',
   'expo-linking',
+  // Measured 2026-12-16: the wallet ledger CSV export's share chain
+  // (WalletTransactionHistory → services/walletLedgerExport) reaches React
+  // Native through both — the FileSystem module and react-native-share's
+  // component entry — which broke every suite rendering the history list.
+  'expo-file-system/legacy',
+  'react-native-share',
 ];
 
 /**

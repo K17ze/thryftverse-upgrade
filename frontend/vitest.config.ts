@@ -50,6 +50,16 @@ export default defineConfig({
       // linking.test.ts; the alias keeps the deep-link replay channel
       // observable instead of uncollectable.
       'expo-linking': harness('expoLinking.ts'),
+      // Measured 2026-12-16: the wallet ledger CSV export's share chain
+      // (components/wallet/WalletTransactionHistory.tsx →
+      // services/walletLedgerExport.ts) reaches React Native through both
+      // packages — expo-file-system/legacy's FileSystem module and
+      // react-native-share's component entry — so every suite that renders
+      // the transaction history failed to collect. The aliases keep the
+      // export importable; suites that assert on the export mock the
+      // modules per-test, as the wallet export's tests do.
+      'expo-file-system/legacy': harness('expoFileSystemLegacy.ts'),
+      'react-native-share': harness('reactNativeShare.ts'),
     },
   },
   test: {

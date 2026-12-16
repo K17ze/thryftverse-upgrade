@@ -2,7 +2,7 @@ import type { CoOwn1ZeBalance } from '../coown';
 import type { CurrencyBalancesResponse, WalletCurrencyPocket } from '../../services/fxApi';
 import { IZE_DECIMALS, izeToUsd, formatUsd, groupedNumber } from '../../utils/currency';
 import { namespaceT } from '../../i18n/i18n';
-import { formatDeadlineDateTime } from '../../utils/dateFormat';
+import { formatDeadlineDateTime, formatFullDate, parseServerDate } from '../../utils/dateFormat';
 
 /** Group a 1ZE balance in the reader's locale. The view supplies the denomination. */
 export function formatWalletBalance(value: number): string {
@@ -190,5 +190,84 @@ export function getSellerEarningsTruncationNotice(shown: number, total: number):
     shown: String(shown),
     total: String(total),
   });
+}
+
+// ── Payout schedule — the other half of "when do I get paid" ───────────────
+//
+// The release schedule above says when a sale's proceeds BECOME available.
+// These say when available proceeds MOVE to the bank: the payout account's
+// own schedule (094_payout_scheduling.sql — on_demand | weekly | biweekly |
+// monthly), swept by the schedule-sweep queue. Every value here is the
+// server's: the frequency the account row states, the next instant the PUT
+// computed, the minimum the sweep compares against. Nothing is recomputed
+// on the phone — the sweep's cycle arithmetic (day-of-week, biweekly offset,
+// monthly rollover) is the server's, and a client copy of it would be a
+// second opinion on someone else's money movement.
+
+/** The frequency line for a payout account's stated schedule. Fail-closed
+ *  like the ledger kind grammar: a frequency this build does not know is
+ *  humanized — never dropped, never dressed up as a known one. Null when the
+ *  account states no schedule (an account read without the schedule columns,
+ *  an older backend) — the section then renders nothing rather than a
+ *  default it was never given. */
+export function resolvePayoutScheduleLabel(frequency: string | null | undefined): string | null {
+  if (typeof frequency !== 'string' || !frequency) return null;
+  const t = namespaceT('commerce');
+  switch (frequency) {
+    case 'on_demand':
+      return t('commerce:wallet.payoutSchedule.onDemand');
+    case 'weekly':
+      return t('commerce:wallet.payoutSchedule.weekly');
+    case 'biweekly':
+      return t('commerce:wallet.payoutSchedule.biweekly');
+    case 'monthly':
+      return t('commerce:wallet.payoutSchedule.monthly');
+    default: {
+      // A backend that adds a frequency tomorrow is not licence to guess:
+      // the raw value, humanized, stays truthful on the line.
+      const humanized = frequency
+        .toLowerCase()
+        .split('_')
+        .filter(Boolean)
+        .join(' ');
+      return humanized ? humanized.charAt(0).toUpperCase() + humanized.slice(1) : null;
+    }
+  }
+}
+
+/** The next scheduled payout instant, in the reader's record-date form —
+ *  the value the backend computed for this schedule, never a client guess
+ *  at the next cycle. Null when the account states no scheduled payout
+ *  (on_demand, or the sweep stood the cycle down): no line, no invented
+ *  date. */
+export function formatPayoutNextPayoutDate(
+  nextScheduledPayoutAt: string | null | undefined,
+): string | null {
+  if (typeof nextScheduledPayoutAt !== 'string' || !nextScheduledPayoutAt) return null;
+  const parsed = parseServerDate(nextScheduledPayoutAt);
+  if (!parsed) return null;
+  return formatFullDate(parsed);
+}
+
+/** The minimum-balance rule the schedule sweep enforces: a scheduled payout
+ *  is created only when the available balance reaches the account's minimum
+ *  (the sweep skips and stands the cycle down below it). Mirrored honestly —
+ *  the figure renders only when the server stated one above zero: 0 is the
+ *  migration default, and the sweep's own fallback for it is a platform
+ *  figure this client cannot know, so "no minimum" would be a lie and a
+ *  guessed "£10" would be worse. The amount is formatted by the caller
+ *  (one currency authority, the same injection `formatLedgerBalanceText`
+ *  uses) — the view model holds no currency of its own. */
+export function resolvePayoutMinimumLine(
+  minimumGbp: number | null | undefined,
+  formatAmount: (amountGbp: number) => string,
+): string | null {
+  const t = namespaceT('commerce');
+  if (typeof minimumGbp === 'number' && Number.isFinite(minimumGbp) && minimumGbp > 0) {
+    return t('commerce:wallet.payoutSchedule.minimumReached', {
+      amount: formatAmount(minimumGbp),
+    });
+  }
+  return t('commerce:wallet.payoutSchedule.minimumMeets');
 }
 

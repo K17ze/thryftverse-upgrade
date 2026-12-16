@@ -44,6 +44,7 @@ import {
   getSellerEarningsExceptionHeldLabel,
   getSellerEarningsTruncationNotice,
   resolveSellerEarningsHoldLine } from '../components/wallet/walletViewModels';
+import { PayoutScheduleSection } from '../components/wallet/PayoutScheduleSection';
 import { parseApiError } from '../lib/apiClient';
 import { haptics } from '../utils/haptics';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
@@ -386,6 +387,14 @@ export default function SellerEarningsScreen({ navigation }: Props) {
               </View>
             )}
           </View>
+
+          {/* ── Payout schedule — the other half of "when do I get paid" ──
+              The release schedule above says when proceeds BECOME available;
+              this says when available proceeds MOVE to the bank — the payout
+              account's own schedule, the backend-computed next payout and the
+              minimum the sweep enforces. Fail-closed: it renders nothing
+              until the account read states a schedule. */}
+          <PayoutScheduleSection userId={currentUser?.id} />
         </ScrollView>
       )}
     </FlagshipScreen>
