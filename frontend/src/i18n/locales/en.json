@@ -3960,6 +3960,7 @@
         "loadingWatching": "Loading more watched auctions",
         "loadMoreFailed": "Couldn't load more.",
         "retryMore": "Try again",
+        "refreshFailed": "Couldn't refresh your activity.",
         "endActive": "That's every auction you're in right now",
         "endWon": "That's every auction you've won",
         "endLost": "That's every auction you've lost",

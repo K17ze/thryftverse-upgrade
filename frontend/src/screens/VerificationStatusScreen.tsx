@@ -16,9 +16,9 @@ import { ChromeGeometry, Space, Radius, Control, Stroke } from '../theme/designT
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, FlagshipFormSection } from '../components/flagship';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { useStore } from '../store/useStore';
-import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { fetchKycStatus, type KycStatus } from '../services/complianceApi';
@@ -41,7 +41,6 @@ export default function VerificationStatusScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('verification');
-  const { show } = useToast();
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
 
@@ -50,7 +49,22 @@ export default function VerificationStatusScreen({ navigation }: Props) {
   const [backendStatus, setBackendStatus] = useState<KycStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `error` is the LOAD channel: this identity's status read has never
+  // succeeded, so nothing of theirs is on screen and the full-screen state is
+  // the honest surface. `refreshError` is the REFRESH channel: a last-good
+  // status is on screen and a later read failed — it stays, and the failure
+  // rides the inline SyncRetryBanner instead of vanishing over one blip.
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  // The "has this identity's status ever loaded" ledger. Keyed by identity
+  // rather than reset per call because this loader also re-runs when
+  // connectivity or language changes — neither is an identity change, and a
+  // boolean ledger reset there would route a failed background re-read to the
+  // load channel over a status the user can still read. A different identity's
+  // data is not last-good data for this one, so the ledger answers "no" the
+  // moment currentUser.id changes.
+  const hasLoadedForUserIdRef = React.useRef<string | null>(null);
 
   const loadStatus = useCallback(async (silent = false) => {
     if (!currentUser?.id) {
@@ -59,12 +73,27 @@ export default function VerificationStatusScreen({ navigation }: Props) {
     }
     if (!silent) setIsLoading(true);
     setError(null);
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshError(null);
     try {
       const res = await fetchKycStatus(currentUser.id);
+      // The read succeeded: this status is now last-good data, so a later
+      // failed refetch is a refresh failure over it, not a load failure.
+      hasLoadedForUserIdRef.current = currentUser.id;
       setBackendStatus(res.kycStatus);
     } catch (err) {
       const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
       const parsed = parseApiError(err, isNetworkError ? t('statusScreen.offlineFallback') : undefined);
+      // With this identity's status on screen a failed refetch is a REFRESH
+      // failure: the retained status stays and the failure rides the inline
+      // notice. The full-screen state is reserved for the load channel — a
+      // read that never succeeded for this identity, so nothing of theirs is
+      // on screen to keep.
+      if (hasLoadedForUserIdRef.current === currentUser.id) {
+        setRefreshError(parsed.message);
+        return;
+      }
       setError(parsed.message);
     } finally {
       setIsLoading(false);
@@ -193,7 +222,12 @@ export default function VerificationStatusScreen({ navigation }: Props) {
     );
   }
 
-  if (error && !backendStatus) {
+  // Load channel only: loadStatus sets `error` when this identity's status
+  // read has never succeeded, so nothing of theirs is on screen and the
+  // full-screen state is the honest surface. A failed refresh keeps the
+  // status below and rides the inline notice instead — including across an
+  // identity change, where the retained status belongs to someone else.
+  if (error) {
     return (
       <FlagshipScreen header={<FlagshipHeader title={t('statusScreen.title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
@@ -220,6 +254,20 @@ export default function VerificationStatusScreen({ navigation }: Props) {
           <AppRefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={colors.textMuted} />
         }
       >
+        {/* ── Status band — the refresh notice ──
+            A failed background refresh never replaces the retained status: it
+            stays and the inline notice names the failure (loadStatus'
+            refreshError channel — the useWalletData split). */}
+        {refreshError !== null ? (
+          <SyncRetryBanner
+            message={refreshError}
+            onRetry={() => void loadStatus(true)}
+            retryLabel={t('common:buttons.retry')}
+            telemetryContext="verification_status_kyc"
+            containerStyle={styles.refreshNotice}
+          />
+        ) : null}
+
         {/* ── Status hero ── */}
         <StatusHero status={effectiveStatus} />
 
@@ -526,6 +574,11 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
       paddingBottom: ChromeGeometry.screenBottomInset },
+    // Inline refresh notice (SellerVerificationScreen's status-band geometry):
+    // the scroll content's horizontal padding already insets it; the margin
+    // seats it above the hero.
+    refreshNotice: {
+      marginBottom: Space.md },
     statusHero: {
       flexDirection: 'row',
       alignItems: 'center',

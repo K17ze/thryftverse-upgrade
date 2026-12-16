@@ -34,6 +34,7 @@ import {
 } from '../../../packages/domain/coownDistributionLedger';
 import {
   CoOwnStateCanvas } from '../components/coown';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { CoOwnDistributionCalendar } from '../components/coown/CoOwnDistributionCalendar';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { CoOwnActivitySkeleton } from '../components/coown/CoOwnSkeletons';
@@ -89,7 +90,23 @@ export default function DistributionHistoryScreen() {
   const [distributionScope, setDistributionScope] = React.useState<'user' | 'asset_aggregates'>('user');
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b).
+  // `error` is the LOAD channel: this scope's distributions read has never
+  // succeeded, so nothing is on screen and the full-screen canvas is the
+  // honest surface. `refreshError` is the REFRESH channel: last-good
+  // distributions are on screen and a later read (pull-to-refresh, focus
+  // refetch, DRIP retry) failed — they stay, and the failure rides the inline
+  // SyncRetryBanner instead of swapping a populated ledger for "your
+  // distributions are gone" over one network blip.
   const [error, setError] = React.useState<string | null>(null);
+  const [refreshError, setRefreshError] = React.useState<string | null>(null);
+  // Whether this scope's distributions read has ever succeeded. The rows
+  // cannot answer this — an empty ledger is a legitimate result — so the
+  // ledger lives here. Reset on every non-silent load: a fresh scope's first
+  // read is not "last-good data" for the previous scope's rows, so a failed
+  // first read there is a load failure, never a refresh failure over someone
+  // else's ledger.
+  const hasLoadedRef = React.useRef(false);
   const [assetTitles, setAssetTitles] = React.useState<Record<string, string>>({});
 
   // U50: Pagination — backend supports cursor-based pagination; track
@@ -105,10 +122,21 @@ export default function DistributionHistoryScreen() {
   // U55: Section-level fetch error — distinct from per-asset toggle errors.
   const [dripFetchError, setDripFetchError] = React.useState<string | null>(null);
 
-  const loadDistributions = React.useCallback(async () => {
+  const loadDistributions = React.useCallback(async (silent = false) => {
+    if (!silent) {
+      // Non-silent = this scope's first read (mount / asset-scope change) or
+      // an explicit retry from the error state. The rows in state belong to
+      // the previous scope's read — the ledger resets so a failed read here
+      // surfaces as the load channel, never as a refresh failure qualifying
+      // another scope's ledger.
+      hasLoadedRef.current = false;
+    }
     try {
       setError(null);
       setLoadMoreError(null);
+      // A new attempt supersedes the previous failure: the inline notice
+      // describes the last attempt, and this one is in flight.
+      setRefreshError(null);
       /* U55: Whether the enrollment fetch failed is a fact this call produces, and it is now held
        * locally. The old code read `dripFetchError` back out of React state — but `setDripFetchError`
        * has no effect on the value this closure already captured, so on the load where a failure
@@ -129,6 +157,10 @@ export default function DistributionHistoryScreen() {
         }),
       ]);
       setDripFetchError(dripLoadError);
+      // The read succeeded: these distributions are now last-good data, so a
+      // later failed refetch is a refresh failure over them, not a load
+      // failure.
+      hasLoadedRef.current = true;
       setDistributions(result.items);
       setDistributionAggregates(result.aggregates);
       setDistributionScope(result.scope);
@@ -169,7 +201,17 @@ export default function DistributionHistoryScreen() {
       titleEntries.forEach(([id, title]) => { if (title) titleMap[id] = title; });
       setAssetTitles(titleMap);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('distributions.errors.load'));
+      const message = err instanceof Error ? err.message : t('distributions.errors.load');
+      // With last-good distributions on screen a failed refetch is a REFRESH
+      // failure: the retained ledger stays and the failure rides the inline
+      // notice. The full-screen canvas is reserved for the load channel — a
+      // read that never succeeded for this scope, so nothing is on screen to
+      // keep.
+      if (hasLoadedRef.current) {
+        setRefreshError(message);
+        return;
+      }
+      setError(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -182,13 +224,14 @@ export default function DistributionHistoryScreen() {
 
   // U55: Cross-screen consistency — reload DRIP enrollments when the
   // screen regains focus so changes made elsewhere (e.g. AssetDetail)
-  // are reflected without a manual pull-to-refresh.
+  // are reflected without a manual pull-to-refresh. Silent: the retained
+  // ledger stays on screen, and a failed refetch rides the inline notice.
   useFocusEffect(
     React.useCallback(() => {
       // Only refetch DRIP state on focus if we already have data (avoid
       // double-fetch on initial mount — loadDistributions handles that).
       if (!loading) {
-        void loadDistributions();
+        void loadDistributions(true);
       }
     }, [loadDistributions, loading])
   );
@@ -219,14 +262,20 @@ export default function DistributionHistoryScreen() {
   const handleRefresh = React.useCallback(() => {
     haptics.tap();
     setRefreshing(true);
-    void loadDistributions();
+    // Silent: the RefreshControl spinner is the loading affordance, and a
+    // non-silent load would reset the ledger so a failed pull would swap the
+    // populated ledger for the full error canvas (useWalletData's
+    // handleRefresh).
+    void loadDistributions(true);
   }, [loadDistributions]);
 
-  // U55: Section-level retry for DRIP enrollment fetch failures.
+  // U55: Section-level retry for DRIP enrollment fetch failures. Silent: this
+  // retries over the retained ledger, so a failure here is a refresh failure,
+  // not a load failure over rows the reader can still see.
   const handleRetryDrip = React.useCallback(() => {
     haptics.tap();
     setDripFetchError(null);
-    void loadDistributions();
+    void loadDistributions(true);
   }, [loadDistributions]);
 
   const handleToggleDrip = React.useCallback(async (assetId: string, enrolled: boolean) => {
@@ -668,6 +717,21 @@ export default function DistributionHistoryScreen() {
       }
       scrollEnabled={false}
     >
+      {/* ── Status band — the refresh notice ──
+          A failed background refresh never replaces the populated ledger: the
+          retained rows stay and the inline notice names the failure
+          (loadDistributions' refreshError channel — the useWalletData split).
+          The load channel keeps the full-screen canvas below, and the two are
+          mutually exclusive by construction — each attempt clears both. */}
+      {refreshError !== null ? (
+        <SyncRetryBanner
+          message={refreshError}
+          onRetry={() => void loadDistributions(true)}
+          retryLabel={t('distributions.actions.retry')}
+          telemetryContext="distribution_history_sync"
+          containerStyle={styles.refreshNotice}
+        />
+      ) : null}
       {loading ? (
         <View style={styles.loadingContainer}>
           <CoOwnActivitySkeleton />
@@ -739,6 +803,12 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     paddingTop: Space.md,
     paddingBottom: Space.xxl },
+  // Inline refresh notice (SellerEarningsScreen's status-band geometry): the
+  // list containers carry their own horizontal padding, so the band sitting
+  // above them insets to match.
+  refreshNotice: {
+    marginHorizontal: Space.md,
+    marginTop: Space.sm },
   loadingContainer: {
     flex: 1,
     alignItems: 'center',

@@ -12,6 +12,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { TradeHeader } from '../components/trade';
 import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
@@ -250,7 +251,23 @@ export default function MyBidsScreen() {
   const [refreshing, setRefreshing] = React.useState(false);
   const [items, setItems] = React.useState<ActivityItem[]>([]);
   const [loading, setLoading] = React.useState(true);
+  // Error-channel split (useWalletData's refreshError pattern, 4cb4ad5b), one
+  // channel per failed request shape. `error` is the LOAD channel: this
+  // window's first page has never loaded, so nothing is on screen and the
+  // list-shaped error state is the honest surface. `refreshFailed` is the
+  // REFRESH channel: last-good rows are on screen and a later first-page read
+  // (pull-to-refresh, focus refetch) failed — the rows stay and the failure
+  // rides the inline SyncRetryBanner. A failed first-page read over retained
+  // rows used to set `error`, which only renders when the list is empty —
+  // the failure was silent over rows the reader could still see.
   const [error, setError] = React.useState<boolean>(false);
+  const [refreshFailed, setRefreshFailed] = React.useState(false);
+  // Whether this window's first page has ever loaded for the current filter.
+  // The items array cannot answer this — an empty window is a legitimate
+  // result — so the ledger lives here. Reset when the tab-switch effect
+  // retires the window: a fresh window's first read is a load, never a
+  // refresh failure qualifying the previous window's rows.
+  const hasLoadedRef = React.useRef(false);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = React.useState(false);
   // A failed *page* is a different fact from a failed *list*: the rows already
@@ -276,7 +293,12 @@ export default function MyBidsScreen() {
 
   const fetchItems = React.useCallback(async (status: BidFilter, cursor?: string) => {
     try {
-      if (!cursor) void syncServerClock();
+      if (!cursor) {
+        void syncServerClock();
+        // A new list attempt supersedes the previous failure: the inline
+        // notice describes the last attempt, and this one is in flight.
+        setRefreshFailed(false);
+      }
       if (status === 'watching') {
         const result = await getWatchlist(cursor);
         const mapped = result.items.map(marketAuctionToActivity);
@@ -303,6 +325,9 @@ export default function MyBidsScreen() {
         }
         setNextCursor(result.nextCursor);
       }
+      // The read succeeded: these rows are now last-good data, so a later
+      // failed refetch is a refresh failure over them, not a load failure.
+      hasLoadedRef.current = true;
       setError(false);
       setPageFailed(false);
     } catch {
@@ -310,6 +335,13 @@ export default function MyBidsScreen() {
         // The window already on screen stays true. The footer's retry re-issues
         // this same cursor — nothing is dropped and nothing is claimed.
         setPageFailed(true);
+      } else if (hasLoadedRef.current) {
+        // With last-good rows on screen a failed first-page refetch is a
+        // REFRESH failure: the retained rows stay and the failure rides the
+        // inline notice. The list-shaped error state is reserved for the load
+        // channel — a window whose first page never loaded, so nothing is on
+        // screen to keep.
+        setRefreshFailed(true);
       } else {
         // A fact, not a sentence: the empty/error branch below resolves its own
         // copy from the catalogue, so this state never needs a display string.
@@ -336,11 +368,15 @@ export default function MyBidsScreen() {
     // Switching tabs opens a new window. The previous tab's rows are not this
     // tab's rows, and its cursor cannot page it — carrying either across would
     // show the wrong activity while the new one loads, or page it from the
-    // wrong place.
+    // wrong place. The window's ledger retires with it: this window's first
+    // read is a load, so a failure here is the load channel, never a refresh
+    // failure over the previous window's rows.
     setItems([]);
     setNextCursor(null);
     setError(false);
+    setRefreshFailed(false);
     setPageFailed(false);
+    hasLoadedRef.current = false;
     setLoading(true);
     void fetchItems(filter);
   }, [filter, fetchItems]);
@@ -607,7 +643,20 @@ export default function MyBidsScreen() {
           )}
         </ScrollView>
 
-      {isOffline && sortedItems.length > 0 ? (
+      {/* ── Status band — one notice at a time ──
+          A failed background refresh (pull-to-refresh, focus refetch) never
+          replaces the retained rows: they stay and the inline notice names the
+          failure (fetchItems' refreshFailed channel — the useWalletData
+          split). While the notice stands it owns this band, so the passive
+          offline banner is not stacked beneath it. */}
+      {refreshFailed ? (
+        <SyncRetryBanner
+          message={t('auction.activity.refreshFailed')}
+          onRetry={() => void handleRefresh()}
+          retryLabel={t('common:buttons.retry')}
+          telemetryContext="my_bids_window_sync"
+        />
+      ) : isOffline && sortedItems.length > 0 ? (
         <OfflineBanner onRetry={() => void handleRefresh()} />
       ) : null}
 
