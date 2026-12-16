@@ -74,10 +74,25 @@ export function useWalletData() {
   // Promise.all so a failure must surface as its own flag — otherwise a
   // real-balance seller reads as "empty" (sellerBalances stays null).
   const [sellerBalancesError, setSellerBalancesError] = useState(false);
+  // Error-channel split (useForYouFeed's refreshError pattern). `isError`
+  // is the LOAD channel: the canonical position read has never succeeded,
+  // so nothing is on screen and the full-screen error state is the honest
+  // surface. `refreshError` is the REFRESH channel: last-good balances are
+  // on screen and a later read failed — they stay, and the surface renders
+  // an inline notice instead of swapping a populated money screen for
+  // "your money is gone" over one network blip.
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isError, setIsError] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
   const requestEpoch = useRef(0);
+  // Whether the canonical position read has ever succeeded for the current
+  // identity. The balance state cannot answer this — zeros are a legitimate
+  // balance — so the ledger lives here. Reset on every non-silent load: a
+  // fresh identity's first read is not "last-good data" for the previous
+  // identity's balances, so a failed first read for the new identity is a
+  // load failure, never a refresh failure over someone else's money.
+  const hasLoadedRef = useRef(false);
 
   // ── Balance hydration ──
   // `silent` skips the full-screen skeleton — used for focus refetches so
@@ -86,7 +101,18 @@ export function useWalletData() {
     if (!currentUser?.id) { setIsLoading(false); return; }
     const epoch = ++requestEpoch.current;
     let cancelled = false;
-    if (!silent) setIsLoading(true);
+    if (!silent) {
+      setIsLoading(true);
+      // Non-silent = a fresh identity's first read (mount / identity change)
+      // or an explicit retry from the error state. The balances in state are
+      // the previous identity's — the "has ever loaded" ledger resets so a
+      // failed read here surfaces as the load channel, not as a refresh
+      // failure qualifying someone else's money.
+      hasLoadedRef.current = false;
+    }
+    // A new attempt supersedes the previous failure: the inline notice
+    // describes the last attempt, and this one is in flight.
+    setRefreshError(null);
     const isCurrent = () => !cancelled && epoch === requestEpoch.current;
 
     Promise.all([
@@ -99,6 +125,11 @@ export function useWalletData() {
       .then(([position, sellerWallet, currencyBalances]) => {
         if (!isCurrent()) return;
         setIsError(false);
+        setRefreshError(null);
+        // The canonical read succeeded: these balances are now last-good
+        // data, so a later failed refetch is a refresh failure over them,
+        // not a load failure.
+        hasLoadedRef.current = true;
         setBalance({
           available: position.balances.availableIze,
           reservedForOrders: position.balances.reservedForOrders,
@@ -147,6 +178,17 @@ export function useWalletData() {
       .catch((err) => {
         if (!isCurrent()) return;
         const parsed = parseApiError(err, t('commerce.wallet.error.unableToLoad'));
+        // With last-good balances on screen a failed refetch is a REFRESH
+        // failure: the retained balances stay and the failure rides the
+        // inline notice channel. The toast and the full-screen error are
+        // reserved for the load channel — a silent background refetch must
+        // not alarm over a balance the user can still read, and a network
+        // blip on a money surface must never read as "my money is gone".
+        if (hasLoadedRef.current) {
+          setIsError(false);
+          setRefreshError(parsed.message);
+          return;
+        }
         show(parsed.message, 'error');
         setIsError(true);
       })
@@ -201,6 +243,9 @@ export function useWalletData() {
     sellerBalancesError,
     isLoading,
     isError,
+    /** Refresh failure with last-good balances on screen — the inline-notice
+     *  channel. `isError` stays false whenever this is set. */
+    refreshError,
     refreshing,
     loadBalance,
     handleRefresh,

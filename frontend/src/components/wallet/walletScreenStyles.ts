@@ -19,6 +19,15 @@ export const walletScreenStyles = StyleSheet.create({
   walletNavigationRow: {
     paddingHorizontal: 0 },
 
+  // ── Refresh-failure notice (inline retry band) ──
+  // Matches the AppInlineBanner inset geometry the screen's other status
+  // banners render (marginH md, marginTop sm — see ROW_GEOMETRY.inset), so
+  // the notice occupies the same band as the offline / reconciliation
+  // banners it can stand in for.
+  refreshNotice: {
+    marginHorizontal: Space.md,
+    marginTop: Space.sm },
+
   // ── Balance hero — flat, no card (spec 17 viewport 1) ──
   // The extra top breath is the dominant-object rule: the balance is the
   // first thing under the header and must own its band (Coinbase/Robinhood

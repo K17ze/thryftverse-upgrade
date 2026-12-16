@@ -17,6 +17,7 @@ import {
   CoOwnReconciliationBanner } from '../components/coown';
 import { FlagshipScreen, FlagshipHeader, FlagshipNavigationRow } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useBiometricGate } from '../hooks/useBiometricGate';
 import { BiometricGatePrompt } from '../components/security/BiometricGate';
@@ -74,6 +75,7 @@ export default function WalletScreen({ navigation }: Props) {
     sellerBalancesError,
     isLoading,
     isError,
+    refreshError,
     refreshing,
     loadBalance,
     handleRefresh,
@@ -168,7 +170,11 @@ export default function WalletScreen({ navigation }: Props) {
     return <WalletLoadingScreen onBack={handleBack} />;
   }
 
-  // ── Error state ──
+  // ── Error state — load channel only ──
+  // useWalletData sets isError only when the canonical position read has
+  // never succeeded for this identity, so this full-screen error is the
+  // honest surface for "nothing loaded". A failed background refetch rides
+  // `refreshError` instead and keeps the populated wallet on screen below.
   if (isError) {
     return (
       <WalletErrorScreen
@@ -243,7 +249,25 @@ export default function WalletScreen({ navigation }: Props) {
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
-      <CoOwnOfflineBanner isOffline={isOffline} />
+      {/* ── Status band — one notice at a time ──
+          A failed background refetch never replaces the populated wallet:
+          the retained balances stay and the inline notice names the failure
+          (useWalletData's refreshError channel — the PortfolioScreen
+          guard's money-surface equivalent). When the device is offline the
+          notice says offline in the wallet's own copy — the cause — and
+          while the failure stands it owns this band, so the passive offline
+          banner is not stacked beneath it (HomeFeedHeader: offline wins,
+          never both). */}
+      {refreshError !== null ? (
+        <SyncRetryBanner
+          message={isOffline ? t('stateCopy:wallet.offline') : refreshError}
+          onRetry={reloadBalancesSilently}
+          telemetryContext="wallet_balances"
+          containerStyle={styles.refreshNotice}
+        />
+      ) : (
+        <CoOwnOfflineBanner isOffline={isOffline} />
+      )}
       <CoOwnReconciliationBanner
         isActive={balance.reconciliationState === 'reconciling' || balance.reconciliationState === 'break'}
         lastReliableTimestamp={balance.serverTimestamp}
