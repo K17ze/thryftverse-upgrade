@@ -107,9 +107,15 @@ installGlobalErrorHandler();
 // component mounts. Without it, notifications delivered while the app is in
 // the foreground are silently dropped — no alert, no banner, no sound.
 //
+// Single-surfacing: in the foreground the in-app banner is the presenter
+// (see the handler below and usePushNotificationTap's shared claim set), so
+// the OS alert chrome is suppressed there. Background/locked-screen delivery
+// is presented by the OS and untouched.
+//
 // Presentation is driven by the notification's `eventType` payload field:
 //   - Actionable events (auction outbid/won, order lifecycle, chat, payouts,
-//     resolution) interrupt with a sound, badge update, and high priority.
+//     resolution) interrupt with a sound, badge update, and high priority
+//     when the OS is the presenter.
 //   - Low-priority "generic" / news notifications present silently with a
 //     default priority so they don't pull the user's attention away from the
 //     foreground task.
@@ -143,14 +149,31 @@ Notifications.setNotificationHandler({
     const isActionable = eventType ? ACTIONABLE_EVENT_TYPES.has(eventType) : false;
     const isGeneric = eventType === null || eventType === 'generic';
 
+    // Single-surfacing: while the app is in the foreground the in-app banner
+    // (InAppNotificationCenter, fed by the shared claimPersistedEventSurface
+    // set) is the presenter — it routes through the same resolver-validated
+    // destinations as the feed and push taps, carries the read-state
+    // engagement contract, and can batch a backlog. The OS alert beside it
+    // is the duplicate, so the alert chrome (banner + sound) is suppressed
+    // in the foreground; a sound with no visible banner is a signal with
+    // nothing behind it. The notification still lands in the OS list — it
+    // is a persisted feed row.
+    //
+    // Background/locked-screen delivery never consults this handler (the OS
+    // presents those natively), and the non-foreground branch returns
+    // exactly the pre-existing values, so OS-presented delivery is untouched
+    // by construction.
+    const inForeground = AppState.currentState === 'active';
+
     return {
       // iOS: present an alert banner; Android: show the heads-up banner.
-      shouldShowAlert: true,
-      shouldShowBanner: true,
+      shouldShowAlert: !inForeground,
+      shouldShowBanner: !inForeground,
       shouldShowList: true,
-      // Sound only for actionable categories — silent for generic/news so the
-      // foreground experience stays calm.
-      shouldPlaySound: isActionable,
+      // Sound only for actionable categories, and never in the foreground —
+      // the in-app presenter is silent and the foreground experience stays
+      // calm.
+      shouldPlaySound: !inForeground && isActionable,
       // Badge updates for everything except generic news pings.
       shouldSetBadge: !isGeneric,
       // Android priority: HIGH interrupts with a heads-up; DEFAULT respects
