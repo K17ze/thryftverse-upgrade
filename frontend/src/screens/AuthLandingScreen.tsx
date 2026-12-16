@@ -34,6 +34,7 @@ export default function AuthLandingScreen() {
     setIsDevBypassLoading,
     authError,
     setAuthError,
+    bidIntentResume,
     magicLinkTwoFactorRequired,
     magicLinkTwoFactorCode,
     setMagicLinkTwoFactorCode,
@@ -81,6 +82,23 @@ export default function AuthLandingScreen() {
             {t('landing.support')}
           </Text>
         </View>
+
+        {/* The session-death resume line — a bid whose POST was lost to a
+            dead session. Truthful: the interruption is stated, the outcome
+            is not guessed, and the check happens after signing back in
+            (where the lookup-by-key path resolves it). One quiet line,
+            never a modal. */}
+        {bidIntentResume ? (
+          <View
+            style={styles.resumeNotice}
+            accessibilityLiveRegion="polite"
+          >
+            <AppIcon concept="pending" size="compact" color="warningText" decorative />
+            <Text style={styles.resumeNoticeText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {t('signIn.bidIntentResume', { title: bidIntentResume.auctionTitle })}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Inline auth error banner — accessible, recoverable. */}
         {authError ? (

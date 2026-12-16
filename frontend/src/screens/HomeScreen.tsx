@@ -67,6 +67,7 @@ import { isEditorialIndex, toEditorialTile } from '../components/home/homeFeedEd
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
 import { useRecentlyViewedListings } from '../hooks/useRecentlyViewed';
 import { HomeFeedHeader, type FeedMode } from '../components/home/HomeFeedHeader';
+import { SecurityNudgeRow } from '../components/home/SecurityNudgeRow';
 import { FeedHideReasonSheet } from '../components/home/FeedHideReasonSheet';
 import { FeedHideToast } from '../components/home/FeedHideToast';
 import { FeedOverlayPills } from '../components/home/FeedOverlayPills';
@@ -927,6 +928,11 @@ export default function HomeScreen() {
           // (tabs, chips, banners, skeleton rail) keeps the 16pt keyline it
           // was authored on — the same edge the tiles now land on.
           <View style={{ marginHorizontal: -feedGridInset }}>
+          {/* The post-signup security nudge — one quiet line above the feed
+              header, yielding to the first media. Self-gating: renders
+              nothing unless this account was freshly created, has no 2FA
+              yet, and has not dismissed it. */}
+          <SecurityNudgeRow />
           <HomeFeedHeader
             feedMode={feedMode}
             onFeedModeChange={handleFeedModeChange}

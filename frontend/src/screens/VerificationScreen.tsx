@@ -75,6 +75,9 @@ export default function VerificationScreen({ navigation }: Props) {
             onSendVerificationEmail={() => void emailVerification.send()}
             verificationSendState={emailVerification.sendState}
             verificationSendError={emailVerification.sendError}
+            // The pending row opens the full status machine — the wait
+            // state a user who started verification and left returns to.
+            onViewPendingStatus={() => navigation.navigate('VerificationStatus')}
           />
         )}
 

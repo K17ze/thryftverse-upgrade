@@ -15188,6 +15188,9 @@
       "newToApp": "New to Thryftverse?",
       "magicLinkLoading": "Signing you in from your email link...",
       "sessionExpired": "You were signed out — your session expired. Sign in again to continue.",
+      "bidIntentResume": "Your bid on {{title}} was interrupted — check it after signing back in.",
+      "bidIntentPlaced": "Your bid on {{title}} was placed.",
+      "bidIntentNotPlaced": "Your bid on {{title}} was not placed.",
       "dismissError": "Dismiss error",
       "dismissErrorHint": "Clears the sign-in error so you can try again.",
       "continueWithEmail": "Continue with email",
@@ -15228,6 +15231,30 @@
       "terms": "terms",
       "privacy": "privacy policy",
       "line": "by continuing, you agree to our {{terms}} and {{privacy}}."
+    },
+    "identityCompletion": {
+      "title": "Choose your identity",
+      "seededNote": "Until you choose, others see you as {{username}}.",
+      "displayNameLabel": "Display name",
+      "displayNamePlaceholder": "Your name",
+      "handleLabel": "Handle",
+      "handlePlaceholder": "yourhandle",
+      "handleChecking": "Checking…",
+      "handleAvailable": "Available",
+      "handleTooShort": "Handle must be at least 3 characters.",
+      "handleTaken": "That handle is taken.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saveA11y": "Save your display name and handle",
+      "skip": "Not now",
+      "skipA11y": "Skip — keep your current handle",
+      "saveFailed": "Unable to save right now."
+    },
+    "securityNudge": {
+      "line": "Two-factor authentication is off",
+      "action": "Set up",
+      "hint": "Opens Account Security",
+      "dismissA11y": "Dismiss"
     },
     "twoFactor": {
       "title": "Two-factor authentication required",
@@ -16861,6 +16888,7 @@
       "identitySubtitleStart": "Verify your identity with a government document",
       "identityValueVerified": "Verified",
       "identityValuePending": "Pending",
+      "identityPendingViewA11y": "Verification under review — view status",
       "identityValueRejected": "Resubmit",
       "identityValueExpired": "Renew",
       "identityValueStart": "Start"

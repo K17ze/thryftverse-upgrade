@@ -115,6 +115,7 @@ export default function WalletConvertScreen() {
     result,
     errorMessage,
     errorCorrelationId,
+    errorRequiresIdentityVerification,
     canReview,
     handleReview,
     handleBackToAmount,
@@ -123,6 +124,7 @@ export default function WalletConvertScreen() {
     handleCancelAuth,
     handleTryAgain,
     handleCancelError,
+    handleVerifyIdentity,
     handleDone,
     handleBack,
   } = useConvertSubmission({
@@ -295,8 +297,10 @@ export default function WalletConvertScreen() {
           <ConvertErrorStep
             errorMessage={errorMessage}
             correlationId={errorCorrelationId}
+            requiresIdentityVerification={errorRequiresIdentityVerification}
             onTryAgain={handleTryAgain}
             onCancel={handleCancelError}
+            onVerifyIdentity={handleVerifyIdentity}
           />
         )}
       </KeyboardAwareScrollView>

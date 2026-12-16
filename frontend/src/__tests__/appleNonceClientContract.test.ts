@@ -109,14 +109,16 @@ describe('the sign-in call sites bind the nonce end to end', () => {
     // signInAsync receives the nonce (expo-apple-authentication ~57 supports
     // it — AppleAuthenticationSignInOptions.nonce in the installed types).
     expect(hook).toMatch(/signInAsync\(\{[\s\S]*?nonce[\s\S]*?\}\)/);
-    // ...and the same value is sent to the backend.
-    expect(hook).toMatch(/loginWithAppleIdentityToken\(credential\.identityToken, nonce\)/);
+    // ...and the same value is sent to the backend. The call now carries a
+    // third argument (the first-auth fullName, composed by the SDK) — the
+    // nonce binding is the first two arguments and is what this pins.
+    expect(hook).toMatch(/loginWithAppleIdentityToken\(\s*credential\.identityToken,\s*nonce,/);
   });
 
   it('the signup screen does the same', () => {
     const screen = read('screens/SignUpScreen.tsx');
     expect(screen).toContain('generateAuthNonce()');
     expect(screen).toMatch(/signInAsync\(\{[\s\S]*?nonce[\s\S]*?\}\)/);
-    expect(screen).toMatch(/loginWithAppleIdentityToken\(credential\.identityToken, nonce\)/);
+    expect(screen).toMatch(/loginWithAppleIdentityToken\(\s*credential\.identityToken,\s*nonce,/);
   });
 });

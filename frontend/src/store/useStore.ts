@@ -647,6 +647,16 @@ interface StoreState {
    */
   sessionExpiredNotice: boolean;
   clearSessionExpiredNotice: () => void;
+  /**
+   * The resolved outcome of a bid whose session died mid-action
+   * (services/bidIntentStore). Set once, by the fire-and-forget resolution
+   * that runs on login (fresh sign-in or session restore) — proven
+   * outcomes only ('placed' / 'not_placed'); an unprovable lookup stays
+   * silent and the record retires on its TTL. A mounted consumer (the
+   * app-level notice) presents it once and clears it.
+   */
+  bidIntentOutcomeNotice: { outcome: 'placed' | 'not_placed'; auctionTitle: string } | null;
+  clearBidIntentOutcomeNotice: () => void;
   login: (user: User) => void;
   logout: (opts?: { sessionExpired?: boolean }) => void;
   updateUserProfile: (updates: Partial<User>) => void;
@@ -1231,6 +1241,8 @@ export const useStore = create<StoreState>()(
   isAuthenticated: false,
   sessionExpiredNotice: false,
   clearSessionExpiredNotice: () => set({ sessionExpiredNotice: false }),
+  bidIntentOutcomeNotice: null,
+  clearBidIntentOutcomeNotice: () => set({ bidIntentOutcomeNotice: null }),
   biometricLoginPending: false,
   setBiometricLoginPending: (value) => set({ biometricLoginPending: value }),
   hasCompletedOnboarding: false,
@@ -1282,6 +1294,33 @@ export const useStore = create<StoreState>()(
     // when pending; otherwise the account's saved values hydrate over the
     // local defaults.
     get().syncPersonalisationPreferences().catch(() => undefined);
+    // Bid-intent recovery (session death mid-action): a bid POST whose
+    // response was lost to a dead session left an unresolved record.
+    // Resolve it through the existing lookup-by-key idempotency path —
+    // fire-and-forget, never blocking the login, dynamic import to keep
+    // the store free of a service-layer import cycle. Proven outcomes
+    // ('placed' / 'not_placed') raise the one-shot notice; an unprovable
+    // lookup stays silent and the record retires on its TTL.
+    void import('../services/bidIntentStore')
+      .then(({ resolveUnresolvedBidIntent }) => resolveUnresolvedBidIntent(user.id))
+      .then((resolution) => {
+        if (!resolution || resolution.outcome === 'unknown') {
+          return;
+        }
+        // Only raise the notice while the resolving account is still the
+        // signed-in one — a fast account switch must never toast the
+        // previous account's bid outcome at the new user.
+        if (get().currentUser?.id !== user.id) {
+          return;
+        }
+        set({
+          bidIntentOutcomeNotice: {
+            outcome: resolution.outcome,
+            auctionTitle: resolution.auctionTitle,
+          },
+        });
+      })
+      .catch(() => undefined);
   },
   logout: (opts) => {
     authStoreGeneration += 1;

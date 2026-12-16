@@ -73,6 +73,23 @@ export function createAuthLandingStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
     lineHeight: TypographyV2.meta.lineHeight },
+  // Session-death resume line — the offline notice's quiet grammar
+  // (text+icon line, no panel), warning tone: the bid was interrupted and
+  // its outcome is genuinely unknown, not failed.
+  resumeNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.xsSm,
+    marginHorizontal: Space.lg,
+    marginBottom: Space.xsSm },
+  resumeNoticeText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary,
+    lineHeight: TypographyV2.meta.lineHeight },
   twoFactorNotice: {
     paddingHorizontal: Space.lg,
     paddingVertical: Space.md + 2,

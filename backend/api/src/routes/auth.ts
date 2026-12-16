@@ -208,16 +208,29 @@ function buildMagicLinkUrl(token: string, email: string): string {
   return `${config.authMagicLinkBaseUrl}${separator}token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
 }
 
+/**
+ * The continued-use legal line carried by the passwordless emails (and the
+ * app's own passwordless surfaces). It matches the recorded legal line —
+ * the agreement captured at account creation is recorded as continued_use
+ * under THIS notice (see recordAccountCreationAgreement), so the email must
+ * actually say it. Same wording family as the app's auth.legal.line.
+ */
+const AGREEMENT_EMAIL_LINE =
+  'By continuing, you agree to the Thryftverse Terms of Service and Privacy Policy.';
+const AGREEMENT_EMAIL_LINKS =
+  '<a href="https://thryftverse.com/terms" style="color:#525252;">Terms of Service</a> and <a href="https://thryftverse.com/privacy" style="color:#525252;">Privacy Policy</a>';
+
 function buildMagicLinkEmail(url: string) {
   return {
     subject: 'Your Thryftverse login link',
-    text: `Use this secure login link to access your Thryftverse account: ${url}\n\nThis link expires in ${Math.round(config.authMagicLinkTtlSeconds / 60)} minutes.`,
+    text: `Use this secure login link to access your Thryftverse account: ${url}\n\nThis link expires in ${Math.round(config.authMagicLinkTtlSeconds / 60)} minutes.\n\n${AGREEMENT_EMAIL_LINE}`,
     html: `
       <div style="font-family: Inter, Arial, sans-serif; line-height: 1.5; color: #171717;">
         <h2 style="margin-bottom: 12px;">Sign in to Thryftverse</h2>
         <p style="margin-bottom: 16px;">Use the secure link below to continue:</p>
         <p style="margin-bottom: 20px;"><a href="${url}" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;border-radius:999px;text-decoration:none;">Sign in now</a></p>
-        <p style="margin-bottom: 0; color: #525252;">This link expires in ${Math.round(config.authMagicLinkTtlSeconds / 60)} minutes.</p>
+        <p style="margin-bottom: 12px; color: #525252;">This link expires in ${Math.round(config.authMagicLinkTtlSeconds / 60)} minutes.</p>
+        <p style="margin-bottom: 0; color: #525252; font-size: 13px;">By continuing, you agree to the Thryftverse ${AGREEMENT_EMAIL_LINKS}.</p>
       </div>
     `.trim(),
   };
@@ -226,13 +239,14 @@ function buildMagicLinkEmail(url: string) {
 function buildOtpEmail(code: string) {
   return {
     subject: 'Your Thryftverse verification code',
-    text: `Your Thryftverse one-time code is ${code}. It expires in ${Math.round(config.authOtpTtlSeconds / 60)} minutes.`,
+    text: `Your Thryftverse one-time code is ${code}. It expires in ${Math.round(config.authOtpTtlSeconds / 60)} minutes.\n\n${AGREEMENT_EMAIL_LINE}`,
     html: `
       <div style="font-family: Inter, Arial, sans-serif; line-height: 1.5; color: #171717;">
         <h2 style="margin-bottom: 12px;">Your one-time code</h2>
         <p style="margin-bottom: 12px;">Enter this code to continue signing in:</p>
         <p style="font-size: 30px; letter-spacing: 6px; font-weight: 700; margin: 0 0 16px;">${code}</p>
-        <p style="margin-bottom: 0; color: #525252;">This code expires in ${Math.round(config.authOtpTtlSeconds / 60)} minutes.</p>
+        <p style="margin-bottom: 12px; color: #525252;">This code expires in ${Math.round(config.authOtpTtlSeconds / 60)} minutes.</p>
+        <p style="margin-bottom: 0; color: #525252; font-size: 13px;">By continuing, you agree to the Thryftverse ${AGREEMENT_EMAIL_LINKS}.</p>
       </div>
     `.trim(),
   };
@@ -484,23 +498,148 @@ async function createAuthUserFromIdentity(
     email: string | null;
     emailVerified: boolean;
     usernameHint?: string | null;
+    /** The provider's display name when the provider supplied one (Google
+     *  tokeninfo `name`; Apple's client-forwarded first-auth `fullName`).
+     *  Stored as the profile display name — a suggestion the user can
+     *  change, never an identity claim. */
+    displayName?: string | null;
   }
 ): Promise<AuthUserRow> {
   const userId = createPublicToken('usr');
   const emailVerifiedAt = input.email && input.emailVerified ? new Date().toISOString() : null;
   const username = createUsernameSeed(input.email, input.usernameHint?.trim() || 'member');
+  const displayName = input.displayName?.trim() ? input.displayName.trim().slice(0, 120) : null;
 
   const result = await client.query<AuthUserRow>(
     `
-      INSERT INTO users (id, username, email, role, email_verified_at)
-      VALUES ($1, $2, $3, 'user', $4)
+      INSERT INTO users (id, username, email, role, email_verified_at, display_name)
+      VALUES ($1, $2, $3, 'user', $4, $5)
       RETURNING id, username, email, role, password_hash, email_verified_at, two_factor_enabled
     `,
-    [userId, username, input.email, emailVerifiedAt]
+    [userId, username, input.email, emailVerifiedAt, displayName]
   );
 
   recordUserSignup('oauth');
   return result.rows[0];
+}
+
+// ── Account-creation agreement capture (onboarding/auth closure) ─────
+//
+// THE MECHANISM, chosen honestly: every account-creation path now records
+// the terms/privacy acceptance server-side in `user_consents` (migration
+// 009 — the existing consent owner, with its DSAR export and erasure
+// coverage). What was true before this helper: the email/password form
+// gated a checkbox CLIENT-side and recorded nothing server-side, and the
+// passwordless paths recorded nothing at all — so no path could evidence
+// what the user agreed to.
+//
+// The assertion channel differs by path and the evidence says which:
+//   - signup_form   — the form's checkbox. `acceptedTerms: true` on the
+//                     request is an explicit assertion; an absent flag
+//                     (an already-shipped client whose checkbox gated
+//                     submission but never sent it) is recorded as a
+//                     client-gated assertion — the acceptance happened,
+//                     the server simply could not see it.
+//   - magic_link /  — continued use. The magic-link email and the app's
+//     otp / oauth_*    passwordless surfaces carry the legal line
+//                     ("By continuing, you agree to our Terms and Privacy
+//                     Policy"); proceeding under that notice is the
+//                     acceptance. No client assertion exists to carry.
+//
+// Posture: best-effort evidence capture, never a creation gate. A missing
+// active legal_documents row (fresh database without the migration-009
+// seeds) or a write failure is logged and creation proceeds — bricking
+// signup over a legal-data gap is worse than a gap in the evidence trail,
+// and the gap is visible in the logs. Recording runs AFTER the creation
+// transaction commits: inside it, a failed consent INSERT would abort the
+// transaction and take the account with it.
+
+type AgreementMethod = 'signup_form' | 'magic_link' | 'otp' | 'oauth_google' | 'oauth_apple';
+
+const AGREEMENT_DOC_TYPES = ['terms_of_service', 'privacy_policy'] as const;
+
+async function recordAccountCreationAgreement(
+  db: Pool | PoolClient,
+  log: { warn: (obj: object, msg: string) => void },
+  input: {
+    userId: string;
+    method: AgreementMethod;
+    /** 'explicit' — the request asserted acceptance; 'client_gate' — a
+     *  legacy client gated it client-side; 'continued_use' — the passwordless
+     *  notice carried the legal line. */
+    assertion: 'explicit' | 'client_gate' | 'continued_use';
+    ipAddress?: string | null;
+    userAgent?: string | null;
+  }
+): Promise<void> {
+  try {
+    for (const docType of AGREEMENT_DOC_TYPES) {
+      const document = await db.query<{ id: string; version: string }>(
+        `
+          SELECT id, version
+          FROM legal_documents
+          WHERE doc_type = $1
+            AND is_active = TRUE
+          ORDER BY effective_at DESC
+          LIMIT 1
+        `,
+        [docType]
+      );
+
+      const documentRow = document.rows[0];
+      if (!documentRow) {
+        // No active document to record against — the acceptance cannot be
+        // evidenced. Logged, not fabricated: a consent row pointing at a
+        // document that does not exist would be a worse record than none.
+        log.warn(
+          { userId: input.userId, method: input.method, docType },
+          'No active legal document to record account-creation agreement against'
+        );
+        continue;
+      }
+
+      await db.query(
+        `
+          INSERT INTO user_consents (
+            user_id,
+            document_id,
+            accepted,
+            accepted_at,
+            ip_address,
+            user_agent,
+            evidence
+          )
+          VALUES ($1, $2, TRUE, NOW(), $3, $4, $5::jsonb)
+          ON CONFLICT (user_id, document_id)
+          DO UPDATE SET
+            accepted = TRUE,
+            accepted_at = NOW(),
+            ip_address = EXCLUDED.ip_address,
+            user_agent = EXCLUDED.user_agent,
+            evidence = user_consents.evidence || EXCLUDED.evidence,
+            updated_at = NOW()
+        `,
+        [
+          input.userId,
+          documentRow.id,
+          input.ipAddress ?? null,
+          input.userAgent ?? null,
+          JSON.stringify({
+            source: 'account_creation',
+            method: input.method,
+            assertion: input.assertion,
+            documentType: docType,
+            documentVersion: documentRow.version,
+          }),
+        ]
+      );
+    }
+  } catch (error) {
+    log.warn(
+      { err: error, userId: input.userId, method: input.method },
+      'Failed to record account-creation agreement'
+    );
+  }
 }
 
 function normalizeAuthRole(role: string | null | undefined): AuthRole {
@@ -524,7 +663,18 @@ function toAuthUserPayload(row: Pick<AuthUserRow, 'id' | 'username' | 'email' | 
 
 function toAuthSuccessPayload(
   user: AuthUserRow,
-  authSession: Awaited<ReturnType<typeof issueAuthSession>>
+  authSession: Awaited<ReturnType<typeof issueAuthSession>>,
+  creation?: {
+    /** True when THIS request created the account. The client uses it to
+     *  arm the first-run moments (identity completion, security nudge)
+     *  exactly once, at the moment of creation — never on every sign-in. */
+    accountCreated?: boolean;
+    /** The display name the provider supplied at creation (Google tokeninfo
+     *  `name`; Apple's client-forwarded first-auth `fullName`, or null when
+     *  the provider supplied none). Present only on the passwordless
+     *  creation outcomes. */
+    providerDisplayName?: string | null;
+  }
 ) {
   return {
     ok: true,
@@ -533,6 +683,10 @@ function toAuthSuccessPayload(
     refreshToken: authSession.refreshToken,
     accessTokenExpiresInSeconds: authSession.accessTokenExpiresInSeconds,
     refreshTokenExpiresAt: authSession.refreshTokenExpiresAt,
+    ...(creation?.accountCreated ? { accountCreated: true as const } : {}),
+    ...(creation?.providerDisplayName !== undefined
+      ? { providerDisplayName: creation.providerDisplayName }
+      : {}),
   };
 }
 
@@ -541,6 +695,10 @@ async function issueSessionForAuthUser(
   request: {
     headers: Record<string, string | string[] | undefined>;
     ip: string;
+  },
+  creation?: {
+    accountCreated?: boolean;
+    providerDisplayName?: string | null;
   }
 ) {
   const authSession = await issueAuthSession(
@@ -554,10 +712,13 @@ async function issueSessionForAuthUser(
     }
   );
 
-  return toAuthSuccessPayload(user, authSession);
+  return toAuthSuccessPayload(user, authSession, creation);
 }
 
-async function resolveUserFromSocialIdentity(identity: VerifiedSocialIdentity, db: Pool): Promise<AuthUserRow> {
+async function resolveUserFromSocialIdentity(
+  identity: VerifiedSocialIdentity,
+  db: Pool
+): Promise<{ user: AuthUserRow; created: boolean }> {
   const normalizedEmail = identity.email && identity.emailVerified
     ? normalizeAuthEmail(identity.email)
     : null;
@@ -594,6 +755,7 @@ async function resolveUserFromSocialIdentity(identity: VerifiedSocialIdentity, d
         email: normalizedEmail,
         emailVerified: identity.emailVerified,
         usernameHint: identity.provider,
+        displayName: identity.displayName,
       });
       createdUserId = user.id;
     } else if (normalizedEmail) {
@@ -660,7 +822,7 @@ async function resolveUserFromSocialIdentity(identity: VerifiedSocialIdentity, d
     }
 
     await client.query('COMMIT');
-    return user;
+    return { user, created: createdUserId !== null };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -771,6 +933,12 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
             username: { type: 'string', minLength: 3, maxLength: 32 },
             password: { type: 'string', minLength: 8, maxLength: 128 },
             referralCode: { type: 'string', maxLength: 32 },
+            // The form's terms checkbox. Optional on the wire: an
+            // already-shipped client gated acceptance client-side and never
+            // sent it (recorded as a client-gated assertion). An explicit
+            // false is refused — an account is never created without
+            // acceptance.
+            acceptedTerms: { type: 'boolean' },
           },
           additionalProperties: false,
         },
@@ -788,10 +956,24 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         username: z.string().trim().min(3).max(32),
         password: z.string().min(8).max(128),
         referralCode: z.string().trim().min(4).max(32).optional(),
+        acceptedTerms: z.boolean().optional(),
       });
 
       const payload = bodySchema.parse(request.body ?? {});
       const email = payload.email.trim().toLowerCase();
+
+      // An explicit refusal is not an acceptance — the account is not
+      // created. (Absent = legacy client whose checkbox gated submission;
+      // recorded as a client-gated assertion, see recordAccountCreation-
+      // Agreement.)
+      if (payload.acceptedTerms === false) {
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'Please accept the Terms to create your account.',
+          code: 'TERMS_NOT_ACCEPTED',
+        };
+      }
 
       const existing = await db.query<{ id: string }>(
         `
@@ -939,6 +1121,18 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
       const user = createResult.rows[0];
       recordUserSignup('email');
 
+      // Agreement capture (see recordAccountCreationAgreement): the form's
+      // checkbox is the assertion channel — explicit when the request
+      // carried it, client-gated for an already-shipped client that never
+      // sent it. Best-effort, post-creation, never a creation gate.
+      await recordAccountCreationAgreement(db, request.log, {
+        userId: user.id,
+        method: 'signup_form',
+        assertion: payload.acceptedTerms === true ? 'explicit' : 'client_gate',
+        ipAddress: requestIp,
+        userAgent: resolveRequestUserAgent(request),
+      });
+
       // FR-06: entity-graph links for the new account. Fail-open — a
       // link-write failure must never break signup.
       recordAuthEntityLinks(db, request.log, {
@@ -1051,6 +1245,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
           refreshToken: authSession.refreshToken,
           accessTokenExpiresInSeconds: authSession.accessTokenExpiresInSeconds,
           refreshTokenExpiresAt: authSession.refreshTokenExpiresAt,
+          accountCreated: true as const,
           nextAction: { type: 'verify_email', route: '/auth/verify-email' } satisfies SignupNextAction,
         };
       }
@@ -1064,6 +1259,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         refreshToken: authSession.refreshToken,
         accessTokenExpiresInSeconds: authSession.accessTokenExpiresInSeconds,
         refreshTokenExpiresAt: authSession.refreshTokenExpiresAt,
+        accountCreated: true as const,
       };
     }
   );
@@ -1647,7 +1843,19 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         };
       }
 
-      const user = await resolveUserFromSocialIdentity(identity, db);
+      const { user, created } = await resolveUserFromSocialIdentity(identity, db);
+
+      if (created) {
+        // Agreement capture — continued use under the legal line the app's
+        // auth surfaces carry (the Google button sits above it).
+        await recordAccountCreationAgreement(db, request.log, {
+          userId: user.id,
+          method: 'oauth_google',
+          assertion: 'continued_use',
+          ipAddress: request.ip,
+          userAgent: resolveRequestUserAgent(request),
+        });
+      }
 
       if (user.two_factor_enabled) {
         const twoFactorClient = await db.connect();
@@ -1711,7 +1919,9 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         }
       }
 
-      return issueSessionForAuthUser(user, request);
+      return issueSessionForAuthUser(user, request, created
+        ? { accountCreated: true, providerDisplayName: identity.displayName }
+        : undefined);
     }
   );
 
@@ -1738,6 +1948,13 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         nonce: z.string().min(16).max(512).optional(),
         twoFactorCode: z.string().trim().min(4).max(12).optional(),
         recoveryCode: z.string().trim().min(6).max(32).optional(),
+        // Apple's identity token carries NO name claim. The name arrives on
+        // the authorization response (expo-apple-authentication's
+        // credential.fullName) on FIRST authorization only — later sign-ins
+        // forward nothing. Client-asserted and optional: it seeds the
+        // profile display name as a suggestion, never an identity claim
+        // (see VerifiedSocialIdentity.displayName).
+        fullName: z.string().trim().min(1).max(120).optional(),
       });
 
       const payload = bodySchema.parse(request.body ?? {});
@@ -1753,7 +1970,26 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         };
       }
 
-      const user = await resolveUserFromSocialIdentity(identity, db);
+      // The verifier returns displayName: null for Apple (the token has no
+      // name claim); the client-forwarded first-auth fullName is attached
+      // here, with its provenance documented on the field.
+      if (payload.fullName) {
+        identity = { ...identity, displayName: payload.fullName };
+      }
+
+      const { user, created } = await resolveUserFromSocialIdentity(identity, db);
+
+      if (created) {
+        // Agreement capture — continued use under the legal line the app's
+        // auth surfaces carry (the Apple button sits above it).
+        await recordAccountCreationAgreement(db, request.log, {
+          userId: user.id,
+          method: 'oauth_apple',
+          assertion: 'continued_use',
+          ipAddress: request.ip,
+          userAgent: resolveRequestUserAgent(request),
+        });
+      }
 
       if (user.two_factor_enabled) {
         const twoFactorClient = await db.connect();
@@ -1817,7 +2053,9 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         }
       }
 
-      return issueSessionForAuthUser(user, request);
+      return issueSessionForAuthUser(user, request, created
+        ? { accountCreated: true, providerDisplayName: identity.displayName }
+        : undefined);
     }
   );
 
@@ -1939,6 +2177,9 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       const client = await db.connect();
       let user: AuthUserRow | null = null;
+      // Set when THIS consume created the account — drives the agreement
+      // capture and the accountCreated response flag below.
+      let accountCreated = false;
       let failure:
         | {
             status: number;
@@ -1998,6 +2239,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
                 emailVerified: true,
                 usernameHint: 'email',
               });
+              accountCreated = true;
             } else {
               const maybeVerified = await client.query<AuthUserRow>(
                 `
@@ -2100,7 +2342,22 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         };
       }
 
-      return issueSessionForAuthUser(user, request);
+      if (accountCreated) {
+        // Agreement capture — continued use. The magic-link email carries
+        // the legal line (buildMagicLinkEmail); the record names that
+        // channel so the evidence says how the acceptance was asserted.
+        await recordAccountCreationAgreement(db, request.log, {
+          userId: user.id,
+          method: 'magic_link',
+          assertion: 'continued_use',
+          ipAddress: resolveRequestIpAddress(request),
+          userAgent: resolveRequestUserAgent(request),
+        });
+      }
+
+      return issueSessionForAuthUser(user, request, accountCreated
+        ? { accountCreated: true }
+        : undefined);
     }
   );
 
@@ -2224,6 +2481,9 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       const client = await db.connect();
       let user: AuthUserRow | null = null;
+      // Set when THIS verify created the account — drives the agreement
+      // capture and the accountCreated response flag below.
+      let accountCreated = false;
       let failure:
         | {
             status: number;
@@ -2318,6 +2578,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
                 emailVerified: true,
                 usernameHint: 'otp',
               });
+              accountCreated = true;
             } else {
               const maybeVerified = await client.query<AuthUserRow>(
                 `
@@ -2421,7 +2682,21 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         };
       }
 
-      return issueSessionForAuthUser(user, request);
+      if (accountCreated) {
+        // Agreement capture — continued use. The OTP email carries the
+        // legal line (buildOtpEmail); the record names that channel.
+        await recordAccountCreationAgreement(db, request.log, {
+          userId: user.id,
+          method: 'otp',
+          assertion: 'continued_use',
+          ipAddress: resolveRequestIpAddress(request),
+          userAgent: resolveRequestUserAgent(request),
+        });
+      }
+
+      return issueSessionForAuthUser(user, request, accountCreated
+        ? { accountCreated: true }
+        : undefined);
     }
   );
 

@@ -28,6 +28,12 @@ export interface VerificationStatusSectionProps {
   /** Resolved failure copy for the send action (rate-limit / offline /
    *  delivery). Rendered in the danger tone over the subtitle slot. */
   verificationSendError?: string;
+  /** The pending row's action: opens the full status machine (what is
+   *  being checked, the review estimate, the timeline). Without it the
+   *  pending row stays a status read — a pending user who started
+   *  verification and left must be able to RETURN to an honest wait
+   *  state, not a dead "under review" label. */
+  onViewPendingStatus?: () => void;
 }
 
 interface VerificationRowProps {
@@ -183,6 +189,7 @@ export function VerificationStatusSection({
   onSendVerificationEmail,
   verificationSendState = 'idle',
   verificationSendError,
+  onViewPendingStatus,
 }: VerificationStatusSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('verification');
@@ -207,6 +214,13 @@ export function VerificationStatusSection({
   const emailRowBusy = verificationSendState === 'sending';
   const showErrorSubtitle = emailSendable && verificationSendState === 'error' && !!verificationSendError;
 
+  // The pending row's action: the full status machine. A pending identity
+  // is not actionable (starting a second session while one is in flight is
+  // wrong), but it is navigable — the wait state with the review estimate
+  // and timeline is the honest surface a returning user lands on.
+  const identityPendingViewable =
+    effectiveStatus === 'pending' && onViewPendingStatus !== undefined;
+
   return (
     <View style={styles.container}>
       <VerifiedBanner verified={kycVerified} />
@@ -228,7 +242,8 @@ export function VerificationStatusSection({
         value={t(identityKeys.valueKey)}
         verified={effectiveStatus === 'verified'}
         pending={effectiveStatus === 'pending'}
-        onPress={showIdentityButton ? onStartKyc : undefined}
+        onPress={showIdentityButton ? onStartKyc : identityPendingViewable ? onViewPendingStatus : undefined}
+        pressLabel={identityPendingViewable ? t('steps.identityPendingViewA11y') : undefined}
       />
 
       <View

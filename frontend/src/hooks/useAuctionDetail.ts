@@ -3,7 +3,7 @@ import { useToast } from '../context/ToastContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useSignupWall } from '../hooks/useSignupWall';
-import { parseApiError } from '../lib/apiClient';
+import { isMutationOutcomeUnknown, parseApiError } from '../lib/apiClient';
 import { requestPushPermissionWithSoftAsk } from '../lib/pushPermission';
 import { useRealtimeEvent } from '../platform/realtime';
 import {
@@ -44,6 +44,10 @@ import {
 } from '../utils/auctionDetailLogic';
 import { createStableId } from '../utils/createStableId';
 import { useStore } from '../store/useStore';
+import {
+  captureBidIntent,
+  clearBidIntent,
+} from '../services/bidIntentStore';
 import { waitForPaymentIntentSettlement } from '../services/checkoutPaymentIntent';
 import {
   fetchPaymentIntentSheetConfig,
@@ -761,12 +765,44 @@ export function useAuctionDetail(
     }
     setIsSubmittingBid(true);
 
+    // The in-flight intent is persisted BEFORE the POST (services/
+    // bidIntentStore): a session that dies mid-bid remounts the navigator
+    // and destroys the sheet that would reconcile it — the record is the
+    // only thing that survives to resolve the outcome after sign-in, via
+    // the same lookup-by-key idempotency path the sheet uses in-session.
+    const intentUserId = currentUser?.id;
+    if (intentUserId) {
+      captureBidIntent({
+        userId: intentUserId,
+        auctionId: auction.id,
+        auctionTitle: auction.title,
+        amountGbp: gbpAmount,
+        idempotencyKey,
+        dispatchedAt: new Date().toISOString(),
+      });
+    }
+
     try {
       const result = await placeAuctionBid(auction.id, { amountGbp: gbpAmount, idempotencyKey, maxBidGbp });
+      // Committed — the outcome is known; the recovery record's job is done.
+      if (intentUserId) {
+        clearBidIntent(intentUserId, auction.id);
+      }
       // Post-success refresh — do not convert to error if refresh fails
       await fetchDetail();
       return result;
     } catch (err) {
+      // A definitive refusal (4xx, non-408) also resolves the outcome —
+      // nothing committed under this key. Only the AMBIGUOUS window keeps
+      // the record: that is precisely the state the post-sign-in resume
+      // exists for. Classification rides the shared mutation-outcome
+      // predicate, never error prose.
+      if (intentUserId) {
+        const parsed = parseApiError(err, '');
+        if (!isMutationOutcomeUnknown(parsed, isOffline)) {
+          clearBidIntent(intentUserId, auction.id);
+        }
+      }
       // Sheet owns reconciliation refresh — parent does not duplicate
       throw err;
     } finally {

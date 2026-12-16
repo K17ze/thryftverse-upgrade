@@ -9,6 +9,23 @@ export interface VerifiedSocialIdentity {
   providerUserId: string;
   email: string | null;
   emailVerified: boolean;
+  /**
+   * The provider's display name for this person, when the provider supplies
+   * one. Provenance differs by provider and the difference is load-bearing:
+   *
+   *   - Google: read from the verified tokeninfo payload (`name`). The
+   *     tokeninfo endpoint is Google's own verified response to a Google-
+   *     signed token, so the name is provider-asserted, not client-asserted.
+   *   - Apple: Apple's identity token carries NO name claim. The name
+   *     arrives on the authorization response (`fullName`) on FIRST
+   *     authorization only — later sign-ins send nothing — and the client
+   *     forwards it. It is therefore client-asserted and may be absent on
+   *     every sign-in after the first.
+   *
+   * Either way it is a display-name suggestion for the profile, never an
+   * identity claim: identity remains `provider + providerUserId`.
+   */
+  displayName: string | null;
 }
 
 interface GoogleTokenInfoPayload {
@@ -17,6 +34,7 @@ interface GoogleTokenInfoPayload {
   iss?: string;
   email?: string;
   email_verified?: string | boolean;
+  name?: string;
 }
 
 const APPLE_ISSUER = 'https://appleid.apple.com';
@@ -95,6 +113,9 @@ export async function verifyGoogleIdentityToken(idToken: string): Promise<Verifi
     providerUserId,
     email: asNonEmptyString(payload.email),
     emailVerified: asBooleanLike(payload.email_verified),
+    // Google's tokeninfo response carries the account name; it is part of
+    // the verified payload, so carrying it is safe (see the field doc).
+    displayName: asNonEmptyString(payload.name),
   };
 }
 
@@ -137,6 +158,10 @@ export async function verifyAppleIdentityToken(
     providerUserId,
     email: asNonEmptyString(payload.email),
     emailVerified: asBooleanLike(payload.email_verified),
+    // Apple's identity token has no name claim — the caller (the route)
+    // supplies the client-forwarded fullName separately; see the field doc
+    // on VerifiedSocialIdentity.displayName.
+    displayName: null,
   };
 }
 

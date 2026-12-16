@@ -30,6 +30,7 @@ import Reanimated, {
 import { Motion } from '../theme/motionTokens';
 import { TAB_SELECTION_CHROME } from './tabSelectionChrome';
 import { getTabLabelTypography } from './tabLabelTypography';
+import { IdentityCompletionSheet } from '../components/auth/IdentityCompletionSheet';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 // State-aware labels use React Navigation's supported tabBarLabel callback.
@@ -514,6 +515,14 @@ export default function TabNavigator() {
           }
         />
       </Tab.Navigator>
+
+      {/* The post-passwordless-creation identity-completion moment. Mounted
+          here — the shell every passwordless creation lands on — so the
+          sheet appears over whichever tab the user arrives at and never
+          blocks the feed: it is skippable, one-shot per account, and the
+          seeded handle remains until they choose. Self-gating: renders
+          nothing unless the auth service armed this account. */}
+      <IdentityCompletionSheet />
 
     </View>
     </GestureDetector>

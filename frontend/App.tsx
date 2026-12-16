@@ -86,6 +86,7 @@ import { trackScreenView } from './src/lib/telemetry';
 import { trackScreenChange } from './src/analytics/useScreenTracking';
 import { auditColorContrast } from './src/utils/accessibilityAudit';
 import {BrowserPreviewNotice} from './src/components/BrowserPreviewNotice';
+import {BidIntentOutcomeNotice} from './src/components/BidIntentOutcomeNotice';
 import { OfflineBanner } from './src/components/OfflineBanner';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -960,6 +961,11 @@ export default function App() {
                           Placed at the app root so it covers all child animations. */}
                       <ReducedMotionConfig mode={ReduceMotion.System} />
                       <BrowserPreviewNotice/>
+                      {/* Resolved outcome of a bid whose session died
+                          mid-action — one toast over the authenticated
+                          shell, mounted app-level so it survives the
+                          navigator remount a fresh sign-in causes. */}
+                      <BidIntentOutcomeNotice/>
                       <NavigationContainer
                         ref={navigationRef}
                         theme={premiumNavigationTheme}

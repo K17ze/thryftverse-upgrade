@@ -17,6 +17,7 @@ import { useConnectivity } from '../useConnectivity';
 import { useHaptic } from '../useHaptic';
 import { useUnknownOutcomeReconciliation } from '../useUnknownOutcomeReconciliation';
 import { useToast } from '../../context/ToastContext';
+import { isIdentityVerificationDenial } from '../../utils/identityVerificationDenial';
 import type { UseBiometricGateResult } from '../useBiometricGate';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type {
@@ -123,17 +124,24 @@ export function useConvertSubmission({
   const [step, setStep] = useState<ConvertStep>('amount');
   const [isExecuting, setIsExecuting] = useState(false);
   const [result, setResult] = useState<ConversionResult | null>(null);
-  // The convert failure copy and the support correlation id of the request
-  // that produced it — paired in one state so the reference can never
-  // outlive the failure it was minted for. Null when the failure carried no
+  // The convert failure copy, the support correlation id of the request
+  // that produced it, and whether that failure was the KYC-required
+  // compliance denial — all paired in one state so none can outlive the
+  // failure it was minted for. Null/false when the failure carried no
   // request (reconciliation copy) or the backend echoed none (fail-closed:
-  // the surface hides the reference line).
-  const [errorState, setErrorState] = useState<{ message: string; correlationId: string | null }>({
+  // the surface hides the reference line and offers no verify action).
+  const [errorState, setErrorState] = useState<{
+    message: string;
+    correlationId: string | null;
+    requiresIdentityVerification: boolean;
+  }>({
     message: '',
     correlationId: null,
+    requiresIdentityVerification: false,
   });
   const errorMessage = errorState.message;
   const errorCorrelationId = errorState.correlationId;
+  const errorRequiresIdentityVerification = errorState.requiresIdentityVerification;
   // True while a submitted conversion's outcome is genuinely unknown — a
   // persisted record whose commit state the key-lookup has not yet proven.
   // Exposed so surfaces can render the unknown_outcome treatment and tests
@@ -333,6 +341,7 @@ export function useConvertSubmission({
               setErrorState({
                 message: 'We are still confirming your previous conversion. Check your wallet history before converting a different amount.',
                 correlationId: null,
+                requiresIdentityVerification: false,
               });
               setStep('error');
             }
@@ -386,6 +395,7 @@ export function useConvertSubmission({
           setErrorState({
             message: 'We could not confirm your conversion. Check your wallet history before trying again.',
             correlationId: null,
+            requiresIdentityVerification: false,
           });
           setStep('error');
         }
@@ -405,8 +415,15 @@ export function useConvertSubmission({
       }
       // The failure copy travels with the request's correlation id so the
       // error surface can quote a real support reference (null when the
-      // request carried none — fail-closed).
-      setErrorState({ message: parsed.message, correlationId: parsed.correlationId });
+      // request carried none — fail-closed), and with the denial class:
+      // the KYC-required compliance denial is the one failure whose honest
+      // next action is verification, not a retry that cannot change the
+      // outcome (isIdentityVerificationDenial — the code, never the prose).
+      setErrorState({
+        message: parsed.message,
+        correlationId: parsed.correlationId,
+        requiresIdentityVerification: isIdentityVerificationDenial(parsed.code),
+      });
       haptic.error();
       setStep('error');
     } finally {
@@ -417,14 +434,22 @@ export function useConvertSubmission({
 
   const handleTryAgain = () => {
     haptic.light();
-    setErrorState({ message: '', correlationId: null });
+    setErrorState({ message: '', correlationId: null, requiresIdentityVerification: false });
     setStep('review');
   };
 
   const handleCancelError = () => {
     haptic.light();
-    setErrorState({ message: '', correlationId: null });
+    setErrorState({ message: '', correlationId: null, requiresIdentityVerification: false });
     setStep('amount');
+  };
+
+  /** The KYC-required denial's honest action: the verification flow.
+   *  Routing here is pacing, not nagging — the denial IS "complete
+   *  identity verification", and this is the surface that does it. */
+  const handleVerifyIdentity = () => {
+    haptic.light();
+    navigation.navigate('Verification');
   };
 
   const handleDone = () => {
@@ -455,6 +480,10 @@ export function useConvertSubmission({
     /** Support correlation id of the request that produced `errorMessage` —
      *  null when none exists (fail-closed: the surface hides the line). */
     errorCorrelationId,
+    /** True when the failure on screen is the KYC-required compliance
+     *  denial — the error step swaps its futile "Try again" for the
+     *  verification action. */
+    errorRequiresIdentityVerification,
     isExecuting,
     unknownOutcome,
     canReview,
@@ -465,6 +494,7 @@ export function useConvertSubmission({
     handleCancelAuth,
     handleTryAgain,
     handleCancelError,
+    handleVerifyIdentity,
     handleDone,
     handleBack,
   };

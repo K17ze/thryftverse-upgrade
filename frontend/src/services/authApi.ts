@@ -8,6 +8,8 @@ import {
   setAuthSessionForGeneration,
 } from '../lib/apiClient';
 import type { FetchJsonOptions } from '../lib/apiClient';
+import { armIdentityCompletion } from './identityCompletion';
+import { armSecurityNudge } from './securityNudge';
 
 /**
  * Interactive auth submissions (login, OTP, magic link, password reset)
@@ -72,6 +74,15 @@ interface AuthSuccessResponse {
   refreshToken: string;
   accessTokenExpiresInSeconds: number;
   refreshTokenExpiresAt: string;
+  /** True when THIS request created the account (present on the
+   *  creation-issuing outcomes of every passwordless path). Drives the
+   *  first-run moments exactly once, at creation — never on a returning
+   *  sign-in. */
+  accountCreated?: boolean;
+  /** The display name the provider supplied at creation (Google tokeninfo
+   *  name; Apple's client-forwarded first-auth fullName, or null when the
+   *  provider supplied none). Passwordless creation outcomes only. */
+  providerDisplayName?: string | null;
 }
 
 interface AuthFailureResponse {
@@ -109,6 +120,10 @@ interface SignupSessionSuccess {
   accessTokenExpiresInSeconds: number;
   refreshTokenExpiresAt: string;
   nextAction?: { type: 'verify_email'; route: string };
+  /** True when THIS request created the account — arms the post-signup
+   *  security nudge (the email/password path has a chosen handle, so no
+   *  identity-completion moment). */
+  accountCreated?: boolean;
 }
 
 interface SignupUnderReviewSuccess {
@@ -344,6 +359,36 @@ function toStoreUser(user: AuthUser) {
   };
 }
 
+/**
+ * Arm the first-run moments at the boundary that owns the creation facts:
+ * the auth service layer, right where the session is persisted. The
+ * backend's `accountCreated` flag is the honest signal — a returning
+ * sign-in carries no flag and arms nothing.
+ *
+ *   - Security nudge: armed for every newly created account (the password
+ *     path chose a handle but still has no 2FA yet).
+ *   - Identity completion: armed for passwordless creations only — those
+ *     carry the machine-seeded handle and possibly no provider name. The
+ *     email/password path's user chose their handle at signup, so the
+ *     moment would be redundant there.
+ */
+function armFirstRunMoments(
+  payload: { user: AuthUser; accountCreated?: boolean; providerDisplayName?: string | null },
+  options: { passwordless: boolean },
+): void {
+  if (payload.accountCreated !== true) {
+    return;
+  }
+  armSecurityNudge(payload.user.id);
+  if (options.passwordless) {
+    armIdentityCompletion({
+      userId: payload.user.id,
+      username: payload.user.username,
+      providerDisplayName: payload.providerDisplayName ?? null,
+    });
+  }
+}
+
 function isAuthSuccess(payload: AuthSuccessResponse | AuthFailureResponse): payload is AuthSuccessResponse {
   return payload.ok === true;
 }
@@ -519,7 +564,16 @@ export async function loginWithPassword(input: {
   }
 }
 
-export async function signupWithPassword(input: { username: string; email: string; password: string; referralCode?: string }): Promise<SignupResult> {
+export async function signupWithPassword(input: {
+  username: string;
+  email: string;
+  password: string;
+  referralCode?: string;
+  /** The form's terms checkbox — sent explicitly so the backend records an
+   *  explicit acceptance assertion (absent = an already-shipped client
+   *  whose checkbox gated submission; recorded as client-gated). */
+  acceptedTerms?: boolean;
+}): Promise<SignupResult> {
   try {
     const payload = await fetchJson<
       SignupSuccessResponse | (AuthFailureResponse & { code?: string; nextAction?: SignupNextAction })
@@ -557,6 +611,7 @@ export async function signupWithPassword(input: { username: string; email: strin
     // report the outcome so the screen routes step_up signups to the
     // verification surface.
     await persistAuthSession(payload);
+    armFirstRunMoments(payload, { passwordless: false });
 
     return {
       outcome: payload.nextAction?.type === 'verify_email' ? 'verify_email' : 'allow',
@@ -686,6 +741,7 @@ export async function loginWithGoogleIdToken(idToken: string) {
     }
 
     await persistAuthSession(payload);
+    armFirstRunMoments(payload, { passwordless: true });
 
     return {
       user: payload.user,
@@ -703,13 +759,22 @@ export async function loginWithGoogleIdToken(idToken: string) {
  * (assertAppleNonceClaim) so a token minted for a different attempt is
  * refused. Optional on the wire only for the rollout grace window — every
  * current client generates one.
+ *
+ * `fullName` is expo-apple-authentication's `credential.fullName` — Apple
+ * supplies the user's name on FIRST authorization only; later sign-ins
+ * forward nothing (the identity token carries no name claim). The backend
+ * seeds the profile display name with it as a suggestion and reports it
+ * back on the creation response; absent stays honestly absent.
  */
-export async function loginWithAppleIdentityToken(identityToken: string, nonce?: string) {
+export async function loginWithAppleIdentityToken(identityToken: string, nonce?: string, fullName?: string | null) {
   try {
+    const body: Record<string, string> = { identityToken };
+    if (nonce) body.nonce = nonce;
+    if (fullName) body.fullName = fullName;
     const payload = await fetchJson<AuthSuccessResponse | AuthFailureResponse>('/auth/oauth/apple', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(nonce ? { identityToken, nonce } : { identityToken }),
+      body: JSON.stringify(body),
     }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
@@ -717,6 +782,7 @@ export async function loginWithAppleIdentityToken(identityToken: string, nonce?:
     }
 
     await persistAuthSession(payload);
+    armFirstRunMoments(payload, { passwordless: true });
 
     return {
       user: payload.user,
@@ -769,6 +835,7 @@ export async function consumeMagicLink(input: {
     }
 
     await persistAuthSession(payload);
+    armFirstRunMoments(payload, { passwordless: true });
 
     return {
       user: payload.user,
@@ -822,6 +889,7 @@ export async function verifyEmailOtp(input: {
     }
 
     await persistAuthSession(payload);
+    armFirstRunMoments(payload, { passwordless: true });
 
     return {
       user: payload.user,

@@ -12,6 +12,7 @@ import { useConnectivity } from '../useConnectivity';
 import { useHaptic } from '../useHaptic';
 import { useUnknownOutcomeReconciliation } from '../useUnknownOutcomeReconciliation';
 import { useToast } from '../../context/ToastContext';
+import { isIdentityVerificationDenial } from '../../utils/identityVerificationDenial';
 import { createStableId } from '../../utils/createStableId';
 import { getDefaultWithdrawDisplayAmount } from '../../utils/currencyAuthoringFlows';
 import { track } from '../../analytics';
@@ -279,7 +280,20 @@ export function useWithdrawSubmission({
       // mismatching the old one. Unknown outcomes keep the key (handled above).
       idempotencyKeyRef.current = null;
 
-      show(parsed.message, 'error');
+      // The KYC-required compliance denial (payout-account settlement gate)
+      // is the one deterministic failure with a self-resolvable fix: the
+      // toast carries the verification action instead of leaving a dead-end
+      // reason. Branch on the code, never the prose
+      // (isIdentityVerificationDenial). A plain retry cannot change the
+      // outcome until verification completes.
+      if (isIdentityVerificationDenial(parsed.code)) {
+        show(parsed.message, 'error', {
+          action: {
+            label: 'Verify identity',
+            onPress: () => navigation.navigate('Verification') } });
+      } else {
+        show(parsed.message, 'error');
+      }
       setStep('form');
     } finally {
       setIsWithdrawing(false);

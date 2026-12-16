@@ -9,6 +9,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
 import { useStore } from '../../store/useStore';
 import { consumeMagicLink, loginWithAppleIdentityToken, loginWithGoogleIdToken, type MagicLinkConsumeError } from '../../services/authApi';
+import { getLatestUnresolvedBidIntent, type BidIntent } from '../../services/bidIntentStore';
 import { generateAuthNonce } from '../../lib/authNonce';
 import { authFailureMessage, isAuthTransportError } from '../../components/login/loginViewModels';
 import { isPasskeySupported, loginWithPasskey } from '../../services/passkeyApi';
@@ -63,6 +64,17 @@ export function useAuthLanding() {
       clearSessionExpiredNotice();
     }
   }, [sessionExpiredNotice, clearSessionExpiredNotice]);
+
+  // The session-death resume line: a bid whose POST was lost to a dead
+  // session left an unresolved record (services/bidIntentStore) — the
+  // navigator remount destroyed the sheet that would have reconciled it.
+  // Read once on mount: the line states the interruption truthfully and
+  // points at checking after sign-in, where the lookup-by-key path
+  // resolves the actual outcome.
+  const [bidIntentResume, setBidIntentResume] = useState<BidIntent | null>(null);
+  useEffect(() => {
+    setBidIntentResume(getLatestUnresolvedBidIntent());
+  }, []);
 
   // Prevent crash when OAuth client IDs are not configured in dev builds
   const hasGoogleOAuth = Boolean(
@@ -334,7 +346,20 @@ export function useAuthLanding() {
         throw new Error(t('errors.appleTokenMissing'));
       }
 
-      const result = await loginWithAppleIdentityToken(credential.identityToken, nonce);
+      // credential.fullName arrives on FIRST Apple authorization only —
+      // later sign-ins forward nothing (the identity token carries no name
+      // claim). It is a name-parts object; the SDK's formatFullName
+      // composes it (locale-aware) into the display name the backend
+      // seeds the profile with and reports back on the creation response.
+      // Absent stays honestly absent.
+      const appleFullName = credential.fullName
+        ? AppleAuthentication.formatFullName(credential.fullName)
+        : null;
+      const result = await loginWithAppleIdentityToken(
+        credential.identityToken,
+        nonce,
+        appleFullName && appleFullName.trim().length > 0 ? appleFullName : null
+      );
       login(result.storeUser);
       setTwoFactorEnabled(result.user.twoFactorEnabled);
       navigation.replace('MainTabs');
@@ -365,6 +390,7 @@ export function useAuthLanding() {
     setIsDevBypassLoading,
     authError,
     setAuthError,
+    bidIntentResume,
     magicLinkTwoFactorRequired,
     magicLinkTwoFactorCode,
     setMagicLinkTwoFactorCode,

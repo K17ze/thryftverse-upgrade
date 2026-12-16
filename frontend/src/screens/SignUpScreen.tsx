@@ -155,7 +155,18 @@ export default function SignUpScreen() {
         ],
         nonce });
       if (!credential.identityToken) throw new Error(t('signUp.social.missingToken'));
-      const result = await loginWithAppleIdentityToken(credential.identityToken, nonce);
+      // credential.fullName arrives on FIRST Apple authorization only —
+      // the SDK's formatFullName composes it (locale-aware) into the
+      // display name the backend seeds the profile with. Absent stays
+      // honestly absent; the identity-completion moment covers the gap.
+      const appleFullName = credential.fullName
+        ? AppleAuthentication.formatFullName(credential.fullName)
+        : null;
+      const result = await loginWithAppleIdentityToken(
+        credential.identityToken,
+        nonce,
+        appleFullName && appleFullName.trim().length > 0 ? appleFullName : null
+      );
       login(result.storeUser);
       setTwoFactorEnabled(result.user.twoFactorEnabled);
       track('user_signed_up', { method: 'apple' });
@@ -332,6 +343,12 @@ export default function SignUpScreen() {
         username: normalizedUsername,
         email: normalizedEmail,
         password,
+        // The form's checkbox IS the acceptance — sent explicitly so the
+        // backend records an explicit assertion (an already-shipped client
+        // that never sent it is recorded as client-gated; see
+        // recordAccountCreationAgreement). The checkbox gates submission,
+        // so this is always true here.
+        acceptedTerms: true,
         ...(normalizedReferralCode ? { referralCode: normalizedReferralCode } : {}) });
 
       if (result.outcome === 'account_under_review') {
