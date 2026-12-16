@@ -163,7 +163,7 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     expect(analytics('seller.funnel.impressions')).toBe('Discovery impressions');
     expect(analytics('seller.funnel.views')).toBe('Qualified detail views');
     expect(analytics('seller.funnel.saves')).toBe('Vault saves');
-    expect(analytics('seller.funnel.offers')).toBe('Direct offers & inquiries');
+    expect(analytics('seller.funnel.offers')).toBe('Direct offers');
     expect(analytics('seller.funnel.purchases')).toBe('Settled sales');
 
     // Portfolio category distribution
@@ -173,6 +173,97 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
     expect(analytics('listingDetail.comparables.title')).toBe('Market price spectrum');
     expect(analytics('listingDetail.priceHistory.title')).toBe('Price adjustments');
     expect(analytics('seller.listings.velocity')).toBe('Velocity opportunities');
+  });
+
+  describe('Analytics wave 1 — traffic sources, honest CTR, followers, inquiries', () => {
+    const overviewPath = path.resolve(__dirname, '../components/seller/analytics/AnalyticsOverview.tsx');
+    const insightsPath = path.resolve(__dirname, '../components/seller/analytics/useAnalyticsInsights.ts');
+    const viewHookPath = path.resolve(__dirname, '../hooks/itemDetail/useItemDetailData.ts');
+    const listingsApiPath = path.resolve(__dirname, '../services/listingsApi.ts');
+
+    it('the traffic-source, follower and inquiry copy all resolves from the catalogue', async () => {
+      await setI18nLocale('en');
+      const analytics = namespaceT('analytics');
+
+      // The breakdown's source names, its coverage label and the new ledger
+      // rows are keys — a hardcode here would strand every non-English
+      // reader on English source names inside an otherwise localised screen.
+      expect(analytics('seller.trafficSources.title')).toBe('Traffic sources');
+      expect(analytics('seller.trafficSources.search')).toBe('Search');
+      expect(analytics('seller.trafficSources.browse')).toBe('Browse');
+      expect(analytics('seller.trafficSources.recommendations')).toBe('Recommendations');
+      expect(analytics('seller.trafficSources.promotion')).toBe('Promotions');
+      expect(analytics('seller.trafficSources.direct')).toBe('Direct');
+      expect(analytics('seller.trafficSources.deepLink')).toBe('Deep links');
+      expect(analytics('seller.trafficSources.unsourced', { count: 12 })).toBe('12 views arrived without source tracking');
+      expect(analytics('seller.metrics.inquiries')).toBe('Inquiries');
+      expect(analytics('seller.metrics.inquiriesHint')).toBe('Conversations buyers started about your listings');
+      expect(analytics('seller.metrics.followers')).toBe('Followers');
+      expect(analytics('seller.metrics.followersGained', { count: 6 })).toBe('+6 this period');
+      // The CTR hint must state the single-population basis, not the old
+      // all-views-per-impression one.
+      expect(analytics('seller.metrics.clickThroughHint')).toBe('Share of surfaced listings that were viewed');
+    });
+
+    it('computes CTR from recommendation-surfaced views over recommendation impressions — one population', () => {
+      // The defect this wave repairs: all views ÷ recommendation impressions
+      // mixed populations that do not nest, so the "rate" could exceed 100%.
+      // The numerator is the impression-attributed count; the memo must not
+      // reach for funnel.views.
+      const insights = fs.readFileSync(insightsPath, 'utf8');
+      expect(insights).toContain('recommendationViews / impressionsValue');
+      // Fail-closed: an unmeasured numerator suppresses the row (null), it
+      // is never divided as zero.
+      expect(insights).toContain('recommendationViews == null');
+      // The old mixed-population shape must not return.
+      expect(insights).not.toMatch(/clickThroughRate[\s\S]{0,300}funnel\?\.views/);
+    });
+
+    it('renders the traffic-source section fail-closed — no source rows, no section', () => {
+      const overview = fs.readFileSync(overviewPath, 'utf8');
+      const insights = fs.readFileSync(insightsPath, 'utf8');
+
+      // The section exists only when the backend measured sources AND at
+      // least one source has current-period views. A source with no rows is
+      // absent from the payload — the hook never invents a zero row.
+      expect(insights).toMatch(/trafficSources = useMemo\(\(\) => \{[\s\S]*?filter\(\(s\) => s\.views > 0\)[\s\S]*?if \(rows\.length === 0\) return null/);
+      expect(overview).toContain('trafficSources != null');
+      // Deltas appear only over a tracked previous period — an untracked
+      // period never drives a growth claim.
+      expect(overview).toContain('trafficSources.previousPeriodTracked && row.previousViews > 0');
+      // The NULL-source remainder is labelled, not folded silently into a
+      // source bucket.
+      expect(overview).toContain('trafficSources.unsourcedViews > 0');
+      expect(overview).toContain("tt('trafficSources.unsourced'");
+    });
+
+    it('renders the follower row from the payload and never asserts a loss figure', () => {
+      const overview = fs.readFileSync(overviewPath, 'utf8');
+      // `lost` is null until a write path emits unfollow events; the row
+      // must not render a fabricated zero or net for it.
+      expect(overview).toContain('followers != null');
+      expect(overview).not.toContain('followers.lost');
+      // In-window gained renders only when there is growth to report.
+      expect(overview).toContain('followers.gained > 0');
+    });
+
+    it('renders the inquiry row only when the measurement exists', () => {
+      const overview = fs.readFileSync(overviewPath, 'utf8');
+      // A true zero renders (the read happened and found nothing); only an
+      // absent measurement suppresses the row.
+      expect(overview).toContain('inquiries != null');
+    });
+
+    it('threads the view traffic source honestly — known source, or NULL, never a guess', () => {
+      const viewHook = fs.readFileSync(viewHookPath, 'utf8');
+      const listingsApi = fs.readFileSync(listingsApiPath, 'utf8');
+
+      // An explicit route-param source wins; otherwise a sectionKey means
+      // the tap came from a recommendation rail. Absent = NULL.
+      expect(viewHook).toContain("source: trafficSource ?? (sectionKey ? 'recommendations' : undefined)");
+      // The wire body omits an unknown source instead of defaulting it.
+      expect(listingsApi).toMatch(/options\?\.source \? \{ source: options\.source \} : \{\}/);
+    });
   });
 
   describe('Commerce Analytics Domain Logic', () => {

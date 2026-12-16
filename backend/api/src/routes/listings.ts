@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '../lib/auth.js';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
 import { isPubliclyViewableListingStatus } from '../../../../packages/domain/listingStatus.js';
 import { claimAnalyticsWindow, viewerDedupeKey } from '../lib/analyticsDedupe.js';
+import { sanitizeTrafficSource } from '../lib/trafficSources.js';
 
 // ── Listing interaction endpoints ──────────────────────────────────
 //
@@ -58,8 +59,15 @@ app.post('/listings/:listingId/view', async (request, reply) => {
   const bodySchema = z.object({
     idempotencyKey: z.string().min(4).max(200).optional(),
     qualified: z.boolean().optional(),
+    // Client-declared traffic origin (migration 407). Deliberately unbounded
+    // at the schema layer: ANY string is accepted and then sanitised against
+    // the allow-list in lib/trafficSources.ts — an unrecognised value is
+    // stored as NULL (the honest "origin unknown"), never a rejected write.
+    // An analytics field must not be able to fail the viewing flow.
+    source: z.string().optional(),
   });
   const body = bodySchema.parse(request.body ?? {});
+  const source = sanitizeTrafficSource(body.source);
 
   // Verify the listing exists and is public
   const listingResult = await readDb.query<{ seller_id: string; status: string }>(
@@ -126,10 +134,10 @@ app.post('/listings/:listingId/view', async (request, reply) => {
       await ensureUserExists(viewerUserId);
     }
     const inserted = await db.query(
-      `INSERT INTO interactions (user_id, listing_id, action, strength, idempotency_key, created_at)
-       VALUES ($1, $2, $3, 1.0, $4, NOW())
+      `INSERT INTO interactions (user_id, listing_id, action, strength, idempotency_key, source, created_at)
+       VALUES ($1, $2, $3, 1.0, $4, $5, NOW())
        ON CONFLICT DO NOTHING`,
-      [viewerUserId ?? null, listingId, action, idempotencyKey],
+      [viewerUserId ?? null, listingId, action, idempotencyKey, source],
     );
     if (!(inserted.rowCount ?? 0)) {
       // Same client key as an earlier write in this window (e.g. a retry

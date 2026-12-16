@@ -1062,9 +1062,28 @@ export function createListingViewIdempotencyKey(
 }
 
 /**
+ * Client-declared traffic origin of a listing view (backend migration 407).
+ * The server validates against the same allow-list and stores NULL for
+ * anything unrecognised — an omitted source is the honest "origin unknown",
+ * never guessed.
+ */
+export type ListingTrafficSource =
+  | 'search'
+  | 'browse'
+  | 'recommendations'
+  | 'promotion'
+  | 'direct'
+  | 'deep_link';
+
+/**
  * Record a listing view — feeds the `interactions` table so seller
  * analytics (views, conversion rate, top performers) have real data.
  * Fire-and-forget at call sites.
+ *
+ * `source` is set ONLY where the calling surface honestly knows where the
+ * buyer came from (a recommendation rail, a search result, a browse list).
+ * Omitted when unknown — NULL is the truthful state and the server's
+ * per-source breakdown reports coverage instead of guessing it.
  *
  * Honest response contract: `recorded: false` with a `reason`
  * ('deduped' inside the server's 24h per-viewer window, 'self_view',
@@ -1073,7 +1092,7 @@ export function createListingViewIdempotencyKey(
  */
 export async function trackListingView(
   listingId: string,
-  options?: { qualified?: boolean; idempotencyKey?: string }
+  options?: { qualified?: boolean; idempotencyKey?: string; source?: ListingTrafficSource }
 ): Promise<{ ok: boolean; recorded: boolean; reason?: string }> {
   return fetchJson<{ ok: boolean; recorded: boolean; reason?: string }>(
     `/listings/${encodeURIComponent(listingId)}/view`,
@@ -1083,6 +1102,10 @@ export async function trackListingView(
       body: JSON.stringify({
         qualified: options?.qualified ?? false,
         idempotencyKey: options?.idempotencyKey,
+        // Only serialised when known — an absent source stays absent on the
+        // wire so the server's NULL (unknown) is never overwritten with a
+        // default.
+        ...(options?.source ? { source: options.source } : {}),
       }),
     }
   );

@@ -77,4 +77,21 @@ describe('trackListingView — wire contract', () => {
     });
     expect(result).toEqual({ ok: true, recorded: false, reason: 'deduped' });
   });
+
+  it('sends the traffic source through when the caller knows it', async () => {
+    await trackListingView('listing-9', { source: 'search' });
+    const [, init] = fetchJsonMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.source).toBe('search');
+  });
+
+  it('omits the source entirely when unknown — NULL is the honest origin, never a default', async () => {
+    await trackListingView('listing-9', { qualified: true });
+    const [, init] = fetchJsonMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    // The key must be absent on the wire, not serialized as null/undefined —
+    // the server's NULL (origin unknown) is the truthful state and must not
+    // be overwritten by a client default.
+    expect('source' in body).toBe(false);
+  });
 });

@@ -720,7 +720,7 @@ export default function CategoryDetailScreen() {
             <PinterestMasonryGrid
               items={gridData}
               onPressItem={(item, initialMediaUri) =>
-                openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, initialMediaUri, sourceSurface: 'CategoryDetail' })
+                openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, initialMediaUri, sourceSurface: 'CategoryDetail', trafficSource: 'browse' })
               }
               numColumns={gridColumns}
               onItemSaveToggle={handleQuickSave}

@@ -142,6 +142,12 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     metricsSection: {
       marginTop: Space.sm,
     },
+    // Traffic-by-source breakdown — a compact ledger group under the main
+    // metric rows. Same hairline-separated row grammar; the header names the
+    // group once, the rows carry only the source name and its figure.
+    trafficSourceSection: {
+      marginTop: Space.md,
+    },
     // eBay traffic-metric row: label + definition on the left, value with a
     // prior-period trend delta on the right. Flat, hairline-separated — same
     // ledger grammar as FlagshipMetricLine, plus the delta channel.

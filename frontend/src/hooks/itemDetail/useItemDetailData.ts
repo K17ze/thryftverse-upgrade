@@ -23,7 +23,7 @@ import {
   setProductSessionId,
   ProductAnalytics,
 } from '../../platform/product';
-import { createListingViewIdempotencyKey, trackListingView } from '../../services/listingsApi';
+import { createListingViewIdempotencyKey, trackListingView, type ListingTrafficSource } from '../../services/listingsApi';
 import { buildPdpRecommendationServe, type PdpRecommendationServe } from '../../platform/product/usePdpRecommendationImpressions';
 import { recordRecentlyViewed } from '../useRecentlyViewed';
 import { trackTelemetryEvent } from '../../lib/telemetry';
@@ -43,6 +43,9 @@ export interface ItemDetailDataRouteContext {
   position?: number;
   reasonCode?: string;
   personalised?: boolean;
+  /** Traffic origin the pushing surface declared (seller analytics
+   *  traffic-by-source). Absent = origin unknown, recorded as NULL. */
+  trafficSource?: ListingTrafficSource;
 }
 
 export interface ItemDetailDataResult {
@@ -95,7 +98,7 @@ export interface ItemDetailDataResult {
 export function useItemDetailData(
   ctx: ItemDetailDataRouteContext,
 ): ItemDetailDataResult {
-  const { itemId, sectionKey, position, reasonCode, personalised } = ctx;
+  const { itemId, sectionKey, position, reasonCode, personalised, trafficSource } = ctx;
 
   const {
     data: queryData,
@@ -177,6 +180,13 @@ export function useItemDetailData(
       trackListingView(item.id, {
         qualified: true,
         idempotencyKey: viewKeyRef.current?.key,
+        // Traffic source, honestly derived: an explicit route-param source
+        // wins; otherwise a sectionKey means the tap came from a
+        // recommendation rail (the nine section keys are all
+        // recommendation-served) — those items were surfaced by the
+        // recommendation API with logged impressions. Absent = origin
+        // unknown; the server records NULL rather than a guess.
+        source: trafficSource ?? (sectionKey ? 'recommendations' : undefined),
       }).catch(() => {});
       // Feed the shared recently-viewed store so the PDP "Recently
       // viewed" rail (and Home's module) reflect real visits. Best-effort
@@ -193,7 +203,7 @@ export function useItemDetailData(
         });
       }
     }
-  }, [item?.id, sectionKey, position, reasonCode, personalised]);
+  }, [item?.id, sectionKey, position, reasonCode, personalised, trafficSource]);
 
   // Seller trust summary — prefer the backend-backed trust data, fall
   // back to a summary built from the listing's embedded seller.

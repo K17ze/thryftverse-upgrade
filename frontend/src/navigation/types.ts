@@ -9,6 +9,7 @@ import type { CreatorInitialMedia } from '../creator/core/projectStore/compositi
 // The catalogue-import flow's source union lives with the API contract; the param list below names it.
 import type { CatalogSource } from '../services/catalogImportApi';
 import type { BrowseFilterState } from '../store/useStore';
+import type { ListingTrafficSource } from '../services/listingsApi';
 
 // ---------------------------------------------------------------------------
 // Navigator migration: @react-navigation/stack → @react-navigation/native-stack
@@ -112,6 +113,9 @@ export type RootStackParamList = {
     reasonCode?: string;
     /** Whether the item was personalised to the user. */
     personalised?: boolean;
+    /** Traffic origin the pushing surface honestly knows (seller analytics
+     *  traffic-by-source). Absent = origin unknown; never guessed. */
+    trafficSource?: ListingTrafficSource;
   };
   Closet: undefined;
 

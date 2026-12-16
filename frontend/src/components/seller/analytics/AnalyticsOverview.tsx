@@ -95,8 +95,19 @@ function MetricDeltaLine({
   );
 }
 
+/** Traffic-source key → locale key. `deep_link` stores an underscore; the
+ *  catalogue key is camelCase like every other copy key. */
+const TRAFFIC_SOURCE_LABEL_KEY: Record<string, string> = {
+  search: 'search',
+  browse: 'browse',
+  recommendations: 'recommendations',
+  promotion: 'promotion',
+  direct: 'direct',
+  deep_link: 'deepLink',
+};
+
 export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
- const { styles, colors, heroLabel, heroValue, revenueDelta, prevRevenueGbp, periodLabel, comparisonLabel, formatFromFiat, activeDimension, handleDimensionChange, itemsSold, avgOrderValue, totalViews, periodDays, conversionRate, dimensionChartData, chartViewMode, setChartViewMode, chartSeries, salesSparklineValues, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, activeListings } = model;
+ const { styles, colors, heroLabel, heroValue, revenueDelta, prevRevenueGbp, periodLabel, comparisonLabel, formatFromFiat, activeDimension, handleDimensionChange, itemsSold, avgOrderValue, totalViews, periodDays, conversionRate, dimensionChartData, chartViewMode, setChartViewMode, chartSeries, salesSparklineValues, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, activeListings, followers, inquiries, trafficSources } = model;
  return (<>
             {/* ── Dominant metric: Net Sales (flat, no card) ── */}
             <View style={styles.heroMetricWrap}>
@@ -346,6 +357,20 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                   separated
                 />
               ) : null}
+              {/* Mid-funnel engagement: buyer-initiated listing conversations.
+                  A true zero renders — the read happened and found nothing;
+                  only an absent measurement suppresses the row. */}
+              {inquiries != null ? (
+                <MetricDeltaLine
+                  styles={styles}
+                  colors={colors}
+                  label={tt('metrics.inquiries')}
+                  value={groupedNumber(inquiries, 0)}
+                  subLabel={tt('metrics.inquiriesHint')}
+                  delta={null}
+                  separated
+                />
+              ) : null}
               <MetricDeltaLine
                 styles={styles}
                 colors={colors}
@@ -375,7 +400,59 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                   separated
                 />
               ) : null}
+              {/* Followers — current count with in-window gained. `lost` is
+                  null (no write path emits unfollow events yet), so no loss
+                  figure is asserted; the row says nothing about it. */}
+              {followers != null ? (
+                <MetricDeltaLine
+                  styles={styles}
+                  colors={colors}
+                  label={tt('metrics.followers')}
+                  value={groupedNumber(followers.total, 0)}
+                  subLabel={followers.gained > 0 ? tt('metrics.followersGained', { count: groupedNumber(followers.gained, 0) }) : undefined}
+                  delta={null}
+                  separated
+                />
+              ) : null}
             </View>
+
+            {/* ── Traffic by source — migration 407 breakdown ── */}
+            {/* Fail-closed: the section renders only when the backend
+                measured sources AND at least one has current-period views.
+                Deltas appear only when the previous period is itself tracked
+                (post-migration) — an untracked period never drives a growth
+                claim. The unsourced remainder is labelled, never folded
+                silently into a source. */}
+            {trafficSources != null ? (
+              <View style={styles.trafficSourceSection}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{tt('trafficSources.title')}</Text>
+                </View>
+                {trafficSources.rows.map((row) => {
+                  const labelKey = TRAFFIC_SOURCE_LABEL_KEY[row.source] ?? row.source;
+                  const delta =
+                    trafficSources.previousPeriodTracked && row.previousViews > 0
+                      ? ((row.views - row.previousViews) / row.previousViews) * 100
+                      : null;
+                  return (
+                    <MetricDeltaLine
+                      key={row.source}
+                      styles={styles}
+                      colors={colors}
+                      label={tt(`trafficSources.${labelKey}`)}
+                      value={groupedNumber(row.views, 0)}
+                      delta={delta != null ? Math.round(delta * 10) / 10 : null}
+                      separated
+                    />
+                  );
+                })}
+                {trafficSources.unsourcedViews > 0 ? (
+                  <Text style={[styles.metricLineSub, { color: colors.textMuted }]}>
+                    {tt('trafficSources.unsourced', { count: groupedNumber(trafficSources.unsourcedViews, 0) })}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
 
 
  </>);

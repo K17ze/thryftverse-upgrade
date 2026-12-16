@@ -418,6 +418,47 @@ test('a client-supplied idempotency key passes through to the insert', async () 
   assert.equal(insert.params[3], 'pdp_session_abc123');
 });
 
+// ── Traffic source capture (migration 407) ─────────────────────────────────
+// The view endpoint accepts a client-declared source, validates it against
+// the allow-list, and stores NULL for anything unrecognised — an analytics
+// column never rejects a write and never guesses an origin.
+
+test('a known traffic source is stored on the interactions row', async () => {
+  const db = createFakeDb();
+  const app = await buildListingsApp(db);
+  const res = await app.inject({
+    method: 'POST',
+    url: `/listings/${LISTING}/view`,
+    payload: { source: 'search' },
+    remoteAddress: '203.0.113.9',
+  });
+  assert.deepEqual(res.json(), { ok: true, recorded: true });
+  const insert = interactionInserts(db)[0];
+  assert.match(insert.text, /source/, 'the insert must carry the source column');
+  assert.equal(insert.params[4], 'search');
+});
+
+test('an unrecognised traffic source is stored as NULL — the write is never rejected', async () => {
+  const db = createFakeDb();
+  const app = await buildListingsApp(db);
+  const res = await app.inject({
+    method: 'POST',
+    url: `/listings/${LISTING}/view`,
+    payload: { source: 'tiktok_dance' },
+    remoteAddress: '203.0.113.9',
+  });
+  // The call succeeds and the view counts; only the origin is unknown.
+  assert.deepEqual(res.json(), { ok: true, recorded: true });
+  assert.equal(interactionInserts(db)[0].params[4], null);
+});
+
+test('an absent traffic source stays NULL — the honest unknown, never a default', async () => {
+  const db = createFakeDb();
+  const app = await buildListingsApp(db);
+  await view(app, '203.0.113.9');
+  assert.equal(interactionInserts(db)[0].params[4], null);
+});
+
 test('a unique-index conflict on the client key reports deduped, not recorded', async () => {
   const db = createFakeDb();
   // Simulate the ON CONFLICT DO NOTHING path: a retry carrying the same

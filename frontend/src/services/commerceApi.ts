@@ -1152,10 +1152,58 @@ export interface SellerAnalyticsTrend {
 export interface SellerAnalyticsFunnel {
   /** null when the impressions source is unavailable — never fabricate 0. */
   impressions: number | null;
+  /** Views of recommendation-surfaced listings — the CTR numerator, same
+   *  population as `impressions`. null (row suppressed) when the impressions
+   *  source is unavailable; absent on backends predating it. */
+  recommendationViews?: number | null;
   views: number;
   saves: number;
   offers: number;
   purchases: number;
+}
+
+/** Client-declared traffic origin of a listing view (migration 407). */
+export type SellerTrafficSource =
+  | 'search'
+  | 'browse'
+  | 'recommendations'
+  | 'promotion'
+  | 'direct'
+  | 'deep_link';
+
+export interface SellerTrafficSourceRow {
+  source: SellerTrafficSource;
+  /** Views from this source in the current period. */
+  views: number;
+  /** Views from this source in the previous equal period — comparable only
+   *  when `previousPeriodTracked` is true. */
+  previousViews: number;
+}
+
+export interface SellerAnalyticsTrafficBySource {
+  /** Sources with rows in the current OR previous period — a source with no
+   *  rows is absent, never a zero row. The screen renders current-view rows. */
+  sources: SellerTrafficSourceRow[];
+  /** True when the previous period lies entirely at/after source tracking
+   *  began — only then are previousViews comparable (no growth delta over
+   *  an untracked period). */
+  previousPeriodTracked: boolean;
+  /** Current-period views whose source was never recorded (pre-migration
+   *  rows, clients predating capture). Labels the breakdown's coverage
+   *  instead of letting it imply it accounts for every view. */
+  unsourcedViews: number;
+}
+
+export interface SellerAnalyticsFollowers {
+  /** Current follower count — user_follows rows are deleted on unfollow, so
+   *  a window-end snapshot is not reconstructible; this is "now". */
+  total: number;
+  /** Follows created in the period. */
+  gained: number;
+  /** Unfollows in the period. Always null today: no write path emits
+   *  unfollow_seller interactions and the interactions table cannot
+   *  represent a seller-targeted event. Suppressed, never asserted as 0. */
+  lost: number | null;
 }
 
 export interface SellerAnalytics {
@@ -1190,6 +1238,14 @@ export interface SellerAnalytics {
   trend: SellerAnalyticsTrend;
   /** Conversion funnel: impressions → views → saves → offers → purchases. */
   funnel: SellerAnalyticsFunnel;
+  /** Follower growth for the period. Absent/null on backends predating it —
+   *  render nothing, never a fabricated zero. */
+  followers?: SellerAnalyticsFollowers | null;
+  /** Buyer-initiated listing-linked conversations started in the period. */
+  inquiries?: number | null;
+  /** Per-source traffic breakdown. Absent/null when the backend has not run
+   *  migration 407 — the section renders nothing rather than zeros. */
+  trafficBySource?: SellerAnalyticsTrafficBySource | null;
 }
 
 export async function fetchSellerAnalytics(

@@ -19350,14 +19350,28 @@
         "impressions": "Impressions",
         "impressionsHint": "Times your listings appeared in discovery",
         "clickThrough": "Click-through rate",
-        "clickThroughHint": "Detail views per impression",
+        "clickThroughHint": "Share of surfaced listings that were viewed",
         "views": "Views",
         "viewsPerDay": "{{value}} per day",
         "watchlistSaves": "Saves",
+        "inquiries": "Inquiries",
+        "inquiriesHint": "Conversations buyers started about your listings",
         "orders": "Orders",
         "aov": "{{value}} avg order value",
         "conversionRate": "Conversion rate",
-        "sellThrough": "Sell-through rate"
+        "sellThrough": "Sell-through rate",
+        "followers": "Followers",
+        "followersGained": "+{{count}} this period"
+      },
+      "trafficSources": {
+        "title": "Traffic sources",
+        "search": "Search",
+        "browse": "Browse",
+        "recommendations": "Recommendations",
+        "promotion": "Promotions",
+        "direct": "Direct",
+        "deepLink": "Deep links",
+        "unsourced": "{{count}} views arrived without source tracking"
       },
       "basis": {
         "conversion": "{{sold}} sold of {{views}} views",
@@ -19374,7 +19388,7 @@
         "impressions": "Discovery impressions",
         "views": "Qualified detail views",
         "saves": "Vault saves",
-        "offers": "Direct offers & inquiries",
+        "offers": "Direct offers",
         "purchases": "Settled sales"
       },
       "portfolio": {

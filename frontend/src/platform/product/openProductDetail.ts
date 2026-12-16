@@ -1,5 +1,6 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
+import type { ListingTrafficSource } from '../../services/listingsApi';
 
 /**
  * Canonical product reference kinds. Every surface that surfaces a product
@@ -28,6 +29,10 @@ export interface ProductReference {
   reasonCode?: string;
   /** Whether the item was personalised to the user. */
   personalised?: boolean;
+  /** Traffic origin this surface honestly knows (seller analytics
+   *  traffic-by-source, backend migration 407). Omit when unknown — the
+   *  view is recorded with a NULL source rather than a guessed one. */
+  trafficSource?: ListingTrafficSource;
   /** Selection hint, matched against the fetched listing's own media only. */
   initialMediaUri?: string;
 }
@@ -61,6 +66,7 @@ export function resolveProductDestination(ref: ProductReference): {
           position: ref.position,
           reasonCode: ref.reasonCode,
           personalised: ref.personalised,
+          trafficSource: ref.trafficSource,
         },
       };
   }

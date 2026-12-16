@@ -131,7 +131,7 @@ export default function ItemDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const { isSyncing, lastError, refreshListings } = useBackendData();
 
-  const { itemId, initialMediaUri, sectionKey, position, reasonCode, personalised } = route.params || {};
+  const { itemId, initialMediaUri, sectionKey, position, reasonCode, personalised, trafficSource } = route.params || {};
   const [identityLayout, setIdentityLayout] = useState<{ itemId: string | undefined; bottom: number } | null>(null);
   const handleIdentityLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
     const bottom = nativeEvent.layout.y + nativeEvent.layout.height;
@@ -149,6 +149,7 @@ export default function ItemDetailScreen() {
     position,
     reasonCode,
     personalised,
+    trafficSource,
   });
 
   const item = data.listing;

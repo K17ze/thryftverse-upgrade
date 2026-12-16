@@ -592,13 +592,18 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
 
   const handleListingPress = useCallback((item: DiscoveryListingSummary, initialMediaUri?: string) => {
     // DiscoveryListingSummary carries id + sellerId — route via canonical resolver.
+    // Traffic source, honestly derived: a committed item search is 'search'.
+    // Discovery mode renders a mixed personalised feed (recommendation-ranked
+    // with backfill) — neither purely search nor purely recommendations — so
+    // its taps carry no source rather than a guessed one.
     openProductDetail(navigation, {
       referenceKind: 'listing',
       canonicalId: item.id,
       sourceSurface: 'UnifiedDiscovery',
       initialMediaUri,
+      trafficSource: search.isSearchingMode ? 'search' : undefined,
     });
-  }, [navigation]);
+  }, [navigation, search.isSearchingMode]);
 
   const handleLookPress = useCallback((lookId: string) => {
     navigation.navigate('LookDetail', { lookId });

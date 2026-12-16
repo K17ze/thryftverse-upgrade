@@ -113,13 +113,49 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
   }, [analytics, totalSaves, deltaPct]);
 
   const impressionsValue = analytics?.funnel?.impressions ?? null;
-  const funnelViews = analytics?.funnel?.views ?? null;
+  const recommendationViews = analytics?.funnel?.recommendationViews ?? null;
 
-  // Click-through rate — eBay glossary: interactions ÷ impressions × 100.
+  // Click-through rate — eBay glossary: how often listings surfaced to
+  // buyers were clicked. Single population: views of recommendation-
+  // surfaced listings ÷ recommendation impressions. The previous ratio
+  // divided ALL views (every origin) by recommendation impressions — two
+  // populations that do not nest, so the "rate" could exceed 100%. Null
+  // (row suppressed) unless both sides of the same population are measured;
+  // a zero numerator is a true zero and renders.
   const clickThroughRate = useMemo(() => {
-    if (impressionsValue == null || impressionsValue <= 0 || funnelViews == null) return null;
-    return (funnelViews / impressionsValue) * 100;
-  }, [impressionsValue, funnelViews]);
+    if (impressionsValue == null || impressionsValue <= 0 || recommendationViews == null) return null;
+    return (recommendationViews / impressionsValue) * 100;
+  }, [impressionsValue, recommendationViews]);
+
+  // ── Traffic by source (migration 407 breakdown) ──
+  // Fail-closed: the section exists only when the backend measured sources
+  // (block present) AND at least one source has current-period views. A
+  // source with no rows is absent from the payload, never a zero row.
+  // `unsourcedViews` labels the NULL-source remainder — pre-migration rows
+  // and clients predating capture — instead of letting the breakdown imply
+  // it accounts for every view.
+  const trafficSources = useMemo(() => {
+    const block = analytics?.trafficBySource;
+    if (!block || !Array.isArray(block.sources)) return null;
+    const rows = block.sources
+      .filter((s) => s.views > 0)
+      .sort((a, b) => b.views - a.views);
+    if (rows.length === 0) return null;
+    return {
+      rows,
+      previousPeriodTracked: block.previousPeriodTracked === true,
+      unsourcedViews: typeof block.unsourcedViews === 'number' ? block.unsourcedViews : 0,
+    };
+  }, [analytics]);
+
+  // ── Followers (aggregate growth — never identities) ──
+  // `lost` is null until a write path emits unfollow interactions; the row
+  // renders the current count with in-window gained, and says nothing about
+  // loss rather than asserting a fabricated zero.
+  const followers = analytics?.followers ?? null;
+
+  // ── Mid-funnel inquiries (buyer-initiated listing DMs) ──
+  const inquiries = analytics?.inquiries ?? null;
 
   // Conversion delta — the prior-period rate is rebuilt from the comparison
   // block (sold ÷ views), then compared relative like the other deltas.
@@ -430,5 +466,5 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
   const aovValue = analytics?.aovGbpMinor != null ? analytics.aovGbpMinor / 100 : avgOrderValue;
   const repeatBuyerRate = analytics?.repeatBuyerPct ?? null;
 
- return { currentListingItem, heroLabel, heroValue, itemsSold, totalViews, activeListings, avgRating, reviewCount, avgOrderValue, aovValue, repeatBuyerRate, conversionRate, funnelBottleneck, deltaPct, revenueDelta, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, comparisonLabel, prevRevenueGbp, periodDays, periodLabel, dimensionChartData, chartSeries, salesSparklineValues, categoryMix, funnelPipeline, topPerformers, needsAttention };
+ return { currentListingItem, heroLabel, heroValue, itemsSold, totalViews, activeListings, avgRating, reviewCount, avgOrderValue, aovValue, repeatBuyerRate, conversionRate, funnelBottleneck, deltaPct, revenueDelta, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, comparisonLabel, prevRevenueGbp, periodDays, periodLabel, dimensionChartData, chartSeries, salesSparklineValues, categoryMix, funnelPipeline, topPerformers, needsAttention, trafficSources, followers, inquiries };
 }

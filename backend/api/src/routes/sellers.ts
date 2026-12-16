@@ -14,6 +14,7 @@ import {
 } from '../lib/orderPricing.js';
 import { createApiError } from '../lib/workerHelpers.js';
 import { applyListingFieldPatch } from '../lib/listingPatch.js';
+import { TRAFFIC_SOURCES, type TrafficSource } from '../lib/trafficSources.js';
 
 type SellerRouteDependencies = {
   app: FastifyInstance;
@@ -719,6 +720,18 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
     );
     const hasImpressionsTable = impressionsTableCheck.rows[0]?.exists === true;
 
+    // interactions.source is optional (migration 407) — a database that has
+    // not run the migration yet reports trafficBySource: null rather than a
+    // SQL error. Historical rows keep NULL source and are never backfilled;
+    // readers label pre-migration coverage instead of guessing it.
+    const sourceColumnCheck = await readDb.query<{ exists: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'interactions' AND column_name = 'source'
+       ) AS exists`
+    );
+    const hasSourceColumn = sourceColumnCheck.rows[0]?.exists === true;
+
     const [
       engagementResult,
       ordersResult,
@@ -729,6 +742,7 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       trendCurrentResult,
       trendPrevResult,
       funnelResult,
+      followersResult,
     ] = await Promise.all([
       // 1. Listing inventory count + period-scoped engagement from interactions
       readDb.query<{
@@ -891,20 +905,47 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         `,
         [sellerId, prevStart, prevEnd]
       ),
-      // 9. Conversion funnel — impressions, views, saves, offers, purchases.
-      //    Each stage is an independent scalar subquery: joining interactions,
-      //    orders and impressions in one FROM cross-multiplies rows and
-      //    inflates every stage by the sibling join's cardinality.
+      // 9. Conversion funnel — impressions, views, saves, offers, inquiries,
+      //    purchases. Each stage is an independent scalar subquery: joining
+      //    interactions, orders and impressions in one FROM cross-multiplies
+      //    rows and inflates every stage by the sibling join's cardinality.
       //
       //    Impressions come from recommendation_impressions (the only table
       //    that records surfaced listings) — interactions has no 'impression'
-      //    action. Offers are 'offer_submitted' (offer_started fires on
-      //    sheet open and would count abandoned negotiations).
+      //    action. recommendation_views is the CTR NUMERATOR: views by a
+      //    viewer who was served that same listing via recommendations in
+      //    the same window (an EXISTS attribution on user+listing). It keeps
+      //    CTR a single population — surfaced listings ÷ impressions of
+      //    surfaced listings — where the old all-views ÷ impressions ratio
+      //    mixed populations that do not nest. Anonymous views (NULL user_id)
+      //    never attribute: NULL = NULL matches nothing, so they stay out of
+      //    the numerator rather than being guessed in.
+      //
+      //    Offers read listing_offers (the table the offer routes actually
+      //    write) restricted to buyer-initiated rows: offered_by_user_id =
+      //    buyer_id excludes the seller's offer-to-likers fan-out, which
+      //    writes offers on the seller's behalf. The previous read counted
+      //    interactions.action = 'offer_submitted' — an action no write path
+      //    in the repository emits, so the stage was structurally always 0.
+      //
+      //    Inquiries are buyer-initiated listing-linked DMs (chat is a core
+      //    surface; POST /chat/dm writes the conversation, its members and
+      //    the item link). owner_id <> seller excludes seller-authored
+      //    outreach; the members join keeps only conversations the seller
+      //    actually participates in. Aggregate counts only — no identities.
+      //
+      //    The mid-funnel interaction actions the analytics vocabulary
+      //    allows (message_seller_started, add_to_basket, checkout_started,
+      //    offer_started) have NO write path in the repository — nothing
+      //    emits them into interactions — so no stage reads them; a stage
+      //    backed by no rows would render a fabricated zero (§11).
       readDb.query<{
         impressions: string | number | null;
+        recommendation_views: string | number | null;
         views: string | number;
         saves: string | number;
         offers: string | number;
+        inquiries: string | number;
         purchases: string | number;
       }>(
         `
@@ -916,6 +957,20 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
                   WHERE li.seller_id = $1
                     AND ri.created_at >= $2 AND ri.created_at < $3)`
               : 'NULL'} AS impressions,
+            ${hasImpressionsTable
+              ? `(SELECT COUNT(*)
+                   FROM interactions i
+                   JOIN listings li ON li.id = i.listing_id
+                  WHERE li.seller_id = $1 AND li.status != 'deleted'
+                    AND i.action IN ('view', 'qualified_detail_view')
+                    AND i.created_at >= $2 AND i.created_at < $3
+                    AND EXISTS (
+                      SELECT 1 FROM recommendation_impressions ri
+                       WHERE ri.user_id = i.user_id
+                         AND ri.listing_id = i.listing_id
+                         AND ri.created_at >= $2 AND ri.created_at < $3
+                    ))`
+              : 'NULL'} AS recommendation_views,
             (SELECT COUNT(*)
                FROM interactions i
                JOIN listings li ON li.id = i.listing_id
@@ -929,11 +984,18 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
                 AND i.action = 'save'
                 AND i.created_at >= $2 AND i.created_at < $3) AS saves,
             (SELECT COUNT(*)
-               FROM interactions i
-               JOIN listings li ON li.id = i.listing_id
+               FROM listing_offers lo
+              WHERE lo.seller_id = $1
+                AND lo.offered_by_user_id = lo.buyer_id
+                AND lo.created_at >= $2 AND lo.created_at < $3) AS offers,
+            (SELECT COUNT(*)
+               FROM chat_conversations c
+               JOIN chat_members cm ON cm.conversation_id = c.id AND cm.user_id = $1
+               JOIN listings li ON li.id = c.item_id
               WHERE li.seller_id = $1 AND li.status != 'deleted'
-                AND i.action = 'offer_submitted'
-                AND i.created_at >= $2 AND i.created_at < $3) AS offers,
+                AND c.type = 'dm'
+                AND c.owner_id <> $1
+                AND c.created_at >= $2 AND c.created_at < $3) AS inquiries,
             (SELECT COUNT(*)
                FROM orders o
               WHERE o.seller_id = $1
@@ -943,9 +1005,31 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         `,
         [sellerId, start, end]
       ),
+      // 10. Followers — aggregate counts only, never identities. `total` is
+      //     the current follower count (user_follows rows are deleted on
+      //     unfollow, so a window-end snapshot is not reconstructible — the
+      //     honest available figure is "now"). `gained` is in-window
+      //     created_at. `lost` is NOT computed here: the unfollow_seller
+      //     interaction vocabulary row exists but no write path emits it,
+      //     and interactions.listing_id is NOT NULL — the table structurally
+      //     cannot represent a seller-targeted event. It stays null and the
+      //     UI suppresses it rather than asserting a number (§11).
+      readDb.query<{
+        total: string | number;
+        gained: string | number;
+      }>(
+        `
+          SELECT
+            (SELECT COUNT(*) FROM user_follows WHERE following_id = $1) AS total,
+            (SELECT COUNT(*) FROM user_follows
+              WHERE following_id = $1
+                AND created_at >= $2 AND created_at < $3) AS gained
+        `,
+        [sellerId, start, end]
+      ),
     ]);
 
-    // 10. Ledger refunds/fees — dependent on a schema check, so runs after
+    // 11. Ledger refunds/fees — dependent on a schema check, so runs after
     //     the parallel batch. When ledger tables are absent, completeness is
     //     'partial' and these remain null.
     let refundsGbpMinor: number | null = null;
@@ -1031,6 +1115,58 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       prevFeesGbpMinor = Number(prevFeesResult.rows[0]?.fees ?? 0);
     }
 
+    // ── Traffic-source breakdown (conditional on migration 407) ───────
+    // Runs after the main batch because the queries reference
+    // interactions.source, which only exists once the migration has run.
+    // Sources with no rows in either period are omitted (fail-closed — a
+    // zero row would be a fabricated measurement). NULL-source rows are
+    // counted, never bucketed into a guessed source.
+    let trafficCurrentRows: Array<{ source: string; views: number }> = [];
+    let trafficPrevRows: Array<{ source: string; views: number }> = [];
+    let sourceTrackingStartedAt: Date | null = null;
+    if (hasSourceColumn) {
+      const [trafficCurrentResult, trafficPrevResult, sourceTrackingResult] = await Promise.all([
+        readDb.query<{ source: string; views: string | number }>(
+          `
+            SELECT i.source::text AS source, COUNT(*)::bigint AS views
+            FROM interactions i
+            JOIN listings li ON li.id = i.listing_id
+            WHERE li.seller_id = $1 AND li.status != 'deleted'
+              AND i.action IN ('view', 'qualified_detail_view')
+              AND i.created_at >= $2 AND i.created_at < $3
+              AND i.source IS NOT NULL
+            GROUP BY i.source
+          `,
+          [sellerId, start, end]
+        ),
+        readDb.query<{ source: string; views: string | number }>(
+          `
+            SELECT i.source::text AS source, COUNT(*)::bigint AS views
+            FROM interactions i
+            JOIN listings li ON li.id = i.listing_id
+            WHERE li.seller_id = $1 AND li.status != 'deleted'
+              AND i.action IN ('view', 'qualified_detail_view')
+              AND i.created_at >= $2 AND i.created_at < $3
+              AND i.source IS NOT NULL
+            GROUP BY i.source
+          `,
+          [sellerId, prevStart, prevEnd]
+        ),
+        // When source tracking began on this database. The previous period
+        // is only comparable when it starts at or after this instant —
+        // earlier periods hold rows whose source was never recorded, and
+        // their per-source counts must not drive a growth delta.
+        readDb.query<{ applied_at: Date | string }>(
+          `SELECT applied_at FROM schema_migrations
+            WHERE name = '407_interactions_source.sql' LIMIT 1`
+        ),
+      ]);
+      trafficCurrentRows = trafficCurrentResult.rows.map((r) => ({ source: r.source, views: Number(r.views ?? 0) }));
+      trafficPrevRows = trafficPrevResult.rows.map((r) => ({ source: r.source, views: Number(r.views ?? 0) }));
+      const appliedAt = sourceTrackingResult.rows[0]?.applied_at;
+      sourceTrackingStartedAt = appliedAt ? new Date(appliedAt) : null;
+    }
+
     const row = engagementResult.rows[0] ?? {};
     const orders = ordersResult.rows[0] ?? {};
     const reviews = reviewsResult.rows[0] ?? {};
@@ -1038,6 +1174,7 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
     const prevEngagement = prevEngagementResult.rows[0] ?? {};
     const prevOrders = prevOrdersResult.rows[0] ?? {};
     const funnel = funnelResult.rows[0] ?? {};
+    const followers = followersResult.rows[0] ?? {};
 
     const revenueGbpMinor = Number(orders.revenue_gbp_minor ?? 0);
     const netSalesGbpMinor =
@@ -1083,11 +1220,59 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       // null when recommendation_impressions is absent — the client renders
       // the stage as unavailable rather than a fabricated zero.
       impressions: funnel.impressions === null ? null : Number(funnel.impressions ?? 0),
+      // CTR numerator: views of recommendation-surfaced listings. Same null
+      // rule as impressions — without the impressions table neither side of
+      // the ratio exists, so the client suppresses the CTR row.
+      recommendationViews:
+        funnel.recommendation_views === null ? null : Number(funnel.recommendation_views ?? 0),
       views: Number(funnel.views ?? 0),
       saves: Number(funnel.saves ?? 0),
       offers: Number(funnel.offers ?? 0),
       purchases: Number(funnel.purchases ?? 0),
     };
+
+    // ── Followers (aggregate counts only — never identities) ──────────
+    // `lost` stays null: no write path emits unfollow_seller interactions
+    // and interactions.listing_id is NOT NULL, so seller-targeted loss is
+    // not reconstructible. A null renders as suppressed, never as zero.
+    const followersData = {
+      total: Number(followers.total ?? 0),
+      gained: Number(followers.gained ?? 0),
+      lost: null,
+    };
+
+    // ── Traffic by source ──────────────────────────────────────────────
+    // null when the source column is absent (migration pending). Sources
+    // carry rows in the current OR previous period; the client renders only
+    // those with current views. `unsourcedViews` is the current-period view
+    // total with NULL source — the honest coverage label for pre-migration
+    // rows and clients predating capture, never backfilled into a bucket.
+    let trafficBySource: {
+      sources: Array<{ source: TrafficSource; views: number; previousViews: number }>;
+      previousPeriodTracked: boolean;
+      unsourcedViews: number;
+    } | null = null;
+    if (hasSourceColumn) {
+      const prevBySource = new Map(trafficPrevRows.map((r) => [r.source, r.views]));
+      const sources = TRAFFIC_SOURCES.map((source) => ({
+        source,
+        views: trafficCurrentRows.find((r) => r.source === source)?.views ?? 0,
+        previousViews: prevBySource.get(source) ?? 0,
+      })).filter((row) => row.views > 0 || row.previousViews > 0);
+      const sourcedViews = trafficCurrentRows.reduce((sum, r) => sum + r.views, 0);
+      const totalCurrentViews = Number(row.total_views ?? 0);
+      trafficBySource = {
+        sources,
+        // The previous period is comparable only when it lies entirely at
+        // or after the instant source tracking began on this database.
+        previousPeriodTracked:
+          sourceTrackingStartedAt !== null && prevStart.getTime() >= sourceTrackingStartedAt.getTime(),
+        // totalViews and the per-source counts share one population (view +
+        // qualified_detail_view on non-deleted listings, in-window), so the
+        // difference is exactly the NULL-source remainder.
+        unsourcedViews: Math.max(0, totalCurrentViews - sourcedViews),
+      };
+    }
 
     return {
       ok: true,
@@ -1115,6 +1300,13 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         comparison,
         trend,
         funnel: funnelData,
+        followers: followersData,
+        // Mid-funnel buyer engagement: listing-linked DMs a buyer started
+        // with this seller in the window (chat_conversations is the table
+        // the message-seller flow actually writes — see the funnel query
+        // comment for why no interactions-based stage reads these).
+        inquiries: Number(funnel.inquiries ?? 0),
+        trafficBySource,
       },
     };
   });
