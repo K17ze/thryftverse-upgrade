@@ -61,6 +61,8 @@ import {
   type AcceptListingOfferResult,
   type ListingOffer,
 } from '../services/listingOffersApi';
+import { ListPrefetch } from '../constants/listPrefetch';
+import { ListPaginationFooter } from '../components/ListPaginationFooter';
 import { classifyOfferMutationError } from '../services/offerMutationOutcome';
 import { fetchListingByIdFromApi } from '../services/listingsApi';
 import { fetchPublicProfile } from '../services/profileApi';
@@ -83,6 +85,17 @@ import { resolveOffersSegmentForRouteChange, type OffersRouteIntent, type Offers
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'Offers'>;
 type Segment = OffersSegment;
+
+/** The window's server-side status filter. 'all' sends no status param —
+ *  the pre-filter behavior; 'pending' and 'closed' are the offerStatusFilterClause
+ *  arms (live rows awaiting a response / every row that is not). */
+type OffersStatusFilter = 'all' | 'pending' | 'closed';
+
+const STATUS_FILTERS: readonly OffersStatusFilter[] = ['all', 'pending', 'closed'];
+
+/** One page of the offers window. The server caps a page at 100; 50 keeps
+ *  the first page's fan-out of detail lookups bounded (see the caps below). */
+const OFFERS_PAGE_SIZE = 50;
 
 /** Caps on the batched detail lookups — bounds worst-case fan-out. */
 const MAX_LISTING_LOOKUPS = 12;
@@ -142,6 +155,15 @@ export default function OffersScreen() {
     });
   }, []);
   const [segment, setSegment] = useState<Segment>(requestedSegment ?? 'received');
+  const [statusFilter, setStatusFilter] = useState<OffersStatusFilter>('all');
+  // The keyset cursor for the next page — null once the server has said
+  // there is nothing more (or before the first page lands).
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // A failed *page* is a different fact from a failed *list*: the rows
+  // already on screen are still true, and the honest response is a retry at
+  // the bottom of them, not a screen that pretends there are no offers.
+  const [pageFailed, setPageFailed] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [serverNow, setServerNow] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -176,47 +198,126 @@ export default function OffersScreen() {
     setSegment(transition.selection);
   }, [requestedSegment, scopeListingId, segment]);
 
-  const loadOffers = useCallback(async () => {
-    setLoadError('');
-    try {
-      const page = await fetchMyOffersFromApi({ limit: 50 });
-      setOffers(page.offers);
-      // The instant the backend evaluated every row's liveness at. The
-      // countdown is anchored to it, so no handset clock decides what a row
-      // means. A page with no rows carries no stamp, and nothing ticks.
-      setServerNow(page.serverNow);
-      // A fresh server answer supersedes an outstanding outcome check: when
-      // a row this screen is still checking has moved on, that checking
-      // state has resolved — clear it. A still-pending row leaves the check
-      // outstanding (the replay may still converge it).
-      setReconcilingOfferIds((prev) => {
-        if (prev.size === 0) return prev;
-        const next = new Set(prev);
-        for (const id of prev) {
-          const row = page.offers.find((o) => o.id === id);
-          if (row && row.status !== 'pending') next.delete(id);
+  // ── Data loading ───────────────────────────────────────────────────────
+  // The window is one server-paged list: the first page under the active
+  // status filter, appended by keyset cursor while the reader scrolls. The
+  // segments (Received / Sent) are an authorship split of whatever the
+  // window holds — a client-side view, not a server query — so paging and
+  // the status filter compose with them without a second dimension on the
+  // wire, and a seller's fan-out sends paginate and filter honestly.
+  const fetchOffersPage = useCallback(
+    async (filter: OffersStatusFilter, cursor?: string) => {
+      if (!cursor) setLoadError('');
+      try {
+        const page = await fetchMyOffersFromApi({
+          limit: OFFERS_PAGE_SIZE,
+          ...(filter !== 'all' ? { status: filter } : {}),
+          ...(cursor ? { cursor } : {}),
+        });
+        if (cursor) {
+          // Append. The keyset is strict on (updated_at, id), but a row
+          // whose updated_at moved between pages must never render twice —
+          // the id merge makes that structurally impossible.
+          setOffers((prev) => {
+            if (!prev) return page.offers;
+            const seen = new Set(prev.map((o) => o.id));
+            const additions = page.offers.filter((o) => !seen.has(o.id));
+            return additions.length > 0 ? [...prev, ...additions] : prev;
+          });
+        } else {
+          setOffers(page.offers);
+          // The instant the backend evaluated every row's liveness at. The
+          // countdown is anchored to it, so no handset clock decides what a
+          // row means. A page with no rows carries no stamp, and nothing
+          // ticks.
+          setServerNow(page.serverNow);
+          // A fresh server answer supersedes an outstanding outcome check:
+          // when a row this screen is still checking has moved on, that
+          // checking state has resolved — clear it. A still-pending row
+          // leaves the check outstanding (the replay may still converge it).
+          setReconcilingOfferIds((prev) => {
+            if (prev.size === 0) return prev;
+            const next = new Set(prev);
+            for (const id of prev) {
+              const row = page.offers.find((o) => o.id === id);
+              if (row && row.status !== 'pending') next.delete(id);
+            }
+            return next.size === prev.size ? prev : next;
+          });
         }
-        return next.size === prev.size ? prev : next;
-      });
-    } catch (error) {
-      // The ladder's output — the server's authored text, the generic line
-      // for a transport failure, or honest client-authored copy. The raw
-      // `error.message` is transport text (`Network request failed for
-      // https://…`) and must never reach the UI.
-      const message = parseApiError(error, t('offers:error.subtitle')).message;
-      setLoadError(message);
-      // With rows already on screen the empty-state error never renders —
-      // surface a failed refresh honestly instead of leaving stale data.
-      setOffers((prev) => {
-        if (prev && prev.length > 0) {
-          showError(t('offers:error.title'), message);
+        setNextCursor(page.hasMore ? page.nextCursor ?? null : null);
+        setPageFailed(false);
+      } catch (error) {
+        if (cursor) {
+          // The window already on screen stays true. The footer's retry
+          // re-issues this same cursor — nothing is dropped, nothing claimed.
+          setPageFailed(true);
+        } else {
+          // The ladder's output — the server's authored text, the generic
+          // line for a transport failure, or honest client-authored copy.
+          // The raw `error.message` is transport text (`Network request
+          // failed for https://…`) and must never reach the UI.
+          const message = parseApiError(error, t('offers:error.subtitle')).message;
+          setLoadError(message);
+          // With rows already on screen the empty-state error never renders —
+          // surface a failed refresh honestly instead of leaving stale data.
+          setOffers((prev) => {
+            if (prev && prev.length > 0) {
+              showError(t('offers:error.title'), message);
+            }
+            return prev;
+          });
         }
-        return prev;
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [showError, t]);
+      } finally {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+      }
+    },
+    [showError, t],
+  );
+
+  // The filter is read through a ref so `loadOffers` keeps a stable
+  // identity: `useFocusEffect` re-runs (and refetches) whenever its callback
+  // identity changes, and a filter change must not turn into a second
+  // concurrent fetch of the window it just opened. Same ref discipline as
+  // the clock offset and the offers list below.
+  const statusFilterRef = useRef(statusFilter);
+  statusFilterRef.current = statusFilter;
+  const loadOffers = useCallback(
+    () => fetchOffersPage(statusFilterRef.current),
+    [fetchOffersPage],
+  );
+
+  // A filter change opens a new window: the rows on screen were fetched
+  // under the previous filter, and its cursor cannot page this one.
+  const handleStatusFilterChange = useCallback(
+    (next: OffersStatusFilter) => {
+      if (next === statusFilter) return;
+      setStatusFilter(next);
+      setOffers(null);
+      setNextCursor(null);
+      setPageFailed(false);
+      setIsLoading(true);
+      void fetchOffersPage(next);
+    },
+    [statusFilter, fetchOffersPage],
+  );
+
+  const requestMore = useCallback(
+    (explicitRetry: boolean) => {
+      if (!nextCursor || isLoadingMore) return;
+      // Scrolling to the end must not keep re-firing a page that already
+      // failed — the footer's retry is the deliberate path back, and taking
+      // it means the failure is being retried.
+      if (pageFailed && !explicitRetry) return;
+      if (explicitRetry) setPageFailed(false);
+      setIsLoadingMore(true);
+      void fetchOffersPage(statusFilter, nextCursor);
+    },
+    [nextCursor, isLoadingMore, pageFailed, fetchOffersPage, statusFilter],
+  );
+  const loadMore = useCallback(() => requestMore(false), [requestMore]);
+  const retryMore = useCallback(() => requestMore(true), [requestMore]);
 
   useFocusEffect(
     useCallback(() => {
@@ -721,6 +822,35 @@ export default function OffersScreen() {
         />
       );
     }
+    // A filtered-empty view is its own state: under an active status filter
+    // the segment's plain "no offers" copy would claim an absence the window
+    // does not have — the rows exist, they are just not in this filter.
+    if (statusFilter === 'pending') {
+      return (
+        <EmptyState
+          icon="pricetag-outline"
+          title={t(
+            segment === 'received'
+              ? 'offers:empty.pendingReceivedTitle'
+              : 'offers:empty.pendingSentTitle',
+          )}
+          subtitle={t('offers:empty.pendingBody')}
+        />
+      );
+    }
+    if (statusFilter === 'closed') {
+      return (
+        <EmptyState
+          icon="paper-plane-outline"
+          title={t(
+            segment === 'received'
+              ? 'offers:empty.closedReceivedTitle'
+              : 'offers:empty.closedSentTitle',
+          )}
+          subtitle={t('offers:empty.closedBody')}
+        />
+      );
+    }
     if (segment === 'received') {
       return (
         <EmptyState
@@ -779,6 +909,40 @@ export default function OffersScreen() {
         })}
       </View>
 
+      {/* Status filter — the window's server-side predicate, flat text chips
+          under the segment rail. The segments split authorship (a client-side
+          view of the window); the filter selects which rows the window holds.
+          Selected reads as weight + colour, never colour alone; the 44pt hit
+          area comes from AnimatedPressable's default hitSlop, not from a
+          visible chip. */}
+      <View style={styles.filterRail}>
+        {STATUS_FILTERS.map((key) => {
+          const isActive = statusFilter === key;
+          return (
+            <AnimatedPressable
+              key={key}
+              style={styles.filterChip}
+              onPress={() => handleStatusFilterChange(key)}
+              activeOpacity={0.7}
+              scaleValue={0.98}
+              hapticFeedback="none"
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={t(`offers:filter.${key}A11y`)}
+            >
+              <Text
+                style={[
+                  styles.filterLabel,
+                  isActive ? styles.filterLabelActive : styles.filterLabelIdle,
+                ]}
+              >
+                {t(`offers:filter.${key}`)}
+              </Text>
+            </AnimatedPressable>
+          );
+        })}
+      </View>
+
       {isOffline ? <OfflineBanner message={t('offers:error.offlineBanner')} /> : null}
 
       {isLoading && offers === null ? (
@@ -806,6 +970,19 @@ export default function OffersScreen() {
               refreshing={refreshing}
               onRefresh={() => void handleRefresh()}
               tintColor={colors.textMuted}
+            />
+          }
+          onEndReached={loadMore}
+          onEndReachedThreshold={ListPrefetch.feed}
+          ListFooterComponent={
+            <ListPaginationFooter
+              state={isLoadingMore ? 'loading' : pageFailed ? 'error' : 'end'}
+              labels={{
+                loading: t('offers:paging.loadingMore'),
+                failed: t('offers:paging.loadMoreFailed'),
+                retry: t('offers:paging.retry'),
+              }}
+              onRetry={retryMore}
             />
           }
           ListEmptyComponent={emptyState}
@@ -867,6 +1044,39 @@ const createStyles = (colors: ThemeColors) =>
     },
     segmentIndicatorActive: {
       backgroundColor: colors.brand,
+    },
+    // The status filter sits under the segment rail as flat text chips — no
+    // pills, no second indicator: the segments own the selection indicator,
+    // the filter owns weight + colour. The visible chip is small; the 44pt
+    // hit area is AnimatedPressable's default hitSlop.
+    filterRail: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.xs,
+      gap: Space.lg,
+    },
+    filterChip: {
+      justifyContent: 'center',
+      paddingVertical: Space.xs,
+    },
+    filterLabel: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+    },
+    // Selected reads as the bodyStrong role (size + semibold family) in the
+    // primary text colour — weight and colour together, never colour alone.
+    filterLabelActive: {
+      fontSize: TypographyV2.bodyStrong.size,
+      lineHeight: TypographyV2.bodyStrong.lineHeight,
+      fontFamily: TypographyV2.bodyStrong.fontFamily,
+      letterSpacing: TypographyV2.bodyStrong.letterSpacing,
+      color: colors.textPrimary,
+    },
+    filterLabelIdle: {
+      color: colors.textSecondary,
     },
     listContent: {
       flexGrow: 1,

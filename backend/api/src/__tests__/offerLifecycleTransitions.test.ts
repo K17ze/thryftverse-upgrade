@@ -25,6 +25,18 @@
  *     recipient) and the fan-out copy contract: the terminal events carry
  *     the offer_to_likers discriminator so a seller's private offer is
  *     never announced as a counter-offer.
+ *  7. The offers list read pages by keyset cursor (updated_at, id) with a
+ *     truthful LIMIT+1 hasMore, rejects a malformed cursor instead of
+ *     restarting from page 1, and honours the 'closed' family filter —
+ *     the exact complement of 'pending', decided by the same predicate
+ *     mapRow derives a row's status from.
+ *  8. Smart Sell's counter deadline is anchored by Postgres (an INTERVAL
+ *     over NOW()), never by the host clock, and the offer.countered event
+ *     carries the deadline as the database wrote it.
+ *  9. A reprice re-anchors the listing's Smart Sell policy in the same
+ *     transaction that cancels its offers: the gradual counter then anchors
+ *     on the LIVE price (midpoint toward £50, not a stale £100), and a
+ *     floor the new price breaks pauses the policy — fail-closed.
  */
 
 import assert from 'node:assert/strict';
@@ -32,6 +44,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import Fastify from 'fastify';
+import type { Pool, QueryResultRow } from 'pg';
+import { ZodError } from 'zod';
 
 import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
 import { config } from '../config.js';
@@ -39,8 +54,15 @@ import { offerNotificationRoute } from '../workers/handlers/outboxDrainHandler.j
 import {
   mapRow,
   offerStatusFilterClause,
+  encodeOfferListCursor,
+  decodeOfferListCursor,
+  registerListingOfferRoutes,
   type ListingOfferRow,
 } from '../routes/listingOffers.js';
+import {
+  registerSmartSellPolicyRoutes,
+  resyncSmartSellPoliciesForListing,
+} from '../routes/smartSellPolicy.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(here, '..');
@@ -663,4 +685,409 @@ test('fan-out notifications say "private offer", never "counter-offer"', () => {
     !drain.includes("counter-offer.`") && !drain.includes('counter-offer expired'),
     'no terminal notification body may hardcode counter-offer for a seller-authored row',
   );
+});
+
+// ── Offers list pagination (GET /users/me/offers) ───────────────────────────
+//
+// The screen's 50-row cap made a seller's older rows physically unreachable
+// (two 100-recipient fan-outs = 200 seller-authored rows). The read now
+// keyset-paginates on its own sort order — (updated_at, id) DESC — with the
+// LIMIT+1 probe every feed in this repo uses, and the 'closed' family filter
+// gives the screen's Pending/All/Closed chips one server-side vocabulary.
+
+type ListedOfferQueryRow = ListingOfferRow & { server_now: string };
+
+const AUTH = { authorization: 'Bearer test' };
+
+function offerListRow(id: string, overrides: Partial<ListedOfferQueryRow> = {}): ListedOfferQueryRow {
+  return {
+    id,
+    listing_id: 'listing_1',
+    buyer_id: 'buyer_1',
+    seller_id: 'seller_1',
+    offer_price_gbp: '40.00',
+    original_price_gbp: '50.00',
+    counter_round: 0,
+    status: 'pending',
+    expires_at: '2099-01-01 00:00:00.00+00',
+    expired_now: false,
+    server_now: '2026-12-17 00:00:00.00+00',
+    accepted_at: null,
+    declined_at: null,
+    expired_at: null,
+    cancelled_at: null,
+    conversation_id: null,
+    parent_offer_id: null,
+    metadata: null,
+    offered_by_user_id: 'buyer_1',
+    order_id: null,
+    created_at: '2026-12-01 00:00:00.00+00',
+    updated_at: '2026-12-02 00:00:00.00+00',
+    ...overrides,
+  };
+}
+
+function fakeOffersListDb(rows: ListedOfferQueryRow[]) {
+  const calls: Array<{ text: string; params?: unknown[] }> = [];
+  const query = async <T extends QueryResultRow>(text: string, params?: unknown[]) => {
+    calls.push({ text, params });
+    const normalized = text.replace(/\s+/g, ' ');
+    if (normalized.includes('FROM listing_offers')) {
+      return { rows: rows as unknown as T[], rowCount: rows.length };
+    }
+    return { rows: [] as T[], rowCount: 0 };
+  };
+  const client = { query, release() {} };
+  return {
+    calls,
+    query,
+    async connect() {
+      return client;
+    },
+  };
+}
+
+async function buildMyOffersApp(rows: ListedOfferQueryRow[]) {
+  const db = fakeOffersListDb(rows);
+  const app = Fastify();
+  app.addHook('preHandler', async (request, reply) => {
+    if (!request.headers.authorization) {
+      reply.code(401).send({ ok: false, error: 'Unauthorized' });
+      return reply;
+    }
+    (request as { authUser?: { userId: string } }).authUser = { userId: 'buyer_1' };
+  });
+  // Mirrors production: schema (zod) violations surface as 400s.
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ZodError) {
+      reply.code(400).send({ ok: false, error: 'Invalid request' });
+      return;
+    }
+    reply.code(500).send({ ok: false, error: 'Internal error' });
+  });
+  registerListingOfferRoutes({
+    app,
+    db: db as unknown as Pool,
+    resolveAuthenticatedUserId: (request) =>
+      (request as { authUser?: { userId: string } }).authUser?.userId ?? 'buyer_1',
+    calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
+    authorizeInternalServiceRequest: () => false,
+    enqueueOutboxDrain: async () => {},
+  });
+  await app.ready();
+  return { app, db };
+}
+
+test('the offers list cursor round-trips the (updated_at, id) pair', () => {
+  // The cursor carries Postgres's own ::text rendering — the notifications
+  // feed and the co-own distributions ledger encode the same pair the same
+  // way, and the keyset comparison hands it straight back to timestamptz.
+  const pgText = '2026-12-02 14:23:45.123456+00';
+  const cursor = encodeOfferListCursor(pgText, 'offer_9');
+  assert.deepEqual(decodeOfferListCursor(cursor), { updatedAt: pgText, id: 'offer_9' });
+
+  // Malformed cursors are null, not throws — the route answers them 400.
+  assert.equal(decodeOfferListCursor(''), null);
+  assert.equal(decodeOfferListCursor(Buffer.from('no-separator').toString('base64')), null);
+  assert.equal(decodeOfferListCursor(Buffer.from('2026-12-02 00:00:00.00+00|').toString('base64')), null);
+  assert.equal(decodeOfferListCursor(Buffer.from('not-a-timestamp|offer_9').toString('base64')), null);
+});
+
+test('offerStatusFilterClause closed is the exact complement of pending', () => {
+  const params: unknown[] = [];
+  const closed = offerStatusFilterClause('closed', params);
+  // The same predicate mapRow derives a row's rendered status from: a
+  // 'pending' row past its deadline renders 'expired' and is closed; every
+  // terminal status is closed; nothing live is.
+  assert.equal(closed, "AND NOT (status = 'pending' AND expires_at > NOW())");
+  assert.equal(params.length, 0);
+
+  const pendingParams: unknown[] = [];
+  const pending = offerStatusFilterClause('pending', pendingParams);
+  assert.ok(pending.includes("status = 'pending'"));
+  assert.ok(pending.includes('expires_at > NOW()'));
+});
+
+test('GET /users/me/offers pages by keyset and answers hasMore truthfully', async () => {
+  // Three rows come back for a limit=2 request: the LIMIT+1 probe. The page
+  // carries two; the probe row only proves a next page exists.
+  const rows = [
+    offerListRow('offer_c', { updated_at: '2026-12-03 00:00:00.00+00' }),
+    offerListRow('offer_b', { updated_at: '2026-12-02 00:00:00.00+00' }),
+    offerListRow('offer_a', { updated_at: '2026-12-01 00:00:00.00+00' }),
+  ];
+  const { app, db } = await buildMyOffersApp(rows);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/users/me/offers?limit=2', headers: AUTH });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as {
+      ok: boolean;
+      offers: Array<{ id: string }>;
+      hasMore: boolean;
+      nextCursor: string | null;
+      serverNow: string | null;
+    };
+    assert.equal(body.ok, true);
+    assert.equal(body.offers.length, 2);
+    assert.deepEqual(body.offers.map((o) => o.id), ['offer_c', 'offer_b']);
+    assert.equal(body.hasMore, true);
+    assert.ok(body.nextCursor, 'a page with a proven next row must offer a cursor');
+    // The cursor names the last row the page actually carried.
+    const decoded = decodeOfferListCursor(body.nextCursor);
+    assert.ok(decoded);
+    assert.equal(decoded.id, 'offer_b');
+    assert.equal(decoded.updatedAt, '2026-12-02 00:00:00.00+00');
+
+    const listCall = db.calls.find((c) => c.text.includes('FROM listing_offers'));
+    assert.ok(listCall);
+    const normalized = listCall.text.replace(/\s+/g, ' ');
+    // The ordering lock: recency first, id tiebreak — a fan-out batch inserts
+    // every row in one transaction and NOW() is constant inside it, so ties
+    // are real and a cursor boundary lands mid-tie without the tiebreak.
+    assert.ok(normalized.includes('ORDER BY updated_at DESC, id DESC'));
+    // The probe: limit + 1, never exactly limit.
+    assert.equal(listCall.params?.[listCall.params.length - 1], 3);
+    // First page: no keyset clause.
+    assert.ok(!normalized.includes('(updated_at, id) <'));
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /users/me/offers says so when the list ends', async () => {
+  // A short page is the server stating there is nothing more — no cursor is
+  // offered, so the client never spends a request on an empty page.
+  const { app } = await buildMyOffersApp([offerListRow('offer_a')]);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/users/me/offers?limit=2', headers: AUTH });
+    const body = res.json() as { offers: unknown[]; hasMore: boolean; nextCursor: string | null };
+    assert.equal(body.hasMore, false);
+    assert.equal(body.nextCursor, null);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /users/me/offers continues strictly below the cursor and honours the status filter', async () => {
+  const rows = [
+    offerListRow('offer_b', {
+      updated_at: '2026-12-02 00:00:00.00+00',
+      status: 'accepted',
+    }),
+  ];
+  const { app, db } = await buildMyOffersApp(rows);
+  try {
+    const cursor = encodeOfferListCursor('2026-12-03 00:00:00.00+00', 'offer_c');
+    const res = await app.inject({
+      method: 'GET',
+      url: `/users/me/offers?limit=2&status=closed&cursor=${encodeURIComponent(cursor)}`,
+      headers: AUTH,
+    });
+    assert.equal(res.statusCode, 200);
+    const listCall = db.calls.find((c) => c.text.includes('FROM listing_offers'));
+    assert.ok(listCall);
+    const normalized = listCall.text.replace(/\s+/g, ' ');
+    // The keyset continues strictly below the cursor pair...
+    assert.ok(normalized.includes('AND (updated_at, id) < ($'));
+    // ...and the status filter is the closed family arm, not a literal.
+    assert.ok(normalized.includes("AND NOT (status = 'pending' AND expires_at > NOW())"));
+    // Param order: actor, cursor timestamp, cursor id, probe count.
+    assert.deepEqual(listCall.params, ['buyer_1', '2026-12-03 00:00:00.00+00', 'offer_c', 3]);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /users/me/offers rejects a malformed cursor instead of restarting from page 1', async () => {
+  // A silent fallback would re-serve page 1 forever to a buggy client; the
+  // honest 400 names the bug (the same contract the notifications feed has).
+  const { app } = await buildMyOffersApp([offerListRow('offer_a')]);
+  try {
+    const res = await app.inject({ method: 'GET', url: '/users/me/offers?cursor=not-a-cursor', headers: AUTH });
+    assert.equal(res.statusCode, 400);
+    const body = res.json() as { ok: boolean; code?: string };
+    assert.equal(body.ok, false);
+    assert.equal(body.code, 'INVALID_OFFER_CURSOR');
+  } finally {
+    await app.close();
+  }
+});
+
+// ── Smart Sell: database-clock deadline + reprice re-anchor ─────────────────
+
+test('resyncSmartSellPoliciesForListing re-anchors the price and pauses a broken floor', async () => {
+  const { calls, query } = fakeClient([
+    {
+      // The reprice UPDATE returns the listing's live policies; the RETURNING
+      // carries each row's pre-pause status.
+      match: 'UPDATE smart_sell_policies',
+      result: {
+        rows: [
+          { id: 'ssp_broken', seller_id: 'seller_1', floor_price_gbp: '60.00', listing_price_gbp: '50.00', status: 'active' },
+          { id: 'ssp_fits', seller_id: 'seller_1', floor_price_gbp: '42.00', listing_price_gbp: '50.00', status: 'active' },
+          { id: 'ssp_paused', seller_id: 'seller_1', floor_price_gbp: '60.00', listing_price_gbp: '50.00', status: 'paused' },
+        ],
+      },
+    },
+  ]);
+
+  // The acceptance case's mechanism: the listing was created at £100 with a
+  // £60 floor and repriced to £50. The £60 floor no longer fits, so that
+  // policy pauses (fail-closed); the £42 floor re-anchors and stays active;
+  // an already-paused policy keeps its pause.
+  const result = await resyncSmartSellPoliciesForListing({ query } as never, 'listing_1', 50);
+  assert.equal(result.resynced.length, 3);
+  assert.deepEqual(result.paused.map((p) => p.policyId), ['ssp_broken']);
+
+  const reanchor = calls[0];
+  assert.ok(reanchor);
+  assert.ok(reanchor.text.includes('SET listing_price_gbp = $2'));
+  // Cancelled policies are never touched — a dead policy stays dead.
+  assert.ok(reanchor.text.replace(/\s+/g, ' ').includes("AND status <> 'cancelled'"));
+  assert.deepEqual(reanchor.params, ['listing_1', 50]);
+
+  // The broken floor's pause is durable, not a guess.
+  const pause = calls.find((c) => c.text.includes("SET status = 'paused'"));
+  assert.ok(pause, 'the broken-floor policy must be paused');
+  assert.deepEqual(pause?.params, ['ssp_broken']);
+});
+
+test('smart sell counters toward the live price and anchors the deadline on the database clock', async () => {
+  // The acceptance case: the listing was created at £100, repriced to £50
+  // (the drain re-anchored the policy snapshot — the test above), and a
+  // buyer now offers £40 against a £42 floor. The gradual round-1 anchor is
+  // the listing's CURRENT price: midpoint(40, 50) = 45. A stale £100
+  // snapshot would author £70 — a counter above the asking price.
+  const { calls, query } = fakeClient([
+    {
+      // The pending buyer-authored offer under evaluation.
+      match: 'FROM listing_offers',
+      result: {
+        rows: [{
+          id: 'offer_1',
+          listing_id: 'listing_1',
+          seller_id: 'seller_1',
+          buyer_id: 'buyer_1',
+          offer_price_gbp: '40.00',
+          original_price_gbp: '50.00',
+          counter_round: 0,
+          status: 'pending',
+          expires_at: '2099-01-01 00:00:00.00+00',
+          expired_now: false,
+          offered_by_user_id: 'buyer_1',
+          conversation_id: null,
+        }],
+      },
+    },
+    {
+      // The policy: gradual, £42 floor, snapshot re-anchored to £50 by the
+      // reprice drain.
+      match: 'FROM smart_sell_policies',
+      result: {
+        rows: [{
+          id: 'ssp_1',
+          listing_id: 'listing_1',
+          seller_id: 'seller_1',
+          floor_price_gbp: '42.00',
+          listing_price_gbp: '50.00',
+          status: 'active',
+          policy_version: 1,
+          version: 1,
+          max_counter_rounds: 3,
+          counter_strategy: 'gradual',
+          created_at: '2026-12-01 00:00:00.00+00',
+          updated_at: '2026-12-01 00:00:00.00+00',
+          paused_at: null,
+          cancelled_at: null,
+        }],
+      },
+    },
+    { match: 'FROM smart_sell_decisions', result: { rows: [] } },
+    {
+      // The counter row as Postgres wrote it — the deadline the event must
+      // carry, deliberately an instant no host clock would produce.
+      match: 'INSERT INTO listing_offers',
+      result: { rows: [{ expires_at: '2026-12-19 09:30:00.00+00' }] },
+    },
+    { match: 'INSERT INTO domain_outbox', result: { rows: [{ id: 'evt_x' }] } },
+  ]);
+  const client = { query, release() {} };
+  const app = Fastify();
+  registerSmartSellPolicyRoutes({
+    app,
+    db: { connect: async () => client } as unknown as Pool,
+    resolveAuthenticatedUserId: () => 'seller_1',
+    calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
+    authorizeInternalServiceRequest: () => true,
+    enqueueOutboxDrain: async () => {},
+  });
+  await app.ready();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/smart-sell/evaluate',
+      payload: { offerId: 'offer_1' },
+    });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { ok: boolean; decision: string; counterPriceGbp: number | null };
+    assert.equal(body.ok, true);
+    assert.equal(body.decision, 'counter');
+    // midpoint(40, 50) toward the LIVE price — never 70 toward a stale £100.
+    assert.equal(body.counterPriceGbp, 45);
+
+    const counterInsert = calls.find((c) => c.text.includes('INSERT INTO listing_offers'));
+    assert.ok(counterInsert);
+    const normalizedInsert = counterInsert.text.replace(/\s+/g, ' ');
+    // The deadline is authored by Postgres — an INTERVAL over NOW(), with the
+    // hour count as the param. Never a JS-computed timestamp.
+    assert.ok(normalizedInsert.includes("NOW() + (CAST($8 AS integer) * INTERVAL '1 hour')"));
+    assert.equal(counterInsert.params?.[7], 48);
+    assert.equal(counterInsert.params?.[4], 45);
+
+    // The offer.countered event carries the deadline as the database wrote it.
+    const countered = calls.find(
+      (c) => c.text.includes('INSERT INTO domain_outbox') && c.params?.[3] === 'offer.countered',
+    );
+    assert.ok(countered);
+    const payload = JSON.parse(countered.params?.[5] as string) as { expiresAt: string };
+    assert.equal(payload.expiresAt, '2026-12-19T09:30:00.000Z');
+  } finally {
+    await app.close();
+  }
+});
+
+test('smart sell never authors a deadline from the host clock', () => {
+  const smartSell = repoSrc('routes/smartSellPolicy.ts');
+  // The one-clock standard: the counter window is an INTERVAL over NOW().
+  assert.ok(
+    smartSell.includes("NOW() + (CAST($8 AS integer) * INTERVAL '1 hour')"),
+    'the counter deadline must be anchored by Postgres',
+  );
+  assert.ok(
+    !smartSell.includes('Date.now() + 48 * 3600_000'),
+    'no host-clock deadline may remain on the Smart Sell counter path',
+  );
+  // The event carries the deadline as the database wrote it, not a value the
+  // process computed.
+  assert.ok(smartSell.includes('inserted.rows[0].expires_at'));
+});
+
+test('the reprice drain re-anchors the Smart Sell policy inside the cancel transaction', () => {
+  const drain = repoSrc('workers/handlers/outboxDrainHandler.ts');
+  const priceBranch = drain.slice(
+    drain.indexOf("event.eventType === 'listing.price_changed'"),
+    drain.indexOf("event.eventType === 'offer.accepted'"),
+  );
+  // The policy re-anchor rides the same transaction as the offer cancels —
+  // one propagation, one commit, no window where the offers are cancelled
+  // but the policy still anchors on the old price.
+  assert.ok(
+    priceBranch.includes('resyncSmartSellPoliciesForListing(')
+      && priceBranch.includes('payload.newPriceGbp'),
+    'the reprice branch must re-anchor the listing policy at the new price',
+  );
+  const at = priceBranch.indexOf('resyncSmartSellPoliciesForListing(');
+  const begin = priceBranch.lastIndexOf('BEGIN');
+  const commit = priceBranch.indexOf('COMMIT');
+  assert.ok(begin >= 0 && begin < at && at < commit, 'the re-anchor must run inside the transaction');
 });

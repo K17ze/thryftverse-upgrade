@@ -83,9 +83,19 @@ const offersToLikersSchema = z
 
 const listQuerySchema = z.object({
   status: z
-    .enum(['pending', 'accepted', 'declined', 'expired', 'cancelled', 'countered'])
+    .enum(['pending', 'accepted', 'declined', 'expired', 'cancelled', 'countered', 'closed'])
     .optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+/**
+ * The offers-list read (GET /users/me/offers) pages by keyset cursor; the
+ * per-listing read does not — a listing's offers are one negotiation
+ * surface — and ignores the param (zod strips unknown keys, so a cursor
+ * sent there is dropped, not paged from).
+ */
+const myOffersQuerySchema = listQuerySchema.extend({
+  cursor: z.string().max(500).optional(),
 });
 
 const offerQuoteQuerySchema = z.object({
@@ -294,8 +304,58 @@ export function offerStatusFilterClause(
   if (status === 'expired') {
     return `AND (status = 'expired' OR (status = 'pending' AND expires_at <= NOW()))`;
   }
+  if (status === 'closed') {
+    // The family filter for every row that is NOT live-pending: the terminal
+    // statuses plus pending rows past their deadline — the exact complement
+    // of the 'pending' arm, and the same predicate mapRow derives a row's
+    // rendered status from, so a filtered list can never contradict the
+    // statuses it returns.
+    return `AND NOT (status = 'pending' AND expires_at > NOW())`;
+  }
   params.push(status);
   return `AND status = $${params.length}`;
+}
+
+/**
+ * Keyset cursor for the offers list read — the (updated_at, id) pair the
+ * ORDER BY compares, base64-encoded exactly like the notifications feed and
+ * the co-own distributions ledger. The cursor names the last row the
+ * response actually carried; the next page continues strictly below it.
+ *
+ * The tiebreak is not decorative: a fan-out batch inserts every row in one
+ * transaction, and `NOW()` is constant inside a transaction — a 100-recipient
+ * batch shares one `updated_at`. Without `id` in the key the pages between
+ * those ties are not orderable, and a cursor boundary lands mid-tie.
+ */
+export function encodeOfferListCursor(updatedAt: string, id: string): string {
+  return Buffer.from(`${updatedAt}|${id}`).toString('base64');
+}
+
+export function decodeOfferListCursor(
+  cursor: string,
+): { updatedAt: string; id: string } | null {
+  try {
+    const decoded = Buffer.from(cursor, 'base64').toString('utf8');
+    const separator = decoded.lastIndexOf('|');
+    if (separator <= 0 || separator === decoded.length - 1) {
+      return null;
+    }
+    const updatedAt = decoded.slice(0, separator);
+    const id = decoded.slice(separator + 1);
+    // PG `::text` emits '2026-01-05 14:23:45.123456+00' — normalise to ISO
+    // before Date.parse so a parser regression can't 400 every page-2. The
+    // space becomes 'T' AND a bare hour offset ('+00') gains its minutes:
+    // Date.parse rejects '+00' (NaN), which would reject every real cursor.
+    const normalized = updatedAt
+      .replace(' ', 'T')
+      .replace(/([+-]\d{2})$/, '$1:00');
+    if (!Number.isFinite(Date.parse(normalized)) || id.length > 128) {
+      return null;
+    }
+    return { updatedAt, id };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -1234,13 +1294,33 @@ export const registerListingOfferRoutes = ({
     };
   });
 
-  app.get('/users/me/offers', async (request) => {
+  app.get('/users/me/offers', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
-    const { status, limit } = listQuerySchema.parse(request.query ?? {});
+    const { status, limit, cursor } = myOffersQuerySchema.parse(request.query ?? {});
 
+    // A malformed cursor is a client bug, not a reason to silently restart
+    // from page 1 — the same honest 400 the notifications feed answers with.
+    const decodedCursor = cursor ? decodeOfferListCursor(cursor) : null;
+    if (cursor && !decodedCursor) {
+      reply.code(400);
+      return { ok: false, error: 'Invalid cursor format', code: 'INVALID_OFFER_CURSOR' };
+    }
+
+    // Keyset pagination on the list's own sort order. $1 = the actor, the
+    // status filter follows, then the cursor pair, then the probe count
+    // (limit + 1). The extra row is the only honest way to answer "is there
+    // a next page" — asking for exactly `limit` and reading a full page as
+    // evidence of more promises a page to a client that lands exactly on a
+    // page boundary. The probe row is never serialized.
     const params: unknown[] = [actorUserId];
     const statusClause = offerStatusFilterClause(status, params);
-    params.push(limit);
+    const cursorClause = decodedCursor
+      ? `AND (updated_at, id) < ($${params.length + 1}::timestamptz, $${params.length + 2}::text)`
+      : '';
+    if (decodedCursor) {
+      params.push(decodedCursor.updatedAt, decodedCursor.id);
+    }
+    params.push(limit + 1);
     const limitClause = `LIMIT $${params.length}`;
 
     const result = await db.query<ListedOfferRow>(
@@ -1266,18 +1346,30 @@ export const registerListingOfferRoutes = ({
        ) checkout_hold ON TRUE
        WHERE (buyer_id = $1 OR seller_id = $1)
          ${statusClause}
-       ORDER BY updated_at DESC
+         ${cursorClause}
+       ORDER BY updated_at DESC, id DESC
        ${limitClause}`,
       params,
     );
 
+    const hasMore = result.rows.length > limit;
+    const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
     // See the note on the per-listing read: this is the instant every
     // `expired_now` and `reservation_expired` in this response was computed at.
-    const [firstRow] = result.rows;
+    const [firstRow] = pageRows;
     return {
       ok: true,
-      offers: result.rows.map(mapRow),
+      offers: pageRows.map(mapRow),
       serverNow: firstRow ? toIsoUtc(firstRow.server_now) : null,
+      hasMore,
+      // The cursor names the last row this response actually carried, and it
+      // is offered only when the probe proved a row exists beyond it. A feed
+      // that ends mid-page says so instead of sending the client one request
+      // into an empty page.
+      nextCursor: hasMore && pageRows.length > 0
+        ? encodeOfferListCursor(pageRows[pageRows.length - 1].updated_at, pageRows[pageRows.length - 1].id)
+        : null,
     };
   });
 

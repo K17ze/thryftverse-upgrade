@@ -19,6 +19,11 @@ type SmartSellPolicyRouteDependencies = {
 
 const SMART_SELL_POLICY_VERSION = 'smart-sell-v1-2026-08-25.1';
 
+/** The counter window a Smart Sell decision authors, in hours. Anchored by
+ *  Postgres (`NOW() + CAST(... * INTERVAL '1 hour')`), never by this
+ *  process — see the counter insert in the evaluate route. */
+const SMART_SELL_COUNTER_EXPIRY_HOURS = 48;
+
 const createPolicySchema = z.object({
   listingId: z.string().min(2).max(120),
   floorPriceGbp: z.number().positive().max(1_000_000),
@@ -162,6 +167,77 @@ function computeCounterPrice(
   const midpoint = (buyerOfferGbp + anchor) / 2;
   const rounded = Math.round(midpoint * 2) / 2; // nearest 50p
   return Number(Math.max(rounded, floorPriceGbp).toFixed(2));
+}
+
+/**
+ * Re-anchor a listing's Smart Sell policy after a reprice.
+ *
+ * `listing_price_gbp` is snapshotted at policy creation and drives two
+ * decisions: the gradual counter's round-1 anchor (`computeCounterPrice`)
+ * and the PATCH floor validation. Left stale, a 100→50 reprice lets a
+ * gradual counter be authored ABOVE the current price, and the floor guard
+ * validates against a price the listing no longer carries. The
+ * `listing.price_changed` drain calls this inside the same transaction that
+ * cancels the reprice-invalidated offers, so the policy re-anchors exactly
+ * when the offers it would act on are invalidated.
+ *
+ * The floor is then re-validated against the new price with the invariant
+ * creation and PATCH enforce (floor ≤ price, floor ≥ 10% of price). A floor
+ * the new price breaks pauses the policy — fail-closed: automation that
+ * would counter above the asking price must not run. A pause never
+ * auto-resumes; the seller re-establishes the floor and resumes (PATCH
+ * re-validates the floor on the paused→active transition).
+ */
+export async function resyncSmartSellPoliciesForListing(
+  client: { query: Pool['query'] },
+  listingId: string,
+  newPriceGbp: number,
+): Promise<{
+  resynced: Array<{ policyId: string; sellerId: string; listingPriceGbp: number; status: string }>;
+  paused: Array<{ policyId: string; sellerId: string; floorPriceGbp: number }>;
+}> {
+  const result = await client.query<{
+    id: string;
+    seller_id: string;
+    floor_price_gbp: string;
+    listing_price_gbp: string;
+    status: string;
+  }>(
+    `UPDATE smart_sell_policies
+     SET listing_price_gbp = $2,
+         version = version + 1,
+         updated_at = NOW()
+     WHERE listing_id = $1
+       AND status <> 'cancelled'
+     RETURNING id, seller_id, floor_price_gbp::text, listing_price_gbp::text, status`,
+    [listingId, newPriceGbp],
+  );
+
+  const paused: Array<{ policyId: string; sellerId: string; floorPriceGbp: number }> = [];
+  for (const row of result.rows) {
+    const floorPriceGbp = Number(row.floor_price_gbp);
+    const floorBroken = floorPriceGbp > newPriceGbp || floorPriceGbp < newPriceGbp * 0.1;
+    // Already-paused policies keep their pause (and their original
+    // paused_at) — a pause is never auto-reversed, in either direction.
+    if (!floorBroken || row.status === 'paused') continue;
+    await client.query(
+      `UPDATE smart_sell_policies
+       SET status = 'paused', paused_at = NOW(), updated_at = NOW()
+       WHERE id = $1`,
+      [row.id],
+    );
+    paused.push({ policyId: row.id, sellerId: row.seller_id, floorPriceGbp });
+  }
+
+  return {
+    resynced: result.rows.map((row) => ({
+      policyId: row.id,
+      sellerId: row.seller_id,
+      listingPriceGbp: Number(row.listing_price_gbp),
+      status: row.status,
+    })),
+    paused,
+  };
 }
 
 export const registerSmartSellPolicyRoutes = ({
@@ -430,6 +506,27 @@ export const registerSmartSellPolicyRoutes = ({
           await client.query('ROLLBACK');
           reply.code(422);
           return { ok: false, error: 'Floor price must be at least 10% of the listing price' };
+        }
+      }
+
+      // Resuming re-checks the policy's CURRENT floor against the price the
+      // listing carries now (the drain re-anchors `listing_price_gbp` on
+      // every reprice). A floor the listing's price no longer supports —
+      // broken by a reprice — must not resume into automation that would
+      // counter above the asking price; the seller re-establishes the floor
+      // first. An active policy is not re-judged: this guards the transition
+      // into automation, not a no-op status echo.
+      if (payload.status === 'active' && policy.status === 'paused') {
+        const currentFloorGbp = Number(policy.floor_price_gbp);
+        const listingPriceGbp = Number(policy.listing_price_gbp);
+        if (currentFloorGbp > listingPriceGbp || currentFloorGbp < listingPriceGbp * 0.1) {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return {
+            ok: false,
+            error: 'Your floor price no longer fits the listing price — update it before resuming',
+            code: 'SMART_SELL_FLOOR_INVALID',
+          };
         }
       }
 
@@ -830,7 +927,6 @@ export const registerSmartSellPolicyRoutes = ({
       } else if (decision === 'counter') {
         // Create a counter-offer on behalf of the seller.
         const counterOfferId = `offer_${crypto.randomUUID()}`;
-        const expiresAt = new Date(Date.now() + 48 * 3600_000).toISOString();
         await client.query(
           `UPDATE listing_offers
            SET status = 'countered', updated_at = NOW()
@@ -840,7 +936,14 @@ export const registerSmartSellPolicyRoutes = ({
         // The counter offer inherits the parent offer's conversation link —
         // same as the manual counter route, which stores
         // `payload.conversationId ?? parent.conversation_id`.
-        await client.query(
+        // The deadline is anchored by Postgres, not by this process:
+        // `expires_at` is judged by the expiry sweep, the list filters and
+        // the read-path liveness projection against their own `NOW()`, so a
+        // window authored from the app server's `Date.now()` is a second
+        // clock setting a window the database then measures against its own
+        // — the exact drift the manual counter route (and offerAcceptance's
+        // hold deadline) removed.
+        const inserted = await client.query<{ expires_at: string }>(
           `INSERT INTO listing_offers (
              id, listing_id, buyer_id, seller_id,
              offer_price_gbp, original_price_gbp,
@@ -848,8 +951,9 @@ export const registerSmartSellPolicyRoutes = ({
              conversation_id, parent_offer_id, metadata,
              offered_by_user_id, idempotency_key, request_hash
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8,
-                   $13, $9, $10::jsonb, $4, $11, $12)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NOW() + (CAST($8 AS integer) * INTERVAL '1 hour'),
+                   $13, $9, $10::jsonb, $4, $11, $12)
+           RETURNING expires_at::text`,
           [
             counterOfferId,
             offer.listing_id,
@@ -858,7 +962,7 @@ export const registerSmartSellPolicyRoutes = ({
             counterPriceGbp,
             offer.original_price_gbp,
             counterRound + 1,
-            expiresAt,
+            SMART_SELL_COUNTER_EXPIRY_HOURS,
             offerId,
             JSON.stringify({
               smartSellDecision: 'counter',
@@ -898,7 +1002,11 @@ export const registerSmartSellPolicyRoutes = ({
             offeredByUserId: offer.seller_id,
             counterRound: counterRound + 1,
             offerPriceGbp: counterPriceGbp,
-            expiresAt,
+            // The deadline as the database wrote it (normalised to ISO-8601)
+            // — the same source the manual counter route's event reads, so
+            // the notification and the chat card never carry a host-clock
+            // deadline the sweep would judge differently.
+            expiresAt: new Date(inserted.rows[0].expires_at).toISOString(),
             conversationId: offer.conversation_id,
           },
         });

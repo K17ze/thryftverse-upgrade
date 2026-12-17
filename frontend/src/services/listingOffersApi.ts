@@ -10,6 +10,7 @@ import type {
   ListingOffer,
   ListingOfferStatus,
   OfferListPage,
+  OfferListStatusFilter,
   OfferQuote,
   OfferToLikersResult,
   SellerPauseFacts,
@@ -29,6 +30,7 @@ export type {
   ListingOffer,
   ListingOfferStatus,
   OfferListPage,
+  OfferListStatusFilter,
   OfferQuote,
   OfferToLikersResult,
   SellerPauseFacts,
@@ -242,18 +244,27 @@ export async function fetchListingOffersFromApi(
 }
 
 export async function fetchMyOffersFromApi(
-  options?: { status?: ListingOfferStatus; limit?: number }
+  options?: { status?: OfferListStatusFilter; limit?: number; cursor?: string }
 ): Promise<OfferListPage> {
   const params = new URLSearchParams();
   if (options?.status) params.set('status', options.status);
   if (options?.limit) params.set('limit', String(options.limit));
+  if (options?.cursor) params.set('cursor', options.cursor);
   const query = params.toString() ? `?${params.toString()}` : '';
-  const payload = await fetchJson<{ ok: true; offers: WireListingOffer[]; serverNow?: string | null }>(
-    `/users/me/offers${query}`
-  );
+  const payload = await fetchJson<{
+    ok: true;
+    offers: WireListingOffer[];
+    serverNow?: string | null;
+    hasMore?: boolean;
+    nextCursor?: string | null;
+  }>(`/users/me/offers${query}`);
   return {
     offers: payload.offers.map(normalizeOffer),
     serverNow: readServerNow(payload.serverNow),
+    // The paging read answers both; an older server (or a mock) that omits
+    // them means "no more pages" — never an invented cursor.
+    hasMore: payload.hasMore === true,
+    nextCursor: typeof payload.nextCursor === 'string' ? payload.nextCursor : null,
   };
 }
 

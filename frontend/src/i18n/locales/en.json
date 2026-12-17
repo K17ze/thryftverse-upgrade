@@ -3527,6 +3527,19 @@
       "receivedA11y": "Offers you received",
       "sentA11y": "Offers you sent"
     },
+    "filter": {
+      "all": "All",
+      "pending": "Pending",
+      "closed": "Closed",
+      "allA11y": "All offers",
+      "pendingA11y": "Pending offers",
+      "closedA11y": "Closed offers"
+    },
+    "paging": {
+      "loadingMore": "Loading more…",
+      "loadMoreFailed": "Couldn't load more offers.",
+      "retry": "Try again"
+    },
     "role": {
       "you": "you",
       "seller": "Seller",
@@ -3577,7 +3590,13 @@
       "receivedTitle": "No offers yet",
       "receivedBody": "Offers made to you land here.",
       "sentTitle": "No offers sent",
-      "sentBody": "Offers you make on listings land here."
+      "sentBody": "Offers you make on listings land here.",
+      "pendingReceivedTitle": "No pending offers received",
+      "pendingSentTitle": "No pending offers sent",
+      "closedReceivedTitle": "No closed offers received",
+      "closedSentTitle": "No closed offers sent",
+      "pendingBody": "Offers awaiting a response land here.",
+      "closedBody": "Accepted, declined, expired and cancelled offers land here."
     },
     "error": {
       "title": "Couldn't load offers",

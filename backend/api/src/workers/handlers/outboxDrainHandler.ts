@@ -18,6 +18,7 @@ import {
 } from '../../lib/domainOutbox.js';
 import { evaluatePriceAlertsForListing } from '../../routes/priceAlerts.js';
 import { describeReturnCaseNotice, type ReturnCaseStatus } from '../../routes/returns.js';
+import { resyncSmartSellPoliciesForListing } from '../../routes/smartSellPolicy.js';
 import { formatGbpAmount } from '../../lib/workerHelpers.js';
 import { queueUserNotification } from '../../lib/workerRuntime.js';
 import { emitOfferChatCard, syncOfferChatCardStatus } from '../../lib/offerChatCards.js';
@@ -195,6 +196,26 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
             cancellationReason: 'listing_terms_changed',
           },
         });
+      }
+      // A reprice re-anchors the listing's Smart Sell policy in the same
+      // transaction: `listing_price_gbp` drives the gradual counter's
+      // round-1 anchor and the PATCH floor guard, and a stale snapshot lets
+      // automation counter above the new price. A floor the new price
+      // breaks pauses the policy (fail-closed) — logged, never silent.
+      const policyResync = await resyncSmartSellPoliciesForListing(
+        offerClient,
+        payload.listingId,
+        payload.newPriceGbp,
+      );
+      if (policyResync.paused.length > 0) {
+        logger.warn(
+          {
+            listingId: payload.listingId,
+            newPriceGbp: payload.newPriceGbp,
+            paused: policyResync.paused,
+          },
+          'Smart Sell policy paused — floor no longer fits the repriced listing',
+        );
       }
       await offerClient.query('COMMIT');
     } catch (error) {

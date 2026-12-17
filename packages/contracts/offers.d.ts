@@ -85,14 +85,27 @@ export type WireListingOffer = Omit<
 > &
   Partial<CheckoutHoldFacts>;
 
+/** The status filter vocabulary the offers LIST reads accept: the six
+ *  persisted statuses plus `closed` — the family filter for every row that
+ *  is not live-pending (the terminal statuses, plus pending rows past their
+ *  deadline, which the read path renders as 'expired'). */
+export type OfferListStatusFilter = ListingOfferStatus | 'closed';
+
 /** A page of offers plus the instant the backend evaluated their liveness
  *  at. `serverNow` anchors every countdown — each `status` was computed
  *  against the database clock at that instant (`expired_now` is projected
  *  by the same statement that selected the rows). Null only when the page
- *  carried no rows. */
+ *  carried no rows.
+ *
+ *  `hasMore`/`nextCursor` belong to the paging read (GET /users/me/offers,
+ *  keyset on (updated_at, id)): `hasMore` is the server's LIMIT+1 probe
+ *  answer, and `nextCursor` names the last row the page carried — present
+ *  only when `hasMore`. Reads that do not page omit both. */
 export interface OfferListPage {
   offers: ListingOffer[];
   serverNow: string | null;
+  hasMore?: boolean;
+  nextCursor?: string | null;
 }
 
 /** The checkout an accepted offer created (`POST /offers/:id/accept`).
