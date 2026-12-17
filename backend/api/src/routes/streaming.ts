@@ -1346,6 +1346,25 @@ export const registerStreamingRoutes = ({
       );
     });
 
+    // Go-live signal on the shared session topic — the mirror of
+    // live.session.ended above: the session's own facts (id + the instant it
+    // went live), no identity, sequenced and versioned like every other event
+    // on the topic. Without it a viewer parked on the scheduled screen has no
+    // way to learn the show started — the push fan-out only reaches followers
+    // and reminder-holders, and only after they left. The event is the
+    // transition signal; the viewer's re-connect fetches the full live
+    // snapshot (token, current lot, chat) from the reads.
+    void publishRealtimeEvent({
+      topic: liveSessionTopic(roomId),
+      type: "live.session.started",
+      payload: {
+        sessionId: roomId,
+        startedAt: persisted.started_at ?? null,
+      },
+      seq: true,
+      version: 1,
+    });
+
     return { ok: true, session: mapRowToStreamRoom(persisted) };
   });
 

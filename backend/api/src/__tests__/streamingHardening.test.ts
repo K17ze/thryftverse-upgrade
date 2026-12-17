@@ -20,12 +20,16 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { createHash, createHmac } from 'node:crypto';
 
+// The stub must export every named import the module graph pulls from
+// lib/realtime — streaming.ts transitively reaches orderChatCards.ts (via
+// liveLotEngine.ts), which imports the chat-family publisher too. A missing
+// export fails module instantiation before any test runs.
 const loaderSource = [
   'export async function load(url, context, nextLoad) {',
   "  if (url.includes('/lib/realtime')) {",
   '    return {',
   '      format: "module",',
-  "      source: 'globalThis.__capturedRealtime = globalThis.__capturedRealtime || []; export async function publishRealtimeEvent(e) { globalThis.__capturedRealtime.push(e); return 0; }',",
+  "      source: 'globalThis.__capturedRealtime = globalThis.__capturedRealtime || []; export async function publishRealtimeEvent(e) { globalThis.__capturedRealtime.push(e); return 0; } export async function publishChatRealtimeEvent(e) { globalThis.__capturedRealtime.push(e); return 0; }',",
   '      shortCircuit: true,',
   '    };',
   '  }',
@@ -50,6 +54,10 @@ type CapturedEvent = {
   topic: string;
   type: string;
   payload: Record<string, unknown>;
+  /** The publish input's sequencing fields — the capturing stub records the
+   *  whole input object, so seq/version are assertable on it. */
+  seq?: boolean;
+  version?: number;
 };
 
 const capturedEvents = (): CapturedEvent[] =>
@@ -344,6 +352,92 @@ describe('POST /streaming/sessions/:roomId/start re-creates a reaped room', () =
     const body = result as { ok: boolean; session: { status: string } };
     assert.equal(body.ok, true);
     assert.equal(body.session.status, 'live');
+  });
+});
+
+// ── Go-live / go-off-air event contract ──────────────────────────────────────
+// The scheduled-show dead-end fix: /start publishes live.session.started on
+// the shared session topic so a viewer parked on the scheduled screen
+// transitions without a pull. The event's grammar is live.session.ended's —
+// the session's own facts, no identity, sequenced and versioned — and both
+// halves are locked here so the mirror cannot drift.
+
+describe('live.session.started / live.session.ended event contract', () => {
+  it('go-live publishes live.session.started on the session topic — facts only, sequenced, no identity', async () => {
+    const sessionId = 'sess-started-contract';
+    const scheduledAt = new Date(Date.now() + 3_600_000).toISOString();
+    const db = createMockDb({
+      sessionRow: SESSION_ROW({
+        id: sessionId,
+        host_user_id: 'host-sc',
+        status: 'created',
+        scheduled_start_at: scheduledAt,
+      }),
+    });
+    const handlers = setup(db);
+
+    const { result } = await invoke(handlers, '/streaming/sessions/:roomId/start', {
+      params: { roomId: sessionId },
+      authUser: { userId: 'host-sc', role: 'seller' },
+    });
+    assert.equal((result as { ok: boolean }).ok, true);
+
+    const events = capturedEvents().filter(
+      (e) => e.type === 'live.session.started' && e.topic === `live.session:${sessionId}`,
+    );
+    assert.equal(events.length, 1, 'exactly one started event per go-live');
+    const event = events[0];
+    // The ended event's grammar, mirrored: the session's own facts and
+    // nothing else — no host id, no recipient list, no identity of any kind
+    // (the shared topic cannot know its subscriber).
+    assert.deepEqual(Object.keys(event.payload).sort(), ['sessionId', 'startedAt']);
+    assert.equal(event.payload.sessionId, sessionId);
+    assert.equal(typeof event.payload.startedAt, 'string');
+    assert.ok(!('hostUserId' in event.payload), 'the started event carries no identity');
+    // Sequenced + versioned like every other event on the shared topic.
+    assert.equal(event.seq, true);
+    assert.equal(event.version, 1);
+  });
+
+  it('go-off-air publishes live.session.ended with the same grammar — the mirror the started event copies', async () => {
+    const sessionId = 'sess-ended-contract';
+    const db = createMockDb({
+      sessionRow: SESSION_ROW({
+        id: sessionId,
+        host_user_id: 'host-ec',
+        status: 'live',
+      }),
+    });
+    const handlers = setup(db);
+
+    // Start first so the mock provider holds the room, then end it.
+    await invoke(handlers, '/streaming/sessions/:roomId/start', {
+      params: { roomId: sessionId },
+      authUser: { userId: 'host-ec', role: 'seller' },
+    });
+    const { result } = await invoke(handlers, '/streaming/sessions/:roomId/end', {
+      params: { roomId: sessionId },
+      authUser: { userId: 'host-ec', role: 'seller' },
+    });
+    assert.equal((result as { ok: boolean }).ok, true);
+
+    const events = capturedEvents().filter(
+      (e) => e.type === 'live.session.ended' && e.topic === `live.session:${sessionId}`,
+    );
+    assert.equal(events.length, 1);
+    const event = events[0];
+    // Facts only: the session id, the end instant, and the sales tally the
+    // lot engine reports — no identity.
+    assert.deepEqual(Object.keys(event.payload).sort(), [
+      'endedAt',
+      'lotsSold',
+      'sessionId',
+      'totalSales',
+      'totalViewers',
+    ]);
+    assert.equal(event.payload.sessionId, sessionId);
+    assert.equal(event.seq, true);
+    assert.equal(event.version, 1);
   });
 });
 

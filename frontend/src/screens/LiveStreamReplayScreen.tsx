@@ -43,13 +43,16 @@ import { AppIcon } from '../components/common/AppIcon';
 import { CachedImage } from '../components/CachedImage';
 import { HorizontalRail } from '../components/HorizontalRail';
 import { IconSize } from '../theme/iconTokens';
-import { ReplaySessionCard } from '../components/live/SessionCards';
+import { ReplaySessionCard, ReplayLotCard } from '../components/live/SessionCards';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { track } from '../analytics';
 import {
   fetchSessionReplay,
+  fetchSessionLots,
   fetchPastStreams,
+  type LiveLotAggregate,
   type LiveSession,
   type LiveSessionReplay } from '../services/liveShoppingApi';
 
@@ -191,6 +194,19 @@ export function LiveStreamReplayScreen() {
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const [playbackAttempt, setPlaybackAttempt] = useState(0);
   const [moreReplays, setMoreReplays] = useState<LiveSession[] | null>(null);
+  // ── Lots from this stream — the session's lot queue with each lot's clip
+  //    egress state (migration 353). Secondary surface: a failure omits the
+  //    section instead of erroring the replay (same rule as moreReplays).
+  //    selectedLotId is the chapter selection — tapping a confirmed-clip lot
+  //    plays its clip on the stage; the derivation below is the only source
+  //    of truth for what is playable, so a re-read that drops a clip retires
+  //    the selection instead of leaving a phantom player.
+  const [sessionLots, setSessionLots] = useState<LiveLotAggregate[] | null>(null);
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
+  // Bumped by a playback retry so the lots (and their clip URLs — signed
+  // URLs expire like the session recording's) re-read through the same
+  // deliberate user action.
+  const [lotsReload, setLotsReload] = useState(0);
 
   // S20-07: monotonic epoch guards the primary fetch — every load (initial,
   // session change, retry, refetch) increments it and captures its value;
@@ -202,6 +218,11 @@ export function LiveStreamReplayScreen() {
     const epoch = ++loadEpochRef.current;
     setPhase('loading');
     setPlaybackFailed(false);
+    // A fresh load is a fresh session context — the lots (and any chapter
+    // selection) belong to the previous session and must not flash under
+    // the new one before their re-read lands.
+    setSessionLots(null);
+    setSelectedLotId(null);
     if (!sessionId) {
       // Missing route param — render the not-found state, not a load error.
       setReplay(null);
@@ -249,7 +270,46 @@ export function LiveStreamReplayScreen() {
     };
   }, [phase, replay?.recordingUrl, sessionId]);
 
+  // Lots from this stream — fetched for the playable-replay branch, where
+  // the section renders. The lot-list read is auth-gated server-side; a
+  // signed-out viewer's failure omits the section rather than erroring.
+  useEffect(() => {
+    if (phase !== 'ready' || !replay || replay.status !== 'ended' || !replay.recordingUrl) return;
+    let cancelled = false;
+    fetchSessionLots(replay.sessionId)
+      .then(({ lots }) => {
+        if (cancelled) return;
+        setSessionLots(lots);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSessionLots(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, replay?.sessionId, replay?.status, replay?.recordingUrl, lotsReload]);
+
+  // The chapter selection, derived: only a lot whose egress confirmed a
+  // playable clip can be on the stage. A selection whose clip the latest
+  // read dropped derives to null — the stage falls back to the full show
+  // rather than promising a clip that no longer exists.
+  const watchingLot =
+    selectedLotId && sessionLots
+      ? sessionLots.find(
+          (lot) => lot.id === selectedLotId && lot.clipEgressStatus === 'ended' && !!lot.clipUrl,
+        ) ?? null
+      : null;
+
   const goBack = useCallback(() => navigation.goBack(), [navigation]);
+
+  // The screen owns the currency formatter — the lot cards receive it the
+  // same way the home directory's cards do.
+  const { formatFromFiat } = useFormattedPrice();
+  const formatPrice = useCallback(
+    (gbp: number) => formatFromFiat(gbp, 'GBP') ?? '',
+    [formatFromFiat],
+  );
 
   const handlePlaybackError = useCallback(() => {
     setPlaybackFailed(true);
@@ -271,6 +331,10 @@ export function LiveStreamReplayScreen() {
       // the expired URL forever.
       setReplay(fresh);
       setPlaybackFailed(false);
+      // A retry re-reads the lots too — a lot clip's URL ages like the
+      // session recording's, and the chapter selection re-derives against
+      // the fresh read.
+      setLotsReload((n) => n + 1);
       // Remount the player stage — a retry is a fresh watch attempt against
       // the (possibly refreshed) URL, not a resume of the failed source.
       setPlaybackAttempt((n) => n + 1);
@@ -409,6 +473,16 @@ export function LiveStreamReplayScreen() {
                 <Text style={styles.stageRetryText}>{t('playbackError.retry')}</Text>
               </AnimatedPressable>
             </View>
+          ) : watchingLot?.clipUrl ? (
+            /* Chapter mode — the stage plays this lot's confirmed clip.
+               Same player grammar as the full show (one dedicated player,
+               never a second surface stacked under it). */
+            <ReplayPlayer
+              key={`lot:${watchingLot.id}:${playbackAttempt}`}
+              uri={watchingLot.clipUrl}
+              posterUri={watchingLot.snapshot?.imageUrl ?? null}
+              onPlaybackError={handlePlaybackError}
+            />
           ) : (
             <ReplayPlayer
               key={`${replay.sessionId}:${playbackAttempt}`}
@@ -417,6 +491,21 @@ export function LiveStreamReplayScreen() {
               onPlaybackError={handlePlaybackError}
             />
           )}
+
+          {/* Chapter escape — only while a lot clip is on the stage. */}
+          {watchingLot && !playbackFailed ? (
+            <AnimatedPressable
+              onPress={() => setSelectedLotId(null)}
+              style={styles.backToShowBtn}
+              hapticFeedback="light"
+              accessibilityRole="button"
+              accessibilityLabel={t('lots.backToFullShow')}
+            >
+              <Text style={[styles.backToShowText, { color: colors.brand }]}>
+                {t('lots.backToFullShow')}
+              </Text>
+            </AnimatedPressable>
+          ) : null}
 
           {/* Session metadata — flat canvas, hairline-separated */}
           <View style={styles.meta}>
@@ -447,6 +536,40 @@ export function LiveStreamReplayScreen() {
               </Text>
             ) : null}
           </View>
+
+          {/* Lots from this stream — the session's lot queue. A confirmed
+              clip plays on the stage (chapter mode); a pending egress states
+              the honest processing line; a failed one states the failure.
+              Omitted entirely when the read failed, the session had no lots,
+              or the reader is not entitled to the queue. */}
+          {sessionLots && sessionLots.length > 0 ? (
+            <View>
+              <View style={[styles.moreHeader, { borderTopColor: colors.border }]}>
+                <Text style={[styles.moreTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+                  {t('lots.title')}
+                </Text>
+              </View>
+              <HorizontalRail
+                contentContainerStyle={styles.moreRail}
+                decelerationRate="fast"
+                accessibilityLabel={t('lots.a11y')}
+              >
+                {sessionLots.map((lot) => (
+                  <ReplayLotCard
+                    key={lot.id}
+                    lot={lot}
+                    playing={watchingLot?.id === lot.id}
+                    onPress={
+                      lot.clipEgressStatus === 'ended' && lot.clipUrl
+                        ? () => setSelectedLotId(lot.id)
+                        : undefined
+                    }
+                    formatPrice={formatPrice}
+                  />
+                ))}
+              </HorizontalRail>
+            </View>
+          ) : null}
 
           {/* More replays — omitted entirely when empty or failed */}
           {moreReplays && moreReplays.length > 0 ? (
@@ -510,6 +633,14 @@ function useStyles(colors: ThemeColors) {
           fontSize: TypographyV2.body.size,
           fontFamily: TypographyV2.bodyStrong.fontFamily,
           color: colors.scrimTextPrimary },
+        backToShowBtn: {
+          alignSelf: 'flex-start',
+          minHeight: Control.row,
+          paddingHorizontal: Space.md,
+          justifyContent: 'center' },
+        backToShowText: {
+          fontSize: TypographyV2.body.size,
+          fontFamily: TypographyV2.bodyStrong.fontFamily },
         meta: {
           paddingHorizontal: Space.md,
           paddingVertical: Space.md,

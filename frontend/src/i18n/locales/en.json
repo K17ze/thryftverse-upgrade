@@ -7062,6 +7062,20 @@
     "moreReplays": {
       "title": "More replays",
       "a11y": "More past streams"
+    },
+    "lots": {
+      "title": "Lots from this stream",
+      "a11y": "Lots from this stream",
+      "lotNumber": "Lot {{number}}",
+      "playClip": "Play clip",
+      "playing": "Playing clip",
+      "clipProcessing": "Clip processing",
+      "clipFailed": "Clip unavailable",
+      "backToFullShow": "Back to full show",
+      "soldFor": "Sold {{price}}",
+      "passed": "Passed",
+      "cancelled": "Cancelled",
+      "a11yPlayClip": "Tap to play this lot's clip"
     }
   },
   "conversationalSearch": {

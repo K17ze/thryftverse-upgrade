@@ -1198,6 +1198,8 @@ function backendToStreamEventType(type: string): StreamEventType | null {
       return 'lot_update';
     case 'live.session.ended':
       return 'stream_end';
+    case 'live.session.started':
+      return 'stream_start';
     case LIVE_VIEWER_MUTED_EVENT:
       return 'viewer_muted';
     case LIVE_VIEWER_UNMUTED_EVENT:
@@ -1576,6 +1578,21 @@ export type LotStatus = 'scheduled' | 'open' | 'closing' | 'sold' | 'passed' | '
 
 export type LotSettlementStatus = 'none' | 'settling' | 'order_created' | 'payment_reserved' | 'payment_failed' | 'completed';
 
+/** Migration 353 — the per-lot clip egress lifecycle, mirrored from the
+ *  backend's live_lots.clip_egress_status: 'none' (no egress ran),
+ *  'recording' (started at lot open, in flight), 'ended' | 'failed'
+ *  (terminal — written ONLY by the verified egress_ended webhook). */
+export type LotClipEgressStatus = 'none' | 'recording' | 'ended' | 'failed';
+
+/** Schema guard for the clip egress status — a value the schema does not
+ *  admit (or one the read never stated) becomes null, the same rule the
+ *  reservation-status guard follows: an unadmitted string is not evidence. */
+export function lotClipEgressStatus(value: unknown): LotClipEgressStatus | null {
+  return value === 'none' || value === 'recording' || value === 'ended' || value === 'failed'
+    ? value
+    : null;
+}
+
 export interface LotSnapshot {
   lotId: string;
   listingId: string;
@@ -1619,6 +1636,13 @@ export interface LiveLotAggregate {
   closedAt: string | null;
   extensionCount: number;
   snapshot: LotSnapshot | null;
+  /** Migration 353 — the lot's own clip egress state. 'ended' with a
+   *  clipUrl is the only playable clip; 'recording' is an honest pending;
+   *  'failed' states a terminal failure; null/'none' mean no clip line.
+   *  The URL exists only when the verified webhook persisted one — never
+   *  assumed at stop time. */
+  clipEgressStatus?: LotClipEgressStatus | null;
+  clipUrl?: string | null;
   /** Realtime-only telemetry: cumulative accepted bids on this lot, from
    *  `live.bid.placed` (`newBidCount`). The REST aggregate has no bid
    *  count — this stays undefined until the first bid event lands. */
@@ -1763,6 +1787,12 @@ export type StreamEventType =
   | 'like'
   | 'purchase'
   | 'stream_end'
+  /** Go-live signal (live.session.started) — the mirror of stream_end. The
+   *  session's first broadcast fact: a viewer parked on the scheduled screen
+   *  transitions to the live stage on this event instead of waiting for a
+   *  pull. Payload carries the session's facts only (no identity), exactly
+   *  like the ended event. */
+  | 'stream_start'
   | 'lot_sold'
   | 'lot_passed'
   /** Authoritative lot-engine lifecycle/update event (lot.opened, lot.closed,
@@ -1849,6 +1879,18 @@ export type StreamEndEventPayload = {
   totalViewers?: number;
   totalSales?: number;
   lotsSold?: number;
+};
+
+/** Go-live event payload — the mirror of StreamEndEventPayload's grammar:
+ *  the session's own facts and nothing else. The shared session topic
+ *  cannot know its subscriber, so no identity ever rides this event; the
+ *  transitioned viewer re-connects and fetches the full live snapshot
+ *  (token, current lot, chat) from the reads. */
+export type StreamStartEventPayload = {
+  sessionId: string;
+  /** The instant the session went live (server-stated); null on a schema
+   *  that never recorded it — the transition does not depend on it. */
+  startedAt: string | null;
 };
 
 export type LotSoldEventPayload = {
@@ -3195,6 +3237,11 @@ interface BackendLotAggregate {
   extensionCount: number;
   snapshot: LotSnapshot | null;
   settlementStatus?: LotSettlementStatus;
+  /** Migration 353 — the lot's clip egress facts as the read states them.
+   *  Absent on a pre-353 backend (the columns do not exist); the terminal
+   *  'ended'/'failed' states are written only by the verified webhook. */
+  clipEgressStatus?: string;
+  clipUrl?: string | null;
 }
 
 interface BackendLotListResponse {
@@ -3265,6 +3312,12 @@ const mapBackendLotToAggregate = (lot: BackendLotAggregate): LiveLotAggregate =>
   closedAt: lot.closedAt,
   extensionCount: lot.extensionCount,
   snapshot: lot.snapshot,
+  // Migration 353 — only what the read stated, through the same schema
+  // guard the reservation facts use: an unadmitted status is not evidence.
+  // A URL rides only with the read that carried one; this map never pairs a
+  // status with a URL the server did not state.
+  clipEgressStatus: lotClipEgressStatus(lot.clipEgressStatus),
+  clipUrl: typeof lot.clipUrl === 'string' && lot.clipUrl.length > 0 ? lot.clipUrl : null,
 });
 
 const mockLotAggregate = (

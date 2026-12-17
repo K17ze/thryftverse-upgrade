@@ -40,7 +40,8 @@ import {
   useLiveBidActions,
   useLiveChatComposer,
   useLiveReactions,
-  useLiveSellerActions } from '../hooks/livestream';
+  useLiveSellerActions,
+  useSessionReminder } from '../hooks/livestream';
 import { LiveStreamTopChrome } from '../components/livestream/LiveStreamTopChrome';
 import { LiveChatList } from '../components/livestream/LiveChatList';
 import { LiveLotDock } from '../components/livestream/LiveLotDock';
@@ -137,6 +138,23 @@ export function LiveStreamViewerScreen() {
 
   const goBack = useCallback(() => navigation.goBack(), [navigation]);
 
+  // ── Scheduled-show reminder ──
+  // The notify-me toggle on the scheduled screen. Hidden for the host's own
+  // show (the backend 409s — a control that cannot perform is removed, §11),
+  // for a signed-out viewer (the fan-out pushes to accounts), and for a
+  // backend without the remind endpoints (the hook's 404 → available=false).
+  const reminder = useSessionReminder(sessionId);
+  const isHostSession = Boolean(viewerUserId && stream?.sellerId && stream.sellerId === viewerUserId);
+  const scheduledReminder =
+    reminder.available && viewerUserId && !isHostSession
+      ? {
+          reminded: reminder.reminded,
+          pending: reminder.pending,
+          error: reminder.error,
+          onToggle: reminder.toggle,
+        }
+      : undefined;
+
   // Video stage caption — honest about what the LiveKit room is doing.
   // hasRemoteVideo means a real subscribed track object exists, not just
   // publication metadata.
@@ -186,10 +204,17 @@ export function LiveStreamViewerScreen() {
     return <LiveStreamRemovedScreen onBack={goBack} />;
   }
 
-  // ── Scheduled state — the show exists but has not gone live ──
+  // ── Scheduled state — the show exists but has not gone live. The parked
+  //     viewer gets the countdown and (when entitled) the notify-me toggle;
+  //     the session hook transitions to the live stage on
+  //     live.session.started without re-entry. ──
   if (connectionState === 'scheduled') {
     return (
-      <LiveStreamScheduledScreen scheduledStartAt={stream?.scheduledStartAt} onBack={goBack} />
+      <LiveStreamScheduledScreen
+        scheduledStartAt={stream?.scheduledStartAt}
+        onBack={goBack}
+        reminder={scheduledReminder}
+      />
     );
   }
 

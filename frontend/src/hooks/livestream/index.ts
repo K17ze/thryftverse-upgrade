@@ -1,4 +1,5 @@
 export { useLiveStreamSession } from './useLiveStreamSession';
+export { useSessionReminder } from './useSessionReminder';
 export { useLiveBidActions } from './useLiveBidActions';
 export { useLiveReactions } from './useLiveReactions';
 export { useLiveChatComposer } from './useLiveChatComposer';

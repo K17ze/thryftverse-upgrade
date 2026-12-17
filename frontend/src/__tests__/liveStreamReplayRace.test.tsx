@@ -18,11 +18,30 @@ import TestRenderer, { act } from 'react-test-renderer';
 // ── Service boundary ─────────────────────────────────────────────────────
 const fetchSessionReplayMock = vi.fn<(id: string) => Promise<unknown>>();
 const fetchPastStreamsMock = vi.fn<() => Promise<unknown[]>>();
+const fetchSessionLotsMock = vi.fn<(id: string) => Promise<unknown>>();
 
 vi.mock('../services/liveShoppingApi', () => ({
   fetchSessionReplay: (id: string) => fetchSessionReplayMock(id),
   fetchPastStreams: () => fetchPastStreamsMock(),
+  fetchSessionLots: (id: string) => fetchSessionLotsMock(id),
 }));
+
+vi.mock('../hooks/useFormattedPrice', () => ({
+  useFormattedPrice: () => ({
+    formatFromFiat: (value: number) => `£${value.toFixed(2)}`,
+    currencySymbol: '£',
+  }),
+}));
+
+// The shared setup mock exposes only `default`; the replay screen imports
+// the named `Image` for the player's pre-play poster — which the clip
+// chapter now renders (the session fixtures carry no thumbnail).
+vi.mock('expo-image', () => {
+  const React = require('react');
+  const Image = React.forwardRef((props: Record<string, unknown>, ref: unknown) =>
+    React.createElement('Image', { ref, ...props }));
+  return { default: Image, Image };
+});
 
 vi.mock('../analytics', () => ({
   track: vi.fn(),
@@ -110,7 +129,34 @@ vi.mock('../components/HorizontalRail', () => {
       React.createElement('View', null, props.children),
   };
 });
-vi.mock('../components/live/SessionCards', () => ({ ReplaySessionCard: () => null }));
+vi.mock('../components/live/SessionCards', () => {
+  const React = require('react');
+  return {
+    ReplaySessionCard: () => null,
+    // Observable stand-in: the lot's id, its clip state, and whether it is
+    // the chapter on the stage — the contract under test is which lots the
+    // section states and which one is pressable, not the card's chrome.
+    ReplayLotCard: ({
+      lot,
+      playing,
+      onPress,
+    }: {
+      lot: { id: string; clipEgressStatus?: string | null; clipUrl?: string | null };
+      playing: boolean;
+      onPress?: () => void;
+    }) =>
+      React.createElement(
+        'Pressable',
+        {
+          testID: `lot-card-${lot.id}`,
+          disabled: !onPress,
+          onPress,
+          accessibilityState: { selected: playing },
+        },
+        `LOT ${lot.id} ${lot.clipEgressStatus ?? 'none'}${playing ? ' playing' : ''}`,
+      ),
+  };
+});
 vi.mock('../hooks/useConnectivity', () => ({ useConnectivity: () => ({ isOffline: false }) }));
 vi.mock('../i18n/useAppTranslation', () => ({
   useAppTranslation: () => ({ t: (key: string) => key }),
@@ -168,6 +214,7 @@ async function mount() {
 beforeEach(() => {
   fetchSessionReplayMock.mockReset();
   fetchPastStreamsMock.mockReset().mockResolvedValue([]);
+  fetchSessionLotsMock.mockReset().mockResolvedValue({ lots: [] });
   lastPlayerSource = null;
   statusListener = null;
   routeSessionId = 'session-a';
@@ -234,5 +281,166 @@ describe('LiveStreamReplayScreen — S20-07 stale-response guard', () => {
 
     expect(fetchSessionReplayMock).toHaveBeenCalledTimes(2);
     expect(lastPlayerSource?.uri).toBe('https://cdn.example/fresh.mp4');
+    // The retry re-reads the lots too — a lot clip's URL ages like the
+    // session recording's.
+    expect(fetchSessionLotsMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ── Lots from this stream — the per-lot clip egress surfacing ─────────────
+
+/** Collect every rendered string — the i18n boundary returns keys. */
+function collectedText(node: unknown): string[] {
+  if (node == null) return [];
+  if (typeof node === 'string') return [node];
+  if (Array.isArray(node)) return node.flatMap(collectedText);
+  const entry = node as { children?: unknown };
+  return collectedText(entry.children);
+}
+
+const makeLot = (overrides: Record<string, unknown> = {}) => ({
+  id: 'lot-1',
+  sessionId: 'session-a',
+  listingId: 'listing-1',
+  lotNumber: 1,
+  position: 0,
+  status: 'sold',
+  currency: 'GBP',
+  startPriceMinor: 10_000,
+  reservePriceMinor: null,
+  minIncrementMinor: 100,
+  buyNowPriceMinor: null,
+  highBidMinor: 4_200,
+  highBidderId: null,
+  winnerId: null,
+  orderId: null,
+  version: 1,
+  opensAt: '2026-09-20T10:05:00.000Z',
+  closesAt: '2026-09-20T10:06:00.000Z',
+  closedAt: '2026-09-20T10:06:00.000Z',
+  extensionCount: 0,
+  snapshot: {
+    lotId: 'lot-1',
+    listingId: 'listing-1',
+    sellerId: 'host-1',
+    title: 'Vintage chore jacket',
+    description: null,
+    condition: null,
+    category: null,
+    brand: null,
+    size: null,
+    priceGbp: 100,
+    imageUrl: 'https://img.example/lot-1.jpg',
+    images: [],
+  },
+  clipEgressStatus: 'ended',
+  clipUrl: 'https://cdn.example/clips/lot-1.mp4',
+  ...overrides,
+});
+
+describe('LiveStreamReplayScreen — lots from this stream', () => {
+  it('lists the session lots with their clip states — only a confirmed clip is pressable', async () => {
+    fetchSessionReplayMock.mockResolvedValue(
+      makeReplay('session-a', 'https://cdn.example/a.mp4'),
+    );
+    fetchSessionLotsMock.mockResolvedValue({
+      lots: [
+        makeLot(),
+        makeLot({ id: 'lot-2', lotNumber: 2, status: 'open', clipEgressStatus: 'recording', clipUrl: null }),
+        makeLot({ id: 'lot-3', lotNumber: 3, status: 'passed', clipEgressStatus: 'failed', clipUrl: null }),
+        makeLot({ id: 'lot-4', lotNumber: 4, status: 'scheduled', clipEgressStatus: 'none', clipUrl: null }),
+      ],
+    });
+
+    const renderer = await mount();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    // The section is on the replay surface.
+    expect(collectedText(renderer.toJSON())).toContain('lots.title');
+    expect(fetchSessionLotsMock).toHaveBeenCalledWith('session-a');
+
+    // Four lot cards; only the webhook-confirmed clip is pressable — the
+    // pending, failed and no-egress lots state their condition, never a
+    // dead player.
+    const cards = renderer.root.findAll(
+      (node) => String(node.props.testID ?? '').startsWith('lot-card-'),
+    );
+    expect(cards.length).toBe(4);
+    const pressable = cards.filter(
+      (card) => typeof card.props.onPress === 'function' && !card.props.disabled,
+    );
+    expect(pressable.length).toBe(1);
+    expect(pressable[0].props.testID).toBe('lot-card-lot-1');
+    // The clip states are stated on the cards.
+    const text = collectedText(renderer.toJSON());
+    expect(text.some((line) => line.includes('LOT lot-2 recording'))).toBe(true);
+    expect(text.some((line) => line.includes('LOT lot-3 failed'))).toBe(true);
+    expect(text.some((line) => line.includes('LOT lot-4 none'))).toBe(true);
+  });
+
+  it('tapping a confirmed-clip lot plays its clip on the stage; back returns to the full show', async () => {
+    fetchSessionReplayMock.mockResolvedValue(
+      makeReplay('session-a', 'https://cdn.example/a.mp4'),
+    );
+    fetchSessionLotsMock.mockResolvedValue({ lots: [makeLot()] });
+
+    const renderer = await mount();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    // The full show is on the stage first.
+    expect(lastPlayerSource?.uri).toBe('https://cdn.example/a.mp4');
+
+    const card = renderer.root.findAll(
+      (node) => node.props.testID === 'lot-card-lot-1',
+    )[0];
+    await act(async () => {
+      await card.props.onPress();
+    });
+
+    // The stage switched to the lot's confirmed clip — the same player
+    // grammar as the full show, never a second stacked surface.
+    expect(lastPlayerSource?.uri).toBe('https://cdn.example/clips/lot-1.mp4');
+    // The card reads as the selected chapter.
+    const selectedCard = renderer.root.findAll(
+      (node) => node.props.testID === 'lot-card-lot-1' && node.props.accessibilityState?.selected === true,
+    );
+    expect(selectedCard.length).toBe(1);
+    // The chapter escape is on screen (host element — findAll also visits
+    // the composite node carrying the same props).
+    const back = renderer.root.findAll(
+      (node) =>
+        String(node.type) === 'Pressable' &&
+        node.props.accessibilityLabel === 'lots.backToFullShow',
+    );
+    expect(back.length).toBe(1);
+
+    await act(async () => {
+      await back[0].props.onPress();
+    });
+    expect(lastPlayerSource?.uri).toBe('https://cdn.example/a.mp4');
+  });
+
+  it('a failed lots read omits the section without erroring the replay', async () => {
+    fetchSessionReplayMock.mockResolvedValue(
+      makeReplay('session-a', 'https://cdn.example/a.mp4'),
+    );
+    fetchSessionLotsMock.mockRejectedValue(new Error('401'));
+
+    const renderer = await mount();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    // The replay itself is the primary content — the secondary section
+    // omits itself on failure (same rule as the more-replays rail).
+    expect(lastPlayerSource?.uri).toBe('https://cdn.example/a.mp4');
+    const cards = renderer.root.findAll(
+      (node) => String(node.props.testID ?? '').startsWith('lot-card-'),
+    );
+    expect(cards.length).toBe(0);
+    expect(collectedText(renderer.toJSON())).not.toContain('lots.title');
   });
 });

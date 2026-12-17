@@ -57,6 +57,12 @@ type LiveLotRow = {
   extension_count: number;
   created_at: string;
   updated_at: string;
+  /** Migration 353 — the per-lot clip egress facts. Optional on the row: a
+   *  pre-353 schema lacks the columns (SELECT * never returns them), and an
+   *  unmigrated lot honestly reports 'none' with no URL. clip_egress_id is
+   *  the webhook's internal join key and deliberately never rides the DTO. */
+  clip_egress_status?: string;
+  clip_url?: string | null;
 };
 
 type LiveLotSnapshotRow = {
@@ -169,6 +175,12 @@ const mapLotRow = (row: LiveLotRow) => ({
   closesAt: row.closes_at,
   closedAt: row.closed_at,
   extensionCount: row.extension_count,
+  // Migration 353 — the clip egress state. 'ended'/'failed' are terminal and
+  // only ever written by the verified egress_ended webhook; clipUrl exists
+  // only when that webhook persisted a fetchable location — never assumed at
+  // stop time. A pre-353 row states 'none' with no URL (honest: no egress ran).
+  clipEgressStatus: row.clip_egress_status ?? 'none',
+  clipUrl: row.clip_url ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });

@@ -54,6 +54,7 @@ import {
   ReplaySessionCard,
   LIVE_CARD_WIDTH,
   UPCOMING_THUMB_SIZE } from '../components/live/SessionCards';
+import { formatScheduledCountdown } from '../components/live/sessionTime';
 import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import {
@@ -366,19 +367,9 @@ export default function LiveShoppingHomeScreen() {
     [formatFromFiat],
   );
 
-  const formatScheduled = useCallback((iso: string) => {
-    const date = new Date(iso);
-    const diffMs = date.getTime() - Date.now();
-    const diffMin = Math.round(diffMs / 60_000);
-    const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    if (diffMin <= 0) return t('upcoming.startingSoon');
-    if (diffMin < 60) return t('scheduled.inMinutes', { minutes: diffMin, time: timeStr });
-    const diffHr = Math.floor(diffMin / 60);
-    const remMin = diffMin % 60;
-    if (diffHr < 24) return t('scheduled.inHours', { hours: diffHr, minutes: remMin, time: timeStr });
-    const dayStr = date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-    return t('scheduled.inDays', { day: dayStr, time: timeStr });
-  }, [t]);
+  // The department's one scheduled-time grammar — shared with the viewer's
+  // scheduled screen (components/live/sessionTime.ts).
+  const formatScheduled = useCallback((iso: string) => formatScheduledCountdown(iso, t), [t]);
 
   const handleCategoryPress = useCallback(
     (cat: string) => {

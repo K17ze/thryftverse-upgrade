@@ -7,6 +7,10 @@
  * - Stream, current lot, viewer count, chat history + live messages
  * - Seller identity resolution (contract name, else public profile fetch)
  * - Realtime subscriptions: chat, viewer count, bids, lot changes, stream end
+ * - Scheduled→live transition: a viewer parked on the scheduled screen
+ *   subscribes to live.session.started before parking and transitions to the
+ *   live stage through the one recovery path (full reset + effect re-run) —
+ *   no re-entry, no orphaned subscription
  * - Entitled identity re-read: the shared lot lifecycle events carry no
  *   winner identity, so one bounded re-read of the per-user current-lot
  *   projection settles "did I win?" when a lot sells
@@ -81,6 +85,30 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
   // overwrite newer state.
   const resnapshotEpochRef = useRef(0);
 
+  /** The one session-recovery path: full state reset + effect re-run. The
+   *  error screen's retry and the scheduled→live transition (live.session
+   *  .started arriving while the viewer is parked) both converge here — the
+   *  effect cleanup unsubscribes every subscription atomically before the
+   *  re-run, so no listener survives the transition and the fresh connect
+   *  re-establishes the whole set. Defined above the effect because the
+   *  scheduled branch's go-live handler calls it. */
+  const retry = useCallback(() => {
+    // Invalidate any in-flight resnapshot — its writes belong to the
+    // session state this retry is about to discard.
+    resnapshotEpochRef.current += 1;
+    setReconnecting(false);
+    setConnectionState('connecting');
+    setStream(null);
+    setMessages([]);
+    setPinnedMessage(null);
+    setViewerCount(null);
+    setLikeCount(0);
+    setStreamEndSummary(null);
+    setCurrentLot(null);
+    setSellerIdentity(null);
+    setReconnectCount((n) => n + 1);
+  }, []);
+
   // ── Connect to stream on mount ──
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +120,7 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     let unsubLotChanges: (() => void) | null = null;
     let unsubLotLifecycle: (() => void) | null = null;
     let unsubStreamEnd: (() => void) | null = null;
+    let unsubStreamStart: (() => void) | null = null;
     let unsubModeration: (() => void) | null = null;
     let unsubTransportState: (() => void) | null = null;
     let unsubResnapshot: (() => void) | null = null;
@@ -118,6 +147,30 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
         }
         if (connected.status === 'scheduled') {
           setConnectionState('scheduled');
+          // Go-live signal: the host's /start publishes live.session.started
+          // on the session topic (streaming.ts mirrors live.session.ended's
+          // grammar — the session's facts, no identity). Subscribing BEFORE
+          // parking is what makes this screen a waiting room instead of a
+          // dead end: the parked viewer transitions to the live stage
+          // through the same full-reset reconnect path the error screen
+          // uses — the effect cleanup unsubscribes this listener
+          // atomically before the re-run, and the fresh connect re-fetches
+          // the (now live) session, requests the viewer token this branch
+          // skipped, and re-establishes the whole subscription set. A
+          // duplicate event, or one landing after unmount, hits the
+          // cancelled guard and the torn-down subscription.
+          unsubStreamStart = subscribeToStreamEvents(sessionId, (event) => {
+            if (cancelled || event.type !== 'stream_start') return;
+            retry();
+          });
+          // A gap too large to replay on this topic surfaces as a resnapshot
+          // signal — the parked viewer re-reads the session rather than
+          // trusting that a started event they may have missed never came.
+          // Still-scheduled re-parks: the re-run re-arms both subscriptions.
+          unsubResnapshot = realtimeClient?.onResnapshot((topic) => {
+            if (cancelled || topic !== liveSessionTopic(sessionId)) return;
+            retry();
+          }) ?? null;
           return;
         }
 
@@ -438,12 +491,16 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
       unsubLotChanges?.();
       unsubLotLifecycle?.();
       unsubStreamEnd?.();
+      unsubStreamStart?.();
       unsubModeration?.();
       unsubTransportState?.();
       unsubResnapshot?.();
       disconnectFromStream(sessionId);
     };
-  }, [sessionId, viewerUserId, reconnectCount, realtimeClient]);
+    // retry is a stable useCallback — listed because the scheduled branch's
+    // go-live handler calls it; its identity never changes, so it never
+    // triggers a re-run.
+  }, [sessionId, viewerUserId, reconnectCount, realtimeClient, retry]);
 
   /** The one bounded wake for a stated hold answer lives in useStatedHoldReread,
    *  which the host's lot panel calls too — one rule, one implementation, both
@@ -463,23 +520,6 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
       setCurrentLot((prev) => (prev?.reservationExpiresAt === armedFor ? latest : prev));
     },
   });
-
-  const retry = useCallback(() => {
-    // Invalidate any in-flight resnapshot — its writes belong to the
-    // session state this retry is about to discard.
-    resnapshotEpochRef.current += 1;
-    setReconnecting(false);
-    setConnectionState('connecting');
-    setStream(null);
-    setMessages([]);
-    setPinnedMessage(null);
-    setViewerCount(null);
-    setLikeCount(0);
-    setStreamEndSummary(null);
-    setCurrentLot(null);
-    setSellerIdentity(null);
-    setReconnectCount((n) => n + 1);
-  }, []);
 
   /** Adopt a row the server confirmed for this viewer but deliberately did
    *  not broadcast: a live-chat message held for review reaches its author

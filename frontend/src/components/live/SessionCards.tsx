@@ -17,7 +17,7 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { LiveBadge } from './LiveBadge';
-import type { LiveSession } from '../../services/liveShoppingApi';
+import type { LiveLotAggregate, LiveSession } from '../../services/liveShoppingApi';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export const LIVE_CARD_WIDTH = 240;
@@ -347,6 +347,126 @@ export const ReplaySessionCard = React.memo(function ReplaySessionCard({
           <Text style={[styles.replayEnded, { color: colors.textMuted }]}>{processingLabel}</Text>
         ) : null}
       </View>
+    </AnimatedPressable>
+  );
+});
+
+// ── Replay lot card (lots from a replayed stream) ────────────────────────────
+
+/**
+ * One lot of a replayed session, with its clip egress state (migration 353).
+ * The card is pressable ONLY when the lot's egress confirmed a playable clip
+ * — 'recording' states the honest pending, 'failed' states the terminal
+ * failure, and an inert card never implies a player that does not exist.
+ * Same card grammar as ReplaySessionCard: media is the object, text lives on
+ * the flat canvas below it.
+ */
+export const ReplayLotCard = React.memo(function ReplayLotCard({
+  lot,
+  playing,
+  onPress,
+  formatPrice,
+}: {
+  lot: LiveLotAggregate;
+  /** This lot's clip is the one on the stage. */
+  playing: boolean;
+  /** Present only when the lot carries a confirmed playable clip. */
+  onPress?: () => void;
+  /** The screen owns the currency formatter (same rule as LiveSessionCard). */
+  formatPrice: (gbp: number) => string;
+}) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('liveReplay');
+
+  const title = lot.snapshot?.title || t('lots.lotNumber', { number: lot.lotNumber });
+  const statusLabel =
+    lot.status === 'sold'
+      ? t('lots.soldFor', { price: formatPrice(lot.highBidMinor / 100) })
+      : lot.status === 'passed'
+        ? t('lots.passed')
+        : lot.status === 'cancelled'
+          ? t('lots.cancelled')
+          : null;
+  // Clip grammar: only a webhook-confirmed URL is playable. The terminal
+  // 'ended'/'failed' states are written only by the verified egress_ended
+  // webhook — this card never infers one from the lot's status.
+  const playable = lot.clipEgressStatus === 'ended' && !!lot.clipUrl;
+  const clipLabel = playable
+    ? playing
+      ? t('lots.playing')
+      : t('lots.playClip')
+    : lot.clipEgressStatus === 'recording'
+      ? t('lots.clipProcessing')
+      : lot.clipEgressStatus === 'failed'
+        ? t('lots.clipFailed')
+        : null;
+
+  const a11ySummary = [title, statusLabel, clipLabel].filter(Boolean).join('. ');
+
+  const content = (
+    <>
+      <View style={[styles.replayMedia, { backgroundColor: colors.surfaceAlt }]}>
+        {lot.snapshot?.imageUrl ? (
+          <CachedImage
+            uri={lot.snapshot.imageUrl}
+            style={StyleSheet.absoluteFill}
+            containerStyle={StyleSheet.absoluteFill}
+            contentFit="cover"
+            accessible={false}
+          />
+        ) : (
+          <View style={styles.mediaFallback} accessible={false}>
+            <AppIcon decorative name="videocam" size={IconSize.xl} color="textMuted" />
+          </View>
+        )}
+        {playable ? (
+          <View style={styles.replayPlayIcon} accessible={false}>
+            <AppIcon name="play" size={IconSize.md} color="scrimTextPrimary" decorative />
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.cardBody}>
+        <Text style={[styles.cardTitle, { color: colors.textPrimary }]} numberOfLines={2}>
+          {title}
+        </Text>
+        {statusLabel ? (
+          <Text style={[styles.replayEnded, { color: colors.textMuted }]}>{statusLabel}</Text>
+        ) : null}
+        {clipLabel ? (
+          <Text
+            style={[
+              styles.replayEnded,
+              // The playing state is the one brand rung on the card — the
+              // stage above already switched to this lot's clip.
+              { color: playing ? colors.brand : colors.textMuted },
+            ]}
+          >
+            {clipLabel}
+          </Text>
+        ) : null}
+      </View>
+    </>
+  );
+
+  if (!onPress) {
+    return (
+      <View style={styles.liveCard} accessibilityRole="text" accessibilityLabel={`${a11ySummary}.`}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <AnimatedPressable
+      style={styles.liveCard}
+      onPress={onPress}
+      activeOpacity={0.9}
+      scaleValue={0.98}
+      accessibilityRole="button"
+      accessibilityLabel={`${a11ySummary}. ${t('lots.a11yPlayClip')}`}
+      accessibilityState={{ selected: playing }}
+    >
+      {content}
     </AnimatedPressable>
   );
 });

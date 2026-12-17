@@ -168,6 +168,16 @@ function fakeDb(state: FakeState) {
       return (lot ? rows([{ ...lot, due_now: true }]) : empty()) as QueryResult<T>;
     }
 
+    if (text.includes("FROM live_lots") && text.includes("ORDER BY position")) {
+      // The lot-list read (GET /streaming/sessions/:id/lots) — the replay
+      // surface's "lots from this stream" section. SELECT * mirrors the
+      // real row, clip columns included, so mapLotRow never sees a
+      // fabricated shape.
+      const sessionId = (params as string[])[0];
+      const lots = [...state.lots.values()].filter((lot) => lot.session_id === sessionId);
+      return rows(lots.map((lot) => ({ ...lot }))) as QueryResult<T>;
+    }
+
     if (text.includes("FROM listings")) {
       return rows([{ status: state.listingStatus }]) as QueryResult<T>;
     }
@@ -343,6 +353,58 @@ test("lot-egress: lot open boundary starts a per-lot egress and persists the egr
   assert.ok(persist, "egressId was persisted onto live_lots");
   assert.deepEqual(persist.params, ["lot_1", "eg_lot_1"]);
   assert.equal(state.lots.get("lot_1")?.clip_egress_status, "recording");
+});
+
+test("lot-egress: the lot-list read states the clip egress facts — status always, URL only when the webhook confirmed one", async () => {
+  // The replay surface's "lots from this stream" section reads this list.
+  // The DTO carries the egress status on every lot and the clip URL only
+  // when the verified egress_ended webhook persisted one — never a URL
+  // assumed at stop time. The egressId stays the webhook's internal join
+  // key and never rides the wire.
+  const state = seedState();
+  state.lots.set(
+    "lot_1",
+    seedLot({
+      status: "sold",
+      high_bid_minor: "4200",
+      clip_egress_id: "eg_lot_1",
+      clip_egress_status: "ended",
+      clip_url: "https://cdn.example.com/clips/stream_1/lot_1.mp4",
+    }),
+  );
+  state.lots.set(
+    "lot_2",
+    seedLot({
+      id: "lot_2",
+      lot_number: 4,
+      status: "open",
+      clip_egress_id: "eg_lot_2",
+      clip_egress_status: "recording",
+      clip_url: null,
+    }),
+  );
+  const { app } = await buildApp(state, new FakeEgressProvider());
+
+  const res = await app.inject({
+    method: "GET",
+    url: "/streaming/sessions/stream_1/lots",
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as { ok: boolean; lots: Array<Record<string, unknown>> };
+  assert.equal(body.ok, true);
+  const lot1 = body.lots.find((l) => l.id === "lot_1");
+  const lot2 = body.lots.find((l) => l.id === "lot_2");
+  assert.ok(lot1 && lot2, "both seeded lots appear in the list");
+
+  // Confirmed egress: the terminal status and the webhook-persisted URL.
+  assert.equal(lot1.clipEgressStatus, "ended");
+  assert.equal(lot1.clipUrl, "https://cdn.example.com/clips/stream_1/lot_1.mp4");
+  // In-flight egress: the honest pending — and no URL, never assumed.
+  assert.equal(lot2.clipEgressStatus, "recording");
+  assert.equal(lot2.clipUrl, null);
+  // The internal join key never rides the DTO.
+  assert.equal("clipEgressId" in lot1, false);
+  assert.equal("clipEgressId" in lot2, false);
 });
 
 test("lot-egress: lot close boundary stops the egress persisted on the lot", async () => {

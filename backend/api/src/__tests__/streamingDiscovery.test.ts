@@ -16,12 +16,16 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 
+// The stub must export every named import the module graph pulls from
+// lib/realtime — streaming.ts transitively reaches orderChatCards.ts (via
+// liveLotEngine.ts), which imports the chat-family publisher too. A missing
+// export fails module instantiation before any test runs.
 const loaderSource = [
   'export async function load(url, context, nextLoad) {',
   "  if (url.includes('/lib/realtime')) {",
   '    return {',
   '      format: "module",',
-  "      source: 'export async function publishRealtimeEvent() { return 0; }',",
+  "      source: 'export async function publishRealtimeEvent() { return 0; } export async function publishChatRealtimeEvent() { return 0; }',",
   '      shortCircuit: true,',
   '    };',
   '  }',
