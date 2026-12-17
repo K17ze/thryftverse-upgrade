@@ -518,7 +518,10 @@ describe('explainer row — offer terms before review', () => {
     const read = (rel: string) =>
       readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
     const priceSection = read('../components/offers/MakeOfferPriceSection.tsx');
-    expect(priceSection).toMatch(/<MakeOfferExplainerCard offerFloorGbp=\{offerFloorGbp\} \/>/);
+    // The full-screen composer threads the author voice through (the
+    // seller-authored private offer speaks from the seller's side of the
+    // table); the floor fact stays the mount's first prop either way.
+    expect(priceSection).toMatch(/<MakeOfferExplainerCard offerFloorGbp=\{offerFloorGbp\}/);
     const detailWiring = read('../components/itemdetail/ItemDetailSheets.tsx');
     expect(detailWiring).toMatch(/offerFloorGbp: item\.offerFloorGbp \?\? null/);
   });

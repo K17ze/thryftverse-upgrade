@@ -24,6 +24,7 @@ export {
   negotiationRounds,
   offerAuthorId,
   isLikerOffer,
+  isPrivateOfferRow,
   chainHistorySummary,
   readOfferMessage,
   type ChainRound,

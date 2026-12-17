@@ -11,6 +11,11 @@ export interface MakeOfferExplainerCardProps {
   offerFloorGbp: number | null;
   /** Fixed validity window on the listing detail sheet. */
   expiryHours?: number;
+  /** True when the listing's own seller is composing (a private offer from
+   *  their chat with the buyer) — the copy then speaks from the seller's
+   *  side of the table: "they can accept, decline or counter", never
+   *  "the seller can", which would describe the reader themself. */
+  authorIsSeller?: boolean;
 }
 
 /**
@@ -18,7 +23,7 @@ export interface MakeOfferExplainerCardProps {
  * The full-screen composer lets buyers pick the window. The listing
  * detail sheet uses a fixed window, so its copy states that duration.
  */
-export function MakeOfferExplainerCard({ offerFloorGbp, expiryHours }: MakeOfferExplainerCardProps) {
+export function MakeOfferExplainerCard({ offerFloorGbp, expiryHours, authorIsSeller = false }: MakeOfferExplainerCardProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
@@ -32,8 +37,12 @@ export function MakeOfferExplainerCard({ offerFloorGbp, expiryHours }: MakeOffer
         <AppIcon name="information-circle-outline" size="sm" color="textSecondary" accessible={false} />
         <Text style={[styles.contextText, { color: colors.textSecondary }]}>
           {expiryHours == null
-            ? t('offers:make.explainer.howItWorks')
-            : t('offers:make.explainer.fixedExpiry', { hours: expiryHours })}
+            ? t(authorIsSeller
+              ? 'offers:make.explainer.sellerHowItWorks'
+              : 'offers:make.explainer.howItWorks')
+            : t(authorIsSeller
+              ? 'offers:make.explainer.sellerFixedExpiry'
+              : 'offers:make.explainer.fixedExpiry', { hours: expiryHours })}
         </Text>
       </View>
       {offerFloorGbp != null ? (

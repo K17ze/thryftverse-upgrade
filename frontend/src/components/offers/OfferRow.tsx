@@ -13,7 +13,7 @@ import { formatTime } from '../../utils/dateFormat';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
-import { isLikerOffer, offerAuthorId, readOfferMessage, type ChainRound } from './offerChains';
+import { isPrivateOfferRow, offerAuthorId, readOfferMessage, type ChainRound } from './offerChains';
 import { IconSize } from '../../theme/iconTokens';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
@@ -394,7 +394,7 @@ export function OfferRow({
   if (offer.counterRound > 0) metaParts.push(t('offers:row.round', { round: offer.counterRound }));
   if (status === 'pending' && !awaitingMyResponse) metaParts.push(t('offers:row.awaitingReply'));
   if (status === 'accepted' && offer.orderId) metaParts.push(t('offers:row.orderPlaced'));
-  if (isLikerOffer(offer)) metaParts.push(t('offers:row.privateOffer'));
+  if (isPrivateOfferRow(offer)) metaParts.push(t('offers:row.privateOffer'));
 
   // "Accepted" is only a deal while the checkout hold stands, and the server
   // says on this row whether it does. The words are the ones the order and

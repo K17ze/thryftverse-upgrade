@@ -5,17 +5,20 @@ import {
 } from '../../services/listingOfferAttempt';
 import { appStorage, useMMKVString } from '../../storage/mmkv';
 
-export function usePendingListingOffer(listingId: string, parentOfferId?: string) {
+export function usePendingListingOffer(listingId: string, parentOfferId?: string, targetUserId?: string) {
   const scope = useSyncExternalStore(subscribeAccountScope, getAccountScope, getAccountScope);
-  const target = useMemo(() => ({ listingId, parentOfferId }), [listingId, parentOfferId]);
+  const target = useMemo(
+    () => ({ listingId, parentOfferId, targetUserId }),
+    [listingId, parentOfferId, targetUserId],
+  );
   const key = scope.ownerId ? offerAttemptKey(scope.ownerId, target) : '';
   const [raw] = useMMKVString(appStorage, key);
   const pending = scope.ownerId ? decodeOfferAttempt(raw, scope.ownerId, target) : null;
   return { scope, target, key, pending };
 }
 
-export function useListingOfferAttempt(listingId: string, parentOfferId?: string) {
-  const { scope, target, key, pending } = usePendingListingOffer(listingId, parentOfferId);
+export function useListingOfferAttempt(listingId: string, parentOfferId?: string, targetUserId?: string) {
+  const { scope, target, key, pending } = usePendingListingOffer(listingId, parentOfferId, targetUserId);
   const [missingKey, setMissingKey] = useState<string | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const activeOperation = useRef<{ key: string; generation: number } | null>(null);

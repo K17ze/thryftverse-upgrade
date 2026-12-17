@@ -81,4 +81,32 @@ describe('durable listing offer attempt', () => {
     expect(await runOfferAttempt(scope, target, { kind: 'submit', terms })).toEqual({ status: 'rejected', error: refusal });
     expect(appStorage.getString(buyerKey)).toBeUndefined();
   });
+
+  it('scopes a seller-authored targeted attempt to its recipient', async () => {
+    // The seller composes a private offer to one buyer: the recipient is
+    // part of the attempt key (two targets never share a pending attempt)
+    // and rides the create payload; the pre-targeting key shape is unchanged
+    // so existing buyer attempts stay decodable.
+    expect(offerAttemptKey('seller-1', { ...target, targetUserId: 'buyer-1' }))
+      .not.toBe(offerAttemptKey('seller-1', { ...target, targetUserId: 'buyer-2' }));
+    expect(offerAttemptKey('buyer-1', target)).toBe(buyerKey);
+
+    setAccountScope('seller-1');
+    const sellerScope = getAccountScope();
+    const sellerTarget = { listingId: 'listing-1', targetUserId: 'buyer-1' };
+    gateway.createListingOfferOnApi.mockResolvedValueOnce({
+      ...receipt, offeredByUserId: 'seller-1',
+    });
+    expect(await runOfferAttempt(sellerScope, sellerTarget, { kind: 'submit', terms }))
+      .toMatchObject({ status: 'confirmed', expiryHours: 24 });
+
+    const input = gateway.createListingOfferOnApi.mock.calls[0][0] as { targetUserId?: string };
+    expect(input.targetUserId).toBe('buyer-1');
+    // The stored attempt carries the target so an idempotent replay re-sends
+    // the identical private offer to the same recipient.
+    const stored = decodeOfferAttempt(
+      appStorage.getString(offerAttemptKey('seller-1', sellerTarget)), 'seller-1', sellerTarget,
+    );
+    expect(stored?.targetUserId).toBe('buyer-1');
+  });
 });

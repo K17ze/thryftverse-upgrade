@@ -113,6 +113,11 @@ export async function createListingOfferOnApi(
         // whitespace-only note is not sent at all — the server's
         // `z.string().trim().min(1)` would otherwise reject the empty string.
         ...(input.message && input.message.trim() ? { message: input.message.trim() } : {}),
+        // Seller-authored targeting: present only when the caller is the
+        // listing's seller composing a private offer to one conversation
+        // participant. The server gates membership, ownership and the
+        // one-pending-per-buyer rule; buyers never send this field.
+        ...(input.targetUserId ? { targetUserId: input.targetUserId } : {}),
       }),
     },
     { immediateWrite: true, accountScope: scope },

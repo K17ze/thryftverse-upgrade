@@ -278,7 +278,7 @@ export type RootStackParamList = {
 
   // ── Commerce ── (orders, offers, checkout, listings)
   // Phase 16 new screens
-  MakeOffer: { itemId: string; price: number; title: string; counterOffer?: boolean; previousOffer?: number; counterRound?: number; parentOfferId?: string; conversationId?: string };
+  MakeOffer: { itemId: string; price: number; title: string; counterOffer?: boolean; previousOffer?: number; counterRound?: number; parentOfferId?: string; conversationId?: string; /** Seller-authored targeting: the buyer this private offer is composed for. Present when the listing's own seller composes from their chat with that buyer — the composer's buyer-side gates (floor, seller trust) do not apply and the copy speaks from the seller's side. */ targetUserId?: string };
   /**
    * Offers surface — both directions of GET /users/me/offers.
    * `listingId` scopes the list to one listing (ManageListing entry point),

@@ -775,6 +775,33 @@ export default function ChatScreen({ navigation, route }: Props) {
     });
   }, [linkedListing, conversationId, navigation]);
 
+  // "Send private offer" attachment-rail action — the buyer-side MakeOffer
+  // entry's sibling, seller-side only: the listing's own seller composes a
+  // private offer to the buyer in this thread. Same composer, authorship
+  // flipped — targetUserId names the recipient, conversationId links the
+  // row to this thread (the in-thread offer card lands here, and the buyer
+  // is notified per the authorship-keyed routing matrix). Groups have no
+  // single recipient, so the entry exists only in a 1:1 thread with a
+  // resolved partner.
+  const handleSendPrivateOfferFromSheet = useCallback(() => {
+    if (!linkedListing || !resolvedPartnerId) return;
+    navigation.navigate("MakeOffer", {
+      itemId: linkedListing.id,
+      price: linkedListing.price,
+      title: linkedListing.title,
+      conversationId,
+      targetUserId: resolvedPartnerId,
+    });
+  }, [linkedListing, resolvedPartnerId, conversationId, navigation]);
+
+  // The seller's private-offer entry exists only where it is actionable:
+  // this viewer is the linked listing's seller, the thread is 1:1 with a
+  // resolved partner, and a listing is linked. Otherwise the handler is not
+  // passed at all and the rail row never renders — no dead control.
+  const canSendPrivateOffer = quickReplyRole === "seller"
+    && !isGroup
+    && Boolean(resolvedPartnerId);
+
   // "Share listing" attachment-rail action — sends the linked listing as a
   // product-share card (`metadata.listingShare`). Any participant may share
   // it — the card is a reference, not an offer.
@@ -1143,6 +1170,7 @@ export default function ChatScreen({ navigation, route }: Props) {
           hasLinkedListing={!!linkedListing}
           isSeller={quickReplyRole === 'seller'}
           onMakeOffer={handleMakeOfferFromSheet}
+          onSendPrivateOffer={canSendPrivateOffer ? handleSendPrivateOfferFromSheet : undefined}
           onShareListing={handleShareListingFromSheet}
           pendingDocument={pendingDocument}
           onClosePendingDocument={() => setPendingDocument(null)}

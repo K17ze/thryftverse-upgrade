@@ -63,10 +63,15 @@ export interface ListingOffer extends CheckoutHoldFacts {
   cancelledAt: string | null;
   conversationId: string | null;
   parentOfferId: string | null;
-  /** Server-authored metadata — `metadata.source === 'offer_to_likers'`
-   *  marks the seller's fan-out to wishlist likers. `metadata.offerMessage`
-   *  is the optional note the round's author wrote alongside it (eBay "add a
-   *  message" parity); it is null/absent when no note was attached. */
+  /** Server-authored metadata. `metadata.source` is the private-offer
+   *  discriminator: `'offer_to_likers'` marks the seller's fan-out to
+   *  wishlist likers, `'private_offer'` a seller-authored send targeted at
+   *  one conversation participant — both are the seller's private offer, and
+   *  both name the row as such on every surface. Buyer-authored rows carry
+   *  the composer's own discriminator (`'initial'`, `'detail_sheet'`) or
+   *  none. `metadata.offerMessage` is the optional note the round's author
+   *  wrote alongside it (eBay "add a message" parity); it is null/absent
+   *  when no note was attached. */
   metadata: Record<string, unknown>;
   offeredByUserId: string;
   /** The order this offer is bound to once accepted — lets offer surfaces
@@ -157,6 +162,17 @@ export interface CreateListingOfferInput {
    *  it there. Omit it (or send an empty string) to attach no note. The server
    *  caps it at 500 trimmed characters and rejects a longer one. */
   message?: string;
+  /** Seller-authored targeting: when present the caller must be the listing's
+   *  seller, and the offer is authored TO this user — one private-offer row
+   *  (`offered_by_user_id` = seller, `buyer_id` = the target,
+   *  `metadata.source = 'private_offer'`) that reuses the offer-to-likers
+   *  fan-out's row semantics and the whole lifecycle. The server gates it to
+   *  conversation participants (a DM must exist between the two; a supplied
+   *  `conversationId` must be that thread), refuses to clobber a target that
+   *  already holds a live pending offer on the listing (409
+   *  OFFER_ALREADY_PENDING), and never floor-checks the seller's own price.
+   *  Omit it for every buyer-authored create. */
+  targetUserId?: string;
 }
 
 /** `POST /offers/:id/counter` request body. */

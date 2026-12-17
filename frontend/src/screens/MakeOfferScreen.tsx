@@ -50,6 +50,13 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
   // counter payload so listing_offers.conversation_id links the
   // negotiation to that thread (feeds the chat context-bar offer badge).
   const routeConversationId = route.params?.conversationId;
+  // Seller-authored targeting: the listing's own seller composing a private
+  // offer to one conversation participant (the chat rail's seller entry).
+  // The composer is the same surface with the authorship flipped — the
+  // buyer-side gates (floor, seller trust, message-seller reroute) do not
+  // apply, and the copy speaks from the seller's side of the table.
+  const targetUserId = route.params?.targetUserId;
+  const isSellerAuthored = Boolean(targetUserId);
 
   const {
     listing,
@@ -80,15 +87,21 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
   // the asset detail all go through. This surface is the money surface that did not. It now
   // reads the counterparty the same way, off the same cached query the buyer arrived with,
   // and every fact it can show about that person comes from those two server records.
-  const { data: sellerTrust } = useSellerTrust(sellerId ?? undefined);
-  const counterpartyHandle = sellerTrust?.username ?? seller?.username ?? null;
-  const counterpartyStanding = sellerTrust
+  // A seller-authored private offer is composed FROM the thread WITH its
+  // recipient — the counterparty block (and the seller-trust read behind
+  // it) is the buyer's view of the seller; the seller already knows who
+  // they are writing to, so nothing is resolved or rendered here.
+  const { data: sellerTrust } = useSellerTrust(isSellerAuthored ? undefined : sellerId ?? undefined);
+  const counterpartyHandle = isSellerAuthored
+    ? null
+    : sellerTrust?.username ?? seller?.username ?? null;
+  const counterpartyStanding = !isSellerAuthored && sellerTrust
     ? { rating: sellerTrust.rating ?? null, reviewCount: sellerTrust.reviewCount ?? null }
     : null;
   // Holiday mode is the counterparty's own stated pause, and the seller endpoint applies
   // lib/sellerAway's effective-away definition to it: a declared return date that has
   // already passed is not a pause. Nothing here infers absence from silence.
-  const counterpartyPauseFacts = sellerTrust?.holidayMode === true
+  const counterpartyPauseFacts = !isSellerAuthored && sellerTrust?.holidayMode === true
     ? {
         awayUntil: sellerTrust.holidayModeUntil ?? null,
         awayMessage: sellerTrust.awayMessage ?? null }
@@ -129,6 +142,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     counterRound,
     parentOfferId,
     routeConversationId,
+    targetUserId,
     listing,
     sellerPause: counterpartyPauseFacts,
     isMountedRef,
@@ -244,7 +258,11 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
       ref={a11yRef}
       header={
         <FlagshipHeader
-          title={isCounterOffer ? t('offers:make.header.counterOffer') : t('offers:make.header.makeOffer')}
+          title={isCounterOffer
+            ? t('offers:make.header.counterOffer')
+            : isSellerAuthored
+              ? t('offers:make.header.privateOffer')
+              : t('offers:make.header.makeOffer')}
           onBack={() => navigation.goBack()}
           backIcon="close"
         />
@@ -265,6 +283,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           counterpartyHandle={counterpartyHandle}
           counterpartyStanding={counterpartyStanding}
           counterpartyPauseLine={sellerPauseLine}
+          showCounterparty={!isSellerAuthored}
         />
 
         <MakeOfferPriceSection
@@ -281,11 +300,13 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           onMessageSeller={handleMessageSeller}
           onChangeOffer={handleOfferChange}
           onQuickOffer={applyQuickOffer}
+          authorIsSeller={isSellerAuthored}
         />
 
         <MakeOfferExpirySection
           expiryHours={expiryHours}
           onSelect={(hours) => { setExpiryHours(hours); haptics.tap(); }}
+          authorIsSeller={isSellerAuthored}
         />
 
         {/* The optional note that travels with the offer (eBay "add a message"
@@ -345,6 +366,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           counterpartyHandle={counterpartyHandle}
           counterpartyStanding={counterpartyStanding}
           counterpartyPauseLine={sellerPauseLine}
+          authorIsSeller={isSellerAuthored}
           onMessageSeller={handleMessageSeller}
           onDismiss={() => { if (!isSubmitting) setShowReview(false); }}
           onRetry={() => { setErrorMsg(''); void handleSendOffer(); }}

@@ -98,6 +98,19 @@ export function isLikerOffer(offer: ListingOffer): boolean {
 }
 
 /**
+ * True when this row is a seller-authored private offer — either the
+ * fan-out's 'offer_to_likers' or a conversation-targeted 'private_offer'
+ * (the seller composing to one buyer from their chat). Both name the same
+ * fact on the row: the seller's own price proposal, never a counter-offer.
+ * The discriminator is server-stamped (the create route owns it), so the
+ * check reads metadata only.
+ */
+export function isPrivateOfferRow(offer: ListingOffer): boolean {
+  const source = offer.metadata?.source;
+  return source === 'offer_to_likers' || source === 'private_offer';
+}
+
+/**
  * The optional note the round's author wrote alongside this offer, or null
  * when none was attached. The server stores the note as
  * `metadata.offerMessage` (the create/counter routes fold the submitted

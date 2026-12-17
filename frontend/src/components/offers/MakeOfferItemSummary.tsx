@@ -24,6 +24,11 @@ export interface MakeOfferItemSummaryProps {
    *  published message when they wrote one, otherwise the shared away wording with their
    *  published return date. Null when nothing says they are away. */
   counterpartyPauseLine: string | null;
+  /** False for a seller-authored private offer: the counterparty block (and its
+   *  message-seller action) is the buyer's view of the seller. A seller composing from
+   *  the thread already knows who they are writing to — rendering the block would be a
+   *  dead control (it would resolve a DM to the author themself). */
+  showCounterparty?: boolean;
 }
 
 /** Item summary row + the counterparty the offer is addressed to, with the chat action that
@@ -37,6 +42,7 @@ export function MakeOfferItemSummary({
   counterpartyHandle,
   counterpartyStanding,
   counterpartyPauseLine,
+  showCounterparty = true,
 }: MakeOfferItemSummaryProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
@@ -92,7 +98,10 @@ export function MakeOfferItemSummary({
            once named them. So the action that opens their chat now carries their name, what
            their record says about them, and whether their shop is taking offers at all.
            Inline quiet action, not a bordered chip: quiet controls stay transparent, and the
-           identity sits inside the row that reaches it rather than in a card above it. */}
+           identity sits inside the row that reaches it rather than in a card above it.
+           Hidden for a seller-authored private offer — the action would resolve a DM to
+           the author themself. */}
+      {showCounterparty ? (
       <View>
       <Pressable
         style={styles.messageAction}
@@ -129,6 +138,7 @@ export function MakeOfferItemSummary({
         <AppIcon concept="forward" size="sm" color="textMuted" accessible={false} />
       </Pressable>
       </View>
+      ) : null}
     </>
   );
 }

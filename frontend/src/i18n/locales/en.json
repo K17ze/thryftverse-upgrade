@@ -3139,6 +3139,8 @@
       "fileDescription": "Send PDF, ZIP, or other file",
       "makeOffer": "Make an offer",
       "offerDescription": "Propose a price to the seller",
+      "sendPrivateOffer": "Send private offer",
+      "sendPrivateOfferDescription": "Offer a price only they will see",
       "product": "Listing",
       "priceQuote": "Price Quote",
       "shareListing": "Share listing",
@@ -3631,6 +3633,7 @@
       "header": {
         "makeOffer": "Make an offer",
         "counterOffer": "Counter offer",
+        "privateOffer": "Send a private offer",
         "offerSent": "Offer sent"
       },
       "label": {
@@ -3654,11 +3657,14 @@
       "explainer": {
         "howItWorks": "Send an offer and the seller can accept, decline or counter. Your offer stays valid for the time you choose below.",
         "fixedExpiry": "The seller can accept, decline or counter. Your offer expires after {{hours}} hours.",
+        "sellerHowItWorks": "They can accept, decline or counter. Your offer stays valid for the time you choose below.",
+        "sellerFixedExpiry": "They can accept, decline or counter. Your offer expires after {{hours}} hours.",
         "withFloor": "This listing has a minimum offer of {{amount}}."
       },
       "expiry": {
         "validFor": "Valid for",
-        "hint": "The seller has {{hours}} hours to respond."
+        "hint": "The seller has {{hours}} hours to respond.",
+        "hintSeller": "They have {{hours}} hours to respond."
       },
       "summary": {
         "title": "Summary",
@@ -3679,7 +3685,8 @@
         "previous": "Previous",
         "newOffer": "New offer",
         "validFor": "Valid for {{hours}} hours",
-        "commitment": "If they accept, an order is created for you. You pay at checkout."
+        "commitment": "If they accept, an order is created for you. You pay at checkout.",
+        "commitmentSeller": "If they accept, an order is created. They pay at checkout."
       },
       "footer": {
         "loading": "Loading…",

@@ -33,6 +33,10 @@ export interface MakeOfferReviewSheetProps {
   counterpartyHandle: string | null;
   counterpartyStanding: SellerStandingFacts | null;
   counterpartyPauseLine: string | null;
+  /** True when the listing's own seller is committing this private offer —
+   *  the commitment line then states who pays (the buyer), never "you pay at
+   *  checkout", which would be false for the author. */
+  authorIsSeller?: boolean;
   onMessageSeller: () => void;
   onDismiss: () => void;
   onRetry: () => void;
@@ -59,6 +63,7 @@ export function MakeOfferReviewSheet({
   counterpartyHandle,
   counterpartyStanding,
   counterpartyPauseLine,
+  authorIsSeller = false,
   onMessageSeller,
   onDismiss,
   onRetry,
@@ -211,13 +216,13 @@ export function MakeOfferReviewSheet({
         )}
 
         {/* Commitment disclosure — the real contract: sending an offer is
-            non-binding and takes no payment. If the seller accepts, the
-            backend creates an order with a 30-minute checkout reservation
-            (OFFER_CHECKOUT_RESERVATION_MINUTES in
-            backend/api/src/routes/listingOffers.ts). Single muted meta
-            line, matching the field-helper convention. */}
+            non-binding and takes no payment. If the other side accepts, the
+            backend creates an order with a checkout reservation; who pays is
+            stated from the author's side of the table (the buyer pays on a
+            seller-authored private offer). Single muted meta line, matching
+            the field-helper convention. */}
         <Text style={[styles.reviewCommitment, { color: colors.textMuted }]}>
-          {t('offers:make.review.commitment')}
+          {t(authorIsSeller ? 'offers:make.review.commitmentSeller' : 'offers:make.review.commitment')}
         </Text>
 
         {/* Actions */}

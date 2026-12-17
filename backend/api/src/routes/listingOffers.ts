@@ -38,8 +38,26 @@ const createOfferSchema = z.object({
   // Stored on the offer row's metadata.offerMessage — never a separate
   // channel — so it travels with the negotiation record.
   message: z.string().trim().min(1).max(500).optional(),
+  // Seller-authored targeting: when present the actor must be the listing's
+  // seller, and the offer is authored TO this user — one private-offer row
+  // (offered_by_user_id = seller, buyer_id = the target) that reuses the
+  // offer-to-likers fan-out's row semantics and the whole lifecycle. Gated
+  // to conversation participants (a DM must exist between the two — see the
+  // create route). Absent on every buyer-authored create.
+  targetUserId: z.string().min(2).max(120).optional(),
   metadata: z.record(z.unknown()).default({}),
 });
+
+/**
+ * The private-offer source discriminator a seller-authored, conversation-
+ * targeted offer row carries in `metadata.source` — the same fact
+ * 'offer_to_likers' carries for the fan-out, so the drain's terminal copy,
+ * the Offers row label and the notification routing all name the row a
+ * private offer instead of a counter-offer. Server-owned: the create route
+ * stamps it after any client-supplied metadata, so a client can never
+ * relabel its own row.
+ */
+const PRIVATE_OFFER_SOURCE = 'private_offer';
 
 const counterOfferSchema = z.object({
   offerPriceGbp: z.number().positive().max(1_000_000),
@@ -526,6 +544,10 @@ export const registerListingOfferRoutes = ({
         offerPriceGbp: payload.offerPriceGbp,
         expiryHours: payload.expiryHours,
         conversationId: payload.conversationId ?? null,
+        // A replay under the same key with a DIFFERENT target is a different
+        // offer — the hash must name the target or the replay would silently
+        // return the original row's recipient.
+        targetUserId: payload.targetUserId ?? null,
       }))
       .digest('hex');
     const client = await db.connect();
@@ -580,6 +602,238 @@ export const registerListingOfferRoutes = ({
         reply.code(409);
         return { ok: false, error: 'Listing is not active' };
       }
+
+      // ── Seller-authored targeted offer (private offer) ─────────────
+      //
+      // `targetUserId` present: the listing's SELLER composes an offer to one
+      // specific person — the lever neither the fan-out (all wishlist likers,
+      // no recipient choice) nor the counter (a reply inside an open
+      // negotiation) covers: sweetening a specific live chat. Row semantics
+      // are the fan-out's exactly — one pending listing_offers row with
+      // offered_by_user_id = seller and buyer_id = the target — so the whole
+      // lifecycle runs unchanged: the buyer accepts, declines or counters it,
+      // the row expires, acceptance creates the order through the same
+      // acceptance path, and the authorship-keyed segmentation, the
+      // private-offer copy and the notification routing all apply as-is.
+      //
+      // Gating decision (the fan-out's membership rule, scoped to this
+      // surface): conversation participants. A DM must exist between the
+      // seller and the target — the entry point is the chat rail, and the
+      // thread is the truthful membership record. Wishlist likers are
+      // deliberately NOT an alternate gate here: the fan-out owns that
+      // relationship, and a targeted offer composed from a conversation must
+      // not silently widen to "anyone who ever liked the listing".
+      //
+      // Guards reused from the buyer create, with the seller-authored
+      // exceptions the counter route already establishes:
+      //  - one-pending-per-buyer/listing: the fan-out's skip logic, answered
+      //    as a 409 — a targeted offer must not clobber an open negotiation.
+      //  - the 2x price cap: same as create and the fan-out.
+      //  - the seller-declared floor: NOT applied — a seller's own price move
+      //    is never floor-checked (the counter route's rule; the fan-out
+      //    never checks it either).
+      //  - the accepts-offers opt-out: NOT applied — it gates INBOUND offers
+      //    ("this seller is not accepting offers"); the seller's own send is
+      //    not inbound.
+      //  - holiday mode (SELLER_AWAY): NOT applied at create — the author is
+      //    the away seller themselves, demonstrably active in the app (the
+      //    counter route's rule); the buyer's eventual accept is the
+      //    conversion gate and re-checks it there.
+      if (payload.targetUserId !== undefined) {
+        if (listing.seller_id !== actorUserId) {
+          await client.query('ROLLBACK');
+          reply.code(403);
+          return { ok: false, error: 'Only the listing owner can send a targeted offer' };
+        }
+        if (payload.targetUserId === actorUserId) {
+          await client.query('ROLLBACK');
+          reply.code(400);
+          return { ok: false, error: 'Cannot send an offer to yourself' };
+        }
+
+        // Seller reach (lib/sellerReach.ts): a 'suspended' seller is excluded
+        // from distribution — authoring a fresh offer to a specific buyer is
+        // exercising the ability to sell, and per the accept route's own rule
+        // there is no "demonstrably active" exemption for this state.
+        const targetedSellerReach = await getSellerReach(client, actorUserId);
+        if (targetedSellerReach?.state === 'suspended') {
+          await client.query('ROLLBACK');
+          reply.code(409);
+          return {
+            ok: false,
+            error: 'This seller is currently restricted — their listings are not available for purchase',
+            code: 'SELLER_RESTRICTED',
+          };
+        }
+
+        // Membership: a supplied conversationId must be a real thread between
+        // the seller and the target (it drives card placement and the
+        // notification deep link — the same validation the buyer path runs
+        // against its own participants); without one, a DM must still exist
+        // between the two, and the row carries conversation_id NULL so the
+        // chat-card resolver finds the shared DM — the fan-out's fallback.
+        if (payload.conversationId) {
+          const convoResult = await client.query(
+            `SELECT 1 FROM chat_conversations c
+             WHERE c.id = $1
+               AND EXISTS (
+                 SELECT 1 FROM chat_members m
+                 WHERE m.conversation_id = c.id AND m.user_id = $2
+               )
+               AND EXISTS (
+                 SELECT 1 FROM chat_members m
+                 WHERE m.conversation_id = c.id AND m.user_id = $3
+               )
+             LIMIT 1`,
+            [payload.conversationId, actorUserId, payload.targetUserId],
+          );
+          if (!convoResult.rowCount) {
+            await client.query('ROLLBACK');
+            reply.code(422);
+            return {
+              ok: false,
+              error: 'conversationId is not a thread between the offer participants',
+              code: 'OFFER_CONVERSATION_INVALID',
+            };
+          }
+        } else {
+          const membershipResult = await client.query(
+            `SELECT 1 FROM chat_conversations c
+             WHERE c.type = 'dm'
+               AND EXISTS (
+                 SELECT 1 FROM chat_members m
+                 WHERE m.conversation_id = c.id AND m.user_id = $1
+               )
+               AND EXISTS (
+                 SELECT 1 FROM chat_members m
+                 WHERE m.conversation_id = c.id AND m.user_id = $2
+               )
+             LIMIT 1`,
+            [actorUserId, payload.targetUserId],
+          );
+          if (!membershipResult.rowCount) {
+            await client.query('ROLLBACK');
+            reply.code(422);
+            return {
+              ok: false,
+              error: 'You can only send a targeted offer to someone you have a conversation with',
+              code: 'OFFER_TARGET_NOT_PERMITTED',
+            };
+          }
+        }
+
+        // One pending offer per buyer/listing — the fan-out's skip logic, as
+        // a refusal: expireOverdueOffers ran at transaction start, so a
+        // 'pending' row here is genuinely actionable, and a targeted offer
+        // must not clobber it. The seller's lever for an open negotiation is
+        // the counter route, not this one.
+        const pendingTargetResult = await client.query(
+          `SELECT 1 FROM listing_offers
+           WHERE listing_id = $1 AND buyer_id = $2 AND status = 'pending'
+           LIMIT 1`,
+          [listingId, payload.targetUserId],
+        );
+        if (pendingTargetResult.rowCount) {
+          await client.query('ROLLBACK');
+          reply.code(409);
+          return {
+            ok: false,
+            error: 'This buyer already has a live offer on this listing',
+            code: 'OFFER_ALREADY_PENDING',
+          };
+        }
+
+        const targetedOriginalPriceGbp = Number(listing.price_gbp);
+        if (payload.offerPriceGbp > targetedOriginalPriceGbp * 2) {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return { ok: false, error: 'Offer amount is unreasonably high' };
+        }
+
+        const targetedOfferId = `offer_${crypto.randomUUID()}`;
+        const targetedResult = await client.query<ListingOfferRow>(
+          `INSERT INTO listing_offers (
+             id, listing_id, buyer_id, seller_id,
+             offer_price_gbp, original_price_gbp,
+             counter_round, status, expires_at,
+             conversation_id, parent_offer_id, metadata,
+             offered_by_user_id, idempotency_key, request_hash
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, 0, 'pending', NOW() + (CAST($7 AS integer) * INTERVAL '1 hour'), $8, NULL, $9::jsonb, $4, $10, $11)
+           RETURNING id, listing_id, buyer_id, seller_id,
+                     offer_price_gbp::text, original_price_gbp::text,
+                     counter_round, status, expires_at::text,
+                     ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
+                     accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
+                     conversation_id, parent_offer_id, metadata, offered_by_user_id,
+                     created_at::text, updated_at::text`,
+          [
+            targetedOfferId,
+            listingId,
+            payload.targetUserId,
+            listing.seller_id,
+            payload.offerPriceGbp,
+            targetedOriginalPriceGbp,
+            payload.expiryHours,
+            payload.conversationId ?? null,
+            // The discriminator is server-owned: client metadata merges in
+            // first, then the source is stamped, so a client can never
+            // relabel its own row's fan-out discriminator.
+            JSON.stringify({
+              ...(payload.metadata ?? {}),
+              source: PRIVATE_OFFER_SOURCE,
+              ...(payload.message ? { offerMessage: payload.message } : {}),
+            }),
+            payload.idempotencyKey ?? null,
+            requestHash,
+          ],
+        );
+
+        await appendDomainEvent(client, {
+          aggregateType: 'offer',
+          aggregateId: targetedOfferId,
+          eventType: 'offer.created',
+          actorId: actorUserId,
+          correlationId: request.id,
+          idempotencyKey: payload.idempotencyKey ?? targetedOfferId,
+          deduplicationKey: `offer.created:${targetedOfferId}`,
+          payload: {
+            offerId: targetedOfferId,
+            listingId,
+            buyerId: payload.targetUserId,
+            sellerId: listing.seller_id,
+            amountGbp: payload.offerPriceGbp,
+            // The deadline as the database wrote it (normalised to ISO-8601).
+            expiresAt: new Date(targetedResult.rows[0].expires_at).toISOString(),
+            counterRound: 0,
+            conversationId: payload.conversationId ?? null,
+            // Who authored the offer — the seller. The drain inspects this:
+            // seller-authored offers notify the buyer (the target), not the
+            // seller who just pressed send.
+            offeredByUserId: actorUserId,
+            // The private-offer discriminator — the same fact
+            // 'offer_to_likers' rows carry, so the terminal copy and the row
+            // label name this row a private offer instead of a counter-offer.
+            source: PRIVATE_OFFER_SOURCE,
+            message: payload.message ?? null,
+          },
+        });
+
+        await client.query('COMMIT');
+        try {
+          await enqueueOutboxDrain();
+        } catch (error) {
+          // The event is already durable. The periodic drain will retry even
+          // when Redis is temporarily unavailable at commit time.
+          app.log.error({ err: error, offerId: targetedOfferId }, 'Failed to enqueue targeted-offer outbox drain');
+        }
+        // No Smart Sell evaluation trigger: the fan-out does not fire it
+        // either — Smart Sell decides on offers the seller did NOT author,
+        // and auto-accepting the seller's own row would be absurd.
+        reply.code(201);
+        return { ok: true, offer: mapRow(targetedResult.rows[0]) };
+      }
+
       if (listing.seller_id === actorUserId) {
         await client.query('ROLLBACK');
         reply.code(400);

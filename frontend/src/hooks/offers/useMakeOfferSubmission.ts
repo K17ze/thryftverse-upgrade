@@ -45,6 +45,14 @@ export interface UseMakeOfferSubmissionParams {
   counterRound: number;
   parentOfferId: string | undefined;
   routeConversationId: string | undefined;
+  /** Seller-authored targeting: the buyer this private offer is composed for.
+   *  Present when the listing's own seller composes an offer from their chat
+   *  with that buyer. The buyer-side gates this hook otherwise enforces do
+   *  not apply to a seller's own price move — the floor advisory is skipped
+   *  (the seller's floor never binds their own send, the server's rule), the
+   *  accepts-offers opt-out is an inbound gate, and holiday mode exempts the
+   *  author (they are demonstrably active in the app). */
+  targetUserId?: string;
   /** The fetched listing detail — the source of the offer floor seed and of the
    *  counterparty id the create/counter call and the conversation resolution both need. */
   listing: ListingApiItem | null;
@@ -134,12 +142,17 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     counterRound,
     parentOfferId,
     routeConversationId,
+    targetUserId,
     listing,
     sellerPause,
     isMountedRef,
     numericOffer,
     numericOfferGbp,
     setOfferPrice } = params;
+  // Seller-authored private offer: the listing's own seller composing to one
+  // conversation participant. Flips the buyer-side gates below off — the
+  // server enforces the same boundaries authoritatively.
+  const isSellerAuthored = Boolean(targetUserId);
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
@@ -148,7 +161,11 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const upsertConversation = useStore((state) => state.upsertConversation);
   const { isOffline } = useConnectivity();
   const [errorMsg, setErrorMsg] = useState('');
-  const attempt = useListingOfferAttempt(isCounterOffer && !parentOfferId ? '' : itemId, isCounterOffer ? parentOfferId : undefined);
+  const attempt = useListingOfferAttempt(
+    isCounterOffer && !parentOfferId ? '' : itemId,
+    isCounterOffer ? parentOfferId : undefined,
+    targetUserId,
+  );
   const ownerId = getAccountScope().ownerId;
   const isSubmitting = attempt.isWorking;
   const [expiryHours, setExpiryHours] = useState(48);
@@ -185,12 +202,14 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const [refusedPause, setRefusedPause] = useState<SellerPauseFacts | null>(null);
 
   // Advisory price-quote check — debounced on the entered GBP amount.
-  // The floor governs OPENING offers only: counter rounds negotiate
-  // against the live thread, not the seller's initial-listing floor, so
-  // the quote is skipped for counters. Failures are silent — the submit
-  // path enforces the floor authoritatively (OFFER_BELOW_FLOOR).
+  // The floor governs OPENING buyer offers only: counter rounds negotiate
+  // against the live thread, not the seller's initial-listing floor, so the
+  // quote is skipped for counters — and a seller-authored private offer is
+  // the seller's own price move, which the server never floor-checks, so
+  // there is no floor to advise on. Failures are silent — the submit path
+  // enforces the floor authoritatively (OFFER_BELOW_FLOOR).
   useEffect(() => {
-    if (isCounterOffer || !itemId) return;
+    if (isCounterOffer || isSellerAuthored || !itemId) return;
     if (!Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) return;
     const timer = setTimeout(() => {
       fetchOfferQuote(itemId, numericOfferGbp)
@@ -203,18 +222,24 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         .catch(() => {});
     }, 350);
     return () => clearTimeout(timer);
-  }, [itemId, numericOfferGbp, isCounterOffer, isMountedRef]);
+  }, [itemId, numericOfferGbp, isCounterOffer, isSellerAuthored, isMountedRef]);
 
   // Quote wins when present (fresher than the listing snapshot); the
-  // detail payload's offerFloorGbp covers the pre-quote window.
-  const offerFloorGbp = quotedFloorGbp
-    ?? (typeof listing?.offerFloorGbp === 'number'
-      && Number.isFinite(listing.offerFloorGbp)
-      && listing.offerFloorGbp > 0
-      ? listing.offerFloorGbp
-      : null);
+  // detail payload's offerFloorGbp covers the pre-quote window. A
+  // seller-authored private offer is never floor-gated — the seller's own
+  // floor does not bind their own price move (the server's rule) — so the
+  // floor facts stay null for that mode.
+  const offerFloorGbp = isSellerAuthored
+    ? null
+    : quotedFloorGbp
+      ?? (typeof listing?.offerFloorGbp === 'number'
+        && Number.isFinite(listing.offerFloorGbp)
+        && listing.offerFloorGbp > 0
+        ? listing.offerFloorGbp
+        : null);
   const isOfferBelowFloor =
-    !isCounterOffer && offerFloorGbp != null && numericOfferGbp > 0 && numericOfferGbp < offerFloorGbp;
+    !isCounterOffer && !isSellerAuthored
+    && offerFloorGbp != null && numericOfferGbp > 0 && numericOfferGbp < offerFloorGbp;
 
   // What may be said about the counterparty being away, and where it came from.
   // A new offer asks the listing's seller to answer, so their recorded pause
@@ -484,19 +509,28 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
       offerPriceGbp: numericOfferGbp,
       expiryHours,
       conversationId: routeConversationId,
-      source: isCounterOffer ? undefined : 'initial',
+      // The composer's source discriminator is the buyer surface's fact; the
+      // seller-authored row's private-offer discriminator is server-stamped,
+      // so a targeted send carries no client metadata source.
+      source: isCounterOffer || isSellerAuthored ? undefined : 'initial',
       originalPriceGbp: price,
       // An empty/whitespace note is not sent — the server's min(1) rule would
       // otherwise reject it, and "no note" is a different fact from "an empty
       // note". Trimmed to what the author actually wrote.
       message: message.trim() || undefined,
+      targetUserId,
     }));
   };
 
   const listingClosed = listing?.status != null && listing.status !== 'unknown' && listing.status !== 'active';
+  // A seller-authored private offer is not gated by the listing's inbound
+  // accepts-offers opt-out (it gates offers RECEIVED, not the seller's own
+  // send — the server's rule), so only the closed-listing condition binds it.
   const canRetryOffer = !listingClosed && (isCounterOffer
     ? !sellerPause || listing?.sellerId === ownerId
-    : listing?.acceptsOffers !== false && !isOfferBlockedBySellerPause);
+    : isSellerAuthored
+      ? true
+      : listing?.acceptsOffers !== false && !isOfferBlockedBySellerPause);
   const recovery = attempt.pending ? {
     amountGbp: attempt.pending.offerPriceGbp,
     expiryHours: attempt.pending.expiryHours,

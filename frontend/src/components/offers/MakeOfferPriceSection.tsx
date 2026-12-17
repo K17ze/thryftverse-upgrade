@@ -30,6 +30,10 @@ export interface MakeOfferPriceSectionProps {
   onMessageSeller: () => void;
   onChangeOffer: (value: string) => void;
   onQuickOffer: (percentage: number) => void;
+  /** True when the listing's own seller is composing this offer (a private
+   *  offer from their chat with the buyer) — the explainer then speaks from
+   *  the seller's side of the table instead of describing "the seller". */
+  authorIsSeller?: boolean;
 }
 
 /** Price entry section for MakeOfferScreen: the large centered amount
@@ -49,6 +53,7 @@ export function MakeOfferPriceSection({
   onMessageSeller,
   onChangeOffer,
   onQuickOffer,
+  authorIsSeller = false,
 }: MakeOfferPriceSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
@@ -75,7 +80,7 @@ export function MakeOfferPriceSection({
         row sits above the entry, exactly where the reference sheet puts its
         explainer CardView (DEP-035). The reactive below-floor notice below
         stays — different job, same floor fact. */}
-    <MakeOfferExplainerCard offerFloorGbp={offerFloorGbp} />
+    <MakeOfferExplainerCard offerFloorGbp={offerFloorGbp} authorIsSeller={authorIsSeller} />
     <View style={styles.priceSection}>
       <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
         {isCounterOffer ? t('offers:make.label.yourCounterOffer') : t('offers:make.label.yourOffer')}

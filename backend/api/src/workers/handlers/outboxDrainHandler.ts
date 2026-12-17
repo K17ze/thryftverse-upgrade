@@ -80,9 +80,10 @@ const offerLifecyclePayloadSchema = z.object({
   // initial offer and buyer counters, seller for seller counters. Missing
   // on pre-change events; those were all buyer-authored.
   offeredByUserId: z.string().min(2).optional(),
-  // The fan-out discriminator offer.created has always carried
-  // ('offer_to_likers'); additive on the terminal events so the copy can
-  // tell a seller's private offer from a counter-offer. Missing on
+  // The private-offer discriminator offer.created carries on seller-authored
+  // rows — 'offer_to_likers' for the fan-out, 'private_offer' for a
+  // conversation-targeted send; additive on the terminal events so the copy
+  // can tell a seller's private offer from a counter-offer. Missing on
   // pre-change events and on ordinary offers.
   source: z.string().optional(),
   // Who performed the cancellation on offer.cancelled — buyer (cancel
@@ -91,6 +92,17 @@ const offerLifecyclePayloadSchema = z.object({
   cancelledByUserId: z.string().min(2).nullable().optional(),
   cancellationReason: z.string().optional(),
 });
+
+/**
+ * Is this event about a seller-authored private offer? Both discriminators
+ * name the same fact — the seller's own price proposal to a specific buyer:
+ * 'offer_to_likers' (the wishlist fan-out) and 'private_offer' (a
+ * conversation-targeted send). Every terminal-copy branch names both with
+ * the "private offer" noun; calling either a counter-offer is false.
+ */
+function isPrivateOfferSource(source: string | undefined): boolean {
+  return source === 'offer_to_likers' || source === 'private_offer';
+}
 
 /**
  * Offer lifecycle events are participant-private — buyer identity, amounts,
@@ -426,7 +438,7 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     // effectively a withdrawal: copy must not claim it was the buyer's
     // offer — and a fan-out row is a private offer, never a counter-offer.
     const authorIsBuyer = (payload.offeredByUserId ?? payload.buyerId) === payload.buyerId;
-    const sellerMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
+    const sellerMoveNoun = isPrivateOfferSource(payload.source) ? 'private offer' : 'counter-offer';
     await queueUserNotification({
       userId: payload.buyerId,
       title: 'Offer declined',
@@ -471,7 +483,7 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     // the seller whose fan-out private offer lost to a different buyer.
     const siblingAuthorId = payload.offeredByUserId ?? payload.buyerId;
     const siblingAuthorIsBuyer = siblingAuthorId === payload.buyerId;
-    const siblingMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
+    const siblingMoveNoun = isPrivateOfferSource(payload.source) ? 'private offer' : 'counter-offer';
     await queueUserNotification({
       userId: siblingAuthorId,
       title: 'Offer declined',
@@ -518,7 +530,7 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     // the seller's private offer, never a counter-offer.
     const expiredAuthorId = payload.offeredByUserId ?? payload.buyerId;
     const expiredAuthorIsBuyer = expiredAuthorId === payload.buyerId;
-    const expiredMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
+    const expiredMoveNoun = isPrivateOfferSource(payload.source) ? 'private offer' : 'counter-offer';
     await queueUserNotification({
       userId: expiredAuthorId,
       title: 'Offer expired',
@@ -561,8 +573,9 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     // Seller/system cancels (listing delete / mark-sold) reach the buyer.
     const cancelledByBuyer = payload.cancelledByUserId === payload.buyerId;
     const authorIsBuyer = (payload.offeredByUserId ?? payload.buyerId) === payload.buyerId;
-    // A fan-out row is the seller's private offer — never a counter-offer.
-    const sellerMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
+    // A fan-out or conversation-targeted row is the seller's private offer —
+    // never a counter-offer.
+    const sellerMoveNoun = isPrivateOfferSource(payload.source) ? 'private offer' : 'counter-offer';
     const cancelledRecipient = cancelledByBuyer ? payload.sellerId : payload.buyerId;
     const cancelledBody = cancelledByBuyer
       ? (authorIsBuyer

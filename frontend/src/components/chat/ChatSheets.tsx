@@ -37,6 +37,10 @@ export interface ChatSheetsProps {
   hasLinkedListing?: boolean;
   isSeller?: boolean;
   onMakeOffer?: () => void;
+  /** The seller's private-offer entry — passed only when actionable (the
+   *  viewer is the linked listing's seller in a 1:1 thread with a resolved
+   *  partner); undefined renders no row. */
+  onSendPrivateOffer?: () => void;
   /** Sends the conversation's linked listing as a product-share card. */
   onShareListing?: () => void;
 
@@ -98,6 +102,7 @@ export function ChatSheets({
   hasLinkedListing = false,
   isSeller = false,
   onMakeOffer,
+  onSendPrivateOffer,
   onShareListing,
   pendingDocument,
   onClosePendingDocument,
@@ -210,6 +215,7 @@ export function ChatSheets({
         hideShareListing={!onShareListing}
         hasLinkedListing={hasLinkedListing}
         isSeller={isSeller}
+        onSendPrivateOffer={onSendPrivateOffer}
         onSelect={(action: ChatAction) => {
           if (action === "gallery" || action === "camera" || action === "document") {
             onAttachmentSelect(action);
@@ -217,6 +223,8 @@ export function ChatSheets({
             onOpenAgentPicker();
           } else if (action === "offer") {
             onMakeOffer?.();
+          } else if (action === "private_offer") {
+            onSendPrivateOffer?.();
           } else if (action === "share_listing") {
             onShareListing?.();
           }

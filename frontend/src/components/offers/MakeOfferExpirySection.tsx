@@ -9,6 +9,11 @@ import { IconSize } from '../../theme/iconTokens';
 export interface MakeOfferExpirySectionProps {
   expiryHours: number;
   onSelect: (hours: number) => void;
+  /** True when the listing's own seller is composing (a private offer from
+   *  their chat with the buyer) — the hint then names who responds ("they
+   *  have {{hours}} hours") instead of "the seller", which would describe
+   *  the reader themself. */
+  authorIsSeller?: boolean;
 }
 
 /** Offer expiry selector for MakeOfferScreen: clean chip selector with
@@ -17,6 +22,7 @@ export interface MakeOfferExpirySectionProps {
 export function MakeOfferExpirySection({
   expiryHours,
   onSelect,
+  authorIsSeller = false,
 }: MakeOfferExpirySectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
@@ -59,7 +65,7 @@ export function MakeOfferExpirySection({
         })}
       </View>
       <Text style={[styles.expiryHint, { color: colors.textMuted }]}>
-        {t('offers:make.expiry.hint', { hours: expiryHours })}
+        {t(authorIsSeller ? 'offers:make.expiry.hintSeller' : 'offers:make.expiry.hint', { hours: expiryHours })}
       </Text>
     </View>
     </View>

@@ -40,6 +40,7 @@
  */
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -609,6 +610,34 @@ test('offer notifications deep-link to the actionable surface', () => {
     }),
     { screen: 'Offers', params: { listingId: 'listing_1', segment: 'received' } },
   );
+
+  // The seller-authored conversation-targeted private offer ('private_offer'
+  // rows): composed from the thread, so the buyer's notification deep-links
+  // back to it — the same thread the in-thread offer card lands in.
+  assert.deepEqual(
+    offerNotificationRoute({
+      conversationId: 'conv_9',
+      recipientUserId: 'buyer_1',
+      counterpartyUserId: 'seller_1',
+      listingId: 'listing_1',
+      offeredByUserId: 'seller_1',
+    }),
+    { screen: 'Chat', params: { conversationId: 'conv_9', partnerUserId: 'seller_1' } },
+  );
+
+  // …and with no thread on the row (the API caller omitted conversationId):
+  // the buyer lands on Offers · Received — the segment that holds the
+  // seller's private offer for them, per the authorship-keyed split.
+  assert.deepEqual(
+    offerNotificationRoute({
+      conversationId: null,
+      recipientUserId: 'buyer_1',
+      counterpartyUserId: 'seller_1',
+      listingId: 'listing_1',
+      offeredByUserId: 'seller_1',
+    }),
+    { screen: 'Offers', params: { listingId: 'listing_1', segment: 'received' } },
+  );
 });
 
 // ── Fan-out discriminator + private-offer copy ──────────────────────────────
@@ -648,15 +677,21 @@ test('terminal offer events carry the fan-out discriminator', () => {
 test('fan-out notifications say "private offer", never "counter-offer"', () => {
   const drain = repoSrc('workers/handlers/outboxDrainHandler.ts');
   // The noun is chosen from the event's own discriminator — the catalogue's
-  // established term for an offer-to-likers row ("Private offer" on the
-  // created notification and the row label).
+  // established term for a seller-authored private offer ("Private offer" on
+  // the created notification and the row label). Both discriminators name
+  // that fact: 'offer_to_likers' (the fan-out) and 'private_offer' (a
+  // conversation-targeted send) — one predicate, one noun.
   assert.ok(
-    drain.includes("payload.source === 'offer_to_likers'"),
-    'the copy must branch on the fan-out discriminator',
+    drain.includes("source === 'offer_to_likers' || source === 'private_offer'"),
+    'the copy must branch on the private-offer discriminator (both forms)',
+  );
+  assert.ok(
+    drain.includes('isPrivateOfferSource(payload.source)'),
+    'every terminal-copy branch must route through the one predicate',
   );
   // Every seller-authored branch of the terminal copy family interpolates
-  // the noun instead of hardcoding "counter-offer" — a fan-out row is the
-  // seller's private offer, and calling it a counter-offer is false.
+  // the noun instead of hardcoding "counter-offer" — a private-offer row is
+  // the seller's private offer, and calling it a counter-offer is false.
   assert.ok(
     drain.includes('withdrew their ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}'),
     'the decline/cancel withdrawal copy must use the row\'s noun',
@@ -1090,4 +1125,522 @@ test('the reprice drain re-anchors the Smart Sell policy inside the cancel trans
   const begin = priceBranch.lastIndexOf('BEGIN');
   const commit = priceBranch.indexOf('COMMIT');
   assert.ok(begin >= 0 && begin < at && at < commit, 'the re-anchor must run inside the transaction');
+});
+
+// ── Seller-authored targeted offers (POST /listings/:id/offers + targetUserId) ──
+//
+// The seller's single-recipient lever: one private-offer row authored by the
+// listing's seller to one conversation participant, reusing the fan-out's row
+// semantics (offered_by_user_id = seller, buyer_id = the target) so the whole
+// lifecycle — accept/decline/counter, expiry, order-on-acceptance — runs
+// unchanged. The gates: ownership, no self-target, conversation-participant
+// membership, one-pending-per-buyer/listing (the fan-out's skip logic as a
+// 409), the 2x cap, seller-reach suspension, and idempotency with the target
+// inside the request hash. The seller-authored exemptions (the counter
+// route's rules): the seller-declared floor and the inbound accepts-offers
+// opt-out never bind the seller's own send, and holiday mode exempts the
+// author — they are demonstrably active in the app.
+
+type TargetedListingRow = {
+  id: string;
+  seller_id: string;
+  price_gbp: string;
+  status: string;
+  min_offer_pct: number | null;
+  accepts_offers: boolean;
+};
+
+type TargetedOfferFixture = {
+  listing?: TargetedListingRow | null;
+  /** null = no users row (reach snapshot absent → not gated). */
+  sellerReach?: { reach_state: string | null } | null;
+  /** The seller's holiday-mode flags — served only when the route asks. */
+  sellerHolidayMode?: boolean;
+  /** Membership DM exists between seller and target (no-conversationId path). */
+  dmExists?: boolean;
+  /** The supplied conversationId is a valid thread between them. */
+  conversationValid?: boolean;
+  /** The target already holds a live pending offer on the listing. */
+  pendingTarget?: boolean;
+  /** A prior row under the same idempotency key (replay path). */
+  replay?: (ListingOfferRow & { request_hash: string | null }) | null;
+  /** The row the INSERT ... RETURNING hands back. */
+  inserted?: ListingOfferRow;
+};
+
+function targetedOfferInsertRow(overrides: Partial<ListingOfferRow> = {}): ListingOfferRow {
+  return {
+    id: 'offer_targeted_1',
+    listing_id: 'listing_1',
+    buyer_id: 'buyer_1',
+    seller_id: 'seller_1',
+    offer_price_gbp: '45.00',
+    original_price_gbp: '50.00',
+    counter_round: 0,
+    status: 'pending',
+    expires_at: '2099-01-01 00:00:00.00+00',
+    expired_now: false,
+    accepted_at: null,
+    declined_at: null,
+    expired_at: null,
+    cancelled_at: null,
+    conversation_id: null,
+    parent_offer_id: null,
+    metadata: { source: 'private_offer' },
+    offered_by_user_id: 'seller_1',
+    order_id: null,
+    created_at: '2026-12-17 00:00:00.00+00',
+    updated_at: '2026-12-17 00:00:00.00+00',
+    ...overrides,
+  };
+}
+
+/** The route's own request-hash computation — the test recomputes it so a
+ *  replay fixture can carry the hash a real retry would present. */
+function targetedRequestHash(overrides: {
+  listingId?: string;
+  offerPriceGbp?: number;
+  expiryHours?: number;
+  conversationId?: string | null;
+  targetUserId?: string | null;
+} = {}): string {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify({
+      listingId: overrides.listingId ?? 'listing_1',
+      offerPriceGbp: overrides.offerPriceGbp ?? 45,
+      expiryHours: overrides.expiryHours ?? 48,
+      conversationId: overrides.conversationId ?? null,
+      targetUserId: overrides.targetUserId === undefined ? 'buyer_1' : overrides.targetUserId,
+    }))
+    .digest('hex');
+}
+
+async function buildTargetedOfferApp(fixture: TargetedOfferFixture = {}, actorUserId = 'seller_1') {
+  const listing: TargetedListingRow | null = fixture.listing === undefined
+    ? {
+        id: 'listing_1',
+        seller_id: 'seller_1',
+        price_gbp: '50.00',
+        status: 'active',
+        min_offer_pct: null,
+        accepts_offers: true,
+      }
+    : fixture.listing;
+
+  const handlers: Array<{ match: string; result: FakeResult }> = [
+    // The inline expiry sweep at transaction start.
+    { match: 'UPDATE listing_offers', result: { rows: [] } },
+  ];
+  if (fixture.replay !== undefined) {
+    handlers.push({
+      match: 'offered_by_user_id = $1 AND idempotency_key = $2',
+      result: { rows: fixture.replay ? [fixture.replay] : [] },
+    });
+  }
+  handlers.push(
+    { match: 'FROM listings', result: { rows: listing ? [listing] : [] } },
+    {
+      match: 'reach_state',
+      result: {
+        rows: fixture.sellerReach === null
+          ? []
+          : [fixture.sellerReach ?? { reach_state: 'normal', reach_reason: null, reach_set_at: null }],
+      },
+    },
+    // holiday_mode is only queried when the route checks away state — serving
+    // an away seller here is what makes the exemption testable: if the
+    // seller-authored branch ever grows an away gate, this fixture 409s.
+    {
+      match: 'holiday_mode',
+      result: {
+        rows: [{
+          holiday_mode: fixture.sellerHolidayMode === true,
+          holiday_mode_until: null,
+          away_message: null,
+        }],
+      },
+    },
+    {
+      match: "WHERE c.id = $1",
+      result: { rows: fixture.conversationValid === false ? [] : [{ ok: 1 }] },
+    },
+    {
+      match: "c.type = 'dm'",
+      result: { rows: fixture.dmExists === false ? [] : [{ ok: 1 }] },
+    },
+    {
+      match: "buyer_id = $2 AND status = 'pending'",
+      result: { rows: fixture.pendingTarget === true ? [{ ok: 1 }] : [] },
+    },
+    {
+      match: 'INSERT INTO listing_offers',
+      result: { rows: [fixture.inserted ?? targetedOfferInsertRow()] },
+    },
+    { match: 'INSERT INTO domain_outbox', result: { rows: [{ id: 'evt_x' }] } },
+  );
+
+  const { calls, query } = fakeClient(handlers);
+  const client = { query, release() {} };
+  const app = Fastify();
+  app.addHook('preHandler', async (request, reply) => {
+    if (!request.headers.authorization) {
+      reply.code(401).send({ ok: false, error: 'Unauthorized' });
+      return reply;
+    }
+    (request as { authUser?: { userId: string } }).authUser = { userId: actorUserId };
+  });
+  // Mirrors production: schema (zod) violations surface as 400s.
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ZodError) {
+      reply.code(400).send({ ok: false, error: 'Invalid request' });
+      return;
+    }
+    reply.code(500).send({ ok: false, error: 'Internal error' });
+  });
+  registerListingOfferRoutes({
+    app,
+    db: { connect: async () => client } as unknown as Pool,
+    resolveAuthenticatedUserId: (request) =>
+      (request as { authUser?: { userId: string } }).authUser?.userId ?? actorUserId,
+    calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
+    authorizeInternalServiceRequest: () => false,
+    enqueueOutboxDrain: async () => {},
+  });
+  await app.ready();
+  return { app, calls };
+}
+
+const TARGETED_PAYLOAD = {
+  offerPriceGbp: 45,
+  expiryHours: 48,
+  targetUserId: 'buyer_1',
+  idempotencyKey: 'targeted_key_1',
+};
+
+test('the seller-targeted create authors a private offer row for the conversation participant', async () => {
+  const { app, calls } = await buildTargetedOfferApp({});
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: { ...TARGETED_PAYLOAD, conversationId: 'conv_9' },
+    });
+    assert.equal(res.statusCode, 201);
+    const body = res.json() as {
+      ok: boolean;
+      offer: {
+        offeredByUserId: string;
+        buyerId: string;
+        sellerId: string;
+        metadata: Record<string, unknown>;
+      };
+    };
+    assert.equal(body.ok, true);
+    // The row IS the fan-out's row shape: seller-authored, buyer-targeted.
+    assert.equal(body.offer.offeredByUserId, 'seller_1');
+    assert.equal(body.offer.buyerId, 'buyer_1');
+    assert.equal(body.offer.sellerId, 'seller_1');
+    assert.equal(body.offer.metadata.source, 'private_offer');
+
+    const normalized = calls.map((c) => c.text.replace(/\s+/g, ' '));
+    const insert = calls[normalized.findIndex((t) => t.includes('INSERT INTO listing_offers'))];
+    assert.ok(insert, 'the targeted insert is missing');
+    // buyer_id = the target; seller_id (and offered_by_user_id via $4) = the author.
+    assert.equal(insert.params?.[2], 'buyer_1');
+    assert.equal(insert.params?.[3], 'seller_1');
+    // The deadline is anchored by Postgres, same as every other create.
+    assert.ok(normalized.find((t) => t.includes('INSERT INTO listing_offers'))
+      ?.includes("NOW() + (CAST($7 AS integer) * INTERVAL '1 hour')"));
+
+    // The offer.created event carries the authorship + the discriminator —
+    // the drain's seller-authored branch notifies the buyer and the copy
+    // names a private offer, never a counter-offer.
+    const created = calls.find(
+      (c) => c.text.includes('INSERT INTO domain_outbox') && c.params?.[3] === 'offer.created',
+    );
+    assert.ok(created, 'the offer.created event is missing');
+    const payload = JSON.parse(created.params?.[5] as string) as {
+      buyerId: string;
+      sellerId: string;
+      offeredByUserId: string;
+      source: string;
+      conversationId: string | null;
+    };
+    assert.equal(payload.buyerId, 'buyer_1');
+    assert.equal(payload.sellerId, 'seller_1');
+    assert.equal(payload.offeredByUserId, 'seller_1');
+    assert.equal(payload.source, 'private_offer');
+    assert.equal(payload.conversationId, 'conv_9');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the seller-targeted create is owner-only and never self-targeted', async () => {
+  // A buyer (or any non-owner) targeting a user is refused — the targeted
+  // create exists only for the listing's own seller.
+  const { app } = await buildTargetedOfferApp({}, 'buyer_2');
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 403);
+    const body = res.json() as { ok: boolean; error: string };
+    assert.equal(body.ok, false);
+    assert.match(body.error, /listing owner/i);
+  } finally {
+    await app.close();
+  }
+
+  // The seller cannot target themself.
+  const selfApp = await buildTargetedOfferApp({}, 'seller_1');
+  try {
+    const res = await selfApp.app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: { ...TARGETED_PAYLOAD, targetUserId: 'seller_1' },
+    });
+    assert.equal(res.statusCode, 400);
+    const body = res.json() as { ok: boolean; error: string };
+    assert.equal(body.ok, false);
+    assert.match(body.error, /yourself/i);
+  } finally {
+    await selfApp.app.close();
+  }
+});
+
+test('targeting without a shared conversation is refused', async () => {
+  // The membership gate: a DM must exist between the seller and the target.
+  const { app } = await buildTargetedOfferApp({ dmExists: false });
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 422);
+    const body = res.json() as { ok: boolean; code?: string };
+    assert.equal(body.ok, false);
+    assert.equal(body.code, 'OFFER_TARGET_NOT_PERMITTED');
+  } finally {
+    await app.close();
+  }
+
+  // A supplied conversationId must be a thread between the two participants.
+  const convoApp = await buildTargetedOfferApp({ conversationValid: false });
+  try {
+    const res = await convoApp.app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: { ...TARGETED_PAYLOAD, conversationId: 'conv_9' },
+    });
+    assert.equal(res.statusCode, 422);
+    const body = res.json() as { ok: boolean; code?: string };
+    assert.equal(body.code, 'OFFER_CONVERSATION_INVALID');
+  } finally {
+    await convoApp.app.close();
+  }
+});
+
+test('a target with a live pending offer is not clobbered', async () => {
+  // The fan-out's skip logic, as a refusal: an open negotiation is answered
+  // through the counter route, not overwritten by a fresh targeted send.
+  const { app, calls } = await buildTargetedOfferApp({ pendingTarget: true });
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 409);
+    const body = res.json() as { ok: boolean; code?: string };
+    assert.equal(body.ok, false);
+    assert.equal(body.code, 'OFFER_ALREADY_PENDING');
+    // The refusal happens before any insert — the open row survives.
+    const normalized = calls.map((c) => c.text.replace(/\s+/g, ' '));
+    assert.ok(
+      !normalized.some((t) => t.includes('INSERT INTO listing_offers')),
+      'a refused targeted send must not insert',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('a suspended seller cannot author a targeted offer', async () => {
+  // Seller reach has no "demonstrably active" exemption (the accept route's
+  // own rule): the restriction is on the seller's ability to sell.
+  const { app } = await buildTargetedOfferApp({ sellerReach: { reach_state: 'suspended' } });
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 409);
+    const body = res.json() as { ok: boolean; code?: string };
+    assert.equal(body.ok, false);
+    assert.equal(body.code, 'SELLER_RESTRICTED');
+  } finally {
+    await app.close();
+  }
+});
+
+test('the targeted offer respects the 2x cap but never the floor or the inbound opt-out', async () => {
+  // The cap: same as the buyer create and the fan-out.
+  const capApp = await buildTargetedOfferApp({});
+  try {
+    const res = await capApp.app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: { ...TARGETED_PAYLOAD, offerPriceGbp: 150 },
+    });
+    assert.equal(res.statusCode, 422);
+    const body = res.json() as { ok: boolean; error: string };
+    assert.match(body.error, /unreasonably high/i);
+  } finally {
+    await capApp.app.close();
+  }
+
+  // The floor: the seller's own floor does not bind their own price move —
+  // a £40 send against a £45 floor (90% of £50) succeeds where the buyer
+  // path would 422 OFFER_BELOW_FLOOR.
+  const floorApp = await buildTargetedOfferApp({
+    listing: {
+      id: 'listing_1',
+      seller_id: 'seller_1',
+      price_gbp: '50.00',
+      status: 'active',
+      min_offer_pct: 90,
+      accepts_offers: true,
+    },
+  });
+  try {
+    const res = await floorApp.app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 201);
+  } finally {
+    await floorApp.app.close();
+  }
+
+  // The accepts-offers opt-out gates INBOUND offers only — the seller's own
+  // send is not inbound.
+  const optOutApp = await buildTargetedOfferApp({
+    listing: {
+      id: 'listing_1',
+      seller_id: 'seller_1',
+      price_gbp: '50.00',
+      status: 'active',
+      min_offer_pct: null,
+      accepts_offers: false,
+    },
+  });
+  try {
+    const res = await optOutApp.app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 201);
+  } finally {
+    await optOutApp.app.close();
+  }
+});
+
+test('a seller-authored offer is not blocked by the author\'s own holiday mode', async () => {
+  // The counter route's rule: a seller-authored move is allowed while the
+  // seller is away — they are demonstrably active in the app. The buyer's
+  // eventual accept is the conversion gate and re-checks it there.
+  const { app } = await buildTargetedOfferApp({ sellerHolidayMode: true });
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 201);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the targeted create is idempotent, and the hash names the target', async () => {
+  // A replay under the same key with the same payload returns the original
+  // row — the seller never double-sends to the buyer.
+  const replayRow = targetedOfferInsertRow({ id: 'offer_replay_1' });
+  const { app } = await buildTargetedOfferApp({
+    replay: { ...replayRow, request_hash: targetedRequestHash() },
+  });
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { ok: boolean; idempotent: boolean; offer: { id: string } };
+    assert.equal(body.ok, true);
+    assert.equal(body.idempotent, true);
+    assert.equal(body.offer.id, 'offer_replay_1');
+  } finally {
+    await app.close();
+  }
+
+  // The same key with a DIFFERENT target is a different offer — the hash
+  // carries targetUserId, so the replay is refused instead of silently
+  // returning the original row's recipient.
+  const mismatchApp = await buildTargetedOfferApp({
+    replay: { ...targetedOfferInsertRow(), request_hash: 'a-different-hash' },
+  });
+  try {
+    const res = await mismatchApp.app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: TARGETED_PAYLOAD,
+    });
+    assert.equal(res.statusCode, 409);
+    const body = res.json() as { ok: boolean; code?: string };
+    assert.equal(body.code, 'IDEMPOTENCY_PAYLOAD_MISMATCH');
+  } finally {
+    await mismatchApp.app.close();
+  }
+});
+
+test('the buyer create path is unchanged by the seller-authored branch', async () => {
+  // No targetUserId: the listing's seller still cannot offer on their own
+  // listing — the branch split preserved the buyer path's own guard.
+  const { app } = await buildTargetedOfferApp({});
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: { offerPriceGbp: 45, expiryHours: 48, idempotencyKey: 'buyer_key_1' },
+    });
+    assert.equal(res.statusCode, 400);
+    const body = res.json() as { ok: boolean; error: string };
+    assert.equal(body.ok, false);
+    assert.match(body.error, /own listing/i);
+  } finally {
+    await app.close();
+  }
 });

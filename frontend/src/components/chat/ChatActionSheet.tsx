@@ -11,7 +11,7 @@ import { BottomSheet } from '../BottomSheet';
 // "location" was removed: no expo-location dependency, no backend message
 // type, and no consumer of pendingLocation ever existed — the sheet never
 // rendered the row, so the only reachable behaviour was a "coming soon" toast.
-export type ChatAction = "gallery" | "camera" | "document" | "agent" | "offer" | "share_listing";
+export type ChatAction = "gallery" | "camera" | "document" | "agent" | "offer" | "private_offer" | "share_listing";
 
 interface ChatActionSheetProps {
   visible: boolean;
@@ -22,6 +22,11 @@ interface ChatActionSheetProps {
   hideDocument?: boolean;
   /** Hides "Share listing" where no listing-share send path exists (DM chat). */
   hideShareListing?: boolean;
+  /** The seller's private-offer entry — the buyer-side "Make an offer" row's
+   *  sibling. Rendered only when the caller passes it (a seller, in a 1:1
+   *  thread with a resolved partner, on a linked listing); undefined renders
+   *  no row, so a group thread or a buyer never sees a dead control. */
+  onSendPrivateOffer?: () => void;
 }
 
 interface ActionDef {
@@ -41,6 +46,7 @@ export function ChatActionSheet({
   isSeller = false,
   hideDocument = false,
   hideShareListing = false,
+  onSendPrivateOffer,
 }: ChatActionSheetProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
@@ -74,6 +80,18 @@ export function ChatActionSheet({
               description: t('attachments.offerDescription') },
           ]
         : []),
+      // The seller's side of the same rail: one restrained entry, not a
+      // toolbar. Gated on the caller passing the handler — a buyer, a group
+      // thread, or an unlinked conversation never renders the row.
+      ...(hasLinkedListing && isSeller && onSendPrivateOffer
+        ? [
+            {
+              id: "private_offer" as ChatAction,
+              icon: "offer" as const,
+              label: t('attachments.sendPrivateOffer'),
+              description: t('attachments.sendPrivateOfferDescription') },
+          ]
+        : []),
       ...(hasLinkedListing && !hideShareListing
         ? [
             {
@@ -89,7 +107,7 @@ export function ChatActionSheet({
         label: t('agentPicker.addAssistant'),
         description: t('agentPicker.addAssistantDescription') },
     ],
-    [t, hasLinkedListing, isSeller, hideDocument, hideShareListing],
+    [t, hasLinkedListing, isSeller, hideDocument, hideShareListing, onSendPrivateOffer],
   );
 
   return (

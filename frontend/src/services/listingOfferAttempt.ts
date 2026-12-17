@@ -12,6 +12,10 @@ import {
 export interface OfferTarget {
   listingId: string;
   parentOfferId?: string;
+  /** Seller-authored targeting: the buyer this private offer is composed
+   *  for. Part of the attempt key so two targeted sends by the same seller
+   *  to different buyers on one listing never share a pending attempt. */
+  targetUserId?: string;
 }
 
 export interface OfferTerms {
@@ -24,6 +28,10 @@ export interface OfferTerms {
    *  attempt so an idempotent replay re-sends the identical note, and so the
    *  recovery path can state what was actually submitted. */
   message?: string;
+  /** Seller-authored targeting — see {@link OfferTarget.targetUserId}. The
+   *  server stamps the row's private-offer discriminator itself; the client
+   *  only names the recipient. */
+  targetUserId?: string;
 }
 
 export interface ListingOfferAttempt extends OfferTerms {
@@ -35,7 +43,14 @@ export interface ListingOfferAttempt extends OfferTerms {
 }
 
 export function offerAttemptKey(ownerId: string, target: OfferTarget) {
-  return `listing-offer-attempt:v1:${encodeURIComponent(ownerId)}:${encodeURIComponent(target.listingId)}:${encodeURIComponent(target.parentOfferId ?? '')}`;
+  // The target segment is appended only when a target is present, so a
+  // pre-targeting attempt (buyer offers, counters) keeps its historical key
+  // and stays decodable across the update; a seller's targeted sends to
+  // different buyers never share one pending attempt.
+  const targetSegment = target.targetUserId
+    ? `:${encodeURIComponent(target.targetUserId)}`
+    : '';
+  return `listing-offer-attempt:v1:${encodeURIComponent(ownerId)}:${encodeURIComponent(target.listingId)}:${encodeURIComponent(target.parentOfferId ?? '')}${targetSegment}`;
 }
 
 function validTerms(terms: Record<string, unknown>): boolean {
@@ -47,7 +62,9 @@ function validTerms(terms: Record<string, unknown>): boolean {
     && (terms.source === undefined || terms.source === 'detail_sheet' || terms.source === 'initial')
     && (terms.originalPriceGbp === undefined || (typeof terms.originalPriceGbp === 'number'
       && Number.isFinite(terms.originalPriceGbp) && terms.originalPriceGbp >= 0))
-    && (terms.message === undefined || (typeof terms.message === 'string' && terms.message.length <= 500));
+    && (terms.message === undefined || (typeof terms.message === 'string' && terms.message.length <= 500))
+    && (terms.targetUserId === undefined || (typeof terms.targetUserId === 'string'
+      && terms.targetUserId.length >= 2 && terms.targetUserId.length <= 120));
 }
 
 export function decodeOfferAttempt(raw: string | undefined, ownerId: string, target: OfferTarget): ListingOfferAttempt | null {
@@ -109,7 +126,7 @@ export async function runOfferAttempt(
       return { status: 'ignored' };
     }
     if (!isAccountScopeCurrent(scope)) return { status: 'ignored' };
-    const { idempotencyKey, offerPriceGbp, expiryHours, conversationId, source, originalPriceGbp, message } = attempt;
+    const { idempotencyKey, offerPriceGbp, expiryHours, conversationId, source, originalPriceGbp, message, targetUserId } = attempt;
     const confirm = (offer: ListingOffer): OfferAttemptResult => {
       if (!isAccountScopeCurrent(scope)) return { status: 'ignored' };
       if (!offer.id || offer.offeredByUserId !== ownerId || offer.listingId !== target.listingId
@@ -134,6 +151,9 @@ export async function runOfferAttempt(
         : await createListingOfferOnApi({
             ...input,
             listingId: target.listingId,
+            // Seller-authored targeting rides the create; a counter never
+            // carries it (the counter route's parent names the participants).
+            ...(targetUserId ? { targetUserId } : {}),
             metadata: source ? { source, originalPriceGbp } : undefined,
           }, scope);
       return confirm(offer);

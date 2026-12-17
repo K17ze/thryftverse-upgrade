@@ -40,6 +40,7 @@ import {
   offerAuthorId,
   offerSegmentForViewer,
   isLikerOffer,
+  isPrivateOfferRow,
   chainHistorySummary,
 } from '../components/offers/offerChains';
 import {
@@ -246,6 +247,36 @@ describe('isLikerOffer', () => {
   });
 });
 
+// ── Private-offer detection (both seller-authored forms) ──────────
+describe('isPrivateOfferRow', () => {
+  it('detects the fan-out and the conversation-targeted private offer', () => {
+    // Both discriminators name the same fact: the seller's own price
+    // proposal — 'offer_to_likers' (the wishlist fan-out) and
+    // 'private_offer' (a send targeted at one conversation participant).
+    expect(isPrivateOfferRow(makeOffer({ metadata: { source: 'offer_to_likers' } }))).toBe(true);
+    expect(isPrivateOfferRow(makeOffer({
+      offeredByUserId: 'seller_1',
+      metadata: { source: 'private_offer' },
+    }))).toBe(true);
+  });
+
+  it('does not mislabel buyer offers, counters, or composer discriminators', () => {
+    expect(isPrivateOfferRow(makeOffer())).toBe(false);
+    expect(isPrivateOfferRow(makeOffer({ metadata: {} }))).toBe(false);
+    expect(isPrivateOfferRow(makeOffer({ metadata: { source: 'chat' } }))).toBe(false);
+    // The buyer composer's own source discriminators are not private-offer
+    // markers — only the server-stamped fan-out forms are.
+    expect(isPrivateOfferRow(makeOffer({ metadata: { source: 'initial' } }))).toBe(false);
+    expect(isPrivateOfferRow(makeOffer({ metadata: { source: 'detail_sheet' } }))).toBe(false);
+    // A seller-authored COUNTER is not a private-offer row either — counters
+    // carry no source discriminator.
+    expect(isPrivateOfferRow(makeOffer({
+      offeredByUserId: 'seller_1',
+      counterRound: 1,
+    }))).toBe(false);
+  });
+});
+
 // ── Segment membership: authorship, not party role ────────────────
 describe('offerSegmentForViewer', () => {
   it('files a buyer-authored offer under Sent for the buyer and Received for the seller', () => {
@@ -343,6 +374,11 @@ describe('offers i18n namespace', () => {
     'make.header.makeOffer', 'make.footer.reviewOffer', 'make.footer.reviewCounter',
     'make.error.invalidAmount', 'make.error.tooHigh', 'make.error.couldNotSubmit',
     'make.error.offline', 'make.error.counterDepthExceeded',
+    // The seller-authored private-offer voice: the composer the seller
+    // composes from must not describe them as "the seller".
+    'make.header.privateOffer',
+    'make.explainer.sellerHowItWorks', 'make.explainer.sellerFixedExpiry',
+    'make.expiry.hintSeller', 'make.review.commitmentSeller',
     'likers.title', 'likers.expiryHint', 'likers.infoNote', 'likers.sendA11y',
   ];
 
