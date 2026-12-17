@@ -2038,6 +2038,73 @@ describe('lot postage estimate', () => {
   });
 });
 
+// ── 9b. Mid-stream schedule — the queue slot (item 6) ────────────────────
+//
+// The seller's lot panel now schedules a listing into a LIVE session
+// (the schedule route's host check is the gate — no session-status gate).
+// The mid-stream add takes the append queue slot: the engine stores the
+// position the client bound, so existing lots keep the lot_numbers the
+// current-lot pointer and in-flight bids carry. The lot-list read orders by
+// `position ASC, lot_number ASC`.
+
+describe('mid-stream schedule — the queue slot', () => {
+  it('persists the position the client sent — the append slot, never a renumber', async () => {
+    // Method-keyed harness: POST /lots shares the GET path in the plain-key
+    // mock (last registration wins) — same pattern as the postage test.
+    const handlers = new Map<string, RouteHandler>();
+    const capture = (method: string) => (
+      path: string,
+      optsOrHandler: unknown,
+      maybeHandler?: RouteHandler,
+    ) => {
+      handlers.set(
+        `${method} ${path}`,
+        maybeHandler ?? (optsOrHandler as RouteHandler),
+      );
+    };
+    const app = {
+      post: capture('POST'),
+      get: capture('GET'),
+      put: capture('PUT'),
+      patch: capture('PATCH'),
+      delete: capture('DELETE'),
+    };
+    const engine = createEngineClient([]);
+    const { db } = createEngineDb(engine.client);
+    registerLiveLotEngineRoutes({
+      app: app as never,
+      db: db as never,
+      resolveAuthenticatedUserId: resolveUser as never,
+      createApiError: createApiError as never,
+      calculateCommercePlatformChargeGbp: (() => 0) as never,
+    });
+
+    const handler = handlers.get('POST /streaming/sessions/:sessionId/lots');
+    assert.ok(handler, 'schedule route registered');
+    const reply = createMockReply();
+    // A mid-stream add into the live session (SESSION_ROW is status 'live'):
+    // lot 4 of a session already holding lots 1–3, append slot 3.
+    const result = await handler!(
+      {
+        params: { sessionId: 'sess-1' },
+        body: { listingId: 'listing-9', lotNumber: 4, position: 3, startPriceMinor: 4000 },
+        authUser: { userId: 'host-1' },
+      },
+      reply,
+    );
+    assert.equal(reply._sentCode, 201);
+    assert.equal((result as { ok: boolean }).ok, true);
+
+    const lotInsert = engine.queries.find((q) => q.sql.includes('INSERT INTO live_lots'));
+    assert.ok(lotInsert, 'the lot insert must run');
+    // Args: (id, session, listing, lot_number, position, currency, start,
+    //        reserve, buy_now, min_increment)
+    assert.equal(lotInsert!.args[3], 4, 'the lot_number binds as sent');
+    assert.equal(lotInsert!.args[4], 3, "the client's queue slot binds — the engine applies no renumbering");
+    assert.equal(lotInsert!.args[6], 4000, 'the opening price binds');
+  });
+});
+
 // ── 10. Masked bidder handle (wave-38 residual) ─────────────────────────
 //
 // Live bid surfaces rendered "· bidder a3f2…" because the wire carried the

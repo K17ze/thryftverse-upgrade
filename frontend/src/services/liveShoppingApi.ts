@@ -3373,6 +3373,13 @@ export async function scheduleLot(
   params: {
     listingId: string;
     lotNumber: number;
+    /** The queue slot this lot takes (schedule-time order). The engine's
+     *  lot-list read orders by `position ASC, lot_number ASC`; a mid-stream
+     *  add schedules the append slot so it never renumbers the lots already
+     *  in the session — lot_number stays the identity the current-lot
+     *  pointer and bid lotIds carry. Omitted → the schema default (0), the
+     *  historical shape where lot_number alone decided the order. */
+    position?: number;
     startPriceMinor?: number;
     reservePriceMinor?: number;
     /** Fixed buy-now price in minor units — omit for auction-only lots. */

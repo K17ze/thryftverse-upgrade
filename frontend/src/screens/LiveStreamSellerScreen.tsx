@@ -35,6 +35,7 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 import { LiveSellerSetupPhase } from '../components/livestream/LiveSellerSetupPhase';
 import { LiveSellerLivePhase } from '../components/livestream/LiveSellerLivePhase';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
+import { LiveSellerQueueSheet } from '../components/livestream/LiveSellerQueueSheet';
 import { LiveSellerSummaryPhase } from '../components/livestream/LiveSellerSummaryPhase';
 
 type LiveStreamSellerRoute = RouteProp<RootStackParamList, 'LiveStreamSeller'>;
@@ -89,6 +90,16 @@ export function LiveStreamSellerScreen() {
     setEndConfirmVisible(false);
     broadcast.handleEndStream();
   }, [broadcast.handleEndStream]);
+
+  // ── Mid-stream lot queue (item 6) ──
+  // The lot panel's queue target and add target open the one queue sheet —
+  // 'queue' (what is up next, what can be featured) or 'add' (the listing
+  // picker). The screen owns the sheet; the panel never mutates the queue
+  // directly, exactly like the end-stream confirmation.
+  const [queueSheetMode, setQueueSheetMode] = useState<'queue' | 'add' | null>(null);
+  const requestQueue = useCallback(() => setQueueSheetMode('queue'), []);
+  const requestAddLot = useCallback(() => setQueueSheetMode('add'), []);
+  const dismissQueueSheet = useCallback(() => setQueueSheetMode(null), []);
 
   // ── Setup phase ──
   if (broadcast.phase === 'setup') {
@@ -164,10 +175,33 @@ export function LiveStreamSellerScreen() {
               onNextLot={lotControls.handleNextLot}
               onSettleLot={lotControls.handleSettleLot}
               onRequestEnd={requestEndStream}
+              onRequestQueue={requestQueue}
+              onRequestAddLot={requestAddLot}
             />
           ) : null
         }
       />
+
+      {/* Mid-stream lot queue — in-stage overlay owned by the orchestrator,
+          the same ownership rule as the end confirmation. Feature re-points
+          the current lot through the locked PUT; add schedules a new lot
+          into the queue. The sheet closes itself after a successful pin. */}
+      {queueSheetMode !== null && broadcast.sessionId ? (
+        <LiveSellerQueueSheet
+          initialMode={queueSheetMode}
+          lots={broadcast.lots}
+          currentLotIndex={broadcast.currentLotIndex}
+          featurePending={lotControls.featurePending}
+          addLotPending={lotControls.addLotPending}
+          listings={listings.listings}
+          listingsLoading={listings.listingsLoading}
+          listingsError={listings.listingsError}
+          onRetryListings={listings.loadListings}
+          onFeatureLot={lotControls.handleFeatureLot}
+          onAddLot={lotControls.handleAddLot}
+          onClose={dismissQueueSheet}
+        />
+      ) : null}
 
       {/* End-stream confirm — full-screen sheet owned by the orchestrator.
           On confirm it closes and the in-flight state returns to the live

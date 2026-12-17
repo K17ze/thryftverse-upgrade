@@ -48,21 +48,30 @@ const fetchSessionLotsMock = vi.fn<(id: string) => Promise<{ lots: unknown[] }>>
 // Drives useSellerLotControls' settle path: the hold a settlement states, and the
 // absence of one, are both things a host's lot card has to get right.
 const settleLotMock = vi.fn<(sessionId: string, lotId: string) => Promise<unknown>>();
+// Item 6 — the mid-stream queue mutations are asserted on the wire: the add
+// schedules with its terms + queue slot, the feature re-points the
+// current-lot pointer. Both default to well-shaped answers.
+const scheduleLotMock = vi.fn<
+  (sessionId: string, params: {
+    listingId: string;
+    lotNumber: number;
+    position?: number;
+    startPriceMinor?: number;
+    buyNowPriceMinor?: number;
+    reservePriceMinor?: number;
+  }) => Promise<unknown>
+>();
+const setCurrentLotMock = vi.fn<(sessionId: string, listingId: string, lotNumber: number) => Promise<unknown>>();
 const fetchStreamChatSnapshotMock = vi.fn<
   (id: string) => Promise<{ messages: unknown[]; pinnedMessage: unknown | null }>
 >();
 
 vi.mock('../services/liveShoppingApi', () => ({
   scheduleLot: (sessionId: string, params: { listingId: string; lotNumber: number; startPriceMinor?: number }) =>
-    Promise.resolve(makeLotAggregate({
-      id: `lot-${params.lotNumber}`,
-      sessionId,
-      listingId: params.listingId,
-      lotNumber: params.lotNumber,
-      startPriceMinor: params.startPriceMinor ?? 0,
-    })),
+    scheduleLotMock(sessionId, params),
   fetchSessionLots: (id: string) => fetchSessionLotsMock(id),
-  setCurrentLot: () => Promise.resolve({ success: true, lot: null }),
+  setCurrentLot: (sessionId: string, listingId: string, lotNumber: number) =>
+    setCurrentLotMock(sessionId, listingId, lotNumber),
   // useSellerLotControls imports the whole lot-action surface, so the mock has to
   // supply all of it for that hook to load. Only settleLot carries a per-test
   // answer here; the rest return well-shaped nothing.
@@ -182,6 +191,17 @@ vi.mock('../components/CachedImage', () => {
       React.createElement('CachedImage', { ref, ...props })),
   };
 });
+// The queue sheet's loading skeletons — stubbed like every other suite that
+// renders the flagship skeletons: the shimmer overlay reaches
+// expo-linear-gradient, whose real module cannot render under this harness.
+// The skeleton ROW wrapper (the testID target) still renders.
+vi.mock('../components/flagship', () => {
+  const React = require('react');
+  return {
+    SkeletonBlock: () => null,
+    SkeletonTextLine: () => null,
+  };
+});
 
 // ── i18n — resolve the real en.json catalogue so the panel assertions pin
 //    the English the device renders, not raw keys. ──
@@ -221,6 +241,7 @@ vi.mock('../i18n/useAppTranslation', () => ({
 import { useSellerBroadcast } from '../hooks/livestream/useSellerBroadcast';
 import { useSellerLotControls } from '../hooks/livestream/useSellerLotControls';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
+import { LiveSellerQueueSheet } from '../components/livestream/LiveSellerQueueSheet';
 import type { LiveLotAggregate, LotSettlementStatus } from '../services/liveShoppingApi';
 import type { ListingApiItem } from '../services/listingsApi';
 
@@ -326,7 +347,19 @@ beforeEach(() => {
   resnapshotHandlers.clear();
   fetchSessionLotsMock.mockReset();
   settleLotMock.mockReset();
+  // Item 6 defaults — go-live and the existing flows keep their well-shaped
+  // answers; the queue tests override per case.
+  scheduleLotMock.mockReset().mockImplementation((sessionId: string, params: { listingId: string; lotNumber: number; startPriceMinor?: number }) =>
+    Promise.resolve(makeLotAggregate({
+      id: `lot-${params.lotNumber}`,
+      sessionId,
+      listingId: params.listingId,
+      lotNumber: params.lotNumber,
+      startPriceMinor: params.startPriceMinor ?? 0,
+    })));
+  setCurrentLotMock.mockReset().mockResolvedValue({ success: true, lot: null });
   latestControls = null;
+  harnessLots = [];
   fetchStreamChatSnapshotMock.mockReset().mockResolvedValue({ messages: [], pinnedMessage: null });
   latest = null;
 });
@@ -505,7 +538,7 @@ describe('useSellerBroadcast — likes & pinned chat on the host surface (H-6)',
 });
 
 // ── Panel render — what the host actually sees ──────────────────────────
-function renderPanel(lot: LiveLotAggregate) {
+function renderPanel(lot: LiveLotAggregate, overrides: Partial<React.ComponentProps<typeof LiveSellerLotPanel>> = {}) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
@@ -525,6 +558,9 @@ function renderPanel(lot: LiveLotAggregate) {
         onNextLot={() => {}}
         onSettleLot={() => {}}
         onRequestEnd={() => {}}
+        onRequestQueue={() => {}}
+        onRequestAddLot={() => {}}
+        {...overrides}
       />,
     );
   });
@@ -541,11 +577,21 @@ const hasButton = (renderer: TestRenderer.ReactTestRenderer, label: string) =>
 // ── Host lot controls — the hold a host settles, and the one wake it makes ──
 type LotControls = ReturnType<typeof useSellerLotControls>;
 let latestControls: LotControls | null = null;
+// The harness's live lots array — the mid-stream add appends through
+// setLots, and the assertion reads the queue the hook actually holds.
+let harnessLots: LiveLotAggregate[] = [];
 
-function ControlsHarness({ initialLots }: { initialLots: LiveLotAggregate[] }) {
+function ControlsHarness({
+  initialLots,
+  initialSettlementStatus = null,
+}: {
+  initialLots: LiveLotAggregate[];
+  initialSettlementStatus?: LotSettlementStatus | null;
+}) {
   const [lots, setLots] = React.useState<LiveLotAggregate[]>(initialLots);
   const [currentLotIndex, setCurrentLotIndex] = React.useState(0);
-  const [settlementStatus, setSettlementStatus] = React.useState<LotSettlementStatus | null>(null);
+  const [settlementStatus, setSettlementStatus] = React.useState<LotSettlementStatus | null>(initialSettlementStatus);
+  harnessLots = lots;
   latestControls = useSellerLotControls({
     sessionId: 's1',
     lots,
@@ -724,5 +770,411 @@ describe('LiveSellerLotPanel — host-visible bid state (H-1)', () => {
     expect(text).toContain('Order created');
     expect(hasButton(renderer, 'Settle lot')).toBe(false);
     expect(hasButton(renderer, 'Close lot')).toBe(false);
+  });
+});
+
+// ══ Item 6 — the host adds or features a lot mid-stream ═════════════════
+// The queue is schedule-only + pin (the locked backend stance): a mid-stream
+// add schedules a NEW lot into the queue through the schedule route (no
+// session-status gate — the host check is the gate); featuring re-points the
+// session's current-lot pointer through the existing PUT. Nothing here edits
+// a lot that already exists.
+
+const queueSheetListing = {
+  id: 'listing-3',
+  sellerId: 'host-1',
+  title: 'Levi\'s denim jacket',
+  description: '',
+  priceGbp: 40,
+  imageUrl: null,
+  images: [],
+  status: 'active',
+  category: null,
+} as unknown as ListingApiItem;
+
+const scheduledListing = {
+  ...queueSheetListing,
+  id: 'listing-1',
+  title: 'Already in the show',
+} as unknown as ListingApiItem;
+
+function renderQueueSheet(props: Partial<React.ComponentProps<typeof LiveSellerQueueSheet>> = {}) {
+  const onClose = props.onClose ?? (() => {});
+  let renderer!: TestRenderer.ReactTestRenderer;
+  const element = (
+    <LiveSellerQueueSheet
+      initialMode="queue"
+      lots={[
+        makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, status: 'open', highBidMinor: 5200, version: 2 }),
+        makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, status: 'scheduled', startPriceMinor: 3000 }),
+      ]}
+      currentLotIndex={0}
+      featurePending={false}
+      addLotPending={false}
+      // listing-1 is already scheduled in this session; listing-3 is the
+      // addable one the picker offers by default.
+      listings={[scheduledListing, queueSheetListing]}
+      listingsLoading={false}
+      listingsError={null}
+      onRetryListings={() => {}}
+      onFeatureLot={() => Promise.resolve(true)}
+      onAddLot={() => Promise.resolve(true)}
+      onClose={onClose}
+      {...props}
+    />
+  );
+  act(() => {
+    renderer = TestRenderer.create(element);
+  });
+  return renderer;
+}
+
+// react-test-renderer's tree carries both the composite node and its host
+// element for every testID — the host node (string type) is the one the
+// props assertions read.
+const byTestId = (renderer: TestRenderer.ReactTestRenderer, testID: string) =>
+  renderer.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === testID);
+const pressTestId = (renderer: TestRenderer.ReactTestRenderer, testID: string) => {
+  const nodes = byTestId(renderer, testID);
+  expect(nodes.length, `expected a node with testID ${testID}`).toBeGreaterThan(0);
+  act(() => { nodes[0].props.onPress(); });
+};
+
+describe('useSellerLotControls — the mid-stream add (item 6)', () => {
+  const twoLots = () => [
+    makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, position: 0 }),
+    makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, position: 1 }),
+  ];
+
+  it('schedules the listing with its terms, the next lot number and the append queue slot', async () => {
+    await mountControls(twoLots());
+    let added = false;
+    await act(async () => {
+      added = await latestControls!.handleAddLot(
+        { id: 'listing-3', priceGbp: 40 },
+        { buyNowPriceMinor: 6000, reservePriceMinor: 5000 },
+      );
+    });
+
+    expect(added).toBe(true);
+    // The wire contract: the new lot takes lot_number 3 (never renumbering
+    // the lots the current-lot pointer and in-flight bids already carry) and
+    // the append position slot the engine's list read orders by.
+    expect(scheduleLotMock).toHaveBeenCalledWith('s1', {
+      listingId: 'listing-3',
+      lotNumber: 3,
+      position: 2,
+      startPriceMinor: 4000,
+      buyNowPriceMinor: 6000,
+      reservePriceMinor: 5000,
+    });
+    // The queue the host holds now carries the scheduled lot.
+    expect(harnessLots).toHaveLength(3);
+    expect(harnessLots[2].listingId).toBe('listing-3');
+    expect(harnessLots[2].status).toBe('scheduled');
+  });
+
+  it('an add with no terms sends neither money field — auction-only', async () => {
+    await mountControls(twoLots());
+    await act(async () => {
+      await latestControls!.handleAddLot({ id: 'listing-3', priceGbp: 40 });
+    });
+
+    const params = scheduleLotMock.mock.calls[0][1] as Record<string, unknown>;
+    expect(params.buyNowPriceMinor).toBeUndefined();
+    expect(params.reservePriceMinor).toBeUndefined();
+    expect(params.startPriceMinor).toBe(4000);
+  });
+
+  it('a failed add toasts and leaves the queue untouched', async () => {
+    scheduleLotMock.mockRejectedValue(new Error('LISTING_NOT_ELIGIBLE'));
+    await mountControls(twoLots());
+    let added = true;
+    await act(async () => {
+      added = await latestControls!.handleAddLot({ id: 'listing-3', priceGbp: 40 });
+    });
+
+    expect(added).toBe(false);
+    expect(harnessLots).toHaveLength(2);
+    expect(showToastMock).toHaveBeenCalledWith('Could not add the lot — try again.', 'error');
+  });
+
+  it('one add at a time — a second request while one is in flight is refused', async () => {
+    let resolveSchedule: ((value: unknown) => void) | null = null;
+    scheduleLotMock.mockImplementation(() => new Promise((resolve) => { resolveSchedule = resolve; }));
+    await mountControls(twoLots());
+
+    // The first request goes out and stays in flight; React flushes its
+    // pending state so the guard's closure is the re-rendered one.
+    let first!: Promise<boolean>;
+    await act(async () => {
+      first = latestControls!.handleAddLot({ id: 'listing-3', priceGbp: 40 });
+      await Promise.resolve();
+    });
+
+    // The second request lands while the first is still in flight.
+    let secondAdded: boolean | null = null;
+    await act(async () => {
+      secondAdded = await latestControls!.handleAddLot({ id: 'listing-4', priceGbp: 20 });
+    });
+    expect(secondAdded).toBe(false);
+    expect(scheduleLotMock).toHaveBeenCalledTimes(1);
+
+    // Resolve the in-flight schedule; the first request completes and the
+    // queue carries its lot.
+    await act(async () => {
+      resolveSchedule?.(makeLotAggregate({ id: 'lot-3', listingId: 'listing-3', lotNumber: 3 }));
+      await first;
+    });
+    expect(harnessLots).toHaveLength(3);
+  });
+});
+
+describe('useSellerLotControls — feature (pin) re-points the current lot (item 6)', () => {
+  const threeLots = () => [
+    makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, position: 0, status: 'open', highBidMinor: 5200, version: 2 }),
+    makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, position: 1 }),
+    makeLotAggregate({ id: 'lot-3', listingId: 'listing-3', lotNumber: 3, position: 2 }),
+  ];
+
+  it('featuring a queued lot re-points the pointer and moves the host\'s dock to it', async () => {
+    await act(async () => {
+      TestRenderer.create(
+        <ControlsHarness initialLots={threeLots()} initialSettlementStatus="order_created" />,
+      );
+    });
+    const target = harnessLots[2];
+    let moved = false;
+    await act(async () => {
+      moved = await latestControls!.handleFeatureLot(target);
+    });
+
+    expect(moved).toBe(true);
+    // The existing PUT contract — the locked re-pin machinery, re-pointed at
+    // an arbitrary queued lot: the room converges on live.current_lot.update.
+    expect(setCurrentLotMock).toHaveBeenCalledWith('s1', 'listing-3', 3);
+    expect(latestControls!.currentLot?.id).toBe('lot-3');
+    // The pointer moved to a different lot — the settlement badge belongs to
+    // the lot that was on the dock, not the new one.
+    // (settlementStatus reset is internal to the harness; the pointer move
+    // above is the observable contract.)
+  });
+
+  it('featuring the lot already on the dock is a no-op — no request fires', async () => {
+    await mountControls(threeLots());
+    let moved = true;
+    await act(async () => {
+      moved = await latestControls!.handleFeatureLot(harnessLots[0]);
+    });
+
+    expect(moved).toBe(false);
+    expect(setCurrentLotMock).not.toHaveBeenCalled();
+  });
+
+  it('a failed feature toasts and keeps the pointer where it was', async () => {
+    setCurrentLotMock.mockRejectedValue(new Error('network'));
+    await mountControls(threeLots());
+    let moved = true;
+    await act(async () => {
+      moved = await latestControls!.handleFeatureLot(harnessLots[1]);
+    });
+
+    expect(moved).toBe(false);
+    expect(latestControls!.currentLot?.id).toBe('lot-1');
+    expect(showToastMock).toHaveBeenCalledWith('Could not feature the lot — try again.', 'error');
+  });
+});
+
+describe('LiveSellerLotPanel — the queue footer (item 6)', () => {
+  it('states the queue count and keeps the add affordance beside it', () => {
+    const renderer = renderPanel(makeLotAggregate({ status: 'open', highBidMinor: 5200 }), {
+      remainingLots: 2,
+    });
+    expect(allText(renderer)).toContain('2 lots in queue');
+    expect(byTestId(renderer, 'live-lot-panel-queue')).toHaveLength(1);
+    expect(byTestId(renderer, 'live-lot-panel-add')).toHaveLength(1);
+  });
+
+  it('with no lots left in the queue the count hides — the add affordance stays', () => {
+    const renderer = renderPanel(makeLotAggregate({ status: 'sold', highBidMinor: 6000 }), {
+      remainingLots: 0,
+    });
+    expect(allText(renderer)).not.toContain('in queue');
+    expect(byTestId(renderer, 'live-lot-panel-queue')).toHaveLength(0);
+    expect(byTestId(renderer, 'live-lot-panel-add')).toHaveLength(1);
+  });
+
+  it('the count opens the queue and the add target opens the picker', () => {
+    const onRequestQueue = vi.fn();
+    const onRequestAddLot = vi.fn();
+    const renderer = renderPanel(makeLotAggregate({ status: 'open', highBidMinor: 5200 }), {
+      remainingLots: 1,
+      onRequestQueue,
+      onRequestAddLot,
+    });
+    pressTestId(renderer, 'live-lot-panel-queue');
+    pressTestId(renderer, 'live-lot-panel-add');
+    expect(onRequestQueue).toHaveBeenCalledTimes(1);
+    expect(onRequestAddLot).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LiveSellerQueueSheet — the queue (item 6)', () => {
+  it('lists the non-terminal lots, marks the one on the dock, and offers Feature on the rest', () => {
+    const renderer = renderQueueSheet({
+      lots: [
+        makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, status: 'open', highBidMinor: 5200, version: 2 }),
+        makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, status: 'scheduled', startPriceMinor: 3000 }),
+        makeLotAggregate({ id: 'lot-3', listingId: 'listing-3', lotNumber: 3, status: 'sold', highBidMinor: 9000, version: 5 }),
+      ],
+    });
+    // Terminal lots are history, not queue.
+    expect(byTestId(renderer, 'live-queue-row-lot-3')).toHaveLength(0);
+    expect(byTestId(renderer, 'live-queue-row-lot-1')).toHaveLength(1);
+    expect(byTestId(renderer, 'live-queue-row-lot-2')).toHaveLength(1);
+    // The lot on the dock is marked; the queued lot carries the Feature action.
+    expect(allText(renderer)).toContain('On air');
+    expect(byTestId(renderer, 'live-queue-feature-lot-2')).toHaveLength(1);
+    // The add entry is always there.
+    expect(byTestId(renderer, 'live-queue-add-entry')).toHaveLength(1);
+  });
+
+  it('an emptied queue states it — the add entry remains', () => {
+    const renderer = renderQueueSheet({
+      lots: [
+        makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, status: 'sold', highBidMinor: 9000, version: 5 }),
+        makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, status: 'passed', version: 4 }),
+      ],
+    });
+    expect(allText(renderer)).toContain('No lots left in the queue');
+    expect(byTestId(renderer, 'live-queue-add-entry')).toHaveLength(1);
+  });
+
+  it('a successful feature closes the sheet — the panel behind states the new lot', async () => {
+    const onFeatureLot = vi.fn(() => Promise.resolve(true));
+    const onClose = vi.fn();
+    const renderer = renderQueueSheet({ onFeatureLot, onClose });
+    await act(async () => {
+      pressTestId(renderer, 'live-queue-feature-lot-2');
+      // Flush the pin promise chain.
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(onFeatureLot).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('the pin action states its submitting state while the PUT is in flight', () => {
+    const renderer = renderQueueSheet({ featurePending: true });
+    const featureNode = byTestId(renderer, 'live-queue-feature-lot-2')[0];
+    expect(featureNode.props.accessibilityState).toMatchObject({ busy: true });
+    expect(featureNode.props.disabled).toBe(true);
+  });
+});
+
+describe('LiveSellerQueueSheet — the add-a-listing picker (item 6)', () => {
+  it('lists only the listings not already in this show', () => {
+    const renderer = renderQueueSheet({
+      initialMode: 'add',
+      listings: [scheduledListing, queueSheetListing],
+    });
+    // listing-1 is already scheduled in this session — it is not addable.
+    expect(byTestId(renderer, 'live-add-listing-listing-1')).toHaveLength(0);
+    expect(byTestId(renderer, 'live-add-listing-listing-3')).toHaveLength(1);
+  });
+
+  it('states the loading state while the first listings load', () => {
+    const renderer = renderQueueSheet({
+      initialMode: 'add',
+      listings: null,
+      listingsLoading: true,
+    });
+    expect(byTestId(renderer, 'live-add-skeleton').length).toBeGreaterThan(0);
+    expect(byTestId(renderer, 'live-add-listing-listing-3')).toHaveLength(0);
+  });
+
+  it('states a failed listings load and offers the retry', () => {
+    const onRetryListings = vi.fn();
+    const renderer = renderQueueSheet({
+      initialMode: 'add',
+      listings: null,
+      listingsLoading: false,
+      listingsError: 'Listings unavailable',
+      onRetryListings,
+    });
+    expect(allText(renderer)).toContain('Listings unavailable');
+    pressTestId(renderer, 'live-queue-sheet-retry');
+    expect(onRetryListings).toHaveBeenCalledTimes(1);
+  });
+
+  it('no active listings left states it', () => {
+    const renderer = renderQueueSheet({ initialMode: 'add', listings: [] });
+    expect(allText(renderer)).toContain('No active listings to add');
+  });
+
+  it('every active listing already in the show states that instead', () => {
+    const renderer = renderQueueSheet({ initialMode: 'add', listings: [scheduledListing] });
+    expect(allText(renderer)).toContain('Every active listing is already in this show');
+  });
+
+  it('selecting a listing reveals its terms and the add action; confirming schedules it', async () => {
+    const onAddLot = vi.fn(() => Promise.resolve(true));
+    const renderer = renderQueueSheet({ initialMode: 'add', onAddLot });
+    pressTestId(renderer, 'live-add-listing-listing-3');
+
+    // The setup grammar: the terms block expands under the selected row.
+    expect(allText(renderer)).toContain('Buy now');
+    expect(allText(renderer)).toContain('Reserve');
+    expect(byTestId(renderer, 'live-add-confirm')).toHaveLength(1);
+
+    await act(async () => {
+      pressTestId(renderer, 'live-add-confirm');
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    // No terms typed — auction-only, the historical shape.
+    expect(onAddLot).toHaveBeenCalledWith(queueSheetListing, {});
+    // The sheet returned to the queue — the queue is the receipt.
+    expect(byTestId(renderer, 'live-queue-row-lot-1')).toHaveLength(1);
+    expect(byTestId(renderer, 'live-add-confirm')).toHaveLength(0);
+  });
+
+  it('the add action states its submitting state while the schedule is in flight', () => {
+    // The screen's data flow: the hook's addLotPending flips while the
+    // schedule POST is in flight and the sheet re-renders carrying it — the
+    // control states busy and disables (AnimatedPressable drops onPress when
+    // disabled; the hook's one-add-at-a-time guard is the second line, locked
+    // above at the wire level).
+    const renderer = renderQueueSheet({ initialMode: 'add', addLotPending: true });
+    pressTestId(renderer, 'live-add-listing-listing-3');
+    const confirmNode = byTestId(renderer, 'live-add-confirm')[0];
+    expect(confirmNode.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(confirmNode.props.disabled).toBe(true);
+  });
+
+  it('the queue shows the lot a mid-stream add appended — the host\'s queue after the add', () => {
+    // The screen's data flow: handleAddLot appends to lots, the sheet
+    // re-renders with the extended queue.
+    const renderer = renderQueueSheet({
+      lots: [
+        makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, status: 'open', highBidMinor: 5200, version: 2 }),
+        makeLotAggregate({ id: 'lot-2', listingId: 'listing-2', lotNumber: 2, status: 'scheduled', startPriceMinor: 3000 }),
+        makeLotAggregate({
+          id: 'lot-3',
+          listingId: 'listing-3',
+          lotNumber: 3,
+          position: 2,
+          status: 'scheduled',
+          startPriceMinor: 4000,
+          snapshot: {
+            lotId: 'lot-3', listingId: 'listing-3', sellerId: 'host-1',
+            title: 'Levi\'s denim jacket', description: null, condition: null,
+            category: null, brand: null, size: null, priceGbp: 40,
+            imageUrl: null, images: [],
+          },
+        }),
+      ],
+    });
+    expect(byTestId(renderer, 'live-queue-row-lot-3')).toHaveLength(1);
+    expect(allText(renderer)).toContain("Levi's denim jacket");
+    expect(byTestId(renderer, 'live-queue-feature-lot-3')).toHaveLength(1);
   });
 });

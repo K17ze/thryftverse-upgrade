@@ -247,6 +247,25 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     textAlign: 'center' },
+  // Queue footer — two quiet text controls on the panel's canvas (no
+  // chrome of their own): the count + chevron opens the queue sheet, the
+  // add target opens its picker. The add target keeps its right edge with
+  // marginLeft auto so the row composes the same with or without the count.
+  queueFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center' },
+  queueFooterTarget: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    minHeight: Control.hit,
+    justifyContent: 'center' },
+  queueFooterAdd: {
+    marginLeft: 'auto',
+    paddingHorizontal: Space.xs },
+  queueAddText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily },
   // ── Chat ──
   chatList: {
     flex: 1,

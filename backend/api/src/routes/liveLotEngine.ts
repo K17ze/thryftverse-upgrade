@@ -121,6 +121,12 @@ const lotParamsSchema = z.object({
 const scheduleLotSchema = z.object({
   listingId: z.string().min(1),
   lotNumber: z.number().int().min(1),
+  /** The queue slot at schedule time — the lot-list read orders by
+   *  `position ASC, lot_number ASC`. The seller surface writes the selection
+   *  order here (go-live: the selection index; mid-stream add: the append
+   *  slot), so a mid-stream add never renumbers existing lots. The engine
+   *  applies no other ordering semantics to it — progression through the
+   *  queue is lot_number-driven. */
   position: z.number().int().min(0).optional().default(0),
   startPriceMinor: z.number().int().min(0).optional().default(0),
   reservePriceMinor: z.number().int().min(0).optional(),
@@ -1110,6 +1116,22 @@ export const registerLiveLotEngineRoutes = ({
 }: LiveLotEngineDependencies) => {
 
   // ── 1. POST /streaming/sessions/:sessionId/lots — schedule a new lot ──────
+  //
+  // MID-STREAM STANCE (locked, per the lot engine's tests): the host queue
+  // is schedule-only + pin. This route deliberately carries no session-status
+  // gate — scheduling into a live session is the supported mid-stream add
+  // (the seller's lot panel opens the queue sheet's picker over this route),
+  // and the host check above is the gate. What is NOT offered anywhere in
+  // the product: editing a lot that already exists. A scheduled lot's terms
+  // are written once, here, at schedule time; an open lot's state machine
+  // (open → closing → sold/passed, anti-snipe extensions, settlement) belongs
+  // to the engine and is locked by its tests. "Featuring" a lot is not an
+  // edit either — it re-points the session's current-lot projection through
+  // streaming.ts's PUT /current-lot (whose different-lot reset semantics are
+  // the re-pin-residue fix and are equally locked). A mid-stream add takes
+  // the next lot_number and the append `position` slot so the lots already
+  // in the session keep the identities the current-lot pointer and in-flight
+  // bids carry.
   app.post('/streaming/sessions/:sessionId/lots', async (request, reply) => {
     const userId = resolveAuthenticatedUserId(request);
     const { sessionId } = sessionIdParamsSchema.parse(request.params);

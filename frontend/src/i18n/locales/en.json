@@ -16148,10 +16148,26 @@
       "toastCancelFailed": "Could not cancel the lot — try again.",
       "toastNextFailed": "Could not move to the next lot — try again.",
       "toastSettleFailed": "Could not settle the lot — try again.",
+      "toastAddFailed": "Could not add the lot — try again.",
+      "toastFeatureFailed": "Could not feature the lot — try again.",
       "termsBuyNow": "Buy now {{price}}",
       "termsReserve": "Reserve {{price}}",
       "termsWindow": "{{minutes}} min window",
       "termsClosesAt": "Closes {{time}}"
+    },
+    "queue": {
+      "onAir": "On air",
+      "feature": "Feature",
+      "featureA11y": "Feature {{title}} on air",
+      "addLot": "Add a lot",
+      "addEntryA11y": "Add a lot to this show",
+      "addLotAction": "Add to queue",
+      "empty": "No lots left in the queue",
+      "noListingsToAdd": "No active listings to add",
+      "allListingsScheduled": "Every active listing is already in this show",
+      "viewA11y": "View the lot queue",
+      "closeA11y": "Close the lot queue",
+      "backToQueueA11y": "Back to the lot queue"
     },
     "summary": {
       "title": "Stream ended",

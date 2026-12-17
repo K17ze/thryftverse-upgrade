@@ -330,9 +330,12 @@ describe('useSellerBroadcast — lot terms on the wire', () => {
     });
 
     expect(latest?.phase).toBe('live');
+    // position is the queue slot the schedule writes — the selection order
+    // the engine's list read (position ASC, lot_number ASC) reads back.
     expect(scheduleLotMock).toHaveBeenCalledWith('s1', {
       listingId: 'listing-1',
       lotNumber: 1,
+      position: 0,
       startPriceMinor: 5000,
       buyNowPriceMinor: 9000,
       reservePriceMinor: 6000,
@@ -341,6 +344,7 @@ describe('useSellerBroadcast — lot terms on the wire', () => {
     expect(scheduleLotMock).toHaveBeenCalledWith('s1', {
       listingId: 'listing-2',
       lotNumber: 2,
+      position: 1,
       startPriceMinor: 3000,
     });
     // The configured window rides with the go-live for the open calls.
@@ -356,6 +360,7 @@ describe('useSellerBroadcast — lot terms on the wire', () => {
     expect(scheduleLotMock).toHaveBeenCalledWith('s1', {
       listingId: 'listing-1',
       lotNumber: 1,
+      position: 0,
       startPriceMinor: 5000,
     });
     expect(latest?.lotWindowSeconds).toBeNull();
@@ -373,6 +378,7 @@ describe('useSellerBroadcast — lot terms on the wire', () => {
     expect(scheduleLotMock).toHaveBeenCalledWith('s1', {
       listingId: 'listing-1',
       lotNumber: 1,
+      position: 0,
       startPriceMinor: 5000,
       buyNowPriceMinor: 9000,
       reservePriceMinor: 6000,
@@ -452,6 +458,8 @@ const renderPanel = async (lot: LiveLotAggregate, configuredWindowSeconds?: numb
         onNextLot={() => {}}
         onSettleLot={() => {}}
         onRequestEnd={() => {}}
+        onRequestQueue={() => {}}
+        onRequestAddLot={() => {}}
       />,
     );
   });

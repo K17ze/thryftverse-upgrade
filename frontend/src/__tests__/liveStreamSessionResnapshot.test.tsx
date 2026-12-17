@@ -34,6 +34,11 @@ const pinnedHandlers: Array<(m: unknown) => void> = [];
 // Captured stream-event subscribers — the lot lifecycle and checkout-hold cases
 // below drive the same callback the realtime client would.
 const streamEventHandlers: Array<(event: { type: string; payload: unknown }) => void> = [];
+// Item 6 — the host's mid-stream pin converges the viewer dock through
+// live.current_lot.update (lot_change) and the late-event guards read the
+// bid channel, so both are captured here.
+const bidHandlers: Array<(p: { lotId?: string; newCurrentPrice?: number; newBidCount?: number; closesAt?: string | null; extensionCount?: number }) => void> = [];
+const lotChangeHandlers: Array<(p: { previousLotIndex: number; newLotIndex: number; lot: LiveLot }) => void> = [];
 const fetchCurrentLotMock = vi.fn<() => Promise<unknown>>();
 
 vi.mock('../services/liveShoppingApi', () => ({
@@ -47,8 +52,14 @@ vi.mock('../services/liveShoppingApi', () => ({
   fetchCurrentLot: () => fetchCurrentLotMock(),
   subscribeToChat: () => () => {},
   subscribeToViewerCount: () => () => {},
-  subscribeToBids: () => () => {},
-  subscribeToLotChanges: () => () => {},
+  subscribeToBids: (_id: string, cb: (p: { lotId?: string; newCurrentPrice?: number; newBidCount?: number; closesAt?: string | null; extensionCount?: number }) => void) => {
+    bidHandlers.push(cb);
+    return () => {};
+  },
+  subscribeToLotChanges: (_id: string, cb: (p: { previousLotIndex: number; newLotIndex: number; lot: LiveLot }) => void) => {
+    lotChangeHandlers.push(cb);
+    return () => {};
+  },
   subscribeToLikes: (_id: string, cb: (p: { sessionId?: string; totalLikes: number }) => void) => {
     likeHandlers.push(cb);
     return () => {};
@@ -166,6 +177,14 @@ const emitPinned = async (message: unknown | null) =>
 const emitStreamEvent = async (event: { type: string; payload: unknown }) =>
   act(async () => { streamEventHandlers.forEach((cb) => cb(event)); });
 
+// Item 6 — the viewer-side pin convergence drivers: the lot_change channel
+// (live.current_lot.update mapped through subscribeToLotChanges) and the
+// bid channel the late-event guards read.
+const emitLotChange = async (payload: { previousLotIndex: number; newLotIndex: number; lot: LiveLot }) =>
+  act(async () => { lotChangeHandlers.forEach((cb) => cb(payload)); });
+const emitBid = async (payload: { lotId?: string; newCurrentPrice?: number; newBidCount?: number }) =>
+  act(async () => { bidHandlers.forEach((cb) => cb(payload)); });
+
 const makeChatMessage = (overrides: Record<string, unknown> = {}) => ({
   id: 'msg-1',
   streamId: 'session-1',
@@ -185,6 +204,8 @@ beforeEach(() => {
   likeHandlers.length = 0;
   pinnedHandlers.length = 0;
   streamEventHandlers.length = 0;
+  bidHandlers.length = 0;
+  lotChangeHandlers.length = 0;
   fetchCurrentLotMock.mockReset().mockResolvedValue(null);
   stateHandlers.clear();
   resnapshotHandlers.clear();
@@ -503,5 +524,121 @@ describe('useLiveStreamSession — likes & pinned chat (H-6)', () => {
     expect(latest?.pinnedMessage).toBeNull();
     expect(latest?.likeCount).toBe(0);
     expect(latest?.connectionState).toBe('live');
+  });
+});
+
+// ══ Item 6 — the host pins a lot mid-stream: viewer convergence ═════════
+// The pin re-points the session through the locked PUT, whose room broadcast
+// (live.current_lot.update → lot_change) is the viewer's authoritative dock
+// transition. The cold-critic question these lock: does a pin arriving
+// mid-lot produce an honest dock transition — the new lot in one step, no
+// residue of the lot that was on, and no late event for the pinned-away lot
+// corrupting the new one?
+
+describe('useLiveStreamSession — the host pins a lot mid-stream (item 6)', () => {
+  /** The lot the dock starts on — an open lot with running telemetry. */
+  const startLot = () => makeLot({
+    id: 'lot-1', lotId: 'lot-1', listingId: 'listing-1',
+    currentPrice: 55, bidCount: 3, status: 'active',
+  });
+  /** The pin payload for a different, scheduled lot — the projection the
+   *  PUT's room copy carries (freshly reset: no price, no bids). */
+  const pinPayload = (overrides: Partial<LiveLot> = {}) => ({
+    previousLotIndex: 1,
+    newLotIndex: 2,
+    lot: {
+      id: 'lot-2',
+      lotId: 'lot-2',
+      listingId: 'listing-2',
+      title: 'Wool overshirt',
+      imageUri: '',
+      startingPrice: 0,
+      currentPrice: 0,
+      bidCount: 0,
+      status: 'upcoming' as const,
+      ...overrides,
+    },
+  });
+
+  it('a pin to a different lot replaces the dock wholesale — no residue of the lot that was on', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ lots: [startLot()] }));
+    await mount();
+    expect(latest?.currentLot?.id).toBe('lot-1');
+    expect(latest?.currentLot?.currentPrice).toBe(55);
+
+    await emitLotChange(pinPayload());
+
+    // One transition, every field the pin stated — the old lot's price,
+    // bid count, title and live status are gone, not merged over.
+    expect(latest?.currentLot?.id).toBe('lot-2');
+    expect(latest?.currentLot?.listingId).toBe('listing-2');
+    expect(latest?.currentLot?.title).toBe('Wool overshirt');
+    expect(latest?.currentLot?.currentPrice).toBe(0);
+    expect(latest?.currentLot?.bidCount).toBe(0);
+    expect(latest?.currentLot?.status).toBe('upcoming');
+    // The session's lot pointer follows the event.
+    expect(latest?.stream?.currentLotIndex).toBe(2);
+  });
+
+  it('a re-pin of the lot already on the dock converges — the same-lot path', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ lots: [startLot()] }));
+    await mount();
+    await emitLotChange(pinPayload());
+
+    // The host re-asserts the same lot with fresher telemetry — the PUT
+    // preserves the projection for a same-lot re-pin; the dock takes it.
+    await emitLotChange(pinPayload({ currentPrice: 30, bidCount: 2, status: 'active' }));
+
+    expect(latest?.currentLot?.id).toBe('lot-2');
+    expect(latest?.currentLot?.currentPrice).toBe(30);
+    expect(latest?.currentLot?.bidCount).toBe(2);
+    expect(latest?.currentLot?.status).toBe('active');
+  });
+
+  it('late events for the lot pinned away never corrupt the new lot', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ lots: [startLot()] }));
+    await mount();
+    await emitLotChange(pinPayload());
+
+    // A bid submitted before the pin, delivered after it — the bid channel's
+    // identity rule drops it; the dock keeps the pin's state.
+    await emitBid({ lotId: 'lot-1', newCurrentPrice: 99, newBidCount: 9 });
+    expect(latest?.currentLot?.currentPrice).toBe(0);
+    expect(latest?.currentLot?.bidCount).toBe(0);
+
+    // The sweep closing the pinned-away lot — the lifecycle merge's identity
+    // rule drops it too; no sold state bleeds onto the new lot.
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: { lot: { id: 'lot-1', listingId: 'listing-1', status: 'sold', highBidMinor: 9000 } },
+    });
+    expect(latest?.currentLot?.id).toBe('lot-2');
+    expect(latest?.currentLot?.status).toBe('upcoming');
+    expect(latest?.currentLot?.orderId ?? null).toBeNull();
+  });
+
+  it('a lifecycle event for the lot about to be pinned does not jump the dock early', async () => {
+    connectToStreamMock.mockResolvedValue(makeStream({ lots: [startLot()] }));
+    await mount();
+
+    // The host opens lot-2 first, then features it — the open event lands
+    // while the dock is still on lot-1 and is ignored (identity rule).
+    await emitStreamEvent({
+      type: 'lot_update',
+      payload: {
+        lot: { id: 'lot-2', listingId: 'listing-2', status: 'open', closesAt: '2099-01-01T00:05:00.000Z' },
+      },
+    });
+    expect(latest?.currentLot?.id).toBe('lot-1');
+
+    // The pin brings lot-2 — with the open state the projection read stated.
+    await emitLotChange(pinPayload({
+      status: 'active',
+      currentPrice: 40,
+      closesAt: '2099-01-01T00:05:00.000Z',
+    }));
+    expect(latest?.currentLot?.id).toBe('lot-2');
+    expect(latest?.currentLot?.status).toBe('active');
+    expect(latest?.currentLot?.closesAt).toBe('2099-01-01T00:05:00.000Z');
   });
 });

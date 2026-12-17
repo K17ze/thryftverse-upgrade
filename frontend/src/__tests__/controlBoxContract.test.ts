@@ -359,6 +359,16 @@ const FLOOR_REGISTER = [
   // sub-target — the same closure ProfileHero's seam stats use. The row adds
   // no chrome; the links are inline text controls, not full-width rows.
   'components/profile/ProfileUtilityRail.tsx link', // profile utility-rail text link — compact 44pt inline control in a quiet text row
+  // 2026-12-17 (livestream item 6 — the host's mid-stream lot queue): three
+  // compact controls over the locked lot engine, each read in context before
+  // being named. The queue sheet's Feature action sits in the seller's 52pt
+  // selection rows beside the lot's status line; its picker back button is a
+  // transparent square target around a glyph; the lot panel's queue footer
+  // targets are quiet text controls on the panel's own canvas. None draws a
+  // container — the floor is declared, not borrowed, in the families above.
+  'components/livestream/LiveSellerQueueSheet.tsx featureBtn', // feature (pin) text action in a queue row — compact inline control beside the lot's status line, the row owns the line height
+  'components/livestream/LiveSellerQueueSheet.tsx backBtn', // transparent 44×44 back target around a 16pt glyph in the picker header — hit area separated from the visible shape, the KycFlowCard close-button grammar
+  'components/livestream/liveSellerStyles.ts queueFooterTarget', // the lot panel's queue footer — count and add are quiet inline text controls on the panel canvas, not full-width rows
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

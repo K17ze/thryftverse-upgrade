@@ -1,7 +1,9 @@
 /**
  * LiveSellerLotPanel — the lot command surface for a live broadcast:
  * current lot snapshot, real lot-engine transitions (open / close /
- * cancel / settle / next), settlement status and the queue count.
+ * cancel / settle / next), settlement status, and the queue footer — the
+ * count of lots up next (opening the queue sheet) and the mid-stream add
+ * affordance (opening the queue sheet's picker).
  */
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
@@ -9,6 +11,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import type { LiveLotAggregate, LotSettlementStatus } from '../../services/liveShoppingApi';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { lotStatusLabel, lotStatusColor, settlementLabel } from './liveSellerUtils';
@@ -38,6 +42,11 @@ interface LiveSellerLotPanelProps {
   /** Opens the end-stream confirmation — the screen owns the sheet; this
    *  never ends the stream directly. */
   onRequestEnd: () => void;
+  /** Opens the queue sheet on the queue — the screen owns the sheet. */
+  onRequestQueue: () => void;
+  /** Opens the queue sheet on the add-a-listing picker — the screen owns
+   *  the sheet; this never schedules a lot directly. */
+  onRequestAddLot: () => void;
 }
 
 export function LiveSellerLotPanel({
@@ -56,7 +65,9 @@ export function LiveSellerLotPanel({
   onCancelLot,
   onNextLot,
   onSettleLot,
-  onRequestEnd }: LiveSellerLotPanelProps) {
+  onRequestEnd,
+  onRequestQueue,
+  onRequestAddLot }: LiveSellerLotPanelProps) {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const styles = useSellerStyles();
@@ -299,11 +310,42 @@ export function LiveSellerLotPanel({
         )}
       </View>
 
-      {remainingLots > 0 && (
-        <Text style={[styles.queueText, { color: colors.textMuted }]}>
-          {t('lot.queue', { count: remainingLots })}
-        </Text>
-      )}
+      {/* Queue footer — the count opens the queue sheet (what is up next,
+          what can be featured); the add target opens its picker. Both are
+          quiet text controls on the panel's own canvas: the count only
+          renders while lots remain, the add target always — a running show
+          can always take one more lot. */}
+      <View style={styles.queueFooterRow}>
+        {remainingLots > 0 ? (
+          <AnimatedPressable
+            testID="live-lot-panel-queue"
+            onPress={onRequestQueue}
+            hapticFeedback="light"
+            accessibilityRole="button"
+            // The composed label is the live family's grammar (the bid
+            // count's row label composes the same way): the plural state
+            // plus what activating it does.
+            accessibilityLabel={`${t('lot.queue', { count: remainingLots })}, ${t('queue.viewA11y')}`}
+            style={styles.queueFooterTarget}
+          >
+            <Text style={[styles.queueText, { color: colors.textMuted }]}>
+              {t('lot.queue', { count: remainingLots })}
+            </Text>
+            <AppIcon name="forward" size={IconSize.xs} color="textMuted" accessible={false} />
+          </AnimatedPressable>
+        ) : null}
+        <AnimatedPressable
+          testID="live-lot-panel-add"
+          onPress={onRequestAddLot}
+          hapticFeedback="light"
+          accessibilityRole="button"
+          accessibilityLabel={t('queue.addEntryA11y')}
+          style={[styles.queueFooterTarget, styles.queueFooterAdd]}
+        >
+          <AppIcon name="plus" size={IconSize.xs} color="brand" accessible={false} />
+          <Text style={[styles.queueAddText, { color: colors.brand }]}>{t('queue.addLot')}</Text>
+        </AnimatedPressable>
+      </View>
     </View>
   );
 }

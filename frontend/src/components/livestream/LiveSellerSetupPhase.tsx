@@ -22,7 +22,6 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { OfflineBanner } from '../OfflineBanner';
-import { PriceInput } from '../ui/PriceInput';
 import {
   FlagshipScreen,
   FlagshipHeader,
@@ -34,6 +33,7 @@ import type { ListingApiItem } from '../../services/listingsApi';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SellerTranslate } from './liveSellerUtils';
 import { useSellerStyles } from './liveSellerStyles';
+import { LiveSellerLotTerms } from './LiveSellerLotTerms';
 import {
   EMPTY_LOT_MONEY_CONFIG,
   FALLBACK_LOT_WINDOW_SECONDS,
@@ -42,7 +42,6 @@ import {
   validateLiveLotTerms,
   type LiveLotMoneyConfig,
   type LiveLotTermsCheck,
-  type LiveLotTermsErrorKey,
   type LiveSellerLotSetup } from '../../hooks/livestream/liveLotConfig';
 
 // ── Schedule presets ────────────────────────────────────────────────────────
@@ -119,100 +118,9 @@ interface LiveSellerSetupPhaseProps {
   onBack: () => void;
 }
 
-/** Error copy for one terms field — an explicit switch keeps the keys
- *  greppable (the auction draft's grammar) instead of building key
- *  strings dynamically. */
-function lotTermsErrorLabel(key: LiveLotTermsErrorKey | undefined, t: SellerTranslate): string | null {
-  switch (key) {
-    case 'invalidBuyNow': return t('setup.invalidBuyNow');
-    case 'buyNowBelowListing': return t('setup.buyNowBelowListing');
-    case 'invalidReserve': return t('setup.invalidReserve');
-    case 'reserveBelowListing': return t('setup.reserveBelowListing');
-    case 'reserveAboveBuyNow': return t('setup.reserveAboveBuyNow');
-    default: return null;
-  }
-}
-
-/**
- * The per-lot terms block — buy-now (toggle + amount) and reserve
- * (optional amount) for one selected listing, in the setup flow's existing
- * label-over-field grammar. Sits under the listing's selection row, inside
- * the same list — no nested surface. Amounts are GBP: the lot is scheduled
- * and bid in GBP, so the glyph inside the field names the currency the
- * number is stored in.
- */
-function LotTermsBlock({
-  terms,
-  check,
-  onChange,
-}: {
-  terms: LiveLotMoneyConfig;
-  check: LiveLotTermsCheck;
-  onChange: (patch: Partial<LiveLotMoneyConfig>) => void;
-}) {
-  const { colors } = useAppTheme();
-  const styles = useSellerStyles();
-  const { t } = useAppTranslation('liveSeller');
-  const buyNowError = lotTermsErrorLabel(check.errors.buyNow, t);
-  const reserveError = lotTermsErrorLabel(check.errors.reserve, t);
-
-  return (
-    <View style={styles.lotTermsBlock}>
-      <View style={styles.lotTermsFieldRow}>
-        <Text style={[styles.lotTermsFieldLabel, { color: colors.textSecondary }]}>
-          {t('setup.buyNowLabel')}
-        </Text>
-        {terms.buyNowEnabled ? (
-          <View style={styles.lotTermsAmount}>
-            <PriceInput
-              variant="field"
-              currencyCode="GBP"
-              value={terms.buyNowInput}
-              onChangeText={(next) => onChange({ buyNowInput: next })}
-              placeholder="0.00"
-              accessibilityLabel={t('setup.buyNowA11y')}
-            />
-          </View>
-        ) : null}
-        <AnimatedPressable
-          onPress={() => onChange({ buyNowEnabled: !terms.buyNowEnabled })}
-          style={[styles.lotTermsSwitch, { backgroundColor: terms.buyNowEnabled ? colors.brand : colors.border }]}
-          hapticFeedback="selection"
-          accessibilityRole="switch"
-          accessibilityLabel={t('setup.buyNowLabel')}
-          accessibilityState={{ checked: terms.buyNowEnabled }}
-        >
-          <View style={[styles.lotTermsSwitchThumb, terms.buyNowEnabled && styles.lotTermsSwitchThumbOn]} />
-        </AnimatedPressable>
-      </View>
-      {buyNowError ? (
-        <Text style={[styles.lotTermsError, { color: colors.dangerText }]} accessibilityLiveRegion="polite">
-          {buyNowError}
-        </Text>
-      ) : null}
-      <View style={styles.lotTermsFieldRow}>
-        <Text style={[styles.lotTermsFieldLabel, { color: colors.textSecondary }]}>
-          {t('setup.reserveLabel')}
-        </Text>
-        <View style={styles.lotTermsAmount}>
-          <PriceInput
-            variant="field"
-            currencyCode="GBP"
-            value={terms.reserveInput}
-            onChangeText={(next) => onChange({ reserveInput: next })}
-            placeholder="0.00"
-            accessibilityLabel={t('setup.reserveA11y')}
-          />
-        </View>
-      </View>
-      {reserveError ? (
-        <Text style={[styles.lotTermsError, { color: colors.dangerText }]} accessibilityLiveRegion="polite">
-          {reserveError}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
+/** Error copy for one terms field lives with the shared terms block
+ *  (LiveSellerLotTerms) — one grammar for both surfaces that configure
+ *  lot money terms. */
 
 function ScheduleChoiceRow({
   label,
@@ -559,7 +467,7 @@ export function LiveSellerSetupPhase({
                       )}
                     </AnimatedPressable>
                     {selected ? (
-                      <LotTermsBlock
+                      <LiveSellerLotTerms
                         terms={lotTerms[listing.id] ?? EMPTY_LOT_MONEY_CONFIG}
                         check={termsChecks[listing.id] ?? { errors: {}, valid: true }}
                         onChange={(patch) => updateLotTerms(listing.id, patch)}

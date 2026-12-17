@@ -57,6 +57,18 @@ import type { LiveSellerLotSetup } from './liveLotConfig';
  */
 export type BroadcastPublishState = 'idle' | 'publishing' | 'published' | 'unavailable';
 
+/**
+ * The queue order every lot list on this surface reads in: the engine's own
+ * list-read order (`ORDER BY position ASC, lot_number ASC` —
+ * routes/liveLotEngine.ts). `position` is the schedule-time queue slot (a
+ * mid-stream add appends its slot; existing lots are never renumbered) and
+ * `lotNumber` is the tie-break that legacy all-zero rows fall back to — for
+ * those the two keys agree, so this comparator never reorders a session that
+ * predates position wiring.
+ */
+const compareQueueOrder = (a: LiveLotAggregate, b: LiveLotAggregate): number =>
+  a.position - b.position || a.lotNumber - b.lotNumber;
+
 interface UseSellerBroadcastOptions {
   resumeSessionId: string | undefined;
   selectedListings: ListingApiItem[];
@@ -134,7 +146,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         const { lots: existingLots } = await fetchSessionLots(resumeSessionId);
         if (cancelled) return;
         setSession(existing);
-        setLots(existingLots.sort((a, b) => a.lotNumber - b.lotNumber));
+        setLots(existingLots.sort(compareQueueOrder));
         setPhase('live');
         startedAtRef.current = existing.startedAt ? new Date(existing.startedAt).getTime() : Date.now();
         try {
@@ -373,7 +385,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         try {
           const { lots: snapshot } = await fetchSessionLots(sessionId);
           if (cancelled || epoch !== resnapshotEpoch.current) return;
-          const sorted = snapshot.sort((a, b) => a.lotNumber - b.lotNumber);
+          const sorted = snapshot.sort(compareQueueOrder);
           setLots(sorted);
           // The fetched aggregate list is authoritative — rebuild the
           // sale stats from it rather than trusting the accumulated
@@ -483,6 +495,9 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         const lot = await scheduleLot(created.roomId, {
           listingId: listing.id,
           lotNumber: i + 1,
+          // The queue slot this lot takes — the engine's list read orders by
+          // position, so the schedule writes the selection order it holds.
+          position: i,
           startPriceMinor: Math.round((listing.priceGbp ?? 0) * 100),
           ...(terms?.buyNowPriceMinor != null ? { buyNowPriceMinor: terms.buyNowPriceMinor } : {}),
           ...(terms?.reservePriceMinor != null ? { reservePriceMinor: terms.reservePriceMinor } : {}),
@@ -576,6 +591,9 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         const lot = await scheduleLot(created.roomId, {
           listingId: listing.id,
           lotNumber: i + 1,
+          // Same queue-slot contract as go-live — the schedule writes the
+          // selection order it holds.
+          position: i,
           startPriceMinor: Math.round((listing.priceGbp ?? 0) * 100),
           ...(terms?.buyNowPriceMinor != null ? { buyNowPriceMinor: terms.buyNowPriceMinor } : {}),
           ...(terms?.reservePriceMinor != null ? { reservePriceMinor: terms.reservePriceMinor } : {}),
