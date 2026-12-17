@@ -523,3 +523,113 @@ describe('explainer row — offer terms before review', () => {
     expect(detailWiring).toMatch(/offerFloorGbp: item\.offerFloorGbp \?\? null/);
   });
 });
+
+// The note the backend and the full composer both carry: `createOfferSchema`
+// accepts `message` (backend/api/src/routes/listingOffers.ts), stored as
+// metadata.offerMessage and read back by the Offers row. The sheet composes
+// it with the full composer's own primitive — one capability set, two
+// surfaces — and the review quotes it back before the send.
+describe('the optional note — one capability set with the full composer', () => {
+  const typeMessage = (renderer: Renderer, value: string) => {
+    act(() => {
+      inputInstances(renderer)[1].props.onChangeText(value);
+    });
+  };
+  const hasText = (renderer: Renderer, text: string) =>
+    textInstances(renderer).some((node) => node.props.children === text);
+
+  it('composes the note with the full composer\'s own primitive', () => {
+    const { renderer } = renderSheet();
+
+    // The same MakeOfferMessageSection the full screen mounts: the amount
+    // stays the first text input, the note is the second, capped at the
+    // server's own 500-character limit.
+    const inputs = inputInstances(renderer);
+    expect(inputs).toHaveLength(2);
+    expect(inputs[1].props.placeholder).toBe('Add a note for the seller (optional)');
+    expect(inputs[1].props.maxLength).toBe(500);
+    expect(hasText(renderer, 'Add a message')).toBe(true);
+
+    const docOrder = renderer.root.findAll(() => true);
+    expect(docOrder.indexOf(inputs[0])).toBeLessThan(docOrder.indexOf(inputs[1]));
+    act(() => renderer.unmount());
+  });
+
+  it('rides the create payload as the trimmed note the author wrote', async () => {
+    const { renderer } = renderSheet();
+    typeAmount(renderer, '40.00');
+    typeMessage(renderer, '  Could you do £40? Can pay today.  ');
+    pressReview(renderer);
+
+    const confirm = buttonByTitle(renderer, 'Confirm and send');
+    expect(confirm, 'confirm action is missing from review').toBeTruthy();
+    await act(async () => {
+      await confirm!.props.onPress();
+    });
+
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        listingId: 'lst_1',
+        offerPriceGbp: 40,
+        message: 'Could you do £40? Can pay today.',
+      }),
+      expect.objectContaining({ ownerId: 'buyer_1' }),
+    );
+    act(() => renderer.unmount());
+  });
+
+  it('sends no note when the field is empty or whitespace', async () => {
+    const { renderer } = renderSheet();
+    typeAmount(renderer, '40.00');
+    typeMessage(renderer, '   ');
+    pressReview(renderer);
+
+    const confirm = buttonByTitle(renderer, 'Confirm and send');
+    await act(async () => {
+      await confirm!.props.onPress();
+    });
+
+    // "No note" is a different fact from "an empty note" — the wire input
+    // carries no message the server's min(1) rule would reject.
+    expect(submit).toHaveBeenCalledOnce();
+    expect((submit.mock.calls[0][0] as { message?: unknown }).message).toBeUndefined();
+    act(() => renderer.unmount());
+  });
+
+  it('keeps the typed note across back → compose, never resetting it', () => {
+    const { renderer } = renderSheet();
+    typeAmount(renderer, '33.50');
+    typeMessage(renderer, 'Happy to pay today.');
+    pressReview(renderer);
+
+    const back = buttonByTitle(renderer, 'Back');
+    expect(back, 'review back action is missing').toBeTruthy();
+    act(() => back!.props.onPress());
+
+    // Back is a state change: the note, like the amount, comes back exactly
+    // as the buyer left it, and nothing was submitted.
+    expect(inputInstances(renderer)[1].props.value).toBe('Happy to pay today.');
+    expect(buttonByTitle(renderer, 'Review offer')).toBeTruthy();
+    expect(submit).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+  });
+
+  it('quotes the note back at the commitment step, and only when one was written', () => {
+    const { renderer } = renderSheet();
+    typeAmount(renderer, '40.00');
+    typeMessage(renderer, 'Could you do £40? Can pay today.');
+    pressReview(renderer);
+
+    // The commitment step states everything the record will carry — the
+    // note under a quiet annotation, the full composer's review grammar.
+    expect(hasText(renderer, 'Your message')).toBe(true);
+    expect(hasText(renderer, 'Could you do £40? Can pay today.')).toBe(true);
+    act(() => renderer.unmount());
+
+    const blank = renderSheet();
+    typeAmount(blank.renderer, '40.00');
+    pressReview(blank.renderer);
+    expect(hasText(blank.renderer, 'Your message')).toBe(false);
+    act(() => blank.renderer.unmount());
+  });
+});

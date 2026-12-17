@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { getServerClockOffsetMs } from '../../lib/serverClockOffset';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { CommerceStateCard, CommerceStateType } from './CommerceStateCard';
@@ -137,17 +138,30 @@ function getExpiryTone(msRemaining: number, colors: ThemeColors): { color: strin
   return { color: colors.textSecondary, subtle: colors.surfaceAlt, icon: 'time-outline' };
 }
 
+/** Server-anchored now: the handset clock plus the latest device↔server
+ *  skew any surface has measured (lib/serverClockOffset, published by
+ *  `useServerClock`). A handset clock is not allowed to decide what a card
+ *  means — a phone running fast would retire a live offer's actions, one
+ *  running slow would offer a move the server answers 410 — the same rule
+ *  the Offers screen anchors by. The chat pipeline carries no `serverNow`
+ *  of its own, so the countdown counts against the last measured skew;
+ *  zero until one is measured, which is the handset-alone count this card
+ *  has always done — honest degradation, never a fabricated time. */
+function serverAnchoredNowMs(): number {
+  return Date.now() + getServerClockOffsetMs();
+}
+
 function useOfferCountdown(expiresAt: string | undefined, onExpire?: () => void): number {
   const [msRemaining, setMsRemaining] = useState(() => {
     if (!expiresAt) return Infinity;
-    return Math.max(0, new Date(expiresAt).getTime() - Date.now());
+    return Math.max(0, new Date(expiresAt).getTime() - serverAnchoredNowMs());
   });
 
   useEffect(() => {
     if (!expiresAt) return;
     const target = new Date(expiresAt).getTime();
     const tick = () => {
-      const remaining = Math.max(0, target - Date.now());
+      const remaining = Math.max(0, target - serverAnchoredNowMs());
       setMsRemaining(remaining);
       if (remaining <= 0) {
         onExpire?.();

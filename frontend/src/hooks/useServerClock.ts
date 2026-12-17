@@ -6,6 +6,7 @@ import {
   type ResolvedAuctionStatus,
 } from '../../../packages/domain/auctionStatus';
 import { resolveAuctionClockEndedCopy } from '../utils/auctionCopyResolution';
+import { setServerClockOffset } from '../lib/serverClockOffset';
 
 /**
  * What a lot's state is called. This is not a local vocabulary: it is the API's
@@ -163,6 +164,11 @@ export function useServerClock(initialServerNow: string | null): ServerClockResu
     lastSyncRef.current = deviceMs;
     setNeedsResync(false);
     setResyncFailed(false);
+    // Publish the measured skew: surfaces with no stamp of their own (the
+    // chat offer card) count against the server's time with the latest
+    // observation instead of the handset's. Unparseable stamps return above
+    // and never publish — the last good observation survives a bad read.
+    setServerClockOffset(newOffset);
   }, []);
 
   React.useEffect(() => {

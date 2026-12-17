@@ -27,11 +27,15 @@
  *     device-local in-memory Map source was removed entirely.
  *   - No fabricated success: the sheet calls the real offer API and only
  *     reports success when the server returns an offer entity.
- *   - No quantity control and no "Add message" split row. The create-offer
- *     wire (CreateListingOfferInput) carries only listingId, offerPriceGbp,
- *     expiryHours, conversationId, idempotencyKey and metadata — no quantity,
- *     no buyer message. A control for either would change nothing, so the
- *     sheet does not render one.
+ *   - No quantity control: the create-offer wire (CreateListingOfferInput)
+ *     carries no quantity — these are unique second-hand listings, so a
+ *     control for it would change nothing and the sheet does not render one.
+ *   - The optional note rides the same wire: `createOfferSchema` accepts
+ *     `message` (backend/api/src/routes/listingOffers.ts), which the route
+ *     stores on the offer row's metadata.offerMessage and the Offers row
+ *     reads back (readOfferMessage). The sheet composes it with the full
+ *     composer's own primitive (MakeOfferMessageSection) — one capability
+ *     set, two surfaces — and the review quotes it back before the send.
  *   - The review footer's legal line states what the backend does: accepting
  *     an offer creates an order plus a checkout reservation
  *     (backend/api/src/lib/offerAcceptance.ts), so sending is not binding and
@@ -76,6 +80,7 @@ import { formatShortDate } from '../../../utils/dateFormat';
 import { offerShippingNote } from '../../../utils/checkoutFlow';
 import { haptics } from '../../../utils/haptics';
 import { MakeOfferExplainerCard } from '../../ui/MakeOfferExplainerCard';
+import { MakeOfferMessageSection } from '../../offers/MakeOfferMessageSection';
 // Side-effect import: initializes i18next so namespaced copy resolves even
 // when the component renders outside the app bootstrap (tests, sheets).
 import '../../../i18n/i18n';
@@ -288,6 +293,12 @@ export function MakeOfferSheet({
   const [step, setStep] = useState<MakeOfferStep>('compose');
   const [refusedFloor, setRefusedFloor] = useState<number | null>(null);
   const [pauseMessage, setPauseMessage] = useState<string | null>(null);
+  // The optional note the buyer attaches to this offer — composed with the
+  // full composer's own primitive and sent on the create call as `message`
+  // (stored server-side as metadata.offerMessage; the Offers row reads it
+  // back). Optional by construction: an empty field attaches no message and
+  // the server stores nothing.
+  const [message, setMessage] = useState('');
   const attempt = useListingOfferAttempt(listing?.id ?? '');
   const isSubmitting = attempt.isWorking;
   const canPresent = useRef(false);
@@ -302,6 +313,7 @@ export function MakeOfferSheet({
     setStep('compose');
     setRefusedFloor(null);
     setPauseMessage(null);
+    setMessage('');
     const defaultGbp = Math.max(askingPriceGbp * 0.8, listing.offerFloorGbp ?? 0);
     const display = convertGbpToDisplayAmount(defaultGbp, currencyCode, fxRates);
     setOfferDisplay((Number.isFinite(display) ? display : defaultGbp).toFixed(2));
@@ -556,6 +568,11 @@ export function MakeOfferSheet({
       conversationId: conversationId ?? undefined,
       originalPriceGbp: askingPriceGbp,
       source: 'detail_sheet',
+      // An empty/whitespace note is not sent — the server's min(1) rule
+      // would otherwise reject it, and "no note" is a different fact from
+      // "an empty note". Trimmed to what the author actually wrote; the
+      // attempt keeps it so an idempotent replay re-sends the identical note.
+      message: message.trim() || undefined,
     }));
   };
 
@@ -716,6 +733,16 @@ export function MakeOfferSheet({
         })}
       </View>
 
+      {/* The optional note that travels with the offer — the full composer's
+          own primitive (one capability set, two surfaces), seated at the
+          sheet's 16dp gutter like every other section. It is part of the
+          offer record, not a chat message sent beside it: the create call
+          carries it, the server stores it as metadata.offerMessage, and
+          the Offers row quotes it back as the author's words. */}
+      <View style={styles.messageSectionWrap}>
+        <MakeOfferMessageSection value={message} onChange={setMessage} />
+      </View>
+
       {/* State messaging is a Notice banner, never coloured inline text. */}
       {pauseMessage || errorMsg ? <OfferNotice message={pauseMessage ?? errorMsg} /> : null}
 
@@ -790,6 +817,24 @@ export function MakeOfferSheet({
           {t('offerSheet.expiry', { hours: DEFAULT_EXPIRY_HOURS })}
         </Text>
       </View>
+
+      {/* The note the author attached — quoted back as theirs before the
+          offer is committed, because after this step it is part of the
+          record the other party reads. The same rule and grammar the full
+          composer's review uses: absent when no note was written. */}
+      {message.trim() ? (
+        <View style={styles.reviewMessageBlock}>
+          <Text style={[styles.reviewMessageLabel, { color: colors.textMuted }]}>
+            {t('offers:make.review.messageLabel', { defaultValue: 'Your message' })}
+          </Text>
+          <Text
+            style={[styles.reviewMessageText, { color: colors.textSecondary }]}
+            numberOfLines={4}
+          >
+            {message.trim()}
+          </Text>
+        </View>
+      ) : null}
 
       {/* Fee context on the 40/60 label:value split (`best_offer_label_value`),
           Body1 / Body1Secondary. */}
@@ -1048,6 +1093,29 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontVariant: ['tabular-nums'] },
+  // ── The optional note (eBay "add a message" parity) ──
+  // The full composer's primitive is gutter-less by design (its screen's
+  // container owns the gutter); the sheet seats it at its own 16dp like
+  // every other section here.
+  messageSectionWrap: {
+    paddingHorizontal: Space.md },
+  // ── Review: the attached note quoted back ──
+  // The commitment step shows the note back before it is sent — the same
+  // words the other party will read, stated as the author's. The label is a
+  // quiet annotation, never an uppercase eyebrow (the full composer's
+  // review grammar).
+  reviewMessageBlock: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.md,
+    gap: Space.xxs },
+  reviewMessageLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily },
+  reviewMessageText: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily },
   // ── Notice banner — the only state-messaging grammar ──
   notice: {
     flexDirection: 'row',

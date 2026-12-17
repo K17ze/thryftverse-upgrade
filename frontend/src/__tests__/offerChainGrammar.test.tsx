@@ -303,3 +303,44 @@ describe('OfferRow chain rail', () => {
     act(() => renderer.unmount());
   });
 });
+
+// ── the author's note ─────────────────────────────────────────────
+// The read side of the note both composers write: the server stores it as
+// metadata.offerMessage on the offer row (listingOffers.ts create/counter),
+// and the row quotes it back as the author's words. Locking it here keeps
+// the composer→record→row contract honest on the surface that renders it.
+describe('OfferRow — the author\'s attached note', () => {
+  it('renders the note the round\'s author wrote, as their words', () => {
+    const offer = makeOffer({ metadata: { offerMessage: 'Could you do £40? Can pay today.' } });
+    const renderer = renderRow(offer, null);
+
+    const texts = textNodes(renderer).map(textOf);
+    expect(texts).toContain('Could you do £40? Can pay today.');
+    // The note is announced to screen readers as the author's message, not
+    // folded silently into the meta line.
+    const pressable = renderer.root.findAllByType(Pressable as never)[0];
+    expect(String(pressable.props.accessibilityLabel)).toContain('Message: Could you do £40? Can pay today.');
+    act(() => renderer.unmount());
+  });
+
+  it('renders no note when none was attached', () => {
+    const renderer = renderRow(makeOffer(), null);
+    const pressable = renderer.root.findAllByType(Pressable as never)[0];
+    expect(String(pressable.props.accessibilityLabel)).not.toContain('Message:');
+    act(() => renderer.unmount());
+  });
+
+  it('states no note for a value that is not a string, or only whitespace', () => {
+    // readOfferMessage is the only reader: a non-string or blank note is
+    // "no note" — the row renders nothing rather than an empty quote.
+    const blank = makeOffer({ metadata: { offerMessage: '   ' } });
+    const blankRenderer = renderRow(blank, null);
+    expect(textNodes(blankRenderer).map(textOf)).not.toContain('   ');
+    act(() => blankRenderer.unmount());
+
+    const wrongType = makeOffer({ metadata: { offerMessage: 42 } });
+    const wrongTypeRenderer = renderRow(wrongType, null);
+    expect(textNodes(wrongTypeRenderer).map(textOf).some((s) => s.includes('42'))).toBe(false);
+    act(() => wrongTypeRenderer.unmount());
+  });
+});
