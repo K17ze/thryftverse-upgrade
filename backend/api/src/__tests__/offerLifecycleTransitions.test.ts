@@ -20,6 +20,11 @@
  *     recipients, Smart Sell expiry/away guards, conversation membership
  *     validation, the 23505 idempotent-replay race, and the offers list reads
  *     carrying liveness, the hold, and their own instant in one statement.
+ *  6. The offer-notification routing matrix (conversation → Chat, no
+ *     conversation → the Offers segment that contains the row for the
+ *     recipient) and the fan-out copy contract: the terminal events carry
+ *     the offer_to_likers discriminator so a seller's private offer is
+ *     never announced as a counter-offer.
  */
 
 import assert from 'node:assert/strict';
@@ -30,6 +35,7 @@ import test from 'node:test';
 
 import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
 import { config } from '../config.js';
+import { offerNotificationRoute } from '../workers/handlers/outboxDrainHandler.js';
 import {
   mapRow,
   offerStatusFilterClause,
@@ -520,5 +526,141 @@ test('offer chat card emits ISO expiresAt, not raw Postgres text', () => {
   assert.ok(
     !cards.includes('o.expires_at::text'),
     'raw Postgres ::text timestamp must not reach the card payload',
+  );
+});
+
+// ── Notification routing matrix ─────────────────────────────────────────────
+
+test('offer notifications deep-link to the actionable surface', () => {
+  // Conversation exists → the thread: the listing context bar renders the
+  // live offer state there, and the partner is the counterparty.
+  assert.deepEqual(
+    offerNotificationRoute({
+      conversationId: 'conv_1',
+      recipientUserId: 'buyer_1',
+      counterpartyUserId: 'seller_1',
+      listingId: 'listing_1',
+      offeredByUserId: 'buyer_1',
+    }),
+    { screen: 'Chat', params: { conversationId: 'conv_1', partnerUserId: 'seller_1' } },
+  );
+
+  // No conversation — every offer-to-likers fan-out row carries
+  // conversation_id NULL — the destination is the Offers list, scoped to
+  // the listing, on the segment that contains the row FOR THE RECIPIENT.
+  // The buyer receiving the seller's private offer lands on Received:
+  // "The seller sent you a private offer" must not dead-end on a product
+  // page with no offer affordance.
+  assert.deepEqual(
+    offerNotificationRoute({
+      conversationId: null,
+      recipientUserId: 'buyer_1',
+      counterpartyUserId: 'seller_1',
+      listingId: 'listing_1',
+      offeredByUserId: 'seller_1',
+    }),
+    { screen: 'Offers', params: { listingId: 'listing_1', segment: 'received' } },
+  );
+
+  // The author lands on their own send — the seller's fan-out row and a
+  // seller's counter are rows the seller authored.
+  assert.deepEqual(
+    offerNotificationRoute({
+      conversationId: undefined,
+      recipientUserId: 'seller_1',
+      counterpartyUserId: 'buyer_1',
+      listingId: 'listing_1',
+      offeredByUserId: 'seller_1',
+    }),
+    { screen: 'Offers', params: { listingId: 'listing_1', segment: 'sent' } },
+  );
+
+  // A buyer's own offer with no thread: the SELLER is notified and lands
+  // on Received — the offer's actionable home, not the product page.
+  assert.deepEqual(
+    offerNotificationRoute({
+      conversationId: null,
+      recipientUserId: 'seller_1',
+      counterpartyUserId: 'buyer_1',
+      listingId: 'listing_1',
+      offeredByUserId: 'buyer_1',
+    }),
+    { screen: 'Offers', params: { listingId: 'listing_1', segment: 'received' } },
+  );
+});
+
+// ── Fan-out discriminator + private-offer copy ──────────────────────────────
+
+test('terminal offer events carry the fan-out discriminator', () => {
+  // The drain's copy can only tell a seller's fan-out private offer from
+  // a counter-offer when the terminal event carries the same
+  // 'offer_to_likers' discriminator offer.created always has. Every
+  // emitter of the terminal events reads it off the row's metadata.
+  const routes = repoSrc('routes/listingOffers.ts');
+  assert.ok(
+    routes.includes("metadata->>'source' AS source"),
+    'decline/cancel/expiry reads must project metadata.source',
+  );
+  const commandService = repoSrc('lib/listingCommandService.ts');
+  assert.ok(
+    commandService.includes("metadata->>'source' AS source"),
+    'listing delete/mark-sold cancels must carry the discriminator',
+  );
+  const acceptance = repoSrc('lib/offerAcceptance.ts');
+  assert.ok(
+    acceptance.includes("metadata->>'source' AS source"),
+    'first-accept-wins sibling declines must carry the discriminator',
+  );
+  const drain = repoSrc('workers/handlers/outboxDrainHandler.ts');
+  assert.ok(
+    drain.includes("metadata->>'source' AS source"),
+    'the reprice cancel must carry the discriminator',
+  );
+  // The payloads hand it to the drain under the additive `source` key.
+  assert.ok(routes.includes('source: offer.source ?? undefined'));
+  assert.ok(commandService.includes('source: cancelledOffer.source ?? undefined'));
+  assert.ok(acceptance.includes('source: sibling.source ?? undefined'));
+  assert.ok(drain.includes('source: cancelledOffer.source ?? undefined'));
+});
+
+test('fan-out notifications say "private offer", never "counter-offer"', () => {
+  const drain = repoSrc('workers/handlers/outboxDrainHandler.ts');
+  // The noun is chosen from the event's own discriminator — the catalogue's
+  // established term for an offer-to-likers row ("Private offer" on the
+  // created notification and the row label).
+  assert.ok(
+    drain.includes("payload.source === 'offer_to_likers'"),
+    'the copy must branch on the fan-out discriminator',
+  );
+  // Every seller-authored branch of the terminal copy family interpolates
+  // the noun instead of hardcoding "counter-offer" — a fan-out row is the
+  // seller's private offer, and calling it a counter-offer is false.
+  assert.ok(
+    drain.includes('withdrew their ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}'),
+    'the decline/cancel withdrawal copy must use the row\'s noun',
+  );
+  assert.ok(
+    drain.includes('declined your ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}'),
+    'the buyer-declined-your-move cancel copy must use the row\'s noun',
+  );
+  assert.ok(
+    drain.includes('${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun} was withdrawn'),
+    'the reprice-withdrawn cancel copy must use the row\'s noun',
+  );
+  assert.ok(
+    drain.includes('${expiredMoveNoun} expired without a response'),
+    'the expiry copy must use the row\'s noun',
+  );
+  assert.ok(
+    drain.includes('Your ${siblingMoveNoun} was declined'),
+    'the sibling-decline copy must use the row\'s noun',
+  );
+  // The hardcoded false forms are gone: a template may not end its noun
+  // with a literal "counter-offer." (the old withdrawal/decline bodies) or
+  // run it into "counter-offer expired" (the old expiry body). Comments
+  // mentioning the word are fine — these substrings only occur in bodies.
+  assert.ok(
+    !drain.includes("counter-offer.`") && !drain.includes('counter-offer expired'),
+    'no terminal notification body may hardcode counter-offer for a seller-authored row',
   );
 });

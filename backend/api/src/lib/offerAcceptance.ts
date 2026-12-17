@@ -145,13 +145,16 @@ export async function executeOfferAcceptance(
     offer_price_gbp: string;
     conversation_id: string | null;
     offered_by_user_id: string | null;
+    /** The fan-out discriminator ('offer_to_likers'); null on ordinary
+     *  offers and counters. */
+    source: string | null;
   }>(
     `UPDATE listing_offers
      SET status = 'declined', declined_at = NOW(), updated_at = NOW()
      WHERE listing_id = $2
        AND id <> $1 AND status = 'pending'
      RETURNING id, buyer_id, offer_price_gbp::text, conversation_id,
-               offered_by_user_id`,
+               offered_by_user_id, metadata->>'source' AS source`,
     [params.offerId, params.listingId],
   );
   await client.query(
@@ -200,6 +203,10 @@ export async function executeOfferAcceptance(
         offerPriceGbp: Number(sibling.offer_price_gbp),
         conversationId: sibling.conversation_id,
         offeredByUserId: sibling.offered_by_user_id ?? sibling.buyer_id,
+        // Additive: the fan-out discriminator so the drain's copy names a
+        // seller's private offer instead of calling it a counter-offer when
+        // first-accept-wins declines a fan-out row.
+        source: sibling.source ?? undefined,
         acceptedOfferId: params.offerId,
         orderId,
       },

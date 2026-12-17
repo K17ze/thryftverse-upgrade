@@ -251,6 +251,9 @@ type ExpiredOfferRow = {
   conversation_id: string | null;
   expires_at: string;
   offered_by_user_id: string | null;
+  /** The fan-out discriminator ('offer_to_likers') offer.created carries;
+   *  null on ordinary offers and counters. */
+  source: string | null;
 };
 
 /**
@@ -268,7 +271,8 @@ export async function expireOverdueOffers(
      SET status = 'expired', expired_at = NOW(), updated_at = NOW()
      WHERE status = 'pending' AND expires_at <= NOW()
      RETURNING id, listing_id, buyer_id, seller_id, offer_price_gbp::text,
-               conversation_id, expires_at::text, offered_by_user_id`,
+               conversation_id, expires_at::text, offered_by_user_id,
+               metadata->>'source' AS source`,
   );
   return result.rows;
 }
@@ -314,6 +318,7 @@ async function expireOfferNowInTransaction(
     conversation_id: string | null;
     expires_at: string;
     offered_by_user_id?: string | null;
+    source?: string | null;
   },
   offerId: string,
   correlationId: string | null,
@@ -336,6 +341,9 @@ async function expireOfferNowInTransaction(
       offerPriceGbp: Number(offer.offer_price_gbp),
       conversationId: offer.conversation_id,
       offeredByUserId: offer.offered_by_user_id ?? offer.buyer_id,
+      // Additive: the fan-out discriminator so the expiry copy names a
+      // seller's private offer instead of calling it a counter-offer.
+      source: offer.source ?? undefined,
       // expires_at::text renders Postgres format ('2026-07-28 12:34:56.789+00')
       // which the drain handler's z.string().datetime() schema rejects —
       // normalise to ISO-8601 so the event does not dead-letter.
@@ -370,6 +378,9 @@ export async function appendOfferExpiredEvents(
         offerPriceGbp: Number(expiredOffer.offer_price_gbp),
         conversationId: expiredOffer.conversation_id,
         offeredByUserId: expiredOffer.offered_by_user_id ?? expiredOffer.buyer_id,
+        // Additive: the fan-out discriminator so the expiry copy names a
+        // seller's private offer instead of calling it a counter-offer.
+        source: expiredOffer.source ?? undefined,
         // expires_at::text renders Postgres format ('2026-07-28 12:34:56.789+00')
         // which the drain handler's z.string().datetime() schema rejects —
         // normalise to ISO-8601 here so the event does not dead-letter.
@@ -813,13 +824,14 @@ export const registerListingOfferRoutes = ({
         return { ok: true, idempotent: true, offer: mapRow(replay) };
       }
 
-      const parentResult = await client.query<ListingOfferRow>(
+      const parentResult = await client.query<ListingOfferRow & { source: string | null }>(
         `SELECT id, listing_id, buyer_id, seller_id,
                 offer_price_gbp::text, original_price_gbp::text,
                 counter_round, status, expires_at::text,
                 ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
                 accepted_at::text, declined_at::text, expired_at::text, cancelled_at::text, order_id,
                 conversation_id, parent_offer_id, metadata, offered_by_user_id,
+                metadata->>'source' AS source,
                 created_at::text, updated_at::text
          FROM listing_offers
          WHERE id = $1
@@ -1619,9 +1631,15 @@ export const registerListingOfferRoutes = ({
          *  database's answer, not a second reading of the deadline. */
         expired_now: boolean;
         offered_by_user_id: string | null;
+        /** The fan-out discriminator the offer.created event already carries
+         *  ('offer_to_likers'); null on ordinary offers and counters. The
+         *  drain's decline copy must not call a seller's private offer a
+         *  counter-offer. */
+        source: string | null;
       }>(
         `SELECT seller_id, buyer_id, listing_id, offer_price_gbp::text,
                 conversation_id, status, expires_at::text, offered_by_user_id,
+                metadata->>'source' AS source,
                 ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now
          FROM listing_offers WHERE id = $1 FOR UPDATE`,
         [offerId],
@@ -1681,6 +1699,10 @@ export const registerListingOfferRoutes = ({
           offerPriceGbp: Number(offer.offer_price_gbp),
           conversationId: offer.conversation_id,
           offeredByUserId: offer.offered_by_user_id ?? offer.buyer_id,
+          // Additive: the same discriminator offer.created carries, so the
+          // drain can tell a seller's fan-out private offer from a
+          // counter-offer when writing the decline copy.
+          source: offer.source ?? undefined,
         },
       });
       await client.query('COMMIT');
@@ -1727,9 +1749,13 @@ export const registerListingOfferRoutes = ({
          *  database's answer, not a second reading of the deadline. */
         expired_now: boolean;
         offered_by_user_id: string | null;
+        /** The fan-out discriminator ('offer_to_likers') offer.created
+         *  carries; null on ordinary offers and counters. */
+        source: string | null;
       }>(
         `SELECT buyer_id, seller_id, listing_id, offer_price_gbp::text,
                 conversation_id, status, expires_at::text, offered_by_user_id,
+                metadata->>'source' AS source,
                 ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now
          FROM listing_offers WHERE id = $1 FOR UPDATE`,
         [offerId],
@@ -1789,6 +1815,10 @@ export const registerListingOfferRoutes = ({
           offerPriceGbp: Number(offer.offer_price_gbp),
           conversationId: offer.conversation_id,
           offeredByUserId: offer.offered_by_user_id ?? offer.buyer_id,
+          // Additive: the fan-out discriminator so the drain's cancel copy
+          // says "private offer" — not "counter-offer" — when the buyer
+          // declines the seller's offer-to-likers row.
+          source: offer.source ?? undefined,
           // Buyer-initiated (this route is buyer-only) — the drain notifies
           // the seller, not the actor.
           cancelledByUserId: actorUserId,

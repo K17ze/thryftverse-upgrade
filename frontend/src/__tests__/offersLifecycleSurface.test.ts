@@ -9,6 +9,10 @@
  *  - counter-chain history reflects real API fields (counter_round,
  *    parent_offer_id, offered_by_user_id)
  *  - offer-to-likers fan-out rows are detected honestly
+ *  - segment membership is keyed on authorship, not party role: a
+ *    fan-out row is the seller's own send (Sent) and the buyer's received
+ *    offer (Received) — the action matrix below stays the server's
+ *    authorization rules, untouched by segmentation
  *  - the countdown is measured against the server's own stamp: the rendered
  *    status stays separate from the status the server stated, a row whose
  *    countdown outran that stamp is marked for re-reading rather than judged
@@ -34,6 +38,7 @@ import {
   negotiationRows,
   priorChainRows,
   offerAuthorId,
+  offerSegmentForViewer,
   isLikerOffer,
   chainHistorySummary,
 } from '../components/offers/offerChains';
@@ -238,6 +243,55 @@ describe('isLikerOffer', () => {
     expect(isLikerOffer(makeOffer())).toBe(false);
     expect(isLikerOffer(makeOffer({ metadata: {} }))).toBe(false);
     expect(isLikerOffer(makeOffer({ metadata: { source: 'chat' } }))).toBe(false);
+  });
+});
+
+// ── Segment membership: authorship, not party role ────────────────
+describe('offerSegmentForViewer', () => {
+  it('files a buyer-authored offer under Sent for the buyer and Received for the seller', () => {
+    const offer = makeOffer({ offeredByUserId: 'buyer_1' });
+    expect(offerSegmentForViewer(offer, 'buyer_1')).toBe('sent');
+    expect(offerSegmentForViewer(offer, 'seller_1')).toBe('received');
+  });
+
+  it('files a seller-authored fan-out row under Sent for the seller author and Received for the buyer', () => {
+    // The offer-to-likers row: seller_id = seller, buyer_id = liker,
+    // offered_by_user_id = seller. Party role filed it under the seller's
+    // Received ("offers from buyers") and the buyer's Sent ("offers you
+    // make") — both false. Authorship files it for both parties correctly.
+    const fanOut = makeOffer({
+      buyerId: 'buyer_1',
+      sellerId: 'seller_1',
+      offeredByUserId: 'seller_1',
+      metadata: { source: 'offer_to_likers' },
+    });
+    expect(offerSegmentForViewer(fanOut, 'seller_1')).toBe('sent');
+    expect(offerSegmentForViewer(fanOut, 'buyer_1')).toBe('received');
+  });
+
+  it('files a seller-authored counter under Sent for the seller and Received for the buyer', () => {
+    const counter = makeOffer({
+      buyerId: 'buyer_1',
+      sellerId: 'seller_1',
+      offeredByUserId: 'seller_1',
+      counterRound: 1,
+      parentOfferId: 'offer_root',
+    });
+    expect(offerSegmentForViewer(counter, 'seller_1')).toBe('sent');
+    expect(offerSegmentForViewer(counter, 'buyer_1')).toBe('received');
+  });
+
+  it('defaults a legacy row with no author stamp to buyer authorship', () => {
+    // Mirrors the backend's own rule: offered_by_user_id is null on
+    // pre-migration rows, and those were all buyer-authored.
+    const legacy = makeOffer({ offeredByUserId: '' });
+    expect(offerSegmentForViewer(legacy, 'buyer_1')).toBe('sent');
+    expect(offerSegmentForViewer(legacy, 'seller_1')).toBe('received');
+  });
+
+  it('files nothing for an unknown viewer — direction is never guessed', () => {
+    const offer = makeOffer({ offeredByUserId: 'buyer_1' });
+    expect(offerSegmentForViewer(offer, undefined)).toBeNull();
   });
 });
 

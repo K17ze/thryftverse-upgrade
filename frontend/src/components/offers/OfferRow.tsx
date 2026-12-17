@@ -274,7 +274,11 @@ export function formatOfferTimeLeft(expiresAt: string, nowMs: number, t: AppTFun
 
 export interface OfferRowProps {
   offer: ListingOffer;
-  /** 'received' — the viewer sells the listing; 'sent' — the viewer buys. */
+  /** Which side of this row's negotiation the viewer is on, keyed on
+   *  authorship: 'received' — the counterparty authored this round;
+   *  'sent' — the viewer did. The row's "from/to" announcement follows it;
+   *  the checkout-hold wording does NOT (it follows the viewer's role in
+   *  the row — see holdMessage below). */
   direction: 'received' | 'sent';
   currentUserId: string | undefined;
   /** Resolved listing title; undefined while the record is loading. */
@@ -397,13 +401,18 @@ export function OfferRow({
   // checkout surfaces already use for the same fact (`commerce:order.hold*`) —
   // one fact, one wording, so a buyer is not told three different things about
   // the same deadline. A row with no reservation renders nothing here.
+  // Keyed on the viewer's ROLE in the row, not the segment direction: a
+  // seller reading their own private offer under Sent is still the seller
+  // side of the hold ("held for the buyer"), and only the buyer is told to
+  // pay before it lapses.
   const hold = resolveOfferHold(offer, nowMs);
+  const viewerIsSeller = offer.sellerId === currentUserId;
   const holdMessage = status !== 'accepted' || hold.state === null
     ? null
     : hold.state === 'lapsed'
-      ? tCommerce(direction === 'received' ? 'order.holdSellerLapsed' : 'order.holdBuyerLapsed')
+      ? tCommerce(viewerIsSeller ? 'order.holdSellerLapsed' : 'order.holdBuyerLapsed')
       : hold.expiresAt
-        ? tCommerce(direction === 'received' ? 'order.holdSellerUntil' : 'order.holdBuyerUntil', {
+        ? tCommerce(viewerIsSeller ? 'order.holdSellerUntil' : 'order.holdBuyerUntil', {
             time: formatTime(hold.expiresAt),
           })
         : null;

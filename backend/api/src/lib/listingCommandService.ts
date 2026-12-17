@@ -390,6 +390,9 @@ export async function executeListingCommand(
         offer_price_gbp: string;
         conversation_id: string | null;
         offered_by_user_id: string | null;
+        /** The fan-out discriminator ('offer_to_likers'); null on ordinary
+         *  offers and counters. */
+        source: string | null;
       }>(
         `UPDATE listing_offers
             SET status = 'cancelled',
@@ -398,7 +401,8 @@ export async function executeListingCommand(
           WHERE listing_id = $1
             AND status = 'pending'
           RETURNING id, buyer_id, seller_id, offer_price_gbp::text,
-                    conversation_id, offered_by_user_id`,
+                    conversation_id, offered_by_user_id,
+                    metadata->>'source' AS source`,
         [listingId],
       );
       cancelledOffers = cancelResult.rowCount ?? 0;
@@ -423,6 +427,10 @@ export async function executeListingCommand(
             offerPriceGbp: Number(cancelledOffer.offer_price_gbp),
             conversationId: cancelledOffer.conversation_id,
             offeredByUserId: cancelledOffer.offered_by_user_id ?? cancelledOffer.buyer_id,
+            // Additive: the fan-out discriminator so the drain's cancel copy
+            // says "private offer" — not "counter-offer" — for a seller's
+            // offer-to-likers row caught by the listing's terminal transition.
+            source: cancelledOffer.source ?? undefined,
             // Seller-side cancellation (listing delete/mark-sold) — the
             // drain notifies the author, not the actor.
             cancelledByUserId: command.actorId ?? null,

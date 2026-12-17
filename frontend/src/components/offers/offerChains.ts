@@ -64,8 +64,32 @@ export function priorChainRows(
  * the `?? buyerId` fallback mirrors the backend's own rule for
  * pre-migration rows.
  */
-export function offerAuthorId(offer: ListingOffer): string {
+export function offerAuthorId(
+  offer: Pick<ListingOffer, 'offeredByUserId' | 'buyerId'>,
+): string {
   return offer.offeredByUserId || offer.buyerId;
+}
+
+/**
+ * Which Offers segment a row belongs to for the signed-in viewer.
+ *
+ * Keyed on AUTHORSHIP (`offeredByUserId`), not party role: the
+ * offer-to-likers fan-out writes one row per liker with
+ * `offered_by_user_id = seller`, so that row is the seller's own send
+ * (Sent) and the buyer's received offer (Received). Segmentation by party
+ * role put a seller's fan-out row in the seller's Received — "offers from
+ * buyers" — and the buyer's Sent — "offers you make" — both false.
+ *
+ * Returns null when the viewer's identity is unknown: the direction of a
+ * row is a fact about the viewer, and an unauthenticated guess is not one
+ * (the same no-guess rule `offerHistoryParams` applies post-send).
+ */
+export function offerSegmentForViewer(
+  offer: Pick<ListingOffer, 'offeredByUserId' | 'buyerId'>,
+  currentUserId: string | undefined,
+): 'received' | 'sent' | null {
+  if (!currentUserId) return null;
+  return offerAuthorId(offer) === currentUserId ? 'sent' : 'received';
 }
 
 /** True when this row came from the seller's offer-to-likers fan-out. */

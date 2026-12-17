@@ -27,23 +27,45 @@ export type OutboxDrainHandlerDeps = {
 };
 
 /**
- * Resolve the notification deep link for an offer lifecycle event. There is
- * no dedicated offers screen yet; when the offer is linked to a chat
- * conversation the thread is the truthful surface (the listing context bar
- * renders live offer state there). Otherwise fall back to the listing.
+ * Resolve the notification deep link for an offer lifecycle event.
+ *
+ * The Offers surface is the actionable home for every offer lifecycle
+ * event: when the offer is linked to a chat conversation the thread is the
+ * truthful surface (the listing context bar renders live offer state
+ * there); when there is no conversation — every offer-to-likers fan-out
+ * row, and any offer made outside a thread — the destination is the Offers
+ * list, scoped to the listing and opened on the segment that actually
+ * contains the row for the recipient. Landing a "the seller sent you a
+ * private offer" notification on a product page with no offer affordance
+ * dead-ends the buyer's journey; the segment is keyed on authorship so the
+ * recipient lands where the row lives (their own send, or their inbox).
  */
-function offerNotificationRoute(
-  conversationId: string | null | undefined,
-  counterpartyUserId: string,
-  listingId: string,
-): Record<string, unknown> {
-  if (conversationId) {
+export function offerNotificationRoute(input: {
+  conversationId: string | null | undefined;
+  /** The user this notification is for — the destination is resolved for them. */
+  recipientUserId: string;
+  /** The other participant — the Chat destination's partner. */
+  counterpartyUserId: string;
+  listingId: string;
+  /** Who authored the offer this event is about (buyer for ordinary offers,
+   *  seller for counters and the offer-to-likers fan-out). Decides which
+   *  Offers segment contains the row for the recipient. */
+  offeredByUserId: string;
+}): Record<string, unknown> {
+  if (input.conversationId) {
     return {
       screen: 'Chat',
-      params: { conversationId, partnerUserId: counterpartyUserId },
+      params: { conversationId: input.conversationId, partnerUserId: input.counterpartyUserId },
     };
   }
-  return { screen: 'ItemDetail', params: { itemId: listingId } };
+  const authoredByRecipient = input.offeredByUserId === input.recipientUserId;
+  return {
+    screen: 'Offers',
+    params: {
+      listingId: input.listingId,
+      segment: authoredByRecipient ? 'sent' : 'received',
+    },
+  };
 }
 
 const offerLifecyclePayloadSchema = z.object({
@@ -57,6 +79,11 @@ const offerLifecyclePayloadSchema = z.object({
   // initial offer and buyer counters, seller for seller counters. Missing
   // on pre-change events; those were all buyer-authored.
   offeredByUserId: z.string().min(2).optional(),
+  // The fan-out discriminator offer.created has always carried
+  // ('offer_to_likers'); additive on the terminal events so the copy can
+  // tell a seller's private offer from a counter-offer. Missing on
+  // pre-change events and on ordinary offers.
+  source: z.string().optional(),
   // Who performed the cancellation on offer.cancelled — buyer (cancel
   // route) vs seller/system (listing delete, mark-sold). Legacy events
   // lack it; they predate seller-side cancellation visibility.
@@ -124,6 +151,9 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         offer_price_gbp: string;
         conversation_id: string | null;
         offered_by_user_id: string | null;
+        /** The fan-out discriminator ('offer_to_likers'); null on ordinary
+         *  offers and counters. */
+        source: string | null;
       }>(
         `UPDATE listing_offers
             SET status = 'cancelled',
@@ -132,7 +162,8 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
           WHERE listing_id = $1
             AND status = 'pending'
           RETURNING id, buyer_id, seller_id, offer_price_gbp::text,
-                    conversation_id, offered_by_user_id`,
+                    conversation_id, offered_by_user_id,
+                    metadata->>'source' AS source`,
         [payload.listingId],
       );
       for (const cancelledOffer of cancelledOffers.rows) {
@@ -153,6 +184,10 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
             conversationId: cancelledOffer.conversation_id,
             offeredByUserId:
               cancelledOffer.offered_by_user_id ?? cancelledOffer.buyer_id,
+            // Additive: the fan-out discriminator so the reprice-cancel copy
+            // says "private offer" — not "counter-offer" — for a seller's
+            // offer-to-likers row.
+            source: cancelledOffer.source ?? undefined,
             // The price change is a seller-authored mutation — attribute
             // the cancellation to the actor so the drain notifies the
             // counterparty (the buyer), not the seller who acted.
@@ -268,11 +303,13 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         listingId: payload.listingId,
         expiresAt: payload.expiresAt,
       },
-      route: offerNotificationRoute(
-        payload.conversationId,
-        payload.offeredByUserId,
-        payload.listingId,
-      ),
+      route: offerNotificationRoute({
+        conversationId: payload.conversationId,
+        recipientUserId: recipientId,
+        counterpartyUserId: payload.offeredByUserId,
+        listingId: payload.listingId,
+        offeredByUserId: payload.offeredByUserId,
+      }),
       idempotencyKey: `offer_countered_${payload.offerId}_${recipientId}`,
       metadata: { outboxEventId: event.id },
     });
@@ -327,11 +364,15 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         amountGbp: payload.amountGbp,
         expiresAt: payload.expiresAt,
       },
-      route: offerNotificationRoute(
-        payload.conversationId,
-        sellerAuthored ? payload.sellerId : payload.buyerId,
-        payload.listingId,
-      ),
+      route: offerNotificationRoute({
+        conversationId: payload.conversationId,
+        recipientUserId: recipientId,
+        counterpartyUserId: sellerAuthored ? payload.sellerId : payload.buyerId,
+        listingId: payload.listingId,
+        // Pre-change events predate the discriminator and were all
+        // buyer-authored — the same default the author checks use.
+        offeredByUserId: payload.offeredByUserId ?? payload.buyerId,
+      }),
       // Buyer-authored keys keep the historical `..._seller_` shape so
       // in-flight dedup is unchanged; seller-authored fan-out keys name the
       // buyer recipient.
@@ -360,15 +401,17 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
   if (event.eventType === 'offer.declined') {
     const payload = offerLifecyclePayloadSchema.parse(event.payload);
     // Only the seller may decline — notify the buyer (the counterparty).
-    // When the pending offer was the seller's own counter, the decline is
-    // effectively a withdrawal: copy must not claim it was the buyer's offer.
+    // When the pending offer was the seller's own move, the decline is
+    // effectively a withdrawal: copy must not claim it was the buyer's
+    // offer — and a fan-out row is a private offer, never a counter-offer.
     const authorIsBuyer = (payload.offeredByUserId ?? payload.buyerId) === payload.buyerId;
+    const sellerMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
     await queueUserNotification({
       userId: payload.buyerId,
       title: 'Offer declined',
       body: authorIsBuyer
         ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was declined by the seller.`
-        : `The seller withdrew their ${formatGbpAmount(payload.offerPriceGbp)} counter-offer.`,
+        : `The seller withdrew their ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`,
       eventType: 'offer_declined',
       actorUserId: payload.sellerId,
       payload: {
@@ -376,11 +419,13 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         offerId: payload.offerId,
         listingId: payload.listingId,
       },
-      route: offerNotificationRoute(
-        payload.conversationId,
-        payload.sellerId,
-        payload.listingId,
-      ),
+      route: offerNotificationRoute({
+        conversationId: payload.conversationId,
+        recipientUserId: payload.buyerId,
+        counterpartyUserId: payload.sellerId,
+        listingId: payload.listingId,
+        offeredByUserId: payload.offeredByUserId ?? payload.buyerId,
+      }),
       idempotencyKey: `offer_declined_buyer_${payload.offerId}`,
       metadata: { outboxEventId: event.id },
     });
@@ -401,15 +446,17 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
       orderId: z.string().min(2),
     }).parse(event.payload);
     // Notify the AUTHOR of the losing offer — after counters, that can be
-    // the seller whose counter was pending when a different offer won.
+    // the seller whose counter was pending when a different offer won, or
+    // the seller whose fan-out private offer lost to a different buyer.
     const siblingAuthorId = payload.offeredByUserId ?? payload.buyerId;
     const siblingAuthorIsBuyer = siblingAuthorId === payload.buyerId;
+    const siblingMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
     await queueUserNotification({
       userId: siblingAuthorId,
       title: 'Offer declined',
       body: siblingAuthorIsBuyer
         ? 'Another offer on this item was accepted, so your offer was declined.'
-        : 'Your counter-offer was declined — another offer on this item was accepted.',
+        : `Your ${siblingMoveNoun} was declined — another offer on this item was accepted.`,
       eventType: 'offer_declined',
       actorUserId: payload.sellerId,
       payload: {
@@ -419,11 +466,13 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         acceptedOfferId: payload.acceptedOfferId,
         orderId: payload.orderId,
       },
-      route: offerNotificationRoute(
-        payload.conversationId,
-        siblingAuthorIsBuyer ? payload.sellerId : payload.buyerId,
-        payload.listingId,
-      ),
+      route: offerNotificationRoute({
+        conversationId: payload.conversationId,
+        recipientUserId: siblingAuthorId,
+        counterpartyUserId: siblingAuthorIsBuyer ? payload.sellerId : payload.buyerId,
+        listingId: payload.listingId,
+        offeredByUserId: siblingAuthorId,
+      }),
       idempotencyKey: `offer_sibling_declined_${siblingAuthorId}_${payload.offerId}`,
       metadata: { outboxEventId: event.id },
     });
@@ -444,15 +493,17 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     }).parse(event.payload);
     // Expiry has no actor — notify the AUTHOR of the lapsed offer. After
     // counters that can be the seller; telling the buyer "your offer
-    // expired" about the seller's counter is false.
+    // expired" about the seller's counter is false — and a fan-out row is
+    // the seller's private offer, never a counter-offer.
     const expiredAuthorId = payload.offeredByUserId ?? payload.buyerId;
     const expiredAuthorIsBuyer = expiredAuthorId === payload.buyerId;
+    const expiredMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
     await queueUserNotification({
       userId: expiredAuthorId,
       title: 'Offer expired',
       body: expiredAuthorIsBuyer
         ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer expired without a response.`
-        : `Your ${formatGbpAmount(payload.offerPriceGbp)} counter-offer expired without a response.`,
+        : `Your ${formatGbpAmount(payload.offerPriceGbp)} ${expiredMoveNoun} expired without a response.`,
       eventType: 'offer_expired',
       payload: {
         event: 'offer_expired',
@@ -460,11 +511,13 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         listingId: payload.listingId,
         expiresAt: payload.expiresAt,
       },
-      route: offerNotificationRoute(
-        payload.conversationId,
-        expiredAuthorIsBuyer ? payload.sellerId : payload.buyerId,
-        payload.listingId,
-      ),
+      route: offerNotificationRoute({
+        conversationId: payload.conversationId,
+        recipientUserId: expiredAuthorId,
+        counterpartyUserId: expiredAuthorIsBuyer ? payload.sellerId : payload.buyerId,
+        listingId: payload.listingId,
+        offeredByUserId: expiredAuthorId,
+      }),
       idempotencyKey: `offer_expired_${expiredAuthorId}_${payload.offerId}`,
       metadata: { outboxEventId: event.id },
     });
@@ -487,11 +540,13 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     // Seller/system cancels (listing delete / mark-sold) reach the buyer.
     const cancelledByBuyer = payload.cancelledByUserId === payload.buyerId;
     const authorIsBuyer = (payload.offeredByUserId ?? payload.buyerId) === payload.buyerId;
+    // A fan-out row is the seller's private offer — never a counter-offer.
+    const sellerMoveNoun = payload.source === 'offer_to_likers' ? 'private offer' : 'counter-offer';
     const cancelledRecipient = cancelledByBuyer ? payload.sellerId : payload.buyerId;
     const cancelledBody = cancelledByBuyer
       ? (authorIsBuyer
         ? `The buyer withdrew their ${formatGbpAmount(payload.offerPriceGbp)} offer.`
-        : `The buyer declined your ${formatGbpAmount(payload.offerPriceGbp)} counter-offer.`)
+        : `The buyer declined your ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`)
       : (authorIsBuyer
         ? (payload.cancellationReason === 'listing_terms_changed'
           ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled — the listing's price changed. You can send a new offer on the updated terms.`
@@ -499,8 +554,8 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
             ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled — the listing is no longer available.`
             : `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled by the seller.`)
         : (payload.cancellationReason === 'listing_terms_changed'
-          ? `The seller's ${formatGbpAmount(payload.offerPriceGbp)} counter-offer was withdrawn — the listing's price changed.`
-          : `The seller withdrew their ${formatGbpAmount(payload.offerPriceGbp)} counter-offer.`));
+          ? `The seller's ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun} was withdrawn — the listing's price changed.`
+          : `The seller withdrew their ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`));
     await queueUserNotification({
       userId: cancelledRecipient,
       title: 'Offer cancelled',
@@ -512,11 +567,13 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         offerId: payload.offerId,
         listingId: payload.listingId,
       },
-      route: offerNotificationRoute(
-        payload.conversationId,
-        cancelledByBuyer ? payload.buyerId : payload.sellerId,
-        payload.listingId,
-      ),
+      route: offerNotificationRoute({
+        conversationId: payload.conversationId,
+        recipientUserId: cancelledRecipient,
+        counterpartyUserId: cancelledByBuyer ? payload.buyerId : payload.sellerId,
+        listingId: payload.listingId,
+        offeredByUserId: payload.offeredByUserId ?? payload.buyerId,
+      }),
       idempotencyKey: `offer_cancelled_${cancelledRecipient}_${payload.offerId}`,
       metadata: { outboxEventId: event.id },
     });
@@ -625,11 +682,17 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
       },
       route: payload.orderId
         ? { screen: 'OrderDetail', params: { orderId: payload.orderId } }
-        : offerNotificationRoute(
-            payload.conversationId,
-            payload.buyerId,
-            payload.listingId,
-          ),
+        : offerNotificationRoute({
+            conversationId: payload.conversationId,
+            recipientUserId: payload.sellerId,
+            counterpartyUserId: payload.buyerId,
+            listingId: payload.listingId,
+            // Smart Sell only ever evaluates offers made TO the seller —
+            // the evaluation trigger fires solely from the buyer-authored
+            // create route — so the offer this decision acted on is in the
+            // seller's received segment.
+            offeredByUserId: payload.buyerId,
+          }),
       idempotencyKey: `smart_sell_decision_seller_${payload.decisionId}`,
       metadata: { outboxEventId: event.id },
     });

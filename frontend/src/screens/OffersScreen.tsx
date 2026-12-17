@@ -2,16 +2,21 @@
  * OffersScreen — the single surface where the offer lifecycle is visible
  * and actionable.
  *
- * Data comes from GET /users/me/offers, which returns both directions:
- * rows where the viewer is the seller ("Received") and rows where the
- * viewer is the buyer ("Sent"), including counter-offer rows on both
- * sides of a negotiation (keyed by `offeredByUserId`).
+ * Data comes from GET /users/me/offers, which returns both directions of
+ * every negotiation the viewer is in. Segmentation is keyed on
+ * AUTHORSHIP (`offeredByUserId`), not party role: "Received" holds the
+ * offers the counterparty authored — a buyer's offers to the viewer as
+ * seller, and a seller's counters and offer-to-likers private offers to
+ * the viewer as buyer; "Sent" holds everything the viewer authored,
+ * including their own counters and fan-out rows (see
+ * offerChains.offerSegmentForViewer).
  *
  * Actions follow the server's authorization rules exactly:
  *   - seller may accept / decline / counter a pending offer they did not
  *     author;
  *   - buyer may counter or cancel a pending offer they did not author
- *     (i.e. a seller's counter), and may cancel their own pending offer.
+ *     (i.e. a seller's counter or private offer), and may cancel their own
+ *     pending offer.
  *
  * Truthfulness (AGENTS.md §11):
  *   - The backend expires offers lazily; a `pending` row past `expiresAt`
@@ -47,7 +52,7 @@ import {
   offerAnswerIsStale,
   type OfferRowAction,
 } from '../components/offers/OfferRow';
-import { negotiationRounds, offerAuthorId } from '../components/offers/offerChains';
+import { negotiationRounds, offerAuthorId, offerSegmentForViewer } from '../components/offers/offerChains';
 import {
   acceptListingOfferOnApi,
   cancelListingOfferOnApi,
@@ -331,12 +336,16 @@ export default function OffersScreen() {
     [currentUserId, nowMs],
   );
 
+  // Authorship-keyed segmentation (offerChains.offerSegmentForViewer): a
+  // fan-out row is the seller's own send (Sent) and the buyer's received
+  // offer (Received) — party role would file both under the wrong tab.
+  // An unknown viewer files nothing (no guessed direction).
   const receivedOffers = useMemo(
-    () => orderRows(scopedOffers.filter((o) => o.sellerId === currentUserId)),
+    () => orderRows(scopedOffers.filter((o) => offerSegmentForViewer(o, currentUserId) === 'received')),
     [scopedOffers, currentUserId, orderRows],
   );
   const sentOffers = useMemo(
-    () => orderRows(scopedOffers.filter((o) => o.buyerId === currentUserId)),
+    () => orderRows(scopedOffers.filter((o) => offerSegmentForViewer(o, currentUserId) === 'sent')),
     [scopedOffers, currentUserId, orderRows],
   );
 

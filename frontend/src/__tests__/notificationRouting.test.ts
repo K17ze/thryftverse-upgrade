@@ -169,6 +169,37 @@ describe('resolveNotificationRoute', () => {
     const result = resolveNotificationRoute(null, null);
     expect(result).toBeNull();
   });
+
+  // Offer lifecycle events deep-link to the Offers list with the segment
+  // that contains the row for the recipient (authorship-keyed on the
+  // backend drain). The chat-thread case keeps Chat — the drain only
+  // emits Offers when the offer has no conversation.
+  it('resolves the Offers route with listingId and segment', () => {
+    const result = resolveNotificationRoute({
+      screen: 'Offers',
+      params: { listingId: 'lst_1', segment: 'received' },
+    });
+    expect(result).toEqual({
+      screen: 'Offers',
+      params: { listingId: 'lst_1', segment: 'received' },
+    });
+  });
+
+  it('resolves the unscoped Offers route', () => {
+    const result = resolveNotificationRoute({ screen: 'Offers', params: {} });
+    expect(result).toEqual({ screen: 'Offers', params: { listingId: undefined, segment: undefined } });
+  });
+
+  it('drops a malformed Offers segment instead of letting it pick the tab', () => {
+    const result = resolveNotificationRoute({
+      screen: 'Offers',
+      params: { listingId: 'lst_1', segment: 'bogus' },
+    });
+    expect(result).toEqual({
+      screen: 'Offers',
+      params: { listingId: 'lst_1', segment: undefined },
+    });
+  });
 });
 
 describe('extractRouteFromPushData', () => {

@@ -153,7 +153,13 @@ vi.mock('../components/offers/OfferRow', async () => {
     offerAnswerIsStale: () => false,
   };
 });
-vi.mock('../components/offers/offerChains', () => ({ negotiationRounds: () => [], offerAuthorId: () => 'buyer-1' }));
+// The chain rail is not under test here, but authorship (offerAuthorId /
+// offerSegmentForViewer) is — segmentation decides which segment renders
+// the row these tests act on. The real module is dependency-free.
+vi.mock('../components/offers/offerChains', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/offers/offerChains')>();
+  return { ...actual, negotiationRounds: () => [] };
+});
 vi.mock('../components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../components/SkeletonLoader', () => ({ SkeletonLoader: () => null }));
 vi.mock('../components/OfflineBanner', () => ({ OfflineBanner: () => null }));

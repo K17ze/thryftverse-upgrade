@@ -94,6 +94,9 @@ const PARAM_VALIDATED_SCREENS: ReadonlySet<string> = new Set([
   'VerificationResponse',
   'CollectionDetail',
   'Browse',
+  // Offer lifecycle events deep-link here with the segment that contains
+  // the row — a malformed segment must not decide which tab renders.
+  'Offers',
 ]);
 
 export function resolveNotificationRoute(
@@ -131,6 +134,21 @@ export function resolveNotificationRoute(
         params: {
           conversationId: params.conversationId,
           partnerUserId: typeof params.partnerUserId === 'string' ? params.partnerUserId : undefined,
+        },
+      };
+    }
+    // Offer lifecycle events (offer.created et al.) deep-link to the Offers
+    // list with the segment that contains the row for the recipient —
+    // authorship-keyed on the backend. Both params are optional there (the
+    // screen works unscoped); a malformed value is dropped, never trusted.
+    if (screen === 'Offers') {
+      return {
+        screen: 'Offers',
+        params: {
+          listingId: typeof params.listingId === 'string' ? params.listingId : undefined,
+          segment: params.segment === 'sent' || params.segment === 'received'
+            ? params.segment
+            : undefined,
         },
       };
     }

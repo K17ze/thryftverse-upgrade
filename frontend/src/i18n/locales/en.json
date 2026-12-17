@@ -3575,7 +3575,7 @@
     },
     "empty": {
       "receivedTitle": "No offers yet",
-      "receivedBody": "Offers from buyers land here.",
+      "receivedBody": "Offers made to you land here.",
       "sentTitle": "No offers sent",
       "sentBody": "Offers you make on listings land here."
     },
