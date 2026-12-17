@@ -61,6 +61,12 @@ const listLooksQuerySchema = z.object({
   creatorId: z.string().optional(),
   status: z.enum(['draft', 'published', 'archived']).optional(),
   sort: z.enum(['foryou', 'following']).default('foryou'),
+  // The saved lane (?saved=true): the caller's own look saves, newest save
+  // first. Boolean-ish strings are accepted and only 'true'/'1' enable the
+  // lane — z.coerce.boolean() would read 'false' as true, which would silently
+  // turn a caller asking for the discovery feed into the saved feed.
+  saved: z.enum(['true', '1', 'false', '0']).optional()
+    .transform((value) => value === 'true' || value === '1'),
   cursor: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(120).default(40),
 });
@@ -284,6 +290,9 @@ type LookRow = {
   media_asset_id: string | null;
   /** JSONB placeholder projection of the cover media asset, or NULL. */
   cover_media: MediaPlaceholderSource | null;
+  /** The save timestamp — selected only by the saved lane (?saved=true),
+   *  where it is the ordering key and the cursor's column. */
+  saved_at?: string | null;
 };
 
 const LOOK_SELECT_COLUMNS = `
@@ -617,7 +626,9 @@ async function getAccessibleLook(
 /**
  * Register look routes on the Fastify instance:
  *   POST   /looks                          — create a look
- *   GET    /looks                          — list looks (public/auth)
+ *   GET    /looks                          — list looks (public/auth;
+ *                                            ?saved=true reads the caller's
+ *                                            own saves, newest save first)
  *   GET    /looks/:lookId                  — look detail
  *   PATCH  /looks/:lookId                  — update a look (owner/admin)
  *   DELETE /looks/:lookId                  — delete a look (owner/admin)
@@ -849,15 +860,48 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     const params = listLooksQuerySchema.parse(request.query ?? {});
     const viewerUserId = request.authUser?.userId ?? null;
 
+    // The saved lane (?saved=true) — the caller's own look saves, newest save
+    // first. It replaces the discovery lanes' ordering and filters:
+    //   • `sort` does not apply (a saved look from an unfollowed creator must
+    //     not vanish because a follow filter was also sent);
+    //   • a non-published `status` does not apply — the lane always renders
+    //     published looks, so a save of the caller's own draft never surfaces
+    //     as content;
+    //   • `creatorId` still composes ("my saves of this creator's looks") —
+    //     the join pins the viewer at $1, so it narrows on top;
+    //   • the ordering key is the SAVE timestamp (look_saves.created_at), so
+    //     the cursor pages on save time, not the look's publish time — the
+    //     same datetime-cursor shape as the discovery lanes, with their
+    //     documented same-instant limitation.
+    // Visibility is fail-closed through the shared gate exactly like every
+    // other list: a look downgraded to a tier the caller no longer passes
+    // (private tier, followers tier after unfollow, private profile) stops
+    // rendering even though the save row survives.
+    const savedLane = Boolean(params.saved) && Boolean(viewerUserId);
+    if (params.saved && !viewerUserId) {
+      // Saved is inherently personal; an anonymous caller has no saves. Same
+      // posture as sort=following below.
+      return { items: [], nextCursor: null };
+    }
+
     const conditions: string[] = ['1 = 1'];
     const args: unknown[] = [];
 
+    // The saved lane's viewer id is pushed FIRST so the FROM-clause join can
+    // reference it as $1 and every later condition keeps composing off
+    // args.length exactly as the discovery lanes do.
+    if (savedLane) {
+      args.push(viewerUserId);
+    }
+
     if (params.creatorId) {
+      // Composes with the saved lane ("my saves of this creator's looks") —
+      // the join pins the viewer at $1, so this narrows on top of it.
       conditions.push(`l.creator_id = $${args.length + 1}`);
       args.push(params.creatorId);
     }
 
-    if (params.sort === 'following') {
+    if (!savedLane && params.sort === 'following') {
       if (!viewerUserId) {
         return { items: [], nextCursor: null };
       }
@@ -870,11 +914,12 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     }
 
     if (params.cursor) {
-      conditions.push(`l.created_at < $${args.length + 1}::timestamptz`);
+      const cursorColumn = savedLane ? 'saved.created_at' : 'l.created_at';
+      conditions.push(`${cursorColumn} < $${args.length + 1}::timestamptz`);
       args.push(params.cursor);
     }
 
-    if (params.status && params.status !== 'published') {
+    if (!savedLane && params.status && params.status !== 'published') {
       if (!viewerUserId) {
         return { items: [] };
       }
@@ -885,24 +930,33 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     } else {
       conditions.push(`l.status = 'published'`);
       if (viewerUserId) {
-        conditions.push(lookVisibilityConditionSql(args.length + 1));
-        args.push(viewerUserId);
+        if (savedLane) {
+          // The join's $1 already carries the viewer — the gate reuses it
+          // instead of pushing a second copy of the same id.
+          conditions.push(lookVisibilityConditionSql(1));
+        } else {
+          conditions.push(lookVisibilityConditionSql(args.length + 1));
+          args.push(viewerUserId);
+        }
       } else {
         conditions.push(lookVisibilityConditionSql(null));
       }
     }
 
-    if (params.creatorId && viewerUserId && params.creatorId !== viewerUserId && params.status && params.status !== 'published') {
+    if (!savedLane && params.creatorId && viewerUserId && params.creatorId !== viewerUserId && params.status && params.status !== 'published') {
+      // The creator-tab draft/archived guard — the saved lane forces the
+      // published path, so it never reaches this state.
       return { items: [] };
     }
 
     const looksResult = await db.query<LookRow>(
       `
-        SELECT ${LOOK_SELECT_COLUMNS}
+        SELECT ${LOOK_SELECT_COLUMNS}${savedLane ? ', saved.created_at AS saved_at' : ''}
         FROM looks l
+        ${savedLane ? 'JOIN look_saves saved ON saved.look_id = l.id AND saved.user_id = $1' : ''}
         LEFT JOIN users u ON u.id = l.creator_id
         WHERE ${conditions.join(' AND ')}
-        ORDER BY l.created_at DESC
+        ORDER BY ${savedLane ? 'saved.created_at' : 'l.created_at'} DESC
         LIMIT $${args.length + 1}
       `,
       [...args, params.limit + 1]
@@ -911,8 +965,12 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     const hasMore = looksResult.rows.length > params.limit;
     const pageRows = hasMore ? looksResult.rows.slice(0, params.limit) : looksResult.rows;
     const items = await enrichLooks(db, pageRows, viewerUserId);
+    // The saved lane's cursor is the last row's SAVE time — its ordering key —
+    // not the look's publish time.
     const nextCursor = hasMore
-      ? pageRows[pageRows.length - 1]?.created_at ?? null
+      ? (savedLane
+          ? pageRows[pageRows.length - 1]?.saved_at ?? null
+          : pageRows[pageRows.length - 1]?.created_at ?? null)
       : null;
 
     return { items, nextCursor };

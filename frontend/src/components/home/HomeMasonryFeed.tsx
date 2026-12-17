@@ -8,16 +8,24 @@ import Reanimated, {
 import { Space, FeedLayout } from '../../theme/designTokens';
 import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
+import { LookMasonryTile } from '../look/LookMasonryTile';
 import { HomeLookBreak } from './HomeLookBreak';
-import { homeFeedPlaybackKey, isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
+import { homeFeedPlaybackKey, isLookItem, isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
 import { editorialRowWidth } from './homeFeedEditorial';
-export { isLookMarker, isSupportMarker } from '../../presentation/homeFeedComposition';
-export type { FeedDataItem, LookFeedMarker } from '../../presentation/homeFeedComposition';
+export { isLookMarker, isSupportMarker, isLookItem } from '../../presentation/homeFeedComposition';
+export type { FeedDataItem, LookFeedMarker, LookFeedItemVM } from '../../presentation/homeFeedComposition';
 
 export function extractFeedImageUri(item: FeedDataItem): string | null {
   if (isSupportMarker(item)) return null;
   if (isLookMarker(item)) {
     return item.looks[0]?.mediaUri ?? null;
+  }
+  if (isLookItem(item)) {
+    // A look tile renders its poster for video — the m3u8 source is never
+    // the prefetch key the renderer reads.
+    return item.look.mediaType === 'video'
+      ? (item.look.posterUrl ?? item.look.mediaUrl)
+      : item.look.mediaUrl;
   }
   return item.media.posterUri || item.media.uri || null;
 }
@@ -56,6 +64,8 @@ export interface HomeMasonryFeedProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   formatPrice: (...args: any[]) => string;
   onTilePress: (routeId: string | undefined, initialMediaUri?: string) => void;
+  /** A single-look tile was pressed (the Following tab's union lane). */
+  onLookTilePress?: (lookId: string) => void;
   onTileLongPress: (item: HomeDiscoveryItemVM) => void;
   /** Opens feed options for the selected listing. */
   onHideTile: (item: HomeDiscoveryItemVM) => void;
@@ -81,6 +91,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   gridEdgeMargin = FeedLayout.gridEdgeMargin,
   formatPrice,
   onTilePress,
+  onLookTilePress,
   onTileLongPress,
   onHideTile,
   activePlaybackKey }, ref) {
@@ -99,7 +110,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
 
   // FlashList v2 performance: getItemType for heterogeneous row recycling.
   const getItemType = React.useCallback(
-    (item: FeedDataItem) => (isLookMarker(item) ? 'looks' : isSupportMarker(item) ? 'support' : 'listing'),
+    (item: FeedDataItem) => (isLookMarker(item) ? 'looks' : isSupportMarker(item) ? 'support' : isLookItem(item) ? 'look-item' : 'listing'),
     [],
   );
 
@@ -110,6 +121,19 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
       if (isSupportMarker(item)) return <View style={{ width: windowWidth - gridInset * 2 }}>{supportingContent}</View>;
       if (isLookMarker(item)) {
         return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} gridInset={gridInset} />;
+      }
+      // The Following tab's union lane — a followed creator's look as one
+      // media tile in the grid, through the canonical look tile.
+      if (isLookItem(item)) {
+        return (
+          <View style={styles.flashListItem}>
+            <LookMasonryTile
+              look={item.look}
+              onPress={(lookId) => onLookTilePress?.(lookId)}
+              tileWidth={gridTileWidth}
+            />
+          </View>
+        );
       }
       // Editorial tiles span the full row — pass the row width resolved by
       // the shared formula (homeFeedEditorial) so the loading skeleton
@@ -132,7 +156,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
         </View>
       );
     },
-    [supportingContent, gridTileWidth, windowWidth, gridInset, feedColumns, formatPrice, onTilePress, onTileLongPress, onHideTile, activePlaybackKey],
+    [supportingContent, gridTileWidth, windowWidth, gridInset, feedColumns, formatPrice, onTilePress, onLookTilePress, onTileLongPress, onHideTile, activePlaybackKey],
   );
 
   return (
@@ -155,9 +179,12 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
         renderItem={renderFeedItem}
         overrideItemLayout={(layout: { span?: number }, item: FeedDataItem) => {
           // Featured tiles and looks rails span the whole row they belong to
-          // (VNT-038 full-span insert grammar).
+          // (VNT-038 full-span insert grammar). A single-look tile is a
+          // regular one-cell unit like any product tile.
           if (isLookMarker(item) || isSupportMarker(item)) {
             layout.span = feedColumns;
+          } else if (isLookItem(item)) {
+            layout.span = 1;
           } else {
             layout.span = item.featured ? feedColumns : 1;
           }

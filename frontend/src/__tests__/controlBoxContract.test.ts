@@ -369,6 +369,11 @@ const FLOOR_REGISTER = [
   'components/livestream/LiveSellerQueueSheet.tsx featureBtn', // feature (pin) text action in a queue row — compact inline control beside the lot's status line, the row owns the line height
   'components/livestream/LiveSellerQueueSheet.tsx backBtn', // transparent 44×44 back target around a 16pt glyph in the picker header — hit area separated from the visible shape, the KycFlowCard close-button grammar
   'components/livestream/liveSellerStyles.ts queueFooterTarget', // the lot panel's queue footer — count and add are quiet inline text controls on the panel canvas, not full-width rows
+  // 2026-12-17 (looks department — the saved-looks read-back): the section's
+  // failed-read retry is a quiet inline text action beside the error line in
+  // the Closet's Saved-tab chrome — the ProfileUtilityRail link closure, not
+  // a full-width row. The floor is declared, not borrowed.
+  'components/closet/ClosetSavedLooksSection.tsx retryBtn', // saved-looks error-row retry — compact 44pt inline text control beside the error line, the row owns the line height
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

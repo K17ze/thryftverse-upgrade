@@ -152,11 +152,15 @@ export async function updateLookOnApi(
   });
 }
 
-export async function fetchLooksFromApi(options?: { creatorId?: string; status?: string; sort?: string; limit?: number; cursor?: string }): Promise<LookApiResponse> {
+export async function fetchLooksFromApi(options?: { creatorId?: string; status?: string; sort?: string; saved?: boolean; limit?: number; cursor?: string }): Promise<LookApiResponse> {
   const params = new URLSearchParams();
   if (options?.creatorId) params.set('creatorId', options.creatorId);
   if (options?.status) params.set('status', options.status);
   if (options?.sort) params.set('sort', options.sort);
+  // The saved lane: the caller's own look saves, newest save first. Only
+  // sent when requested — the backend enables the lane on 'true'/'1' and
+  // leaves 'false' on the discovery lanes.
+  if (options?.saved) params.set('saved', 'true');
   if (options?.limit) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
   const qs = params.toString();

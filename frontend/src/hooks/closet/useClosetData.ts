@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore';
 import { getAccountScope, isAccountScopeCurrent } from '../../lib/accountScope';
 import { useBackendData } from '../../context/BackendDataContext';
 import { fetchSavedList, type SavedListResult } from '../../services/savedListsApi';
+import { fetchLooksFromApi, type LookApiItem } from '../../services/looksApi';
 import type { Listing } from '../../domain';
 import {
   sortClosetItems,
@@ -33,6 +34,11 @@ interface UseClosetDataParams {
   endingSoonOnly: boolean;
   activeBrand: string | null;
 }
+
+/** One page of the Saved-looks rail. The backend read is cursor-paginated;
+ *  the rail's depth is deliberate — saves are a considered action, and a
+ *  rail that pages itself would paginate content nobody asked to scroll. */
+const SAVED_LOOKS_PAGE_SIZE = 24;
 
 /**
  * Owns the closet data lifecycle: store subscriptions (saved, wishlist,
@@ -86,6 +92,51 @@ export function useClosetData({
   const [wishlistSyncIncludesConflicts, setWishlistSyncIncludesConflicts] = useState(false);
   const wishlistSyncInFlight = useRef(false);
   const savedListRequestRef = useRef(0);
+
+  // ── Saved looks lane ──
+  // The Closet's Saved tab reads the look saves back: GET /looks?saved=true,
+  // newest save first, through the shared visibility gate — a look downgraded
+  // after saving stops rendering for a viewer who no longer passes it
+  // (fail-closed; the save row survives, the read does not). One page for the
+  // rail: the backend read is cursor-paginated, and the rail's depth is a
+  // product decision, not a feed's. Guests have no account-backed look saves,
+  // so the lane stays empty and its section does not render.
+  const [savedLooks, setSavedLooks] = useState<LookApiItem[]>([]);
+  const [savedLooksLoading, setSavedLooksLoading] = useState(false);
+  const [savedLooksError, setSavedLooksError] = useState(false);
+  const [savedLooksLoaded, setSavedLooksLoaded] = useState(false);
+  const savedLooksRequestRef = useRef(0);
+
+  const loadSavedLooks = useCallback(async () => {
+    const requestId = ++savedLooksRequestRef.current;
+    const scope = getAccountScope();
+    const isCurrentRequest = () => requestId === savedLooksRequestRef.current
+      && isAccountScopeCurrent(scope)
+      && scope.ownerId === (isAuthenticated ? currentUserId : null);
+    if (!isAuthenticated) {
+      setSavedLooks([]);
+      setSavedLooksError(false);
+      setSavedLooksLoaded(false);
+      return;
+    }
+    setSavedLooksLoading(true);
+    try {
+      const res = await fetchLooksFromApi({ saved: true, limit: SAVED_LOOKS_PAGE_SIZE });
+      if (!isCurrentRequest()) return;
+      setSavedLooks(res.items ?? []);
+      setSavedLooksError(false);
+    } catch {
+      if (!isCurrentRequest()) return;
+      // Keep the last-good looks — the section shows a quiet retry instead of
+      // claiming the saves are gone.
+      setSavedLooksError(true);
+    } finally {
+      if (isCurrentRequest()) {
+        setSavedLooksLoading(false);
+        setSavedLooksLoaded(true);
+      }
+    }
+  }, [currentUserId, isAuthenticated]);
 
   const loadSavedLists = useCallback(async () => {
     const scope = getAccountScope();
@@ -159,27 +210,36 @@ export function useClosetData({
       setHydratedWishlistItems([]);
       setSavedListsError(false);
       setSavedListsLoaded(false);
+      // The saved-looks lane belongs to the account too — a switch must never
+      // render the previous account's saves, even for the frame before the
+      // new owner's fetch lands.
+      setSavedLooks([]);
+      setSavedLooksError(false);
+      setSavedLooksLoaded(false);
     }
     setCollectionsLoading(true);
     void loadCollectionsFromApi()
       .then(() => { if (mounted) { setCollectionsSyncError(false); setCollectionsLoading(false); } })
       .catch(() => { if (mounted) { setCollectionsSyncError(true); setCollectionsLoading(false); } });
     void loadSavedLists();
+    void loadSavedLooks();
     return () => {
       mounted = false;
       savedListRequestRef.current += 1;
+      savedLooksRequestRef.current += 1;
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
       }
     };
-  }, [currentUserId, isAuthenticated, loadCollectionsFromApi, loadSavedLists]);
+  }, [currentUserId, isAuthenticated, loadCollectionsFromApi, loadSavedLists, loadSavedLooks]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
       // loadSavedLists owns its own error flag — a saved-list failure must
-      // not masquerade as a collections sync error in the banner copy.
-      await Promise.all([refreshListings(), loadCollectionsFromApi(), loadSavedLists()]);
+      // not masquerade as a collections sync error in the banner copy. The
+      // saved-looks lane owns its own quiet retry the same way.
+      await Promise.all([refreshListings(), loadCollectionsFromApi(), loadSavedLists(), loadSavedLooks()]);
       setCollectionsSyncError(false);
     } catch {
       setCollectionsSyncError(true);
@@ -190,7 +250,13 @@ export function useClosetData({
         setRefreshing(false);
       }, 350);
     }
-  }, [refreshListings, loadCollectionsFromApi, loadSavedLists]);
+  }, [refreshListings, loadCollectionsFromApi, loadSavedLists, loadSavedLooks]);
+
+  /** A confirmed unsave drops the row from the rail immediately — the save
+   *  was the user's action, and the surface must not keep showing it. */
+  const removeSavedLook = useCallback((lookId: string) => {
+    setSavedLooks((previous) => previous.filter((look) => look.id !== lookId));
+  }, []);
 
   // Hydrated items filtered by the live id lists (so removes reflect
   // instantly) plus any feed-resident listing for a just-added id the
@@ -318,6 +384,7 @@ export function useClosetData({
     outfits,
     savedItems,
     wishlistItems,
+    savedLooks,
     // backend/sync state
     isSyncing,
     lastError,
@@ -326,6 +393,9 @@ export function useClosetData({
     collectionsSyncError,
     savedListsError,
     savedListsLoaded,
+    savedLooksLoading,
+    savedLooksError,
+    savedLooksLoaded,
     wishlistIntents,
     wishlistSyncing,
     wishlistSyncIncludesConflicts,
@@ -346,5 +416,9 @@ export function useClosetData({
     handleRefresh,
     syncWishlistChanges,
     dismissWishlistConflicts,
+    removeSavedLook,
+    // The lane's own re-read — the screen refocuses it when the user returns
+    // from a pushed look detail, so a save/unsave made there is not stale here.
+    reloadSavedLooks: loadSavedLooks,
   };
 }

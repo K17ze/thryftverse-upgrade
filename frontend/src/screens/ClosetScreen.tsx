@@ -8,7 +8,7 @@ import {
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -41,8 +41,10 @@ import { ClosetIdentityStrip } from '../components/closet/ClosetIdentityStrip';
 import { ClosetListingSection } from '../components/closet/ClosetListingSection';
 import { ClosetCollectionsSection } from '../components/closet/ClosetCollectionsSection';
 import { ClosetOutfitsSection } from '../components/closet/ClosetOutfitsSection';
+import { ClosetSavedLooksSection } from '../components/closet/ClosetSavedLooksSection';
 import { SaveToCollectionModal } from '../components/ui/SaveToCollectionModal';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
+import { useStore } from '../store/useStore';
 import type { Listing } from '../domain';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -60,6 +62,9 @@ export default function ClosetScreen() {
   const { t: translate } = useAppTranslation('closet');
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
+  // The saved-looks lane is account-backed — a guest has no look saves, so
+  // the section does not render for them rather than claiming an empty list.
+  const isAuthenticated = useStore((state) => state.isAuthenticated);
 
   const [activeTab, setActiveTab] = useState<ClosetTabKey>('SAVED');
   const [searchQuery, setSearchQuery] = useState('');
@@ -76,6 +81,7 @@ export default function ClosetScreen() {
     outfits,
     savedItems,
     wishlistItems,
+    savedLooks,
     isSyncing,
     lastError,
     refreshing,
@@ -83,6 +89,9 @@ export default function ClosetScreen() {
     collectionsSyncError,
     savedListsError,
     savedListsLoaded,
+    savedLooksLoading,
+    savedLooksError,
+    savedLooksLoaded,
     wishlistIntents,
     wishlistSyncing,
     wishlistSyncIncludesConflicts,
@@ -100,6 +109,8 @@ export default function ClosetScreen() {
     handleRefresh,
     syncWishlistChanges,
     dismissWishlistConflicts,
+    removeSavedLook,
+    reloadSavedLooks,
   } = useClosetData({ activeTab, searchQuery, sortBy, showPriceDropsOnly, endingSoonOnly, activeBrand });
 
   const { scrollY, scrollHandler, headerBgStyle } = useClosetScroll();
@@ -146,6 +157,30 @@ export default function ClosetScreen() {
     haptic.medium();
     navigation.navigate('CreateCollection');
   }, [haptic, navigation]);
+
+  // Stable rail handler — a saved look opens its detail, the same destination
+  // every other look tile routes to.
+  const handleOpenSavedLook = useCallback(
+    (lookId: string) => {
+      haptic.light();
+      navigation.navigate('LookDetail', { lookId });
+    },
+    [haptic, navigation],
+  );
+
+  // Cross-surface propagation (§37.6): the rail must reflect a save or unsave
+  // made while the screen sat behind a pushed look detail. Refocus refetches
+  // the lane — the mount read already ran, so the first focus is skipped.
+  const savedLooksFocusedOnceRef = React.useRef(false);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!savedLooksFocusedOnceRef.current) {
+        savedLooksFocusedOnceRef.current = true;
+        return;
+      }
+      if (isAuthenticated) void reloadSavedLooks();
+    }, [isAuthenticated, reloadSavedLooks])
+  );
 
   const handleCreateOutfit = useCallback(() => {
     haptic.medium();
@@ -328,6 +363,23 @@ export default function ClosetScreen() {
           moment, not a footer (AGENTS.md §4 — no card-on-card, hierarchy). */}
       {closetStats.totalItems > 0 ? (
         <ClosetIdentityStrip stats={closetStats} />
+      ) : null}
+
+      {/* Saved looks — the read-back of the look save, on the Saved tab only.
+          It rides the chrome as the grid's list header, so it scrolls away
+          with the tabs and the inventory below stays the tab's dominant
+          content. Skeleton until the first read settles (the same
+          hydrate-truthfulness gate the saved lists use), a quiet retry when
+          the read failed, and an honest empty line when there are none. */}
+      {isAuthenticated && activeTab === 'SAVED' ? (
+        <ClosetSavedLooksSection
+          looks={savedLooks}
+          isLoading={savedLooksLoading || (!savedLooksLoaded && savedLooks.length === 0)}
+          hasError={savedLooksError && savedLooks.length === 0}
+          onRetry={() => void handleRefresh()}
+          onPressLook={handleOpenSavedLook}
+          onUnsaved={removeSavedLook}
+        />
       ) : null}
     </>
   );

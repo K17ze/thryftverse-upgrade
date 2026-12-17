@@ -14820,6 +14820,12 @@
       "wishlistTitle": "Your wishlist is empty",
       "wishlistBody": "Keep the pieces you want to come back to."
     },
+    "savedLooks": {
+      "sectionTitle": "Saved looks",
+      "emptyTitle": "No saved looks yet",
+      "emptyBody": "Looks you save from a creator will appear here.",
+      "errorBody": "Saved looks couldn't load."
+    },
     "collections": {
       "syncTitle": "Couldn't load collections",
       "syncBody": "Your collections couldn't be synced. Check your connection and try again.",

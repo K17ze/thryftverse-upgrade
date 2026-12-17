@@ -3,10 +3,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Listing } from '../domain';
+import type { LookApiItem } from '../services/looksApi';
 
 const mocks = vi.hoisted(() => ({
   currentUser: { id: 'buyer-1' } as { id: string } | null,
-  following: vi.fn(), window: vi.fn(),
+  following: vi.fn(), window: vi.fn(), looks: vi.fn(),
 }));
 vi.mock('../store/useStore', () => ({
   useStore: Object.assign((selector: (state: typeof mocks) => unknown) => selector(mocks), {
@@ -15,6 +16,7 @@ vi.mock('../store/useStore', () => ({
 }));
 vi.mock('../services/profileApi', () => ({ fetchFollowing: mocks.following }));
 vi.mock('../services/marketApi', () => ({ fetchFollowingListingWindow: mocks.window }));
+vi.mock('../services/looksApi', () => ({ fetchLooksFromApi: mocks.looks }));
 vi.mock('../services/listingMapper', () => ({ mapBackendListings: (rows: Listing[]) => rows }));
 import { useFollowingFeed } from '../hooks/useFollowingFeed';
 
@@ -27,6 +29,20 @@ const feedWindow = (ids: string[], nextCursor: string | null = null) => ({
   items: ids.map((id) => row(id)),
   hasMore: nextCursor !== null,
   nextCursor,
+});
+/** One page of the union lane (GET /looks?sort=following). */
+const looksPage = (ids: string[], nextCursor: string | null = null) => ({
+  items: ids.map((id) => look(id)),
+  nextCursor,
+});
+const look = (id: string): LookApiItem => ({
+  id, creatorId: 'creator-1',
+  creator: { id: 'creator-1', username: 'creator1', avatar: null },
+  title: id, caption: '', mediaUrl: `https://cdn.test/${id}.jpg`,
+  visibility: 'public', status: 'published',
+  createdAt: '2026-10-15T12:00:00Z',
+  tags: [], likeCount: 0, commentCount: 0, saveCount: 0,
+  likedByViewer: false, savedByViewer: false,
 });
 const followPage = (...ids: string[]) => ({
   items: ids.map(id => ({ id, username: id, avatar: null, displayName: null })), nextCursor: null,
@@ -68,8 +84,11 @@ async function mount(options: { follow?: boolean } = {}) {
   return { tree, render, client };
 }
 const ids = () => latest.listings.map(item => item.id);
+const lookIds = () => latest.looks.map(item => item.id);
 /** Every window request the hook made, in order. */
 const requests = () => mocks.window.mock.calls.map(call => call[0] as { limit: number; cursor?: string | null });
+/** Every looks-lane request the hook made, in order. */
+const lookRequests = () => mocks.looks.mock.calls.map(call => call[0] as { sort: string; limit: number; cursor?: string });
 /** The exact value HomeScreen feeds its empty-state decision. */
 const claimsNoSellers = () => latest.membershipKnown && !latest.hasFollowing;
 
@@ -78,6 +97,9 @@ describe('Following feed window and account isolation', () => {
     mocks.currentUser = { id: 'buyer-1' };
     mocks.following.mockReset().mockResolvedValue(followPage('seller-1'));
     mocks.window.mockReset().mockResolvedValue(feedWindow(['kept']));
+    // Terminal by default: the union lane answered and ended, so the
+    // pre-union tests below keep their exact request counts.
+    mocks.looks.mockReset().mockResolvedValue(looksPage([]));
   });
   afterEach(async () => { await act(async () => { trees.splice(0).forEach(tree => tree.unmount()); }); });
 
@@ -235,16 +257,105 @@ describe('Following feed window and account isolation', () => {
     mocks.currentUser = { id: 'buyer-2' };
     mocks.following.mockResolvedValue(followPage('seller-2'));
     mocks.window.mockResolvedValue(feedWindow(['new-account']));
+    mocks.looks.mockResolvedValue(looksPage(['look-new']));
     await act(async () => { tree.update(render()); });
     expect(ids()).toEqual(['new-account']);
+    expect(lookIds()).toEqual(['look-new']);
     await act(async () => { slow.resolve(feedWindow(['old-account'])); });
     expect(ids()).toEqual(['new-account']);
     mocks.currentUser = null;
     await act(async () => { tree.update(render()); });
     expect(ids()).toEqual([]);
+    expect(lookIds()).toEqual([]);
     expect(latest.followingUsers).toEqual([]);
     expect(latest.isLoading).toBe(false);
     expect(latest.isRefreshing).toBe(false);
     expect(latest.error).toBeNull();
+  });
+});
+
+describe('Following feed union lane — followed creators\' looks', () => {
+  beforeEach(() => {
+    mocks.currentUser = { id: 'buyer-1' };
+    mocks.following.mockReset().mockResolvedValue(followPage('seller-1'));
+    mocks.window.mockReset().mockResolvedValue(feedWindow(['kept']));
+    mocks.looks.mockReset().mockResolvedValue(looksPage([]));
+  });
+  afterEach(async () => { await act(async () => { trees.splice(0).forEach(tree => tree.unmount()); }); });
+
+  it('carries the followed creators\' looks into the feed state', async () => {
+    mocks.looks.mockResolvedValue(looksPage(['look-1', 'look-2']));
+    await mount();
+    expect(ids()).toEqual(['kept']);
+    expect(lookIds()).toEqual(['look-1', 'look-2']);
+    // One union request per feed page — same cadence as the listings window.
+    expect(lookRequests()[0]).toEqual({ sort: 'following', limit: 24, cursor: undefined });
+  });
+
+  it('continues past the listings window while the looks lane has ground to cover', async () => {
+    // The listings window is terminal; the looks lane still pages.
+    mocks.window.mockResolvedValue(feedWindow(['a1'], null));
+    mocks.looks
+      .mockResolvedValueOnce(looksPage(['look-1'], 'LOOK_CURSOR'))
+      .mockResolvedValueOnce(looksPage(['look-1', 'look-2'], null));
+
+    await mount();
+    expect(ids()).toEqual(['a1']);
+    expect(lookIds()).toEqual(['look-1']);
+    // The feed continues: the listings window ending is not the feed ending.
+    expect(latest.hasMore).toBe(true);
+
+    await act(async () => { await latest.loadNextPage(); });
+    // The exhausted listings lane is NOT re-read — a null-cursor re-read would
+    // reset it to its first page.
+    expect(mocks.window).toHaveBeenCalledTimes(1);
+    // The looks lane re-read with its own cursor and appends, deduped.
+    expect(lookRequests()[1]).toEqual({ sort: 'following', limit: 24, cursor: 'LOOK_CURSOR' });
+    expect(lookIds()).toEqual(['look-1', 'look-2']);
+    expect(latest.hasMore).toBe(false);
+  });
+
+  it('a failed looks page never blanks or errors the feed, and the lane re-reads itself', async () => {
+    mocks.looks.mockRejectedValueOnce(new Error('http://private.test/looks?token=secret'));
+    await mount();
+    // The listings feed is intact and the error surface stays clean — a looks
+    // outage costs missing looks, never a missing feed.
+    expect(ids()).toEqual(['kept']);
+    expect(lookIds()).toEqual([]);
+    expect(latest.error).toBeNull();
+    expect(latest.loadMoreError).toBeNull();
+
+    // The lane's cursor was held, not ended — the next page re-reads it.
+    mocks.looks.mockResolvedValueOnce(looksPage(['look-retry']));
+    await act(async () => { await latest.loadNextPage(); });
+    expect(mocks.window).toHaveBeenCalledTimes(1);
+    expect(lookIds()).toEqual(['look-retry']);
+  });
+
+  it('replaces the looks window on refresh so unfollowed creators\' looks cannot linger', async () => {
+    mocks.looks
+      .mockResolvedValueOnce(looksPage(['old-look']))
+      .mockResolvedValueOnce(looksPage(['new-look']));
+
+    await mount();
+    expect(lookIds()).toEqual(['old-look']);
+
+    await act(async () => { await latest.refresh(); });
+    expect(lookIds()).toEqual(['new-look']);
+    expect(lookRequests()[1]).toEqual({ sort: 'following', limit: 24, cursor: undefined });
+  });
+
+  it('re-reads the looks lane after a follow mutation, replacing the window', async () => {
+    const { tree, render } = await mount({ follow: true });
+    expect(lookIds()).toEqual([]);
+
+    // The viewer follows a creator who publishes looks; the refresh must
+    // replace the lane, not append to it.
+    mocks.following.mockResolvedValueOnce(followPage('seller-1', 'creator-1'));
+    mocks.looks.mockResolvedValueOnce(looksPage(['creator-look']));
+
+    await act(async () => { await followSeller('creator-1'); });
+    await act(async () => { tree.update(render()); });
+    expect(lookIds()).toEqual(['creator-look']);
   });
 });

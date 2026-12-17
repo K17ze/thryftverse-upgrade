@@ -3,14 +3,16 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { LIGHT_COLORS } from '../constants/colors';
 import { HomeMasonryFeed, extractFeedImageUri, type FeedDataItem } from '../components/home/HomeMasonryFeed';
-import { composeHomeFeed, firstViewableHomeClip, homeFeedPlaybackKey, isLookMarker, isSupportMarker } from '../presentation/homeFeedComposition';
+import { composeHomeFeed, firstViewableHomeClip, homeFeedPlaybackKey, isLookItem, isLookMarker, isSupportMarker, mergeFeedByRecency, toHomeLookItemVM } from '../presentation/homeFeedComposition';
 import { useViewabilityPlayback } from '../hooks/useViewabilityPlayback';
 import { toHomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
+import type { LookApiItem } from '../services/looksApi';
 
 vi.mock('@shopify/flash-list', () => ({ FlashList: (props: Record<string, unknown>) => React.createElement('feed-list', props) }));
 vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
 vi.mock('../components/discover/HomeDiscoveryCard', () => ({ HomeDiscoveryCard: (props: Record<string, unknown>) => React.createElement('product-card', props) }));
 vi.mock('../components/home/HomeLookBreak', () => ({ HomeLookBreak: () => React.createElement('look-rail') }));
+vi.mock('../components/look/LookMasonryTile', () => ({ LookMasonryTile: (props: Record<string, unknown>) => React.createElement('look-tile', props) }));
 vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
 vi.mock('../components/AnimatedPressable', () => ({ AnimatedPressable: (props: Record<string, unknown>) => React.createElement('animated-pressable', props) }));
 vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => key }) }));
@@ -100,5 +102,100 @@ describe('home heterogeneous discovery composition', () => {
       await act(async () => tree?.unmount());
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Following tab union lane — looks interleaved with listings', () => {
+  const look = (id: string, createdAt: string): LookApiItem => ({
+    id, creatorId: 'creator-1',
+    creator: { id: 'creator-1', username: 'creator1', avatar: null },
+    title: id, caption: '', mediaUrl: `https://cdn.test/${id}.jpg`,
+    mediaType: 'image', visibility: 'public', status: 'published',
+    createdAt, tags: [], likeCount: 0, commentCount: 0, saveCount: 0,
+    likedByViewer: false, savedByViewer: false,
+  });
+
+  it('interleaves the two sources by createdAt DESC — recency decides, not lane', () => {
+    // Both sources arrive newest-first within themselves; the merge
+    // interleaves them so a newer look outranks an older listing.
+    const listings = [
+      { item: { id: 'l1' }, at: '2026-12-03T00:00:00Z' },
+      { item: { id: 'l2' }, at: '2026-12-01T00:00:00Z' },
+    ];
+    const looks = [
+      { item: { id: 'k1' }, at: '2026-12-04T00:00:00Z' },
+      { item: { id: 'k2' }, at: '2026-12-02T00:00:00Z' },
+    ];
+    expect(mergeFeedByRecency(listings, looks)).toEqual([
+      { id: 'k1' }, { id: 'l1' }, { id: 'k2' }, { id: 'l2' },
+    ]);
+  });
+
+  it('sorts rows with a missing or unparseable timestamp last and keeps source order on ties', () => {
+    const merged = mergeFeedByRecency(
+      [{ item: 'listed', at: null }, { item: 'dated', at: '2026-12-01T00:00:00Z' }],
+      [{ item: 'junk', at: 'not-a-date' }, { item: 'tie-listing', at: '2026-12-01T00:00:00Z' }],
+    );
+    // The junk row sorts last (0 epoch), the dated rows lead, and the tie
+    // keeps source order — listings ahead of looks (Array#sort is stable).
+    expect(merged).toEqual(['dated', 'tie-listing', 'listed', 'junk']);
+  });
+
+  it('namespaces the look VM id so a keyset repeat cannot collide with a listing key', () => {
+    const vm = toHomeLookItemVM(look('abc', '2026-12-01T00:00:00Z'));
+    expect(vm.id).toBe('look_abc');
+    expect(vm.type).toBe('look-item');
+    expect(isLookItem(vm)).toBe(true);
+    expect(isLookMarker(vm)).toBe(false);
+    // The listing tile's key namespace is untouched.
+    expect(isLookItem(product)).toBe(false);
+  });
+
+  it('a look tile never claims playback and prefetches its still cover', () => {
+    const vm = toHomeLookItemVM(look('abc', '2026-12-01T00:00:00Z'));
+    // The regression this guards: homeFeedPlaybackKey reads item.media, which
+    // a look tile does not carry — without the guard it throws on every
+    // viewability pass over the Following tab.
+    expect(homeFeedPlaybackKey(vm)).toBeNull();
+    expect(extractFeedImageUri(vm)).toBe('https://cdn.test/abc.jpg');
+
+    const videoLook = toHomeLookItemVM({
+      ...look('vid', '2026-12-01T00:00:00Z'),
+      mediaType: 'video',
+      mediaUrl: 'https://cdn.test/vid.m3u8',
+      posterUrl: 'https://cdn.test/vid-poster.jpg',
+    });
+    expect(homeFeedPlaybackKey(videoLook)).toBeNull();
+    // A video look's tile renders the poster — the m3u8 is never the key.
+    expect(extractFeedImageUri(videoLook)).toBe('https://cdn.test/vid-poster.jpg');
+  });
+
+  it('the masonry renders a look item as one-cell tile and routes its press', async () => {
+    const vm = toHomeLookItemVM(look('abc', '2026-12-01T00:00:00Z'));
+    const openLook = vi.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<HomeMasonryFeed
+        feedOpacity={{ value: 1 } as React.ComponentProps<typeof HomeMasonryFeed>['feedOpacity']}
+        data={[vm]} contentContainerStyle={{}} onScroll={vi.fn()}
+        gridTileWidth={170} windowWidth={360} formatPrice={() => '£40'}
+        onTilePress={vi.fn()} onLookTilePress={openLook} onTileLongPress={vi.fn()}
+        onHideTile={vi.fn()} activePlaybackKey={null} />);
+    });
+    const grid = tree.root.findByType('feed-list' as never);
+    expect(grid.props.getItemType(vm)).toBe('look-item');
+    const layout: { span?: number } = {};
+    grid.props.overrideItemLayout(layout, vm);
+    // A single look occupies one row cell — not the full span the rails take.
+    expect(layout.span).toBe(1);
+
+    let tile!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tile = TestRenderer.create(grid.props.renderItem({ item: vm, index: 0 })); });
+    const lookNode = tile.root.findByType('look-tile' as never);
+    expect(lookNode.props.look.id).toBe('abc');
+    expect(lookNode.props.tileWidth).toBe(170);
+    lookNode.props.onPress('abc');
+    expect(openLook).toHaveBeenCalledWith('abc');
+    await act(async () => { tree.unmount(); tile.unmount(); });
   });
 });

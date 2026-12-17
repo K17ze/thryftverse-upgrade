@@ -59,10 +59,10 @@ import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals'
 import { matchesSignal, type DynamicSignalChip } from '../services/algorithmicSignalsService';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { PostingIndicator } from '../creator/publish/PostingIndicator';
-import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri, isLookMarker, isSupportMarker } from '../components/home/HomeMasonryFeed';
+import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri, isLookItem, isLookMarker, isSupportMarker } from '../components/home/HomeMasonryFeed';
 import { resolveCachedImageSourceUri } from '../components/CachedImage';
 import { HomeFeedFooter } from '../components/home/HomeFeedFooter';
-import { composeHomeFeed, firstViewableHomeClip } from '../presentation/homeFeedComposition';
+import { composeHomeFeed, firstViewableHomeClip, mergeFeedByRecency, toHomeLookItemVM } from '../presentation/homeFeedComposition';
 import { isEditorialIndex, toEditorialTile } from '../components/home/homeFeedEditorial';
 import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
 import { useRecentlyViewedListings } from '../hooks/useRecentlyViewed';
@@ -530,8 +530,11 @@ export default function HomeScreen() {
     [],
   );
 
-  // Following feed: transform following listings into discovery VMs
-  const followingExploreData = React.useMemo<HomeDiscoveryItemVM[]>(() => {
+  // Following feed: transform following listings into discovery VMs. The
+  // editorial rhythm is counted over the listing tiles alone — the hero and
+  // featured cadence stay a product rhythm, applied here before the looks
+  // lane interleaves below.
+  const followingListingExploreData = React.useMemo<HomeDiscoveryItemVM[]>(() => {
     return dedupeListings(followingFeed.listings).map((listing) =>
       toHomeDiscoveryItemVM(listing, {
         isSaved: savedProducts.includes(listing.id),
@@ -539,6 +542,25 @@ export default function HomeScreen() {
         followedSellerIds: followedSellerIdsSet }),
     ).map((vm, index) => (isEditorialIndex(index) ? toEditorialTile(vm) : vm));
   }, [followingFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings]);
+
+  // The Following tab is ONE feed over two sources — the union the backend's
+  // /feed/following serves (feed.ts): listings from followed sellers and
+  // looks from followed creators (GET /looks?sort=following), interleaved by
+  // createdAt DESC. Recency decides, not lane: a followed creator's look
+  // competes with a followed seller's listing on freshness, and the feed no
+  // longer shows a creator's looks as nothing but their listings. The
+  // editorial hero/featured rhythm is untouched (counted above, over the
+  // listing tiles), so a look never claims the hero slot.
+  const followingExploreData = React.useMemo<FeedDataItem[]>(() => {
+    if (followingFeed.looks.length === 0) return followingListingExploreData;
+    const createdAtByListingId = new Map(
+      followingFeed.listings.map((listing) => [listing.id, listing.createdAt ?? null]),
+    );
+    return mergeFeedByRecency<FeedDataItem>(
+      followingListingExploreData.map((vm) => ({ item: vm, at: createdAtByListingId.get(vm.routeId) ?? null })),
+      followingFeed.looks.map((look) => ({ item: toHomeLookItemVM(look), at: look.createdAt ?? null })),
+    );
+  }, [followingListingExploreData, followingFeed.listings, followingFeed.looks]);
 
   // For You feed: transform personalised recommendations into discovery VMs
   const forYouExploreData = React.useMemo<HomeDiscoveryItemVM[]>(() => {
@@ -559,8 +581,10 @@ export default function HomeScreen() {
   const forYouHasError = feedMode === 'foryou' && forYouFeed.error !== null && forYouFeed.listings.length === 0;
   const forYouIsDegraded = feedMode === 'foryou' && forYouFeed.serveMode === 'degraded_baseline' && forYouFeed.listings.length > 0;
 
-  // Base feed data switches between Following and For You feeds.
-  const baseFeedData = React.useMemo(() => {
+  // Base feed data switches between Following and For You feeds. The
+  // Following lane carries listing tiles and single-look tiles; For You stays
+  // the listing serve.
+  const baseFeedData = React.useMemo<FeedDataItem[]>(() => {
     if (feedMode === 'following') {
       return followingExploreData;
     }
@@ -733,6 +757,13 @@ export default function HomeScreen() {
     openProductDetail(navigation, { referenceKind: 'listing', canonicalId: routeId, initialMediaUri, sourceSurface: 'HomeScreen' });
   }, [navigation, haptic]);
 
+  // The Following tab's union lane — a look tile opens its detail, the same
+  // destination every other look surface routes to.
+  const handleLookTilePress = React.useCallback((lookId: string) => {
+    haptic.selection();
+    navigation.navigate('LookDetail', { lookId });
+  }, [navigation, haptic]);
+
   const handleTileLongPress = React.useCallback((item: HomeDiscoveryItemVM) => {
     haptic.medium(); // ELEVATED: Medium haptic for long press
     setPeekItem(item);
@@ -874,6 +905,15 @@ export default function HomeScreen() {
         uris.push(uri);
         continue;
       }
+      if (isLookItem(item)) {
+        // A look tile's cover is a still (the poster for video) resolved
+        // through the CDN ladder at the tile width — looks carry no listing
+        // derivative records, so no derivatives are passed.
+        uris.push(resolveCachedImageSourceUri(uri, {
+          downscaleWidth: Math.round(gridTileWidth),
+        }));
+        continue;
+      }
       // Product tiles render through the derivative/CDN ladder at the grid
       // tile width (HomeDiscoveryCard → CanonicalMediaPreview), so warming
       // the raw URI heats a cache key nothing reads. Resolve the exact
@@ -938,11 +978,13 @@ export default function HomeScreen() {
             onFeedModeChange={handleFeedModeChange}
             // The tab badge is a total, and a windowed feed only knows its
             // total once the window closes. While a cursor remains, the honest
-            // value is unknown and no number is drawn.
+            // value is unknown and no number is drawn. The total counts the
+            // tab's whole feed — the union of followed sellers' listings and
+            // followed creators' looks.
             followingListingCount={
               followingFeed.hasMore || followingFeed.isLoadingMore || followingFeed.loadMoreError
                 ? null
-                : followingFeed.listings.length
+                : followingFeed.listings.length + followingFeed.looks.length
             }
             signals={dynamicSignals}
             selectedSignal={selectedSignalChip}
@@ -1003,6 +1045,7 @@ export default function HomeScreen() {
         gridEdgeMargin={windowGutter}
         formatPrice={formatFromFiat}
         onTilePress={handleTilePress}
+        onLookTilePress={handleLookTilePress}
         onTileLongPress={handleTileLongPress}
         onHideTile={handleHideTile}
         activePlaybackKey={activePlaybackKey}
