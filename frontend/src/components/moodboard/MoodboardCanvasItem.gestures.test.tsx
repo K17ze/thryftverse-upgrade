@@ -1,11 +1,13 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AspectRatio } from '../../theme/designTokens';
 
 const mocks = vi.hoisted(() => ({
   gestures: [] as Array<{ kind: string; callbacks: Record<string, (...args: any[]) => void> }>,
   composedGesture: null as null | { kind: string },
+  cachedImageUris: [] as string[],
 }));
 
 vi.mock('react-native-gesture-handler', () => {
@@ -45,13 +47,30 @@ vi.mock('../../theme/ThemeContext', () => ({
 }));
 vi.mock('../../hooks/useHaptic', () => ({ useHaptic: () => ({ light: vi.fn() }) }));
 vi.mock('../../hooks/useFormattedPrice', () => ({ useFormattedPrice: () => ({ formatFromFiat: () => '£10' }) }));
-vi.mock('../CachedImage', () => ({ CachedImage: () => null }));
+// The recorded uri lets a test assert WHICH image a tile asked for — the
+// attribution avatar, or no media at all on an unavailable tile.
+vi.mock('../CachedImage', () => ({
+  CachedImage: ({ uri }: { uri?: string }) => {
+    if (typeof uri === 'string') mocks.cachedImageUris.push(uri);
+    return null;
+  },
+}));
 vi.mock('../common/AppIcon', () => ({ AppIcon: () => null }));
+// This file asserts on the words a person reads, so it reads them out of the
+// English bundle the app loads — not out of the component source.
+vi.mock('../../i18n/useAppTranslation', async () => {
+  const { appTranslationWithEnglish } = await import('../../__tests__/helpers/englishCopy');
+  return appTranslationWithEnglish();
+});
 
 import { CanvasItem } from './MoodboardCanvasItem';
 import type { MoodboardItem } from '../../services/moodboardApi';
 
-beforeEach(() => { mocks.gestures.length = 0; mocks.composedGesture = null; });
+beforeEach(() => {
+  mocks.gestures.length = 0;
+  mocks.composedGesture = null;
+  mocks.cachedImageUris.length = 0;
+});
 
 describe('CanvasItem simultaneous transform callbacks', () => {
   it('commits the corrected shared center after pinch updates during a pan', () => {
@@ -142,6 +161,179 @@ describe('CanvasItem simultaneous transform callbacks', () => {
     act(() => mocks.gestures.find((gesture) => gesture.kind === 'tap')?.callbacks.onEnd({ x: 10, y: 10 }));
     expect(onSelect).toHaveBeenCalledWith('public-item');
     expect(onPositionCommit).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Curation grammar — the looks-backlog item 4 contracts on the tile:
+//   - viewer-mode tap opens the item's source (look / listing);
+//   - edit-mode tap stays selection even with tap-through wired;
+//   - tiles with no source, and unavailable tiles, keep selection;
+//   - a look item renders its source creator's attribution only when that
+//     creator is not the board's curator;
+//   - an unavailable tile renders the honest unavailable state and never
+//     asks for media.
+// ---------------------------------------------------------------------------
+
+const CURATOR = 'curator-board';
+const SOURCE_CREATOR = 'creator-look';
+
+function curationItem(overrides: Partial<MoodboardItem> = {}): MoodboardItem {
+  return {
+    id: 'look-item',
+    sourceType: 'look',
+    listingId: '',
+    sourceLookId: 'look-src',
+    mediaAssetId: null,
+    imageUri: 'https://example.test/look.jpg',
+    videoUri: '',
+    mediaType: 'image',
+    title: 'Curated look',
+    caption: '',
+    price: 0,
+    aspectRatio: AspectRatio.square,
+    position: { x: 0.5, y: 0.5, scale: 1, rotation: 0 },
+    addedAt: '2026-01-01T00:00:00.000Z',
+    sourceCreator: { id: SOURCE_CREATOR, name: 'Aya', avatar: 'https://example.test/aya.png' },
+    sourceUnavailable: false,
+    isDemo: false,
+    revision: 1,
+    ...overrides,
+  };
+}
+
+function renderCurationItem(props: Partial<React.ComponentProps<typeof CanvasItem>>) {
+  const onSelect = vi.fn();
+  const onOpenSource = vi.fn();
+  const onPositionCommit = vi.fn();
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(
+      <CanvasItem
+        item={curationItem()}
+        canvasWidth={300}
+        canvasHeight={300}
+        isSelected={false}
+        multiSelectMode={false}
+        reducedMotion
+        onSelect={onSelect}
+        onPositionCommit={onPositionCommit}
+        onLongPress={vi.fn()}
+        onOpenSource={onOpenSource}
+        curatorId={CURATOR}
+        {...props}
+      />,
+    );
+  });
+  const tap = () =>
+    act(() =>
+      mocks.gestures.find((gesture) => gesture.kind === 'tap')?.callbacks.onEnd({ x: 10, y: 10 }),
+    );
+  return { tree, onSelect, onOpenSource, onPositionCommit, tap };
+}
+
+const renderedTexts = (tree: TestRenderer.ReactTestRenderer) =>
+  tree.root
+    .findAllByType(Text)
+    .map((node) => String(node.props.children ?? ''))
+    .join('|');
+
+describe('CanvasItem curation grammar', () => {
+  it('a viewer tapping a look tile opens the source instead of selecting', () => {
+    const { onSelect, onOpenSource, tap, tree } = renderCurationItem({ editable: false });
+    tap();
+    expect(onOpenSource).toHaveBeenCalledTimes(1);
+    expect(onOpenSource.mock.calls[0][0].id).toBe('look-item');
+    expect(onSelect).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it('a viewer tapping a listing tile opens the product source', () => {
+    const { onOpenSource, onSelect, tap, tree } = renderCurationItem({
+      editable: false,
+      item: curationItem({
+        sourceType: 'listing',
+        listingId: 'listing-9',
+        sourceLookId: null,
+        sourceCreator: null,
+      }),
+    });
+    tap();
+    expect(onOpenSource).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it('edit mode keeps tap as selection even with tap-through wired', () => {
+    const { onSelect, onOpenSource, tap, tree } = renderCurationItem({ editable: true });
+    tap();
+    expect(onSelect).toHaveBeenCalledWith('look-item');
+    expect(onOpenSource).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it('a viewer tapping a tile with no source keeps selection', () => {
+    const { onSelect, onOpenSource, tap, tree } = renderCurationItem({
+      editable: false,
+      item: curationItem({
+        sourceType: 'media',
+        sourceLookId: null,
+        sourceCreator: null,
+      }),
+    });
+    tap();
+    expect(onSelect).toHaveBeenCalledWith('look-item');
+    expect(onOpenSource).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it('an unavailable look tile never opens, renders no media, and says so', () => {
+    const { onSelect, onOpenSource, tap, tree } = renderCurationItem({
+      editable: false,
+      item: curationItem({
+        sourceUnavailable: true,
+        imageUri: '',
+        videoUri: '',
+        sourceCreator: null,
+      }),
+    });
+    tap();
+    expect(onOpenSource).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith('look-item');
+    // The honest unavailable state: no media requested, the label rendered.
+    expect(mocks.cachedImageUris).toHaveLength(0);
+    expect(renderedTexts(tree)).toContain('Unavailable');
+    act(() => tree.unmount());
+  });
+
+  it('renders the source creator attribution when it differs from the curator', () => {
+    const { tree } = renderCurationItem({ editable: false });
+    // The visual chip carries the avatar; the announcement carries the name.
+    expect(mocks.cachedImageUris).toContain('https://example.test/aya.png');
+    expect(renderedTexts(tree)).toContain('Aya');
+    act(() => tree.unmount());
+  });
+
+  it('hides attribution for the curator\'s own look', () => {
+    const { tree } = renderCurationItem({
+      editable: false,
+      item: curationItem({
+        sourceCreator: { id: CURATOR, name: 'Aya', avatar: 'https://example.test/aya.png' },
+      }),
+    });
+    expect(mocks.cachedImageUris).not.toContain('https://example.test/aya.png');
+    expect(renderedTexts(tree)).not.toContain('Aya');
+    act(() => tree.unmount());
+  });
+
+  it('announces the attribution and the open gesture to screen readers', () => {
+    const { tree } = renderCurationItem({ editable: false });
+    // The visual chip is decorative (accessible={false}) — the announcement
+    // carries the attribution and the wired gesture instead.
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('by Aya');
+    expect(json).toContain('Tap to open the source.');
     act(() => tree.unmount());
   });
 });

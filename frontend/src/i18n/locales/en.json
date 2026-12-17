@@ -16802,7 +16802,13 @@
       "canvasItems_one": "Moodboard canvas with {{count}} item. Tap an item to select it.",
       "canvasItems_other": "Moodboard canvas with {{count}} items. Tap an item to select it.",
       "canvasSelected_one": "Moodboard canvas with {{count}} item. Selected: {{title}}.",
-      "canvasSelected_other": "Moodboard canvas with {{count}} items. Selected: {{title}}."
+      "canvasSelected_other": "Moodboard canvas with {{count}} items. Selected: {{title}}.",
+      "followCurator": "Follow curator",
+      "followCuratorHint": "Follows this board’s curator",
+      "unfollowCurator": "Unfollow curator",
+      "unfollowCuratorHint": "Stops following this board’s curator",
+      "shareBoard": "Share board",
+      "shareBoardHint": "Copies or shares this board’s link"
     },
     "import": {
       "retryJob": "Retry import of {{name}}",
@@ -16860,7 +16866,11 @@
       "tabListings": "Listings",
       "tabLooks": "Looks",
       "tabPhotos": "Photos",
-      "tabHint": "Shows {{tab}} you can add to the canvas"
+      "tabHint": "Shows {{tab}} you can add to the canvas",
+      "laneYours": "Yours",
+      "laneSaved": "Saved",
+      "savedEmpty": "No saved looks",
+      "savedError": "Couldn’t load your saved looks"
     },
     "sync": {
       "compareVersions": "Compare versions",
@@ -16892,7 +16902,12 @@
       "itemA11y": "Canvas {{kind}}: {{title}}, {{price}}. {{state}} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.",
       "dragHint": "Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.",
       "playVideo": "Play video",
-      "playVideoHint": "Plays the video muted on a loop"
+      "playVideoHint": "Plays the video muted on a loop",
+      "itemUnavailable": "Unavailable",
+      "unavailableA11y": "This item’s source is unavailable.",
+      "unavailableHint": "The source of this item is no longer available",
+      "openA11y": "Tap to open the source.",
+      "openHint": "Opens this item’s source"
     },
     "hooks": {
       "notFound": "This moodboard could not be found.",
@@ -16904,7 +16919,9 @@
       "published": "Published as poster",
       "publishFailed": "Could not publish",
       "notReady": "The moodboard is not ready yet.",
-      "importFailed": "Import failed."
+      "importFailed": "Import failed.",
+      "signInFollow": "Sign in to follow creators",
+      "followFailed": "Unable to update follow status"
     },
     "sheets": {
       "collaborators": "Collaborators",

@@ -11,6 +11,7 @@ import {
   projectMediaPlaceholder,
   type MediaPlaceholderSource,
 } from '../lib/media/mediaPlaceholder.js';
+import { resolveVisibleLookSources, type LookSourceProjection } from './looks.js';
 
 type ApiError = Error & { code: string; statusCode?: number };
 type CreateApiError = (code: string, message: string, details?: Record<string, unknown>) => ApiError;
@@ -260,24 +261,65 @@ const MOODBOARD_ITEM_SELECT_COLUMNS = `
   ) AS item_media
 `;
 
-function mapItem(row: MoodboardItemRow) {
+/**
+ * Map one item row, overlaying its look source's LIVE state when the row is
+ * look-sourced.
+ *
+ * The media decision (item 4 of the looks backlog): look items RE-RESOLVE
+ * against their source row at read time instead of trusting the add-time
+ * snapshot. The look is the source of truth — a curator's board represents
+ * "this look", so creator edits propagate, and a source that has since been
+ * deleted or downgraded to a tier this viewer cannot pass degrades honestly
+ * (empty media + `sourceUnavailable`) instead of rendering a stale snapshot
+ * the viewer has no right to see. `lookSources` comes from
+ * resolveVisibleLookSources (the one visibility policy); a look id missing
+ * from it is gone or invisible to this viewer.
+ */
+function mapItem(row: MoodboardItemRow, lookSources: Map<string, LookSourceProjection>) {
   const isVideo = row.media_type === 'video';
   const placeholder = projectMediaPlaceholder(row.item_media);
+  const live = row.source_type === 'look' && row.source_look_id
+    ? lookSources.get(row.source_look_id) ?? null
+    : null;
+  const unavailable = row.source_type === 'look' && !live;
+  // A placeholder was resolved for the snapshot URL at query time — it is
+  // only truthful while the live media is the same media. A changed source
+  // drops it (fail-closed: null means the designed no-placeholder state).
+  const placeholderLive =
+    !live || (live.mediaUrl === row.media_url && live.posterUrl === (row.poster_url ?? ''));
   return {
     id: row.id,
     listingId: row.listing_id ?? '',
     sourceType: row.source_type,
     sourceLookId: row.source_look_id ?? null,
-    mediaType: row.media_type,
-    imageUri: isVideo ? (row.poster_url || '') : row.media_url,
-    videoUri: isVideo ? row.media_url : '',
+    mediaType: live ? live.mediaType : row.media_type,
+    imageUri: unavailable
+      ? ''
+      : live
+        ? (live.mediaType === 'video' ? (live.posterUrl || '') : live.mediaUrl)
+        : (isVideo ? (row.poster_url || '') : row.media_url),
+    videoUri: unavailable
+      ? ''
+      : live
+        ? (live.mediaType === 'video' ? live.mediaUrl : '')
+        : (isVideo ? row.media_url : ''),
     mediaAssetId: row.media_asset_id ?? null,
     // LQIP contract for the item's rendered image — null when the source
     // has no processed placeholder (unverified upload, pre-pipeline row).
-    blurhash: placeholder.blurhash,
-    lqip: placeholder.lqip,
-    focalPoint: placeholder.focalPoint,
-    title: row.title,
+    blurhash: placeholderLive ? placeholder.blurhash : null,
+    lqip: placeholderLive ? placeholder.lqip : null,
+    focalPoint: placeholderLive ? placeholder.focalPoint : null,
+    title: live ? (live.title || row.title) : row.title,
+    // Source-creator attribution for look items — carried for every visible
+    // source, including the curator's own looks. Whether to RENDER it (only
+    // when the source creator differs from the board's curator) is the
+    // canvas's decision, not this seam's.
+    sourceCreator: live
+      ? { id: live.creatorId, name: live.creatorName, avatar: live.creatorAvatar }
+      : null,
+    // True when the item's look source is gone or invisible to this viewer —
+    // the tile renders the honest unavailable state, never stale media.
+    sourceUnavailable: unavailable,
     caption: row.caption ?? '',
     price: Number(row.price_gbp),
     aspectRatio: Number(row.aspect_ratio),
@@ -291,6 +333,24 @@ function mapItem(row: MoodboardItemRow) {
     revision: Number(row.revision),
     isDemo: false,
   };
+}
+
+/**
+ * Resolve the look sources for a batch of item rows for one viewer — one
+ * query per board read, skipped entirely when the board holds no look
+ * items. Every item-read site maps through this so the re-resolve contract
+ * holds everywhere, including the write-path echoes.
+ */
+async function resolveLookSourcesFor(
+  db: { query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[] }> },
+  rows: MoodboardItemRow[],
+  viewerUserId: string | null,
+): Promise<Map<string, LookSourceProjection>> {
+  const lookIds = rows
+    .filter((row) => row.source_type === 'look' && row.source_look_id)
+    .map((row) => row.source_look_id as string);
+  if (lookIds.length === 0) return new Map<string, LookSourceProjection>();
+  return resolveVisibleLookSources(db, lookIds, viewerUserId);
 }
 
 function mapMoodboard(
@@ -528,29 +588,18 @@ async function resolveItemSource(
   }
 
   if (data.lookId) {
-    // Own published looks only — a look is resolved into its playback URL
-    // (m3u8 for video), poster frame and media kind server-side.
-    const lookResult = await client.query<{
-      id: string;
-      creator_id: string;
-      status: string;
-      title: string;
-      media_url: string;
-      media_type: string;
-      poster_url: string | null;
-    }>(
-      `SELECT id, creator_id, status, title, media_url, media_type, poster_url
-       FROM looks
-       WHERE id = $1
-       LIMIT 1`,
-      [data.lookId]
-    );
-    const look = lookResult.rows[0];
-    if (
-      !look
-      || look.creator_id !== actorUserId
-      || look.status !== 'published'
-    ) {
+    // Published + visible-to-actor looks — a curator may save anyone's look
+    // they can actually see onto their board. The gate is the one visibility
+    // policy the look routes run (resolveVisibleLookSources →
+    // canViewerAccessLook): the actor's own looks at any tier, other
+    // creators' looks through the private-profile gate and the per-look
+    // tier. A look is resolved into its playback URL (m3u8 for video),
+    // poster frame and media kind server-side. Unpublished (the actor's own
+    // draft) or invisible sources stay 422 — the same trust boundary as
+    // before, widened from "own" to "visible".
+    const visible = await resolveVisibleLookSources(client, [data.lookId], actorUserId);
+    const look = visible.get(data.lookId);
+    if (!look || look.status !== 'published') {
       return {
         ok: false,
         status: 422,
@@ -558,15 +607,14 @@ async function resolveItemSource(
         code: 'LOOK_SOURCE_INVALID',
       };
     }
-    const mediaType: 'image' | 'video' = look.media_type === 'video' ? 'video' : 'image';
     return {
       ok: true,
       sourceType: 'look',
       listingId: null,
       sourceLookId: look.id,
-      mediaUrl: look.media_url,
-      posterUrl: mediaType === 'video' ? (look.poster_url ?? '') : '',
-      mediaType,
+      mediaUrl: look.mediaUrl,
+      posterUrl: look.mediaType === 'video' ? look.posterUrl : '',
+      mediaType: look.mediaType,
       mediaAssetId: null,
       title: look.title || (data.title ?? ''),
       priceGbp: data.priceGbp ?? 0,
@@ -685,10 +733,14 @@ export function registerMoodboardRoutes({
         )
       : { rows: [] };
 
+    // Look items re-resolve for the (possibly anonymous) viewer — the public
+    // list must not carry media a viewer has no right to see.
+    const viewerUserId = request.authUser?.userId ?? null;
+    const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, viewerUserId);
     const itemsByMoodboard = new Map<string, ReturnType<typeof mapItem>[]>();
     for (const itemRow of itemsResult.rows) {
       const arr = itemsByMoodboard.get(itemRow.moodboard_id) ?? [];
-      arr.push(mapItem(itemRow));
+      arr.push(mapItem(itemRow, lookSources));
       itemsByMoodboard.set(itemRow.moodboard_id, arr);
     }
 
@@ -843,10 +895,14 @@ export function registerMoodboardRoutes({
         )
       : { rows: [] };
 
+    // The curator's own boards — the same re-resolve as every other read,
+    // with the member as the viewer so an unavailable item stays visible
+    // (and removable) to the person editing it.
+    const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
     const itemsByMoodboard = new Map<string, ReturnType<typeof mapItem>[]>();
     for (const itemRow of itemsResult.rows) {
       const arr = itemsByMoodboard.get(itemRow.moodboard_id) ?? [];
-      arr.push(mapItem(itemRow));
+      arr.push(mapItem(itemRow, lookSources));
       itemsByMoodboard.set(itemRow.moodboard_id, arr);
     }
 
@@ -903,7 +959,10 @@ export function registerMoodboardRoutes({
         [moodboardId]
       );
 
-      return mapMoodboard(moodboard, itemsResult.rows.map(mapItem));
+      // The board's viewers — editors and public-board readers alike — get
+      // the look sources re-resolved for themselves.
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, viewerUserId);
+      return mapMoodboard(moodboard, itemsResult.rows.map((row) => mapItem(row, lookSources)));
     }
   );
 
@@ -995,10 +1054,11 @@ export function registerMoodboardRoutes({
           )
         : { rows: [] };
 
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, viewerUserId);
       const itemsByMoodboard = new Map<string, ReturnType<typeof mapItem>[]>();
       for (const itemRow of itemsResult.rows) {
         const arr = itemsByMoodboard.get(itemRow.moodboard_id) ?? [];
-        arr.push(mapItem(itemRow));
+        arr.push(mapItem(itemRow, lookSources));
         itemsByMoodboard.set(itemRow.moodboard_id, arr);
       }
 
@@ -1051,7 +1111,8 @@ export function registerMoodboardRoutes({
         [board.id]
       );
 
-      return mapMoodboard(board, itemsResult.rows.map(mapItem));
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
+      return mapMoodboard(board, itemsResult.rows.map((row) => mapItem(row, lookSources)));
     }
   );
 
@@ -1093,7 +1154,8 @@ export function registerMoodboardRoutes({
            ORDER BY sort_order`,
           [replayBoard.id]
         );
-        return mapMoodboard(replayBoard, itemsResult.rows.map(mapItem));
+        const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
+        return mapMoodboard(replayBoard, itemsResult.rows.map((row) => mapItem(row, lookSources)));
       }
     }
 
@@ -1165,7 +1227,8 @@ export function registerMoodboardRoutes({
       [boardId]
     );
 
-    return mapMoodboard(result.rows[0], itemsResult.rows.map(mapItem));
+    const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
+    return mapMoodboard(result.rows[0], itemsResult.rows.map((row) => mapItem(row, lookSources)));
   });
 
   app.patch<{ Params: { moodboardId: string } }>(
@@ -1240,7 +1303,8 @@ export function registerMoodboardRoutes({
         [moodboardId]
       );
 
-      return mapMoodboard(updatedBoard!, itemsResult.rows.map(mapItem));
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
+      return mapMoodboard(updatedBoard!, itemsResult.rows.map((row) => mapItem(row, lookSources)));
     }
   );
 
@@ -1348,7 +1412,8 @@ export function registerMoodboardRoutes({
          WHERE m.id = $1`,
         [moodboardId]
       );
-      return mapMoodboard(joined.rows[0], itemsResult.rows.map(mapItem));
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
+      return mapMoodboard(joined.rows[0], itemsResult.rows.map((row) => mapItem(row, lookSources)));
     }
   );
 
@@ -1370,6 +1435,7 @@ export function registerMoodboardRoutes({
 
       const client = await db.connect();
       let itemRow: MoodboardItemRow | null = null;
+      let itemLookSources: Map<string, LookSourceProjection> | null = null;
       try {
         await client.query('BEGIN');
         const { board, member } = await requireBoardCapability(client, moodboardId, actorUserId, ['owner', 'editor']);
@@ -1459,6 +1525,11 @@ export function registerMoodboardRoutes({
           [itemId]
         );
         itemRow = itemResult.rows[0];
+        // The echo carries the same re-resolved contract as every read —
+        // resolved inside the transaction on the same connection.
+        if (itemRow) {
+          itemLookSources = await resolveLookSourcesFor(client, [itemRow], actorUserId);
+        }
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK');
@@ -1467,7 +1538,10 @@ export function registerMoodboardRoutes({
         client.release();
       }
 
-      return mapItem(itemRow!);
+      return mapItem(
+        itemRow!,
+        itemLookSources ?? new Map<string, LookSourceProjection>(),
+      );
     }
   );
 
@@ -1580,7 +1654,8 @@ export function registerMoodboardRoutes({
             payload: { boardId: moodboardId, itemId, revision, actorId: actorUserId },
           }).catch(() => undefined);
         }
-        return mapItem(item);
+        const lookSources = await resolveLookSourcesFor(client, [item], actorUserId);
+        return mapItem(item, lookSources);
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;
@@ -3124,7 +3199,8 @@ export function registerMoodboardRoutes({
         [moodboardId]
       );
 
-      return mapMoodboard(restoredBoard!, itemsResult.rows.map(mapItem));
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, actorUserId);
+      return mapMoodboard(restoredBoard!, itemsResult.rows.map((row) => mapItem(row, lookSources)));
     }
   );
 

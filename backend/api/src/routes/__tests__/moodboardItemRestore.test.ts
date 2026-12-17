@@ -44,6 +44,19 @@ function fakeDb() {
     ['listing', item('listing', { source_type: 'listing', listing_id: 'listing-source', media_type: 'image' })],
     ['other-item', item('other-item', { moodboard_id: 'public' })],
   ]);
+  // The look-sourced item's live source row — the restore echo re-resolves
+  // it (the re-resolve read contract), so the fake answers the visibility
+  // join with the same media the snapshot carries.
+  const looks = new Map([
+    ['look-source', {
+      id: 'look-source', creator_id: 'owner', status: 'published', visibility: 'public',
+      title: 'Movement study', media_url: 'https://cdn.example.com/clip.mp4',
+      media_type: 'video', poster_url: 'https://cdn.example.com/poster.jpg',
+    }],
+  ]);
+  const lookCreators = new Map([
+    ['owner', { display_name: 'Owner', avatar: null, private_profile: false }],
+  ]);
   const members = new Map([['editor', 'editor'], ['viewer', 'viewer'], ['commenter', 'commenter']]);
   const calls: Array<{ text: string; params: unknown[] }> = [];
   let failBoardUpdate = false;
@@ -79,6 +92,25 @@ function fakeDb() {
         media_asset_id: 'verified-asset', media_kind: 'video', width: 1080, height: 1920,
         canonical_url: null,
       }]);
+    }
+    if (/FROM looks l/.test(text)) {
+      // resolveVisibleLookSources — raw joined rows; the route applies the
+      // visibility policy. No follow edges exist in this fake.
+      const ids = (params[1] as string[] | undefined) ?? [];
+      const rows = ids
+        .map((id) => looks.get(id))
+        .filter((look) => look != null)
+        .map((look) => {
+          const creator = lookCreators.get(String(look.creator_id));
+          return {
+            ...look,
+            creator_private: creator?.private_profile ?? null,
+            creator_name: creator?.display_name ?? null,
+            creator_avatar: creator?.avatar ?? null,
+            viewer_follows_creator: false,
+          };
+        });
+      return result<T>(rows);
     }
     if (/(MAX|MIN)\(sort_order\)/.test(text)) {
       // Model PostgreSQL's aggregate-lock rejection at execution, and

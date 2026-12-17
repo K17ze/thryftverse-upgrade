@@ -6,7 +6,12 @@
  * (text labels + a selection underline — not pills):
  *   Listings — marketplace picker items (existing PickerTile)
  *   Looks    — the user's published looks: real covers, a small play glyph
- *              on video, tile width derived from the look's own aspect
+ *              on video, tile width derived from the look's own aspect.
+ *              The tab carries two lanes behind a quiet sub-switcher:
+ *              "Yours" (the author's own catalogue) and "Saved" (the looks
+ *              the user saved from other creators — GET /looks?saved=true,
+ *              the same lane the saved-looks surface reads). A curator can
+ *              save anyone's visible look to their board from here.
  *   Photos   — a single honest "Import" tile that mounts MediaBrowserSheet
  *              (allowVideos, maxSelections 10, camera tile); confirmed
  *              assets enter the import job tray above the tabs
@@ -118,6 +123,48 @@ function useMyLooks(enabled: boolean) {
     fetchedForRef.current = creatorId;
     void load();
   }, [enabled, creatorId, load]);
+
+  const retry = useCallback(() => {
+    void load();
+  }, [load]);
+
+  return { state, retry };
+}
+
+// ---------------------------------------------------------------------------
+// useSavedLooks — the caller's saved looks (the ?saved=true lane), fetched
+// on first visit to the Saved sub-lane. Same lazy, per-identity shape as
+// useMyLooks: a sign-in/out re-fetches, and the empty state is honest.
+// ---------------------------------------------------------------------------
+function useSavedLooks(enabled: boolean) {
+  const userId = useStore((state) => state.currentUser?.id ?? '');
+  const [state, setState] = useState<MyLooksState>({ status: 'idle' });
+  const fetchedForRef = useRef<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!userId) {
+      setState({ status: 'ready', items: [] });
+      return;
+    }
+    setState({ status: 'loading' });
+    try {
+      // The saved lane is inherently personal and already ordered (newest
+      // save first) — neither sort nor status applies to it server-side.
+      const response = await fetchLooksFromApi({
+        saved: true,
+        limit: LOOKS_PAGE_SIZE,
+      });
+      setState({ status: 'ready', items: response.items });
+    } catch {
+      setState({ status: 'error' });
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!enabled || fetchedForRef.current === userId) return;
+    fetchedForRef.current = userId;
+    void load();
+  }, [enabled, userId, load]);
 
   const retry = useCallback(() => {
     void load();
@@ -241,53 +288,93 @@ function LookTile({
   );
 }
 
+// ── Looks sub-lanes ──
+// The Looks tab curates from two pools: the author's own catalogue and the
+// looks they saved from other creators. One quiet sub-switcher (the tab
+// grammar at caption scale — not pills) chooses the rail; each lane keeps
+// its own loading / error / empty states so a failure in one never masquerades
+// as the other's content.
+type LooksLane = 'yours' | 'saved';
+const LOOKS_LANES: ReadonlyArray<{ key: LooksLane; labelKey: string }> = [
+  { key: 'yours', labelKey: 'source.laneYours' },
+  { key: 'saved', labelKey: 'source.laneSaved' },
+];
+
+function LooksLaneError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
+  return (
+    <View style={styles.paneEmpty}>
+      <AppIcon
+        name="alert"
+        size={IconSize.lg}
+        color={colors.textMuted}
+        accessible={false}
+      />
+      <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
+        {message}
+      </Text>
+      <AnimatedPressable
+        onPress={onRetry}
+        activeOpacity={0.7}
+        scaleValue={0.97}
+        accessibilityRole="button"
+        accessibilityLabel={t('source.retryLooks')}
+        accessibilityHint={t('source.retryLooksHint')}
+        // A caption-height text box (~18pt) plus the default slop lands
+        // under the floor vertically — derive the remainder up to 48.
+        hitSlop={HitSlop.around(IconSize.compact)}
+      >
+        <Text style={[styles.retryText, { color: colors.textPrimary }]}>
+          {t('source.retry')}
+        </Text>
+      </AnimatedPressable>
+    </View>
+  );
+}
+
 function LooksPane({
-  state,
+  lane,
+  onSelectLane,
+  yoursState,
+  savedState,
   pendingLookId,
   onSelectLook,
-  onRetry,
+  onRetryYours,
+  onRetrySaved,
   notice,
 }: {
-  state: MyLooksState;
+  lane: LooksLane;
+  onSelectLane: (lane: LooksLane) => void;
+  yoursState: MyLooksState;
+  savedState: MyLooksState;
   pendingLookId: string | null;
   onSelectLook: (lookId: string) => void;
-  onRetry: () => void;
+  onRetryYours: () => void;
+  onRetrySaved: () => void;
   notice: string | null;
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('moodboard');
+  const state = lane === 'saved' ? savedState : yoursState;
+  const onRetry = lane === 'saved' ? onRetrySaved : onRetryYours;
+
+  let body: React.ReactNode;
   if (state.status === 'error') {
-    return (
-      <View style={styles.paneEmpty}>
-        <AppIcon
-          name="alert"
-          size={IconSize.lg}
-          color={colors.textMuted}
-          accessible={false}
-        />
-        <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
-          {t('source.looksError')}
-        </Text>
-        <AnimatedPressable
-          onPress={onRetry}
-          activeOpacity={0.7}
-          scaleValue={0.97}
-          accessibilityRole="button"
-          accessibilityLabel={t('source.retryLooks')}
-          accessibilityHint={t('source.retryLooksHint')}
-          // A caption-height text box (~18pt) plus the default slop lands
-          // under the floor vertically — derive the remainder up to 48.
-          hitSlop={HitSlop.around(IconSize.compact)}
-        >
-          <Text style={[styles.retryText, { color: colors.textPrimary }]}>
-            {t('source.retry')}
-          </Text>
-        </AnimatedPressable>
-      </View>
+    body = (
+      <LooksLaneError
+        message={lane === 'saved' ? t('source.savedError') : t('source.looksError')}
+        onRetry={onRetry}
+      />
     );
-  }
-  if (state.status !== 'ready') {
-    return (
+  } else if (state.status !== 'ready') {
+    body = (
       <View style={styles.skeletonRail}>
         {Array.from({ length: 4 }).map((_, index) => (
           <PremiumSkeletonTile
@@ -299,9 +386,8 @@ function LooksPane({
         ))}
       </View>
     );
-  }
-  if (state.items.length === 0) {
-    return (
+  } else if (state.items.length === 0) {
+    body = (
       <View style={styles.paneEmpty}>
         <AppIcon
           name="layers"
@@ -310,13 +396,12 @@ function LooksPane({
           accessible={false}
         />
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
-          {t('source.looksEmpty')}
+          {lane === 'saved' ? t('source.savedEmpty') : t('source.looksEmpty')}
         </Text>
       </View>
     );
-  }
-  return (
-    <View>
+  } else {
+    body = (
       <HorizontalRail
         contentContainerStyle={styles.railContent}
         showsHorizontalScrollIndicator={false}
@@ -330,6 +415,46 @@ function LooksPane({
           />
         ))}
       </HorizontalRail>
+    );
+  }
+
+  return (
+    <View>
+      {/* Lane sub-switcher — the tab grammar at caption scale. */}
+      <View style={styles.laneBar}>
+        {LOOKS_LANES.map((laneOption) => {
+          const active = lane === laneOption.key;
+          const label = t(laneOption.labelKey);
+          return (
+            <AnimatedPressable
+              key={laneOption.key}
+              style={styles.laneButton}
+              onPress={() => onSelectLane(laneOption.key)}
+              activeOpacity={0.7}
+              scaleValue={0.97}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: active }}
+            >
+              <Text
+                style={[
+                  styles.laneLabel,
+                  { color: active ? colors.textPrimary : colors.textMuted },
+                ]}
+              >
+                {label}
+              </Text>
+              <View
+                style={[
+                  styles.laneIndicator,
+                  { backgroundColor: active ? colors.textPrimary : 'transparent' },
+                ]}
+              />
+            </AnimatedPressable>
+          );
+        })}
+      </View>
+      {body}
       {notice && (
         <Text style={[styles.noticeText, { color: colors.dangerText }]}>{notice}</Text>
       )}
@@ -416,10 +541,16 @@ export function MoodboardSourcePicker({
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const [tab, setTab] = useState<SourceTab>('listings');
+  const [looksLane, setLooksLane] = useState<LooksLane>('yours');
   const [browserVisible, setBrowserVisible] = useState(false);
   const [pendingLookId, setPendingLookId] = useState<string | null>(null);
   const [looksNotice, setLooksNotice] = useState<string | null>(null);
-  const { state: looksState, retry: retryLooks } = useMyLooks(tab === 'looks');
+  // Both lanes fetch lazily — each on first visit to its rail, so opening
+  // the Looks tab never pays for the Saved lane (and vice versa).
+  const { state: yoursState, retry: retryYours } = useMyLooks(tab === 'looks');
+  const { state: savedState, retry: retrySaved } = useSavedLooks(
+    tab === 'looks' && looksLane === 'saved',
+  );
 
   const handleSelectTab = useCallback(
     (next: SourceTab) => {
@@ -428,6 +559,16 @@ export function MoodboardSourcePicker({
       setTab(next);
     },
     [tab, haptic],
+  );
+
+  const handleSelectLooksLane = useCallback(
+    (next: LooksLane) => {
+      if (next === looksLane) return;
+      haptic.selection();
+      setLooksNotice(null);
+      setLooksLane(next);
+    },
+    [looksLane, haptic],
   );
 
   const handleSelectLook = useCallback(
@@ -505,10 +646,14 @@ export function MoodboardSourcePicker({
       )}
       {tab === 'looks' && (
         <LooksPane
-          state={looksState}
+          lane={looksLane}
+          onSelectLane={handleSelectLooksLane}
+          yoursState={yoursState}
+          savedState={savedState}
           pendingLookId={pendingLookId}
           onSelectLook={(lookId) => void handleSelectLook(lookId)}
-          onRetry={retryLooks}
+          onRetryYours={retryYours}
+          onRetrySaved={retrySaved}
           notice={looksNotice}
         />
       )}
@@ -549,6 +694,23 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.captionElevated.fontFamily,
     paddingBottom: Space.sm },
   tabIndicator: {
+    height: Stroke.emphasis,
+    alignSelf: 'stretch' },
+  // Lane sub-switcher — the tab grammar at caption scale inside the Looks
+  // pane. No bottom hairline of its own: the tab bar above already draws the
+  // pane's top edge, and a second rule would stack lines.
+  laneBar: {
+    flexDirection: 'row',
+    gap: Space.md,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.xs },
+  laneButton: {
+    alignItems: 'center' },
+  laneLabel: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    paddingBottom: Space.xxs },
+  laneIndicator: {
     height: Stroke.emphasis,
     alignSelf: 'stretch' },
   railContent: {

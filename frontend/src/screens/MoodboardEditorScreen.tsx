@@ -52,6 +52,12 @@ import { MoodboardConflictCompareSheet } from '../components/MoodboardConflictCo
 import { useHaptic } from '../hooks/useHaptic';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useToast } from '../context/ToastContext';
+import { usePublicProfileQuery } from '../platform/server/usePublicProfileQuery';
+import { useFollowMutation } from '../platform/server/useProfileSocialQueries';
+import { ShareSheet } from '../components/ShareSheet';
+import { buildMoodboardShareUrl } from '../components/share/shareLinks';
+import { openProductDetail } from '../platform/product/openProductDetail';
 import {
   CanvasItem,
   ThemeChip,
@@ -67,7 +73,7 @@ import {
   PICKER_TILE_SIZE,
   PICKER_TILE_GAP,
   PICKER_TILE_RADIUS } from '../components/moodboard';
-import { addItemToMoodboard, type Moodboard } from '../services/moodboardApi';
+import { addItemToMoodboard, type Moodboard, type MoodboardItem } from '../services/moodboardApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MoodboardEditor'>;
@@ -148,6 +154,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   const { t } = useAppTranslation('moodboard');
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
+  const { show } = useToast();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const { width: SCREEN_W, height: SCREEN_H } = useWindowDimensions();
@@ -173,6 +180,57 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       return board.reconcileBoard();
     },
   });
+
+  // ── Curator relationship (read-only boards) ──
+  // The same machinery LookDetail's follow row runs — the shared profile
+  // cache and the canonical optimistic follow mutation — keyed on the
+  // board's creator. A viewer of someone's public board can follow them
+  // without leaving the board. The queries stay gated on "someone else's
+  // board": an owner opening their own board never pays for a profile
+  // fetch of themselves.
+  const curatorId = board.moodboard?.creatorId ?? '';
+  const canFollowCurator = Boolean(
+    board.permissionsReady
+    && board.moodboard
+    && !board.isOwner
+    && curatorId
+    && curatorId !== board.currentUserId,
+  );
+  const curatorProfileQuery = usePublicProfileQuery(canFollowCurator ? curatorId : null);
+  const curatorFollowMutation = useFollowMutation(canFollowCurator ? curatorId : '');
+  const isFollowingCurator = curatorProfileQuery.aggregate?.viewer?.isFollowing ?? false;
+  const followBusy = curatorFollowMutation.isPending;
+  const [shareSheetVisible, setShareSheetVisible] = useState(false);
+
+  const handleFollowCurator = useCallback(async () => {
+    if (!canFollowCurator || followBusy) return;
+    haptic.light();
+    if (!board.currentUserId) {
+      // Following is an account action — an anonymous viewer is sent to
+      // sign in, the same posture LookDetail's follow row takes.
+      show(t('hooks.signInFollow'), 'info');
+      nav.navigate('Login');
+      return;
+    }
+    try {
+      await curatorFollowMutation.mutateAsync(!isFollowingCurator);
+    } catch {
+      show(t('hooks.followFailed'), 'error');
+    }
+  }, [canFollowCurator, followBusy, haptic, board.currentUserId, show, t, nav, curatorFollowMutation, isFollowingCurator]);
+
+  // A private board has no public read route — sharing it would emit a link
+  // that 403s for the recipient. The share control is offered only on a
+  // public board, the same honesty rule the collection surface applies.
+  const canShareBoard = Boolean(
+    board.permissionsReady && board.moodboard?.isPublic && !board.moodboard?.isDemo,
+  );
+
+  const handleShareBoard = useCallback(() => {
+    if (!canShareBoard || !board.moodboard) return;
+    haptic.light();
+    setShareSheetVisible(true);
+  }, [canShareBoard, board.moodboard, haptic]);
 
   const {
     moodboard,
@@ -279,6 +337,28 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     [moodboard, canEdit, recordAddedItem],
   );
 
+  // Viewer-mode tap-through: on a board a tile is a doorway. Look items
+  // open the look; listing items open the product through the canonical
+  // resolver (never an ad-hoc ItemDetail route). Edit mode never reaches
+  // here — tap is selection there.
+  const handleOpenSource = useCallback(
+    (item: MoodboardItem) => {
+      haptic.light();
+      if (item.sourceType === 'look' && item.sourceLookId) {
+        nav.navigate('LookDetail', { lookId: item.sourceLookId });
+        return;
+      }
+      if (item.sourceType === 'listing' && item.listingId) {
+        openProductDetail(nav, {
+          referenceKind: 'listing',
+          canonicalId: item.listingId,
+          sourceSurface: 'moodboard',
+        });
+      }
+    },
+    [haptic, nav],
+  );
+
   // ── Derived ──
   const selectedItem = useMemo(
     () => moodboard?.items.find((it) => it.id === selectedItemId) ?? null,
@@ -380,6 +460,47 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       >
         <AppIcon concept="chat" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
+      {/* Read-only boards: follow the curator, share the board. Both are
+          header actions on transparent 44pt targets — no chrome. The follow
+          toggle carries its state in the glyph pair (outline → filled) and
+          the a11y label; share opens the canonical share sheet on a public
+          board only. */}
+      {!canEdit && canFollowCurator && (
+        <AnimatedPressable
+          style={styles.headerActionButton}
+          onPress={() => void handleFollowCurator()}
+          activeOpacity={0.7}
+          scaleValue={PressScale.icon}
+          hapticFeedback="light"
+          accessibilityRole="button"
+          accessibilityLabel={isFollowingCurator ? t('editor.unfollowCurator') : t('editor.followCurator')}
+          accessibilityHint={isFollowingCurator ? t('editor.unfollowCuratorHint') : t('editor.followCuratorHint')}
+          accessibilityState={{ selected: isFollowingCurator }}
+          disabled={followBusy}
+        >
+          <AppIcon
+            concept="follow"
+            variant={isFollowingCurator ? 'filled' : 'outline'}
+            size={IconSize.md}
+            color={isFollowingCurator ? 'textMuted' : 'textPrimary'}
+            accessible={false}
+          />
+        </AnimatedPressable>
+      )}
+      {!canEdit && canShareBoard && (
+        <AnimatedPressable
+          style={styles.headerActionButton}
+          onPress={handleShareBoard}
+          activeOpacity={0.7}
+          scaleValue={PressScale.icon}
+          hapticFeedback="light"
+          accessibilityRole="button"
+          accessibilityLabel={t('editor.shareBoard')}
+          accessibilityHint={t('editor.shareBoardHint')}
+        >
+          <AppIcon concept="share" size={IconSize.md} color="textPrimary" accessible={false} />
+        </AnimatedPressable>
+      )}
       {isMember && <AnimatedPressable
         style={styles.headerActionButton}
         onPress={() => {
@@ -579,6 +700,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             onSelect={handleSelect}
             onPositionCommit={handlePositionCommit}
             onLongPress={handleLongPress}
+            onOpenSource={handleOpenSource}
+            curatorId={moodboard.creatorId}
           />
         ))}
 
@@ -706,6 +829,18 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
               void history.handleKeepServerVersion();
             }}
           />}
+          {/* Share sheet — the canonical share grammar (copy link / native
+              share) over the board's canonical public URL. Public boards
+              only; a private board's link would 403 for the recipient. */}
+          {canShareBoard && (
+            <ShareSheet
+              visible={shareSheetVisible}
+              onDismiss={() => setShareSheetVisible(false)}
+              url={buildMoodboardShareUrl(moodboard.id)}
+              title={moodboard.title}
+              imageUri={moodboard.coverImage || undefined}
+            />
+          )}
         </>
       )}
       </FlagshipScreen>

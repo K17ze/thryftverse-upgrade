@@ -74,6 +74,15 @@ export interface MoodboardItem {
   position: MoodboardItemPosition;
   /** ISO timestamp of when the item was added. */
   addedAt: string;
+  /** Source-creator attribution for look items — the creator of the look
+   *  this tile represents. Null for non-look items and for look items whose
+   *  source is gone or invisible to this viewer. The canvas renders it only
+   *  when it differs from the board's curator. */
+  sourceCreator?: { id: string; name: string | null; avatar: string | null } | null;
+  /** True when the item's look source is gone or no longer visible to this
+   *  viewer — the tile renders the honest unavailable state, never the
+   *  stale add-time snapshot. Absent/false on older servers. */
+  sourceUnavailable?: boolean;
   /** Honest flag — true while this item comes from mock data. */
   isDemo: boolean;
   /** Server revision number for optimistic-concurrency checks. */
@@ -274,6 +283,11 @@ interface ApiMoodboardItemResponse {
   blurhash?: string | null;
   lqip?: string | null;
   focalPoint?: { x: number; y: number } | null;
+  /** Source-creator attribution for look items — emitted by newer servers
+   *  that re-resolve look sources at read time. */
+  sourceCreator?: { id: string; name: string | null; avatar: string | null } | null;
+  /** True when the item's look source is gone or invisible to this viewer. */
+  sourceUnavailable?: boolean;
   revision: number;
 }
 
@@ -322,6 +336,8 @@ function mapApiItem(raw: ApiMoodboardItemResponse): MoodboardItem {
     aspectRatio: raw.aspectRatio ?? 1,
     position: raw.position,
     addedAt: raw.addedAt,
+    sourceCreator: raw.sourceCreator ?? null,
+    sourceUnavailable: raw.sourceUnavailable === true,
     isDemo: false,
     revision: raw.revision ?? 0,
   };

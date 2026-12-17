@@ -844,6 +844,83 @@ async function getAccessibleLook(
   return row;
 }
 
+// ── Cross-route look-source resolution ──────────────────────────────
+// Moodboard curation (routes/moodboards.ts) adds and renders looks that
+// belong to OTHER creators. Both directions must run the one visibility
+// policy above — never a second, looser copy of it.
+
+export type LookSourceProjection = {
+  id: string;
+  creatorId: string;
+  /** Creator display name — attribution for surfaces that curate the look. */
+  creatorName: string | null;
+  creatorAvatar: string | null;
+  title: string;
+  mediaUrl: string;
+  mediaType: 'image' | 'video';
+  posterUrl: string;
+  status: 'draft' | 'published' | 'archived';
+};
+
+/** Query seam shared by Pool and transaction clients. */
+type LookSourceQueryClient = {
+  query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[] }>;
+};
+
+/**
+ * Resolve a batch of look ids to their live media + creator attribution for
+ * one viewer, through the ONE look-visibility policy (canViewerAccessLook —
+ * the same gate the detail, like, save, comment and repost routes run).
+ *
+ * Ids whose row is gone (looks are hard-deleted), or whose look the viewer
+ * cannot access (private tier, followers tier after an unfollow, a private
+ * profile the viewer does not follow) are absent from the map — callers
+ * degrade honestly rather than rendering what the policy hides. One round
+ * trip regardless of batch size.
+ */
+export async function resolveVisibleLookSources(
+  db: LookSourceQueryClient,
+  lookIds: string[],
+  viewerUserId: string | null
+): Promise<Map<string, LookSourceProjection>> {
+  const out = new Map<string, LookSourceProjection>();
+  const ids = [...new Set(lookIds.filter((id) => typeof id === 'string' && id.length > 0))];
+  if (ids.length === 0) return out;
+  const result = await db.query<LookAccessRow & {
+    media_type: string;
+    poster_url: string | null;
+    creator_name: string | null;
+    creator_avatar: string | null;
+  }>(
+    `SELECT l.id, l.creator_id, l.status, l.visibility, l.title, l.media_url,
+            l.media_type, l.poster_url,
+            u.display_name AS creator_name, u.avatar AS creator_avatar,
+            EXISTS (
+              SELECT 1 FROM user_follows uf
+              WHERE uf.follower_id = $1 AND uf.following_id = l.creator_id
+            ) AS viewer_follows_creator
+     FROM looks l
+     LEFT JOIN users u ON u.id = l.creator_id
+     WHERE l.id = ANY($2)`,
+    [viewerUserId, ids]
+  );
+  for (const row of result.rows) {
+    if (!canViewerAccessLook(row, viewerUserId)) continue;
+    out.set(row.id, {
+      id: row.id,
+      creatorId: row.creator_id,
+      creatorName: row.creator_name,
+      creatorAvatar: row.creator_avatar,
+      title: row.title,
+      mediaUrl: row.media_url,
+      mediaType: row.media_type === 'video' ? 'video' : 'image',
+      posterUrl: row.poster_url ?? '',
+      status: row.status,
+    });
+  }
+  return out;
+}
+
 /**
  * Register look routes on the Fastify instance:
  *   POST   /looks                          — create a look

@@ -11,8 +11,11 @@
  * Covered invariants:
  *   - listingId resolves image/title/price server-side (client values are
  *     hints; server values win) — fixes the media_url='' defect.
- *   - lookId resolves only the actor's own published looks; video looks
- *     produce media_type='video' items with poster_url.
+ *   - lookId resolves PUBLISHED + VISIBLE-TO-ACTOR looks — the actor's own
+ *     looks at any tier plus other creators' looks through the one
+ *     visibility policy (private-profile gate + per-look tier). Video looks
+ *     produce media_type='video' items with poster_url. Unpublished or
+ *     invisible sources stay 422 LOOK_SOURCE_INVALID.
  *   - mediaFinalizationId writes media_asset_id + asset-derived
  *     media_type/aspect_ratio.
  *   - aspectRatio is clamped to 0.2–5 on the unvalidated ops payload.
@@ -29,6 +32,8 @@ import { getRedisClient } from '../../lib/redisClient.js';
 
 const ME = 'user-me';
 const OTHER = 'user-other';
+const PRIVATE_CREATOR = 'user-private';
+const FOLLOWER = 'user-follower';
 const BOARD = 'board-1';
 
 const auth = { authorization: 'Bearer test', 'content-type': 'application/json' };
@@ -56,7 +61,30 @@ function fakeDb() {
     curator_name: null,
     curator_avatar: null,
   };
-  const members = new Map<string, string>([[ME, 'owner']]);
+  // The board's editors — ME owns it; the other actors hold editor so the
+  // capability gate passes and the tests exercise the SOURCE gate, not
+  // membership.
+  const members = new Map<string, string>([
+    [ME, 'owner'],
+    [PRIVATE_CREATOR, 'editor'],
+    [FOLLOWER, 'editor'],
+  ]);
+
+  // Users behind the looks — the visibility policy reads private_profile,
+  // and attribution reads display_name/avatar.
+  const users = new Map<string, Row>([
+    [ME, { id: ME, display_name: 'Me', avatar: null, private_profile: false }],
+    [OTHER, { id: OTHER, display_name: 'Other', avatar: 'https://cdn.example.com/other.png', private_profile: false }],
+    [PRIVATE_CREATOR, { id: PRIVATE_CREATOR, display_name: 'Private', avatar: null, private_profile: true }],
+    [FOLLOWER, { id: FOLLOWER, display_name: 'Follower', avatar: null, private_profile: false }],
+  ]);
+  // "follower:user" → true. ME follows OTHER (followers-tier test);
+  // FOLLOWER follows PRIVATE_CREATOR (private-profile acceptance); ME does
+  // not follow PRIVATE_CREATOR (private-profile rejection).
+  const follows = new Set<string>([
+    `${ME}:${OTHER}`,
+    `${FOLLOWER}:${PRIVATE_CREATOR}`,
+  ]);
 
   const listings = new Map<string, Row>([
     ['lst-1', { id: 'lst-1', title: 'Vintage Denim Jacket', price_gbp: 42.5, image_url: 'https://cdn.example.com/jacket.jpg' }],
@@ -66,10 +94,14 @@ function fakeDb() {
     ['lst-vid', [{ media_type: 'video', poster_url: 'https://cdn.example.com/dress-poster.jpg', image_url: '', sort_order: 0 }]],
   ]);
   const looks = new Map<string, Row>([
-    ['look-img', { id: 'look-img', creator_id: ME, status: 'published', title: 'Spring Fit', media_url: 'https://cdn.example.com/look.jpg', media_type: 'image', poster_url: null }],
-    ['look-vid', { id: 'look-vid', creator_id: ME, status: 'published', title: 'Motion Fit', media_url: 'https://cdn.example.com/look.m3u8', media_type: 'video', poster_url: 'https://cdn.example.com/look-poster.jpg' }],
-    ['look-other', { id: 'look-other', creator_id: OTHER, status: 'published', title: 'Not Mine', media_url: 'https://cdn.example.com/other.jpg', media_type: 'image', poster_url: null }],
-    ['look-draft', { id: 'look-draft', creator_id: ME, status: 'draft', title: 'WIP', media_url: 'https://cdn.example.com/draft.jpg', media_type: 'image', poster_url: null }],
+    ['look-img', { id: 'look-img', creator_id: ME, status: 'published', visibility: 'public', title: 'Spring Fit', media_url: 'https://cdn.example.com/look.jpg', media_type: 'image', poster_url: null }],
+    ['look-vid', { id: 'look-vid', creator_id: ME, status: 'published', visibility: 'public', title: 'Motion Fit', media_url: 'https://cdn.example.com/look.m3u8', media_type: 'video', poster_url: 'https://cdn.example.com/look-poster.jpg' }],
+    // Other creators' looks across the visibility tiers.
+    ['look-other', { id: 'look-other', creator_id: OTHER, status: 'published', visibility: 'public', title: 'Theirs, Public', media_url: 'https://cdn.example.com/other.jpg', media_type: 'image', poster_url: null }],
+    ['look-other-followers', { id: 'look-other-followers', creator_id: OTHER, status: 'published', visibility: 'followers', title: 'Theirs, Followers', media_url: 'https://cdn.example.com/other-followers.jpg', media_type: 'image', poster_url: null }],
+    ['look-other-private', { id: 'look-other-private', creator_id: OTHER, status: 'published', visibility: 'private', title: 'Theirs, Private', media_url: 'https://cdn.example.com/other-private.jpg', media_type: 'image', poster_url: null }],
+    ['look-private-profile', { id: 'look-private-profile', creator_id: PRIVATE_CREATOR, status: 'published', visibility: 'public', title: 'Hidden Profile', media_url: 'https://cdn.example.com/private-profile.jpg', media_type: 'image', poster_url: null }],
+    ['look-draft', { id: 'look-draft', creator_id: ME, status: 'draft', visibility: 'public', title: 'WIP', media_url: 'https://cdn.example.com/draft.jpg', media_type: 'image', poster_url: null }],
   ]);
   const assets = new Map<string, Row>([
     ['masset-1', { media_kind: 'image', width: 1600, height: 900, canonical_url: 'https://cdn.example.com/up-canonical.jpg' }],
@@ -127,10 +159,28 @@ function fakeDb() {
       }]);
     }
 
-    // resolveItemSource — look lookup.
-    if (/FROM looks/.test(text)) {
-      const look = looks.get(String(params?.[0]));
-      return look ? of<T>([look]) : empty<T>();
+    // resolveVisibleLookSources — the batch visibility query: looks joined
+    // to users (private_profile + attribution) with the follow EXISTS. The
+    // fake returns the raw joined rows; the ROUTE applies the visibility
+    // policy (canViewerAccessLook) exactly as production does.
+    if (/FROM looks l/.test(text)) {
+      const viewer = (params?.[0] as string | null) ?? null;
+      const ids = (params?.[1] as string[] | undefined) ?? [];
+      const rows = ids
+        .map((id) => looks.get(id))
+        .filter((look): look is Row => look != null)
+        .map((look) => {
+          const creator = users.get(String(look.creator_id));
+          return {
+            ...look,
+            creator_private: creator ? creator.private_profile : null,
+            creator_name: creator?.display_name ?? null,
+            creator_avatar: creator?.avatar ?? null,
+            viewer_follows_creator:
+              Boolean(viewer) && follows.has(`${viewer}:${look.creator_id}`),
+          };
+        });
+      return of<T>(rows);
     }
 
     // resolveItemSource — listing + primary image COALESCE.
@@ -369,8 +419,8 @@ test('POST /items resolves an own published video look incl. poster', async () =
   }
 });
 
-test('POST /items rejects another user\'s look with 422 LOOK_SOURCE_INVALID', async () => {
-  const { app } = await buildApp();
+test('POST /items adds another creator\'s public published look with attribution', async () => {
+  const { app, db } = await buildApp();
   try {
     const res = await app.inject({
       method: 'POST',
@@ -378,10 +428,103 @@ test('POST /items rejects another user\'s look with 422 LOOK_SOURCE_INVALID', as
       headers: auth,
       payload: { lookId: 'look-other' },
     });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as Record<string, unknown>;
+    assert.equal(body.sourceType, 'look');
+    assert.equal(body.sourceLookId, 'look-other');
+    assert.equal(body.imageUri, 'https://cdn.example.com/other.jpg');
+    assert.equal(body.title, 'Theirs, Public');
+    // The echo carries the source creator's attribution — the board renders
+    // whose look this is, not just whose board it is.
+    assert.deepEqual(body.sourceCreator, {
+      id: OTHER,
+      name: 'Other',
+      avatar: 'https://cdn.example.com/other.png',
+    });
+    assert.equal(body.sourceUnavailable, false);
+
+    const ins = insertItemCall(db);
+    assert.ok(ins);
+    assert.equal(ins!.params![4], 'look-other'); // source_look_id
+    assert.equal(ins!.params![5], 'https://cdn.example.com/other.jpg'); // media_url
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /items adds a followers-tier look when the actor follows the creator', async () => {
+  const { app } = await buildApp();
+  try {
+    // ME follows OTHER — the followers tier passes the gate.
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/items`,
+      headers: auth,
+      payload: { lookId: 'look-other-followers' },
+    });
+    assert.equal(res.statusCode, 200);
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /items rejects a followers-tier look from a creator the actor does not follow', async () => {
+  const { app } = await buildApp();
+  try {
+    // PRIVATE_CREATOR does not follow OTHER — the followers tier fails.
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/items`,
+      headers: { ...auth, 'x-test-user': PRIVATE_CREATOR },
+      payload: { lookId: 'look-other-followers' },
+    });
+    assert.equal(res.statusCode, 422);
+    assert.equal((res.json() as Record<string, unknown>).code, 'LOOK_SOURCE_INVALID');
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /items rejects a private-tier look of another creator with 422', async () => {
+  const { app } = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/items`,
+      headers: auth,
+      payload: { lookId: 'look-other-private' },
+    });
     assert.equal(res.statusCode, 422);
     const body = res.json() as Record<string, unknown>;
     assert.equal(body.ok, false);
     assert.equal(body.code, 'LOOK_SOURCE_INVALID');
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /items rejects a private-profile creator\'s look from a non-follower, accepts a follower', async () => {
+  const { app } = await buildApp();
+  try {
+    // ME does not follow PRIVATE_CREATOR — the private-profile gate hides it.
+    const rejected = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/items`,
+      headers: auth,
+      payload: { lookId: 'look-private-profile' },
+    });
+    assert.equal(rejected.statusCode, 422);
+    assert.equal((rejected.json() as Record<string, unknown>).code, 'LOOK_SOURCE_INVALID');
+
+    // FOLLOWER follows PRIVATE_CREATOR — the profile gate passes and the
+    // public tier admits it.
+    const accepted = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/items`,
+      headers: { ...auth, 'x-test-user': FOLLOWER },
+      payload: { lookId: 'look-private-profile' },
+    });
+    assert.equal(accepted.statusCode, 200);
   } finally {
     await app.close();
   }
@@ -528,7 +671,7 @@ test('ops item.add resolves a listing through the same server-side path', async 
   }
 });
 
-test('ops item.add rejects another user\'s look inside the transaction', async () => {
+test('ops item.add rejects an invisible look of another user inside the transaction', async () => {
   const { app, db } = await buildApp();
   try {
     const res = await app.inject({
@@ -539,12 +682,36 @@ test('ops item.add rejects another user\'s look inside the transaction', async (
         clientOperationId: 'op-look-other',
         baseRevision: 0,
         type: 'item.add',
-        payload: { lookId: 'look-other' },
+        payload: { lookId: 'look-other-private' },
       },
     });
     assert.equal(res.statusCode, 422);
     assert.equal((res.json() as Record<string, unknown>).code, 'LOOK_SOURCE_INVALID');
     assert.equal(insertItemCall(db), undefined);
+  } finally {
+    await app.close();
+  }
+});
+
+test('ops item.add accepts a visible look of another user', async () => {
+  const { app, db } = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/operations`,
+      headers: auth,
+      payload: {
+        clientOperationId: 'op-look-other-public',
+        baseRevision: 0,
+        type: 'item.add',
+        payload: { lookId: 'look-other' },
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal((res.json() as Record<string, unknown>).outcome, 'applied');
+    const ins = insertItemCall(db);
+    assert.ok(ins);
+    assert.equal(ins!.params![4], 'look-other'); // source_look_id
   } finally {
     await app.close();
   }

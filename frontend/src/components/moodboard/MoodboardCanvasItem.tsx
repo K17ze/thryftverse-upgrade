@@ -6,9 +6,23 @@
  * respect the Rules of Hooks. The parent passes the initial position; the
  * item owns its gesture state and commits final positions via
  * onPositionCommit.
+ *
+ * Gesture grammar (one honest gesture per mode):
+ *   - Edit mode (editable): tap SELECTS the item (transforms, layer
+ *     controls, delete hang off the selection); long-press enters
+ *     multi-select. Unchanged.
+ *   - Viewer mode (!editable): tap OPENS the item's source — a look item
+ *     goes to LookDetail, a listing item to the product detail — because on
+ *     a board a tile is a doorway, not an editor. Tiles with no source
+ *     (raw media, notes) and items whose source is unavailable keep the
+ *     select gesture, which is the only feedback they have.
+ *
+ * Look items carry their source creator's attribution and render the
+ * honest unavailable state when the source is gone or invisible to this
+ * viewer — never the stale add-time snapshot.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, View, StyleSheet, ImageStyle } from 'react-native';
+import { Pressable, View, Text, StyleSheet, ImageStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -18,12 +32,14 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Elevation, PressScale, Radius, Stroke, Space, HitSlop } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { MoodboardItem, MoodboardItemPosition } from '../../services/moodboardApi';
 import { clampCanvasItemPosition } from './canvasGeometry';
 
@@ -98,6 +114,17 @@ export interface CanvasItemProps {
   onSelect: (id: string) => void;
   onPositionCommit: (id: string, position: MoodboardItemPosition) => void;
   onLongPress: (id: string) => void;
+  /**
+   * Viewer-mode tap-through: opens the item's source (look → LookDetail,
+   * listing → product detail). Owned by the screen — the item decides WHEN
+   * the gesture fires, the screen decides WHERE it goes. Omitted in edit
+   * mode, where tap is selection.
+   */
+  onOpenSource?: (item: MoodboardItem) => void;
+  /** The board curator's id — a look item's attribution renders only when
+   *  its source creator differs from the curator (their own looks need no
+   *  label naming themselves). */
+  curatorId?: string;
 }
 
 export const CanvasItem = React.memo(function CanvasItem({
@@ -110,8 +137,11 @@ export const CanvasItem = React.memo(function CanvasItem({
   reducedMotion,
   onSelect,
   onPositionCommit,
-  onLongPress }: CanvasItemProps) {
+  onLongPress,
+  onOpenSource,
+  curatorId }: CanvasItemProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   const haptic = useHaptic();
   const { formatFromFiat } = useFormattedPrice();
 
@@ -127,6 +157,24 @@ export const CanvasItem = React.memo(function CanvasItem({
   // Playback control only exists on the selected item in single-select mode —
   // the first tap selects, then the corner control toggles play/pause.
   const playControlVisible = isVideo && isSelected && !multiSelectMode;
+
+  // Viewer-mode tap-through: a tile with a real destination opens it. Look
+  // items whose source is gone/invisible have no destination (they render
+  // the unavailable state); raw media and notes have none either — those
+  // keep the select gesture, the only feedback they have.
+  const unavailable = item.sourceUnavailable === true;
+  const openableSource =
+    !editable &&
+    !multiSelectMode &&
+    Boolean(onOpenSource) &&
+    !unavailable &&
+    (item.sourceType === 'look'
+      ? Boolean(item.sourceLookId)
+      : item.sourceType === 'listing' && Boolean(item.listingId));
+  // Attribution renders only when the source creator is someone other than
+  // the board's curator — the curator's own looks name themselves nowhere.
+  const showAttribution =
+    Boolean(item.sourceCreator) && item.sourceCreator!.id !== (curatorId ?? '');
 
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -331,9 +379,12 @@ export const CanvasItem = React.memo(function CanvasItem({
     [commitPosition, canvasWidth, canvasHeight, mediaWidth, mediaHeight, rotation, scale, startRotation, translateX, translateY],
   );
 
-  // Tap — select the item. The playback control owns the bottom-right corner
-  // of a selected video item, so taps landing there are left to the control
-  // (a second tap must not toggle selection off).
+  // Tap — one honest gesture per mode. Edit mode selects (the selection
+  // powers transforms, layer order and delete). Viewer mode opens the
+  // item's source when it has one; tiles without a destination keep the
+  // select gesture. The playback control owns the bottom-right corner of a
+  // selected video item, so taps landing there are left to the control (a
+  // second tap must not toggle selection off).
   const tapGesture = useMemo(
     () =>
       Gesture.Tap().onEnd((e) => {
@@ -341,9 +392,13 @@ export const CanvasItem = React.memo(function CanvasItem({
         if (playControlVisible && e.x > mediaWidth - PLAY_HIT_TARGET && e.y > mediaHeight - PLAY_HIT_TARGET) {
           return;
         }
-        runOnJS(onSelect)(item.id);
+        if (openableSource && onOpenSource) {
+          runOnJS(onOpenSource)(item);
+        } else {
+          runOnJS(onSelect)(item.id);
+        }
       }),
-    [item.id, mediaHeight, mediaWidth, onSelect, playControlVisible],
+    [item, mediaHeight, mediaWidth, onSelect, onOpenSource, openableSource, playControlVisible],
   );
 
   // Long-press — reveal layer order controls.
@@ -386,11 +441,26 @@ export const CanvasItem = React.memo(function CanvasItem({
   // GBP at add-time per the MoodboardItem contract — formatted via the
   // shared fiat path so the announced price matches the visible one.
   const a11yPrice = formatFromFiat(item.price, 'GBP');
+  // The visual attribution chip is decorative (accessible={false}) — the
+  // announcement carries it instead, so a screen reader hears whose look
+  // the tile is exactly where the sighted reader sees it.
+  const a11yCreator =
+    showAttribution && item.sourceCreator?.name ? `, by ${item.sourceCreator.name}` : '';
+  // The announced gesture follows the wired one: viewer-mode tiles with a
+  // destination say "open", tiles without it (and edit-mode tiles) say
+  // "select". An unavailable tile names its state in the subject — in every
+  // mode, because the state is what the tile is.
+  const a11yGesture = openableSource
+    ? t('canvas.openA11y')
+    : isVideo
+      ? 'Tap to select and play.'
+      : 'Tap to select.';
+  const a11ySubject = `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}${a11yCreator}, ${a11yPrice}${unavailable ? `. ${t('canvas.unavailableA11y')}` : ''}`;
   const a11yLabel = multiSelectMode
-    ? `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Multi-select mode.`
+    ? `${a11ySubject}. ${isSelected ? 'Selected.' : 'Tap to select.'} Multi-select mode.`
     : editable
-      ? `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`
-      : `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. Tap to select${isVideo ? ' and play' : ''}.`;
+      ? `${a11ySubject}. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`
+      : `${a11ySubject}. ${a11yGesture}`;
 
   // Glyph legibility on arbitrary media — semantic media-overlay tokens, no chrome.
   const glyphShadow = {
@@ -414,7 +484,17 @@ export const CanvasItem = React.memo(function CanvasItem({
         ]}
         accessibilityLabel={a11yLabel}
         accessibilityRole="button"
-        accessibilityHint={multiSelectMode ? 'Tap to toggle selection.' : editable ? 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.' : `Tap to select${isVideo ? ' and play' : ''}.`}
+        accessibilityHint={
+          multiSelectMode
+            ? 'Tap to toggle selection.'
+            : editable
+              ? 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.'
+              : unavailable
+                ? t('canvas.unavailableHint')
+                : openableSource
+                  ? t('canvas.openHint')
+                  : `Tap to select${isVideo ? ' and play' : ''}.`
+        }
         accessible
       >
         {/* Outer selection ring — the `comp_choice` outer 2dp outline. Single
@@ -457,77 +537,124 @@ export const CanvasItem = React.memo(function CanvasItem({
             ],
           ]}
         >
-          {isVideo ? (
-            <>
-              {/* Poster under the player surface — the resting frame users see
-                  while the paused player holds no rendered frame yet. */}
-              <CachedImage
-                uri={item.imageUri}
-                style={styles.mediaFill as ImageStyle}
-                contentFit="cover"
-                blurhash={item.blurhash ?? undefined}
-                previewUri={item.lqip ?? undefined}
-                focalPoint={item.focalPoint ?? undefined}
-                downscaleWidth={Math.round(ITEM_BASE_SIZE * MAX_SCALE)}
+          {unavailable ? (
+            /* The honest unavailable state — the source look is gone or no
+               longer visible to this viewer. The tile keeps its footprint
+               (the curator's composition is preserved and the item stays
+               selectable so an editor can remove it) and says so, instead
+               of rendering stale media or a dead tap. */
+            <View style={styles.unavailableInner}>
+              <AppIcon
+                name="eyeOff"
+                size={IconSize.md}
+                color={colors.textMuted}
                 accessible={false}
               />
-              {player ? (
-                <VideoView
-                  player={player}
-                  style={styles.mediaSurface}
-                  contentFit="cover"
-                  nativeControls={false}
-                  pointerEvents="none"
-                />
-              ) : null}
-              {playControlVisible ? (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.playToggle,
-                    pressed && { transform: [{ scale: PressScale.icon }] },
-                  ]}
-                  onPress={handleTogglePlayback}
-                  accessibilityRole="button"
-                  accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
-                  accessibilityHint={isPlaying ? 'Pauses playback and returns to the poster frame' : 'Plays the video muted on a loop'}
-                
-                  hitSlop={HitSlop.around(Control.iconCompact)}>
-                  <AppIcon
-                    name={isPlaying ? 'pause' : 'play'}
-                    size={IconSize.md}
-                    color={colors.mediaOverlayText}
-                    glyphStyle={glyphShadow}
+              <Text
+                style={[styles.unavailableLabel, { color: colors.textMuted }]}
+                numberOfLines={1}
+              >
+                {t('canvas.itemUnavailable')}
+              </Text>
+            </View>
+          ) : (
+            <>
+              {isVideo ? (
+                <>
+                  {/* Poster under the player surface — the resting frame users see
+                      while the paused player holds no rendered frame yet. */}
+                  <CachedImage
+                    uri={item.imageUri}
+                    style={styles.mediaFill as ImageStyle}
+                    contentFit="cover"
+                    blurhash={item.blurhash ?? undefined}
+                    previewUri={item.lqip ?? undefined}
+                    focalPoint={item.focalPoint ?? undefined}
+                    downscaleWidth={Math.round(ITEM_BASE_SIZE * MAX_SCALE)}
                     accessible={false}
                   />
-                </Pressable>
+                  {player ? (
+                    <VideoView
+                      player={player}
+                      style={styles.mediaSurface}
+                      contentFit="cover"
+                      nativeControls={false}
+                      pointerEvents="none"
+                    />
+                  ) : null}
+                  {playControlVisible ? (
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.playToggle,
+                        pressed && { transform: [{ scale: PressScale.icon }] },
+                      ]}
+                      onPress={handleTogglePlayback}
+                      accessibilityRole="button"
+                      accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
+                      accessibilityHint={isPlaying ? 'Pauses playback and returns to the poster frame' : 'Plays the video muted on a loop'}
+
+                      hitSlop={HitSlop.around(Control.iconCompact)}>
+                      <AppIcon
+                        name={isPlaying ? 'pause' : 'play'}
+                        size={IconSize.md}
+                        color={colors.mediaOverlayText}
+                        glyphStyle={glyphShadow}
+                        accessible={false}
+                      />
+                    </Pressable>
+                  ) : (
+                    // Persistent quiet play glyph so unselected tiles read as video.
+                    <View
+                      pointerEvents="none"
+                      style={styles.videoIndicator}
+                      accessible={false}
+                    >
+                      <AppIcon
+                        name="play"
+                        size={IconSize.sm}
+                        color={colors.mediaOverlayText}
+                        glyphStyle={glyphShadow}
+                        accessible={false}
+                      />
+                    </View>
+                  )}
+                </>
               ) : (
-                // Persistent quiet play glyph so unselected tiles read as video.
-                <View
-                  pointerEvents="none"
-                  style={styles.videoIndicator}
+                <CachedImage
+                  uri={item.imageUri}
+                  style={styles.mediaFill as ImageStyle}
+                  contentFit="cover"
+                  blurhash={item.blurhash ?? undefined}
+                  previewUri={item.lqip ?? undefined}
+                  focalPoint={item.focalPoint ?? undefined}
+                  downscaleWidth={Math.round(ITEM_BASE_SIZE * MAX_SCALE)}
                   accessible={false}
-                >
-                  <AppIcon
-                    name="play"
-                    size={IconSize.sm}
-                    color={colors.mediaOverlayText}
-                    glyphStyle={glyphShadow}
-                    accessible={false}
-                  />
+                />
+              )}
+              {/* Source-creator attribution — whose look this tile is.
+                  Bottom-leading over the media, the same shadow grammar the
+                  play glyphs use for legibility; no scrim panel, no chip. */}
+              {showAttribution && (
+                <View style={styles.attribution} pointerEvents="none" accessible={false}>
+                  {item.sourceCreator!.avatar ? (
+                    <CachedImage
+                      uri={item.sourceCreator!.avatar as string}
+                      style={styles.attributionAvatar}
+                      contentFit="cover"
+                      accessible={false}
+                    />
+                  ) : null}
+                  {item.sourceCreator!.name ? (
+                    <Text
+                      style={[styles.attributionName, { color: colors.mediaOverlayText }, glyphShadow]}
+                      numberOfLines={1}
+                    >
+                      {item.sourceCreator!.name as string}
+                    </Text>
+                  ) : null}
                 </View>
               )}
             </>
-          ) : (
-            <CachedImage
-              uri={item.imageUri}
-              style={styles.mediaFill as ImageStyle}
-              contentFit="cover"
-              blurhash={item.blurhash ?? undefined}
-              previewUri={item.lqip ?? undefined}
-              focalPoint={item.focalPoint ?? undefined}
-              downscaleWidth={Math.round(ITEM_BASE_SIZE * MAX_SCALE)}
-              accessible={false}
-            />
           )}
         </View>
       </Reanimated.View>
@@ -606,4 +733,34 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: Space.smMd,
     bottom: Space.smMd,
-    opacity: 0.7 } });
+    opacity: 0.7 },
+  // Source-creator attribution — bottom-leading over the media. The avatar
+  // sits in the 16pt metadata band (IconSize.sm); the name rides the same
+  // shadow grammar as the play glyphs instead of a scrim panel.
+  attribution: {
+    position: 'absolute',
+    left: Space.sm,
+    bottom: Space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    maxWidth: '88%' },
+  attributionAvatar: {
+    width: IconSize.sm,
+    height: IconSize.sm,
+    borderRadius: Radius.full },
+  attributionName: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    flexShrink: 1 },
+  // Unavailable state — the tile keeps its footprint and says so quietly:
+  // muted surface, one small glyph, one word. No chrome, no dead tap.
+  unavailableInner: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xxs },
+  unavailableLabel: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily } });
