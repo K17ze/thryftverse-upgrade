@@ -128,7 +128,7 @@ export function useMyProfileData(userId: string | undefined) {
     try {
       const cursorState = looksCursorRef.current;
       const cursor = append && cursorState?.owner === userId ? cursorState.cursor : null;
-      const res = await fetchLooksFromApi({ creatorId: userId, status: 'published', limit: 24, ...(cursor ? { cursor } : {}) });
+      const res = await fetchLooksFromApi({ creatorId: userId, status: 'published', sort: 'recent', limit: 24, ...(cursor ? { cursor } : {}) });
       if (!canCommitProfilePage(userId, request, currentOwnerRef.current, looksRequest.current)) return;
       const nextCursor = res.nextCursor ?? null;
       if (nextCursor && nextCursor === cursor) throw new Error('Looks page returned a repeated cursor');

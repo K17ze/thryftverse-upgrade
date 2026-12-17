@@ -101,6 +101,7 @@
     },
     "looks": {
       "shopLabel": "쇼핑할 룩",
+      "seeAll": "전체 보기",
       "itemsCount": "{{count}}개"
     },
     "poster": {

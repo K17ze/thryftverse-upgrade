@@ -432,6 +432,9 @@ export default function AppNavigator() {
           like its siblings: the screen renders its own FlagshipHeader. */}
       <Stack.Screen name="SellerReviews" getComponent={withScreenErrorBoundary(() => require('../screens/SellerReviewsScreen').default, 'SellerReviews')} />
       <Stack.Screen name="LookDetail" getComponent={withScreenErrorBoundary(() => require('../screens/LookDetailScreen').default, 'LookDetail')} />
+      {/* Paged ranked-looks destination — the "see all" behind the home
+          looks rail and the discovery Looks chapter. */}
+      <Stack.Screen name="LooksExplore" getComponent={withScreenErrorBoundary(() => require('../screens/LooksExploreScreen').default, 'LooksExplore')} />
 
       {/* ── Settings & Account ── (security) */}
       <Stack.Screen name="AccountSecurity" getComponent={() => require('../screens/AccountSecurityScreen').default} options={pushScreenOptions} />

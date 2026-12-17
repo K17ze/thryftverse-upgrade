@@ -432,7 +432,7 @@ export default function HomeScreen() {
   const loadFeedLooks = React.useCallback(() => {
     let mounted = true;
     // Fetch looks for feed interruption — published public looks only.
-    fetchLooksFromApi({ status: 'published', limit: 6 })
+    fetchLooksFromApi({ status: 'published', sort: 'foryou', limit: 6 })
       .then((res) => {
         if (!mounted) return;
         const lookItems = res.items.map((l) => ({

@@ -10781,6 +10781,7 @@ const NOTIFICATION_EVENT_TYPES = [
   'order_verification_verdict', 'order_verification_decision_required',
   'order_verification_sla_breached', 'order_verification_refund_initiated',
   'new_follower', 'new_listing_from_followed_seller',
+  'look_commented', 'look_comment_replyed',
   'live_started', 'live_outbid',
   'payment_failed', 'dispatch_extension_proposed', 'dispatch_extension_responded',
   'review_response_received', 'review_moderated',
@@ -17975,7 +17976,7 @@ registerPosterRoutes({ app, db, resolveAuthenticatedUserId });
 
 // â”€â”€ Looks API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-registerLookRoutes({ app, db, resolveAuthenticatedUserId });
+registerLookRoutes({ app, db, resolveAuthenticatedUserId, queueNotification: queueUserNotification });
 
 // â”€â”€ Catalogue Import API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 registerCatalogImportRoutes({ app, db, readDb });

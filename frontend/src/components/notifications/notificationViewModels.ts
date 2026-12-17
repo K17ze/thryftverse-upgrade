@@ -194,6 +194,11 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   smart_sell_decision: 'order',
   new_follower: 'generic',
   follow_received: 'generic',
+  // Look-comment engagement renders through the social row family
+  // (dispatched on semanticRole); like the other social types it carries no
+  // dedicated card grammar of its own.
+  look_commented: 'generic',
+  look_comment_replyed: 'generic',
   price_drop: 'price',
   new_listing_from_followed_seller: 'new_item',
   saved_search_match: 'new_item',
@@ -652,9 +657,11 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'support.appeal_requested',
     'support.resolution_accepted',
   ],
-  // Audience-growth events. 'follow_received' is a union alias that is never
-  // emitted (emitters use 'new_follower'), so it stays out of the bucket.
-  social: ['new_follower'],
+  // People-interaction events — audience growth plus look-comment
+  // engagement. Mirrors the server NOTIFICATION_FILTER_EVENT_TYPES.social.
+  // 'follow_received' is a union alias that is never emitted (emitters use
+  // 'new_follower'), so it stays out of the bucket.
+  social: ['new_follower', 'look_commented', 'look_comment_replyed'],
   // Platform/account events — publication lifecycle, ops alerts, safety
   // outcomes, and the 'generic' catch-all.
   system: [

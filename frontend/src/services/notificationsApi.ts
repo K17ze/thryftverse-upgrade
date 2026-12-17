@@ -139,7 +139,9 @@ function lookObjectExtractor(payload: Record<string, unknown>): NotificationObje
       type: 'look',
       id: lookId,
       label: payloadString(payload, 'lookTitle'),
-      imageUrl: payloadString(payload, 'lookImageUrl'),
+      // 'lookImage' is the key the look-comment emitter (and the backend
+      // registry's getLookObject) write; 'lookImageUrl' is the older shape.
+      imageUrl: payloadString(payload, 'lookImage') ?? payloadString(payload, 'lookImageUrl'),
     };
   }
   // Fall back to listing if the payload only carries a listingId (legacy).
@@ -242,6 +244,18 @@ function reviewObjectExtractor(payload: Record<string, unknown>): NotificationOb
 }
 
 /** No aggregation — each event stands alone. */
+/**
+ * Look-comment aggregation: one key per (look, commenter) — mirrors the
+ * backend registry's lookCommentAggregation and the emitter's windowed
+ * per-(look, actor) idempotency key. The payload carries actorUserId.
+ */
+function lookCommentAggregation(payload: Record<string, unknown>): string | null {
+  const lookId = payloadString(payload, 'lookId');
+  const actorId = payloadString(payload, 'actorUserId');
+  if (!lookId || !actorId) return null;
+  return `look:${lookId}:actor:${actorId}`;
+}
+
 function noAggregation(): null {
   return null;
 }
@@ -814,6 +828,24 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
       }
       return undefined;
     },
+  },
+  // Look-comment engagement — emitted by POST /looks/:lookId/comments.
+  // Mirrors the backend registry 1:1 (social / info / no action; the burst
+  // guard is the emitter's windowed idempotency key, the template merges
+  // survivors across windows).
+  look_commented: {
+    semanticRole: 'social',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: lookCommentAggregation,
+    objectExtractor: lookObjectExtractor,
+  },
+  look_comment_replyed: {
+    semanticRole: 'social',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: lookCommentAggregation,
+    objectExtractor: lookObjectExtractor,
   },
   // The follow endpoint emits 'follow_received' — same semantics as
   // new_follower (kept for the registry-declared type name).

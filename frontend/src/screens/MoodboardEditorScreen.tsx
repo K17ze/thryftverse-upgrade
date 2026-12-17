@@ -179,6 +179,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     themes,
     pickerItems,
     loading,
+    currentUserId,
     permissionsReady,
     error,
     saving,
@@ -295,6 +296,30 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     return t('editor.canvasItems', { count });
   }, [moodboard, selectedItem, t]);
 
+  // ── Reporting a board a viewer only reads ──
+  // The gate is the server's gate: an author cannot report their own content,
+  // and a board that exists only on this device has no row to report against.
+  const canReportBoard = Boolean(
+    permissionsReady
+    && moodboard
+    && !isOwner
+    && currentUserId
+    && moodboard.isPublic
+    && !moodboard.isDemo,
+  );
+
+  const handleReportBoard = useCallback(() => {
+    if (!moodboard || !canReportBoard) return;
+    haptic.light();
+    // The board itself, not its creator — reporting a person lives on their
+    // profile, exactly as the look detail's report row scopes to the look.
+    nav.navigate('Report', {
+      type: 'ugc',
+      ugcSubjectType: 'moodboard',
+      targetId: moodboard.id,
+    });
+  }, [moodboard, canReportBoard, haptic, nav]);
+
   // ── Header actions — transparent 44pt icon targets (AGENTS.md §4) ──
   const headerActions = (
     <View style={styles.headerActions}>
@@ -384,6 +409,24 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
         accessibilityHint={t('editor.collaboratorsHint')}
       >
         <AppIcon concept="people" size={IconSize.md} color="textPrimary" accessible={false} />
+      </AnimatedPressable>}
+      {/* Read-only viewers report the board itself. The comments under a board
+          have had this path since the UGC intake shipped; the board's own
+          title, description and cover did not (item 8). The gate is exactly
+          the server's: an author cannot report their own content, so the
+          control is not shown to the author — and it is not shown before the
+          permission read settles, because "is this mine?" is not yet known. */}
+      {canReportBoard && <AnimatedPressable
+        style={styles.headerActionButton}
+        onPress={handleReportBoard}
+        activeOpacity={0.7}
+        scaleValue={PressScale.icon}
+        hapticFeedback="light"
+        accessibilityRole="button"
+        accessibilityLabel={t('editor.reportBoard')}
+        accessibilityHint={t('editor.reportBoardHint')}
+      >
+        <AppIcon concept="flag" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>}
       {canEdit && <AnimatedPressable
         style={styles.headerActionButton}

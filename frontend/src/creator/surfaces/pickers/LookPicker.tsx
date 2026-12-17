@@ -51,7 +51,7 @@ export const LookPicker = React.memo(function LookPicker({ onClose, onAddLayer }
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetchLooksFromApi({ status: 'published', limit: 120 });
+      const res = await fetchLooksFromApi({ status: 'published', sort: 'recent', limit: 120 });
       if (!mountedRef.current) return;
       setAllLooks(res.items
         .filter((l) => l.visibility === 'public' && l.status === 'published')

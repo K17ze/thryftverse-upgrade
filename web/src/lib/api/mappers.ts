@@ -1188,6 +1188,12 @@ function screenHref(
       const id = str('itemId') ?? str('listingId') ?? str('id');
       return id ? `/item/${id}` : undefined;
     }
+    // Look-comment engagement (look_commented / look_comment_replyed)
+    // deep-links to the look whose thread the comment landed in.
+    case 'LookDetail': {
+      const id = str('lookId');
+      return id ? `/look/${id}` : undefined;
+    }
     case 'AuctionDetail': {
       const id = str('auctionId') ?? str('id');
       return id ? `/auctions/${id}` : undefined;

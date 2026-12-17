@@ -3,8 +3,8 @@ import { ApiRequestError, fetchJson } from '../lib/apiClient';
 /**
  * Polymorphic UGC report — one backend endpoint (`POST /ugc/reports`)
  * covers every content surface that has no dedicated report route:
- * looks, look comments, posters, moodboard comments and listing Q&A.
- * Reports bridge into the safety case graph server-side.
+ * looks, look comments, posters, public moodboards, moodboard comments and
+ * listing Q&A. Reports bridge into the safety case graph server-side.
  *
  * Evidence attaches as structured rows (`ugc_report_evidence`), never folded
  * into `details`. The server validates every URI against media assets the
@@ -16,6 +16,10 @@ export type UgcSubjectType =
   | 'look'
   | 'look_comment'
   | 'poster'
+  // A public board's own title/description/cover. The board's comments have
+  // always been reportable as 'moodboard_comment'; the subject here is the
+  // board row itself (resolved through its creator).
+  | 'moodboard'
   | 'moodboard_comment'
   | 'listing_qa';
 

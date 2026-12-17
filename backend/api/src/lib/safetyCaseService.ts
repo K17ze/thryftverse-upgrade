@@ -591,12 +591,14 @@ export async function recordConsumerReport(
       // 'live_chat' report rows key the live_chat_reports table, but the
       // notice's subject_type CHECK allows 'message' — a live chat report's
       // subject is the reported message. UGC reports map onto the closest
-      // allowed type: posts/looks are 'media', comment-like text is 'message'.
+      // allowed type: composed content objects (a look, a poster, a public
+      // board and its cover) are 'media'; comment- and Q&A-like text is
+      // 'message'.
       subject_type:
         input.kind === 'live_chat'
           ? 'message'
           : input.kind === 'ugc'
-            ? ['look', 'poster'].includes(String(input.subjectSnapshot?.subjectType))
+            ? ['look', 'poster', 'moodboard'].includes(String(input.subjectSnapshot?.subjectType))
               ? 'media'
               : 'message'
             : input.kind,

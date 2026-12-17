@@ -14,11 +14,44 @@ import {
 // creator's content cannot be reached through a look list or a look detail.
 import { canViewPrivateSocialContent } from './users.js';
 
+/** Same shape as lib/workerRuntime.ts queueUserNotification — duplicated as
+ *  a type (not imported) so this module stays free of the workerRuntime
+ *  import graph; the call site (index.ts) passes the canonical
+ *  implementation. Optional: unit-test harnesses that register the routes
+ *  with a fake pool omit it, and a comment then persists without a
+ *  notification — an emit path that needs a real database cannot run in
+ *  those harnesses, and a missing dependency must not fabricate one. */
+export type LookQueueNotificationFn = (input: {
+  userId: string;
+  title: string;
+  body: string;
+  payload?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  eventType?: string;
+  actorUserId?: string;
+  imageUrl?: string;
+  route?: Record<string, unknown>;
+  idempotencyKey?: string;
+}) => Promise<string | null>;
+
 type LookRouteDependencies = {
   app: FastifyInstance;
   db: Pool;
   resolveAuthenticatedUserId: (request: FastifyRequest) => string;
+  queueNotification?: LookQueueNotificationFn;
 };
+
+/**
+ * Notification window for look-comment engagement. One notification per
+ * (look, actor) per window, ever: the idempotency key the emitter builds
+ * carries the window index, so a burst of comments from one person on one
+ * look mints a single row, and the next window can raise one more. The
+ * window is six hours — long enough that a back-and-forth on the same look
+ * does not stack rows, short enough that a comment the next day still
+ * tells. The registry's per-(look, actor) aggregationTemplate merges the
+ * survivors across windows in the feed.
+ */
+const LOOK_COMMENT_NOTIFY_WINDOW_MS = 6 * 60 * 60 * 1000;
 
 const lookIdParamsSchema = z.object({ lookId: z.string().min(2).max(120) });
 
@@ -57,17 +90,201 @@ const createLookBodySchema = z.object({
   status: z.enum(['draft', 'published', 'archived']).default('published'),
 });
 
+// ── For You ranking ───────────────────────────────────────────────────
+//
+// `sort=foryou` has been in the schema since this route existed and ranked
+// nothing: every request fell through to ORDER BY l.created_at DESC, so a
+// client asking for the ranked discovery feed was handed the newest looks and
+// the parameter's name was a claim the server did not keep. This is that rank.
+//
+// Two signals, both already stored and already printed on the tiles the rank
+// orders:
+//
+//   engagement  = likes + 2 * comments + 3 * saves
+//       Weighted by what each signal costs the reader: a like is a tap, a
+//       comment is authored text, a save is a curation decision that outlives
+//       the feed. The counts are the same rows enrichLooks counts for
+//       likeCount / commentCount / saveCount — the order a person sees must be
+//       built from the numbers they can see beside it.
+//   freshness   = 0.5 ^ (ageHours / 168)
+//       A one-week half-life. 168 h is the decay horizon the product already
+//       uses for looks (routes/feed.ts: `Math.exp(-ageHours / 168)`), so this
+//       lane is expressed as the true half-life the parameter names rather
+//       than a new, faster, invented one.
+//
+//   score = 0.7 * freshness + 0.1 + 0.6 * engagement / (engagement + 12)
+//
+//   • engagement saturates: 12 weighted signals reach ~0.3 of the 0.6 band,
+//     100 reach ~0.54. No look wins discovery forever, and a difference of one
+//     like between two quiet looks is not amplified into a large one.
+//   • the 0.1 floor is the cold-start guard: a public look published five
+//     minutes ago and not yet engaged is still ahead of a stale unengaged one.
+//   • with no engagement at all the order degenerates to newest-first — the
+//     order this route used to return. The rank changes an order only where a
+//     real signal says to.
+//   • the bands are sized so a fully saturated look buys roughly 470 hours of
+//     standing against a brand-new unengaged one — under three half-lives.
+//     Engagement keeps a look discoverable for a couple of weeks; it does not
+//     make it permanent, which matters on a surface whose tags go sold.
+//
+// Nothing invented: no view counts (the route has none), no dwell or session
+// data (this endpoint is stateless), no creator-affinity term — follow
+// affinity is `sort=following`'s job, and folding it in here would make two
+// lanes that differ only in degree.
+//
+// The score is rounded to 6 decimal places and the keyset compares the rounded
+// value, so a page boundary is reproducible: an unrounded double recomputed a
+// second later can shift by 1e-12 and skip or repeat a look at the edge.
+const LOOK_RANK_HALF_LIFE_HOURS = 168;
+const LOOK_RANK_WEIGHTS = { like: 1, comment: 2, save: 3 } as const;
+const LOOK_RANK_FRESHNESS_WEIGHT = 0.7;
+const LOOK_RANK_ENGAGEMENT_WEIGHT = 0.6;
+const LOOK_RANK_ENGAGEMENT_KNEE = 12;
+const LOOK_RANK_FLOOR = 0.1;
+/** Decimal places the rank key is compared and carried at. */
+const LOOK_RANK_PRECISION = 6;
+
+/** The profile above, as values the SQL is built from — exported so the
+ *  ranking test pins the query against the same numbers instead of a copy. */
+export const LOOK_RANK_PROFILE = {
+  halfLifeHours: LOOK_RANK_HALF_LIFE_HOURS,
+  weights: LOOK_RANK_WEIGHTS,
+  freshnessWeight: LOOK_RANK_FRESHNESS_WEIGHT,
+  engagementWeight: LOOK_RANK_ENGAGEMENT_WEIGHT,
+  engagementKnee: LOOK_RANK_ENGAGEMENT_KNEE,
+  floor: LOOK_RANK_FLOOR,
+  precision: LOOK_RANK_PRECISION,
+} as const;
+
+/** Per-look engagement counts as a lateral aggregate over the indexed
+ *  look_id columns — the same three tables enrichLooks reads, scoped to the
+ *  candidate rows instead of summed across the whole table. */
+const LOOK_RANK_ENGAGEMENT_JOIN_SQL = `
+  LEFT JOIN LATERAL (
+    SELECT
+      (SELECT COUNT(*)::int FROM look_likes look_rank_likes WHERE look_rank_likes.look_id = l.id) AS rank_like_count,
+      (SELECT COUNT(*)::int FROM look_comments look_rank_comments WHERE look_rank_comments.look_id = l.id) AS rank_comment_count,
+      (SELECT COUNT(*)::int FROM look_saves look_rank_saves WHERE look_rank_saves.look_id = l.id) AS rank_save_count
+  ) look_rank_engagement ON TRUE
+`;
+
+const lookRankEngagementTermSql = () =>
+  `(COALESCE(look_rank_engagement.rank_like_count, 0) * ${LOOK_RANK_WEIGHTS.like}`
+  + ` + COALESCE(look_rank_engagement.rank_comment_count, 0) * ${LOOK_RANK_WEIGHTS.comment}`
+  + ` + COALESCE(look_rank_engagement.rank_save_count, 0) * ${LOOK_RANK_WEIGHTS.save})`;
+
+/**
+ * The rank score as SQL. `$anchor` is the parameter index holding the decay
+ * anchor; the anchor is bound per request (and carried in the cursor) rather
+ * than read as NOW(), because the cursor's rank leg must be compared against
+ * the same instant the page it came from was scored at.
+ *
+ * Every literal here is emitted from the profile above, so the query and the
+ * documented formula cannot drift: looksForyouRank.test.ts asserts the legs
+ * against LOOK_RANK_PROFILE rather than against a typed-out copy.
+ *
+ * The arithmetic is spelled in double precision with explicit casts because the
+ * score is built from EXTRACT (numeric on PG14+, double precision before it) and
+ * integer counts: left implicit, Postgres would pick the type per version, and
+ * `ROUND(...::numeric, 6)` needs one value it can render exactly.
+ */
+export function lookRankScoreSql(anchorParamIndex: number): string {
+  const engagement = lookRankEngagementTermSql();
+  const ageHours =
+    `GREATEST(0::double precision, EXTRACT(EPOCH FROM ($${anchorParamIndex}::timestamptz - l.created_at))::double precision) / 3600.0`;
+  return `ROUND((`
+    + `${LOOK_RANK_FRESHNESS_WEIGHT}::double precision`
+    + ` * POWER(0.5::double precision, ${ageHours} / ${LOOK_RANK_HALF_LIFE_HOURS}::double precision)`
+    + ` + ${LOOK_RANK_FLOOR}::double precision`
+    + ` + ${LOOK_RANK_ENGAGEMENT_WEIGHT}::double precision * ((${engagement})::double precision`
+    + ` / ((${engagement})::double precision + ${LOOK_RANK_ENGAGEMENT_KNEE}::double precision))`
+    + `)::numeric, ${LOOK_RANK_PRECISION})`;
+}
+
+/** Microsecond UTC text — a JS Date would truncate to ms and lose same-millisecond
+ *  siblings at a page boundary (same reason the related-looks cursor formats it in SQL). */
+const LOOK_RANK_TIMESTAMP_SQL =
+  `to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+// ── Look list cursors ─────────────────────────────────────────────────
+//
+// A cursor may only carry its lane's ordering key. The newest-first lanes page
+// on a timestamp; the ranked lane pages on (score, created_at, id), so its
+// cursor carries all three plus the anchor the score was computed against.
+// An opaque, self-describing cursor also means a client that stored a timestamp
+// cursor from before this order existed is not silently paginated wrongly.
+
+const LOOK_LIST_CURSOR_MAX_LENGTH = 240;
+
+type LookListTimeCursor = { kind: 'time'; at: string };
+
+export type LookListRankCursor = {
+  kind: 'rank';
+  score: string;
+  createdAt: string;
+  id: string;
+  anchor: string;
+};
+
+export type LookListCursor = LookListTimeCursor | LookListRankCursor;
+
+/** The score is carried as the exact rounded text Postgres produced, so a
+ *  decode compares the same numeric value the page was ordered by. */
+export function encodeLookRankCursor(cursor: Omit<LookListRankCursor, 'kind'>): string {
+  return Buffer.from(
+    `rank|${cursor.score}|${cursor.createdAt}|${cursor.id}|${cursor.anchor}`,
+    'utf8',
+  ).toString('base64url');
+}
+
+function decodeLookRankCursor(raw: string): LookListRankCursor | null {
+  const parts = Buffer.from(raw, 'base64url').toString('utf8').split('|');
+  if (parts.length !== 5 || parts[0] !== 'rank') return null;
+  const [, score, createdAt, id, anchor] = parts;
+  if (!/^\d+(\.\d+)?$/.test(score ?? '')) return null;
+  if (!createdAt || !Number.isFinite(Date.parse(createdAt))) return null;
+  if (!id || !anchor || !Number.isFinite(Date.parse(anchor))) return null;
+  return { kind: 'rank', score, createdAt, id, anchor };
+}
+
+/**
+ * Resolve a `cursor` parameter to the cursor its lane understands. Returns null
+ * for anything neither: a forged value restarts from the first page rather than
+ * 500-ing, and an empty ranked page then tells the client the walk ended.
+ */
+export function parseLookListCursor(raw: string | undefined | null): LookListCursor | null {
+  if (!raw) return null;
+  if (z.string().datetime().safeParse(raw).success) return { kind: 'time', at: raw };
+  return decodeLookRankCursor(raw);
+}
+
 const listLooksQuerySchema = z.object({
   creatorId: z.string().optional(),
   status: z.enum(['draft', 'published', 'archived']).optional(),
-  sort: z.enum(['foryou', 'following']).default('foryou'),
+  // Three orders, each with the cursor shape that order can page on:
+  //   foryou  — the engagement-weighted, recency-decayed discovery rank below;
+  //   following — the follow-filtered newest-first lane (the creator you
+  //     follow is the ranking; time is the order);
+  //   recent — newest-first, the order every /looks request actually produced
+  //     before the rank existed, now named instead of implied. A creator's own
+  //     catalogue (profile tab, pickers) asks for it explicitly: a person's
+  //     newest work must lead their own grid.
+  sort: z.enum(['foryou', 'following', 'recent']).default('foryou'),
   // The saved lane (?saved=true): the caller's own look saves, newest save
   // first. Boolean-ish strings are accepted and only 'true'/'1' enable the
   // lane — z.coerce.boolean() would read 'false' as true, which would silently
   // turn a caller asking for the discovery feed into the saved feed.
   saved: z.enum(['true', '1', 'false', '0']).optional()
     .transform((value) => value === 'true' || value === '1'),
-  cursor: z.string().datetime().optional(),
+  // Two cursor shapes, by lane (see parseLookListCursor): an ISO timestamp for
+  // the newest-first lanes, and the opaque rank key the foryou lane mints.
+  // Widened from z.string().datetime() so a rank cursor is not rejected —
+  // garbage still fails, through the refine.
+  cursor: z.string().max(LOOK_LIST_CURSOR_MAX_LENGTH).optional()
+    .refine(
+      (value) => value === undefined || parseLookListCursor(value) !== null,
+      'Unrecognised looks cursor',
+    ),
   limit: z.coerce.number().int().min(1).max(120).default(40),
 });
 
@@ -533,6 +750,10 @@ type LookAccessRow = {
   creator_private: boolean | null;
   /** Whether the viewer follows the look's creator. */
   viewer_follows_creator: boolean;
+  /** Title and cover media — carried for the comment-notification emitter
+   *  (the notification's object label and thumbnail). Never rendered here. */
+  title: string;
+  media_url: string;
 };
 
 /**
@@ -605,7 +826,7 @@ async function getAccessibleLook(
   viewerUserId: string | null
 ): Promise<LookAccessRow | null> {
   const result = await db.query<LookAccessRow>(
-    `SELECT l.id, l.creator_id, l.status, l.visibility,
+    `SELECT l.id, l.creator_id, l.status, l.visibility, l.title, l.media_url,
             u.private_profile AS creator_private,
             EXISTS (
               SELECT 1 FROM user_follows uf
@@ -627,8 +848,13 @@ async function getAccessibleLook(
  * Register look routes on the Fastify instance:
  *   POST   /looks                          — create a look
  *   GET    /looks                          — list looks (public/auth;
+ *                                            ?sort=foryou ranks the published
+ *                                            pool by engagement over the
+ *                                            recency decay, ?sort=following and
+ *                                            ?sort=recent are newest-first,
  *                                            ?saved=true reads the caller's
- *                                            own saves, newest save first)
+ *                                            own saves, newest save first; each
+ *                                            lane pages on its own cursor)
  *   GET    /looks/:lookId                  — look detail
  *   PATCH  /looks/:lookId                  — update a look (owner/admin)
  *   DELETE /looks/:lookId                  — delete a look (owner/admin)
@@ -639,10 +865,13 @@ async function getAccessibleLook(
  *   POST   /looks/:lookId/save             — save a look
  *   DELETE /looks/:lookId/save             — unsave a look
  *   GET    /looks/:lookId/comments         — list comments
- *   POST   /looks/:lookId/comments         — add a comment
+ *   POST   /looks/:lookId/comments         — add a comment (notifies the
+ *                                            look creator, or the resolved
+ *                                            root author for a reply;
+ *                                            windowed per (look, actor))
  *   DELETE /looks/:lookId/comments/:commentId — delete a comment (owner/admin)
  */
-export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: LookRouteDependencies): void => {
+export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId, queueNotification }: LookRouteDependencies): void => {
   app.post('/looks', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     const payload = createLookBodySchema.parse(request.body);
@@ -884,6 +1113,16 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
       return { items: [], nextCursor: null };
     }
 
+    // The caller's own non-published looks (the drafts / archived tab) are a
+    // work queue, not a discovery feed — newest-first is the order that means
+    // something in it, so the rank is not applied there. Every published lane,
+    // including a creator-scoped one, answers `sort=foryou` with the rank; a
+    // catalogue that wants publish time asks for `sort=recent` by name.
+    const ownDraftsLane =
+      !savedLane && Boolean(params.status) && params.status !== 'published';
+    const rankedLane = !savedLane && !ownDraftsLane && params.sort === 'foryou';
+    const requestedCursor = parseLookListCursor(params.cursor);
+
     const conditions: string[] = ['1 = 1'];
     const args: unknown[] = [];
 
@@ -913,10 +1152,24 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
       args.push(viewerUserId);
     }
 
-    if (params.cursor) {
+    // A cursor is only honoured by the lane that can page on its key. A value
+    // neither lane understands (a rank cursor sent to a newest-first lane, e.g.
+    // a client that switched `sort` mid-session) is dropped rather than
+    // guessed at: the request is answered as a first page.
+    const timeCursor = requestedCursor?.kind === 'time' ? requestedCursor.at : null;
+    const rankCursor = rankedLane && requestedCursor?.kind === 'rank' ? requestedCursor : null;
+
+    if (timeCursor) {
+      // The ranked lane also accepts an ISO cursor. Pre-upgrade clients hold
+      // one, and a publish-time bound is the only meaning it can carry here:
+      // the bound stays, the order becomes the rank, and from this page on the
+      // lane mints its own rank cursor. The honest edge of that compatibility
+      // path: a bound on publish time and an order on rank are different keys,
+      // so a look that ranks below the bound but was published after it can
+      // surface on a later page.
       const cursorColumn = savedLane ? 'saved.created_at' : 'l.created_at';
       conditions.push(`${cursorColumn} < $${args.length + 1}::timestamptz`);
-      args.push(params.cursor);
+      args.push(timeCursor);
     }
 
     if (!savedLane && params.status && params.status !== 'published') {
@@ -949,29 +1202,101 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
       return { items: [] };
     }
 
-    const looksResult = await db.query<LookRow>(
-      `
-        SELECT ${LOOK_SELECT_COLUMNS}${savedLane ? ', saved.created_at AS saved_at' : ''}
-        FROM looks l
-        ${savedLane ? 'JOIN look_saves saved ON saved.look_id = l.id AND saved.user_id = $1' : ''}
-        LEFT JOIN users u ON u.id = l.creator_id
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY ${savedLane ? 'saved.created_at' : 'l.created_at'} DESC
-        LIMIT $${args.length + 1}
-      `,
-      [...args, params.limit + 1]
-    );
+    // The rank is computed once, in the CTE, and both the ordering and the
+    // cursor predicate read that one value — a score re-evaluated in the WHERE
+    // clause could disagree with the score the same row was sorted by.
+    let rankAnchor: string | null = null;
+    let looksResult: { rows: Array<LookRow & { rank_score?: string; rank_created_at?: string }> };
+
+    if (rankedLane) {
+      // The decay anchor. A continuation pins the anchor its page was scored
+      // at — the score decays as the clock moves, so re-anchoring mid-session
+      // would reshuffle rows the client already holds and skip the ones it has
+      // not reached. A first page anchors on now, and every cursor this page
+      // mints carries that same instant forward.
+      rankAnchor = rankCursor?.anchor ?? new Date().toISOString();
+      const anchorIndex = args.length + 1;
+      args.push(rankAnchor);
+
+      let keysetCondition = '';
+      if (rankCursor) {
+        const scoreIndex = args.length + 1;
+        const createdAtIndex = args.length + 2;
+        const idIndex = args.length + 3;
+        args.push(rankCursor.score, rankCursor.createdAt, rankCursor.id);
+        keysetCondition = `(rank_score < $${scoreIndex}::numeric
+          OR (rank_score = $${scoreIndex}::numeric
+              AND (created_at, id) < ($${createdAtIndex}::timestamptz, $${idIndex}::text)))`;
+      }
+
+      looksResult = await db.query<LookRow & { rank_score: string; rank_created_at: string }>(
+        `
+          WITH ranked_looks AS (
+            SELECT ${LOOK_SELECT_COLUMNS},
+              ${lookRankScoreSql(anchorIndex)} AS rank_score,
+              ${LOOK_RANK_TIMESTAMP_SQL} AS rank_created_at
+            FROM looks l
+            LEFT JOIN users u ON u.id = l.creator_id
+            ${LOOK_RANK_ENGAGEMENT_JOIN_SQL}
+            WHERE ${conditions.join(' AND ')}
+          )
+          SELECT * FROM ranked_looks
+          ${keysetCondition ? `WHERE ${keysetCondition}` : ''}
+          ORDER BY rank_score DESC, created_at DESC, id DESC
+          LIMIT $${args.length + 1}
+        `,
+        [...args, params.limit + 1]
+      );
+    } else {
+      looksResult = await db.query<LookRow>(
+        `
+          SELECT ${LOOK_SELECT_COLUMNS}${savedLane ? ', saved.created_at AS saved_at' : ''}
+          FROM looks l
+          ${savedLane ? 'JOIN look_saves saved ON saved.look_id = l.id AND saved.user_id = $1' : ''}
+          LEFT JOIN users u ON u.id = l.creator_id
+          WHERE ${conditions.join(' AND ')}
+          ORDER BY ${savedLane ? 'saved.created_at' : 'l.created_at'} DESC
+          LIMIT $${args.length + 1}
+        `,
+        [...args, params.limit + 1]
+      );
+    }
 
     const hasMore = looksResult.rows.length > params.limit;
     const pageRows = hasMore ? looksResult.rows.slice(0, params.limit) : looksResult.rows;
     const items = await enrichLooks(db, pageRows, viewerUserId);
-    // The saved lane's cursor is the last row's SAVE time — its ordering key —
-    // not the look's publish time.
-    const nextCursor = hasMore
-      ? (savedLane
-          ? pageRows[pageRows.length - 1]?.saved_at ?? null
-          : pageRows[pageRows.length - 1]?.created_at ?? null)
-      : null;
+    // One cursor per order: the ranked lane carries its full rank key, the
+    // saved lane carries the last row's SAVE time (its ordering key, not the
+    // look's publish time), and the newest-first lanes carry the publish time.
+    let nextCursor: string | null = null;
+    const lastRow = pageRows[pageRows.length - 1];
+    if (hasMore && lastRow) {
+      if (rankedLane) {
+        const rankScore = lastRow.rank_score;
+        const rankCreatedAt = lastRow.rank_created_at;
+        // A rank page that did not come back with its rank key cannot continue
+        // the walk — inventing a key would skip or repeat rows, so the cursor
+        // honestly says stop.
+        nextCursor = rankScore != null && rankCreatedAt && rankAnchor
+          ? encodeLookRankCursor({
+              // Postgres renders numeric as text; carrying that text unchanged
+              // is what makes the next page's `rank_score = $n::numeric`
+              // compare the same value this page was ordered by.
+              score: String(rankScore),
+              // Microsecond text straight from Postgres: the JS Date in
+              // `created_at` truncates to ms and skips same-millisecond
+              // siblings at the boundary.
+              createdAt: rankCreatedAt,
+              id: lastRow.id,
+              anchor: rankAnchor,
+            })
+          : null;
+      } else if (savedLane) {
+        nextCursor = lastRow.saved_at ?? null;
+      } else {
+        nextCursor = lastRow.created_at ?? null;
+      }
+    }
 
     return { items, nextCursor };
   });
@@ -1662,9 +1987,10 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
 
     // Validate parentId if provided: must be a live root comment on the same look
     let resolvedParentId: string | null = null;
+    let replyTargetAuthorId: string | null = null;
     if (payload.parentId) {
-      const parentResult = await db.query<{ id: string; parent_id: string | null; deleted_at: string | null }>(
-        `SELECT id, parent_id, deleted_at FROM look_comments WHERE id = $1 AND look_id = $2 LIMIT 1`,
+      const parentResult = await db.query<{ id: string; parent_id: string | null; deleted_at: string | null; author_id: string }>(
+        `SELECT id, parent_id, deleted_at, author_id FROM look_comments WHERE id = $1 AND look_id = $2 LIMIT 1`,
         [payload.parentId, lookId]
       );
       const parent = parentResult.rows[0];
@@ -1674,6 +2000,18 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
       }
       // Flatten replies-to-replies to the root (Instagram 2-level model)
       resolvedParentId = parent.parent_id ?? parent.id;
+      // The notified author is the RESOLVED root's author: a reply-to-reply
+      // reads as a reply to the root thread in the flattened sheet, so the
+      // person it tells is the thread's author, not the comment it tapped.
+      if (parent.parent_id) {
+        const rootResult = await db.query<{ author_id: string }>(
+          `SELECT author_id FROM look_comments WHERE id = $1 AND look_id = $2 AND deleted_at IS NULL LIMIT 1`,
+          [resolvedParentId, lookId]
+        );
+        replyTargetAuthorId = rootResult.rows[0]?.author_id ?? parent.author_id;
+      } else {
+        replyTargetAuthorId = parent.author_id;
+      }
     }
 
     // Idempotent insert: replaying the same client-generated id after an
@@ -1724,6 +2062,74 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     if (row.author_id !== actorUserId) {
       reply.code(409);
       return { ok: false, error: 'Comment id already in use' };
+    }
+
+    // ── Comment-engagement notification ──
+    // A comment on a look tells its creator; a reply tells the resolved
+    // root thread's author. The comment is already durable at this point —
+    // the notification is best-effort and NEVER fails the request: a queue
+    // outage must not turn a posted comment into an error. Self-comments
+    // notify nobody (the recipient IS the actor). The windowed idempotency
+    // key collapses a burst of comments from one person on one look to a
+    // single row per LOOK_COMMENT_NOTIFY_WINDOW_MS.
+    const notificationRecipientId = resolvedParentId ? replyTargetAuthorId : accessRow.creator_id;
+    if (queueNotification && notificationRecipientId && notificationRecipientId !== actorUserId) {
+      const isReply = Boolean(resolvedParentId);
+      const windowIndex = Math.floor(Date.now() / LOOK_COMMENT_NOTIFY_WINDOW_MS);
+      const preview = row.body.trim().slice(0, 140);
+      // Two explicit calls, one per event type: the notification contract
+      // test scans every emit site for a literal eventType, so the type is
+      // written at the call, never resolved through a variable.
+      try {
+        if (isReply) {
+          await queueNotification({
+            userId: notificationRecipientId,
+            title: 'New reply on your look',
+            body: preview || 'Someone replied to your comment.',
+            eventType: 'look_comment_replyed',
+            actorUserId,
+            payload: {
+              event: 'look_comment_replyed',
+              // The registry's per-(look, actor) aggregation key names both.
+              actorUserId,
+              lookId,
+              lookTitle: accessRow.title || null,
+              lookImage: accessRow.media_url || null,
+              commentId: row.id,
+              parentCommentId: resolvedParentId,
+            },
+            // The look detail is the object — the conversation continues there.
+            route: { screen: 'LookDetail', params: { lookId } },
+            imageUrl: accessRow.media_url || undefined,
+            idempotencyKey: `look_reply_${lookId}_${actorUserId}_${windowIndex}`,
+            metadata: { source: 'look_comment' },
+          });
+        } else {
+          await queueNotification({
+            userId: notificationRecipientId,
+            title: 'New comment on your look',
+            body: preview || 'Someone commented on your look.',
+            eventType: 'look_commented',
+            actorUserId,
+            payload: {
+              event: 'look_commented',
+              actorUserId,
+              lookId,
+              lookTitle: accessRow.title || null,
+              lookImage: accessRow.media_url || null,
+              commentId: row.id,
+              parentCommentId: null,
+            },
+            route: { screen: 'LookDetail', params: { lookId } },
+            imageUrl: accessRow.media_url || undefined,
+            idempotencyKey: `look_comment_${lookId}_${actorUserId}_${windowIndex}`,
+            metadata: { source: 'look_comment' },
+          });
+        }
+      } catch {
+        // The comment stands; the notification is a convenience, not part of
+        // the write. A dropped emit is logged by the queue itself upstream.
+      }
     }
 
     reply.code(201);

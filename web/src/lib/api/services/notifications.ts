@@ -105,7 +105,7 @@ function fallbackHref(route: NotificationEventApi['route']): string | undefined 
 }
 
 /** Backend semanticRole: "social" event types — the registry's complete
- *  six-member set. Mobile answers a route-less social tap by navigating
+ *  eight-member set. Mobile answers a route-less social tap by navigating
  *  to the actor's profile (handleOpenNotification's
  *  `semanticRole === 'social' && actorUserId → UserProfile` fallback);
  *  web needs the same last-resort href or those rows degrade to the
@@ -120,6 +120,11 @@ export const SOCIAL_EVENT_TYPES: ReadonlySet<string> = new Set([
   'review_response_received',
   'live_started',
   'new_listing_from_followed_seller',
+  // Look-comment engagement — the look is the primary destination
+  // (screenHref resolves LookDetail to /look/:id); this set is the
+  // route-less last resort, the actor's profile.
+  'look_commented',
+  'look_comment_replyed',
 ]);
 
 /** Last-resort destination for actor-driven social events that carry no

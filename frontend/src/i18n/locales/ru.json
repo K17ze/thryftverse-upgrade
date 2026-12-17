@@ -101,6 +101,7 @@
     },
     "looks": {
       "shopLabel": "Образы для покупки",
+      "seeAll": "Смотреть все",
       "itemsCount": "{{count}} товаров"
     },
     "poster": {

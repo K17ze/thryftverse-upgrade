@@ -73,6 +73,13 @@ export type NotificationEventType =
   | 'smart_sell_decision'
   | 'new_follower'
   | 'follow_received'
+  // Look-comment engagement — emitted by POST /looks/:lookId/comments:
+  // a comment on a look notifies its creator; a reply notifies the root
+  // comment's author. Self-comments never notify. Aggregation is done at
+  // the source (a windowed per-(look, actor) idempotency key), so a burst
+  // of comments mints at most one row per window.
+  | 'look_commented'
+  | 'look_comment_replyed'
   | 'price_drop'
   | 'new_listing_from_followed_seller'
   | 'saved_search_match'

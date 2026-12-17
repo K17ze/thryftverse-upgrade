@@ -374,6 +374,11 @@ const FLOOR_REGISTER = [
   // the Closet's Saved-tab chrome — the ProfileUtilityRail link closure, not
   // a full-width row. The floor is declared, not borrowed.
   'components/closet/ClosetSavedLooksSection.tsx retryBtn', // saved-looks error-row retry — compact 44pt inline text control beside the error line, the row owns the line height
+  // 2026-12-17 (looks department — the explore destination's entry point):
+  // the home looks rail's "see all" is a quiet inline text verb on the rail
+  // header, right of the section label — the ProfileUtilityRail link closure,
+  // not a full-width row. The floor is declared, not borrowed.
+  'components/home/HomeLookBreak.tsx seeAllTarget', // looks-rail see-all verb — compact 44pt inline text control in the rail header, the label row owns the line height
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

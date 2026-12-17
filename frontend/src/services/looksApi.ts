@@ -152,7 +152,27 @@ export async function updateLookOnApi(
   });
 }
 
-export async function fetchLooksFromApi(options?: { creatorId?: string; status?: string; sort?: string; saved?: boolean; limit?: number; cursor?: string }): Promise<LookApiResponse> {
+/**
+ * The orders `GET /looks` answers with, named rather than implied:
+ * `foryou` is the engagement-weighted, recency-decayed discovery rank;
+ * `following` is the follow-filtered newest-first lane; `recent` is
+ * newest-first, which is what a creator's own catalogue and a picker list
+ * need (and what every request got before the rank existed). A lane pages
+ * on its own cursor shape — `recent`/`following` on a timestamp, `foryou`
+ * on an opaque rank key — so a caller must name the order it wants.
+ */
+export type LookListSort = 'foryou' | 'following' | 'recent';
+
+export interface LooksListOptions {
+  creatorId?: string;
+  status?: string;
+  sort?: LookListSort;
+  saved?: boolean;
+  limit?: number;
+  cursor?: string;
+}
+
+export async function fetchLooksFromApi(options?: LooksListOptions): Promise<LookApiResponse> {
   const params = new URLSearchParams();
   if (options?.creatorId) params.set('creatorId', options.creatorId);
   if (options?.status) params.set('status', options.status);

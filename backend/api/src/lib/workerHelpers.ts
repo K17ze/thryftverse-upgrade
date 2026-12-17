@@ -162,10 +162,14 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
   // and urgency grammar as auction_outbid, on the live surface.
   if (eventType === 'live_outbid') return 'auctionAlerts';
 
-  // Social — followers, new listings from followed sellers, go-live alerts
+  // Social — followers, new listings from followed sellers, go-live alerts,
+  // and look-comment engagement (someone commented on / replied in your
+  // look). 'followers' is this taxonomy's people-interaction category: the
+  // same toggle that gates "someone paid you attention" pushes.
   if (eventType === 'new_follower') return 'followers';
   if (eventType === 'new_listing_from_followed_seller') return 'followers';
   if (eventType === 'live_started') return 'followers';
+  if (eventType === 'look_commented' || eventType === 'look_comment_replyed') return 'followers';
 
   // Reviews — social/wishlist activity (someone liked/reviewed your item,
   // responded to your review, or a review was moderated)
@@ -298,7 +302,7 @@ export function mapEventTypeToChannelId(eventType: string): string {
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orders';
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
-  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
+  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started' || eventType === 'look_commented' || eventType === 'look_comment_replyed') return 'social';
   if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 'news';
   if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'orders';
   // Smart Sell decisions ride the orders channel — mirrors the index.ts
@@ -330,7 +334,7 @@ export function mapEventTypeToIosCategory(eventType: string): string | null {
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auction';
 
   // Social category: View + Mark as read
-  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started') return 'social';
+  if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started' || eventType === 'look_commented' || eventType === 'look_comment_replyed') return 'social';
 
   // No interactive actions for price drops, offers, or generic news
   return null;
@@ -359,6 +363,8 @@ export function mapEventTypeToInterruptionLevel(eventType: string): 'passive' | 
   // is ephemeral, so a silent/wake-less push would usually arrive too late to
   // be useful.
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller') return 'passive';
+  // A comment on your look is a conversation, not an appointment — passive.
+  if (eventType === 'look_commented' || eventType === 'look_comment_replyed') return 'passive';
   if (eventType === 'price_drop') return 'passive';
   if (eventType === 'generic' || eventType.startsWith('review_')) return 'passive';
   // A seller ping per bid can be frequent — keep it wake-less.
@@ -393,6 +399,7 @@ export function mapEventTypeToRelevanceScore(eventType: string): number {
   if (eventType === 'price_drop') return 0.4;
   if (eventType.startsWith('review_') || eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 0.3;
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller') return 0.2;
+  if (eventType === 'look_commented' || eventType === 'look_comment_replyed') return 0.2;
   return 0.1; // generic / unknown
 }
 

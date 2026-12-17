@@ -98,9 +98,13 @@ function useMyLooks(enabled: boolean) {
     }
     setState({ status: 'loading' });
     try {
+      // The author's own published looks, newest first: a picker over a
+      // person's catalogue follows the catalogue's order, not the discovery
+      // rank (sort=recent names it; the default would rank by engagement).
       const response = await fetchLooksFromApi({
         creatorId,
         status: 'published',
+        sort: 'recent',
         limit: LOOKS_PAGE_SIZE,
       });
       setState({ status: 'ready', items: response.items });

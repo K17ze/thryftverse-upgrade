@@ -372,8 +372,17 @@ export type RootStackParamList = {
   Report: {
     type: 'item' | 'user' | 'group' | 'ugc';
     targetId?: string;
-    /** Required when type === 'ugc' — the concrete content surface. */
-    ugcSubjectType?: 'look' | 'look_comment' | 'poster' | 'moodboard_comment' | 'listing_qa';
+    /** Required when type === 'ugc' — the concrete content surface. Mirrors
+     *  the backend's UGC_SUBJECT_TYPES (routes/ugcReports.ts); 'moodboard' is
+     *  the board itself (title/description/cover), 'moodboard_comment' a
+     *  comment under it. */
+    ugcSubjectType?:
+      | 'look'
+      | 'look_comment'
+      | 'poster'
+      | 'moodboard'
+      | 'moodboard_comment'
+      | 'listing_qa';
   };
   Appeal: { decisionId: string };
 
@@ -424,6 +433,10 @@ export type RootStackParamList = {
   OutfitBuilder: undefined;
   // Experience elevation
   LookDetail: { lookId: string };
+  /** The paged looks explore destination — the "see all" behind the home
+   *  looks rail and the discovery Looks chapter. No params: the ranked lane
+   *  is the only order this surface walks. */
+  LooksExplore: undefined;
   PulseFeed: undefined;
   ExploreCollection: {
     title: string;
@@ -754,6 +767,7 @@ export const ROOT_STACK_ROUTES = [
   'CoOwnIssue',
   'OutfitBuilder',
   'LookDetail',
+  'LooksExplore',
   'PulseFeed',
   'ExploreCollection',
   'ChatSettings',

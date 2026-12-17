@@ -42,6 +42,14 @@ export function resolveSocialFallbackIcon(eventType: NotificationEventV2['eventT
       // A new listing from a seller you follow IS an inventory item — the noun this product draws and the one
       // the commerce family uses for listing_auto_relisted. `pricetag-outline` is on the family deny-list.
       return 'inventory';
+    case 'look_commented':
+      // The comment itself — chat_message owns the speech bubble, so the
+      // comment-on-content metaphor is the ellipsis bubble.
+      return 'chatbubble-ellipses-outline';
+    case 'look_comment_replyed':
+      // A reply turns back to the thread it answers — the reply arrow, not
+      // another bubble.
+      return 'arrow-undo-outline';
     default:
       return 'person-outline';
   }
@@ -214,6 +222,13 @@ export function describeSocialEvent(
       return t('rows.social.startedFollowing', vars);
     case 'new_listing_from_followed_seller':
       return t('rows.social.listed', { ...vars, object: objectLabel ?? t('rows.social.newItem') });
+    case 'look_commented':
+      return t('rows.social.lookCommented', {
+        ...vars,
+        object: objectLabel ?? t('rows.social.yourLook'),
+      });
+    case 'look_comment_replyed':
+      return t('rows.social.lookReplied', vars);
     case 'live_started':
       return objectLabel
         ? t('rows.social.isLiveAbout', vars)

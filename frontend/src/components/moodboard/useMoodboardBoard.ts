@@ -549,6 +549,10 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
     themes,
     pickerItems,
     loading,
+    // The identity every permission flag above was derived from. Surfaced so a
+    // consumer can gate an affordance on "signed in and not the author" without
+    // reading the store a second time with a possibly different value.
+    currentUserId,
     permissionsReady,
     error,
     saving,

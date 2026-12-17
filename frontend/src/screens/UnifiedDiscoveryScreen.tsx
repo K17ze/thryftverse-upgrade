@@ -57,6 +57,7 @@ import { Control, FontFamily, HitSlop, Radius, Space } from '../theme/designToke
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { FeedExplanationSheet } from '../components/algorithm/FeedExplanationSheet';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { namespaceT } from '../i18n/i18n';
 import { useToast } from '../context/ToastContext';
 import {
   markItemNotInterested,
@@ -617,6 +618,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
     navigation.navigate('LookDetail', { lookId });
   }, [navigation]);
 
+  // The Looks chapter break opens the paged ranked-looks destination — the
+  // chapter shows two tiles; the destination walks the whole lane.
+  const handleLooksSeeAll = useCallback(() => {
+    navigation.navigate('LooksExplore');
+  }, [navigation]);
+
   const handlePosterPress = useCallback((storyId: string) => {
     navigation.navigate('PosterViewer', { storyId });
   }, [navigation]);
@@ -731,6 +738,8 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             collections={content.collections}
             onListingPress={handleListingPress}
             onLookPress={handleLookPress}
+            onLooksSeeAll={handleLooksSeeAll}
+            looksSeeAllLabel={namespaceT('home')('looks.seeAll')}
             onPosterPress={handlePosterPress}
             onMoodboardPress={handleMoodboardPress}
             onCollectionPress={handleCollectionPress}

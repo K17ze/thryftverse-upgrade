@@ -88,7 +88,7 @@ export function useUserLooksInfinite(userId: string | null | undefined) {
   return useInfiniteQuery({
     queryKey: userId ? queryKeys.user.looks(userId) : ['user', 'looks', null],
     queryFn: ({ pageParam }) =>
-      fetchLooksFromApi({ creatorId: userId!, status: 'published', limit: 24, cursor: pageParam as string | undefined }),
+      fetchLooksFromApi({ creatorId: userId!, status: 'published', sort: 'recent', limit: 24, cursor: pageParam as string | undefined }),
     enabled: Boolean(userId),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

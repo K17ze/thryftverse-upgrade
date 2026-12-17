@@ -101,6 +101,7 @@
     },
     "looks": {
       "shopLabel": "إطلالات للتسوق",
+      "seeAll": "عرض الكل",
       "itemsCount": "{{count}} عناصر"
     },
     "poster": {

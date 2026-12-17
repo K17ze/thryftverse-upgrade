@@ -15028,6 +15028,7 @@
     },
     "explore": {
       "retryMore": "Retry loading more looks",
+      "screenTitle": "Looks",
       "retry": "Retry loading looks",
       "seam": "More looks you might like",
       "retryMoreText": "Couldn't load more. Tap to retry.",
@@ -15921,6 +15922,9 @@
         "andOthers": "{{actor}} and {{count}} others",
         "reviewed": "{{actor}} reviewed {{object}}",
         "yourItem": "your item",
+        "lookCommented": "{{actor}} commented on {{object}}",
+        "lookReplied": "{{actor}} replied to your comment",
+        "yourLook": "your look",
         "reviewResponse": "{{actor}} responded to your review",
         "messagedAbout": "{{actor}} messaged you about {{object}}",
         "sentMessage": "{{actor}} sent you a message",
@@ -16776,7 +16780,9 @@
       "relYear": "{{count}}y"
     },
     "editor": {
-      "canvasEmpty": "Moodboard canvas, empty. Add items from the picker below.",
+
+      "reportBoard": "Report board",
+      "reportBoardHint": "Reports this moodboard for review",      "canvasEmpty": "Moodboard canvas, empty. Add items from the picker below.",
       "comments": "Comments",
       "commentsHint": "View and add comments on this moodboard",
       "versionHistory": "Version history",

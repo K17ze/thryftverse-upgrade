@@ -156,6 +156,31 @@ function noAggregation(): string | null {
   return null;
 }
 
+function getLookObject(payload: Record<string, unknown>) {
+  const id = getString(payload, "lookId");
+  if (!id) return undefined;
+  return {
+    type: "look" as const,
+    id,
+    label: getString(payload, "lookTitle") ?? undefined,
+    imageUrl: getString(payload, "lookImage") ?? undefined,
+  };
+}
+
+/**
+ * Look-comment aggregation: one key per (look, commenter). The emitter's
+ * windowed idempotency key already collapses a burst to a single row at the
+ * source; this key merges the rows that survive across windows (a new
+ * comment in a later window from the same person on the same look) instead
+ * of stacking a second row above the first.
+ */
+function lookCommentAggregation(payload: Record<string, unknown>): string | null {
+  const lookId = getString(payload, "lookId");
+  const actorId = getString(payload, "actorUserId");
+  if (!lookId || !actorId) return null;
+  return `look:${lookId}:actor:${actorId}`;
+}
+
 function getFollowerObject(payload: Record<string, unknown>) {
   const id = getString(payload, "followerId") ?? getString(payload, "actorUserId");
   if (!id) return undefined;
@@ -554,6 +579,26 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     requiresAction: false,
     aggregationTemplate: noAggregation,
     objectExtractor: getFollowerObject,
+  },
+
+  // Look-comment engagement — emitted by POST /looks/:lookId/comments.
+  // 'info': a comment is a conversation, not a demand — the reply lives on
+  // the look surface. The burst guard is the emitter's windowed per-(look,
+  // actor) idempotency key; this template merges the survivors across
+  // windows. The payload carries actorUserId so the key can name them.
+  look_commented: {
+    semanticRole: "social",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: lookCommentAggregation,
+    objectExtractor: getLookObject,
+  },
+  look_comment_replyed: {
+    semanticRole: "social",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: lookCommentAggregation,
+    objectExtractor: getLookObject,
   },
 
   // Checkout/payment outcome — the reservation was released after a failed
@@ -1100,7 +1145,7 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
   // Audience-growth events — follower notifications. 'follow_received' is a
   // client-union alias that is never emitted (emitters use 'new_follower'),
   // so it is deliberately absent here and from the client bucket.
-  social: ["new_follower"],
+  social: ["new_follower", "look_commented", "look_comment_replyed"],
   // Platform/account events — creator publication lifecycle, internal ops
   // alerts, safety outcomes, and the 'generic' catch-all (test pushes and
   // any future type emitted without a narrower bucket).

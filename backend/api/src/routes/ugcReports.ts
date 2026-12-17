@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // UGC Reports — one polymorphic report endpoint for content surfaces that
-// have no dedicated report route: looks, look comments, posters, moodboard
-// comments and listing Q&A.
+// have no dedicated report route: looks, look comments, posters, public
+// moodboards, moodboard comments and listing Q&A.
 //
 // Reports bridge into the safety case graph via recordConsumerReport with
 // kind 'ugc' — the concrete subject type travels in the subject snapshot so
@@ -30,6 +30,11 @@ const UGC_SUBJECT_TYPES = [
   'look',
   'look_comment',
   'poster',
+  // A public board's own title/description/cover. Its comments were already
+  // reportable through 'moodboard_comment'; the board itself was the one
+  // public creator surface with no report path (ugc_reports' subject CHECK is
+  // widened by migration 409).
+  'moodboard',
   'moodboard_comment',
   'listing_qa',
 ] as const;
@@ -48,6 +53,8 @@ const SUBJECT_RESOLVERS: Record<
   look: { table: 'looks', authorColumn: 'creator_id', contextColumn: null },
   look_comment: { table: 'look_comments', authorColumn: 'author_id', contextColumn: 'look_id' },
   poster: { table: 'posters', authorColumn: 'creator_id', contextColumn: null },
+  // The board itself has no parent context — the board id IS the subject.
+  moodboard: { table: 'moodboards', authorColumn: 'creator_id', contextColumn: null },
   moodboard_comment: {
     table: 'moodboard_comments',
     authorColumn: 'author_id',

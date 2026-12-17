@@ -100,6 +100,7 @@
     },
     "looks": {
       "shopLabel": "ショッピングできるルック",
+      "seeAll": "すべて見る",
       "itemsCount": "{{count}} 件"
     },
     "poster": {

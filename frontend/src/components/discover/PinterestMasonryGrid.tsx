@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ListPrefetch } from '../../constants/listPrefetch';
 import {
   View,
+  Pressable,
   StyleSheet,
   useWindowDimensions,
   Text,
@@ -207,6 +208,13 @@ interface Props {
   /** Returns whether a listing is currently saved. Drives the bookmark glyph. */
   isItemSaved?: (listingId: string) => boolean;
   onLookPress?: (lookId: string) => void;
+  /** Opens the paged looks explore destination — rendered as the "see all"
+   *  verb on the Looks chapter break (`break:looks`). Absent means the break
+   *  stays a plain label; a destination that does not exist never renders
+   *  its verb. */
+  onLooksSeeAll?: () => void;
+  /** The see-all verb's resolved label (caller-localized). */
+  looksSeeAllLabel?: string;
   onPosterPress?: (storyId: string) => void;
   /** Fired when a moodboard tile is tapped. */
   onMoodboardPress?: (moodboardId: string) => void;
@@ -316,6 +324,8 @@ export function PinterestMasonryGrid({
   onListingLongPress,
   isItemSaved,
   onLookPress,
+  onLooksSeeAll,
+  looksSeeAllLabel,
   onPosterPress,
   onMoodboardPress,
   onCollectionPress,
@@ -455,6 +465,8 @@ export function PinterestMasonryGrid({
           onListingLongPress,
           isListingSaved: isItemSaved,
           onLookPress,
+          onLooksSeeAll,
+          looksSeeAllLabel,
           onPosterPress,
           onMoodboardPress,
           onCollectionPress,
@@ -482,7 +494,7 @@ export function PinterestMasonryGrid({
         </FeedUnitFrame>
       );
     },
-    [gap, colWidth, testIDPrefix, firstItemTestID, handleListingPress, handleUnitPress, numColumns, onItemSaveToggle, onItemSaveLongPress, onListingLongPress, isItemSaved, onLookPress, onPosterPress, onMoodboardPress, onCollectionPress, onModuleRetry, horizontalPadding],
+    [gap, colWidth, testIDPrefix, firstItemTestID, handleListingPress, handleUnitPress, numColumns, onItemSaveToggle, onItemSaveLongPress, onListingLongPress, isItemSaved, onLookPress, onLooksSeeAll, onPosterPress, onMoodboardPress, onCollectionPress, onModuleRetry, horizontalPadding],
   );
 
   // overrideItemLayout — span is decided here from the unit's declared span
@@ -628,6 +640,8 @@ interface UnitRenderContext extends FeedRenderContext {
   onListingLongPress?: (listing: DiscoveryListingSummary) => void;
   isListingSaved?: (listingId: string) => boolean;
   onLookPress?: (lookId: string) => void;
+  onLooksSeeAll?: () => void;
+  looksSeeAllLabel?: string;
   onPosterPress?: (storyId: string) => void;
   onMoodboardPress?: (moodboardId: string) => void;
   onCollectionPress?: (collectionId: string) => void;
@@ -696,7 +710,13 @@ function renderListingUnit(
 
 function renderRecommendationBreakUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
   const u = unit as RecommendationBreakFeedUnit;
-  return <RecommendationBreakRow label={u.label} gap={ctx.gap} />;
+  // Only the Looks chapter opens a destination; the other breaks stay plain
+  // labels. When the surface wired no destination, the verb is absent rather
+  // than dead.
+  const seeAll = u.id === 'break:looks' && ctx.onLooksSeeAll && ctx.looksSeeAllLabel
+    ? { label: ctx.looksSeeAllLabel, onPress: ctx.onLooksSeeAll }
+    : undefined;
+  return <RecommendationBreakRow label={u.label} gap={ctx.gap} seeAll={seeAll} />;
 }
 
 function renderLookUnit(unit: DiscoveryFeedUnit, _index: number, ctx: UnitRenderContext): React.ReactElement {
@@ -1170,7 +1190,13 @@ function CollectionRailUnit({
 /** Short decorative hairline before the eyebrow label (24pt). */
 const BREAK_HAIRLINE_WIDTH = 24;
 
-function RecommendationBreakRow({ label, gap }: { label: string; gap: number }) {
+function RecommendationBreakRow({ label, gap, seeAll }: {
+  label: string;
+  gap: number;
+  /** The chapter's destination verb — a text label on a transparent 44pt
+   *  target, the same grammar the home looks rail's see-all uses. */
+  seeAll?: { label: string; onPress: () => void };
+}) {
   const { colors } = useAppTheme();
   // TypographyV2 has no dedicated `eyebrow` role; `label` is the canonical
   // role (11/14/600, letterSpacing 0.5). We override the uppercase transform
@@ -1210,9 +1236,22 @@ function RecommendationBreakRow({ label, gap }: { label: string; gap: number }) 
             height: StyleSheet.hairlineWidth,
             backgroundColor: colors.borderSubtle }}
         />
-        <Text style={eyebrowStyle} numberOfLines={1}>
+        <Text style={[eyebrowStyle, { flexShrink: 1 }]} numberOfLines={1}>
           {label}
         </Text>
+        {seeAll ? (
+          <Pressable
+            onPress={seeAll.onPress}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={{ minHeight: Control.hit, justifyContent: 'center', marginLeft: 'auto' }}
+            accessibilityRole="button"
+            accessibilityLabel={seeAll.label}
+          >
+            <Text style={[eyebrowStyle, { color: colors.textPrimary }]} numberOfLines={1}>
+              {seeAll.label}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

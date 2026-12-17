@@ -98,6 +98,7 @@
     },
     "looks": {
       "shopLabel": "Tampilan untuk dibeli",
+      "seeAll": "Lihat semua",
       "itemsCount": "{{count}} item"
     },
     "newListings": {

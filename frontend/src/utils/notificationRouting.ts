@@ -10,6 +10,7 @@ export interface NotificationRoute {
 export type ResolvedRoute =
   | { screen: 'OrderDetail'; params: { orderId: string } }
   | { screen: 'ItemDetail'; params: { itemId: string } }
+  | { screen: 'LookDetail'; params: { lookId: string } }
   | { screen: 'SupportTicketDetail'; params: { ticketId: string } }
   | { screen: 'AuctionDetail'; params: { auctionId: string; openBidSheet?: boolean; initialBidAmount?: number } }
   | { screen: 'SellerFulfilment'; params: { orderId: string } }
@@ -112,6 +113,11 @@ export function resolveNotificationRoute(
     }
     if (screen === 'ItemDetail' && typeof params.itemId === 'string') {
       return { screen: 'ItemDetail', params: { itemId: params.itemId } };
+    }
+    // Look-comment engagement (look_commented / look_comment_replyed)
+    // deep-links to the look whose thread the comment landed in.
+    if (screen === 'LookDetail' && typeof params.lookId === 'string') {
+      return { screen: 'LookDetail', params: { lookId: params.lookId } };
     }
     if (screen === 'SupportTicketDetail' && typeof params.ticketId === 'string') {
       return { screen: 'SupportTicketDetail', params: { ticketId: params.ticketId } };
@@ -284,6 +290,13 @@ export function resolveNotificationRoute(
     const listingId = typeof payload.listingId === 'string' ? payload.listingId : null;
     if (listingId) {
       return { screen: 'ItemDetail', params: { itemId: listingId } };
+    }
+
+    // Look-comment events persist without a route — the look id is the
+    // destination (the payload's lookId is the object the event names).
+    const lookId = typeof payload.lookId === 'string' ? payload.lookId : null;
+    if (lookId) {
+      return { screen: 'LookDetail', params: { lookId } };
     }
 
     const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : null;

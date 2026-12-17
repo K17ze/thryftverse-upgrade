@@ -101,6 +101,7 @@
     },
     "looks": {
       "shopLabel": "Looks para comprar",
+      "seeAll": "Ver todo",
       "itemsCount": "{{count}} artículos"
     },
     "poster": {

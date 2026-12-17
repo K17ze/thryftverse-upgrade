@@ -100,6 +100,7 @@
     },
     "looks": {
       "shopLabel": "Satın alınacak stiller",
+      "seeAll": "Tümünü gör",
       "itemsCount": "{{count}} ürün"
     },
     "newListings": {

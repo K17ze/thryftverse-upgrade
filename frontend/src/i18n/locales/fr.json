@@ -97,6 +97,7 @@
     },
     "looks": {
       "shopLabel": "Looks à acheter",
+      "seeAll": "Tout voir",
       "itemsCount": "{{count}} articles"
     },
     "newListings": {

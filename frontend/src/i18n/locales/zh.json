@@ -101,6 +101,7 @@
     },
     "looks": {
       "shopLabel": "可购穿搭",
+      "seeAll": "查看全部",
       "itemsCount": "{{count}} 件商品"
     },
     "poster": {

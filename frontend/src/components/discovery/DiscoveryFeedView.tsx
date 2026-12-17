@@ -53,6 +53,8 @@ export function DiscoveryFeedView({
   collections,
   onListingPress,
   onLookPress,
+  onLooksSeeAll,
+  looksSeeAllLabel,
   onPosterPress,
   onMoodboardPress,
   onCollectionPress,
@@ -87,6 +89,11 @@ export function DiscoveryFeedView({
   collections: GalleriaCollection[];
   onListingPress: (listing: DiscoveryListingSummary, initialMediaUri?: string) => void;
   onLookPress: (id: string) => void;
+  /** Opens the paged looks explore destination from the Looks chapter
+   *  break. Absent keeps the break a plain label. */
+  onLooksSeeAll?: () => void;
+  /** The see-all verb's resolved label (caller-localized). */
+  looksSeeAllLabel?: string;
   onPosterPress: (id: string) => void;
   onMoodboardPress: (id: string) => void;
   onCollectionPress: (id: string) => void;
@@ -488,6 +495,8 @@ export function DiscoveryFeedView({
       items={gridUnits}
       onItemPress={onListingPress}
       onLookPress={onLookPress}
+      onLooksSeeAll={onLooksSeeAll}
+      looksSeeAllLabel={looksSeeAllLabel}
       onPosterPress={onPosterPress}
       onMoodboardPress={onMoodboardPress}
       numColumns={gridColumns}

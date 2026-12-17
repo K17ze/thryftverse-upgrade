@@ -308,6 +308,31 @@ test('ugc report persists the polymorphic row and maps media surfaces to notice 
   assert.equal(result.reportId, 'ugcrpt-1');
 });
 
+test('a public moodboard files the notice as media — the board is a composed object', async () => {
+  const db = createMockDb((text, params) => {
+    if (/INSERT INTO ugc_reports/.test(text)) return rows([{ id: params[0] }]);
+    if (/INSERT INTO safety_notices/.test(text)) return noticeRow(params);
+    if (/FROM safety_reason_codes/.test(text)) {
+      return rows([{ severity_class: 1, uk_priority_offence: null }]);
+    }
+    return empty();
+  });
+
+  await recordConsumerReport(db as never, {
+    kind: 'ugc',
+    reportId: 'ugcrpt-board',
+    reporterId: 'user-reporter',
+    subjectId: 'board-1',
+    reason: 'inappropriate',
+    subjectSnapshot: { subjectType: 'moodboard', authorUserId: 'user-board-creator' },
+  });
+
+  const insert = db.calls.find((c) => /INSERT INTO ugc_reports/.test(c.text));
+  assert.equal(insert!.params[1], 'moodboard', 'the concrete surface persisted');
+  const notice = db.calls.find((c) => /INSERT INTO safety_notices/.test(c.text));
+  assert.equal(notice!.params[3], 'media', 'a board reports like a look or a poster, not like comment text');
+});
+
 test('ugc text surfaces file the notice as a message', async () => {
   for (const subjectType of ['look_comment', 'moodboard_comment', 'listing_qa']) {
     const db = createMockDb((text, params) => {
