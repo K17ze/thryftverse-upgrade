@@ -7,9 +7,15 @@
  *   unknown — a timed-out bid may have committed, so it is never confirmed
  *   or dismissed without a real re-check)
  * - Immutable bid-attempt identity: every bid persists
- *   { userId, sessionId, lotId, amount, clientBidId } BEFORE the POST, so
- *   a lost response, remount, relaunch or lot rollover can always be
- *   recovered against the attempt — never against the displayed lot.
+ *   { userId, sessionId, lotId, amount, maxBid, clientBidId } BEFORE the
+ *   POST, so a lost response, remount, relaunch or lot rollover can always
+ *   be recovered against the attempt — never against the displayed lot.
+ *   The armed ceiling (migration 358) is part of that identity: the
+ *   same-key retry re-sends it.
+ * - The dock's armed-ceiling state: set only from the bid response's
+ *   `maxBidActive` contract flag (armed AND leading), retired by lot
+ *   rollover or a broadcast naming a different leader — a displaced
+ *   bidder's ceiling is dead and never rendered as active.
  * - Buy-now during stream, with the same unknown-outcome discipline: a
  *   network-class failure is ambiguous (the purchase may have committed),
  *   never an error toast and never a success — the warning notice re-checks
@@ -44,10 +50,26 @@ import {
   lookupBidOutcome,
   buyNowDuringStream,
   settleLot,
+  subscribeToBids,
   type BuyNowResult,
   type LiveBidAttemptRef } from '../../services/liveShoppingApi';
 import { track } from '../../analytics';
 import type { BidOutcome } from './types';
+
+/**
+ * The bidder's armed ceiling as the dock states it (migration 358). Set
+ * ONLY from the bid response's `maxBidActive` contract flag — armed AND
+ * leading — never inferred on-device. `lotId` pins the lot the ceiling was
+ * committed for; `handleMasked` is the bidder's own masked handle from
+ * their response, the only identity the displacement check can compare
+ * against a broadcast's leader.
+ */
+export interface ArmedCeiling {
+  lotId: string;
+  /** GBP major units — the committed ceiling the response echoed. */
+  amountGbp: number;
+  handleMasked: string | null;
+}
 
 /** Which money mutation's outcome is unknown. Both resolve through the
  *  engine's idempotent replay on a same-lot retry — buy-now anchors on
@@ -105,6 +127,9 @@ export function useLiveBidActions({
   const [lastBidAmount, setLastBidAmount] = useState<number>(0);
   const [bidCheckPending, setBidCheckPending] = useState(false);
   const [settlePending, setSettlePending] = useState(false);
+  // The dock's armed-ceiling line — this bidder's own state, set only from
+  // the response's maxBidActive flag (see ArmedCeiling).
+  const [armedCeiling, setArmedCeiling] = useState<ArmedCeiling | null>(null);
   // The buy-now / settle unknown-outcome pin — null while no money
   // mutation is awaiting resolution.
   const [purchaseCheck, setPurchaseCheck] = useState<PurchaseCheckRef | null>(null);
@@ -153,7 +178,49 @@ export function useLiveBidActions({
     // session + account; a re-run per render would loop the lookup.
   }, [currentUserId, sessionId]);
 
-  const handleBid = useCallback(async (amount: number) => {
+  // ── Armed-ceiling retirement (migration 358) ──
+  // The dock's max-bid line states the bidder's own armed ceiling. It is
+  // set only from the response's maxBidActive flag and retired by the two
+  // signals that can honestly kill it:
+  //
+  //   1. Lot rollover / terminal status — the ceiling was committed for a
+  //      lot that is no longer the pinned, biddable one.
+  //   2. Displacement — a same-lot broadcast naming a leader that is
+  //      definitively NOT this bidder's masked handle. A displaced
+  //      bidder's ceiling is dead the moment they are outbid (the engine's
+  //      rule); the broadcast's masked leader handle is the only identity
+  //      the client can compare. When the broadcast carries no leader
+  //      (older deploy) or the stored handle is absent, absence is NOT
+  //      evidence of displacement — the line stays until a response or a
+  //      named leader answers.
+  useEffect(() => {
+    setArmedCeiling((prev) => {
+      if (!prev) return prev;
+      if (!currentLot) return null;
+      const pinnedLotId = currentLot.lotId ?? currentLot.id;
+      return prev.lotId === pinnedLotId && currentLot.status === 'active'
+        ? prev
+        : null;
+    });
+  }, [currentLot]);
+
+  useEffect(() => {
+    if (!armedCeiling) return;
+    const { lotId, handleMasked } = armedCeiling;
+    const unsub = subscribeToBids(sessionId, (payload) => {
+      // Same-lot guard — the session hook's identity rule: the broadcast
+      // lotId is the live_lots aggregate id, which may be stated as the
+      // lot's `id` or its `listingId`.
+      if (payload.lotId !== lotId) return;
+      const leader = payload.leadingBidderHandleMasked;
+      if (leader && handleMasked && leader !== handleMasked) {
+        setArmedCeiling(null);
+      }
+    });
+    return unsub;
+  }, [sessionId, armedCeiling]);
+
+  const handleBid = useCallback(async (amount: number, ceiling?: number) => {
     if (!currentLot) return;
     if (!requireAuth('place_bid')) return;
     setBidPending(true);
@@ -163,14 +230,18 @@ export function useLiveBidActions({
     // The attempt identity is fixed BEFORE the POST: the caller generates
     // the idempotency key, pins the lot the bid is for, and persists the
     // record so a lost response is always recoverable — even after the app
-    // restarts or the lot rolls over.
+    // restarts or the lot rolls over. The armed ceiling (when the sheet's
+    // max-bid control is on) is part of that identity: the same-key retry
+    // re-sends it, so the replayed contract matches the committed one.
     const clientBidId = createStableId();
     const attemptLotId = currentLot.lotId ?? currentLot.id;
+    const attemptMaxBid = ceiling ?? null;
     const attempt: LiveBidAttemptRef = {
       sessionId,
       lotId: attemptLotId,
       amount,
       clientBidId,
+      maxBid: attemptMaxBid,
     };
     saveLiveBidAttempt({
       clientBidId,
@@ -178,6 +249,7 @@ export function useLiveBidActions({
       sessionId,
       lotId: attemptLotId,
       amount,
+      maxBid: attemptMaxBid,
       state: 'sending',
       failureCode: null,
       requestStartedAt: new Date().toISOString(),
@@ -188,12 +260,19 @@ export function useLiveBidActions({
     setLastBidAmount(amount);
 
     try {
-      const result = await placeStreamBid(sessionId, attemptLotId, amount, clientBidId);
+      const result = await placeStreamBid(
+        sessionId,
+        attemptLotId,
+        amount,
+        clientBidId,
+        ceiling,
+      );
       track('live_bid_placed', {
         stream_id: sessionId,
         bid_amount: amount,
         lot_id: attemptLotId,
         client_bid_id: clientBidId,
+        max_bid: attemptMaxBid ?? undefined,
       });
       if (result.success) {
         updateLiveBidAttempt(clientBidId, {
@@ -203,6 +282,21 @@ export function useLiveBidActions({
         if (result.lot) mergeLotDelta(setCurrentLot, result.lot);
         setBidOutcome('accepted');
         haptic.success();
+        // The dock's armed state reads the response's contract flag — the
+        // engine states armed-and-leading there and nowhere else. A plain
+        // bid, an instantly-outbid ceiling, or a rejected one all report
+        // false/absent and retire any previously armed line: the flag, not
+        // a local guess, decides.
+        const committedCeiling = result.bid?.maxBid ?? ceiling ?? null;
+        if (result.maxBidActive === true && committedCeiling != null) {
+          setArmedCeiling({
+            lotId: attemptLotId,
+            amountGbp: committedCeiling,
+            handleMasked: result.bid?.bidderHandleMasked ?? null,
+          });
+        } else {
+          setArmedCeiling(null);
+        }
       } else {
         updateLiveBidAttempt(clientBidId, {
           state: 'rejected',
@@ -242,6 +336,7 @@ export function useLiveBidActions({
       lotId: persisted.lotId,
       amount: persisted.amount,
       clientBidId: persisted.clientBidId,
+      maxBid: persisted.maxBid,
     };
 
     setBidCheckPending(true);
@@ -488,6 +583,11 @@ export function useLiveBidActions({
     bidOutcome,
     bidCheckPending,
     settlePending,
+    /** This bidder's armed ceiling (migration 358) — non-null only while
+     *  the response's maxBidActive flag said armed-and-leading and no
+     *  displacement signal has retired it. The dock renders its max-bid
+     *  line from this; null renders nothing (fail-closed). */
+    armedCeiling,
     /** The buy-now / settle unknown-outcome pin — null while no money
      *  mutation awaits resolution. The screen renders the warning notice
      *  from it and re-checks through handleCheckPurchaseStatus. */

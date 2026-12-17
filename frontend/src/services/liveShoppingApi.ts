@@ -680,7 +680,18 @@ interface BackendBidResponse {
     lotNumber: number;
     bidderId: string;
     bidderName: string;
+    /** Masked handle (eBay grammar) — present on the bidder's own response
+     *  and on the clientBidId replay; the only bidder identity the wire
+     *  states to this caller beyond their own id. */
+    bidderHandleMasked?: string | null;
     amount: number;
+    /** Migration 358 — the stored row's armed ceiling in GBP major units;
+     *  null on a plain bid. A leader's plain re-bid can still be
+     *  proxy-armed via ceiling carry-over, so this echoes the RESOLVED row,
+     *  not the request field. */
+    maxBid?: number | null;
+    /** Migration 358 — the stored row carries an explicit/derived ceiling. */
+    isProxy?: boolean;
     createdAt: string;
   };
   lot?: BackendCurrentLot;
@@ -691,6 +702,11 @@ interface BackendBidResponse {
   currentBid?: number;
   bidCount?: number;
   isHighBidder?: boolean;
+  /** Migration 358 — the contract flag the dock's max-bid affordance reads:
+   *  the caller's ceiling is armed AND they still lead. An instantly-outbid
+   *  ceiling reports false (dead), never true; the replay answers the same
+   *  rule against the durable row. */
+  maxBidActive?: boolean;
 }
 
 interface BackendViewerCountResponse {
@@ -900,17 +916,52 @@ async function setCurrentLotOnBackend(
   }
 }
 
+/** Map the bid POST/replay row → LiveBid. The bidder's own response states
+ *  their id, masked handle and the resolved ceiling contract — the same row
+ *  shape the clientBidId replay answers, so both paths map identically. */
+function mapBackendBid(bid: {
+  id: string;
+  listingId: string;
+  bidderId: string;
+  bidderName: string;
+  bidderHandleMasked?: string | null;
+  amount: number;
+  maxBid?: number | null;
+  isProxy?: boolean;
+  createdAt: string;
+}): LiveBid {
+  return {
+    id: bid.id,
+    lotId: bid.listingId,
+    bidderId: bid.bidderId,
+    bidderName: bid.bidderName,
+    bidderHandleMasked: bid.bidderHandleMasked ?? undefined,
+    amount: bid.amount,
+    maxBid: bid.maxBid ?? null,
+    isProxy: bid.isProxy === true,
+    timestamp: bid.createdAt,
+  };
+}
+
 /**
  * Place a bid via the backend. `lotId` pins the attempt to the lot it was
  * created for — the server rejects the POST with LOT_MISMATCH when the
  * pinned lot has since rolled over, so a retry can never land on a
  * different item than the one the user bid on.
+ *
+ * `ceiling` (optional, GBP major units) is the armed proxy max — the most
+ * the bidder authorises the engine to defend up to (migration 358; the
+ * schema requires ceiling >= amount). Omitted entirely on a plain bid:
+ * the field's absence, not a null, is what the server reads as "no
+ * ceiling", and a same-key retry re-sends the attempt's persisted ceiling
+ * so the replayed contract matches the one committed.
  */
 async function placeBidOnBackend(
   sessionId: string,
   lotId: string,
   amount: number,
   clientBidId?: string,
+  ceiling?: number,
 ): Promise<BidResult> {
   const bidId = clientBidId ?? createStableId();
   try {
@@ -919,13 +970,29 @@ async function placeBidOnBackend(
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, lotId, clientBidId: bidId }),
+        body: JSON.stringify({
+          amount,
+          lotId,
+          clientBidId: bidId,
+          ...(ceiling != null ? { ceiling } : {}),
+        }),
       },
     );
 
     if (response.idempotent && response.success) {
       const lot: LiveLot | null = response.lot ? mapBackendCurrentLot(response.lot) : null;
-      return { success: true, lot, bid: null, clientBidId: bidId, idempotent: true };
+      // The replay carries the committed row's contract — including its
+      // armed ceiling and the maxBidActive flag — so a retried ceiling bid
+      // reports the same state the original response would have.
+      return {
+        success: true,
+        lot,
+        bid: response.bid ? mapBackendBid(response.bid) : null,
+        clientBidId: bidId,
+        idempotent: true,
+        maxBidActive: response.maxBidActive,
+        isHighBidder: response.isHighBidder,
+      };
     }
 
     if (!response.ok || !response.bid) {
@@ -938,16 +1005,16 @@ async function placeBidOnBackend(
         clientBidId: bidId,
       };
     }
-    const bid: LiveBid = {
-      id: response.bid.id,
-      lotId: response.bid.listingId,
-      bidderId: response.bid.bidderId,
-      bidderName: response.bid.bidderName,
-      amount: response.bid.amount,
-      timestamp: response.bid.createdAt,
-    };
+    const bid: LiveBid = mapBackendBid(response.bid);
     const lot: LiveLot = mapBackendCurrentLot(response.lot!);
-    return { success: true, lot, bid, clientBidId: bidId };
+    return {
+      success: true,
+      lot,
+      bid,
+      clientBidId: bidId,
+      maxBidActive: response.maxBidActive,
+      isHighBidder: response.isHighBidder,
+    };
   } catch (error) {
     if (error instanceof ApiRequestError && error.status !== undefined) {
       const parsed = parseApiError(error, 'Bid failed');
@@ -1576,6 +1643,13 @@ export interface LiveBid {
    *  identity the realtime wire emits. */
   bidderHandleMasked?: string;
   amount: number;
+  /** Migration 358 — the row's armed ceiling in GBP major units (null on a
+   *  plain bid). Stated on the bidder's own POST/replay response and on the
+   *  `live.bid.placed` broadcast (the incoming row only — server-generated
+   *  defence/advance rows are ledger-only, never broadcast). */
+  maxBid?: number | null;
+  /** Migration 358 — the row carries an explicit/derived ceiling. */
+  isProxy?: boolean;
   timestamp: string;
 }
 
@@ -1588,6 +1662,15 @@ export interface BidResult {
   code?: string | null;
   clientBidId: string;
   idempotent?: boolean;
+  /** Migration 358 — the contract flag the dock's max-bid affordance reads:
+   *  the caller's ceiling is armed AND they still lead. Absent on a plain
+   *  bid, false on an instantly-outbid ceiling (dead), true only while the
+   *  ceiling defends. Never inferred on-device. */
+  maxBidActive?: boolean;
+  /** Post-resolution leadership — a ceiling bid can be instantly outbid by
+   *  the incumbent's armed max; the response must not imply the caller
+   *  leads. */
+  isHighBidder?: boolean;
 }
 
 export type BidCheckStatus = 'accepted' | 'rejected' | 'unknown';
@@ -1601,16 +1684,47 @@ export interface BidCheckResult {
 }
 
 /**
+ * One row of a lot's masked bid ledger — GET
+ * /streaming/sessions/:sessionId/lots/:lotId/bids (liveLotEngine 6b). The
+ * only identity on the wire is the eBay-grammar masked handle; the armed
+ * ceiling (max_bid_gbp) is withheld — it is the bidder's private
+ * commitment, and exposing it would leak the number to beat. `isAuto` rows
+ * are server-generated proxy defence/advance steps: honest ledger rows,
+ * labelled, never hidden (the visible price already moved through them).
+ */
+export interface LiveLotBidRow {
+  id: string;
+  /** GBP major units. */
+  amount: number;
+  /** Masked handle — never a raw bidder id. */
+  bidderHandleMasked: string;
+  /** Server-generated proxy defence/advance row — renders the ledger's
+   *  "Automatic" label so a defence row is never read as a repeat bid. */
+  isAuto: boolean;
+  /** The row carries an explicit/derived ceiling. */
+  isProxy: boolean;
+  createdAt: string;
+}
+
+/**
  * Immutable identity of a bid attempt — the only key recovery may use.
  * Mirrors the durable record persisted by liveBidAttemptStore BEFORE the
  * POST is issued: the attempt is pinned to the lot it was created for,
  * never to whatever lot happens to be displayed when recovery runs.
+ *
+ * `maxBid` is the armed ceiling the attempt was created with (GBP major
+ * units, null on a plain bid) — part of the attempt's identity, so the
+ * same-key retry in checkBidStatus re-sends the ceiling the original POST
+ * carried. The server's replay-mismatch check compares lot and amount
+ * only; the committed row's ceiling is authoritative and its echo
+ * (bid.maxBid / maxBidActive) corrects any divergence.
  */
 export interface LiveBidAttemptRef {
   sessionId: string;
   lotId: string;
   amount: number;
   clientBidId: string;
+  maxBid?: number | null;
 }
 
 export interface LiveStreamChatMessage {
@@ -1680,6 +1794,13 @@ export type BidEventPayload = {
    *  closes_at when a snipe bid extended the window. */
   closesAt?: string | null;
   extensionCount?: number;
+  /** Post-resolution leadership, masked only — proxy defence/advance can
+   *  move the lead beyond the submitted amount or straight past the
+   *  bidder. The bidder's own armed-ceiling state clears when this names a
+   *  different leader (a displaced ceiling is dead, never active). */
+  leadingBidderHandleMasked?: string | null;
+  /** The incumbent's armed ceiling auto-defended this bid. */
+  defenceFired?: boolean;
 };
 
 export type ChatEventPayload = {
@@ -2108,7 +2229,22 @@ export function subscribeToBids(
       // Backend sends lot: BackendCurrentLot — map lotId from the top-level
       // field or from bid.listingId for compatibility.
       const lotId = (raw.lotId as string) ?? (raw.bid as Record<string, unknown>)?.listingId as string;
-      const bid = raw.bid as LiveBid;
+      const rawBid = raw.bid as Record<string, unknown>;
+      // The broadcast's bid row carries the wire names (bidderHandleMasked,
+      // maxBid, isProxy, createdAt); LiveBid's identity is `timestamp`, so
+      // the timestamp is normalised here instead of every consumer
+      // re-deriving it. Server-generated defence/advance rows are
+      // ledger-only — the broadcast carries the incoming row only.
+      const bid: LiveBid = {
+        ...(rawBid as unknown as LiveBid),
+        bidderHandleMasked: rawBid.bidderHandleMasked as string | undefined,
+        amount: rawBid.amount as number,
+        maxBid: (rawBid.maxBid as number | null | undefined) ?? null,
+        isProxy: rawBid.isProxy === true,
+        timestamp: (rawBid.createdAt as string | undefined)
+          ?? (rawBid.timestamp as string | undefined)
+          ?? '',
+      };
       const lotState = raw.lot as BackendCurrentLot | undefined;
       callback({
         lotId,
@@ -2117,6 +2253,9 @@ export function subscribeToBids(
         newBidCount: raw.newBidCount as number,
         closesAt: lotState?.closesAt,
         extensionCount: lotState?.extensionCount,
+        leadingBidderHandleMasked:
+          (raw.leadingBidderHandleMasked as string | null | undefined) ?? null,
+        defenceFired: raw.defenceFired === true,
       });
     }
   });
@@ -2225,18 +2364,23 @@ export function subscribeToPinnedMessage(
  * Place a bid on a lot during a live stream.
  * In production this sends a bid message over the WebSocket and awaits
  * confirmation from the auction engine.
+ *
+ * `ceiling` (optional, GBP major units) arms the proxy max the engine
+ * defends up to (migration 358). The demo branch has no proxy engine and
+ * ignores it — demo sessions are flagged `isDemo` either way.
  */
 export async function placeStreamBid(
   streamId: string,
   lotId: string,
   amount: number,
   clientBidId?: string,
+  ceiling?: number,
 ): Promise<BidResult> {
   if (!LIVE_SHOPPING_DEMO_MODE) {
     // lotId pins the attempt: the server applies the bid only while that
     // lot is still the session's pinned lot, and rejects LOT_MISMATCH
     // after a rollover instead of silently retargeting the new lot.
-    return placeBidOnBackend(streamId, lotId, amount, clientBidId);
+    return placeBidOnBackend(streamId, lotId, amount, clientBidId, ceiling);
   }
   const bidId = clientBidId ?? createStableId();
   await delay(400);
@@ -2429,6 +2573,10 @@ export async function checkBidStatus(
       attempt.lotId,
       attempt.amount,
       attempt.clientBidId,
+      // The attempt's ceiling rides the same-key retry — the attempt is the
+      // identity, ceiling included, so the replayed contract matches the
+      // one the original POST carried.
+      attempt.maxBid ?? undefined,
     );
     if (result.success) {
       return { status: 'accepted', lot: result.lot };
@@ -2437,6 +2585,37 @@ export async function checkBidStatus(
   } catch {
     return { status: 'unknown', lot: null };
   }
+}
+
+/**
+ * Fetch one lot's masked bid ledger — the rows the live dock's "N bids"
+ * count expands into. Viewer-readable (lots are public show content); the
+ * server masks every handle and withholds the armed ceiling, so the row
+ * contract here is privacy-locked at the source. Throws on transport or
+ * server failure — the sheet renders an honest error state, never an empty
+ * ledger pretending the read succeeded.
+ *
+ * `lotId` is the live_lots aggregate id (the same identity the bid attempt
+ * pins); the demo branch has no durable ledger and answers an empty list —
+ * an honest "no bids recorded", not a fabricated history.
+ */
+export async function fetchLotBidHistory(
+  sessionId: string,
+  lotId: string,
+): Promise<LiveLotBidRow[]> {
+  if (LIVE_SHOPPING_DEMO_MODE) {
+    return [];
+  }
+  const response = await fetchJson<{ ok: boolean; bids?: LiveLotBidRow[] }>(
+    `/streaming/sessions/${encodeURIComponent(sessionId)}/lots/${encodeURIComponent(lotId)}/bids`,
+  );
+  // Fail-closed on an absent bids array: the endpoint always states one on
+  // a 200, so its absence means the contract was not answered — the caller
+  // shows its error state rather than an empty ledger.
+  if (!response.ok || !Array.isArray(response.bids)) {
+    throw new ApiRequestError('Bid history could not be loaded.');
+  }
+  return response.bids;
 }
 
 /**

@@ -153,6 +153,21 @@ export function suggestedBidAmounts(base: number, minIncrementMinor?: number | n
   return [...new Set(ladder.map((v) => Math.round(v * 100) / 100))];
 }
 
+/**
+ * The minimum next bid in GBP major units — the floor the bid sheet states
+ * and the ceiling control validates against. Mirrors the engine's own
+ * rule (`high + max(min_increment, 1)`); null when the lot carries no
+ * increment, because a stated floor the server may not enforce is worse
+ * than no floor (fail-closed — the server's BID_TOO_LOW stays the
+ * authority either way).
+ */
+export function minimumNextBid(lot: LiveLot): number | null {
+  const incMinor = lot.minIncrementMinor;
+  if (incMinor == null || incMinor <= 0) return null;
+  const value = lot.currentPrice + Math.max(incMinor, 1) / 100;
+  return Math.round(value * 100) / 100;
+}
+
 /** True only for the winning viewer of a sold lot. `winnerId` is the
  *  entitlement-projected field: the per-user current-lot read (and the
  *  buyer's own buy-now/settle response) states it to the winner themself

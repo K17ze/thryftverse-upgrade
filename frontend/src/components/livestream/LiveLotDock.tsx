@@ -33,8 +33,17 @@ interface LiveLotDockProps {
   settlePending: boolean;
   onOpenDetails: () => void;
   onOpenBidSheet: () => void;
+  /** Opens the lot's masked bid-history ledger — the "N bids" count is the
+   *  entry point (the dead count this replaces was the endpoint's only
+   *  missing consumer). */
+  onOpenBidHistory: () => void;
   onBuyNow: () => void;
   onCompleteCheckout: () => void;
+  /** GBP major units of THIS bidder's armed ceiling (migration 358) — the
+   *  dock's max-bid line. Supplied by the bid hook only while the response's
+   *  maxBidActive flag said armed-and-leading; null/absent renders nothing
+   *  (fail-closed — a dead ceiling is never rendered as active). */
+  armedCeilingGbp?: number | null;
 }
 
 export function LiveLotDock({
@@ -44,8 +53,10 @@ export function LiveLotDock({
   settlePending,
   onOpenDetails,
   onOpenBidSheet,
+  onOpenBidHistory,
   onBuyNow,
   onCompleteCheckout,
+  armedCeilingGbp,
 }: LiveLotDockProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -171,9 +182,24 @@ export function LiveLotDock({
                 {formatFromFiat(lot.currentPrice, 'GBP')}
               </Text>
               {lot.bidCount > 0 ? (
-                <Text style={[styles.lotMeta, { color: colors.scrimTextSecondary }]}>
-                  {lot.bidCount} {t('product.bids')}
-                </Text>
+                // The count opens the lot's masked bid ledger — the same
+                // entry the auction detail's bid-activity rows use
+                // (haptic + "View bid history"). Nested inside the lot's
+                // own pressable; the inner control claims the tap. The
+                // hitSlop stays tight (8) — the pressable family's default
+                // 44pt slop would steal the price/timer area of the row
+                // this control sits inside.
+                <AnimatedPressable
+                  onPress={onOpenBidHistory}
+                  hapticFeedback="light"
+                  accessibilityRole="button"
+                  accessibilityLabel={`${lot.bidCount} ${t('product.bids')}, ${tCommerce('auction.activity.viewBidHistory')}`}
+                  hitSlop={8}
+                >
+                  <Text style={[styles.lotMeta, { color: colors.scrimTextSecondary }]}>
+                    {lot.bidCount} {t('product.bids')}
+                  </Text>
+                </AnimatedPressable>
               ) : null}
               {timeRemaining > 0 ? (
                 <Text
@@ -190,6 +216,14 @@ export function LiveLotDock({
                 </Text>
               ) : null}
             </View>
+            {/* This bidder's armed ceiling — stated only while the engine's
+                maxBidActive contract flag says it is armed and defending.
+                Same words the auction bidder-value block uses. */}
+            {armedCeilingGbp != null ? (
+              <Text style={[styles.lotMeta, { color: colors.scrimTextSecondary }]} numberOfLines={1}>
+                {tCommerce('bidSheet.context.yourMaxBid')} {formatFromFiat(armedCeilingGbp, 'GBP')}
+              </Text>
+            ) : null}
           </View>
         </AnimatedPressable>
         {lotOpen ? (

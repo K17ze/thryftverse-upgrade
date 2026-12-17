@@ -127,6 +127,7 @@ const attemptRecord = (over: Partial<LiveBidAttempt> = {}): LiveBidAttempt => ({
   sessionId: 'sess-1',
   lotId: 'lot-1',
   amount: 42,
+  maxBid: null,
   state: 'unknown',
   failureCode: null,
   requestStartedAt: new Date(Date.now() - 60_000).toISOString(),
@@ -172,12 +173,15 @@ describe('handleBid — the attempt identity precedes the POST', () => {
       amount: 42,
       state: 'sending',
     });
-    // The same key rode the wire — the server dedupes on it.
+    // The same key rode the wire — the server dedupes on it. A plain bid
+    // carries no ceiling: the fifth argument is absent, not a fabricated
+    // zero (the wire's ceiling field is omitted entirely).
     expect(placeStreamBidMock).toHaveBeenCalledWith(
       'sess-1',
       'lot-1',
       42,
       (observedAtPostTime as unknown as LiveBidAttempt).clientBidId,
+      undefined,
     );
   });
 
@@ -275,6 +279,9 @@ describe('check result — recovery ignores the displayed lot', () => {
       lotId: 'lot-1',
       amount: 42,
       clientBidId,
+      // The attempt's persisted ceiling rides the recovery identity —
+      // null on a plain attempt, the armed max on a ceiling attempt.
+      maxBid: null,
     });
   });
 });

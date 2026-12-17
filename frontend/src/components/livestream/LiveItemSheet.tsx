@@ -29,16 +29,21 @@ interface LiveItemSheetProps {
   onPlaceBid: () => void;
   /** Close this sheet and run buy-now. */
   onBuyNow: () => void;
+  /** Close this sheet and open the lot's masked bid-history ledger — the
+   *  count is the entry point, same as the dock's. */
+  onOpenBidHistory?: () => void;
   /** Long-press on the lot still — the media context-menu tier. Supplied
    *  only when the lot carries a photo the backend can score (the live
    *  video plane has no frame to seed). */
   onSearchImage?: () => void;
 }
 
-export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNow, onSearchImage }: LiveItemSheetProps) {
+export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNow, onOpenBidHistory, onSearchImage }: LiveItemSheetProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useAppTranslation('liveStreamViewer');
+  // The ledger entry's words are the auction department's — one grammar.
+  const { t: tCommerce } = useAppTranslation('commerce');
   const { formatFromFiat, currencySymbol } = useFormattedPrice();
 
   // Same countdown rule as the dock: closes_at ticks server-side; a
@@ -88,12 +93,31 @@ export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNo
           </Text>
         </View>
         {lot.bidCount > 0 ? (
-          <View style={styles.sheetBidCount}>
-            <AppIcon name="auction" size={IconSize.xs} color="textSecondary" accessible={false} />
-            <Text style={[styles.sheetBidCountText, { color: colors.textSecondary }]}>
-              {lot.bidCount} {t('product.bids')}
-            </Text>
-          </View>
+          onOpenBidHistory ? (
+            // The count opens the lot's masked bid ledger — the dock's
+            // count is the same entry point.
+            <AnimatedPressable
+              onPress={onOpenBidHistory}
+              hapticFeedback="light"
+              accessibilityRole="button"
+              accessibilityLabel={`${lot.bidCount} ${t('product.bids')}, ${tCommerce('auction.activity.viewBidHistory')}`}
+              hitSlop={8}
+            >
+              <View style={styles.sheetBidCount}>
+                <AppIcon name="auction" size={IconSize.xs} color="textSecondary" accessible={false} />
+                <Text style={[styles.sheetBidCountText, { color: colors.textSecondary }]}>
+                  {lot.bidCount} {t('product.bids')}
+                </Text>
+              </View>
+            </AnimatedPressable>
+          ) : (
+            <View style={styles.sheetBidCount}>
+              <AppIcon name="auction" size={IconSize.xs} color="textSecondary" accessible={false} />
+              <Text style={[styles.sheetBidCountText, { color: colors.textSecondary }]}>
+                {lot.bidCount} {t('product.bids')}
+              </Text>
+            </View>
+          )
         ) : null}
       </View>
       {timeRemaining > 0 ? (

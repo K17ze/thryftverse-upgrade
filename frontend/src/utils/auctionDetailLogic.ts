@@ -1261,7 +1261,10 @@ export function buildDetailAccessibilityLabel(
 // ── Bid activity display helper ──
 
 export interface BidActivityDisplayRow {
-  id: number;
+  /** The ledger row's id. The auction ledger's rows carry numeric ids; the
+   *  live ledger's carry uuid strings — the formatter passes it through and
+   *  no display logic branches on it, so both grammars share one row. */
+  id: number | string;
   amountText: string;
   bidderLabel: string;
   isViewer: boolean;
@@ -1320,7 +1323,7 @@ const SERVER_MASKED_HANDLE = /^.\*{3}[a-z]?$/i;
 
 export function formatBidActivityRow(
   bid: {
-    id: number;
+    id: number | string;
     bidderUsername: string;
     amountGbp: number;
     createdAt: string;

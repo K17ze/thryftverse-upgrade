@@ -440,6 +440,7 @@ const renderDock = (lot: LiveLot) => {
         settlePending={false}
         onOpenDetails={() => {}}
         onOpenBidSheet={() => {}}
+        onOpenBidHistory={() => {}}
         onBuyNow={() => {}}
         onCompleteCheckout={() => {}}
       />,

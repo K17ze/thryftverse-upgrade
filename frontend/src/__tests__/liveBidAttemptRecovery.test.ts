@@ -82,6 +82,7 @@ const makeAttempt = (over: Partial<LiveBidAttempt> = {}): LiveBidAttempt => ({
   sessionId: 'sess-1',
   lotId: 'lot-1',
   amount: 42,
+  maxBid: null,
   state: 'sending',
   failureCode: null,
   requestStartedAt: ISO_NOW,

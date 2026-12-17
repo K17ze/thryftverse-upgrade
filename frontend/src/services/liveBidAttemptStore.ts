@@ -3,7 +3,7 @@
  *
  * A bid attempt is the IMMUTABLE identity of a user's intention to bid:
  *
- *   { userId, sessionId, lotId, amount, clientBidId }
+ *   { userId, sessionId, lotId, amount, maxBid, clientBidId }
  *
  * It is written BEFORE the POST is issued so that a response lost to a
  * dropped connection, a backgrounded app, or a process kill never leaves
@@ -48,6 +48,21 @@ export interface LiveBidAttempt {
   /** The lot the bid was created against — never the displayed lot. */
   lotId: string;
   amount: number;
+  /** Migration 358 — the armed proxy ceiling the attempt was created with
+   *  (GBP major units; null on a plain bid). Part of the attempt's
+   *  identity: the same-key retry re-sends it, so the replayed contract
+   *  matches the one committed. Records written before this field existed
+   *  read back without it — consumers treat absent as null.
+   *
+   *  Replay-mismatch rule (streaming.ts replayPayloadMismatch): the
+   *  server's IDEMPOTENCY_PAYLOAD_MISMATCH compares LOT and AMOUNT only —
+   *  the ceiling deliberately does not participate. A committed row's
+   *  ceiling is authoritative (it may legitimately differ from the
+   *  request: ceiling carry-over arms a leader's plain re-bid), and the
+   *  replay's echo (bid.maxBid / maxBidActive) states what actually
+   *  committed. Adding the ceiling to the mismatch check would 409 a
+   *  retry the backend intentionally answers with its committed contract. */
+  maxBid: number | null;
   state: LiveBidAttemptState;
   /** Server failure code when known (e.g. LOT_MISMATCH, BID_TOO_LOW). */
   failureCode: string | null;
@@ -123,7 +138,11 @@ export function getLiveBidAttempt(clientBidId: string): LiveBidAttempt | null {
   const raw = appStorage.getString(attemptKey(clientBidId));
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as LiveBidAttempt;
+    const parsed = JSON.parse(raw) as LiveBidAttempt;
+    // Records persisted before the ceiling field existed read back without
+    // it — one normalization point so every consumer sees an honest null
+    // instead of a field the type claims exists.
+    return { ...parsed, maxBid: parsed.maxBid ?? null };
   } catch {
     return null;
   }

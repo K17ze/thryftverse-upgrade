@@ -48,6 +48,7 @@ import { LiveChatComposer } from '../components/livestream/LiveChatComposer';
 import { LiveBidOutcomeBanner } from '../components/livestream/LiveBidOutcomeBanner';
 import { LiveItemSheet } from '../components/livestream/LiveItemSheet';
 import { LiveBidSheet } from '../components/livestream/LiveBidSheet';
+import { LiveBidHistorySheet } from '../components/livestream/LiveBidHistorySheet';
 import {
   LiveStreamConnectingScreen,
   LiveStreamErrorScreen,
@@ -73,6 +74,9 @@ export function LiveStreamViewerScreen() {
   // attempt settles, so the closer is handed to the bid hook.
   const [bidSheetVisible, setBidSheetVisible] = useState(false);
   const [itemSheetVisible, setItemSheetVisible] = useState(false);
+  // The lot's masked bid ledger — opened from the dock's / item sheet's
+  // bid count.
+  const [bidHistoryVisible, setBidHistoryVisible] = useState(false);
   const closeBidSheet = useCallback(() => setBidSheetVisible(false), []);
 
   // ── Real-time session: connection, subscriptions, lot, chat, identity ──
@@ -107,6 +111,7 @@ export function LiveStreamViewerScreen() {
     bidOutcome,
     bidCheckPending,
     settlePending,
+    armedCeiling,
     purchaseCheck,
     purchaseCheckPending,
     handleBid,
@@ -244,8 +249,10 @@ export function LiveStreamViewerScreen() {
             settlePending={settlePending}
             onOpenDetails={() => setItemSheetVisible(true)}
             onOpenBidSheet={() => setBidSheetVisible(true)}
+            onOpenBidHistory={() => setBidHistoryVisible(true)}
             onBuyNow={handleBuyNow}
             onCompleteCheckout={handleCompleteCheckout}
+            armedCeilingGbp={armedCeiling?.amountGbp ?? null}
           />
         ) : null}
 
@@ -306,6 +313,7 @@ export function LiveStreamViewerScreen() {
           onClose={() => setItemSheetVisible(false)}
           onPlaceBid={() => { setItemSheetVisible(false); setBidSheetVisible(true); }}
           onBuyNow={() => { setItemSheetVisible(false); handleBuyNow(); }}
+          onOpenBidHistory={() => { setItemSheetVisible(false); setBidHistoryVisible(true); }}
           onSearchImage={currentLot.imageUri
             ? () => {
                 setItemSheetVisible(false);
@@ -322,6 +330,18 @@ export function LiveStreamViewerScreen() {
           bidPending={bidPending}
           onBid={handleBid}
           onClose={closeBidSheet}
+        />
+      ) : null}
+
+      {/* ── Bid history — the lot's masked ledger, opened from either
+          count. Keyed to the lot's identity so a rollover re-reads the
+          new lot's book instead of keeping the old one on screen. ── */}
+      {bidHistoryVisible && currentLot ? (
+        <LiveBidHistorySheet
+          key={currentLot.lotId ?? currentLot.id}
+          sessionId={sessionId}
+          lot={currentLot}
+          onClose={() => setBidHistoryVisible(false)}
         />
       ) : null}
     </View>

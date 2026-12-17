@@ -367,6 +367,9 @@ export interface LiveBidPlacedProperties {
   bid_amount: number;
   lot_id?: string;
   client_bid_id?: string;
+  /** Migration 358 — the armed ceiling the attempt carried (GBP major
+   *  units); absent on a plain bid. */
+  max_bid?: number;
 }
 
 export interface LookCreatedProperties {
