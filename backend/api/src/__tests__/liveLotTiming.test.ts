@@ -279,10 +279,14 @@ function createEngineClient(lotRows: Record<string, unknown>[]) {
       // The open route re-verifies the lot's listing is still
       // auction-eligible before opening a bidding window; the schedule
       // route locks the same row for the immutable snapshot (postage
-      // fields ride along from migration 359).
+      // fields ride along from migration 359) and checks the host owns
+      // it — the row carries the host's id, as the real query always
+      // returns seller_id.
       if (sql.includes('FROM listings')) {
         return {
           rows: [{
+            id: 'listing-1',
+            seller_id: 'host-1',
             status: 'active',
             shipping_payer: 'seller',
             shipping_method: 'tracked',

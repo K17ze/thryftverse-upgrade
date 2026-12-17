@@ -1121,7 +1121,8 @@ export const registerLiveLotEngineRoutes = ({
   // is schedule-only + pin. This route deliberately carries no session-status
   // gate — scheduling into a live session is the supported mid-stream add
   // (the seller's lot panel opens the queue sheet's picker over this route),
-  // and the host check above is the gate. What is NOT offered anywhere in
+  // and the gates inside are the host check plus listing ownership (the lot
+  // must auction the host's own listing). What is NOT offered anywhere in
   // the product: editing a lot that already exists. A scheduled lot's terms
   // are written once, here, at schedule time; an open lot's state machine
   // (open → closing → sold/passed, anti-snipe extensions, settlement) belongs
@@ -1184,6 +1185,28 @@ export const registerLiveLotEngineRoutes = ({
       if (!listing) {
         await client.query('ROLLBACK');
         throw createApiError('LISTING_NOT_FOUND', `Listing ${payload.listingId} not found`);
+      }
+      // The lot auctions the listing — the host must be its seller. The
+      // product's lot panel offers the host their own listings; this is the
+      // gate that makes it true server-side. Without it any seller-host
+      // could schedule a lot for ANYONE's active listing: buyers would bid
+      // a stranger's item at a host-declared price, and settlement would
+      // bind the real owner into an order + checkout reservation + paused
+      // listing they never agreed to. Ownership is strict here (no admin
+      // exemption) — the same grammar every listing-ownership check in the
+      // offers engine uses; the host gate's admin exemption is session
+      // authority, not the right to auction another user's goods. This is
+      // the single insert path into live_lots, so gating it closes the
+      // chain: every lot in every session points at a listing the host
+      // owns, and the open/settle routes inherit the guarantee.
+      if (listing.seller_id !== userId) {
+        await client.query('ROLLBACK');
+        reply.code(403);
+        return {
+          ok: false,
+          error: 'Forbidden: only the listing owner can schedule a lot for it',
+          code: 'FORBIDDEN',
+        };
       }
       // The listing must be active (or already paused/reserved by a prior lot
       // in the same session) to be eligible for auction. 'risk_pending' is

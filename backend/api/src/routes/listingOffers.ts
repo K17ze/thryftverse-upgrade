@@ -944,20 +944,35 @@ export const registerListingOfferRoutes = ({
       // only one active offer per buyer/listing at a time. Each cancelled
       // offer gets its own `offer.cancelled` domain event (same event the
       // buyer-initiated cancel route and listingCommandService emit) so the
-      // buyer is notified instead of the offer silently disappearing. The
-      // deduplication key is derived from the offer id, so a retried
+      // counterparty is notified instead of the offer silently disappearing.
+      // The deduplication key is derived from the offer id, so a retried
       // transaction cannot double-notify.
+      //
+      // The event carries the SAME actor fields every other cancel emitter
+      // carries (offeredByUserId / source / cancelledByUserId): the supersede
+      // is buyer-initiated, so without them the drain defaulted to the
+      // seller-cancelled copy and told the buyer their own offer "was
+      // cancelled by the seller" — false attribution, while the seller heard
+      // nothing. With them the drain's buyer-initiated branch fires: the
+      // buyer's own row cancels without blaming the seller, and a seller's
+      // fan-out/private row the buyer supersedes notifies the seller per the
+      // cancel-route precedent.
       const supersededOffers = await client.query<{
         id: string;
         buyer_id: string;
         seller_id: string;
         offer_price_gbp: string;
         conversation_id: string | null;
+        offered_by_user_id: string | null;
+        /** The fan-out discriminator ('offer_to_likers' / 'private_offer');
+         *  null on the buyer's own earlier offers and counters. */
+        source: string | null;
       }>(
         `UPDATE listing_offers
          SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW()
          WHERE listing_id = $1 AND buyer_id = $2 AND status = 'pending'
-         RETURNING id, buyer_id, seller_id, offer_price_gbp::text, conversation_id`,
+         RETURNING id, buyer_id, seller_id, offer_price_gbp::text, conversation_id,
+                   offered_by_user_id, metadata->>'source' AS source`,
         [listingId, actorUserId],
       );
       for (const superseded of supersededOffers.rows) {
@@ -975,6 +990,18 @@ export const registerListingOfferRoutes = ({
             sellerId: superseded.seller_id,
             offerPriceGbp: Number(superseded.offer_price_gbp),
             conversationId: superseded.conversation_id,
+            // Who authored the superseded row — the buyer for their own
+            // earlier offer, the seller for a fan-out/private row they
+            // engaged with. Drives the drain's copy noun and routing.
+            offeredByUserId: superseded.offered_by_user_id ?? superseded.buyer_id,
+            // The buyer pressing submit IS the cancelling actor — the
+            // cancel-route precedent: buyer-initiated cancels notify the
+            // counterparty (the seller), never a self-notification.
+            cancelledByUserId: actorUserId,
+            // Additive: the fan-out discriminator so the copy says
+            // "private offer" — not "counter-offer" — when the superseded
+            // row is the seller's offer-to-likers send.
+            source: superseded.source ?? undefined,
           },
         });
       }

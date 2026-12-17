@@ -45,6 +45,7 @@ const OFFER_ROW: {
   conversation_id: string | null;
   offered_by_user_id: string | null;
   item_title: string | null;
+  offer_message: string | null;
 } = {
   id: OFFER_ID,
   listing_id: 'lst_1',
@@ -58,6 +59,7 @@ const OFFER_ROW: {
   conversation_id: CONVERSATION_ID,
   offered_by_user_id: 'buyer-1',
   item_title: 'Vintage Denim Jacket',
+  offer_message: null,
 };
 
 type ExistingCardRow = {
@@ -396,4 +398,92 @@ test('sync falls back to a full emit when the card row does not exist yet', asyn
   assert.equal(metadata.offerPayload.status, 'declined');
   assert.equal(events.length, 1);
   assert.equal(events[0].type, 'chat.message.created');
+});
+
+// ── The author's attached note (metadata.offerMessage) ────────────────
+
+test('the card payload carries the author\'s note, trimmed', async () => {
+  const db = fakeDb({ offer: { ...OFFER_ROW, offer_message: '  Can pay today.  ' } });
+  const { events, publish } = fakePublish();
+
+  const result = await emitOfferChatCard({
+    offerId: OFFER_ID,
+    queryable: db,
+    publish,
+    log: silentLog,
+  });
+
+  assert.equal(result.emitted, true);
+  const insert = db.calls.find((c) => /INSERT INTO chat_messages/.test(c.text));
+  assert.ok(insert);
+  const metadata = JSON.parse(String(insert?.params?.[6] as string)) as {
+    offerPayload: { offerId: string; message?: string };
+  };
+  // The note the composer captured rides the durable snapshot — the card
+  // renders the author's words instead of a bare price.
+  assert.equal(metadata.offerPayload.message, 'Can pay today.');
+
+  // …and on the realtime frame, so the recipient's card converges live.
+  const payload = events[0].payload as {
+    metadata: { offerPayload: { message?: string } };
+  };
+  assert.equal(payload.metadata.offerPayload.message, 'Can pay today.');
+});
+
+test('a blank or absent note states no note on the payload', async () => {
+  // Whitespace-only: the Offers row's readOfferMessage rule — a note that
+  // is only whitespace states no note, so the card carries no field
+  // rather than an empty quote.
+  const blankDb = fakeDb({ offer: { ...OFFER_ROW, offer_message: '   ' } });
+  const { publish } = fakePublish();
+  await emitOfferChatCard({
+    offerId: OFFER_ID,
+    queryable: blankDb,
+    publish,
+    log: silentLog,
+  });
+  const blankInsert = blankDb.calls.find((c) => /INSERT INTO chat_messages/.test(c.text));
+  const blankMetadata = JSON.parse(String(blankInsert?.params?.[6] as string)) as {
+    offerPayload: Record<string, unknown>;
+  };
+  assert.equal('message' in blankMetadata.offerPayload, false);
+
+  // Absent (no note was ever attached): same — no field.
+  const absentDb = fakeDb({});
+  const { publish: publish2 } = fakePublish();
+  await emitOfferChatCard({
+    offerId: OFFER_ID,
+    queryable: absentDb,
+    publish: publish2,
+    log: silentLog,
+  });
+  const absentInsert = absentDb.calls.find((c) => /INSERT INTO chat_messages/.test(c.text));
+  const absentMetadata = JSON.parse(String(absentInsert?.params?.[6] as string)) as {
+    offerPayload: Record<string, unknown>;
+  };
+  assert.equal('message' in absentMetadata.offerPayload, false);
+});
+
+test('a status sync re-carries the note with the fresh snapshot', async () => {
+  // The status merge writes the full fresh payload, so the note survives
+  // the flip — the card never loses the author's words on a status change.
+  const db = fakeDb({
+    offer: { ...OFFER_ROW, status: 'accepted', offer_message: 'Could you do £40?' },
+    existingCard: existingCardWith('pending'),
+  });
+  const { events, publish } = fakePublish();
+
+  const result = await syncOfferChatCardStatus({
+    offerId: OFFER_ID,
+    queryable: db,
+    publish,
+    log: silentLog,
+  });
+
+  assert.equal(result.emitted, true);
+  const payload = events[0].payload as {
+    offer: { status: string; message?: string };
+  };
+  assert.equal(payload.offer.status, 'accepted');
+  assert.equal(payload.offer.message, 'Could you do £40?');
 });

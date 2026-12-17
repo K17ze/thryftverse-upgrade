@@ -138,6 +138,8 @@ export interface ChatMessageCreatedPayload {
     offerPrice?: number;
     expiresAt?: string;
     counterRound?: number;
+    /** The author's attached note — the card renders it as a quiet quote. */
+    message?: string;
   } | null;
   /** Save-in-chat shared state — present only when non-empty. */
   savedBy?: string[];
@@ -455,6 +457,9 @@ export function realtimePayloadToMessage(
           price: offerSource.offerPrice,
           expiresAt: offerSource.expiresAt,
           counterRound: offerSource.counterRound,
+          // The author's attached note — carried so the card renders the
+          // author's words the moment the canonical card lands.
+          message: offerSource.message,
         }
       : undefined,
     // Listing-share snapshot — populated only for `listing_share` messages.

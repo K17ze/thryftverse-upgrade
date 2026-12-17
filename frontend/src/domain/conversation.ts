@@ -62,6 +62,11 @@ export interface Message {
     listingId?: string;
     itemId?: string;
     listingTitle?: string;
+    /** The optional note the round's author wrote alongside the offer —
+     *  the server's `metadata.offerMessage`, carried on the chat-card
+     *  payload. The card renders it as a quiet quote; absent when no note
+     *  was attached. */
+    message?: string;
   };
   reactions?: MessageReaction[];
   replyToMessageId?: string;

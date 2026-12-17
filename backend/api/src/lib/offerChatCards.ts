@@ -63,6 +63,12 @@ export interface OfferChatCardPayload {
    *  role-correct actions (buyer exits via cancel, seller via decline). */
   offeredByUserId?: string;
   listingTitle?: string;
+  /** The optional note the round's author wrote alongside the offer
+   *  (eBay "add a message" parity). Stored on the row's
+   *  `metadata.offerMessage` by the create/counter routes; absent when no
+   *  note was attached or it was blank — the card renders the author's
+   *  words as a quiet quote, never an empty one. */
+  message?: string;
 }
 
 interface OfferRow {
@@ -78,6 +84,9 @@ interface OfferRow {
   conversation_id: string | null;
   offered_by_user_id: string | null;
   item_title: string | null;
+  /** `metadata->>'offerMessage'` — the author's attached note, null when
+   *  none was written. */
+  offer_message: string | null;
 }
 
 export interface OfferChatCardResult {
@@ -109,6 +118,7 @@ async function loadOfferRow(
             o.counter_round, o.status,
             TO_CHAR(o.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS expires_at,
             o.conversation_id, o.offered_by_user_id,
+            o.metadata->>'offerMessage' AS offer_message,
             l.title AS item_title
      FROM listing_offers o
      LEFT JOIN listings l ON l.id = o.listing_id
@@ -178,6 +188,13 @@ async function resolveOfferConversationId(
 
 function buildOfferPayload(offer: OfferRow): OfferChatCardPayload {
   const offerPrice = Number(offer.offer_price_gbp);
+  // The author's note, when they wrote one — same rule the Offers row's
+  // readOfferMessage applies: not a string, or only whitespace, states no
+  // note, so the card carries no field rather than an empty quote.
+  const rawMessage = offer.offer_message;
+  const message = typeof rawMessage === 'string' && rawMessage.trim().length > 0
+    ? rawMessage.trim()
+    : undefined;
   return {
     offerId: offer.id,
     listingId: offer.listing_id,
@@ -192,6 +209,7 @@ function buildOfferPayload(offer: OfferRow): OfferChatCardPayload {
     counterRound: offer.counter_round,
     offeredByUserId: offer.offered_by_user_id ?? offer.buyer_id,
     listingTitle: offer.item_title ?? undefined,
+    ...(message !== undefined ? { message } : {}),
   };
 }
 

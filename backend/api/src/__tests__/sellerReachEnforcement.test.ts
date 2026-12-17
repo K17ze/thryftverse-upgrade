@@ -12,7 +12,8 @@
 //   - recordDecision(restrict, severity>=3) auto-executes a reach limit
 //   - recordConsumerReport severity>=3 materialises case + decision +
 //     executed enforcement and limits the seller's reach
-//   - live-lot scheduling rejects 'risk_pending' listings
+//   - live-lot scheduling rejects 'risk_pending' listings and listings the
+//     host does not own
 //
 // Uses node:test with a matcher-driven fake pg pool (reportSafetyBridge
 // convention) and a mock Fastify app for the lot-engine route.
@@ -824,5 +825,86 @@ test('scheduling a lot on a risk_pending listing is rejected', async () => {
   assert.ok(
     !db.calls.some((c) => /INSERT INTO live_lots/.test(c.text)),
     'no lot scheduled on a held listing',
+  );
+});
+
+test('scheduling a lot for a listing the host does not own is refused', async () => {
+  // The lot auctions the listing — a seller-host may only schedule their
+  // OWN listings. The product's lot panel offers the host their own
+  // listings, but the API is the gate: without an ownership check any
+  // seller-host could point a lot at ANYONE's active listing. Buyers would
+  // bid a stranger's item at a host-declared price, and settlement would
+  // bind the real owner into an order + checkout reservation + paused
+  // listing they never agreed to.
+  const handlers = new Map<string, (req: unknown, reply: unknown) => unknown>();
+  const capture = (method: string) => (p: string, ...rest: unknown[]) => {
+    handlers.set(
+      `${method} ${p}`,
+      rest[rest.length - 1] as (req: unknown, reply: unknown) => unknown,
+    );
+  };
+  const app = {
+    post: capture('POST'),
+    get: capture('GET'),
+    put: capture('PUT'),
+    patch: capture('PATCH'),
+    delete: capture('DELETE'),
+  };
+
+  const db = createMockDb((text) => {
+    if (/FROM live_shopping_sessions/.test(text)) {
+      return rows([
+        { id: 'sess-1', title: 'Live', host_user_id: 'host-1', status: 'live' },
+      ]);
+    }
+    if (/FROM listings/.test(text) && /FOR UPDATE/.test(text)) {
+      return rows([
+        {
+          id: 'lst-1',
+          // An ACTIVE listing owned by someone else — every other gate
+          // (existence, eligibility) passes; only ownership refuses it.
+          seller_id: 'seller-2',
+          title: 't',
+          description: 'd',
+          condition: null,
+          category: null,
+          brand: null,
+          size: null,
+          price_gbp: '10',
+          image_url: null,
+          status: 'active',
+        },
+      ]);
+    }
+    return empty();
+  });
+
+  registerLiveLotEngineRoutes({
+    app: app as never,
+    db: db as never,
+    resolveAuthenticatedUserId: () => 'host-1',
+    createApiError: ((code: string, message: string) =>
+      Object.assign(new Error(message), { code })) as never,
+    calculateCommercePlatformChargeGbp: () => 0,
+  });
+
+  const handler = handlers.get('POST /streaming/sessions/:sessionId/lots');
+  assert.ok(handler, 'schedule route registered');
+  const reply = { code(c: number) { this._c = c; return this; }, _c: 200 };
+  const result = await handler!(
+    {
+      params: { sessionId: 'sess-1' },
+      body: { listingId: 'lst-1', lotNumber: 1 },
+      authUser: { userId: 'host-1' },
+      log: { warn() {}, error() {} },
+    },
+    reply as never,
+  );
+
+  assert.equal((reply as { _c: number })._c, 403);
+  assert.equal((result as { code: string }).code, 'FORBIDDEN');
+  assert.ok(
+    !db.calls.some((c) => /INSERT INTO live_lots/.test(c.text)),
+    'no lot scheduled on a listing the host does not own',
   );
 });

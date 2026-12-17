@@ -212,6 +212,12 @@ export function mapApiMessageToConversationMessage(
             : undefined,
           counterRound: typeof offerSource.counterRound === 'number' ? offerSource.counterRound : undefined,
           offeredByUserId: typeof offerSource.offeredByUserId === 'string' ? offerSource.offeredByUserId : undefined,
+          // The author's attached note (metadata.offerMessage) — the card
+          // renders it as a quiet quote. A non-string or blank note states
+          // no note, matching the backend payload's own rule.
+          message: typeof offerSource.message === 'string' && offerSource.message.trim().length > 0
+            ? offerSource.message.trim()
+            : undefined,
         }
       : undefined,
     listing: isListingShare && listingShare

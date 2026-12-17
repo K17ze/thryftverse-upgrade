@@ -25,6 +25,10 @@ export interface OfferData {
   expiresAt?: string;
   /** Counter-offer chain depth (0 = initial offer, 1 = first counter, etc.) */
   counterRound?: number;
+  /** The optional note the round's author wrote alongside the offer —
+   *  rendered as a quiet quote under the price. Absent when no note was
+   *  attached; a blank string states no note. */
+  message?: string;
   /** Product anchor context */
   itemId?: string;
   itemTitle?: string;
@@ -246,6 +250,12 @@ export function MarketplaceChatCard({
 
     const isPending = (status === undefined || status === 'pending') && !isExpired;
     const hasProductContext = !!(offer.itemTitle || offer.itemImage || offer.itemBrand);
+    // The author's attached note, when they wrote one — the Offers row's
+    // rule for the same fact: a non-string or blank note states no note,
+    // so the card renders nothing rather than an empty quote.
+    const note = typeof offer.message === 'string' && offer.message.trim().length > 0
+      ? offer.message.trim()
+      : null;
 
     return (
       <View
@@ -344,6 +354,20 @@ export function MarketplaceChatCard({
             )}
           </View>
         </View>
+
+        {/* The author's attached note — their words about this offer, quoted
+            at the Offers row's secondary strength (same meta grammar, same
+            ink, two-line clamp). Not a badge, not a chip: the note the
+            composer captured, rendered where the negotiation lives. */}
+        {note && (
+          <Text
+            style={styles.offerNoteText}
+            numberOfLines={2}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+          >
+            {note}
+          </Text>
+        )}
 
         {/* Unknown-outcome marker (§37.7): the lifecycle tap's response was
             dropped while the offer is still pending — one quiet,
@@ -883,6 +907,15 @@ const createStyles = (colors: ThemeColors) =>
     offerWaitingText: {
       flex: 1,
       fontSize: TypographyV2.caption.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
+    },
+    // The author's attached note — the Offers row's message grammar
+    // (meta size + secondary ink), so one fact does not grow a second
+    // treatment across the two surfaces that render it.
+    offerNoteText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
     },

@@ -242,8 +242,14 @@ const decodeCursor = (
     const createdAt = decoded.slice(0, separator);
     const id = decoded.slice(separator + 1);
     // PG `::text` emits '2026-01-05 14:23:45.123456+00' — normalize to ISO
-    // before Date.parse so a parser regression can't 400 every page-2.
-    const normalized = createdAt.replace(' ', 'T');
+    // before Date.parse so a parser regression can't 400 every page-2. The
+    // space becomes 'T' AND a bare hour offset ('+00') gains its minutes:
+    // Date.parse rejects '+00' (NaN), which would reject every real cursor
+    // the feed itself handed out. Mirrors the offers-list codec
+    // (listingOffers.ts decodeOfferListCursor) — same wire format, same fix.
+    const normalized = createdAt
+      .replace(' ', 'T')
+      .replace(/([+-]\d{2})$/, '$1:00');
     if (!Number.isFinite(Date.parse(normalized)) || id.length > 128) {
       return null;
     }

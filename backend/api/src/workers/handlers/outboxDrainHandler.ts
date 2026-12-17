@@ -69,6 +69,55 @@ export function offerNotificationRoute(input: {
   };
 }
 
+/**
+ * Resolve who an `offer.cancelled` notification goes to and what it says —
+ * the attribution matrix, extracted from the drain branch so it is testable
+ * without the worker runtime (the same seam `offerNotificationRoute`
+ * established).
+ *
+ * The actor fields decide everything:
+ *  - `cancelledByUserId` — buyer-initiated cancels (the cancel route, and
+ *    the create route's superseded-cancel path) notify the SELLER; the
+ *    copy names the buyer as the actor. Seller/system cancels (listing
+ *    delete / mark-sold, reprice) notify the buyer.
+ *  - `offeredByUserId` (+ `source`) — who authored the ended row, and
+ *    whether it was the seller's private offer. A seller-authored row is
+ *    never called the buyer's offer, and a fan-out/private row is never
+ *    called a counter-offer.
+ *  - `cancellationReason` — the seller-cancel copy distinguishes a reprice
+ *    and a delisted listing from a plain seller withdrawal.
+ */
+export function resolveOfferCancelledNotice(payload: {
+  buyerId: string;
+  sellerId: string;
+  offerPriceGbp: number;
+  offeredByUserId?: string;
+  source?: string;
+  cancelledByUserId?: string | null;
+  cancellationReason?: string;
+}): { recipientUserId: string; body: string } {
+  const cancelledByBuyer = payload.cancelledByUserId === payload.buyerId;
+  const authorIsBuyer = (payload.offeredByUserId ?? payload.buyerId) === payload.buyerId;
+  // A fan-out or conversation-targeted row is the seller's private offer —
+  // never a counter-offer.
+  const sellerMoveNoun = isPrivateOfferSource(payload.source) ? 'private offer' : 'counter-offer';
+  const cancelledRecipient = cancelledByBuyer ? payload.sellerId : payload.buyerId;
+  const cancelledBody = cancelledByBuyer
+    ? (authorIsBuyer
+      ? `The buyer withdrew their ${formatGbpAmount(payload.offerPriceGbp)} offer.`
+      : `The buyer declined your ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`)
+    : (authorIsBuyer
+      ? (payload.cancellationReason === 'listing_terms_changed'
+        ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled — the listing's price changed. You can send a new offer on the updated terms.`
+        : payload.cancellationReason === 'listing_unavailable'
+          ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled — the listing is no longer available.`
+          : `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled by the seller.`)
+      : (payload.cancellationReason === 'listing_terms_changed'
+        ? `The seller's ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun} was withdrawn — the listing's price changed.`
+        : `The seller withdrew their ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`));
+  return { recipientUserId: cancelledRecipient, body: cancelledBody };
+}
+
 const offerLifecyclePayloadSchema = z.object({
   offerId: z.string().min(2),
   listingId: z.string().min(2),
@@ -567,29 +616,14 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
 
   if (event.eventType === 'offer.cancelled') {
     const payload = offerLifecyclePayloadSchema.parse(event.payload);
-    // Notify the party who did NOT act. Buyer-initiated cancels (the only
-    // kind the cancel route allows) must reach the SELLER — previously the
-    // buyer got a self-notification and the seller heard nothing.
-    // Seller/system cancels (listing delete / mark-sold) reach the buyer.
+    // Notify the party who did NOT act, with copy that names the actor.
+    // Buyer-initiated cancels (the cancel route, and the create route's
+    // superseded-cancel path) must reach the SELLER — previously the buyer
+    // got a self-notification and the seller heard nothing. Seller/system
+    // cancels (listing delete / mark-sold, reprice) reach the buyer.
+    const { recipientUserId: cancelledRecipient, body: cancelledBody } =
+      resolveOfferCancelledNotice(payload);
     const cancelledByBuyer = payload.cancelledByUserId === payload.buyerId;
-    const authorIsBuyer = (payload.offeredByUserId ?? payload.buyerId) === payload.buyerId;
-    // A fan-out or conversation-targeted row is the seller's private offer —
-    // never a counter-offer.
-    const sellerMoveNoun = isPrivateOfferSource(payload.source) ? 'private offer' : 'counter-offer';
-    const cancelledRecipient = cancelledByBuyer ? payload.sellerId : payload.buyerId;
-    const cancelledBody = cancelledByBuyer
-      ? (authorIsBuyer
-        ? `The buyer withdrew their ${formatGbpAmount(payload.offerPriceGbp)} offer.`
-        : `The buyer declined your ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`)
-      : (authorIsBuyer
-        ? (payload.cancellationReason === 'listing_terms_changed'
-          ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled — the listing's price changed. You can send a new offer on the updated terms.`
-          : payload.cancellationReason === 'listing_unavailable'
-            ? `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled — the listing is no longer available.`
-            : `Your ${formatGbpAmount(payload.offerPriceGbp)} offer was cancelled by the seller.`)
-        : (payload.cancellationReason === 'listing_terms_changed'
-          ? `The seller's ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun} was withdrawn — the listing's price changed.`
-          : `The seller withdrew their ${formatGbpAmount(payload.offerPriceGbp)} ${sellerMoveNoun}.`));
     await queueUserNotification({
       userId: cancelledRecipient,
       title: 'Offer cancelled',

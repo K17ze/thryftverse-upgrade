@@ -51,7 +51,10 @@ import { ZodError } from 'zod';
 
 import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
 import { config } from '../config.js';
-import { offerNotificationRoute } from '../workers/handlers/outboxDrainHandler.js';
+import {
+  offerNotificationRoute,
+  resolveOfferCancelledNotice,
+} from '../workers/handlers/outboxDrainHandler.js';
 import {
   mapRow,
   offerStatusFilterClause,
@@ -1166,6 +1169,17 @@ type TargetedOfferFixture = {
   replay?: (ListingOfferRow & { request_hash: string | null }) | null;
   /** The row the INSERT ... RETURNING hands back. */
   inserted?: ListingOfferRow;
+  /** Rows the create route's superseded-cancel UPDATE returns — the prior
+   *  pending offers on the listing this buyer's new offer replaces. */
+  supersededOffers?: Array<{
+    id: string;
+    buyer_id: string;
+    seller_id: string;
+    offer_price_gbp: string;
+    conversation_id: string | null;
+    offered_by_user_id: string | null;
+    source: string | null;
+  }>;
 };
 
 function targetedOfferInsertRow(overrides: Partial<ListingOfferRow> = {}): ListingOfferRow {
@@ -1228,10 +1242,20 @@ async function buildTargetedOfferApp(fixture: TargetedOfferFixture = {}, actorUs
       }
     : fixture.listing;
 
-  const handlers: Array<{ match: string; result: FakeResult }> = [
+  const handlers: Array<{ match: string; result: FakeResult }> = [];
+  if (fixture.supersededOffers !== undefined) {
+    // The superseded-cancel UPDATE — must precede the generic
+    // 'UPDATE listing_offers' sweep handler below, which would otherwise
+    // match this SQL first and serve the sweep's empty rows.
+    handlers.push({
+      match: "SET status = 'cancelled'",
+      result: { rows: fixture.supersededOffers },
+    });
+  }
+  handlers.push(
     // The inline expiry sweep at transaction start.
     { match: 'UPDATE listing_offers', result: { rows: [] } },
-  ];
+  );
   if (fixture.replay !== undefined) {
     handlers.push({
       match: 'offered_by_user_id = $1 AND idempotency_key = $2',
@@ -1643,4 +1667,216 @@ test('the buyer create path is unchanged by the seller-authored branch', async (
   } finally {
     await app.close();
   }
+});
+
+// ── Superseded-cancel attribution (wave e6ca6050 residual) ────────────────
+//
+// A buyer who supersedes their own pending offer by making a new one
+// cancels the prior row inside the create transaction. That cancel must
+// carry the SAME actor fields every other cancel emitter carries
+// (offeredByUserId / source / cancelledByUserId): without them the drain
+// defaulted to the seller-cancelled copy and told the buyer their own
+// offer "was cancelled by the seller" — false attribution — while the
+// seller heard nothing. The supersede is buyer-initiated, so the
+// cancel-route precedent applies: the counterparty (the seller) is
+// notified, and the copy names the buyer as the actor.
+
+const BUYER_CREATE_INSERTED: ListingOfferRow = {
+  ...targetedOfferInsertRow(),
+  id: 'offer_new_1',
+  metadata: {},
+  offered_by_user_id: 'buyer_1',
+};
+
+async function runBuyerCreateWithSuperseded(
+  supersededOffers: NonNullable<TargetedOfferFixture['supersededOffers']>,
+) {
+  const { app, calls } = await buildTargetedOfferApp(
+    { supersededOffers, inserted: BUYER_CREATE_INSERTED },
+    'buyer_1',
+  );
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/listings/listing_1/offers',
+      headers: AUTH,
+      payload: { offerPriceGbp: 45, expiryHours: 48 },
+    });
+    assert.equal(res.statusCode, 201);
+    return calls;
+  } finally {
+    await app.close();
+  }
+}
+
+test('a superseded buyer offer cancels with the buyer as the actor — no false seller attribution', async () => {
+  const calls = await runBuyerCreateWithSuperseded([
+    {
+      id: 'offer_prior',
+      buyer_id: 'buyer_1',
+      seller_id: 'seller_1',
+      offer_price_gbp: '40.00',
+      conversation_id: null,
+      offered_by_user_id: 'buyer_1',
+      source: null,
+    },
+  ]);
+
+  const cancelled = calls.find(
+    (c) => c.text.includes('INSERT INTO domain_outbox') && c.params?.[3] === 'offer.cancelled',
+  );
+  assert.ok(cancelled, 'the superseded offer must emit offer.cancelled');
+  const payload = JSON.parse(cancelled.params?.[5] as string) as {
+    offerId: string;
+    buyerId: string;
+    sellerId: string;
+    offerPriceGbp: number;
+    offeredByUserId: string;
+    cancelledByUserId: string;
+  };
+  // The buyer pressing submit IS the cancelling actor, and the superseded
+  // row is the buyer's own — the drain's buyer-initiated branch fires.
+  assert.equal(payload.offerId, 'offer_prior');
+  assert.equal(payload.buyerId, 'buyer_1');
+  assert.equal(payload.sellerId, 'seller_1');
+  assert.equal(payload.offeredByUserId, 'buyer_1');
+  assert.equal(payload.cancelledByUserId, 'buyer_1');
+
+  // The copy names the buyer as the actor and never blames the seller —
+  // and the notification reaches the counterparty, not the actor.
+  const notice = resolveOfferCancelledNotice(payload);
+  assert.equal(notice.recipientUserId, 'seller_1');
+  assert.equal(notice.body, 'The buyer withdrew their £40.00 offer.');
+  assert.ok(!notice.body.includes('by the seller'));
+});
+
+test('a buyer superseding the seller\'s fan-out row notifies the seller per the cancel-route precedent', async () => {
+  const calls = await runBuyerCreateWithSuperseded([
+    {
+      id: 'offer_fanout',
+      buyer_id: 'buyer_1',
+      seller_id: 'seller_1',
+      offer_price_gbp: '45.00',
+      conversation_id: null,
+      offered_by_user_id: 'seller_1',
+      source: 'offer_to_likers',
+    },
+  ]);
+
+  const cancelled = calls.find(
+    (c) => c.text.includes('INSERT INTO domain_outbox') && c.params?.[3] === 'offer.cancelled',
+  );
+  assert.ok(cancelled, 'the superseded fan-out row must emit offer.cancelled');
+  const payload = JSON.parse(cancelled.params?.[5] as string) as {
+    offerId: string;
+    buyerId: string;
+    sellerId: string;
+    offerPriceGbp: number;
+    offeredByUserId: string;
+    cancelledByUserId: string;
+    source?: string;
+  };
+  // The seller's own row, cancelled by the buyer's action: the authorship
+  // and the discriminator ride along so the copy keeps the private-offer
+  // noun and the actor stays the buyer.
+  assert.equal(payload.offerId, 'offer_fanout');
+  assert.equal(payload.offeredByUserId, 'seller_1');
+  assert.equal(payload.cancelledByUserId, 'buyer_1');
+  assert.equal(payload.source, 'offer_to_likers');
+
+  const notice = resolveOfferCancelledNotice(payload);
+  assert.equal(notice.recipientUserId, 'seller_1');
+  assert.equal(notice.body, 'The buyer declined your £45.00 private offer.');
+});
+
+test('resolveOfferCancelledNotice attributes the copy to the actor across the matrix', () => {
+  const base = {
+    buyerId: 'buyer_1',
+    sellerId: 'seller_1',
+    offerPriceGbp: 40,
+  };
+
+  // Buyer-initiated (cancel route + superseded create): the SELLER is
+  // notified and the copy names the buyer — for their own offer and for
+  // the seller's private offer alike.
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offeredByUserId: 'buyer_1',
+      cancelledByUserId: 'buyer_1',
+    }),
+    { recipientUserId: 'seller_1', body: 'The buyer withdrew their £40.00 offer.' },
+  );
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offerPriceGbp: 45,
+      offeredByUserId: 'seller_1',
+      source: 'offer_to_likers',
+      cancelledByUserId: 'buyer_1',
+    }),
+    { recipientUserId: 'seller_1', body: 'The buyer declined your £45.00 private offer.' },
+  );
+  // A conversation-targeted row carries the same noun as the fan-out.
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offerPriceGbp: 45,
+      offeredByUserId: 'seller_1',
+      source: 'private_offer',
+      cancelledByUserId: 'buyer_1',
+    }),
+    { recipientUserId: 'seller_1', body: 'The buyer declined your £45.00 private offer.' },
+  );
+
+  // Seller/system cancels reach the BUYER, with the reason the seller's
+  // move ended stated when one is carried.
+  assert.deepEqual(
+    resolveOfferCancelledNotice({ ...base, offeredByUserId: 'buyer_1' }),
+    { recipientUserId: 'buyer_1', body: 'Your £40.00 offer was cancelled by the seller.' },
+  );
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offeredByUserId: 'buyer_1',
+      cancelledByUserId: 'seller_1',
+      cancellationReason: 'listing_terms_changed',
+    }),
+    {
+      recipientUserId: 'buyer_1',
+      body: "Your £40.00 offer was cancelled — the listing's price changed. You can send a new offer on the updated terms.",
+    },
+  );
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offeredByUserId: 'buyer_1',
+      cancelledByUserId: 'seller_1',
+      cancellationReason: 'listing_unavailable',
+    }),
+    {
+      recipientUserId: 'buyer_1',
+      body: 'Your £40.00 offer was cancelled — the listing is no longer available.',
+    },
+  );
+  // A seller-authored row withdrawn by the seller keeps its own noun.
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offerPriceGbp: 52,
+      offeredByUserId: 'seller_1',
+      cancelledByUserId: 'seller_1',
+    }),
+    { recipientUserId: 'buyer_1', body: 'The seller withdrew their £52.00 counter-offer.' },
+  );
+  assert.deepEqual(
+    resolveOfferCancelledNotice({
+      ...base,
+      offerPriceGbp: 52,
+      offeredByUserId: 'seller_1',
+      source: 'offer_to_likers',
+      cancelledByUserId: 'seller_1',
+    }),
+    { recipientUserId: 'buyer_1', body: "The seller withdrew their £52.00 private offer." },
+  );
 });

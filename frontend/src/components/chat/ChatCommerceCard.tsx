@@ -270,6 +270,9 @@ export function ChatCommerceCard({
             status: msg.offer.status,
             expiresAt: msg.offer.expiresAt,
             counterRound: msg.offer.counterRound,
+            // The author's attached note — the card quotes it at secondary
+            // strength (the Offers row's own treatment of the same fact).
+            message: msg.offer.message,
           } : undefined}
           formattedPrice={formatFromFiat(msg.offer?.price ?? msg.offer?.offerPrice ?? msg.offer?.amount ?? 0, 'GBP', {
             displayMode: "fiat" })}

@@ -876,3 +876,67 @@ test("the probe row is asked for but never serialized, and the cursor names the 
   await app.close();
 });
 
+test("a page-2 cursor carrying Postgres's own ::text timestamp is accepted, not 400'd", async () => {
+  // The feed encodes the last row's `created_at::text` verbatim, and
+  // Postgres renders that as '2026-01-02 14:23:45.123456+00' — a bare hour
+  // offset Date.parse rejects (NaN). Before the decoder normalised it the
+  // way the offers-list codec does, EVERY page-2 carrying a real timestamp
+  // 400'd with INVALID_NOTIFICATION_CURSOR.
+  const pgCreatedAt = "2026-01-02 14:23:45.123456+00";
+  const queries: { text: string; params: unknown[] }[] = [];
+  const db = createMockDb((text, params) => {
+    queries.push({ text, params });
+    if (isListQuery(text)) {
+      return rows([
+        eventRow({ id: "notif_3", created_at: "2026-01-03 00:00:00.00+00" }),
+        eventRow({ id: "notif_2", created_at: pgCreatedAt }),
+        eventRow({ id: "notif_1", created_at: "2026-01-01 00:00:00.00+00" }),
+      ]);
+    }
+    return undefined;
+  });
+  const app = await createTestApp(db);
+
+  // Page 1 hands the client a cursor built from the LAST row it carried —
+  // notif_2 — in the row's raw ::text rendering.
+  const page1 = await app.inject({
+    method: "GET",
+    url: "/notifications/events?limit=2",
+    headers: authHeaders("user_1"),
+  });
+  assert.equal(page1.statusCode, 200);
+  const nextCursor = page1.json().nextCursor as string;
+  assert.equal(
+    nextCursor,
+    Buffer.from(`${pgCreatedAt}|notif_2`).toString("base64"),
+    "the cursor carries the row's raw Postgres rendering",
+  );
+
+  // Page 2 must not 400 on the bare '+00' offset.
+  const page2 = await app.inject({
+    method: "GET",
+    url: `/notifications/events?limit=2&cursor=${encodeURIComponent(nextCursor)}`,
+    headers: authHeaders("user_1"),
+  });
+  assert.equal(page2.statusCode, 200);
+
+  // The keyset param handed to timestamptz is the raw ::text rendering —
+  // the decoder validates the normalised form but passes the original.
+  const page2Query = queries.filter((q) => isListQuery(q.text)).at(-1);
+  assert.ok(page2Query?.params?.includes(pgCreatedAt));
+
+  // The normalisation did not make the decoder permissive: a cursor whose
+  // timestamp is not a timestamp is still refused.
+  const garbage = await app.inject({
+    method: "GET",
+    url: `/notifications/events?limit=2&cursor=${encodeURIComponent(
+      Buffer.from("not-a-timestamp|notif_9").toString("base64"),
+    )}`,
+    headers: authHeaders("user_1"),
+  });
+  assert.equal(garbage.statusCode, 400);
+  assert.equal(garbage.json().code, "INVALID_NOTIFICATION_CURSOR");
+
+  await app.close();
+});
+
