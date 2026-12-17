@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -11,78 +11,8 @@ import { CachedImage } from '../CachedImage';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
-
-// ── Bio linkification + truncation ──
-// Parses URLs, @mentions and #hashtags in the bio and renders them as
-// tappable inline spans. Non-link text uses the base bio style.
-// Bios longer than ~125 chars are truncated with a "see more" expansion.
-const BIO_LINK_PATTERN = /((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+[^\s]*|(?:^|\s)[@#][\w]+)/gi;
-const BIO_TRUNCATE_CHARS = 200;
-
-function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: StyleProp<TextStyle>; linkStyle: StyleProp<TextStyle>; seeMoreStyle: StyleProp<TextStyle> }) {
-  const [expanded, setExpanded] = React.useState(false);
-  const shouldTruncate = bio.length > BIO_TRUNCATE_CHARS;
-  const displayBio = shouldTruncate && !expanded
-    ? bio.slice(0, BIO_TRUNCATE_CHARS).trimEnd() + '…'
-    : bio;
-
-  const segments = React.useMemo(() => {
-    const parts: { text: string; isLink: boolean }[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    const pattern = new RegExp(BIO_LINK_PATTERN.source, 'gi');
-    while ((match = pattern.exec(displayBio)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push({ text: displayBio.slice(lastIndex, match.index), isLink: false });
-      }
-      // Only real URLs are tappable — @mentions and #hashtags have no
-      // destination in the app, so rendering them as brand-coloured links
-      // would be a dead affordance. They stay plain bio text.
-      const isUrl = !/(^|\s)[@#]/.test(match[0]);
-      parts.push({ text: match[0], isLink: isUrl });
-      lastIndex = match.index + match[0].length;
-    }
-    if (lastIndex < displayBio.length) {
-      parts.push({ text: displayBio.slice(lastIndex), isLink: false });
-    }
-    return parts.length > 0 ? parts : [{ text: displayBio, isLink: false }];
-  }, [displayBio]);
-
-  const openLink = useSafeOpenURL();
-  const handleLinkPress = (link: string) => {
-    // A bio link is text a person wrote. Resolving it and opening it is the
-    // boundary's job; the rule used to live here, and its failure lived nowhere.
-    void openLink(link, link);
-  };
-
-  return (
-    <Text style={style} numberOfLines={expanded ? undefined : 4}>
-      {segments.map((seg, i) =>
-        seg.isLink ? (
-          <Text
-            key={i}
-            style={linkStyle}
-            onPress={() => handleLinkPress(seg.text)}
-          >
-            {seg.text}
-          </Text>
-        ) : (
-          <Text key={i}>{seg.text}</Text>
-        )
-      )}
-      {shouldTruncate ? (
-        <Text
-          style={seeMoreStyle}
-          onPress={() => setExpanded((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Show less bio' : 'Show more bio'}
-        >
-          {expanded ? ' less' : ' more'}
-        </Text>
-      ) : null}
-    </Text>
-  );
-}
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { BioText } from './BioText';
 
 // Depop `avatar_large` / `profile_image_large_size` = 100dp (resources.arsc)
 // — the reference shop-header seam avatar; `ProfileLayout` owns the pair and
@@ -146,6 +76,7 @@ export function MyProfileIdentityHero({
   onPressFollowers,
   onPressFollowing }: MyProfileIdentityHeroProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // Verification tier — only from seller trust (authoritative backend source).
@@ -255,7 +186,20 @@ export function MyProfileIdentityHero({
           />
         </View>
 
-        {bio ? <BioText bio={bio} style={styles.bio} linkStyle={styles.bioLink} seeMoreStyle={styles.bioSeeMore} /> : null}
+        {/* Bio — the shared BioText both heroes ship: linkified, truncated at
+            the owner's 200/4 grammar, see-more labels from the catalogue. */}
+        {bio ? (
+          <BioText
+            bio={bio}
+            style={styles.bio}
+            linkStyle={styles.bioLink}
+            seeMoreStyle={styles.bioSeeMore}
+            moreLabel={t('hero.more')}
+            lessLabel={t('hero.less')}
+            moreA11y={t('hero.showMoreBioA11y')}
+            lessA11y={t('hero.showLessBioA11y')}
+          />
+        ) : null}
 
         {/* Marketplace meta — a single muted line. Response time stays
             surfaced here rather than being buried in the About tab;

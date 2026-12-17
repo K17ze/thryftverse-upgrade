@@ -877,7 +877,7 @@
       },
       "rows": {
         "privateProfile": "Private profile",
-        "privateProfileEnabled": "Only approved followers can see your full profile and listings.",
+        "privateProfileEnabled": "Your Looks, Boards and follower lists are hidden from people who don't follow you. Your listings stay visible to everyone.",
         "privateProfileDisabled": "Your full profile and listings are visible to everyone.",
         "activityStatus": "Activity status",
         "activityStatusEnabled": "Other people can see when you're online and active.",
@@ -1725,7 +1725,8 @@
       "emptySoldTitle": "{{username}} hasn't sold anything… yet",
       "emptySoldBody": "Check back later.",
       "emptyLooksTitle": "{{username}} hasn't published any Looks… yet",
-      "gatedLooksTitle": "{{username}}'s Looks are only visible to approved followers",
+      "gatedLooksTitle": "{{username}}'s Looks are only visible to followers",
+      "gatedBoardsTitle": "{{username}}'s Boards are only visible to followers",
       "emptyBoardsTitle": "{{username}} hasn't created any Boards… yet",
       "emptyBoardsBody": "",
       "emptyLooksBody": "",

@@ -18,6 +18,13 @@ interface UserProfileBoardsTabProps {
   onPressBoard?: (id: string) => void;
   /** Member handle without the @ — drives the empty-state copy grammar. */
   username?: string;
+  /**
+   * The aggregate flagged canViewSocialContent false — the member's boards
+   * may well exist, they are just not this viewer's to see. The empty state
+   * must name that boundary instead of claiming an absence the viewer cannot
+   * verify (the same grammar the gated Looks empty state ships).
+   */
+  socialContentGated?: boolean;
 }
 
 /**
@@ -35,6 +42,7 @@ export function UserProfileBoardsTab({
   onRetry,
   onPressBoard,
   username,
+  socialContentGated = false,
 }: UserProfileBoardsTabProps) {
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
@@ -76,12 +84,17 @@ export function UserProfileBoardsTab({
   }
 
   if (boards.length === 0) {
+    // Gated viewer: the boards may well exist — they are just not this
+    // viewer's to see. "@user hasn't created any Boards… yet" would be an
+    // absence claim the viewer cannot verify; honest copy names the boundary.
     const handle = username ? `@${username}` : '';
     return (
       <View style={styles.listState}>
         <AppIcon concept="gallery" size="hero" color="textMuted" decorative />
         <Text style={[styles.listStateTitle, { color: TEXT }]}>
-          {t('states.emptyBoardsTitle', { username: handle })}
+          {socialContentGated
+            ? t('states.gatedBoardsTitle', { username: handle })
+            : t('states.emptyBoardsTitle', { username: handle })}
         </Text>
       </View>
     );

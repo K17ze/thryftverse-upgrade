@@ -115,6 +115,31 @@ describe('privacy & safety settings copy contract', () => {
     }
   });
 
+  it('describes the private-profile gate the app actually holds, not an approval mechanic', () => {
+    // Property 3 applied to the catalogue itself. There is no follow-approval
+    // flow anywhere in the backend — user_follows has no pending or approved
+    // state — and the private-profile gate withholds social content (looks,
+    // boards, the follower graph) while listings stay visible under the
+    // commerce obligation. Copy that says "approved followers" asserts a state
+    // the app does not hold, and hides what the toggle really does from the
+    // owner deciding on the department's most trust-sensitive setting.
+    const enabled = String(textOf('settings:privacySettings.rows.privateProfileEnabled'));
+    expect(enabled).not.toMatch(/approved/i);
+    // The copy names the real gate: the withheld surfaces and the
+    // commerce-obligated ones that stay visible.
+    expect(enabled).toMatch(/Looks/i);
+    expect(enabled).toMatch(/Boards/i);
+    expect(enabled).toMatch(/follower/i);
+    expect(enabled).toMatch(/listings stay visible/i);
+    // The same fabricated mechanic must not survive in the profile's gated
+    // empty states — they name the follower boundary, never an approval queue.
+    for (const key of ['states.gatedLooksTitle', 'states.gatedBoardsTitle']) {
+      const value = String(textOf(`profile:${key}`));
+      expect(value).not.toMatch(/approved/i);
+      expect(value).toMatch(/followers/i);
+    }
+  });
+
   it('carries no aggregate that the reader cannot act on', () => {
     expect(SCREEN).not.toMatch(/posture/i);
     expect(SCREEN).not.toMatch(/protections active/);

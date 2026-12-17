@@ -24,6 +24,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useSafeOpenURL } from '../../hooks/useSafeOpenURL';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
 import { IconSize } from '../../theme/iconTokens';
+import { BioText } from './BioText';
 
 const COVER_HEIGHT = ProfileLayout.coverHeight;
 // Depop `avatar_large` / `profile_image_large_size` = 100dp (resources.arsc)
@@ -62,37 +63,6 @@ function getInitials(name: string): string {
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-}
-
-// ── Bio truncation with see-more expansion ──
-// Bios longer than ~125 chars are truncated with a "see more" inline toggle.
-const BIO_TRUNCATE_CHARS = 125;
-
-function BioText({ bio, style, linkStyle, seeMoreStyle, moreLabel, lessLabel, moreA11y, lessA11y }: {
-  bio: string; style: any; linkStyle: any; seeMoreStyle: any;
-  moreLabel: string; lessLabel: string; moreA11y: string; lessA11y: string;
-}) {
-  const [expanded, setExpanded] = React.useState(false);
-  const shouldTruncate = bio.length > BIO_TRUNCATE_CHARS;
-  const displayBio = shouldTruncate && !expanded
-    ? bio.slice(0, BIO_TRUNCATE_CHARS).trimEnd() + '…'
-    : bio;
-
-  return (
-    <Text style={style} numberOfLines={expanded ? undefined : 3}>
-      {displayBio}
-      {shouldTruncate ? (
-        <Text
-          style={seeMoreStyle}
-          onPress={() => setExpanded((v) => !v)}
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? lessA11y : moreA11y}
-        >
-          {expanded ? lessLabel : moreLabel}
-        </Text>
-      ) : null}
-    </Text>
-  );
 }
 
 /**
@@ -303,7 +273,10 @@ export function ProfileHero({
               </Pressable>
           </View>
 
-          {/* Biography — concise, readable, with see-more expansion for long bios */}
+          {/* Biography — the shared BioText the owner hero ships: a URL in
+              the bio is tappable here exactly as the owner saw it while
+              writing, and the truncation is the owner's grammar (200/4), so
+              a visitor reads what the owner wrote, not a smaller window. */}
           {targetProfile?.bio ? (
             <BioText
               bio={targetProfile.bio}

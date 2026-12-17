@@ -91,6 +91,7 @@ export function UserProfileListStates({
         onRetry={onRetry}
         onPressBoard={onPressBoard}
         username={targetProfile?.username}
+        socialContentGated={socialContentGated}
       />
     );
   }

@@ -8,7 +8,7 @@ import { fetchMyMoodboardsPage, type Moodboard } from '../../services/moodboardA
 import { fetchMyStorefront, type StorefrontResponse } from '../../services/storefrontApi';
 import { parseApiError } from '../../lib/apiClient';
 import { useSellerTrust } from '../../platform/product';
-import { useSellerReviewsInfinite } from '../../platform/server';
+import { usePublicProfileQuery, useSellerReviewsInfinite } from '../../platform/server';
 import { useToast } from '../../context/ToastContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { SellerReviewItem, SellerReviewSummary } from '../../services/sellerReviewsApi';
@@ -17,9 +17,11 @@ import { canCommitProfilePage } from './profilePageOwnership';
 
 /**
  * Owns the owner-profile data lifecycle: profile refresh on mount, seller
- * trust + reviews, follow counts, co-own holdings, and published looks (with
- * focus refetch). Extracted from MyProfileScreen —
- * all cancellation flags, statuses and error paths are verbatim.
+ * trust + reviews, follow counts, co-own holdings, the profile aggregate
+ * (the server-side published-look total), and published looks. The look,
+ * board, follow-count and co-own reads all refetch on focus so state changed
+ * elsewhere lands on return; statuses and error paths keep the M2 grammar
+ * (a real zero stays distinguishable from an unknown count).
  */
 export function useMyProfileData(userId: string | undefined) {
   const { show } = useToast();
@@ -46,63 +48,118 @@ export function useMyProfileData(userId: string | undefined) {
   // Follow counts — followers/following for the seam row.
   // Status distinguishes loading/error from a real zero so the UI never
   // displays an unknown count as a factual "0 followers" (M2 — truthful UI).
+  // Loaded on mount and on owner change, then refetched on every focus: a
+  // follow made elsewhere lands here on return without an app restart
+  // (§37.6 propagation — the counts used to load once per mount and no
+  // mutation invalidation reached this local state). A refetch keeps the
+  // last known counts on screen instead of flashing the dash; the dash is
+  // for unknown, not for refreshing.
   const [followCounts, setFollowCounts] = useState<FollowCounts>({ followerCount: 0, followingCount: 0 });
   const [followCountsStatus, setFollowCountsStatus] = useState<FollowCountsStatus>('loading');
-  useEffect(() => {
+  const followCountsRequest = useRef<{ owner: string; id: number } | null>(null);
+  const followCountsRequestSeq = useRef(0);
+  const followCountsOwner = useRef<string | undefined>(undefined);
+
+  const loadFollowCounts = useCallback(async () => {
     if (!userId) return;
-    let cancelled = false;
-    setFollowCountsStatus('loading');
-    fetchFollowCounts(userId)
-      .then((counts) => { if (!cancelled) { setFollowCounts(counts); setFollowCountsStatus('loaded'); } })
-      .catch(() => { if (!cancelled) setFollowCountsStatus('error'); });
-    return () => { cancelled = true; };
+    // The mount/owner-change trigger and the focus trigger in the same tick
+    // collapse into one request; a later focus still refetches once the
+    // previous one settles.
+    if (followCountsRequest.current?.owner === userId) return;
+    const request = { owner: userId, id: ++followCountsRequestSeq.current };
+    followCountsRequest.current = request;
+    // First fetch for this owner: the dash, never the previous account's numbers.
+    if (followCountsOwner.current !== userId) {
+      followCountsOwner.current = userId;
+      setFollowCounts({ followerCount: 0, followingCount: 0 });
+      setFollowCountsStatus('loading');
+    }
+    try {
+      const counts = await fetchFollowCounts(userId);
+      if (currentOwnerRef.current !== userId || followCountsRequest.current !== request) return;
+      setFollowCounts(counts);
+      setFollowCountsStatus('loaded');
+    } catch {
+      if (currentOwnerRef.current !== userId || followCountsRequest.current !== request) return;
+      setFollowCountsStatus('error');
+    } finally {
+      if (followCountsRequest.current === request) followCountsRequest.current = null;
+    }
   }, [userId]);
 
-  const [coOwnHoldings, setCoOwnHoldings] = useState<MyProfileCoOwnHolding[]>([]);
+  // Owner change (initial mount, session hydration, account switch) resets to
+  // the dash and loads; the focus effect below keeps the numbers current after.
   useEffect(() => {
+    void loadFollowCounts();
+  }, [loadFollowCounts]);
+
+  // Co-own holdings — the utility-rail count and the About-tab portfolio
+  // preview. Same focus-refetch contract as the follow counts: a purchase
+  // made elsewhere lands here on return. The error toast fires per failed
+  // load, so a silent failure never passes as an empty portfolio.
+  const [coOwnHoldings, setCoOwnHoldings] = useState<MyProfileCoOwnHolding[]>([]);
+  const coOwnRequest = useRef<{ owner: string; id: number } | null>(null);
+  const coOwnRequestSeq = useRef(0);
+
+  const loadCoOwnHoldings = useCallback(async () => {
     if (!userId) return;
-    let cancelled = false;
-    Promise.all([
-      listCoOwnAssets({ limit: 120 }),
-      fetchCoOwnHoldings(userId).catch(() => []),
-    ])
-      .then(([assets, holdings]) => {
-        if (cancelled) return;
-        const holdingMap = new Map<string, { units: number; avgEntry: number; realized: number }>();
-        for (const h of holdings) {
-          holdingMap.set(h.assetId, { units: h.unitsOwned, avgEntry: h.avgEntryPriceGbp, realized: h.realizedPnlGbp });
-        }
-        const merged = assets
-          .filter((a) => (holdingMap.get(a.id)?.units ?? 0) > 0)
-          .map((a) => {
-            const h = holdingMap.get(a.id);
-            return {
-              id: a.id,
-              title: a.title,
-              image: a.imageUrl ?? '',
-              totalUnits: a.totalUnits,
-              availableUnits: a.availableUnits,
-              unitPriceGBP: a.unitPriceGbp,
-              unitPriceStable: a.unitPriceStable,
-              settlementMode: a.settlementMode,
-              issuerId: a.issuerId,
-              marketMovePct24h: a.marketMovePct24h,
-              holders: a.holders,
-              volume24hGBP: a.volume24hGbp,
-              isOpen: a.isOpen,
-              yourUnits: h?.units ?? 0,
-              avgEntryPriceGBP: h?.avgEntry,
-              realizedProfitGBP: h?.realized };
-          });
-        setCoOwnHoldings(merged);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        const parsed = parseApiError(err, tt('toast.portfolioLoadFailed'));
-        show(parsed.message, 'error');
-      });
-    return () => { cancelled = true; };
+    if (coOwnRequest.current?.owner === userId) return;
+    const request = { owner: userId, id: ++coOwnRequestSeq.current };
+    coOwnRequest.current = request;
+    try {
+      const [assets, holdings] = await Promise.all([
+        listCoOwnAssets({ limit: 120 }),
+        fetchCoOwnHoldings(userId).catch(() => []),
+      ]);
+      if (currentOwnerRef.current !== userId || coOwnRequest.current !== request) return;
+      const holdingMap = new Map<string, { units: number; avgEntry: number; realized: number }>();
+      for (const h of holdings) {
+        holdingMap.set(h.assetId, { units: h.unitsOwned, avgEntry: h.avgEntryPriceGbp, realized: h.realizedPnlGbp });
+      }
+      const merged = assets
+        .filter((a) => (holdingMap.get(a.id)?.units ?? 0) > 0)
+        .map((a) => {
+          const h = holdingMap.get(a.id);
+          return {
+            id: a.id,
+            title: a.title,
+            image: a.imageUrl ?? '',
+            totalUnits: a.totalUnits,
+            availableUnits: a.availableUnits,
+            unitPriceGBP: a.unitPriceGbp,
+            unitPriceStable: a.unitPriceStable,
+            settlementMode: a.settlementMode,
+            issuerId: a.issuerId,
+            marketMovePct24h: a.marketMovePct24h,
+            holders: a.holders,
+            volume24hGBP: a.volume24hGbp,
+            isOpen: a.isOpen,
+            yourUnits: h?.units ?? 0,
+            avgEntryPriceGBP: h?.avgEntry,
+            realizedProfitGBP: h?.realized };
+        });
+      setCoOwnHoldings(merged);
+    } catch (err) {
+      if (currentOwnerRef.current !== userId || coOwnRequest.current !== request) return;
+      const parsed = parseApiError(err, tt('toast.portfolioLoadFailed'));
+      show(parsed.message, 'error');
+    } finally {
+      if (coOwnRequest.current === request) coOwnRequest.current = null;
+    }
   }, [userId, show, tt]);
+
+  useEffect(() => {
+    void loadCoOwnHoldings();
+  }, [loadCoOwnHoldings]);
+
+  // The profile aggregate — read through the SAME query key the public
+  // profile, the look-publish flow and the follow mutations already use
+  // (queryKeys.user.profile), so the owner tab count is the server's true
+  // published-look total, never the first loaded page (24 looks). The
+  // publish flow's invalidation refreshes it; null while unsettled, so the
+  // tab withholds the count rather than rendering a partial one.
+  const profileAggregateQuery = usePublicProfileQuery(userId);
+  const publishedLookCount = profileAggregateQuery.aggregate?.stats?.publishedLookCount ?? null;
 
   const [myLooks, setMyLooks] = useState<LookApiItem[]>([]);
   const [looksLoading, setLooksLoading] = useState(false);
@@ -205,20 +262,25 @@ export function useMyProfileData(userId: string | undefined) {
   // Failure leaves null; the tab falls back to platform/trust copy.
   const [myStorefront, setMyStorefront] = useState<StorefrontResponse | null>(null);
 
-  // Refetch looks on focus so newly published content appears without
-  // requiring a manual refresh. React Query cache invalidation after
-  // publish marks these queries stale, but the direct-fetch pattern
-  // here needs an explicit focus refetch.
+  // Refetch on focus so newly published content and social state appear
+  // without requiring a manual refresh: the looks/boards pages, the follow
+  // counts and the co-own holdings all re-read on return (§37.6 — the counts
+  // and holdings used to load once per mount, and no mutation invalidation
+  // reached this direct-fetch pattern). React Query cache invalidation after
+  // publish marks the queries stale, but the direct fetches need the focus
+  // refetch to land.
   useFocusEffect(
     useCallback(() => {
       void loadMyLooks();
       void loadMyBoards();
+      void loadFollowCounts();
+      void loadCoOwnHoldings();
       if (userId) {
         fetchMyStorefront()
           .then(setMyStorefront)
           .catch(() => {});
       }
-    }, [loadMyLooks, loadMyBoards, userId]),
+    }, [loadMyLooks, loadMyBoards, loadFollowCounts, loadCoOwnHoldings, userId]),
   );
 
   useEffect(() => {
@@ -237,6 +299,7 @@ export function useMyProfileData(userId: string | undefined) {
     refetchReviews,
     followCounts,
     followCountsStatus,
+    publishedLookCount,
     coOwnHoldings,
     myLooks: looksOwner === userId ? myLooks : [],
     looksLoading: Boolean(userId) && (looksOwner !== userId || looksLoading),

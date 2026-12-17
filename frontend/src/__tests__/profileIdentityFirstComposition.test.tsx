@@ -140,6 +140,22 @@ function firstIndex(list: string[], needle: string): number {
   return list.findIndex((text) => text.includes(needle));
 }
 
+function renderOwner(props: Partial<React.ComponentProps<typeof MyProfileIdentityHero>> = {}) {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <MyProfileIdentityHero
+        avatarUri={null}
+        displayName="Owner"
+        username="ownerone"
+        onEditProfile={() => {}}
+        {...props}
+      />,
+    );
+  });
+  return renderer;
+}
+
 describe('public ProfileHero identity-first seam', () => {
   it('places the seller name and handle before the shop stats in document order', () => {
     const renderer = renderPublicHero();
@@ -176,22 +192,6 @@ describe('public ProfileHero identity-first seam', () => {
 });
 
 describe('owner MyProfileIdentityHero stat honesty', () => {
-  function renderOwner(props: Partial<React.ComponentProps<typeof MyProfileIdentityHero>> = {}) {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <MyProfileIdentityHero
-          avatarUri={null}
-          displayName="Owner"
-          username="ownerone"
-          onEditProfile={() => {}}
-          {...props}
-        />,
-      );
-    });
-    return renderer;
-  }
-
   it('renders the muted dash while follower counts are loading — never a fabricated zero', () => {
     const renderer = renderOwner({ followCountsStatus: 'loading', followerCount: 0 });
     const order = textOrder(renderer);
@@ -205,6 +205,72 @@ describe('owner MyProfileIdentityHero stat honesty', () => {
     const order = textOrder(renderer);
     expect(order).toContain('210');
     expect(order).toContain('87');
+    act(() => renderer.unmount());
+  });
+});
+
+/**
+ * One bio grammar across both heroes.
+ *
+ * The owner hero linkified URLs and truncated at 200 chars / 4 lines while
+ * the public hero rendered the same bio as plain text cut at 125 / 3 — what
+ * the owner edited was not what visitors read. Both heroes now import the
+ * one BioText; these tests pin the observable consequences on each surface.
+ */
+describe('shared BioText — the owner writes it, visitors read it', () => {
+  const URL_BIO = 'Shop my edits at https://thryft.example/shop — new drops weekly';
+  const OWNER_GRAMMAR_BIO = 'a'.repeat(150); // past the public hero's old 125-char cut, under the shared 200
+
+  /** Tappable inline spans — nested Text nodes carrying an onPress. */
+  function pressableTexts(renderer: TestRenderer.ReactTestRenderer): string[] {
+    return renderer.root
+      .findAll((node) => String(node.type) === 'Text' && typeof node.props.onPress === 'function')
+      .map((node) => node.children.filter((c): c is string => typeof c === 'string').join(''))
+      .filter((text) => text.length > 0);
+  }
+
+  it('linkifies a URL on the public hero — the same tappable span the owner sees', () => {
+    const renderer = renderPublicHero({
+      targetProfile: { username: 'sellerone', displayName: 'Seller One', bio: URL_BIO, createdAt: '2024-06-01T00:00:00Z' },
+    });
+    expect(pressableTexts(renderer)).toContain('https://thryft.example/shop');
+    act(() => renderer.unmount());
+  });
+
+  it('renders a 150-char bio in full on the public hero — the owner grammar, not a 125-char cut', () => {
+    const renderer = renderPublicHero({
+      targetProfile: { username: 'sellerone', displayName: 'Seller One', bio: OWNER_GRAMMAR_BIO, createdAt: '2024-06-01T00:00:00Z' },
+    });
+    const order = textOrder(renderer);
+    expect(order).toContain(OWNER_GRAMMAR_BIO);
+    // No see-more affordance under the shared 200-char threshold.
+    expect(order.some((t) => t.includes(' more'))).toBe(false);
+    act(() => renderer.unmount());
+  });
+
+  it('truncates past 200 chars with a catalogued see-more on both heroes', () => {
+    const longBio = 'b'.repeat(240);
+    const publicRenderer = renderPublicHero({
+      targetProfile: { username: 'sellerone', displayName: 'Seller One', bio: longBio, createdAt: '2024-06-01T00:00:00Z' },
+    });
+    const ownerRenderer = renderOwner({ bio: longBio });
+    for (const renderer of [publicRenderer, ownerRenderer]) {
+      const order = textOrder(renderer);
+      // Truncated at the shared 200-char cut with an ellipsis — never the full text.
+      expect(order).toContain('b'.repeat(200) + '…');
+      expect(order).not.toContain(longBio);
+      // The see-more control keeps the a11y contract: a button announcing expansion.
+      const seeMore = renderer.root.findAll(
+        (node) => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === 'Show more bio',
+      );
+      expect(seeMore.length).toBeGreaterThan(0);
+      act(() => renderer.unmount());
+    }
+  });
+
+  it('linkifies a URL on the owner hero — the shared component serves both surfaces', () => {
+    const renderer = renderOwner({ bio: URL_BIO });
+    expect(pressableTexts(renderer)).toContain('https://thryft.example/shop');
     act(() => renderer.unmount());
   });
 });

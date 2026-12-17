@@ -24,7 +24,7 @@ import { SellerResponseComposer } from '../components/profile/SellerResponseComp
 import { respondToReview } from '../services/reviewApi';
 import { ProfileUtilityRail } from '../components/profile/ProfileUtilityRail';
 import { ShopRail } from '../components/profile/ShopRail';
-import { moodboardsToBoardItems } from '../components/profile/boardItems';
+import { boardsTabCount, moodboardsToBoardItems } from '../components/profile/boardItems';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { openProfile } from '../navigation/openProfile';
 import { openProductDetail } from '../platform/product/openProductDetail';
@@ -120,6 +120,7 @@ export default function MyProfileScreen() {
     refetchReviews,
     followCounts,
     followCountsStatus,
+    publishedLookCount,
     coOwnHoldings,
     myLooks,
     looksLoading,
@@ -291,18 +292,30 @@ export default function MyProfileScreen() {
     [navigation, formatFromFiat, cardHeight, isReorderMode, isItemFeatured, getItemFeaturedRank, handleTogglePin, handleShiftFeatured]
   );
 
+  // Owner tab counts — the count-honesty grammar the public profile locks,
+  // applied here. The looks count is the server aggregate's published total
+  // (the same query key the publish flow and follow mutations invalidate),
+  // never the first loaded page; the boards count withholds while the list
+  // is unsettled or a next page exists, because a number would claim a total
+  // the client cannot see. No partial-count badge on either tab.
   const tabs = React.useMemo(
     () => [
       { key: 'listings', label: tt('tabs.shop'), count: allOwnedListings.length },
-      { key: 'looks', label: tt('tabs.looks'), count: myLooks.length },
+      { key: 'looks', label: tt('tabs.looks'), count: publishedLookCount ?? undefined },
       // Boards is always rendered for the owner — the empty state carries
       // the create affordance (closet grammar), unlike the public profile
       // where the tab hides once a settled-empty page lands.
-      { key: 'boards', label: tt('tabs.boards'), count: boardItems.length },
+      { key: 'boards', label: tt('tabs.boards'), count: boardsTabCount({
+        boardCount: boardItems.length,
+        isLoading: boardsLoading,
+        isError: boardsError,
+        hasMore: boardsHasMore,
+        isActiveTab: activeTab === 'boards',
+      }) },
       { key: 'about', label: tt('tabs.about') },
       ...(myReviewCount > 0 ? [{ key: 'reviews' as const, label: tt('tabs.reviews'), count: myReviewCount }] : []),
     ],
-    [tt, allOwnedListings.length, myLooks.length, boardItems.length, myReviewCount]
+    [tt, allOwnedListings.length, publishedLookCount, boardItems.length, boardsLoading, boardsError, boardsHasMore, activeTab, myReviewCount]
   );
 
   if (!user) {
