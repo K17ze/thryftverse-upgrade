@@ -8980,7 +8980,29 @@
       "watchlistA11y_one": "Open watchlist with {{count}} watched asset",
       "watchlistA11y_other": "Open watchlist with {{count}} watched assets",
       "rightsTitle": "Rights depend on the instrument",
-      "rightsBody": "Open a position to review."
+      "rightsBody": "Open a position to review.",
+      "history": {
+        "title": "Performance history",
+        "rangeA11y": "Portfolio history range: {{range}}",
+        "loading": "Loading history",
+        "unavailable": "History unavailable",
+        "emptyTitle": "No history yet",
+        "emptyBody": "Your portfolio is valued once a day — this chart fills in as valuations are recorded.",
+        "emptyRangeTitle": "No valuations in this range",
+        "readoutStamp": "Latest valuation · {{date}}",
+        "firstPointNote": "First valuation recorded {{date}}. Your history grows with each daily valuation.",
+        "sinceNote": "Daily valuations since {{date}}",
+        "summary": {
+          "template": "Portfolio valuation history, {{range}}: first {{first}}, latest {{last}}, {{change}}.",
+          "emptyRange": "No portfolio valuations in this range.",
+          "singlePoint": "Portfolio valuation history, {{range}}: one valuation, {{value}}, recorded {{date}}.",
+          "changeUp": "up {{percent}} {{percentWord}}",
+          "changeDown": "down {{percent}} {{percentWord}}",
+          "changeUnchanged": "unchanged",
+          "changeUnavailable": "change unavailable",
+          "percentWord": "percent"
+        }
+      }
     },
     "portfolioStory": {
       "title": "Market price vs fundamental value",

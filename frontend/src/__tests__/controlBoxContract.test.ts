@@ -204,7 +204,7 @@ const FLOOR_REGISTER = [
   // families keep the floor; every one below reaches >=44pt through
   // hitSlop rather than by drawing a bigger box.
   'components/coown/CoOwnWatchButton.tsx container', // compact watch pill on AnimatedPressable — default 12pt hitSlop gives a ~60pt target (chip family)
-  'components/coown/CoOwnCandleChart.tsx rangeChip', // chart range chip on AnimatedPressable — hitSlop gives a ~68pt target
+  'components/coown/CoOwnRangeChips.tsx rangeChip', // chart range chip on AnimatedPressable — hitSlop gives a ~68pt target. The style moved here with the extraction that shares the chip grammar between the candle chart and the portfolio valuation history chart; the register follows the primitive.
   'components/coown/CoOwnPriceChart.tsx periodChip', // chart period chip on AnimatedPressable — hitSlop gives a ~68pt target
   'components/coown/CoOwnAssetProspectus.tsx docChip', // document link chip — explicit hitSlop {12} gives a 56pt target
   'components/coown/CoOwnAssetDossier.tsx infoRow', // compact label:value link row inside the dossier sheet — hitSlop 12 gives a 44pt target

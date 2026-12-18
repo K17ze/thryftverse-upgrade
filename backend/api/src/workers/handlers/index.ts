@@ -121,6 +121,9 @@ export type { CoOwnAlertEvaluatorHandlerDeps } from './coOwnAlertEvaluatorHandle
 export { processCoOwnDripReinvestment } from './coOwnDripExecutionHandler.js';
 export type { CoOwnDripExecutionHandlerDeps } from './coOwnDripExecutionHandler.js';
 
+export { captureCoOwnPortfolioSnapshots } from './coOwnPortfolioSnapshotHandler.js';
+export type { CoOwnPortfolioSnapshotHandlerDeps } from './coOwnPortfolioSnapshotHandler.js';
+
 export { processSearchIndexSync } from './searchIndexSyncHandler.js';
 export { processCreatorTranscriptionJob } from './creatorTranscriptionHandler.js';
 export type {

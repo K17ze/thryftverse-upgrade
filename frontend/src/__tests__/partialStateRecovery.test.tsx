@@ -109,6 +109,10 @@ vi.mock('../hooks/portfolio', () => ({
   usePortfolioData: () => harness.portfolioData,
   usePortfolioDerived: () => harness.derived,
   usePortfolioActions: () => harness.actions,
+  // The valuation-history read is an augmentation of this screen — an
+  // empty series keeps the partial-state assertions about positions,
+  // totals and the retry banner untouched.
+  usePortfolioHistory: () => ({ history: null, isLoading: false, isError: false }),
 }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: (props: {

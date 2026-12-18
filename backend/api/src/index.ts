@@ -198,6 +198,7 @@ import {
   enqueueCoOwnOrderExpirySweepJob,
   enqueueCoOwnAlertEvaluatorJob,
   enqueueCoOwnDripExecutionJob,
+  enqueueCoOwnPortfolioSnapshotJob,
   enqueueOnezeMintReserveJob,
   enqueueOutboxDrainJob,
   enqueueReconciliationJob,
@@ -421,6 +422,7 @@ import {
   sweepExpiredCoOwnOrders,
   evaluateCoOwnPriceAlerts,
   processCoOwnDripReinvestment,
+  captureCoOwnPortfolioSnapshots,
   sweepScheduledPublications,
   aggregateAnalyticsDaily,
   processBackupExpiryCheck,
@@ -11432,6 +11434,46 @@ function stopAutoFeedbackSweepScheduler(): void {
   }
   clearInterval(autoFeedbackSweepTimer);
   autoFeedbackSweepTimer = null;
+}
+
+let coOwnPortfolioSnapshotTimer: NodeJS.Timeout | null = null;
+let coOwnPortfolioSnapshotStartupTimer: NodeJS.Timeout | null = null;
+
+function startCoOwnPortfolioSnapshotScheduler(): void {
+  if (coOwnPortfolioSnapshotTimer) {
+    return;
+  }
+
+  const enqueueSnapshot = () => {
+    void enqueueCoOwnPortfolioSnapshotJob('scheduled').catch((error) => {
+      app.log.error({ err: error }, 'Failed scheduling co-own portfolio snapshot job');
+    });
+  };
+
+  // Daily valuation snapshot for the Co-Own holder surface. The BullMQ
+  // jobId is day-bucketed, so overlapping schedulers collapse into a
+  // single run. A missed tick leaves the day absent from the valuation
+  // series — an honest gap the chart never interpolates over (a
+  // valuation cannot be reconstructed after the fact).
+  coOwnPortfolioSnapshotTimer = setInterval(enqueueSnapshot, 24 * 60 * 60 * 1000);
+  coOwnPortfolioSnapshotTimer.unref?.();
+
+  // Run once shortly after startup so the series begins accumulating at
+  // deploy time instead of waiting for the first daily boundary.
+  coOwnPortfolioSnapshotStartupTimer = setTimeout(enqueueSnapshot, 60_000);
+  coOwnPortfolioSnapshotStartupTimer.unref?.();
+}
+
+function stopCoOwnPortfolioSnapshotScheduler(): void {
+  if (coOwnPortfolioSnapshotStartupTimer) {
+    clearTimeout(coOwnPortfolioSnapshotStartupTimer);
+    coOwnPortfolioSnapshotStartupTimer = null;
+  }
+  if (!coOwnPortfolioSnapshotTimer) {
+    return;
+  }
+  clearInterval(coOwnPortfolioSnapshotTimer);
+  coOwnPortfolioSnapshotTimer = null;
 }
 
 let pushReceiptReconciliationTimer: NodeJS.Timeout | null = null;
@@ -44781,6 +44823,9 @@ const start = async () => {
         handleCoOwnDripExecutionJob: async ({ reason }) => {
           await processCoOwnDripReinvestment(reason);
         },
+        handleCoOwnPortfolioSnapshotJob: async ({ reason }) => {
+          await captureCoOwnPortfolioSnapshots(reason);
+        },
         handleReconciliationJob: async ({ reason, runDate }) => {
           await runPlatformReconciliation(reason, runDate);
         },
@@ -44900,6 +44945,7 @@ const start = async () => {
     startCoOwnOrderExpirySweepScheduler();
     startCoOwnAlertEvaluatorScheduler();
     startCoOwnDripExecutionScheduler();
+    startCoOwnPortfolioSnapshotScheduler();
     startDomainOutboxScheduler();
     startVendorSyncScheduler();
     startRetentionSweepScheduler();
@@ -45277,6 +45323,7 @@ const shutdown = async () => {
   stopCoOwnOrderExpirySweepScheduler();
   stopCoOwnAlertEvaluatorScheduler();
   stopCoOwnDripExecutionScheduler();
+  stopCoOwnPortfolioSnapshotScheduler();
   stopDomainOutboxScheduler();
   stopVendorSyncScheduler();
   stopRetentionSweepScheduler();

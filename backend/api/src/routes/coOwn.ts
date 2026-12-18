@@ -3610,6 +3610,66 @@ app.get('/co-own/portfolio', async (request, reply) => {
   }
 });
 
+// ── Portfolio valuation history (daily snapshots) ─────────────────────
+// The user's own daily valuation series, written by the
+// coown_portfolio_snapshot worker from the SAME projection the list above
+// renders — a chart point can never disagree with the positions it
+// summarises. Honesty contract:
+//  - `points` are real snapshot rows only, oldest first. A missed worker
+//    tick leaves the day absent; nothing here interpolates a value.
+//  - `markedGbp` is null on a day where positions were held but none
+//    carried a mark — the day's valuation is unknown, never £0. Clients
+//    skip null points; they never draw them as zero.
+//  - `firstSnapshotDate` is the honest anchor: the earliest snapshot that
+//    actually exists, null when none has been captured yet.
+app.get('/co-own/portfolio/history', async (request, reply) => {
+  const userId = request.authUser?.userId;
+  if (!userId) {
+    return reply.code(401).send({ ok: false, error: 'Authentication required' });
+  }
+  try {
+    const result = await db.query<{
+      snapshot_date: string;
+      marked_gbp_minor: string | number | null;
+      cost_basis_gbp_minor: string | number;
+      priced_positions: string | number;
+      position_count: string | number;
+    }>(
+      `
+        SELECT to_char(snapshot_date, 'YYYY-MM-DD') AS snapshot_date,
+               marked_gbp_minor,
+               cost_basis_gbp_minor,
+               priced_positions,
+               position_count
+        FROM coown_portfolio_valuation_snapshots
+        WHERE user_id = $1
+        ORDER BY snapshot_date ASC
+      `,
+      [userId]
+    );
+
+    const points = result.rows.map((row) => ({
+      date: row.snapshot_date,
+      // GBP minor → major on the wire, matching the portfolio family's
+      // major-unit money contract. Null stays null — unknown, never 0.
+      markedGbp: row.marked_gbp_minor == null ? null : Number(row.marked_gbp_minor) / 100,
+      costBasisGbp: Number(row.cost_basis_gbp_minor) / 100,
+      pricedPositions: Number(row.priced_positions),
+      positionCount: Number(row.position_count),
+    }));
+
+    return reply.send({
+      ok: true,
+      points,
+      firstSnapshotDate: points[0]?.date ?? null,
+      lastSnapshotDate: points.length > 0 ? points[points.length - 1].date : null,
+    });
+  } catch (error) {
+    app.log.error({ err: error }, '[co-own/portfolio/history] snapshot read failed');
+    return reply.code(500).send({ ok: false, error: 'Portfolio history unavailable' });
+  }
+});
+
 app.get('/co-own/assets/:assetId/holdings', async (request, reply) => {
   const paramsSchema = z.object({ assetId: z.string().min(2) });
   const querySchema = z.object({

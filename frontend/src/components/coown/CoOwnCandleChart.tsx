@@ -19,11 +19,10 @@ import { View, Text, StyleSheet, ViewStyle, useWindowDimensions, PanResponder, P
 import { Canvas, Circle, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Control, HitSlop, LetterSpacing, Radius, Space } from '../../theme/designTokens'
+import { LetterSpacing, Radius, Space } from '../../theme/designTokens'
 import { TypographyV2 } from '../../theme/typography.v2';
 import { DIRECTION_COLORS } from '../../constants/colors';
 import { withAlpha } from '../../utils/color';
-import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { formatFullCount } from '../../utils/numberFormat';
 import { readerLocale } from '../../utils/readerLocale';
@@ -31,6 +30,7 @@ import { formatCoOwnGbp, formatRatePercent, groupedNumber } from '../../utils/cu
 import { formatQuoteAge } from '../../utils/quoteAge';
 import { ChartTypeGlyph } from '../charts/chartTypeGlyphs';
 import type { ChartType } from '../charts/types';
+import { CoOwnRangeChips } from './CoOwnRangeChips';
 import { buildCandleChartSummary, candleChangeRatio, nextCandleInspectionIndex, speakFormattedPercent } from './candleChartAccessibility';
 import { candleAxisPosition, candleRuns, candleTimeAxis, nearestCandleIndex, type CandleWindow } from './candleTimeAxis';
 
@@ -358,12 +358,15 @@ export function CoOwnCandleChart({
             </Text>
           )}
         </View>
-        <RangeChips
+        <CoOwnRangeChips
           ranges={RANGES}
           activeRange={range}
           onRangeChange={handleRangeChange}
+          displayFor={(r) => (r === 'ALL' ? '5Y' : r)}
+          labelFor={(r) => t('chart.rangeA11y', {
+            range: r === 'ALL' ? t('chart.range.5Y', { defaultValue: 'five years' }) : t(`chart.range.${r}`),
+          })}
           colors={colors}
-          t={t}
         />
       </View>
     );
@@ -659,7 +662,16 @@ export function CoOwnCandleChart({
         </View>
       )}
 
-      <RangeChips ranges={RANGES} activeRange={range} onRangeChange={handleRangeChange} colors={colors} t={t} />
+      <CoOwnRangeChips
+        ranges={RANGES}
+        activeRange={range}
+        onRangeChange={handleRangeChange}
+        displayFor={(r) => (r === 'ALL' ? '5Y' : r)}
+        labelFor={(r) => t('chart.rangeA11y', {
+          range: r === 'ALL' ? t('chart.range.5Y', { defaultValue: 'five years' }) : t(`chart.range.${r}`),
+        })}
+        colors={colors}
+      />
 
       {/* Last price line */}
       {/* Keep the authoritative current quote visible while inspecting an
@@ -680,55 +692,6 @@ export function CoOwnCandleChart({
           )}
         </View>
       )}
-    </View>
-  );
-}
-
-/** Range chip selector. */
-function RangeChips({
-  ranges,
-  activeRange,
-  onRangeChange,
-  colors,
-  t,
-}: {
-  ranges: CoOwnCandleRange[];
-  activeRange: CoOwnCandleRange;
-  onRangeChange: (r: CoOwnCandleRange) => void;
-  colors: ReturnType<typeof useAppTheme>['colors'];
-  t: (key: string, options?: Record<string, string | number>) => string;
-}) {
-  return (
-    <View style={styles.rangeRow}>
-      {ranges.map((r) => {
-        const isActive = r === activeRange;
-        return (
-          <AnimatedPressable
-            key={r}
-            style={styles.rangeChip}
-            onPress={() => onRangeChange(r)}
-            activeOpacity={0.8}
-            scaleValue={0.97}
-            hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
-            accessibilityRole="button"
-            accessibilityLabel={t('chart.rangeA11y', {
-              range: r === 'ALL' ? t('chart.range.5Y', { defaultValue: 'five years' }) : t(`chart.range.${r}`),
-            })}
-            accessibilityState={{ selected: isActive }}
-          >
-            <Text
-              style={[
-                styles.rangeChipText,
-                { color: colors.textSecondary },
-                isActive && { color: colors.brand },
-              ]}
-            >
-              {r === 'ALL' ? '5Y' : r}
-            </Text>
-            {isActive && <View style={[styles.rangeIndicator, { backgroundColor: colors.brand }]} />}
-          </AnimatedPressable>
-        );
-      })}
     </View>
   );
 }
@@ -833,11 +796,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     opacity: 0,
   },
-  rangeRow: {
-    flexDirection: 'row',
-    gap: Space.xs,
-    flexWrap: 'wrap',
-  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -886,25 +844,9 @@ const styles = StyleSheet.create({
   typeSegmentDivider: {
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
-  // The 44pt cell stays flat. Selection is drawn as an underline.
-  rangeChip: {
-    minHeight: Control.hit, // Control.hit (44): the segment cell's target box, named rather than re-typed
-    minWidth: Control.hit, // same target box on the other axis: 44pt minimum, named
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rangeIndicator: {
-    position: 'absolute',
-    bottom: Space.xs,
-    height: 2,
-    width: 16,
-    borderRadius: Radius.full, // a 2pt x 16pt selection underline: radius >= half the thickness is a fully rounded cap, and Radius.full renders the same pixels without hand-typing a corner
-  },
-  rangeChipText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-  },
+  // The 44pt cell stays flat. Selection is drawn as an underline — the
+  // chip grammar itself lives in CoOwnRangeChips, shared with the
+  // portfolio valuation history chart.
   chartWrap: {
     flexDirection: 'row',
     alignItems: 'stretch',

@@ -16,8 +16,11 @@ import {
   usePortfolioData,
   usePortfolioDerived,
   usePortfolioActions,
+  usePortfolioHistory,
   type PortfolioTab,
 } from '../hooks/portfolio';
+import { derivePortfolioTodayChange } from '../services/coOwnPortfolioHistory';
+import { readerLocale } from '../utils/readerLocale';
 import { portfolioScreenStyles as styles } from '../components/portfolio/portfolioScreenStyles';
 import { PortfolioHeader } from '../components/portfolio/PortfolioHeader';
 import {
@@ -54,6 +57,37 @@ export default function PortfolioScreen() {
     loadPortfolio,
     handleRefresh,
   } = usePortfolioData();
+
+  // The daily valuation series — an augmentation of this screen, never a
+  // dependency: a failed read degrades the insights chart's section only.
+  const {
+    history: portfolioHistory,
+    isLoading: historyLoading,
+    isError: historyError,
+  } = usePortfolioHistory();
+
+  /* Today's change is derived from the last two REAL daily snapshots — the
+   * only honest source. The summary's todayChange* fields stay absent
+   * until the valuation history holds a prior day (derivePortfolioTodayChange
+   * gates on: latest point dated today, both points marked, consecutive
+   * days) — never the current mark, never an intra-day delta the backend
+   * does not persist. */
+  const todayChange = React.useMemo(
+    () => derivePortfolioTodayChange(portfolioHistory?.points ?? []),
+    [portfolioHistory],
+  );
+  const summaryForCard = React.useMemo(() => {
+    if (!todayChange) return summary;
+    return {
+      ...summary,
+      todayChangeGbp: todayChange.todayChangeGbp,
+      todayChangePct: todayChange.todayChangePct,
+      todayChangeTimestamp: new Date(`${todayChange.asOfDate}T00:00:00Z`).toLocaleDateString(
+        readerLocale(),
+        { day: 'numeric', month: 'short', year: 'numeric' },
+      ),
+    };
+  }, [summary, todayChange]);
 
   const {
     totalCostBasisGbp,
@@ -205,7 +239,7 @@ export default function PortfolioScreen() {
                 so it draws through this screen's renderer and carries the
                 currency qualifier the whole screen shares. */}
             <PortfolioSummaryCard
-              summary={summary}
+              summary={summaryForCard}
               formatAmount={formatAmount}
               currencyNote={currencyNote}
             />
@@ -232,6 +266,9 @@ export default function PortfolioScreen() {
                 onToggleAllocation={() => setAllocationExpanded((prev) => !prev)}
                 onPositionPress={handlePositionPress}
                 onOpenWatchlist={handleOpenWatchlist}
+                history={portfolioHistory}
+                historyLoading={historyLoading}
+                historyError={historyError}
               />
             )}
 

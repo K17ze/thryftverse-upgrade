@@ -3,8 +3,9 @@ import { View, Text } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { CoOwnPortfolioStorytelling } from '../coown';
+import { CoOwnPortfolioHistoryChart, CoOwnPortfolioStorytelling } from '../coown';
 import type { CoOwnPositionVM, CoOwnPortfolioSummary } from '../../services/coOwnPortfolio';
+import type { CoOwnPortfolioHistory } from '../../services/coOwnPortfolioHistory';
 import { PortfolioPnlSection } from './PortfolioPnlSection';
 import { PortfolioPerformersCard } from './PortfolioPerformersCard';
 import { PortfolioAllocationCard } from './PortfolioAllocationCard';
@@ -37,12 +38,23 @@ export interface PortfolioInsightsTabProps {
   onToggleAllocation: () => void;
   onPositionPress: (position: CoOwnPositionVM) => void;
   onOpenWatchlist: () => void;
+  /** The daily valuation series for the performance history chart. Null
+   *  while the read is in flight or has failed — the chart renders its own
+   *  honest states. This AUGMENTS the cost-vs-value comparison below; it
+   *  never replaces it: the comparison is the zero-history truth. */
+  history: CoOwnPortfolioHistory | null;
+  /** The history read is in flight and nothing has loaded yet. */
+  historyLoading: boolean;
+  /** The history read failed and nothing has loaded — the section says it
+   *  is unavailable; a retained series keeps rendering over a failed
+   *  refetch, the portfolio's refresh-error posture. */
+  historyError: boolean;
 }
 
 /**
- * Insights tab — allocations, P&L decomposition, performers, realised
- * returns, storytelling and watchlist, moved here from the default view
- * to keep the Positions tab calm and focused.
+ * Insights tab — performance history, allocations, P&L decomposition,
+ * performers, realised returns, storytelling and watchlist, moved here
+ * from the default view to keep the Positions tab calm and focused.
  */
 export function PortfolioInsightsTab({
   summary,
@@ -59,12 +71,27 @@ export function PortfolioInsightsTab({
   onToggleAllocation,
   onPositionPress,
   onOpenWatchlist,
+  history,
+  historyLoading,
+  historyError,
 }: PortfolioInsightsTabProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('coOwn');
 
   return (
     <>
+      {/* Performance history — the holder surface's time-series anchor,
+          rendered from the backend's real daily valuation snapshots. It
+          augments the cost-vs-value comparison below (which stays: it is
+          the zero-history truth) and never replaces it. */}
+      <CoOwnPortfolioHistoryChart
+        points={history?.points ?? []}
+        firstSnapshotDate={history?.firstSnapshotDate ?? null}
+        formatAmount={formatAmount}
+        loading={historyLoading && history == null}
+        unavailable={historyError && history == null}
+      />
+
       <PortfolioPnlSection
         summary={summary}
         positions={positions}

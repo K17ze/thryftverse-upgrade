@@ -36,6 +36,10 @@ export interface CoOwnDripExecutionJobData {
   reason: 'interval' | 'manual';
 }
 
+export interface CoOwnPortfolioSnapshotJobData {
+  reason: 'scheduled' | 'manual';
+}
+
 export interface OnezeWithdrawalExecuteJobData {
   withdrawalId: string;
   initiatedBy: string;
@@ -274,6 +278,7 @@ type InfraJobData =
   | CoOwnOrderExpirySweepJobData
   | CoOwnAlertEvaluatorJobData
   | CoOwnDripExecutionJobData
+  | CoOwnPortfolioSnapshotJobData
   | OnezeWithdrawalExecuteJobData
   | OnezeMintReserveJobData
   | ReconciliationJobData
@@ -300,6 +305,7 @@ interface QueueHandlers {
   handleCoOwnOrderExpirySweepJob: (job: CoOwnOrderExpirySweepJobData) => Promise<void>;
   handleCoOwnAlertEvaluatorJob: (job: CoOwnAlertEvaluatorJobData) => Promise<void>;
   handleCoOwnDripExecutionJob: (job: CoOwnDripExecutionJobData) => Promise<void>;
+  handleCoOwnPortfolioSnapshotJob: (job: CoOwnPortfolioSnapshotJobData) => Promise<void>;
   handleOnezeWithdrawalExecuteJob: (job: OnezeWithdrawalExecuteJobData) => Promise<void>;
   handleOnezeMintReserveJob: (job: OnezeMintReserveJobData) => Promise<void>;
   handleReconciliationJob: (job: ReconciliationJobData) => Promise<void>;
@@ -687,6 +693,8 @@ export function startBackgroundWorkers(
             await handlers.handleCoOwnAlertEvaluatorJob(job.data as CoOwnAlertEvaluatorJobData);
           } else if (job.name === 'coown_drip_execution') {
             await handlers.handleCoOwnDripExecutionJob(job.data as CoOwnDripExecutionJobData);
+          } else if (job.name === 'coown_portfolio_snapshot') {
+            await handlers.handleCoOwnPortfolioSnapshotJob(job.data as CoOwnPortfolioSnapshotJobData);
           } else if (job.name === 'oneze_withdraw_execute') {
             await handlers.handleOnezeWithdrawalExecuteJob(job.data as OnezeWithdrawalExecuteJobData);
           } else if (job.name === 'oneze_mint_reserve_allocate') {
@@ -1361,6 +1369,32 @@ export async function enqueueCoOwnDripExecutionJob(reason: 'interval' | 'manual'
       removeOnComplete: true,
       removeOnFail: 100,
     }
+  );
+}
+
+export async function enqueueCoOwnPortfolioSnapshotJob(
+  reason: CoOwnPortfolioSnapshotJobData['reason'] = 'scheduled',
+): Promise<void> {
+  // Daily bucket: at most one valuation snapshot sweep per day per reason,
+  // so overlapping schedulers (API + standalone worker during deploy
+  // overlap) collapse into a single run. A valuation cannot be
+  // reconstructed after the fact, so a missed bucket is an honest gap in
+  // the series — the upsert on (user_id, snapshot_date) only ever
+  // refreshes the day it actually ran on.
+  const timeBucket = Math.floor(Date.now() / (24 * 60 * 60 * 1000));
+  await infraQueue.add(
+    'coown_portfolio_snapshot',
+    { reason },
+    {
+      jobId: `coown_portfolio_snapshot_${reason}_${timeBucket}`,
+      attempts: 2,
+      backoff: { type: 'exponential', delay: 30_000 },
+      removeOnComplete: true,
+      // Same bucketed-jobId suppression guard as the other daily sweeps —
+      // bound the failed record so a failure early in the bucket doesn't
+      // blackhole the rest of the day's capture.
+      removeOnFail: { age: 5 * 60, count: 100 },
+    },
   );
 }
 

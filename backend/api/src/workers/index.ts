@@ -43,6 +43,7 @@ import {
   processDsarExport,
   evaluateCoOwnPriceAlerts,
   processCoOwnDripReinvestment,
+  captureCoOwnPortfolioSnapshots,
   processAutoFeedbackSweep,
   processSearchIndexSync,
   processCreatorTranscriptionJob,
@@ -87,6 +88,9 @@ async function main(): Promise<void> {
       },
       handleCoOwnDripExecutionJob: async ({ reason }) => {
         await processCoOwnDripReinvestment(reason);
+      },
+      handleCoOwnPortfolioSnapshotJob: async ({ reason }) => {
+        await captureCoOwnPortfolioSnapshots(reason);
       },
       handleReconciliationJob: async ({ reason, runDate }) => {
         await runPlatformReconciliation(reason, runDate);
