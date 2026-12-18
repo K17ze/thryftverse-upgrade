@@ -155,7 +155,13 @@ type MoodboardRow = {
   cover_media: MediaPlaceholderSource | null;
 };
 
-type MoodboardItemRow = {
+/**
+ * The moodboard_items row shape the item-read seam serves. Exported because
+ * the poster routes' moodboard read maps its items through the SAME seam
+ * (MOODBOARD_ITEM_SELECT_COLUMNS + resolveLookSourcesFor + mapItem) — the
+ * re-resolve contract has no per-route copies.
+ */
+export type MoodboardItemRow = {
   id: string;
   moodboard_id: string;
   listing_id: string | null;
@@ -250,7 +256,7 @@ const MOODBOARD_SELECT_COLUMNS = `
   u.display_name AS curator_name, u.avatar AS curator_avatar
 `;
 
-const MOODBOARD_ITEM_SELECT_COLUMNS = `
+export const MOODBOARD_ITEM_SELECT_COLUMNS = `
   id, moodboard_id, listing_id, source_type, source_look_id, media_type,
   media_url, poster_url, aspect_ratio, media_asset_id, title, price_gbp, caption,
   position_x, position_y, rotation, scale, sort_order, created_at,
@@ -281,7 +287,7 @@ const MOODBOARD_ITEM_SELECT_COLUMNS = `
  * resolveVisibleLookSources (the one visibility policy); a look id missing
  * from it is gone or invisible to this viewer.
  */
-function mapItem(row: MoodboardItemRow, lookSources: Map<string, LookSourceProjection>) {
+export function mapItem(row: MoodboardItemRow, lookSources: Map<string, LookSourceProjection>) {
   const isVideo = row.media_type === 'video';
   const placeholder = projectMediaPlaceholder(row.item_media);
   const live = row.source_type === 'look' && row.source_look_id
@@ -345,9 +351,10 @@ function mapItem(row: MoodboardItemRow, lookSources: Map<string, LookSourceProje
  * Resolve the look sources for a batch of item rows for one viewer — one
  * query per board read, skipped entirely when the board holds no look
  * items. Every item-read site maps through this so the re-resolve contract
- * holds everywhere, including the write-path echoes.
+ * holds everywhere, including the write-path echoes — and the poster
+ * routes' moodboard read (imported there; the seam is one, not a copy).
  */
-async function resolveLookSourcesFor(
+export async function resolveLookSourcesFor(
   db: { query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[] }> },
   rows: MoodboardItemRow[],
   viewerUserId: string | null,
@@ -1892,25 +1899,55 @@ export function registerMoodboardRoutes({
 
   // ── GET /moodboards/:moodboardId/operations — operation log catchup ──
   // Returns operations applied after the given revision. Used by clients to
-  // catch up after a conflict response. Requires the viewer to have read
-  // access (owner, member, or public board).
+  // catch up after a conflict response — the catchup caller is the board's
+  // own editor, so the read policy is the board read's ONE access predicate
+  // (canViewerAccessBoard): owner, active member, or a public board whose
+  // creator passes the shared private-profile gate. The op log carries item
+  // payloads (declared mediaUrl/title/caption + source ids), so it must
+  // never be a side door around the board read: a gated viewer gets the
+  // same honest 404 the detail read returns.
   app.get<{ Params: { moodboardId: string } }>(
     '/moodboards/:moodboardId/operations',
     async (request, reply) => {
       const { moodboardId } = request.params;
       const sinceRevision = Number((request.query as { since?: string }).since ?? 0);
 
-      const boardResult = await db.query<{ visibility: string; creator_id: string; deleted_at: string | null }>(
-        `SELECT visibility, creator_id, deleted_at FROM moodboards WHERE id = $1`,
-        [moodboardId]
+      const viewerUserId = request.authUser?.userId ?? null;
+      // The same board lookup as the detail read — the access predicate
+      // needs the creator's private-profile flag, the viewer's follow edge
+      // and the viewer's membership, not just the board's own visibility.
+      const boardResult = await db.query<{
+        visibility: string;
+        creator_id: string;
+        deleted_at: string | null;
+        creator_private: boolean | null;
+        viewer_follows_creator: boolean;
+        viewer_role: string | null;
+      }>(
+        `SELECT m.visibility, m.creator_id, m.deleted_at,
+                u.private_profile AS creator_private,
+                EXISTS (
+                  SELECT 1 FROM user_follows uf
+                  WHERE uf.follower_id = $2 AND uf.following_id = m.creator_id
+                ) AS viewer_follows_creator,
+                mm.role AS viewer_role
+         FROM moodboards m
+         LEFT JOIN users u ON u.id = m.creator_id
+         LEFT JOIN moodboard_members mm
+           ON mm.board_id = m.id AND mm.user_id = $2 AND mm.state = 'active'
+         WHERE m.id = $1 AND m.deleted_at IS NULL
+         LIMIT 1`,
+        [moodboardId, viewerUserId]
       );
-      if (!boardResult.rowCount || boardResult.rows[0].deleted_at) {
+      if (!boardResult.rowCount) {
         reply.code(404);
         return { ok: false, error: 'Moodboard not found' };
       }
-      const board = boardResult.rows[0];
-      const viewerUserId = request.authUser?.userId ?? null;
-      if (board.visibility === 'private' && board.creator_id !== viewerUserId) {
+      // The one board-read predicate — the op-log gate IS the board-read
+      // gate: a private-profile creator's public board log is withheld from
+      // non-followers exactly like the board itself, while active members
+      // keep the grant the owner extended (the conflict-catchup caller).
+      if (!canViewerAccessBoard(boardResult.rows[0], viewerUserId)) {
         reply.code(404);
         return { ok: false, error: 'Moodboard not found' };
       }

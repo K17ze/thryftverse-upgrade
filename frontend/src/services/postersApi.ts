@@ -867,6 +867,7 @@ export interface PosterMoodboardContent {
     items: Array<{
       id: string;
       listingId: string | null;
+      /** Item media — EMPTY when the item's look source has since become invisible (sourceUnavailable); never a stale snapshot. */
       mediaUrl: string;
       title: string;
       priceGbp: number;
@@ -875,6 +876,8 @@ export interface PosterMoodboardContent {
       rotation: number;
       scale: number;
       sortOrder: number;
+      /** True when the item's look source is gone or invisible to this viewer — render the honest unavailable state, never stale media. */
+      sourceUnavailable?: boolean;
     }>;
   };
   error?: string;

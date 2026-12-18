@@ -6,8 +6,18 @@ import { claimAnalyticsWindow, viewerDedupeKey } from '../lib/analyticsDedupe.js
 // A moodboard-type poster exposes its board's data — the board read policy
 // (the shared private-profile gate + the board's own visibility +
 // membership) must hold here too, or the poster is a side door around a
-// private profile.
+// private profile. The board's ITEMS ride the same re-resolve seam every
+// /moodboards read runs (the moodboard routes' item-read mapping, imported
+// — not copied): a look source that has since been deleted or downgraded
+// below the viewer's tier degrades honestly instead of leaking its
+// add-time snapshot.
 import { canViewPrivateSocialContent } from '../lib/socialPrivacyGate.js';
+import {
+  MOODBOARD_ITEM_SELECT_COLUMNS,
+  mapItem as mapMoodboardItem,
+  resolveLookSourcesFor,
+  type MoodboardItemRow,
+} from './moodboards.js';
 
 type PosterRouteDependencies = {
   app: FastifyInstance;
@@ -403,14 +413,20 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
         return { ok: false, error: 'Moodboard not found' };
       }
 
-      // Fetch items
-      const itemsResult = await db.query(
-        `SELECT id, listing_id, media_url, title, price_gbp, position_x, position_y, rotation, scale, sort_order
+      // The board's items — the FULL item-read seam, not a raw snapshot:
+      // look sources re-resolve through the one visibility policy
+      // (resolveLookSourcesFor + mapMoodboardItem, exported by the moodboard
+      // routes), so a look that has since been deleted or downgraded below
+      // this viewer's tier degrades honestly — empty media +
+      // sourceUnavailable — instead of leaking its add-time media URL.
+      const itemsResult = await db.query<MoodboardItemRow>(
+        `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
          FROM moodboard_items
          WHERE moodboard_id = $1 AND deleted_at IS NULL
          ORDER BY sort_order ASC`,
         [board.id]
       );
+      const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, viewerUserId);
 
       return {
         ok: true,
@@ -423,18 +439,26 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
           visibility: board.visibility,
           coverImage: board.cover_image_url,
           revision: board.revision,
-          items: itemsResult.rows.map((row: any) => ({
-            id: row.id,
-            listingId: row.listing_id,
-            mediaUrl: row.media_url,
-            title: row.title,
-            priceGbp: Number(row.price_gbp),
-            positionX: Number(row.position_x),
-            positionY: Number(row.position_y),
-            rotation: Number(row.rotation),
-            scale: Number(row.scale),
-            sortOrder: row.sort_order,
-          })),
+          items: itemsResult.rows.map((row) => {
+            const item = mapMoodboardItem(row, lookSources);
+            return {
+              id: item.id,
+              listingId: row.listing_id,
+              // This wire's single media field, carrying the live media
+              // decision: the image URL for images, the playable URL for
+              // videos; EMPTY when the look source is gone or invisible to
+              // this viewer (sourceUnavailable) — never the snapshot URL.
+              mediaUrl: item.videoUri || item.imageUri,
+              title: item.title,
+              priceGbp: item.price,
+              positionX: item.position.x,
+              positionY: item.position.y,
+              rotation: item.position.rotation,
+              scale: item.position.scale,
+              sortOrder: row.sort_order,
+              sourceUnavailable: item.sourceUnavailable,
+            };
+          }),
         },
       };
     }
