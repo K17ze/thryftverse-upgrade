@@ -90,7 +90,6 @@ interface SellDraftPersistenceSetters {
   setAuthPhotos: React.Dispatch<React.SetStateAction<string[]>>;
   setAttributes: React.Dispatch<React.SetStateAction<ListingAttributes>>;
   setScheduledAt: React.Dispatch<React.SetStateAction<string>>;
-  setAutoRelist: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export interface SellDraftPersistenceContext {
@@ -185,7 +184,6 @@ export function useSellDraftPersistence(
         authPhotos: setters.setAuthPhotos,
         attributes: setters.setAttributes,
         scheduledAt: setters.setScheduledAt,
-        autoRelist: setters.setAutoRelist,
       };
       for (const field of SELL_DRAFT_FIELD_KEYS) {
         const value = fields[field];
@@ -250,7 +248,6 @@ export function useSellDraftPersistence(
       authPhotos: setters.setAuthPhotos,
       attributes: setters.setAttributes,
       scheduledAt: setters.setScheduledAt,
-      autoRelist: setters.setAutoRelist,
     };
     for (const field of SELL_DRAFT_FIELD_KEYS) {
       const storeKey = SELL_DRAFT_STORE_KEY[field];
@@ -297,7 +294,7 @@ export function useSellDraftPersistence(
   const persistSnapshot = useMemo(
     () => values,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist],
+    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt],
   );
   const debouncedPersistSnapshot = useDebouncedValue(
     persistSnapshot,
@@ -339,7 +336,7 @@ export function useSellDraftPersistence(
       isInitialMountRef.current = false;
       commitPersist(false);
     }
-  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, values.autoRelist, commitPersist]);
+  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, commitPersist]);
 
   // Debounced commit trigger: fires SELL_DRAFT_PERSIST_DEBOUNCE_MS after the
   // last field change — the same trailing edge the hand-rolled timer kept.

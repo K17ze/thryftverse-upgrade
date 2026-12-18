@@ -117,9 +117,6 @@ interface ListingPublishPipelineParams {
   /** Seller-chosen go-live instant (ISO-8601, '' = immediate) — the GAP
    *  `scheduledAt` create field; the server lands 'scheduled' when set. */
   scheduledAt?: string;
-  /** Auto-relist toggle — maps to `autoRelistMax` ∈ {0..3} on the wire
-   *  (GAP auto_relist_max contract; this flow caps at 3). */
-  autoRelist?: boolean;
   mediaDraftItems: ListingMediaDraftItem[];
   completeness: ListingCompletenessResult;
   isOffline: boolean;
@@ -169,7 +166,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     returnPolicy,
     attributes,
     scheduledAt,
-    autoRelist,
     mediaDraftItems,
     completeness,
     isOffline,
@@ -260,10 +256,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     },
     [],
   );
-
-  /** Auto-relist cap for the wire — omitted entirely when the surface
-   *  doesn't carry the toggle, so flows without it never write a floor. */
-  const wireAutoRelistMax = autoRelist === undefined ? undefined : autoRelist ? 3 : 0;
 
   /**
    * The attributes map safe to send on the wire. The server's gate is
@@ -374,14 +366,13 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         // pass blocks it first anyway).
         attributes: wireAttributes(),
         ...(scheduledAt !== undefined ? { scheduledAt: scheduledAt || null } : {}),
-        ...(wireAutoRelistMax !== undefined ? { autoRelistMax: wireAutoRelistMax } : {}),
         imageUrl: coverUrl,
         coverFinalizationId: coverItem ? ctx.uploadedFinalizationByAssetId[coverItem.id] : undefined,
         attachmentOrder: attachmentOrder.length > 0 ? attachmentOrder : undefined,
         removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
       };
     },
-    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt, wireAutoRelistMax],
+    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt],
   );
 
   /** Persist only the resumable parts of the context in the sell draft. */
@@ -593,7 +584,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         // server lands 'scheduled' when the instant is present.
         attributes: wireAttributes(),
         scheduledAt: scheduledAt || undefined,
-        autoRelistMax: wireAutoRelistMax,
         existingRecovery: recovery,
         onStageChange: setPublicationStage,
       },
@@ -733,7 +723,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -838,7 +828,6 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           sellerId: currentUser.id,
           attributes: wireAttributes(),
           scheduledAt: scheduledAt || undefined,
-          autoRelistMax: wireAutoRelistMax,
           targetStatus: 'draft',
           allowNoMedia: true,
           existingRecovery: recovery,
@@ -908,7 +897,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // saved draft does not read as a publish outcome.
       setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
     }
-  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireAutoRelistMax, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, fetchResumedRow, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, fetchResumedRow, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
 
   return {
     isPublishing,

@@ -1,6 +1,6 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import type { NativeStackScreenProps, RootStackParamList } from '../../navigation/types';
-import { patchListingOnApi, deleteListingOnApi, relistListingOnApi, type ListingApiItem } from '../../services/listingsApi';
+import { patchListingOnApi, deleteListingOnApi, relistListingOnApi, duplicateListingOnApi, scheduleListingOnApi, type ListingApiItem } from '../../services/listingsApi';
 import {
   submitSellerHubBatchCommand,
   type SellerHubBatchItem,
@@ -95,17 +95,34 @@ export function useInventoryActions({
   }, [navigation, haptic]);
 
   /**
-   * eBay `seller_hub_lists_action_sell_similar` — seeds the shared
-   * `sellDraft` store with the listing's fields (utils/sellDraftSeed) so
-   * the composer opens pre-filled, identical to the manage surface's
-   * verb (R5: this path used to open a blank form). Media is not copied —
-   * remote photos can't re-attach without a verified finalization.
+   * eBay `seller_hub_lists_action_sell_similar` — the server clones the
+   * listing into a NEW draft (content + attributes + listing_images +
+   * media_bindings re-pointed at the same assets — the photos travel with
+   * no re-upload) and the row lands on EditListing with that draft,
+   * identical to the manage surface's verb. 404 → the endpoint isn't
+   * deployed on this backend: fall back to the local seed (fields only —
+   * remote photos can't re-attach without a verified finalization), the
+   * pre-duplicate behaviour.
    */
-  const handleSellSimilar = useCallback((item: ListingApiItem) => {
-    haptic.light();
-    seedSellDraftFromListing(item);
-    navigation.navigate('Sell');
-  }, [navigation, haptic]);
+  const handleSellSimilar = useCallback(async (item: ListingApiItem) => {
+    haptic.medium();
+    try {
+      const res = await duplicateListingOnApi(item.id);
+      void load(true);
+      if ((res.status ?? 'draft') === 'draft') {
+        navigation.navigate('EditListing', { itemId: res.listingId });
+      } else {
+        navigation.navigate('ManageListing', { itemId: res.listingId });
+      }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 404) {
+        seedSellDraftFromListing(item);
+        navigation.navigate('Sell');
+        return;
+      }
+      show(namespaceT('listing')('manage.sellSimilarFailed'), 'error');
+    }
+  }, [navigation, haptic, show, load]);
 
   /**
    * eBay `RELIST_ITEM` — server clone of a sold/ended listing into a new
@@ -160,6 +177,43 @@ export function useInventoryActions({
     }
     navigation.navigate('Sell');
   }, [navigation, haptic, clearSellDraft, updateSellDraft, show]);
+
+  /**
+   * Move a queued row's go-live — POST /listings/:id/schedule is an upsert
+   * (a 'scheduled' row moves its slot), so the seller is never forced
+   * through unschedule-then-recreate. The committed instant is the server's
+   * answer; the reload reconciles the row against it.
+   */
+  const handleReschedule = useCallback(async (item: ListingApiItem, scheduledAtIso: string) => {
+    if (pendingActionIds.has(item.id)) return;
+    haptic.medium();
+    setPendingActionIds((prev) => new Set(prev).add(item.id));
+    // Optimistic slot move — the row's own badge stays 'scheduled'; only
+    // the rendered go-live time changes until the reload confirms it.
+    setListings((prev) =>
+      prev.map((l) => (l.id === item.id ? { ...l, scheduledAt: scheduledAtIso } : l))
+    );
+    try {
+      const res = await scheduleListingOnApi(item.id, scheduledAtIso);
+      const landed = res.scheduledAt ?? scheduledAtIso;
+      setListings((prev) =>
+        prev.map((l) => (l.id === item.id ? { ...l, scheduledAt: landed } : l))
+      );
+      show(namespaceT('listing')('manage.rescheduled'), 'success');
+      void load(true);
+    } catch (err) {
+      // Re-fetch to restore the committed slot on failure.
+      void load(true);
+      const parsed = parseApiError(err);
+      show(parsed.message, 'error');
+    } finally {
+      setPendingActionIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+    }
+  }, [pendingActionIds, setListings, haptic, show, load]);
 
   const handleTogglePause = useCallback(async (item: ListingApiItem) => {
     if (pendingActionIds.has(item.id)) return;
@@ -555,6 +609,7 @@ export function useInventoryActions({
     handleSellSimilar,
     handleRelist,
     handleResumeDraft,
+    handleReschedule,
     handleTogglePause,
     handleDelete,
     handleBulkPause,

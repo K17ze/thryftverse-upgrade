@@ -76,9 +76,10 @@ export const listingPatchSchema = z.object({
   // exist; the floor constrains HOW MUCH they may be.
   acceptsOffers: z.boolean().optional(),
   // Units still purchasable (migration 392). 0 is a legitimate author value —
-  // it means "out of stock" and the column's CHECK only forbids negatives. The
-  // purchase path does not decrement this yet: it is the seller-authored side of
-  // the availability contract, which is what the migration comment states.
+  // it means "out of stock" and the column's CHECK only forbids negatives.
+  // The paid-order path DOES decrement this (decrementListingStockForPaidOrder
+  // in index.ts, called from both settlement paths); a seller's PATCH remains
+  // the authoring side of the same availability contract.
   quantityAvailable: z.number().int().min(0).max(999).optional(),
   // ── Commerce fields (migration 395) ─────────────────────────────────
   // Structured shipping contract, per-listing return policy, scheduled

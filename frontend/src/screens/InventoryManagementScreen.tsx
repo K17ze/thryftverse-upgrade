@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { PromoteListingSheet, SellerPromotionsPanel } from '../components/promotions';
+import { ScheduleListingSheet } from '../components/listing/ScheduleListingSheet';
 import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useToast } from '../context/ToastContext';
 import type { ListingApiItem } from '../services/listingsApi';
@@ -70,6 +71,8 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   const tabLabel = useInventoryTabLabels();
   // The listing currently being promoted (drives the flat-fee sheet).
   const [promoteTarget, setPromoteTarget] = useState<ListingApiItem | null>(null);
+  // The queued row whose go-live is being moved (drives the schedule sheet).
+  const [rescheduleTarget, setRescheduleTarget] = useState<ListingApiItem | null>(null);
   // Promotions management surface (full-screen modal, not a nav route).
   const [promotionsOpen, setPromotionsOpen] = useState(false);
   const promotions = useSellerPromotions();
@@ -140,6 +143,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     handleSellSimilar,
     handleRelist,
     handleResumeDraft,
+    handleReschedule,
     handleTogglePause,
     handleDelete,
     handleBulkPause,
@@ -412,8 +416,23 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         onSellSimilar={handleSellSimilar}
         onResumeDraft={handleResumeDraft}
         onRelist={(item) => void handleRelist(item)}
+        onReschedule={(item) => setRescheduleTarget(item)}
         onPromote={setPromoteTarget}
         onDelete={handleDelete}
+      />
+
+      {/* ── Go-live picker for a queued row — the composer's schedule
+          grammar (buildScheduleOptions) as its own sheet; the confirm
+          posts the upsert and the row's slot updates in place. ── */}
+      <ScheduleListingSheet
+        visible={rescheduleTarget !== null}
+        scheduledAt={rescheduleTarget?.scheduledAt}
+        onConfirm={(iso) => {
+          const target = rescheduleTarget;
+          setRescheduleTarget(null);
+          if (target) void handleReschedule(target, iso);
+        }}
+        onDismiss={() => setRescheduleTarget(null)}
       />
 
       {/* ── Flat-fee promotion sheet — labelled Sponsored slots, daily charge ── */}

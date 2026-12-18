@@ -64,9 +64,6 @@ export function useSellFormState() {
   const [attributes, setAttributes] = useState<ListingAttributes>({});
   /** Seller-chosen go-live instant (ISO-8601). '' = list immediately. */
   const [scheduledAt, setScheduledAt] = useState('');
-  /** Auto-relist toggle — maps to `autoRelistMax: 3` on the wire when
-   *  on (GAP auto_relist_max contract; max 3 for this flow). */
-  const [autoRelist, setAutoRelist] = useState(false);
 
   const reset = useCallback(() => {
     setTitle('');
@@ -101,7 +98,6 @@ export function useSellFormState() {
     setAuctionDurationHours(48);
     setAttributes({});
     setScheduledAt('');
-    setAutoRelist(false);
   }, []);
 
   return {
@@ -138,7 +134,6 @@ export function useSellFormState() {
       auctionDurationHours,
       attributes,
       scheduledAt,
-      autoRelist,
     },
     setters: {
       setTitle,
@@ -173,7 +168,6 @@ export function useSellFormState() {
       setAuctionDurationHours,
       setAttributes,
       setScheduledAt,
-      setAutoRelist,
     },
     reset,
   };

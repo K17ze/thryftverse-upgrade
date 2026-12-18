@@ -18,6 +18,10 @@
 //     a held listing cannot be re-opened)
 //   - executeEnforcement visibility_restriction on a listing cancels its
 //     non-terminal live lots in the same transaction
+//   - DELETE /listings/:id routes through executeListingCommand 'delete':
+//     pending offers cancelled with offer.cancelled events + audit row +
+//     version bump, risk_pending refused, sold/deleted terminal — plus a
+//     source guard that the route delegates instead of direct-UPDATEing
 //
 // Uses node:test with matcher-driven fake pg pools plus ESM load hooks
 // substituting the realtime transport and the text-moderation service
@@ -26,6 +30,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { QueryResult, QueryResultRow } from 'pg';
 
 const loaderSource = [
@@ -850,4 +857,153 @@ test('visibility_restriction on a listing cancels its non-terminal live lots', a
   const lotEvent = db.calls.find((c) => /INSERT INTO live_lot_events/.test(c.text));
   assert.ok(lotEvent, 'lot.cancelled recorded on the engine audit log');
   assert.match(lotEvent!.text, /'lot\.cancelled'/);
+});
+
+// ── DELETE /listings/:id routes through the canonical command service ─────
+//
+// The single-listing delete used to run a direct `UPDATE listings SET status
+// = 'deleted'` with only 404/403/409-on-sold checks: pending offers were
+// never cancelled and no offer.cancelled outbox events fired (buyers on a
+// deleted listing were never notified, their chat offer cards never flipped),
+// risk_pending listings were deletable (contradicting the transition table's
+// "owner cannot move a held listing in ANY direction — including delete"),
+// and no audit row or version bump landed. The route now delegates the
+// mutation to executeListingCommand 'delete' — the same path the seller-hub
+// bulk delete uses. These tests pin the command-side semantics the route
+// inherits, plus a source guard for the wiring itself (index.ts cannot be
+// imported in a test — the same seam-guard convention the offer family uses).
+
+test('delete on an active listing cancels pending offers and emits offer.cancelled per offer', async () => {
+  const db = createMockDb((text, params) => {
+    if (/FROM listings/.test(text) && /FOR UPDATE/.test(text)) {
+      return rows([
+        { id: 'l1', seller_id: 'seller_1', status: 'active', version: 3, price_gbp: '25.00' },
+      ]);
+    }
+    if (/UPDATE listing_offers/.test(text)) {
+      // Two pending offers — the RETURNING rows the cancellation fans out.
+      return rows([
+        {
+          id: 'off_1', buyer_id: 'buyer_1', seller_id: 'seller_1',
+          offer_price_gbp: '20.00', conversation_id: 'conv_1',
+          offered_by_user_id: 'buyer_1', source: null,
+        },
+        {
+          id: 'off_2', buyer_id: 'buyer_2', seller_id: 'seller_1',
+          offer_price_gbp: '18.00', conversation_id: null,
+          offered_by_user_id: null, source: 'offer_to_likers',
+        },
+      ]);
+    }
+    if (/INSERT INTO domain_outbox/.test(text)) {
+      return rows([{ id: 'evt_1' }]);
+    }
+    return empty();
+  });
+
+  const result = await executeListingCommand(
+    db as never,
+    { type: 'delete', listingId: 'l1', actorId: 'seller_1', reason: 'seller_delete' },
+  );
+
+  assert.equal(result.status, 'applied');
+  assert.equal(result.newStatus, 'deleted');
+
+  // The offers are cancelled under the pending filter — the same statement
+  // the buyer-initiated cancel and the reprice sweep run.
+  const offerCancel = db.calls.find(
+    (c) => /UPDATE listing_offers/.test(c.text) && /'cancelled'/.test(c.text) && /'pending'/.test(c.text),
+  );
+  assert.ok(offerCancel, 'pending offers cancelled with the delete');
+
+  // One offer.cancelled domain event per cancelled offer — the outbox rows
+  // the drain turns into buyer notifications + chat-card flips.
+  const outboxInserts = db.calls.filter((c) => /INSERT INTO domain_outbox/.test(c.text));
+  assert.equal(outboxInserts.length, 2, 'one offer.cancelled event per cancelled offer');
+  for (const insert of outboxInserts) {
+    assert.equal(insert.params[3], 'offer.cancelled');
+    const payload = JSON.parse(String(insert.params[5])) as Record<string, unknown>;
+    assert.equal(payload.listingId, 'l1');
+    assert.equal(payload.cancellationReason, 'listing_unavailable');
+    assert.equal(payload.cancelledByUserId, 'seller_1', 'seller-side cancel notifies the author, not the actor');
+  }
+
+  // The audit row lands in the same transaction as the status mutation.
+  const audit = db.calls.find((c) => /INSERT INTO admin_audit_logs/.test(c.text));
+  assert.ok(audit, 'delete records an audit entry');
+  assert.equal(audit!.params[1], 'listing.delete');
+
+  // Status mutation + version bump.
+  const listingUpdate = db.calls.find((c) => /UPDATE listings/.test(c.text));
+  assert.ok(listingUpdate);
+  assert.equal(listingUpdate!.params[1], 'deleted');
+  assert.match(listingUpdate!.text, /version = version \+ 1/);
+});
+
+test('delete refuses a risk_pending listing — the owner-held gate closes the route bypass', async () => {
+  const db = createMockDb(listingLockMatcher('risk_pending'));
+
+  const result = await executeListingCommand(
+    db as never,
+    { type: 'delete', listingId: 'l1', actorId: 'seller_1' },
+  );
+
+  assert.equal(result.status, 'rejected');
+  assert.match(
+    result.status === 'rejected' ? result.reason : '',
+    /risk_pending -> deleted is not allowed/,
+  );
+  assert.ok(
+    !db.calls.some((c) => /UPDATE listings/.test(c.text)),
+    'a held listing is never deleted by its owner',
+  );
+  assert.ok(
+    !db.calls.some((c) => /UPDATE listing_offers/.test(c.text)),
+    'a refused delete cancels nothing',
+  );
+});
+
+test('delete on sold or already-deleted rows is terminal — no second write', async () => {
+  for (const status of ['sold', 'deleted'] as const) {
+    const db = createMockDb(listingLockMatcher(status));
+    const result = await executeListingCommand(
+      db as never,
+      { type: 'delete', listingId: 'l1', actorId: 'seller_1' },
+    );
+    assert.equal(result.status, 'rejected', `${status} delete must be refused`);
+    assert.ok(
+      !db.calls.some((c) => /UPDATE listings/.test(c.text)),
+      `${status} rows are terminal — no mutation`,
+    );
+  }
+});
+
+test('DELETE /listings/:id routes through executeListingCommand, not a direct UPDATE', () => {
+  const indexSrc = readFileSync(
+    path.join(fileURLToPath(new URL('.', import.meta.url)), '..', 'index.ts'),
+    'utf8',
+  );
+  const routeStart = indexSrc.indexOf("app.delete('/listings/:listingId'");
+  assert.ok(routeStart !== -1, 'the DELETE route exists');
+  const routeEnd = indexSrc.indexOf('registerSellerHubRoutes', routeStart);
+  assert.ok(routeEnd !== -1, 'the route is followed by the seller-hub registration');
+  const route = indexSrc.slice(routeStart, routeEnd);
+
+  // The mutation delegates to the canonical command service with the owner
+  // as actor (audit + offer-cancel authorship).
+  assert.ok(route.includes('executeListingCommand('), 'route calls the command service');
+  assert.ok(route.includes("type: 'delete'"), 'route issues the delete command');
+  assert.ok(route.includes('actorId: actorUserId'), 'the owner is the command actor');
+
+  // The old direct status write is gone — the route no longer forks the
+  // lifecycle mutation.
+  assert.ok(
+    !/UPDATE listings\s+SET status = 'deleted'/.test(route),
+    'no direct status write remains in the route',
+  );
+
+  // The response contract the frontend keeps: 404 / 403 / sold-retention 409.
+  assert.ok(route.includes('Listing not found'));
+  assert.ok(route.includes('Only the seller can delete this listing'));
+  assert.ok(route.includes('Sold listings are retained for order history'));
 });

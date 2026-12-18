@@ -169,7 +169,7 @@ import {
   listingRevisionHash, listingRevisionIdSchema, listingRevisionReceipt, listingRevisionSchema,
   readListingRevision, writeListingRevision,
 } from './lib/listingRevision.js';
-import { canListingTransition, isListingOnCheckoutHold } from './lib/listingCommandService.js';
+import { canListingTransition, executeListingCommand, isListingOnCheckoutHold } from './lib/listingCommandService.js';
 import { validateListingAttributes, type ListingAttributes } from './lib/categoryAttributes.js';
 import { fetchSellerAwayState, isEffectivelyAway } from './lib/sellerAway.js';
 import {
@@ -20997,6 +20997,10 @@ app.delete('/listings/:listingId', async (request, reply) => {
   const paramsSchema = z.object({ listingId: z.string().min(2) });
   const { listingId } = paramsSchema.parse(request.params);
 
+  // Ownership + sold-retention preflight — the response shapes this route
+  // has always returned (404 / 403 / 409-sold), stated before the canonical
+  // command runs. The command service re-checks the row under FOR UPDATE,
+  // so a row that moved between here and the lock is refused there.
   const existing = await db.query<{ seller_id: string; status: string }>(
     `SELECT seller_id, status FROM listings WHERE id = $1 LIMIT 1`,
     [listingId],
@@ -21014,26 +21018,73 @@ app.delete('/listings/:listingId', async (request, reply) => {
     return { ok: false, error: 'Sold listings are retained for order history' };
   }
 
+  // The mutation itself goes through the canonical listing command service
+  // (`executeListingCommand` 'delete') — the same path the seller-hub bulk
+  // delete uses — so the side effects it owns happen here too: pending
+  // offers are cancelled with one `offer.cancelled` outbox event each
+  // (buyers on a deleted listing are now notified, and their chat offer
+  // cards flip), the audit row is recorded, the version is bumped, and the
+  // search-index eviction runs post-commit. The direct UPDATE this replaced
+  // skipped every one of them, and it also skipped the transition gate:
+  // a `risk_pending` listing is owner-held in EVERY direction — including
+  // delete — until the review resolves, and a queued (`scheduled`) listing
+  // must be unscheduled first. Both are the canonical table's answers
+  // (LISTING_STATUS_TRANSITIONS), not new policy invented here.
+  const result = await executeListingCommand(
+    db,
+    { type: 'delete', listingId, actorId: actorUserId, reason: 'seller_delete' },
+    undefined,
+    {
+      requestContext: {
+        headers: request.headers as Record<string, string | string[] | undefined>,
+        ip: request.ip,
+      },
+    },
+  );
+
+  if (result.status !== 'applied') {
+    // The row moved between the preflight and the locked command (a risk
+    // hold opened, a queued row, a sale landed). Refuse honestly — the row
+    // is NOT deleted, and the client re-reads the row's real state.
+    const current = result.currentStatus;
+    if (current === 'deleted') {
+      reply.code(404);
+      return { ok: false, error: 'Listing not found' };
+    }
+    if (current === 'risk_pending') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This listing is under review. It cannot be deleted until the review resolves.',
+        currentStatus: current,
+      };
+    }
+    if (current === 'scheduled') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This listing is queued to go live. Unschedule it before deleting.',
+        currentStatus: current,
+      };
+    }
+    if (current === 'sold') {
+      reply.code(409);
+      return { ok: false, error: 'Sold listings are retained for order history', currentStatus: current };
+    }
+    reply.code(409);
+    return { ok: false, error: 'Listing cannot be deleted in its current state', currentStatus: current };
+  }
+
   // Soft-delete preserves offers, moderation evidence, analytics and any
   // historical references. Media objects can be garbage-collected only after
   // their retention window and reference count reach zero.
-  await db.query(
-    `UPDATE listings SET status = 'deleted', pause_source = NULL, updated_at = NOW() WHERE id = $1`,
-    [listingId],
-  );
-
-  // Invalidate search cache since listing data changed (fire-and-forget)
+  //
+  // Search-index eviction is owned by the command service's post-commit
+  // side effects (removeListingFromIndex); the redis search-RESULT cache is
+  // this route's to bust (fire-and-forget) — a failed eviction leaves a
+  // deleted listing searchable until the next full sync, so it is logged.
   void invalidateSearchCache(redis).catch((cacheError) => {
     app.log.error({ err: cacheError, listingId }, 'Failed to invalidate search cache after listing delete');
-  });
-
-  // Remove the deleted listing from the search index (fire-and-forget) —
-  // a failed eviction leaves a deleted listing searchable, so log it.
-  void removeListingFromIndex(listingId).catch((evictError) => {
-    request.log.error(
-      { err: evictError, listingId },
-      'Failed to remove deleted listing from search index'
-    );
   });
 
   return { ok: true };
@@ -21089,6 +21140,7 @@ app.get('/users/:userId/listings', async (request) => {
     created_at: string;
     updated_at: string;
     pause_source: string | null;
+    scheduled_at: string | null;
     auction_ends_at: string | null;
     auction_bid_count: number | null;
     auction_current_bid_gbp: number | string | null;
@@ -21101,6 +21153,7 @@ app.get('/users/:userId/listings', async (request) => {
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition,
         l.shipping_method, l.shipping_payer,
         l.original_price_gbp, l.created_at, l.updated_at, l.pause_source,
+        l.scheduled_at,
         a.ends_at AS auction_ends_at,
         a.bid_count AS auction_bid_count,
         a.current_bid_gbp AS auction_current_bid_gbp,
@@ -21252,6 +21305,11 @@ app.get('/users/:userId/listings', async (request) => {
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
+        // The queued go-live instant — the inventory row renders it for
+        // scheduled rows and the Reschedule verb preselects from it. The
+        // detail endpoint has always emitted this; the list endpoint now
+        // matches so the shelf can show what a queued listing promised.
+        scheduledAt: row.scheduled_at ?? null,
         auctionEndsAt: row.auction_ends_at,
         bidCount: row.auction_bid_count,
         currentBidGbp:

@@ -191,7 +191,6 @@ const makeValues = (overrides: Partial<DraftValues> = {}): DraftValues => ({
   authPhotos: [],
   attributes: {},
   scheduledAt: '',
-  autoRelist: false,
   // Delivery & returns contract: null = the seller stated nothing, which is a
   // real published state rather than a missing fixture value.
   dispatchDays: null,
@@ -214,32 +213,36 @@ const publishErrorBase = {
 };
 
 // ---------------------------------------------------------------------------
-// 1. Draft grammar — attributes / scheduledAt / autoRelist round-trip
+// 1. Draft grammar — attributes / scheduledAt round-trip
+//    (autoRelist left this grammar honestly: the composer's toggle was
+//    removed because the relist engine has no terminal-unsold trigger —
+//    a legacy persisted `autoRelist` key is ignored, never restored.)
 // ---------------------------------------------------------------------------
 
 describe('draft grammar — FE1 fields round-trip', () => {
-  it('persists + restores attributes, scheduledAt and autoRelist', () => {
+  it('persists + restores attributes and scheduledAt', () => {
     const values = makeValues({
       attributes: { boxIncluded: true, colour: 'tan', year: 1998 },
       scheduledAt: '2030-01-15T10:00:00.000Z',
-      autoRelist: true,
     });
     const patch = buildSellDraftPatch(values);
     expect(patch.attributes).toEqual({ boxIncluded: true, colour: 'tan', year: 1998 });
     expect(patch.scheduledAt).toBe('2030-01-15T10:00:00.000Z');
-    expect(patch.autoRelist).toBe(true);
 
     const { fields } = readSellDraft(patch);
     expect(fields.attributes).toEqual({ boxIncluded: true, colour: 'tan', year: 1998 });
     expect(fields.scheduledAt).toBe('2030-01-15T10:00:00.000Z');
-    expect(fields.autoRelist).toBe(true);
+  });
+
+  it('ignores a legacy autoRelist key instead of restoring a removed toggle', () => {
+    const { fields } = readSellDraft({ autoRelist: true });
+    expect((fields as Record<string, unknown>).autoRelist).toBeUndefined();
   });
 
   it('restores the explicit "empty" values — present keys clear, not default', () => {
-    const { fields } = readSellDraft({ attributes: {}, scheduledAt: '', autoRelist: false });
+    const { fields } = readSellDraft({ attributes: {}, scheduledAt: '' });
     expect(fields.attributes).toEqual({});
     expect(fields.scheduledAt).toBe('');
-    expect(fields.autoRelist).toBe(false);
   });
 
   it('rejects a corrupt attributes map rather than smuggling a bad shape', () => {
@@ -255,7 +258,6 @@ describe('draft grammar — FE1 fields round-trip', () => {
     const { fields } = readSellDraft({ title: 'x' });
     expect(fields.attributes).toBeUndefined();
     expect(fields.scheduledAt).toBeUndefined();
-    expect(fields.autoRelist).toBeUndefined();
   });
 });
 
@@ -713,56 +715,66 @@ describe('source contracts — FE1 wiring', () => {
     expect(screenSource).toContain('sheetRequest?.onSelect(val)');
   });
 
-  it('pipeline carries attributes/scheduledAt/autoRelist through params → wire', () => {
+  it('pipeline carries attributes/scheduledAt through params → wire, and no auto-relist promise', () => {
     const src = fs.readFileSync(path.join(HOOKS_DIR, 'useListingPublishPipeline.ts'), 'utf8');
     for (const needle of [
       'attributes?: ListingAttributes',
       'scheduledAt?: string',
-      'autoRelist?: boolean',
       'attributes: wireAttributes()',
       'scheduledAt: scheduledAt || undefined',
-      'autoRelistMax: wireAutoRelistMax',
-      'autoRelistMax',
       'validateListingAttributes',
     ]) {
       expect(src, needle).toContain(needle);
     }
+    // The honest disable: no wire mapping of the removed toggle survives —
+    // nothing in the composer writes autoRelistMax anymore.
+    expect(src).not.toContain('autoRelistMax');
+    expect(src).not.toContain('autoRelist');
     // buildPublishErrors receives the category context + authored map.
     const call = src.slice(src.indexOf('buildPublishErrors({'));
     expect(call).toContain('attributes');
     expect(call).toContain('category');
   });
 
-  it('actions hook passes the three fields into the pipeline', () => {
+  it('actions hook passes the two fields into the pipeline', () => {
     const src = fs.readFileSync(path.join(HOOKS_DIR, 'useSellScreenActions.ts'), 'utf8');
-    for (const needle of ['attributes,', 'scheduledAt,', 'autoRelist,']) {
+    for (const needle of ['attributes,', 'scheduledAt,']) {
       expect(src, needle).toContain(needle);
     }
+    expect(src).not.toContain('autoRelist');
   });
 
-  it('draft persistence re-commits on attribute/schedule/relist edits', () => {
+  it('draft persistence re-commits on attribute/schedule edits', () => {
     const src = fs.readFileSync(path.join(HOOKS_DIR, 'useSellDraftPersistence.ts'), 'utf8');
-    for (const needle of ['values.attributes', 'values.scheduledAt', 'values.autoRelist']) {
+    for (const needle of ['values.attributes', 'values.scheduledAt']) {
       expect(src, needle).toContain(needle);
     }
+    expect(src).not.toContain('autoRelist');
   });
 
-  it('service contracts carry the wire fields (additive, optional only)', () => {
+  it('service contracts carry the wire fields (additive, optional only) — and no auto-relist write', () => {
     const pub = fs.readFileSync(path.resolve(__dirname, '../services/listingPublication.ts'), 'utf8');
     expect(pub).toContain('scheduledAt?: string');
-    expect(pub).toContain('autoRelistMax?: number');
+    expect(pub).not.toContain('autoRelistMax');
     const api = fs.readFileSync(path.resolve(__dirname, '../services/listingsApi.ts'), 'utf8');
     expect(api).toContain('scheduledAt?: string | null');
-    expect(api).toContain('autoRelistMax?: number');
+    // The create/patch body no longer declares the field — the server keeps
+    // the column (legacy tolerance) but no client surface writes the promise.
+    expect(api).not.toMatch(/autoRelistMax\?:/);
   });
 
-  it('enhance section carries the auto-relist toggle', () => {
+  it('the composer offers no auto-relist toggle — the promise was removed, not hidden', () => {
     const src = readSell('SellEnhanceSection.tsx');
-    expect(src).toContain("tSell('autorelist.label')");
-    expect(src).toContain("tSell('autorelist.hint')");
-    expect(src).toContain('sell-auto-relist');
-    expect(screenSource).toContain('autoRelist={autoRelist}');
-    expect(screenSource).toContain('onAutoRelistChange={setAutoRelist}');
+    expect(src).not.toContain('autorelist.label');
+    expect(src).not.toContain('autorelist.hint');
+    expect(src).not.toContain('sell-auto-relist');
+    expect(src).not.toContain('autoRelist');
+    expect(screenSource).not.toContain('autoRelist');
+    // The copy itself is gone from the catalogue, not merely unreferenced.
+    const en = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../i18n/locales/en.json'), 'utf8'),
+    ) as { sell?: { autorelist?: unknown } };
+    expect(en.sell?.autorelist).toBeUndefined();
   });
 
   it('schedule row lives in the publish-meta section, sheet-based (no native picker)', () => {
@@ -795,11 +807,13 @@ describe('source contracts — FE1 wiring', () => {
       'progress.schedule.immediately',
       'progress.schedule.tonight',
       'progress.schedule.tomorrow',
-      'autorelist.label',
-      'autorelist.hint',
     ]) {
       expect(lookupNs('sell', key), key).toBeDefined();
     }
+    // The removed toggle's copy is gone with it — a dangling key would be
+    // catalogue debt for a control that no longer exists.
+    expect(lookupNs('sell', 'autorelist.label')).toBeUndefined();
+    expect(lookupNs('sell', 'autorelist.hint')).toBeUndefined();
   });
 });
 

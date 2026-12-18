@@ -86,8 +86,6 @@ export interface SellDraftFieldValues {
   attributes: ListingAttributes;
   /** Seller-chosen go-live instant (ISO-8601). '' = list immediately. */
   scheduledAt: string;
-  /** Auto-relist toggle — `autoRelistMax: 3` on the wire when on. */
-  autoRelist: boolean;
 }
 
 /** Form field keys in restore/persist order — the merge + signature
@@ -123,7 +121,6 @@ export const SELL_DRAFT_FIELD_KEYS = [
   'authPhotos',
   'attributes',
   'scheduledAt',
-  'autoRelist',
 ] as const;
 
 export type SellDraftFieldKey = (typeof SELL_DRAFT_FIELD_KEYS)[number];
@@ -161,7 +158,6 @@ export const SELL_DRAFT_STORE_KEY: Record<SellDraftFieldKey, keyof DraftListing>
   authPhotos: 'authPhotos',
   attributes: 'attributes',
   scheduledAt: 'scheduledAt',
-  autoRelist: 'autoRelist',
 };
 
 /**
@@ -343,13 +339,14 @@ export function readSellDraft(
   const sharePriceInput = asNonEmptyStr(d.sharePriceInput); if (sharePriceInput !== undefined) fields.sharePriceInput = sharePriceInput;
   const offeringWindowHours = asNum(d.offeringWindowHours); if (offeringWindowHours !== undefined) fields.offeringWindowHours = offeringWindowHours;
   const authPhotos = asStrArr(d.authPhotos); if (authPhotos) fields.authPhotos = authPhotos;
-  // The three FE1 fields follow the explicit-undefined rule (minOfferPct,
+  // The FE1 fields follow the explicit-undefined rule (minOfferPct,
   // acceptsOffers, coOwnEnabled): this lane writes them every save, so a
   // present key restores even when it holds the "empty" value — '' clears
-  // a schedule, false clears the toggle, {} clears specifics.
+  // a schedule, {} clears specifics. (A legacy `autoRelist` key on an old
+  // persisted draft is ignored: the toggle was removed honestly — the
+  // relist engine has no trigger — so the field is no longer restored.)
   if (d.attributes !== undefined) { const v = asAttributes(d.attributes); if (v !== undefined) fields.attributes = v; }
   if (d.scheduledAt !== undefined) { const v = asStr(d.scheduledAt); if (v !== undefined) fields.scheduledAt = v; }
-  if (d.autoRelist !== undefined) { const v = asBool(d.autoRelist); if (v !== undefined) fields.autoRelist = v; }
 
   const media = restoreSellDraftMedia({
     mediaDraftItems: Array.isArray(d.mediaDraftItems) ? (d.mediaDraftItems as ListingMediaDraftItem[]) : undefined,

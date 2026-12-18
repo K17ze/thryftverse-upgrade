@@ -97,7 +97,6 @@ const makeValues = (overrides: Partial<DraftValues> = {}): DraftValues => ({
   // runtime on a device.
   attributes: {},
   scheduledAt: '',
-  autoRelist: false,
   // The delivery & returns contract the seller authors: null = nothing stated,
   // which is a published state, not a gap in the fixture.
   dispatchDays: null,
@@ -389,7 +388,6 @@ const makeSetters = () => ({
   setAuthPhotos: vi.fn(),
   setAttributes: vi.fn(),
   setScheduledAt: vi.fn(),
-  setAutoRelist: vi.fn(),
 });
 
 describe('useSellDraftPersistence — 400ms trailing-edge debounce', () => {

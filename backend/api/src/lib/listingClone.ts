@@ -17,11 +17,12 @@
  *     similar" claims no continuity, so neither do we.
  *
  *   - `autoRelistEligible` / `performAutoRelist` implement the
- *     auto_relist_max/auto_relist_count contract (migration 395): the
- *     unsold-ended call site relists while count < max. The clone inherits
- *     `count + 1`, so a relist chain can never exceed the seller's cap —
- *     matching eBay's "auto-relist up to N times" total, not N per
- *     generation.
+ *     auto_relist_max/auto_relist_count contract (migration 395) — but the
+ *     engine is DORMANT: it has zero production callers and no trigger
+ *     exists to fire it (see performAutoRelist's doc comment). The clone
+ *     inherits `count + 1`, so a future-wired relist chain can never exceed
+ *     the seller's cap — matching eBay's "auto-relist up to N times" total,
+ *     not N per generation.
  *
  *   - `activateScheduledListings` is the activation sweep for
  *     status='scheduled' rows (BE1's scheduled_at): promotes due rows to
@@ -576,9 +577,30 @@ export type AutoRelistResult =
  * Auto-relist an unsold-ended listing: clone it live and consume one unit
  * of its auto_relist budget.
  *
- * Designed for the order/auction settle path (parent wires the call —
- * MERGE-NOTES in BE2-report.md): invoked where a listing has ended unsold,
- * e.g. after the auction sweep leaves a listing paused without a buyer.
+ * ── DORMANT — no production caller exists ──────────────────────────────
+ * This engine is complete, transactional and test-covered, but NOTHING
+ * invokes it: the composer's auto-relist toggle was removed honestly
+ * (frontend SellEnhanceSection — the promise had no engine behind it),
+ * and no "ended unsold" trigger exists anywhere in the platform. That is
+ * a property of the status model, not an oversight: fixed-price listings
+ * NEVER expire (there is no 'ended' status — R4 §L), and the auction
+ * sweep reactivates unsold auction listings in place rather than ending
+ * them. A real wiring therefore requires a product decision this codebase
+ * deliberately has not made — a terminal-unsold transition (an expiry or
+ * an auction-close that lands the LISTING, not the auction, in a terminal
+ * state) plus the settle-path call site that would invoke this function
+ * when such a transition occurs. Until then: do not invent a timer or a
+ * synthetic trigger to feed this — that would fabricate the very promise
+ * the toggle was removed for.
+ *
+ * What a future wiring must provide (so this stays wakeable without
+ * archaeology):
+ *   1. a terminal-unsold transition on the listing row (new status or an
+ *      explicit settle-path hook), and
+ *   2. a call here from that transition's owner, passing the listing id.
+ * Everything else — budget claim, activation re-validation, publish-risk
+ * gate, clone, `listing.auto_relisted` outbox event, seller notification —
+ * is already implemented and tested (lib/listingClone.test.ts).
  *
  * Atomicity: the count claim (`auto_relist_count + 1 WHERE count < max`)
  * and the clone insert commit or roll back together, so a crash cannot

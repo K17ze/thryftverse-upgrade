@@ -37,6 +37,9 @@ export interface InventoryRowActionsSheetProps {
   /** eBay RELIST_ITEM — server clone of a sold/ended row into a new
    *  listing id (404-safe: hosts fall back to the local seed). */
   onRelist?: (item: ListingApiItem) => void;
+  /** Move a queued row's go-live (POST /schedule is an upsert — scheduled
+   *  rows keep their slot, they just move it). Scheduled rows only. */
+  onReschedule?: (item: ListingApiItem) => void;
   onPromote?: (item: ListingApiItem) => void;
   onDelete: (item: ListingApiItem) => void;
 }
@@ -57,6 +60,7 @@ export function InventoryRowActionsSheet({
   onSellSimilar,
   onResumeDraft,
   onRelist,
+  onReschedule,
   onPromote,
   onDelete }: InventoryRowActionsSheetProps) {
   const { colors } = useAppTheme();
@@ -108,8 +112,9 @@ export function InventoryRowActionsSheet({
         icon: 'create-outline',
         onPress: run(onResumeDraft) });
     }
-    // Sell similar is always honest — it seeds the composer for a NEW
-    // listing from the shared seed helper (utils/sellDraftSeed).
+    // Sell similar — the server clones the row into a NEW draft (media
+    // travels server-side); the local seed is only the 404 fallback the
+    // hosts implement.
     list.push({
       key: 'sellSimilar',
       label: t('actions.sellSimilar'),
@@ -124,6 +129,16 @@ export function InventoryRowActionsSheet({
         label: t('sell:relist.action'),
         icon: 'refresh-outline',
         onPress: run(onRelist) });
+    }
+    // Reschedule — a queued row's go-live is movable without leaving the
+    // queue (the schedule route is an upsert). Scheduled rows only: a
+    // row that was never queued has no slot to move.
+    if (listing.status === 'scheduled' && onReschedule) {
+      list.push({
+        key: 'reschedule',
+        label: t('listing:manage.reschedule'),
+        icon: 'calendar-outline',
+        onPress: run(onReschedule) });
     }
     // Promote only on live listings without an active promotion.
     if (listing.status === 'active' && onPromote && !promotion) {
@@ -145,7 +160,7 @@ export function InventoryRowActionsSheet({
         onPress: run(onDelete) });
     }
     return list;
-  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onResumeDraft, onRelist, onPromote, onDelete, t]);
+  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onResumeDraft, onRelist, onReschedule, onPromote, onDelete, t]);
 
   return (
     <ActionSheet visible={listing !== null} onDismiss={onDismiss} snapPoint={0.42}>

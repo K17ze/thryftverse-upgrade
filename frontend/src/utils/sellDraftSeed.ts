@@ -6,13 +6,20 @@
  * flagged that the inventory verb opened a blank form while manage
  * pre-filled.
  *
+ * This is the FALLBACK path: the primary "Sell similar" is the server's
+ * POST /listings/:id/duplicate, which clones the row AND its media
+ * server-side (listing_images + media_bindings re-pointed at the same
+ * assets) and lands the seller on EditListing with the draft. The seed
+ * runs only when that endpoint answers 404 (not deployed on this
+ * backend) — honest degradation, not the happy path.
+ *
  * The Sell route takes no params; the composer hydrates from the shared
  * `sellDraft` store on mount (useSellDraftPersistence), so seeding the
  * store IS the handoff. A cleared draft is required: merging onto an
  * in-progress draft would leave stale fields (photos, subcategory, tags)
  * attached to a listing they don't describe.
  *
- * Media is intentionally NOT copied — remote CDN photos can't attach to a
+ * Media is NOT copied on this path — remote CDN photos can't attach to a
  * new listing without a verified upload finalization (executePublication's
  * attach stage requires a finalizationId per attachment), so the seller
  * re-picks photos rather than hitting a dead-end publish.

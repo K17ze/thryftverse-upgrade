@@ -359,10 +359,6 @@ export interface DraftListing {
    *  row. Absent = publish immediately. Wire contract: `scheduledAt` →
    *  listings.scheduled_at + status 'scheduled' (migration 393, GAP). */
   scheduledAt?: string;
-  /** Auto-relist toggle from the enhance section. Maps to
-   *  `autoRelistMax` on the wire (0 = off; on = up to 3 relists per the
-   *  GAP auto_relist_max ∈ {0..3} contract). */
-  autoRelist?: boolean;
   /** The seller's stated handling time for this item, in business days.
    *  Written by the sell draft lane (hooks/sell/listingDraftModel.ts);
    *  absent = no statement, so the published listing makes no dispatch claim.

@@ -21,7 +21,8 @@ import type { ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Stroke, Control } from '../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../theme/typography.v2';
 import { FlagshipActionCluster } from '../components/flagship';
-import { fetchListingByIdFromApi, type ListingApiItem } from '../services/listingsApi';
+import { fetchListingByIdFromApi, duplicateListingOnApi, type ListingApiItem } from '../services/listingsApi';
+import { ApiRequestError } from '../lib/apiClient';
 import { buildListingShareUrl } from '../components/share';
 import { PromoteListingSheet } from '../components/promotions';
 import { seedSellDraftFromListing } from '../utils/sellDraftSeed';
@@ -252,15 +253,31 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
     }
   }, [navigation, listingId]);
 
-  const handleSellSimilar = React.useCallback(() => {
+  const handleSellSimilar = React.useCallback(async () => {
     if (!backendListing) return;
-    // eBay "Sell similar" — seed the shared draft from the real listing
-    // row (utils/sellDraftSeed), then replace onto the composer. Media is
-    // not copied: remote photos can't re-attach without a verified
-    // finalization, so the seller re-picks them.
-    seedSellDraftFromListing(backendListing);
-    navigation.replace('Sell');
-  }, [navigation, backendListing]);
+    // eBay "Sell similar" — the server clones the listing into a NEW draft
+    // (media travels: listing_images + media_bindings re-pointed at the
+    // same assets) and the seller lands on EditListing with that draft —
+    // the same landing the manage and inventory verbs take. A 404 means
+    // the endpoint isn't deployed here: the honest fallback is the local
+    // seed (fields only; remote photos can't re-attach without a verified
+    // finalization), which replaces onto the composer as before.
+    try {
+      const res = await duplicateListingOnApi(backendListing.id);
+      if ((res.status ?? 'draft') === 'draft') {
+        navigation.navigate('EditListing', { itemId: res.listingId });
+      } else {
+        navigation.navigate('ManageListing', { itemId: res.listingId });
+      }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 404) {
+        seedSellDraftFromListing(backendListing);
+        navigation.replace('Sell');
+        return;
+      }
+      showToast(tl('manage.sellSimilarFailed'), 'error');
+    }
+  }, [navigation, backendListing, showToast, tl]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

@@ -158,7 +158,6 @@ function makeParams(): PublishPipelineParams {
     localPickup: false,
     returnPolicy: null,
     scheduledAt: '',
-    autoRelist: false,
     mediaDraftItems: [
       { id: 'a1', uri: 'file:///a1.jpg', kind: 'image', source: 'local', status: 'draft' },
     ],

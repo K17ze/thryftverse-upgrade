@@ -40,7 +40,7 @@ import {
   MediaTile,
   FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, relistListingOnApi, unscheduleListingOnApi, fetchListingSoldComparables, type ListingApiItem, type ListingSoldComparables } from '../services/listingsApi';
+import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, relistListingOnApi, duplicateListingOnApi, unscheduleListingOnApi, scheduleListingOnApi, fetchListingSoldComparables, type ListingApiItem, type ListingSoldComparables } from '../services/listingsApi';
 import {
   isOwnerHeldStatus,
   isScheduledStatus,
@@ -72,6 +72,7 @@ import { queryKeys } from '../platform/server/queryKeys';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { ActionSheet, BottomSheet } from '../components/sheets';
+import { ScheduleListingSheet } from '../components/listing/ScheduleListingSheet';
 import { AppIcon } from '../components/common/AppIcon';
 import { AppIconButton } from '../components/common/AppIconButton';
 import { IconSize } from '../theme/iconTokens';
@@ -242,6 +243,10 @@ export default function ManageListingScreen() {
   // Overflow action sheet — eBay row-overflow grammar (Edit / Pause /
   // Sell similar / Share / Mark sold / End listing), status-gated.
   const [overflowOpen, setOverflowOpen] = React.useState(false);
+  // Go-live picker for a queued row — the sell composer's schedule grammar
+  // (buildScheduleOptions) mounted as its own sheet so a scheduled listing
+  // can move its slot instead of being unscheduled and recreated.
+  const [rescheduleOpen, setRescheduleOpen] = React.useState(false);
 
   // Mirror of `item` readable inside the focus callback without making the
   // effect depend on it (a fetch→setItem→refetch loop). The callback needs
@@ -647,19 +652,66 @@ export default function ManageListingScreen() {
     }
   };
 
+  /**
+   * Move a queued listing's go-live — POST /schedule is an upsert (a
+   * 'scheduled' row moves its slot; eBay's editable-while-queued grammar),
+   * so this never round-trips through unschedule. The committed instant is
+   * the server's answer, not the request's.
+   */
+  const handleReschedule = async (scheduledAtIso: string) => {
+    try {
+      const res = await scheduleListingOnApi(itemId, scheduledAtIso);
+      const landed = res.scheduledAt ?? scheduledAtIso;
+      setItem((prev) => (prev ? { ...prev, scheduledAt: landed } : null));
+      show(tl('manage.rescheduled'), 'success');
+      void refreshListings();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
+      if (currentUser?.id) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
+      }
+    } catch {
+      show(tl('manage.updateFailed'), 'error');
+    }
+  };
+
   const handleOverflowMenu = () => {
     haptics.tap();
     setOverflowOpen(true);
   };
 
-  const handleSellSimilar = () => {
-    // eBay `action_sell_similar` — copies this listing's details into a
-    // new draft through the shared seed helper (utils/sellDraftSeed) so
-    // the manage surface, inventory rows and the success screen seed
-    // identically. Media is intentionally not copied: remote photos
-    // cannot re-attach without a verified upload finalization.
-    seedSellDraftFromListing(item);
-    navigation.navigate('Sell');
+  /**
+   * eBay `action_sell_similar` — the server clones the listing (content +
+   * attributes + listing_images + media_bindings re-pointed at the SAME
+   * assets, so the photos travel with no re-upload) into a NEW draft, and
+   * the seller lands on EditListing with that draft — the same landing a
+   * relist draft takes (Depop ships CopyPublishedProduct as a
+   * first-class entry for exactly this). A 404 means BE2's endpoint is
+   * not deployed on this backend: the honest fallback is the local seed
+   * (utils/sellDraftSeed — fields only; remote photos cannot re-attach
+   * without a verified finalization), the pre-duplicate behaviour.
+   */
+  const handleSellSimilar = async () => {
+    haptics.medium();
+    try {
+      const res = await duplicateListingOnApi(itemId);
+      void refreshListings();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
+      if (currentUser?.id) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
+      }
+      if ((res.status ?? 'draft') === 'draft') {
+        navigation.navigate('EditListing', { itemId: res.listingId });
+      } else {
+        navigation.navigate('ManageListing', { itemId: res.listingId });
+      }
+    } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 404) {
+        seedSellDraftFromListing(item);
+        navigation.navigate('Sell');
+        return;
+      }
+      show(tl('manage.sellSimilarFailed'), 'error');
+    }
   };
 
   /**
@@ -755,6 +807,17 @@ export default function ManageListingScreen() {
         icon: 'play-outline',
         onPress: close(handleReactivate) });
     }
+    // Reschedule — a queued row's go-live is movable (POST /schedule is an
+    // upsert), so the seller is not forced through unschedule-then-recreate
+    // to change the slot. Scheduled rows only: the verb's destination is
+    // the same schedule grammar the composer used to queue it.
+    if (isScheduledStatus(status)) {
+      acts.push({
+        key: 'reschedule',
+        label: tl('manage.reschedule'),
+        icon: 'calendar-outline',
+        onPress: close(() => setRescheduleOpen(true)) });
+    }
     if (lifecycle.canUnschedule) {
       acts.push({
         key: 'unschedule',
@@ -771,7 +834,7 @@ export default function ManageListingScreen() {
       key: 'sellSimilar',
       label: tl('manage.sellSimilar'),
       icon: 'pricetag-outline',
-      onPress: close(handleSellSimilar) });
+      onPress: close(() => { void handleSellSimilar(); }) });
     // Promote — only on live listings the seller hasn't already promoted
     // (a live promotion would dead-end into PROMOTION_ALREADY_ACTIVE).
     if (status === 'active' && !promotions.liveByListingId.has(itemId)) {
@@ -1369,6 +1432,19 @@ export default function ManageListingScreen() {
           navigation.navigate('Wallet');
         }}
         onDismiss={() => setPromoteOpen(false)}
+      />
+
+      {/* Go-live picker for a queued row — the composer's schedule grammar
+          (buildScheduleOptions) as its own sheet; the confirm posts the
+          upsert and the row's slot updates in place. */}
+      <ScheduleListingSheet
+        visible={rescheduleOpen}
+        scheduledAt={item?.scheduledAt}
+        onConfirm={(iso) => {
+          setRescheduleOpen(false);
+          void handleReschedule(iso);
+        }}
+        onDismiss={() => setRescheduleOpen(false)}
       />
     </View>
   );

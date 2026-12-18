@@ -75,9 +75,6 @@ export interface PublicationInput {
    *  create field (migration 395 + activation sweep). Omitted = publish
    *  immediately; the server lands 'scheduled' when the instant is set. */
   scheduledAt?: string;
-  /** Auto-relist cap (GAP `auto_relist_max` ∈ {0..3}). Omitted = the
-   *  surface does not carry the toggle; 0 = explicitly off. */
-  autoRelistMax?: number;
   /** Status requested on create — 'active' (default) for publish, 'draft'
    *  for server-side draft saves. The committed status can still differ
    *  (e.g. 'risk_pending'); the response status is authoritative. */
@@ -389,7 +386,6 @@ export async function executePublication(
         weightKg: input.weightKg,
         attributes: input.attributes,
         scheduledAt: input.scheduledAt,
-        autoRelistMax: input.autoRelistMax,
       };
 
       try {

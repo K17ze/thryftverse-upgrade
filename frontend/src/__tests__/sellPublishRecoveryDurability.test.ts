@@ -147,7 +147,6 @@ function makeParams(): PublishPipelineParams {
     localPickup: false,
     returnPolicy: null,
     scheduledAt: '',
-    autoRelist: false,
     mediaDraftItems: [
       { id: 'a1', uri: 'file:///a1.jpg', kind: 'image', source: 'local', status: 'draft' },
     ],
@@ -198,7 +197,6 @@ function makePersistenceValues(
     authPhotos: [],
     attributes: {},
     scheduledAt: '',
-    autoRelist: false,
     mediaDraftItems: [
       { id: 'a1', uri: 'file:///a1.jpg', kind: 'image', source: 'local', status: 'draft' },
     ],
@@ -218,7 +216,7 @@ const persistenceSetters = Object.fromEntries(
     'setDeliveryEstimate', 'setLocalPickup', 'setReturnPolicy', 'setStartingBid',
     'setReservePrice', 'setAuctionDurationHours', 'setCoOwnEnabled',
     'setShareCountInput', 'setSharePriceInput', 'setOfferingWindowHours',
-    'setAuthPhotos', 'setAttributes', 'setScheduledAt', 'setAutoRelist',
+    'setAuthPhotos', 'setAttributes', 'setScheduledAt',
   ].map((name) => [name, vi.fn()]),
 ) as unknown as Parameters<typeof useSellDraftPersistence>[1];
 

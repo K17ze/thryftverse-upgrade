@@ -14,7 +14,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { evaluateListingCompleteness } from '../../contracts/listingCategoryPolicy';
 import { LISTING_FIELD_LABEL_KEYS } from '../../hooks/sell/listingValidation';
-import { formatShortDate, parseServerDate } from '../../utils/dateFormat';
+import { formatShortDate, formatShortDateTime, parseServerDate } from '../../utils/dateFormat';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerPromotion } from '../../services/promotionsApi';
 import { inventorySharedStyles, type InventoryScreenStyles } from './inventoryScreenStyles';
@@ -142,6 +142,12 @@ export function InventoryRow({
   const updatedLabel = item.status === 'draft' && item.updatedAt
     ? ti('row.updated', { date: formatShortDate(item.updatedAt) })
     : null;
+  // A queued row's defining fact is WHEN it goes live — the same slot the
+  // Reschedule verb moves. Emitted by the owner-listings endpoint, so the
+  // row reflects a reschedule without a refetch of anything else.
+  const scheduledLabel = item.status === 'scheduled' && item.scheduledAt
+    ? ti('row.goesLive', { date: formatShortDateTime(item.scheduledAt) })
+    : null;
   // Depop's draft signal: an incomplete draft names exactly what it is
   // missing ("Needs: brand, photos"), computed by the SAME completeness
   // evaluator the Sell composer uses — one source of truth, so the row
@@ -179,7 +185,14 @@ export function InventoryRow({
         onLongPress={onLongPress}
         delayLongPress={400}
         activeOpacity={0.88}
-        accessibilityLabel={`${item.title}, ${currencySymbol}${item.priceGbp.toFixed(2)}, ${statusLabel}`}
+        accessibilityLabel={[
+          item.title,
+          `${currencySymbol}${item.priceGbp.toFixed(2)}`,
+          statusLabel,
+          // The go-live instant is announced with the state — a queued
+          // row's schedule is the fact a screen reader user asked about.
+          scheduledLabel,
+        ].filter(Boolean).join(', ')}
         accessibilityRole="button"
         accessibilityHint={selectionMode
           ? ti('a11y.rowToggleSelection')
@@ -231,9 +244,14 @@ export function InventoryRow({
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
               <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
             </View>
-            {/* Lifecycle context — eBay shows "Updated: %s" on drafts and
-                time-left on live auctions. */}
-            {updatedLabel ? (
+            {/* Lifecycle context — eBay shows "Updated: %s" on drafts,
+                time-left on live auctions and the go-live instant on
+                queued rows. */}
+            {scheduledLabel ? (
+              <Text style={[styles.statusText, { color: colors.textMuted }]} numberOfLines={1}>
+                {scheduledLabel}
+              </Text>
+            ) : updatedLabel ? (
               <Text style={[styles.statusText, { color: colors.textMuted }]} numberOfLines={1}>
                 {updatedLabel}
               </Text>

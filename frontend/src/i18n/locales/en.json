@@ -2116,7 +2116,10 @@
         "reactivateListingHint": "Make this listing visible to buyers again"
       },
       "sellSimilar": "Sell similar",
+      "sellSimilarFailed": "Could not copy this listing",
       "endListing": "End listing",
+      "reschedule": "Reschedule",
+      "rescheduled": "Listing rescheduled",
       "relist": {
         "action": "Relist",
         "subtitle": "Sell it again as a new listing",
@@ -18564,6 +18567,7 @@
       "endsInHours": "{{count}}h left",
       "endsInDays": "{{count}}d left",
       "updated": "Updated {{date}}",
+      "goesLive": "Goes live {{date}}",
       "promoActive": "Sponsored",
       "promoPaused": "Promo paused",
       "promoEnded": "Promo ended",
@@ -18752,10 +18756,6 @@
         "tonight": "Tonight, 8 pm",
         "tomorrow": "Tomorrow, 10 am"
       }
-    },
-    "autorelist": {
-      "label": "Auto-relist this item",
-      "hint": "If your item doesn't sell, we'll relist it up to 3 times."
     },
     "fees": {
       "title": "Fee breakdown",

@@ -154,7 +154,7 @@ export default function SellScreen() {
     dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
-    attributes, scheduledAt, autoRelist,
+    attributes, scheduledAt,
   } = values;
 
   const {
@@ -163,7 +163,7 @@ export default function SellScreen() {
     setDispatchDays, setDeliveryEstimate, setLocalPickup, setReturnPolicy,
     setSharePriceInput, setOfferingWindowHours,
     setAuthPhotos, setStartingBid, setReservePrice, setAuctionDurationHours,
-    setAttributes, setScheduledAt, setAutoRelist,
+    setAttributes, setScheduledAt,
   } = setters;
 
   const {
@@ -587,8 +587,6 @@ export default function SellScreen() {
             onSuggestionPick={handleTagSuggestionPick}
             sustainabilityTags={sustainabilityTags}
             onSustainabilityTagsChange={setters.setSustainabilityTags}
-            autoRelist={autoRelist}
-            onAutoRelistChange={setAutoRelist}
             originalPrice={originalPrice}
             onOriginalPriceChange={setOriginalPrice}
             acceptsOffers={acceptsOffers}

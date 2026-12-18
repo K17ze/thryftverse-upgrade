@@ -162,7 +162,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     shippingMethod, shippingPayer, dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
-    attributes, scheduledAt, autoRelist,
+    attributes, scheduledAt,
   } = values;
 
   const {
@@ -419,7 +419,6 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     returnPolicy,
     attributes,
     scheduledAt,
-    autoRelist,
     mediaDraftItems,
     completeness,
     isOffline,

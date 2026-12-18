@@ -715,8 +715,10 @@ export interface ListingCreateBody {
    *  the server lands status 'scheduled' when present; on PATCH null
    *  clears a pending go-live (the patch schema marks it nullable). */
   scheduledAt?: string | null;
-  /** Auto-relist cap (GAP auto_relist_max ∈ {0..3}, migration 395). */
-  autoRelistMax?: number;
+  // No `autoRelistMax` here, honestly: the server still accepts and stores
+  // the column (additive tolerance for legacy rows), but the composer's
+  // toggle was removed — the relist engine has no terminal-unsold trigger
+  // to fire it (§11). No client surface writes the promise anymore.
   attachmentOrder?: string[];
   removedAttachmentIds?: string[];
   media?: ListingMediaCommand[];
@@ -761,6 +763,12 @@ export interface ListingApiItem {
    * another device edited the same listing.
    */
   updatedAt?: string | null;
+  /**
+   * The queued go-live instant (ISO-8601) — emitted by both the detail and
+   * the owner-listings endpoints. Scheduled rows render it and the
+   * Reschedule verb preselects from it; null on every non-scheduled row.
+   */
+  scheduledAt?: string | null;
   /** M07: When media was frozen (cannot be silently swapped). */
   mediaFrozenAt?: string | null;
   seller?: ListingSeller | null;
@@ -1173,7 +1181,7 @@ export async function deleteListingOnApi(listingId: string): Promise<{ ok: boole
 }
 
 /**
- * POST /listings/:id/unschedule — the only owner action a queued listing accepts
+ * POST /listings/:id/unschedule — takes a queued listing back out of the queue
  * (routes/listingLifecycle.ts: 'scheduled' → 'draft', clears scheduled_at; any other status 409s,
  * because unscheduling something that was never queued is not a no-op the API pretends succeeded).
  * The app could schedule a listing from Sell and had no way to take it back out of the queue.
@@ -1184,6 +1192,40 @@ export async function unscheduleListingOnApi(
   return fetchJson<{ ok: boolean; listingId?: string; status?: string }>(
     `/listings/${encodeURIComponent(listingId)}/unschedule`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) },
+  );
+}
+
+export interface ScheduleListingResult {
+  ok: boolean;
+  listingId?: string;
+  status?: string;
+  /** The committed go-live instant (ISO-8601) — trust the server's answer. */
+  scheduledAt?: string;
+  /** Whether the draft would actually activate when due — the sweep
+   *  re-validates on the slot, so the seller deserves to know NOW whether
+   *  this listing is publishable (missingRequired names what isn't). */
+  activationReady?: boolean;
+  missingRequired?: string[];
+}
+
+/**
+ * POST /listings/:id/schedule — (re)schedules a listing's go-live. The route
+ * is an upsert: a 'scheduled' row moves its slot (eBay's editable-while-
+ * queued grammar) as well as a 'draft' row entering the queue; any other
+ * status 409s LISTING_NOT_SCHEDULABLE. `scheduledAt` must be a valid future
+ * instant within the 21-day cap (validateScheduledAt server-side).
+ */
+export async function scheduleListingOnApi(
+  listingId: string,
+  scheduledAt: string,
+): Promise<ScheduleListingResult> {
+  return fetchJson<ScheduleListingResult>(
+    `/listings/${encodeURIComponent(listingId)}/schedule`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scheduledAt }),
+    },
   );
 }
 
@@ -1217,8 +1259,24 @@ export async function relistListingOnApi(listingId: string): Promise<RelistListi
 
 export interface DuplicateListingResult {
   listingId: string;
+  /** Server-committed status of the clone — always 'draft' today (the
+   *  duplicate route mints a private draft), reported so callers trust the
+   *  server's answer instead of assuming. */
+  status?: string;
+  /** Which fields the server actually copied — media travels (listing_images
+   *  + media_bindings are re-pointed at the same assets, no re-upload),
+   *  watchers/history never do. The honest provenance of the clone. */
+  fieldsCopied?: string[];
 }
 
+/**
+ * POST /listings/:id/duplicate — the server-side "Sell similar": clones the
+ * row, its listing_images and its media_bindings into a NEW draft listing
+ * (NULL lineage — sell-similar claims no continuity). Unlike the local
+ * sell-draft seed, media DOES travel: the clone's detail shows the same
+ * images without a re-upload. Feature-flag-safe: a 404 means the endpoint
+ * is not deployed, so callers fall back to the local seed instead of failing.
+ */
 export async function duplicateListingOnApi(listingId: string): Promise<DuplicateListingResult> {
   return fetchJson<DuplicateListingResult>(`/listings/${encodeURIComponent(listingId)}/duplicate`, {
     method: 'POST',

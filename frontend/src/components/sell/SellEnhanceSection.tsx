@@ -39,13 +39,6 @@ interface SellEnhanceSectionProps {
   sustainabilityTags: string[];
   onSustainabilityTagsChange: (tags: string[]) => void;
 
-  /* auto-relist (GAP #9) — "if your item doesn't sell, relist up to 3
-   *  times". Maps to `autoRelistMax: 3` on the wire. Optional so legacy
-   *  callers/fixtures keep compiling; the row only renders when a change
-   *  handler is supplied (an unwired toggle would be a dead control). */
-  autoRelist?: boolean;
-  onAutoRelistChange?: (value: boolean) => void;
-
   /* offer economics (sell_now only) */
   originalPrice: string;
   onOriginalPriceChange: (text: string) => void;
@@ -87,8 +80,6 @@ export function SellEnhanceSection({
   onSuggestionPick,
   sustainabilityTags,
   onSustainabilityTagsChange,
-  autoRelist,
-  onAutoRelistChange,
   originalPrice,
   onOriginalPriceChange,
   acceptsOffers,
@@ -172,24 +163,14 @@ export function SellEnhanceSection({
             <SellHairline />
           </View>
 
-          {/* Auto-relist — eBay's "Auto-relist this item" toggle (GAP #9).
-              On → `autoRelistMax: 3` on create/patch; the unsold-ended
-              sweep decrements auto_relist_count and relists. Co-own has
-              no single listing row, so the row hides there. */}
-          {listingMode !== 'co_own' && onAutoRelistChange ? (
-            <View style={styles.fieldGroup}>
-              <AppSwitch
-                value={autoRelist === true}
-                onValueChange={onAutoRelistChange}
-                label={tSell('autorelist.label')}
-                testID="sell-auto-relist"
-              />
-              <Text style={[styles.fieldHelper, themed.fieldHelper]}>
-                {tSell('autorelist.hint')}
-              </Text>
-              <SellHairline />
-            </View>
-          ) : null}
+          {/* No auto-relist toggle here, honestly: the composer promised
+              "we'll relist it up to 3 times" but the relist engine
+              (backend lib/listingClone.ts performAutoRelist) has no
+              trigger — fixed-price listings never expire, so nothing ever
+              reaches an "ended unsold" state to fire it. A control that
+              promises behaviour the system lacks must not render (§11);
+              the dormant engine and its contract stay documented there
+              until a real terminal-unsold transition exists. */}
 
           {listingMode === 'sell_now' ? (
             <View style={styles.fieldGroup}>
