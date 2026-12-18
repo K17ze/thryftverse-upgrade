@@ -17,6 +17,7 @@ import type {
 import type { SellerTrustSummary } from '../../platform/product';
 import type { SellerReviewSummary } from '../../services/sellerReviewsApi';
 import { ProfileHero } from '../profile/ProfileHero';
+import { UserProfileTrustSeam } from './UserProfileTrustSeam';
 import { TabRail, SegmentedControl, type TabKey } from '../profile/ProfileTabRail';
 import { ReviewSummaryBlock } from '../profile/ProfileReviews';
 import { ShopRail, type ShopRailItem } from '../profile/ShopRail';
@@ -137,11 +138,22 @@ export function UserProfileHeader({
         onShopSegmentSelect={(s) => onSegmentChange(s)}
       />
 
+      {/* Trust seam — the visitor-facing storefront reputation band (standing
+          + earned badges + completed sales), composed only from the existing
+          owners and fail-closed: a seller the record says nothing about
+          renders no seam and the layout is untouched. It sits between the
+          hero and the tab rail so the rating is in the first viewport — the
+          gap the de-instrumented hero left — without becoming a second panel:
+          flat metadata on the canvas, the hero still the dominant object. */}
+      <UserProfileTrustSeam sellerTrust={sellerTrust} />
+
       {/* Tab rail - measures Y for sticky threshold. It stays directly after
-          the hero so the measured Y (and therefore the sticky-rail threshold)
-          reflects only persistent identity chrome. Status and policy copy is
-          deliberately placed BELOW the curated media rail so the first
-          viewport reads as a storefront, not a settings page. */}
+          the hero (with the trust seam, itself persistent identity chrome,
+          between them) so the measured Y — and therefore the sticky-rail
+          threshold — reflects only persistent identity chrome, never
+          tab-specific content. Status and policy copy is deliberately placed
+          BELOW the curated media rail so the first viewport reads as a
+          storefront, not a settings page. */}
       <View onLayout={(e) => onTabRailLayout(e.nativeEvent.layout.y)}>
         <TabRail
           tabs={tabs}

@@ -2352,6 +2352,16 @@
       "viewShopA11y": "View {{name}}'s shop",
       "viewShopHint": "Opens the seller's profile and shop",
       "soldCount": "{{count}} sold",
+      "sellerBadges": {
+        "topSeller": "Top Seller",
+        "topSellerDescription": "100+ lifetime dispatches with top-tier dispatch speed",
+        "fastShipper": "Fast Shipper",
+        "fastShipperDescription": "Average dispatch within 2 days",
+        "responsive": "Responsive",
+        "responsiveDescription": "Replies within 2 hours, 90%+ response rate",
+        "superSeller": "Super Seller",
+        "superSellerDescription": "200+ completed sales with a 4.8+ rating"
+      },
       "offerResponseRate": "{{percent}}% of offers answered",
       "unnamedSellerProfile": "Seller profile",
       "unnamedIssuerProfile": "Issuer profile",
