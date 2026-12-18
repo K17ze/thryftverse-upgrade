@@ -33,6 +33,17 @@ export interface ListingFilterInput {
    *  published-review average is at or above this floor (0-5). Unrated sellers are
    *  excluded even at 0 — no rating is not a good rating. */
   minSellerRating?: number;
+  /** Viewer hard-exclusion set (listing ids the viewer hid with
+   *  `not_interested` / `report_content`, or ledger-excluded items). The
+   *  caller resolves it through lib/viewerExclusions.ts — the ONE resolver
+   *  the personalised feed serve shares — so this builder binds the set,
+   *  it never reads the feedback tables itself: one resolution then feeds
+   *  the SQL, the search cache identity hash and the promoted-candidate
+   *  filter, and a cache hit can never be read by a viewer whose current
+   *  set differs. Absent/empty = no clause, so the common-case predicate
+   *  is byte-identical to the pre-exclusion one. `show_fewer` is NOT in
+   *  this set — dampening lives in ranking, not the predicate. */
+  excludeListingIds?: string[];
 }
 
 // URL query values are strings: Boolean('false') would widen visibility.
@@ -206,6 +217,18 @@ export async function buildListingPredicate(
   if (filters.minSellerRating !== undefined) {
     const avgRating = publishedReviewAvgScalarSql('l.seller_id');
     conditions.push(`${avgRating} IS NOT NULL AND ${avgRating} >= ${bind(filters.minSellerRating)}`);
+  }
+  // Viewer hard exclusion (search-department closure): the listing ids the
+  // viewer hid bind here as ONE bound id set — not a per-row NOT EXISTS
+  // against interactions. The reversal semantics (S21-03: a later ledger
+  // 'usual'/'add' supersedes a hide; report_content never lifts) live in
+  // lib/viewerExclusions.ts, the resolver the personalised feed serve
+  // shares, so search and feed cannot drift into two exclusion dialects.
+  // It rides the SAME conditions array as every other leg, so the page,
+  // the match count and the trgm fallback all describe the excluded set —
+  // the served total and every page stay truthful.
+  if (filters.excludeListingIds?.length) {
+    conditions.push(`NOT (l.id = ANY(${bind(filters.excludeListingIds)}))`);
   }
   conditions.push(reachExcludedSql('u').trim().replace(/^AND\s+/, ''));
   return { conditions, args };

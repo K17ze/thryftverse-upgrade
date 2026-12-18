@@ -37,6 +37,10 @@ import {
 } from '../lib/listingChatCardFacts.js';
 import { computeCatalogueFacets } from '../lib/catalogueFacets.js';
 import {
+  hashViewerExclusionSet,
+  resolveViewerExcludedListingIds,
+} from '../lib/viewerExclusions.js';
+import {
   blendPromotedIntoResultsWithServed,
   fetchPromotedListingsForQuery,
   recordPromotionImpressions,
@@ -165,12 +169,16 @@ export async function computeSearchResults(
   acceptsOffers: boolean = false,
   /** Optional seller-reputation floor (0-5). Unrated sellers never pass. */
   minSellerRating: number | undefined = undefined,
+  /** Viewer hard-exclusion set (lib/viewerExclusions.ts) — hidden listings
+   *  leave the page, the match count and the trgm fallback together. */
+  excludeListingIds: string[] | undefined = undefined,
 ): Promise<Omit<CachedSearchResult, 'cachedAt' | 'fromCache' | 'stale'>> {
   const offset = (page - 1) * limit;
 
   const filterInput: ListingFilterInput = {
     q, category, categories, condition, conditions, size, brands, sizes,
     priceMin, priceMax, sustainableOnly, includeSold, acceptsOffers,
+    excludeListingIds,
   };
   const primaryPredicate = await buildListingPredicate(dbPool, 'search', 'primary', filterInput);
 
@@ -861,6 +869,10 @@ export const registerSearchExtendedRoutes = ({
       /** Rating floor the buyer set â€” sponsored units must obey it too. */
       minSellerRating?: number;
     },
+    /** Viewer hard-exclusion set resolved once per request — a hidden
+     *  listing is never a paid candidate, so it can never enter the
+     *  blend's served set or an impression row (served-set discipline). */
+    excludedListingIds: string[] = [],
   ): Promise<SearchListingItem[]> => {
     try {
       const viewerId = request.authUser?.userId ?? null;
@@ -869,6 +881,8 @@ export const registerSearchExtendedRoutes = ({
       // never violate a filter the buyer set (priceMax, condition, â€¦).
       const candidates = (await fetchPromotedListingsForQuery(db, {
         query: q,
+        excludeListingIds:
+          excludedListingIds.length > 0 ? excludedListingIds : undefined,
         filters: {
           category: filters.category ?? null,
           categories: filters.categories ?? null,
@@ -981,6 +995,57 @@ export const registerSearchExtendedRoutes = ({
     const categoryList = listingCsvValues(categories, facetEncoding)?.sort();
     const conditionList = listingCsvValues(conditions, facetEncoding)?.sort();
 
+    // ── Viewer hard exclusion (search-department closure) ────────────────
+    // The not_interested control previously bound only the personalised
+    // feed serve; a viewer who hid a listing still saw it here, and this
+    // route's cache is keyed without viewer identity. Strategy (Option A —
+    // exclusion at the predicate, exclusion-set hash in the cache key):
+    //
+    //   - The exclusion set is resolved ONCE per request (lib/
+    //     viewerExclusions.ts — the resolver the feed serve shares, so the
+    //     S21-03 reversal semantics cannot drift between surfaces) and
+    //     feeds three consumers from that single resolution: the organic
+    //     SQL + match count + trgm fallback (buildListingPredicate), the
+    //     cache identity below, and the promoted-candidate filter. Cost:
+    //     two indexed point reads on user_id for authenticated viewers,
+    //     zero for anonymous traffic (no identity, nothing to resolve).
+    //   - Cache key: a hash of the SORTED exclusion set, present ONLY when
+    //     the set is non-empty. Viewers with no exclusions — anonymous
+    //     traffic and every viewer who never exercised the control — keep
+    //     byte-identical keys and keep sharing the global entries, so the
+    //     hit rate is untouched for the common case. Viewers who DID hide
+    //     something get set-keyed entries: they share with any other
+    //     viewer holding the identical set, and each entry lives at most
+    //     the 60s TTL + 120s grace, so the fragmentation is bounded to
+    //     the (small) hide-active population — not per-viewer-for-everyone.
+    //   - Truthfulness: a hash hit proves the entry was computed under the
+    //     viewer's CURRENT exclusion set (the hash and the SQL bind the
+    //     same resolved set), so the served page, the total and every page
+    //     reflect what is actually served — no post-cache filtering that
+    //     would silently drop rows and desync the count. Rejected
+    //     alternative (per-viewer keys for ALL viewers): fragments the
+    //     shared cache into one entry per viewer per query — the hit rate
+    //     collapses to ~0 for a 60s-TTL cache whose value IS the sharing.
+    //   - Pre-deploy entries need no policy bump: they live in the
+    //     no-exclusion key space, which remains exactly correct for
+    //     no-exclusion viewers; hide-active viewers compute in the new
+    //     set-keyed space and can never read a no-exclusion entry.
+    //   - Fail-open on a read error (logged): a degraded control read
+    //     narrows nothing and never fails a public discovery request —
+    //     the same discipline as the feed's control reads and the
+    //     promotion blend below.
+    const viewerId = request.authUser?.userId ?? null;
+    let excludedListingIds: string[] = [];
+    if (viewerId) {
+      try {
+        excludedListingIds = await resolveViewerExcludedListingIds(readDb, viewerId);
+      } catch (error) {
+        request.log.warn({ err: error, userId: viewerId }, 'Viewer exclusion read failed');
+      }
+    }
+    const viewerExclusionHash =
+      excludedListingIds.length > 0 ? hashViewerExclusionSet(excludedListingIds) : undefined;
+
     // The same filter set the organic query applied â€” sponsored units are
     // held to it too (see applyPromotedSlots).
     const promotionFilters = {
@@ -1011,7 +1076,15 @@ export const registerSearchExtendedRoutes = ({
     // two new fields for one 60s TTL (120s grace) before it is recomputed â€”
     // it never carries a wrong rating.
     type SearchListingsCacheParams = SearchQueryParams & {
-      filters: NonNullable<SearchQueryParams['filters']> & { minSellerRating?: number };
+      filters: NonNullable<SearchQueryParams['filters']> & {
+        minSellerRating?: number;
+        /** Viewer-exclusion set identity (see the strategy note above).
+         *  Typed here rather than widening SearchQueryParams in lib —
+         *  same precedent as minSellerRating; the generic filters hash
+         *  covers it, and `undefined` is dropped by the hash normaliser
+         *  so no-exclusion viewers keep the pre-existing keys. */
+        viewerExclusionHash?: string;
+      };
     };
     const cacheParams: SearchListingsCacheParams = {
       q,
@@ -1029,6 +1102,7 @@ export const registerSearchExtendedRoutes = ({
         acceptsOffers,
         minSellerRating,
         includeSold,
+        viewerExclusionHash,
       },
       sort,
       page,
@@ -1040,7 +1114,7 @@ export const registerSearchExtendedRoutes = ({
       const freshResult = await computeSearchResults(
         readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
         searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
-        minSellerRating,
+        minSellerRating, excludedListingIds,
       );
       await setCachedSearchResult(redis, cacheParams, freshResult);
     };
@@ -1071,17 +1145,17 @@ export const registerSearchExtendedRoutes = ({
 
       return {
         ...cached,
-        items: await applyPromotedSlots(request, cachedItems, q, promotionFilters),
+        items: await applyPromotedSlots(request, cachedItems, q, promotionFilters, excludedListingIds),
         fromCache: true,
         responseTimeMs,
       };
     }
 
-    // â”€â”€ Cache miss: compute results from DB â”€â”€
+    // Cache miss: compute results from DB
     const computed = await computeSearchResults(
       readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
       searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
-      minSellerRating,
+      minSellerRating, excludedListingIds,
     );
 
     const responseTimeMs = Date.now() - startTime;
@@ -1101,7 +1175,7 @@ export const registerSearchExtendedRoutes = ({
 
     return {
       ...computed,
-      items: await applyPromotedSlots(request, computed.items as SearchListingItem[], q, promotionFilters),
+      items: await applyPromotedSlots(request, computed.items as SearchListingItem[], q, promotionFilters, excludedListingIds),
       fromCache: false,
       responseTimeMs,
     };

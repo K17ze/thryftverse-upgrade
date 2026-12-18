@@ -57,7 +57,7 @@ const isFallbackQuery = (text: string) =>
   text.includes("POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title)))");
 const isMediaQuery = (text: string) => text.includes("FROM listing_images");
 
-function fakeDb(matcher: (text: string) => QueryResult | undefined) {
+function fakeDb(matcher: (text: string, params?: unknown[]) => QueryResult | undefined) {
   const calls: Array<{ text: string; params?: unknown[] }> = [];
   const db = {
     calls,
@@ -66,7 +66,7 @@ function fakeDb(matcher: (text: string) => QueryResult | undefined) {
       params?: unknown[],
     ): Promise<QueryResult<T>> {
       calls.push({ text, params });
-      return (matcher(text) ?? empty()) as QueryResult<T>;
+      return (matcher(text, params) ?? empty()) as QueryResult<T>;
     },
     fallbackCalls() {
       return calls.filter((c) => isFallbackQuery(c.text));
@@ -75,8 +75,23 @@ function fakeDb(matcher: (text: string) => QueryResult | undefined) {
   return db;
 }
 
-async function buildApp(db: ReturnType<typeof fakeDb>, redis = createMockRedis()) {
+async function buildApp(
+  db: ReturnType<typeof fakeDb>,
+  redis = createMockRedis(),
+  viewerId?: string,
+) {
   const app = Fastify();
+  if (viewerId) {
+    // /search/listings is a public route with optional auth — the harness
+    // stands in for optionalAuthenticate attaching the viewer.
+    app.addHook("preHandler", async (request) => {
+      (request as { authUser?: { userId: string; role: string; sessionId: string } }).authUser = {
+        userId: viewerId,
+        role: "user",
+        sessionId: "sess_test",
+      };
+    });
+  }
   registerSearchExtendedRoutes({
     app,
     db: db as unknown as Pool,
@@ -424,4 +439,499 @@ test("the promoted-slot fetch receives the full explicit filter set", async () =
     params.some((p) => Array.isArray(p) && p.includes("UK 9")),
     "sizes[] is bound as an array param",
   );
+});
+
+// ── Viewer hard exclusion (search-department closure) ───────────────────────
+//
+// The not_interested control must bind where it was exercised: a viewer who
+// hid a listing no longer receives it from /search/listings, the match count
+// describes the excluded set, and the response cache can never serve a page
+// computed under a different exclusion set. The scripted pool stands in for
+// Postgres honouring the bound `NOT (l.id = ANY($n))` clause — when the
+// served SQL carries the exclusion, hidden ids are dropped from the returned
+// rows; without the clause they would all be served, which is exactly the
+// regression these locks fail on. Live Postgres behaviour remains pending
+// (the clause binding is asserted; row-dropping is simulated).
+
+const isExclusionInteractionsQuery = (text: string) =>
+  text.includes("FROM interactions") &&
+  text.includes("'not_interested', 'report_content'");
+const isItemMutationQuery = (text: string) =>
+  text.includes("FROM user_intent_mutations") && text.includes("ROW_NUMBER");
+const hasExclusionClause = (text: string) => text.includes("NOT (l.id = ANY(");
+
+/** True when this call's bound params include the exclusion array holding `id`. */
+function callBindsExclusion(
+  call: { text: string; params?: unknown[] },
+  id: string,
+): boolean {
+  return (
+    hasExclusionClause(call.text) &&
+    (call.params ?? []).some(
+      (p) => Array.isArray(p) && p.includes(id),
+    )
+  );
+}
+
+/**
+ * The scripted-pool stand-in for the DB honouring the bound NOT clause:
+ * hidden ids bound in the exclusion are dropped from the fixture rows.
+ */
+function serveHonouringExclusion(
+  call: { text: string; params?: unknown[] },
+  allRows: Array<{ id: string }>,
+): Array<{ id: string }> {
+  if (!hasExclusionClause(call.text)) return allRows;
+  const bound = new Set(
+    (call.params ?? []).flatMap((p) => (Array.isArray(p) ? (p as string[]) : [])),
+  );
+  return allRows.filter((row) => !bound.has(row.id));
+}
+
+const HIDDEN_INTERACTION = {
+  listing_id: "lst_1",
+  action: "not_interested",
+  created_at: "2026-12-01T00:00:00.000Z",
+};
+
+function listingRow(id: string, title: string) {
+  return { ...LISTING_ROW, id, title };
+}
+
+/** A cache payload the route's freshness guard accepts (current policy +
+ *  reputation facts), so a fromCache assertion can only pass because the
+ *  cache identity matched — not because the guard forced a recompute. */
+function cachePayload(items: unknown[], total: number) {
+  return {
+    ok: true,
+    query: "nike",
+    total,
+    decision: {
+      policyVersion: "listing-search-postgres-v3.2",
+      capabilityLevel: "postgres_lexical",
+      fallback: false,
+    },
+    items: items.map((item) => ({
+      ...(item as object),
+      sellerRating: 4.5,
+      sellerFeedbackCount: 12,
+    })),
+  };
+}
+
+const isCountQuery = (text: string) => text.includes("COUNT(DISTINCT l.id)");
+
+test("a viewer who hid a listing does not receive it — the exclusion binds the page, the count and the served set", async () => {
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) return rows([HIDDEN_INTERACTION]);
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 1 }]);
+      const fixture = [listingRow("lst_1", "hidden jacket"), listingRow("lst_2", "visible jacket")];
+      return rows(serveHonouringExclusion({ text, params }, fixture));
+    }
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db, createMockRedis(), "usr_viewer");
+  try {
+    const res = await app.inject({ method: "GET", url: "/search/listings?q=nike" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { total: number; items: Array<{ id: string }> };
+
+    // The hidden listing is not served, and the total describes the set
+    // that actually is (the count ran under the same exclusion).
+    assert.equal(body.total, 1);
+    assert.deepEqual(body.items.map((i) => i.id), ["lst_2"]);
+
+    // The exclusion bound the page SELECT and the match COUNT — no
+    // post-cache filtering anywhere, so the count cannot desync the page.
+    const pageCall = db.calls.find((c) => isFtsQuery(c.text) && !isCountQuery(c.text));
+    assert.ok(pageCall, "the page query should have run");
+    assert.ok(
+      callBindsExclusion(pageCall, "lst_1"),
+      "the organic page SQL must bind the viewer's exclusion set",
+    );
+    const countCall = db.calls.find((c) => isFtsQuery(c.text) && isCountQuery(c.text));
+    assert.ok(countCall, "the match count should have run");
+    assert.ok(
+      callBindsExclusion(countCall, "lst_1"),
+      "the match count must run under the same exclusion — truthful total",
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test("the trgm fallback leg carries the exclusion — a hidden listing cannot re-enter via the typo path", async () => {
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) return rows([HIDDEN_INTERACTION]);
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) {
+      // Primary matched nothing → the fallback leg runs.
+      if (isCountQuery(text)) return rows([{ total: 0 }]);
+      return empty();
+    }
+    if (isFallbackQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 1 }]);
+      const fixture = [listingRow("lst_1", "hidden jacket"), listingRow("lst_2", "visible jacket")];
+      return rows(serveHonouringExclusion({ text, params }, fixture));
+    }
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db, createMockRedis(), "usr_viewer");
+  try {
+    const res = await app.inject({ method: "GET", url: "/search/listings?q=nikee" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as {
+      fallback?: boolean;
+      total: number;
+      items: Array<{ id: string }>;
+    };
+    assert.equal(body.fallback, true);
+    assert.deepEqual(body.items.map((i) => i.id), ["lst_2"]);
+    assert.equal(body.total, 1);
+
+    const fallbackPage = db.fallbackCalls().find((c) => !isCountQuery(c.text));
+    assert.ok(fallbackPage, "the fallback page query should have run");
+    assert.ok(
+      callBindsExclusion(fallbackPage, "lst_1"),
+      "the fallback leg must bind the exclusion too",
+    );
+    const fallbackCount = db.fallbackCalls().find((c) => isCountQuery(c.text));
+    assert.ok(fallbackCount, "the fallback count should have run");
+    assert.ok(
+      callBindsExclusion(fallbackCount, "lst_1"),
+      "the fallback count must run under the same exclusion",
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test("anonymous and exclusion-free viewers keep sharing the global cache entry", async () => {
+  const redis = createMockRedis();
+  // The route's filter bag carries the wire defaults (includeSold /
+  // sustainableOnly / acceptsOffers all default to false, and `false`
+  // survives the hash normaliser — only undefined/null/'' drop), so the
+  // seed must carry them too or the keys diverge for an unrelated reason.
+  await setCachedSearchResult(
+    redis,
+    {
+      q: "nike",
+      page: 1,
+      limit: 24,
+      filters: { includeSold: false, sustainableOnly: false, acceptsOffers: false },
+    },
+    cachePayload([listingRow("lst_1", "shared jacket")], 40),
+  );
+  // No exclusion rows for the authenticated viewer — the resolver runs and
+  // comes back empty.
+  const db = fakeDb((text) => {
+    if (isExclusionInteractionsQuery(text)) return empty();
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) return rows([listingRow("lst_1", "shared jacket")]);
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db, redis);
+  try {
+    // Anonymous: no viewer identity → no exclusion reads at all.
+    const anon = await app.inject({ method: "GET", url: "/search/listings?q=nike" });
+    assert.equal(anon.statusCode, 200);
+    const anonBody = anon.json() as { fromCache?: boolean; total: number };
+    assert.equal(anonBody.fromCache, true);
+    assert.equal(anonBody.total, 40);
+    assert.equal(
+      db.calls.filter((c) => isExclusionInteractionsQuery(c.text) || isItemMutationQuery(c.text)).length,
+      0,
+      "anonymous viewers must not pay for viewer-exclusion reads",
+    );
+
+    // Authenticated but exclusion-free: the resolver runs (empty set), and
+    // the request still reads the SAME global entry — the no-exclusion key
+    // is byte-identical to the pre-exclusion key.
+    const viewerApp = await buildApp(db, redis, "usr_plain");
+    try {
+      const viewer = await viewerApp.inject({ method: "GET", url: "/search/listings?q=nike" });
+      const viewerBody = viewer.json() as { fromCache?: boolean; total: number };
+      assert.equal(viewerBody.fromCache, true);
+      assert.equal(viewerBody.total, 40);
+      assert.equal(
+        db.calls.filter((c) => isExclusionInteractionsQuery(c.text)).length >= 1,
+        true,
+        "authenticated viewers resolve their exclusion set (empty here)",
+      );
+      assert.equal(
+        db.calls.filter((c) => hasExclusionClause(c.text)).length,
+        0,
+        "an empty exclusion set binds no clause — the shared SQL is unchanged",
+      );
+    } finally {
+      await viewerApp.close();
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test("a hide-active viewer never reads the shared no-exclusion cache entry", async () => {
+  const redis = createMockRedis();
+  // The global entry contains the listing this viewer hid. Seeded under
+  // the route's exact no-exclusion key (wire defaults included) so the
+  // ONLY reason for the miss below is the exclusion-set hash.
+  await setCachedSearchResult(
+    redis,
+    {
+      q: "nike",
+      page: 1,
+      limit: 24,
+      filters: { includeSold: false, sustainableOnly: false, acceptsOffers: false },
+    },
+    cachePayload([listingRow("lst_1", "hidden jacket")], 40),
+  );
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) return rows([HIDDEN_INTERACTION]);
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 39 }]);
+      const fixture = [listingRow("lst_1", "hidden jacket"), listingRow("lst_2", "visible jacket")];
+      return rows(serveHonouringExclusion({ text, params }, fixture));
+    }
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db, redis, "usr_viewer");
+  try {
+    const res = await app.inject({ method: "GET", url: "/search/listings?q=nike" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as {
+      fromCache?: boolean;
+      total: number;
+      items: Array<{ id: string }>;
+    };
+    // A page computed without the viewer's exclusions must never be served
+    // to them: the set-keyed entry missed and the page was recomputed.
+    assert.equal(body.fromCache, false);
+    assert.equal(body.total, 39);
+    assert.deepEqual(body.items.map((i) => i.id), ["lst_2"]);
+  } finally {
+    await app.close();
+  }
+});
+
+test("show_fewer never excludes — dampening stays in ranking, the control read never selects it", async () => {
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) {
+      // Fed through even though the SQL filters on the action: the JS
+      // guard is the backstop, the SQL filter is the primary lock.
+      return rows([{ listing_id: "lst_1", action: "show_fewer", created_at: "2026-12-01T00:00:00.000Z" }]);
+    }
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 2 }]);
+      return rows([listingRow("lst_1", "dampened jacket"), listingRow("lst_2", "other jacket")]);
+    }
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db, createMockRedis(), "usr_viewer");
+  try {
+    const res = await app.inject({ method: "GET", url: "/search/listings?q=nike" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { items: Array<{ id: string }> };
+    // Both listings still served — show_fewer is a ranking signal, not a
+    // hard exclusion, and this change must not have turned it into one.
+    assert.deepEqual(body.items.map((i) => i.id), ["lst_1", "lst_2"]);
+    assert.equal(
+      db.calls.filter((c) => hasExclusionClause(c.text)).length,
+      0,
+      "a show_fewer-only viewer binds no exclusion clause",
+    );
+    const interactionQuery = db.calls.find((c) => isExclusionInteractionsQuery(c.text));
+    assert.ok(interactionQuery, "the exclusion read should have run");
+    assert.ok(
+      !interactionQuery.text.includes("show_fewer"),
+      "the exclusion read must not select show_fewer rows",
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test("a late undo lifts the exclusion — the ledger restore reverses the hide in search too", async () => {
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) {
+      // The hide committed first...
+      return rows([{ listing_id: "lst_1", action: "not_interested", created_at: "2026-12-01T00:00:00.000Z" }]);
+    }
+    if (isItemMutationQuery(text)) {
+      // ...and the undo (item-scope 'usual') committed after it (S21-03).
+      return rows([{ target_id: "lst_1", direction: "usual", created_at: "2026-12-02T00:00:00.000Z" }]);
+    }
+    if (isFtsQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 2 }]);
+      return rows([listingRow("lst_1", "restored jacket"), listingRow("lst_2", "other jacket")]);
+    }
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const app = await buildApp(db, createMockRedis(), "usr_viewer");
+  try {
+    const res = await app.inject({ method: "GET", url: "/search/listings?q=nike" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { items: Array<{ id: string }> };
+    // The restored listing is served again — the resolver's reversal
+    // semantics are wired into the route, not just unit-tested.
+    assert.deepEqual(body.items.map((i) => i.id), ["lst_1", "lst_2"]);
+    assert.equal(
+      db.calls.filter((c) => callBindsExclusion(c, "lst_1")).length,
+      0,
+      "a superseded hide must not bind any clause",
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test("pagination stays truthful with exclusions — count, pages and the cached re-serve all describe the excluded set", async () => {
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) return rows([HIDDEN_INTERACTION]);
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 25 }]);
+      const fixture = [listingRow("lst_1", "hidden jacket"), listingRow("lst_2", "page-two jacket")];
+      return rows(serveHonouringExclusion({ text, params }, fixture));
+    }
+    if (isMediaQuery(text)) return empty();
+    return undefined;
+  });
+  const redis = createMockRedis();
+  const app = await buildApp(db, redis, "usr_viewer");
+  try {
+    const url = "/search/listings?q=nike&page=2&limit=24";
+    const first = await app.inject({ method: "GET", url });
+    assert.equal(first.statusCode, 200);
+    const body = first.json() as { total: number; items: Array<{ id: string }> };
+    assert.equal(body.total, 25);
+    assert.deepEqual(body.items.map((i) => i.id), ["lst_2"]);
+
+    const pageCall = db.calls.find((c) => isFtsQuery(c.text) && !isCountQuery(c.text) && c.text.includes("LIMIT"));
+    assert.ok(pageCall, "the page query should have run");
+    assert.ok(callBindsExclusion(pageCall, "lst_1"), "the page must bind the exclusion");
+    assert.deepEqual(pageCall.params?.slice(-2), [24, 24], "page 2 of 24 offsets by 24");
+    const countCall = db.calls.find((c) => isFtsQuery(c.text) && isCountQuery(c.text));
+    assert.ok(countCall, "the count should have run");
+    assert.ok(callBindsExclusion(countCall, "lst_1"), "the count must bind the exclusion");
+
+    // The set-keyed entry round-trips: the same page re-serves with the
+    // same truthful total and the same excluded page.
+    await new Promise((resolve) => setImmediate(resolve));
+    const second = await app.inject({ method: "GET", url });
+    const cached = second.json() as { fromCache?: boolean; total: number; items: Array<{ id: string }> };
+    assert.equal(cached.fromCache, true);
+    assert.equal(cached.total, 25);
+    assert.deepEqual(cached.items.map((i) => i.id), ["lst_2"]);
+  } finally {
+    await app.close();
+  }
+});
+
+// ── Served-set impressions exclude hidden listings ─────────────────────────
+
+const promotedRow = (n: number, id: string) => ({
+  promotion_id: `prm_${n}`,
+  id,
+  seller_id: "usr_ad",
+  title: `Sponsored jacket ${n}`,
+  description: "Paid placement.",
+  price_gbp: "60.00",
+  image_url: null,
+  status: "active",
+  category: "Shoes",
+  brand: "Nike",
+  size: "UK 9",
+  condition: "good",
+  original_price_gbp: null,
+  shipping_method: null,
+  shipping_payer: null,
+  auction_ends_at: null,
+  auction_bid_count: null,
+  auction_current_bid_gbp: null,
+  created_at: "2026-01-11T00:00:00.000Z",
+});
+
+const isPromotedServingQuery = (text: string) =>
+  text.includes("FROM listing_promotions p") && text.includes("spend_day = CURRENT_DATE");
+const isSellerStandingQuery = (text: string) =>
+  text.includes("FROM listings l") && text.includes("INNER JOIN users u") && text.includes("ANY($1::text[])");
+const isImpressionInsert = (text: string) => text.includes("INSERT INTO promotion_impressions");
+
+test("a hidden listing is never a paid candidate — the promoted query binds the exclusion and no impression names it", async () => {
+  // The viewer hid lst_ad_1, which is also a promoted placement.
+  const HIDDEN_PROMOTED = "lst_ad_1";
+  const organicFixture = Array.from({ length: 7 }, (_, i) =>
+    listingRow(`lst_o${i + 1}`, `Organic jacket ${i + 1}`),
+  );
+  const promotedFixture = [promotedRow(1, HIDDEN_PROMOTED), promotedRow(2, "lst_ad_2")];
+  const db = fakeDb((text, params) => {
+    if (isExclusionInteractionsQuery(text)) {
+      return rows([{ listing_id: HIDDEN_PROMOTED, action: "not_interested", created_at: "2026-12-01T00:00:00.000Z" }]);
+    }
+    if (isItemMutationQuery(text)) return empty();
+    if (isFtsQuery(text)) {
+      if (isCountQuery(text)) return rows([{ total: 7 }]);
+      return rows(serveHonouringExclusion({ text, params }, organicFixture));
+    }
+    if (isMediaQuery(text)) return empty();
+    if (isPromotedServingQuery(text)) {
+      return rows(serveHonouringExclusion({ text, params }, promotedFixture));
+    }
+    if (isSellerStandingQuery(text)) {
+      const ids = Array.isArray(params?.[0]) ? (params[0] as string[]) : [];
+      return rows(
+        ids.map((id) => ({
+          listing_id: id,
+          seller_id: "usr_ad",
+          seller_username: "sponsored_seller",
+          avg_rating: "4.80",
+          review_count: "120",
+        })),
+      );
+    }
+    return undefined;
+  });
+  const app = await buildApp(db, createMockRedis(), "usr_viewer");
+  try {
+    const res = await app.inject({ method: "GET", url: "/search/listings?q=nike" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { items: Array<{ id: string; promoted?: boolean }> };
+
+    // The promoted serving query bound the hidden listing out of the
+    // candidate set at the source — exclusion composes with the blend.
+    const promotedCall = db.calls.find((c) => isPromotedServingQuery(c.text));
+    assert.ok(promotedCall, "the promoted serving query should have run");
+    assert.ok(
+      callBindsExclusion(promotedCall, HIDDEN_PROMOTED),
+      "the promoted candidate query must bind the viewer's exclusion set",
+    );
+
+    // 7 organics reach the slot-6 boundary: one slotted unit (the only
+    // surviving candidate) — the hidden listing is not in the page.
+    const promoted = body.items.filter((i) => i.promoted);
+    assert.equal(promoted.length, 1);
+    assert.equal(promoted[0]!.id, "lst_ad_2");
+    assert.equal(body.items.some((i) => i.id === HIDDEN_PROMOTED), false);
+
+    // Served-impression discipline: the recorded impression names only the
+    // unit the response actually carried — never the hidden listing.
+    const inserts = db.calls.filter((c) => isImpressionInsert(c.text));
+    assert.equal(inserts.length, 1);
+    const impressionParams = (inserts[0]!.params ?? []) as unknown[];
+    assert.ok(!impressionParams.includes(HIDDEN_PROMOTED), "no impression may name a hidden listing");
+    assert.deepEqual(impressionParams, ["prm_2", "lst_ad_2", "usr_viewer", "search"]);
+  } finally {
+    await app.close();
+  }
 });

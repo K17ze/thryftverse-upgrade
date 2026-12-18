@@ -85,6 +85,12 @@ export interface FetchPromotedOptions {
   filters?: PromotionContextFilters;
   /** Authenticated viewer — their own promoted listings are never served to them. */
   viewerId?: string | null;
+  /** Viewer hard-exclusion set (lib/viewerExclusions.ts). A hidden listing
+   *  is never a paid candidate either: it cannot occupy a slot, so it can
+   *  never enter the blend's served set and no impression row is recorded
+   *  for it — the served-set impression discipline composes with the
+   *  exclusion at the candidate source, not after the blend. */
+  excludeListingIds?: string[];
   /** Max promoted placements to return. */
   limit?: number;
 }
@@ -637,6 +643,16 @@ export async function fetchPromotedListingsForQuery(
   if (options.viewerId) {
     params.push(options.viewerId);
     clauses.push(`p.seller_id <> $${params.length}`);
+  }
+
+  // Viewer hard exclusion — the same resolved set the organic query bound
+  // (buildListingPredicate). Excluding at the candidate source keeps the
+  // served-set impression discipline intact: a hidden listing never
+  // reaches the blend, so it is never in `served` and no impression row
+  // can name it.
+  if (options.excludeListingIds?.length) {
+    params.push(options.excludeListingIds);
+    clauses.push(`NOT (l.id = ANY($${params.length}))`);
   }
 
   const query = options.query?.trim();

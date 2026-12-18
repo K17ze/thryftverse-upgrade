@@ -106,3 +106,40 @@ describe('buildListingPredicate — browse sizes', () => {
     expect(args).toContainEqual(['M', 'L']);
   });
 });
+
+// Viewer hard exclusion (search-department closure): the hide control's
+// resolved listing set binds in the shared predicate so the page, the match
+// count and the trgm fallback all describe the excluded set.
+describe('buildListingPredicate — viewer hard exclusion', () => {
+  it('binds the exclusion set as one NOT clause', async () => {
+    const { conditions, args } = await buildListingPredicate(db, 'search', 'primary', {
+      q: 'nike',
+      excludeListingIds: ['lst_1', 'lst_2'],
+    });
+    expect(conditions.some((c) => /NOT \(l\.id = ANY\(\$\d+\)\)/.test(c))).toBe(true);
+    expect(args).toContainEqual(['lst_1', 'lst_2']);
+  });
+
+  it('emits no clause for an absent or empty set — the common-case predicate is unchanged', async () => {
+    const baseline = await buildListingPredicate(db, 'search', 'primary', { q: 'nike' });
+    const empty = await buildListingPredicate(db, 'search', 'primary', {
+      q: 'nike',
+      excludeListingIds: [],
+    });
+    // Byte-identical conditions and args: viewers without exclusions run
+    // exactly the pre-exclusion SQL (and keep the shared cache entries).
+    expect(empty.conditions).toEqual(baseline.conditions);
+    expect(empty.args).toEqual(baseline.args);
+    expect(
+      empty.conditions.some((c) => c.includes('NOT (l.id = ANY(')),
+    ).toBe(false);
+  });
+
+  it('applies the exclusion in browse mode too — the shared owner serves both', async () => {
+    const { conditions, args } = await buildListingPredicate(db, 'browse', 'browse', {
+      excludeListingIds: ['lst_1'],
+    });
+    expect(conditions.some((c) => /NOT \(l\.id = ANY\(\$\d+\)\)/.test(c))).toBe(true);
+    expect(args).toContainEqual(['lst_1']);
+  });
+});
