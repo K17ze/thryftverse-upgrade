@@ -840,6 +840,23 @@ const pressTestId = (renderer: TestRenderer.ReactTestRenderer, testID: string) =
   act(() => { nodes[0].props.onPress(); });
 };
 
+// The terms block's controls carry no testID — the picker addresses them the
+// way the setup-phase family does: by the accessible label the device
+// announces (AnimatedPressable is mocked to a host 'Pressable'; PriceInput
+// passes its label through to a real TextInput). The `as never` casts are
+// the lotConfig family's grammar for host-element literals.
+const pressableByLabel = (renderer: TestRenderer.ReactTestRenderer, label: string) =>
+  renderer.root.findAll((n) =>
+    n.type === ('Pressable' as never) && n.props?.accessibilityLabel === label);
+const typeIntoLabel = async (renderer: TestRenderer.ReactTestRenderer, label: string, text: string) => {
+  const input = renderer.root.findAll((n) =>
+    n.type === ('TextInput' as never) && n.props?.accessibilityLabel === label);
+  expect(input.length, `expected a TextInput labelled ${label}`).toBe(1);
+  await act(async () => {
+    input[0].props.onChangeText(text);
+  });
+};
+
 describe('useSellerLotControls — the mid-stream add (item 6)', () => {
   const twoLots = () => [
     makeLotAggregate({ id: 'lot-1', listingId: 'listing-1', lotNumber: 1, position: 0 }),
@@ -1135,6 +1152,61 @@ describe('LiveSellerQueueSheet — the add-a-listing picker (item 6)', () => {
     // The sheet returned to the queue — the queue is the receipt.
     expect(byTestId(renderer, 'live-queue-row-lot-1')).toHaveLength(1);
     expect(byTestId(renderer, 'live-add-confirm')).toHaveLength(0);
+  });
+
+  it('buy-now + reserve typed in the picker reach the add action as validated minor units', async () => {
+    // The mid-stream terms flow: the same block the setup phase collects
+    // through (LiveSellerLotTerms + liveLotConfig's ladder), scheduled into
+    // the running show. The wire assertion at the hook level (above) pins
+    // the schedule call; this pins the sheet's half — typed money in,
+    // minor units out, through the same parseMoneyInput the validator ran.
+    const onAddLot = vi.fn(() => Promise.resolve(true));
+    const renderer = renderQueueSheet({ initialMode: 'add', onAddLot });
+    pressTestId(renderer, 'live-add-listing-listing-3');
+
+    const toggle = pressableByLabel(renderer, 'Buy now');
+    expect(toggle).toHaveLength(1);
+    expect(toggle[0].props.accessibilityRole).toBe('switch');
+    await act(async () => {
+      toggle[0].props.onPress();
+    });
+    await typeIntoLabel(renderer, 'Buy now price', '60');
+    await typeIntoLabel(renderer, 'Reserve price', '50');
+
+    await act(async () => {
+      pressTestId(renderer, 'live-add-confirm');
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(onAddLot).toHaveBeenCalledWith(queueSheetListing, {
+      buyNowPriceMinor: 6000,
+      reservePriceMinor: 5000,
+    });
+  });
+
+  it('invalid terms gate the add action — the picker runs the setup\'s ladder', async () => {
+    const onAddLot = vi.fn(() => Promise.resolve(true));
+    const renderer = renderQueueSheet({ initialMode: 'add', onAddLot });
+    pressTestId(renderer, 'live-add-listing-listing-3');
+
+    const toggle = pressableByLabel(renderer, 'Buy now');
+    await act(async () => {
+      toggle[0].props.onPress();
+    });
+    // The listing is £40 — a buy-now at it is outrun by the first accepted
+    // bid, the same refusal the setup phase and the validator enforce.
+    await typeIntoLabel(renderer, 'Buy now price', '40');
+    expect(allText(renderer)).toContain('Buy now must be greater than the listing price');
+
+    const confirm = byTestId(renderer, 'live-add-confirm')[0];
+    expect(confirm.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(confirm.props.disabled).toBe(true);
+    await act(async () => {
+      confirm.props.onPress();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    // No unvalidated money schedules — the builder-side guard holds even
+    // if the press lands.
+    expect(onAddLot).not.toHaveBeenCalled();
   });
 
   it('the add action states its submitting state while the schedule is in flight', () => {

@@ -2938,6 +2938,15 @@ app.post('/co-own/assets', async (request, reply) => {
 });
 
 // ── Settlement status ──
+//
+// Consumer map (annotated 2026-12-18 — co-own research item 5 flagged this
+// route as an orphan candidate; verification found live consumers, so it
+// is NOT internal): the NATIVE client does not consume it — the native UI
+// covers settlement facts via /users/:id/market-history and the wallet
+// ledger. The WEB client does: fetchCoOwnSettlements (web/src/lib/api/
+// services/coownHistory.ts) → useCoOwnSettlements → the portfolio's
+// settlements section. Kept live for both; do not remove or repurpose
+// without checking the web consumers above.
 
 app.get('/co-own/settlements', async (request, reply) => {
   if (!request.authUser) {
@@ -3210,6 +3219,17 @@ app.get('/co-own/assets/:assetId/my-orders', async (request, reply) => {
 // missed resting orders on unheld/unwatched/unlisted markets — this is
 // the complete read. `assetTitle` rides along so rows render without a
 // second asset lookup.
+//
+// Consumer map (annotated 2026-12-18 — co-own research item 5 flagged
+// this route as an orphan candidate; verification found live consumers,
+// so it is NOT internal): the NATIVE client does not consume it — native
+// covers open-order facts via the per-asset order reads and the
+// market-history ledger. The WEB client does: fetchCoOwnMyOrders
+// (web/src/lib/api/services/coown.ts) → useCoOwnOrders → the portfolio,
+// asset-detail and orders workflows. This is also the ready backend for
+// an account-wide activity feed (the Robinhood ACTIVITY_FEED shape) if
+// one is ever wanted natively. Kept live; do not remove or repurpose
+// without checking the web consumers above.
 // ---------------------------------------------------------------------------
 
 app.get('/co-own/my-orders', async (request, reply) => {
@@ -3548,6 +3568,15 @@ app.get('/co-own/assets/:assetId/executions', async (request, reply) => {
 // One bounded read across every Co-Own market so clients don't fan out
 // per-asset (the N+1 pattern this replaces). Counterparties and side
 // are never exposed — the tape prints units, price and time only.
+//
+// Consumer map (annotated 2026-12-18 — co-own research item 5 flagged
+// this route as an orphan candidate; verification found live consumers,
+// so it is NOT internal): the NATIVE client does not consume it — the
+// native asset ledger renders per-asset rows through
+// /co-own/assets/:assetId/executions. The WEB client does:
+// fetchCoOwnGlobalExecutions (web/src/lib/api/services/coown.ts) →
+// useMarketTape → MarketTapeView. Kept live; do not remove or repurpose
+// without checking the web consumers above.
 app.get('/co-own/executions', async (request, reply) => {
   const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(500).default(100),

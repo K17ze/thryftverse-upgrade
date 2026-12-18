@@ -6,6 +6,18 @@
  * /co-own/distributions endpoint. Per AGENTS.md §11, the backend is
  * authoritative — this screen shows real data with proper loading/error/empty
  * states.
+ *
+ * No first-distribution celebration lives here by design (co-own research
+ * item 6, evaluated 2026-12-18 — skipped, not missed): the money's arrival
+ * happens off this surface (settlement runs server-side), so opening the
+ * ledger is passive observation, not the moment an S3 success treatment
+ * belongs to; a treatment gated on the settled count would need new
+ * persisted "seen" state to stay one-time — without it, it re-fires on
+ * every open while the ledger holds exactly one settled row; and a success
+ * haptic on mount is the passive-transition haptic the motion grammar
+ * prohibits. The austere ledger composition (hero number on canvas, no
+ * chrome) has no home for a celebration surface either. The research
+ * explicitly permits skipping.
  */
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
