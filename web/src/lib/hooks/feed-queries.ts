@@ -28,9 +28,12 @@ import { useCallback, useRef } from 'react';
 import { data, DATA_MODE } from '@/lib/api/client';
 import * as feedService from '@/lib/api/services/feed';
 import * as recommendations from '@/lib/api/services/recommendations';
+import * as socialService from '@/lib/api/services/social';
+import type { LookWithCounts } from '@/lib/api/services/social';
 import type {
   DiscoveryFeedUnit,
   DiscoveryListingSummary,
+  Listing,
 } from '@/lib/contracts/domain';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useFeedPrefs } from '@/lib/feedPrefs';
@@ -141,13 +144,45 @@ export function useHomeFeed() {
   });
 }
 
+/** One page of the Following window — TWO sources, the account's union
+ *  (native useFollowingFeed's model): followed sellers' listings and
+ *  followed creators' published looks, each lane carrying its own cursor.
+ *  The screen interleaves them by recency; `hasMore` is true while EITHER
+ *  lane has ground to cover. */
+export interface FollowingFeedPage {
+  items: Listing[];
+  looks: LookWithCounts[];
+  nextCursor: string | null;
+  nextLooksCursor: string | null;
+  /** The looks lane ended (the server offered no cursor). Distinct from
+   *  a failed read, which leaves it false so the next page re-reads. */
+  looksDone: boolean;
+  hasMore: boolean;
+}
+
+/** The lane cursors a continuation page carries. `looksDone` short-circuits
+ *  the looks read once the lane ended — re-reading it with no cursor would
+ *  reset it to its first page. */
+interface FollowingPageParam {
+  listingsCursor?: string;
+  looksCursor?: string;
+  looksDone?: boolean;
+}
+
 /**
- * Following feed — the authoritative live source: GET
- * /feed/following/listings returns followed sellers' active listings in
- * one joined query (native semantic: per-seller inventory fetch, merged
- * newest-first). Disabled unless live + signed in — the caller keeps the
- * local-follows fixture path for guest/fixture sessions. `staleTime` is
- * 0 so a follow/unfollow mutation is reflected on the next mount.
+ * Following feed — the authoritative live source, a window over TWO
+ * sources: GET /feed/following/listings (followed sellers' active
+ * listings, one joined query) plus GET /looks?sort=following (followed
+ * creators' published looks through the same visibility gate). The lanes
+ * page independently — `hasMore` is true while either has ground to
+ * cover, so the feed continues past the listings window as long as looks
+ * remain. A failed looks page is swallowed with its cursor held and
+ * re-read on the next page (a looks outage never blanks or errors the
+ * listings feed); a failed LISTINGS page keeps the query's error
+ * semantics — the loaded window stays and the footer owns the retry.
+ * Disabled unless live + signed in — the caller keeps the local-follows
+ * fixture path for guest/fixture sessions. `staleTime` is 0 so a
+ * follow/unfollow mutation is reflected on the next mount.
  */
 export function useFollowingFeed(enabled: boolean) {
   const { user } = useSession();
@@ -155,10 +190,52 @@ export function useFollowingFeed(enabled: boolean) {
   return useInfiniteQuery({
     queryKey: ['following-feed', DATA_MODE, userId ?? 'guest'],
     enabled: enabled && DATA_MODE === 'live' && userId !== null,
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) =>
-      feedService.fetchFollowingListings(signal, { cursor: pageParam, limit: 24 }),
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    initialPageParam: undefined as FollowingPageParam | undefined,
+    queryFn: async ({ pageParam, signal }): Promise<FollowingFeedPage> => {
+      const wantsLooksPage = !pageParam?.looksDone;
+      const [listingsPage, looksPage] = await Promise.all([
+        feedService.fetchFollowingListings(signal, {
+          cursor: pageParam?.listingsCursor,
+          limit: 24,
+        }),
+        // The looks lane pages on its own cursor. A failed looks page is
+        // swallowed here: the lane's cursor is held and the next page
+        // re-reads it, so a looks outage never blanks the listings feed.
+        wantsLooksPage
+          ? socialService
+              .fetchLooksPage(
+                {
+                  sort: 'following',
+                  limit: 24,
+                  ...(pageParam?.looksCursor ? { cursor: pageParam.looksCursor } : {}),
+                },
+                signal,
+              )
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      const nextLooksCursor = looksPage
+        ? looksPage.nextCursor
+        : (pageParam?.looksCursor ?? null);
+      const looksDone = looksPage ? !looksPage.nextCursor : Boolean(pageParam?.looksDone);
+      return {
+        items: listingsPage.items,
+        looks: looksPage?.items ?? [],
+        nextCursor: listingsPage.nextCursor,
+        nextLooksCursor,
+        looksDone,
+        // The feed continues while EITHER lane does.
+        hasMore: Boolean(listingsPage.nextCursor) || !looksDone,
+      };
+    },
+    getNextPageParam: (last) =>
+      last.hasMore
+        ? {
+            ...(last.nextCursor ? { listingsCursor: last.nextCursor } : {}),
+            ...(last.nextLooksCursor ? { looksCursor: last.nextLooksCursor } : {}),
+            ...(last.looksDone ? { looksDone: true } : {}),
+          }
+        : undefined,
   });
 }
 

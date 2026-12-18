@@ -329,7 +329,7 @@ export function useSellerOverview(period: SellerPeriod) {
           sellerHubService.fetchSellerAnalyticsDaily(user.id, period),
           // Received offers power the funnel's middle stage — a soft-fail
           // (null) degrades to an honest "—" rather than a fake count.
-          commerceService.fetchOffers().then((rows) => {
+          commerceService.fetchOffers().then(({ offers: rows }) => {
             const days = period === '7d' ? 7 : period === '30d' ? 30 : 90;
             const cutoff = Date.now() - days * 86_400_000;
             return rows.filter(
@@ -1774,7 +1774,7 @@ export function useSellerAnalytics(range: SellerAnalyticsRange | null) {
           sellerHubService.fetchSellerAnalyticsDaily(user.id, '90d'),
           commerceService
             .fetchOffers()
-            .then((rows) =>
+            .then(({ offers: rows }) =>
               rows.filter(
                 (o) =>
                   o.sellerId === user.id &&

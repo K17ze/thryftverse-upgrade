@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import {
   isStandingOffer,
@@ -25,8 +29,31 @@ import { formatPrice } from '@/lib/utils/format';
 
 export type OfferTab = 'received' | 'sent';
 
-export const offersQueryKey = (viewerId: string, listingId: string | null = null) =>
-  ['offers', 'lifecycle', viewerId, listingId ?? 'all'] as const;
+/** The window's server-side status filter. 'all' sends no status param —
+ *  the pre-filter behavior; 'pending' and 'closed' are the route's family
+ *  arms (live rows awaiting a response / every row that is not). */
+export type OfferStatusFilter = 'all' | 'pending' | 'closed';
+
+/** One page of the offers window as the board holds it — the wire rows
+ *  mapped to board rows plus the paging facts the read carried. */
+interface OffersWindowPage {
+  rows: OfferBoardRow[];
+  nextCursor: string | null;
+  serverNow: string | null;
+  hasMore: boolean;
+}
+
+/** One page of the offers window. The server caps a page at 100; 50 keeps
+ *  the first page's fan-out of detail lookups bounded — the native
+ *  OffersScreen's page size. */
+const OFFERS_PAGE_SIZE = 50;
+
+export const offersQueryKey = (
+  viewerId: string,
+  listingId: string | null = null,
+  statusFilter: OfferStatusFilter = 'all',
+) =>
+  ['offers', 'lifecycle', viewerId, listingId ?? 'all', statusFilter] as const;
 
 export function useOffersWorkflow() {
   const router = useRouter();
@@ -38,40 +65,76 @@ export function useOffersWorkflow() {
   const searchParams = useSearchParams();
   const scopedListingId = searchParams.get('listing');
 
-  const offersQuery = useQuery({
-    queryKey: offersQueryKey(viewerId, scopedListingId),
+  // The window's server-side status filter. The filter lives in the query
+  // key AND the wire request: a filter change opens a new window (a fresh
+  // first page under the new predicate) instead of refetching the old one —
+  // the honest invalidation, no client-side second guess of the server's
+  // predicate.
+  const [statusFilter, setStatusFilter] = useState<OfferStatusFilter>('all');
+
+  const mapBoardRow = (o: commerceService.ListingOffer): OfferBoardRow => ({
+    id: o.id,
+    listingId: o.listingId,
+    buyerId: o.buyerId,
+    sellerId: o.sellerId,
+    amount: o.offerPriceGbp,
+    originalPrice: o.originalPriceGbp ?? o.offerPriceGbp,
+    status: o.status,
+    offeredByUserId: o.offeredByUserId,
+    counterRound: o.counterRound,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt ?? o.createdAt,
+    expiresAt: o.expiresAt,
+    conversationId: o.conversationId ?? null,
+    parentOfferId: o.parentOfferId ?? null,
+    metadata: o.metadata ?? null,
+    reservationStatus: o.reservationStatus ?? null,
+    expiredAt: o.expiredAt ?? null,
+    ...(o.orderId ? { orderId: o.orderId } : {}),
+  });
+
+  // The window is one server-paged list: the first page under the active
+  // status filter, appended by keyset cursor while the reader asks for
+  // more. The Received/Sent segments are an authorship split of whatever
+  // the window holds — a client-side view, not a second wire dimension —
+  // so paging and the filter compose without a second axis on the request.
+  // The 15s poll refetches every loaded page (the auctions board's
+  // discipline): a poll that reset to page one would silently drop the
+  // rows the reader already walked to.
+  const offersQuery = useInfiniteQuery({
+    queryKey: offersQueryKey(viewerId, scopedListingId, statusFilter),
     enabled: DATA_MODE === 'live' && viewerId !== '',
-    queryFn: async ({ signal }): Promise<OfferBoardRow[]> => {
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }): Promise<OffersWindowPage> => {
       // Per-listing read when the board is scoped — GET
       // /listings/:id/offers narrows server-side (the seller sees every
-      // offer on their listing, a buyer only their own). The
-      // /users/me/offers read + client filter is the fixture fallback.
-      const rows = scopedListingId
-        ? await commerceService.fetchListingOffers(scopedListingId, undefined, signal)
-        : await commerceService.fetchOffers(signal);
-      return rows.map(
-        (o): OfferBoardRow => ({
-          id: o.id,
-          listingId: o.listingId,
-          buyerId: o.buyerId,
-          sellerId: o.sellerId,
-          amount: o.offerPriceGbp,
-          originalPrice: o.originalPriceGbp ?? o.offerPriceGbp,
-          status: o.status,
-          offeredByUserId: o.offeredByUserId,
-          counterRound: o.counterRound,
-          createdAt: o.createdAt,
-          updatedAt: o.updatedAt ?? o.createdAt,
-          expiresAt: o.expiresAt,
-          conversationId: o.conversationId ?? null,
-          parentOfferId: o.parentOfferId ?? null,
-          metadata: o.metadata ?? null,
-          reservationStatus: o.reservationStatus ?? null,
-          expiredAt: o.expiredAt ?? null,
-          ...(o.orderId ? { orderId: o.orderId } : {}),
-        }),
+      // offer on their listing, a buyer only their own) and carries the
+      // status filter, but does not page (one negotiation surface). The
+      // unscoped window pages by keyset cursor.
+      if (scopedListingId) {
+        const rows = await commerceService.fetchListingOffers(
+          scopedListingId,
+          statusFilter === 'all' ? undefined : { status: statusFilter },
+          signal,
+        );
+        return { rows: rows.map(mapBoardRow), nextCursor: null, serverNow: null, hasMore: false };
+      }
+      const page = await commerceService.fetchOffers(
+        {
+          ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+          ...(pageParam ? { cursor: pageParam } : {}),
+          limit: OFFERS_PAGE_SIZE,
+        },
+        signal,
       );
+      return {
+        rows: page.offers.map(mapBoardRow),
+        nextCursor: page.hasMore ? page.nextCursor : null,
+        serverNow: page.serverNow,
+        hasMore: page.hasMore,
+      };
     },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
     refetchInterval: 15_000,
   });
 
@@ -83,7 +146,9 @@ export function useOffersWorkflow() {
   }, []);
 
   const offers: OfferBoardRow[] | null =
-    DATA_MODE === 'live' ? offersQuery.data ?? null : fixtureOffers;
+    DATA_MODE === 'live'
+      ? (offersQuery.data?.pages ?? []).flatMap((p) => p.rows)
+      : fixtureOffers;
   const loadError = DATA_MODE === 'live' && offersQuery.isError;
 
   const reloadOffers = () => {
@@ -96,9 +161,38 @@ export function useOffersWorkflow() {
   const [confirm, setConfirm] = useState<OfferConfirm | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
 
+  // ── Countdown clock ──
+  // Anchored to the list response's own `serverNow` — the instant the
+  // backend evaluated every row's liveness at — with the skew (server −
+  // device) measured at receipt: the auctions board's serverSkewMs
+  // discipline restated for the offers window. A handset clock alone must
+  // not decide what a row means — a fast phone would retire a live offer,
+  // a slow one would offer a move the server answers 410. A window with no
+  // stamp (empty, or the per-listing read) degrades to the device clock —
+  // honest degradation, never a fabricated time.
+  const serverNowStamp = useMemo(() => {
+    const pages = offersQuery.data?.pages ?? [];
+    for (let i = pages.length - 1; i >= 0; i -= 1) {
+      if (pages[i].serverNow) return pages[i].serverNow as string;
+    }
+    return null;
+  }, [offersQuery.data]);
+  const clockSkewRef = useRef(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    const parsed = serverNowStamp ? Date.parse(serverNowStamp) : NaN;
+    const skew =
+      Number.isFinite(parsed) && offersQuery.dataUpdatedAt
+        ? parsed - offersQuery.dataUpdatedAt
+        : 0;
+    clockSkewRef.current = Number.isFinite(skew) ? skew : 0;
+    setNowMs(Date.now() + clockSkewRef.current);
+  }, [serverNowStamp, offersQuery.dataUpdatedAt]);
+  useEffect(() => {
+    const id = setInterval(
+      () => setNowMs(Date.now() + clockSkewRef.current),
+      30_000,
+    );
     return () => clearInterval(id);
   }, []);
 
@@ -111,18 +205,31 @@ export function useOffersWorkflow() {
     return scopedListingId ? all.filter((o) => o.listingId === scopedListingId) : all;
   }, [offers, scopedListingId]);
 
+  // The window the chips selected. Live mode: the server already applied
+  // the predicate (the filter is in the query key and the wire request) —
+  // re-filtering client-side would only second-guess it. Fixture mode has
+  // no server, so the same family predicate runs here: pending = the
+  // standing rows, closed = everything else.
+  const windowOffers = useMemo(() => {
+    if (DATA_MODE === 'live' || statusFilter === 'all') return scopedOffers;
+    return scopedOffers.filter((o) =>
+      statusFilter === 'pending' ? isLive(o) : !isLive(o),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopedOffers, statusFilter, nowMs]);
+
   const tabCounts = useMemo(() => {
     let received = 0;
     let sent = 0;
-    for (const o of scopedOffers) {
+    for (const o of windowOffers) {
       if (offerDirection(o, viewerId) === 'received') received += 1;
       else sent += 1;
     }
     return { received, sent };
-  }, [scopedOffers, viewerId]);
+  }, [windowOffers, viewerId]);
 
   const visible = useMemo(() => {
-    const rows = scopedOffers.filter((o) => offerDirection(o, viewerId) === tab);
+    const rows = windowOffers.filter((o) => offerDirection(o, viewerId) === tab);
     const awaiting = rows.filter((o) => isLive(o) && o.offeredByUserId !== viewerId);
     const rest = rows.filter((o) => !(isLive(o) && o.offeredByUserId !== viewerId));
     awaiting.sort(
@@ -132,14 +239,25 @@ export function useOffersWorkflow() {
     rest.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
     return [...awaiting, ...rest];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopedOffers, tab, viewerId, nowMs]);
+  }, [windowOffers, tab, viewerId, nowMs]);
 
   const patch = (id: string, partial: Partial<CommerceOffer>) => {
     const stamp = new Date().toISOString();
     if (DATA_MODE === 'live') {
-      queryClient.setQueryData<OfferBoardRow[]>(
-        offersQueryKey(viewerId, scopedListingId), (prev) =>
-        prev?.map((o) => (o.id === id ? { ...o, ...partial, updatedAt: stamp } : o)),
+      queryClient.setQueryData<InfiniteData<OffersWindowPage>>(
+        offersQueryKey(viewerId, scopedListingId, statusFilter),
+        (prev) =>
+          prev
+            ? {
+                ...prev,
+                pages: prev.pages.map((p) => ({
+                  ...p,
+                  rows: p.rows.map((o) =>
+                    o.id === id ? { ...o, ...partial, updatedAt: stamp } : o,
+                  ),
+                })),
+              }
+            : prev,
       );
       return;
     }
@@ -245,7 +363,7 @@ export function useOffersWorkflow() {
     ? resolvedListings.get(scopedListingId)
     : undefined;
 
-  const handleSendCounter = (amount: number, expiryHours?: number) => {
+  const handleSendCounter = (amount: number, expiryHours?: number, message?: string) => {
     if (!counterTarget) return;
     if (DATA_MODE === 'live') {
       void commerceService
@@ -253,6 +371,7 @@ export function useOffersWorkflow() {
           counterPriceGbp: amount,
           expiryHours,
           conversationId: counterTarget.conversationId ?? undefined,
+          ...(message ? { message } : {}),
         })
         .then(() => {
           reloadOffers();
@@ -262,7 +381,7 @@ export function useOffersWorkflow() {
       setCounterTarget(null);
       return;
     }
-    counterOffer(counterTarget, amount, viewerId, expiryHours);
+    counterOffer(counterTarget, amount, viewerId, expiryHours, message);
     setFixtureOffers((prev) => (prev ? [...prev] : prev));
     setCounterTarget(null);
     show(`Counter sent — ${formatPrice(amount)}`, 'success');
@@ -277,12 +396,18 @@ export function useOffersWorkflow() {
     scopedListing,
     tab,
     setTab,
+    statusFilter,
+    setStatusFilter,
     tabCounts,
     offers,
     loadError,
     retryLoad,
     visible,
     nowMs,
+    hasNextPage: DATA_MODE === 'live' && offersQuery.hasNextPage === true,
+    isFetchingNextPage: offersQuery.isFetchingNextPage,
+    isFetchNextPageError: offersQuery.isFetchNextPageError,
+    loadMore: () => void offersQuery.fetchNextPage(),
     handleAction,
     confirm,
     confirmBusy,

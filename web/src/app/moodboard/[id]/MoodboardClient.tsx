@@ -103,6 +103,7 @@ export function MoodboardClient() {
     removeWithUndo,
     removeSelected,
     addItems,
+    addLook,
     setBoardTheme,
     setBoardItems,
     restoreBoardSnapshot,
@@ -330,6 +331,10 @@ export function MoodboardClient() {
         onCloseImport={() => setImportOpen(false)}
         importCandidates={candidates}
         onAddItems={addItems}
+        // Look curation is a live-mode capability: the fixture board model
+        // is listing-keyed and has no look render path, so the fixture
+        // sheet keeps its listing-only grammar.
+        onAddLook={LIVE ? addLook : undefined}
         commentsOpen={commentsOpen}
         onCloseComments={() => {
           setCommentsOpen(false);

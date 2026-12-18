@@ -43,7 +43,9 @@ export interface OfferWireFields {
    *  (listing, buyer, seller) grouping is what the history line walks. */
   parentOfferId?: string | null;
   /** Server-authored metadata — source === 'offer_to_likers' marks the
-   *  seller's fan-out to wishlist likers. */
+   *  seller's fan-out to wishlist likers, 'private_offer' a
+   *  conversation-targeted send; metadata.offerMessage is the author's
+   *  attached note. */
   metadata?: Record<string, unknown> | null;
   /** Accept-side checkout reservation state when the wire carries it
    *  (active | converted | expired | cancelled). */
@@ -183,9 +185,34 @@ export function offerAuthorId(offer: CommerceOffer): string {
   return offer.offeredByUserId || offer.buyerId;
 }
 
-/** True when this row came from the seller's offer-to-likers fan-out. */
-export function isLikerOffer(offer: OfferBoardRow): boolean {
-  return offer.metadata?.source === 'offer_to_likers';
+/** True when this row is a seller-authored private offer — either the
+ *  fan-out's 'offer_to_likers' or a conversation-targeted 'private_offer'
+ *  (the seller composing to one buyer from their chat). Both name the
+ *  same fact on the row: the seller's own price proposal, never a
+ *  counter-offer. The discriminator is server-stamped (the create route
+ *  owns it), so the check reads metadata only. */
+export function isPrivateOfferRow(offer: OfferBoardRow): boolean {
+  const source = offer.metadata?.source;
+  return source === 'offer_to_likers' || source === 'private_offer';
+}
+
+/**
+ * The optional note the round's author wrote alongside this offer, or
+ * null when none was attached — mirror of native offerChains'
+ * readOfferMessage. The server stores the note as `metadata.offerMessage`
+ * (the create/counter routes fold the submitted `message` into the row's
+ * metadata) and every offer read returns metadata, so this is the read
+ * side of the same fact the composer writes. A note that is not a
+ * string, or is only whitespace, states no note — the row renders
+ * nothing rather than an empty quote.
+ */
+export function readOfferMessage(
+  metadata: Record<string, unknown> | null | undefined,
+): string | null {
+  const raw = metadata?.offerMessage;
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
@@ -278,7 +305,11 @@ export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAct
   // fails to resolve renders the honest placeholder — never a fixture
   // ghost standing in for the member's actual negotiation.
   const { byId } = useListingIds([offer.listingId]);
-  const counterpartyId = direction === 'received' ? offer.buyerId : offer.sellerId;
+  // The counterparty is the party that is NOT the viewer — keyed on PARTY,
+  // never on the segment direction. Segments are authorship-keyed: a
+  // buyer's Received holds a seller's counter or private offer, whose
+  // counterparty is the seller, not the buyer the direction would name.
+  const counterpartyId = offer.buyerId === viewerId ? offer.sellerId : offer.buyerId;
   const seller = useSellerSummary(LIVE ? counterpartyId : null);
   const listing = LIVE
     ? byId.get(offer.listingId) ?? null
@@ -307,9 +338,13 @@ export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAct
       ? formatOfferTimeLeft(Date.parse(offer.expiresAt) - nowMs)
       : null;
 
-  // Seller-authored fan-out to wishlist likers — the server stamps it in
-  // metadata.source; the row labels it like the native meta line does.
-  const liker = isLikerOffer(offer);
+  // Seller-authored private offer (fan-out or chat-targeted) — the server
+  // stamps the discriminator in metadata.source; the row labels it like
+  // the native meta line does.
+  const privateOffer = isPrivateOfferRow(offer);
+  // The note the round's author wrote alongside this offer, when they
+  // wrote one — the read side of the fact the composer writes.
+  const note = readOfferMessage(offer.metadata);
 
   // "Earlier: £18 you · £24 @name" — the prior rounds of this negotiation
   // when sibling rows resolve (live mode returns one row per round).
@@ -409,8 +444,16 @@ export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAct
               <Icon name="clock" size={12} />
               {timeAgo(offer.updatedAt)}
             </span>
-            {liker ? <span className="text-text-muted">Private offer</span> : null}
+            {privateOffer ? <span className="text-text-muted">Private offer</span> : null}
           </p>
+          {/* The author's attached note (metadata.offerMessage) — their
+              own words, quoted at secondary strength. Two lines is what
+              a row can carry; the full note is one tap away in the
+              negotiation thread the row opens. A blank note states no
+              note, so nothing renders. */}
+          {note ? (
+            <p className="clamp-2 mt-1 text-meta text-text-secondary">{note}</p>
+          ) : null}
           {/* Chain history — the real per-round record once sibling rows
               resolve; the single-row ladder is the fixture model's
               fallback, where the standing counter lives on the same row
@@ -450,7 +493,7 @@ export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAct
           <p className="clamp-1 text-body text-text-secondary">
             {direction === 'received' ? 'From' : 'To'}{' '}
             <span className="font-medium text-text-primary">@{counterpartyName}</span>
-            {liker ? <span className="text-text-muted"> · Private offer</span> : null}
+            {privateOffer ? <span className="text-text-muted"> · Private offer</span> : null}
           </p>
           <p className="mt-0.5 flex items-center gap-1 text-caption text-text-muted">
             <Icon name="clock" size={12} />

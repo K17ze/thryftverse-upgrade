@@ -347,14 +347,14 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
         counterTarget={workflow.counterTarget}
         counterListing={workflow.counterListing}
         onCloseCounter={() => workflow.setCounterTarget(null)}
-        onSendCounter={(amount, expiryHours) => {
-          if (workflow.counterTarget) workflow.sendCounter(workflow.counterTarget, amount, expiryHours);
+        onSendCounter={(amount, expiryHours, message) => {
+          if (workflow.counterTarget) workflow.sendCounter(workflow.counterTarget, amount, expiryHours, message);
           workflow.setCounterTarget(null);
         }}
         shareOfferListing={workflow.shareOfferListing}
         onCloseShareOffer={() => workflow.setShareOfferId(null)}
-        onSendShareOffer={(amount, expiryHours) => {
-          if (workflow.shareOfferListing) workflow.sendNewOffer(workflow.shareOfferListing, amount, expiryHours);
+        onSendShareOffer={(amount, expiryHours, message) => {
+          if (workflow.shareOfferListing) workflow.sendNewOffer(workflow.shareOfferListing, amount, expiryHours, message);
           workflow.setShareOfferId(null);
         }}
       />

@@ -244,7 +244,7 @@ export function useBuyPanelWorkflow(listing: Listing) {
     }
   };
 
-  const handleSendOffer = (amount: number, expiryHours?: number) => {
+  const handleSendOffer = (amount: number, expiryHours?: number, message?: string) => {
     if (DATA_MODE === 'live') {
       offerKeyRef.current ??= commerceService.newOfferIdempotencyKey();
       setOfferSending(true);
@@ -253,6 +253,7 @@ export function useBuyPanelWorkflow(listing: Listing) {
           originalPriceGbp: listing.price,
           expiryHours,
           idempotencyKey: offerKeyRef.current,
+          ...(message ? { message } : {}),
         })
         .then((offer) => {
           offerKeyRef.current = null;
@@ -284,7 +285,7 @@ export function useBuyPanelWorkflow(listing: Listing) {
         .finally(() => setOfferSending(false));
       return;
     }
-    recordSentOffer(listing, amount, expiryHours);
+    recordSentOffer(listing, amount, expiryHours, undefined, message);
     setOfferOpen(false);
     void queryClient.invalidateQueries({ queryKey: ['listing-offer', listing.id] });
     show(`Offer sent — ${formatPrice(amount)}`, 'success');

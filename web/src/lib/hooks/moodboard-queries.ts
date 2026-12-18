@@ -274,11 +274,25 @@ export function useMoodboardActions() {
         () =>
           Promise.all(
             listingIds.map((listingId) =>
-              socialService.addMoodboardItem(boardId, listingId),
+              socialService.addMoodboardItem(boardId, { source: 'listing', listingId }),
             ),
           ).then(() => undefined),
       );
     },
+
+    /** Look add — POST /moodboards/:id/items with a lookId. No optimistic
+     *  overlay write: the overlay keys by listing id and cannot represent
+     *  a look, and live reads never trust the overlay anyway — the server
+     *  row is the truth, and the invalidation below brings it back through
+     *  the canonical read (the canvas renders kind:'look' with its
+     *  /look/:id href). A failed add reverts nothing and flags the sync. */
+    addLook: (boardId: string, lookId: string): Promise<void> =>
+      writeThrough(
+        boardId,
+        'items',
+        () => {},
+        () => socialService.addMoodboardItem(boardId, { source: 'look', lookId }),
+      ),
 
     /**
      * Membership remove — DELETE /moodboards/:id/items/:rowId. The

@@ -119,3 +119,24 @@ export function applyEditorialRhythm(
     return isEditorialIndex(productIndex) ? toEditorialUnit(unit, columns) : unit;
   });
 }
+
+/**
+ * Interleave two feed lanes by recency — the Following tab's union model
+ * (native homeFeedComposition.mergeFeedByRecency): both sources compete
+ * on freshness, recency decides, not lane. A missing timestamp sorts
+ * last (an untimestamped row never jumps the queue); ties keep source
+ * order — listings ahead of looks on an exact tie, the stable-sort
+ * guarantee the native merge relies on.
+ */
+export function mergeFeedByRecency<T>(
+  first: Array<{ item: T; at: string | null }>,
+  second: Array<{ item: T; at: string | null }>,
+): T[] {
+  const time = (at: string | null): number => {
+    const parsed = at ? Date.parse(at) : NaN;
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+  return [...first, ...second]
+    .sort((a, b) => time(b.at) - time(a.at))
+    .map((entry) => entry.item);
+}

@@ -240,6 +240,7 @@ export function useMoodboardDetailWorkflow() {
     removeWithUndo,
     removeSelected,
     addItems,
+    addLook,
   } = useMoodboardItemActions({
     board,
     itemIds,
@@ -437,6 +438,7 @@ export function useMoodboardDetailWorkflow() {
     removeWithUndo,
     removeSelected,
     addItems,
+    addLook,
     setBoardTheme,
     setItemPosition,
     setBoardItems,

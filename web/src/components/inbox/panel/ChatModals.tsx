@@ -44,10 +44,10 @@ interface ChatModalsProps {
   counterTarget: OfferWithOrder | null;
   counterListing: Listing | undefined;
   onCloseCounter: () => void;
-  onSendCounter: (amount: number, expiryHours: number) => void;
+  onSendCounter: (amount: number, expiryHours: number, message?: string) => void;
   shareOfferListing: Listing | undefined;
   onCloseShareOffer: () => void;
-  onSendShareOffer: (amount: number, expiryHours: number) => void;
+  onSendShareOffer: (amount: number, expiryHours: number, message?: string) => void;
 }
 
 export function ChatModals({

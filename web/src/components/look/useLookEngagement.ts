@@ -53,7 +53,7 @@ export function useLookEngagement(
   };
 
   const invalidateSurfaces = () => {
-    for (const queryKey of [lookQueryKey(id, viewerId), ['home', 'looks-rail'], ['related-looks'], ['home-feed'], ['explore-feed'], ['feed']]) {
+    for (const queryKey of [lookQueryKey(id, viewerId), ['home', 'looks-rail'], ['related-looks'], ['saved-looks'], ['home-feed'], ['explore-feed'], ['feed']]) {
       void queryClient.invalidateQueries({ queryKey });
     }
   };

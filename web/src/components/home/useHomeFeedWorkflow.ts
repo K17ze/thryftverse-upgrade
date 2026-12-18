@@ -7,7 +7,10 @@ import {
   type HomeSignal,
 } from '@/components/home/homeSignals';
 import { rankFeedUnits } from '@/components/home/rankFeed';
-import { applyEditorialRhythm } from '@/components/home/homeFeedEditorial';
+import {
+  applyEditorialRhythm,
+  mergeFeedByRecency,
+} from '@/components/home/homeFeedEditorial';
 import { useStableFeedOrder } from '@/components/home/useStableFeedOrder';
 import { DATA_MODE } from '@/lib/api/client';
 import {
@@ -87,21 +90,51 @@ export function useHomeFeedWorkflow() {
 
   const followingFeed = useFollowingFeed(mode === 'following');
   const followingLive = mode === 'following' && DATA_MODE === 'live' && user != null;
-  const followingPageUnits = useMemo<DiscoveryFeedUnit[][]>(
-    () =>
-      (followingFeed.data?.pages ?? []).map((p) =>
-        p.items.map((listing) => ({
-          type: 'listing' as const,
-          id: `listing-${listing.id}`,
-          listing,
-        })),
-      ),
-    [followingFeed.data],
-  );
-  const followingUnits = useMemo<DiscoveryFeedUnit[]>(
-    () => followingPageUnits.flat(),
-    [followingPageUnits],
-  );
+  // The Following tab is ONE feed over two sources — the union the
+  // backend's /feed/following serves: followed sellers' listings and
+  // followed creators' looks (GET /looks?sort=following), interleaved by
+  // createdAt DESC. Recency decides, not lane: a followed creator's look
+  // competes with a followed seller's listing on freshness. Deduped on
+  // identity — a keyset cursor can hand back a row the client already
+  // holds when the source changed between requests. The editorial rhythm
+  // downstream counts listing tiles only, so a look never claims the
+  // hero slot (applyEditorialRhythm's own rule).
+  const followingUnits = useMemo<DiscoveryFeedUnit[]>(() => {
+    const seenListings = new Set<string>();
+    const seenLooks = new Set<string>();
+    const listingEntries: Array<{ item: DiscoveryFeedUnit; at: string | null }> = [];
+    const lookEntries: Array<{ item: DiscoveryFeedUnit; at: string | null }> = [];
+    for (const p of followingFeed.data?.pages ?? []) {
+      for (const listing of p.items) {
+        if (seenListings.has(listing.id)) continue;
+        seenListings.add(listing.id);
+        listingEntries.push({
+          item: { type: 'listing', id: `listing-${listing.id}`, listing },
+          at: listing.createdAt ?? null,
+        });
+      }
+      for (const look of p.looks) {
+        if (seenLooks.has(look.id)) continue;
+        seenLooks.add(look.id);
+        lookEntries.push({
+          item: {
+            type: 'look',
+            id: `look-${look.id}`,
+            lookId: look.id,
+            coverImageUri: look.coverImageUri,
+            coverAspectRatio: look.coverAspectRatio,
+            coverWidth: look.coverWidth ?? null,
+            coverHeight: look.coverHeight ?? null,
+            creatorUsername: look.creator?.username ?? null,
+            creatorAvatarUri: look.creator?.avatar ?? null,
+            itemCount: look.itemIds.length,
+          },
+          at: look.createdAt ?? null,
+        });
+      }
+    }
+    return mergeFeedByRecency(listingEntries, lookEntries);
+  }, [followingFeed.data]);
 
   const pages = useMemo(() => feed.data?.pages ?? [], [feed.data]);
   const firstPage = pages[0];
@@ -173,7 +206,7 @@ export function useHomeFeedWorkflow() {
   // claim an earlier listing slot and visibly move tiles already on
   // screen — per-page ranking keeps appends strictly append-only.
   const sourcePages = useMemo<DiscoveryFeedUnit[][]>(() => {
-    if (followingLive) return followingPageUnits;
+    if (followingLive) return [followingUnits];
     const seen = new Set<string>();
     return pages.map((p) =>
       p.units.filter((u) => {
@@ -182,7 +215,7 @@ export function useHomeFeedWorkflow() {
         return true;
       }),
     );
-  }, [pages, followingLive, followingPageUnits]);
+  }, [pages, followingLive, followingUnits]);
 
   // Filter and rank are separate stages. The filter output is what the
   // rank pass rewrites, so it stays memoized on its own deps — feed/pref

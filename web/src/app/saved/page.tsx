@@ -19,6 +19,7 @@ import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
 import { SaveToBoardSheet } from '@/components/saved/SaveToBoardSheet';
+import { SavedLooksRail } from '@/components/saved/SavedLooksRail';
 import { FollowedMembers } from '@/components/saved/FollowedMembers';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
 import { BoardResults } from '@/components/profile/BoardResults';
@@ -202,11 +203,17 @@ function SavedContent() {
             </>
           </StateGate>
         ) : seg === 'saved' ? (
-          <StateGate
-            domain="listings"
-            isLoading={resolved.isLoading}
-            skeleton={<ClosetGridSkeleton />}
-          >
+          <>
+            {/* Saved looks — the read-back of the look save, riding the
+                tab's chrome above the inventory grid (the native Closet's
+                SAVED-tab consolidation: a secondary readout of the same
+                bookmark gesture, guests render nothing). */}
+            <SavedLooksRail />
+            <StateGate
+              domain="listings"
+              isLoading={resolved.isLoading}
+              skeleton={<ClosetGridSkeleton />}
+            >
             <>
               <UnavailableNote count={resolved.unresolvedCount} />
               <ClosetGrid
@@ -223,7 +230,8 @@ function SavedContent() {
               />
               {savedListings.length > 0 ? <ListEnd /> : null}
             </>
-          </StateGate>
+            </StateGate>
+          </>
         ) : seg === 'searches' ? (
           <SavedSearchesPanel />
         ) : isGuest ? (

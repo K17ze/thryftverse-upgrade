@@ -852,17 +852,52 @@ function mapOffer(r: OfferRow): ListingOffer {
   };
 }
 
+/** One page of the offers window — the paging read's own shape.
+ *  `serverNow` is the instant the backend evaluated every row's liveness
+ *  at (null when the page carried no rows); it anchors the countdown so no
+ *  handset clock decides what a row means. `hasMore`/`nextCursor` are the
+ *  server's LIMIT+1 probe answer — nextCursor is offered only when the
+ *  probe proved a row exists beyond the page. */
+export interface OffersPage {
+  offers: ListingOffer[];
+  serverNow: string | null;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
 /** Both directions — `/users/me/offers` returns every offer the viewer is a
- *  party to; the surface splits received/sent by sellerId. */
+ *  party to; the surface splits received/sent by AUTHORSHIP
+ *  (offeredByUserId), never party role. Pages by keyset cursor under an
+ *  optional status filter — 'pending' (live rows awaiting a response) or
+ *  'closed' (every row that is not) are the route's family arms; the first
+ *  page carries no cursor. */
 export async function fetchOffers(
+  params: { status?: 'pending' | 'closed'; cursor?: string; limit?: number } = {},
   signal?: AbortSignal,
-): Promise<ListingOffer[]> {
-  const payload = await fetchJson<{ ok?: boolean; items?: OfferRow[]; offers?: OfferRow[] }>(
-    '/users/me/offers',
-    undefined,
-    { signal },
-  );
-  return (payload.items ?? payload.offers ?? []).map(mapOffer);
+): Promise<OffersPage> {
+  const usp = new URLSearchParams();
+  if (params.status) usp.set('status', params.status);
+  if (params.cursor) usp.set('cursor', params.cursor);
+  if (params.limit) usp.set('limit', String(params.limit));
+  const qs = usp.toString() ? `?${usp.toString()}` : '';
+  const payload = await fetchJson<{
+    ok?: boolean;
+    items?: OfferRow[];
+    offers?: OfferRow[];
+    serverNow?: string | null;
+    hasMore?: boolean;
+    nextCursor?: string | null;
+  }>(`/users/me/offers${qs}`, undefined, { signal });
+  const rows = (payload.items ?? payload.offers ?? []).map(mapOffer);
+  // Continuation only on a server-issued cursor — exhaustion by absence,
+  // never by guessing rows.length vs limit (the wallet ledger's rule).
+  const hasMore = payload.hasMore === true && Boolean(payload.nextCursor);
+  return {
+    offers: rows,
+    serverNow: payload.serverNow ?? null,
+    hasMore,
+    nextCursor: hasMore ? payload.nextCursor ?? null : null,
+  };
 }
 
 // ── Offer floor (seller-declared minimum — listingOffersApi.ts) ─────────
@@ -933,7 +968,7 @@ export function offerBelowFloorFromError(
  */
 export async function fetchListingOffers(
   listingId: string,
-  options?: { status?: ListingOffer['status']; limit?: number },
+  options?: { status?: ListingOffer['status'] | 'closed'; limit?: number },
   signal?: AbortSignal,
 ): Promise<ListingOffer[]> {
   const params = new URLSearchParams();
@@ -980,6 +1015,10 @@ export async function respondToOffer(
     conversationId?: string;
     expiryHours?: number;
     idempotencyKey?: string;
+    /** The author's attached note on this counter — stored as
+     *  metadata.offerMessage, capped at 500 trimmed characters
+     *  server-side. Omit for no note. */
+    message?: string;
   },
 ): Promise<void> {
   if (action === 'counter') {
@@ -1000,6 +1039,7 @@ export async function respondToOffer(
             expiryHours: input?.expiryHours ?? 48,
             conversationId: input?.conversationId,
             idempotencyKey,
+            ...(input?.message ? { message: input.message } : {}),
           }),
         },
       );
@@ -1101,6 +1141,10 @@ export async function makeOffer(
     expiryHours?: number;
     conversationId?: string;
     idempotencyKey?: string;
+    /** The author's attached note — stored as metadata.offerMessage and
+     *  returned on every offer read; capped at 500 trimmed characters
+     *  server-side. Omit (or blank) for no note. */
+    message?: string;
   } = {},
 ): Promise<ListingOffer> {
   const idempotencyKey = input.idempotencyKey ?? newOfferIdempotencyKey();
@@ -1116,6 +1160,7 @@ export async function makeOffer(
           expiryHours: input.expiryHours ?? 48,
           conversationId: input.conversationId,
           idempotencyKey,
+          ...(input.message ? { message: input.message } : {}),
           metadata:
             input.originalPriceGbp !== undefined
               ? { originalPriceGbp: input.originalPriceGbp }

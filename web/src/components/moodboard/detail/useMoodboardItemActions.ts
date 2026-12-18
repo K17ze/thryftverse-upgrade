@@ -114,6 +114,17 @@ export function useMoodboardItemActions({
     );
   };
 
+  /** Look add — the import sheet's Looks source (live mode only; the
+   *  fixture board model is listing-keyed and has no look render path).
+   *  The sheet stays open for multi-add curation; this action owns the
+   *  confirmed-add feedback, matching the items flow. */
+  const addLook = (lookId: string): Promise<void> => {
+    if (!board) return Promise.resolve();
+    return trackLive(boardActions.addLook(board.id, lookId))
+      .then(() => show('Look added to board', 'success'))
+      .catch(() => show("Couldn't add this look — try again", 'error'));
+  };
+
   return {
     selectMode,
     setSelectMode,
@@ -125,5 +136,6 @@ export function useMoodboardItemActions({
     removeWithUndo,
     removeSelected,
     addItems,
+    addLook,
   };
 }

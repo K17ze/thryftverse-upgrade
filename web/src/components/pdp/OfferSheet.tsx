@@ -49,6 +49,12 @@ const DEFAULT_OFFER_RATIO = 0.8;
  *  characters (`best_offer_field_max_length`). */
 const OFFER_AMOUNT_MAX_CHARS = 14;
 
+/** The server's own cap on an offer note — `z.string().trim().max(500)`
+ *  in the create/counter schemas (native MakeOfferMessageSection's
+ *  constant). A note the API would refuse is never composed, so the
+ *  field stops at the limit the record accepts. */
+const OFFER_MESSAGE_MAX_CHARS = 500;
+
 /** The amount slider's domain floor — mobile minDisplay (£1). The ask is
  *  the ceiling; below-floor amounts stay reachable (the floor notice is
  *  the guidance, same as mobile). */
@@ -72,12 +78,13 @@ interface OfferSheetProps {
   >;
   /** Counter mode — the standing offer you're answering. */
   counterTo?: { amount: number; label?: string } | null;
-  /** amount + the chosen expiry — callers thread both into the
-   *  create/counter payload (expiryHours is a real contract field).
+  /** amount + the chosen expiry + the optional note — callers thread all
+   *  three into the create/counter payload (expiryHours and message are
+   *  real contract fields; the note travels as metadata.offerMessage).
    *  A caller that returns the send's promise lets the sheet map a 422
    *  OFFER_BELOW_FLOOR back to the compose step with the server's real
    *  floor; void senders keep their own error surface. */
-  onSend: (amount: number, expiryHours: number) => void | Promise<unknown>;
+  onSend: (amount: number, expiryHours: number, message?: string) => void | Promise<unknown>;
   /** Write in flight — the confirm button locks so a double-tap can't
    *  fire a second create while the first outcome is unresolved. */
   busy?: boolean;
@@ -105,6 +112,9 @@ export function OfferSheet({
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [expiryHours, setExpiryHours] = useState<number>(DEFAULT_EXPIRY_HOURS);
+  /** The author's optional note — travels with the offer as
+   *  metadata.offerMessage; blank attaches nothing. */
+  const [message, setMessage] = useState('');
   const [reviewing, setReviewing] = useState(false);
   /** Freshest server-quoted floor (GBP). The debounced offer-quote read
    *  refreshes it while the buyer types; the listing payload's floor is
@@ -127,6 +137,7 @@ export function OfferSheet({
       setValue(seed);
       setError('');
       setExpiryHours(DEFAULT_EXPIRY_HOURS);
+      setMessage('');
       setReviewing(false);
       setQuotedFloorGbp(null);
     }
@@ -240,7 +251,14 @@ export function OfferSheet({
    * state the real minimum. Every other failure stays caller-owned.
    */
   const confirmSend = () => {
-    const result = onSend(Math.round(numeric * 100) / 100, expiryHours);
+    // A blank (or whitespace-only) note states no note — the server
+    // stores nothing and every read-back renders nothing.
+    const note = message.trim();
+    const result = onSend(
+      Math.round(numeric * 100) / 100,
+      expiryHours,
+      note.length > 0 ? note : undefined,
+    );
     if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return;
     void Promise.resolve(result).catch((submitError: unknown) => {
       const belowFloorError = offerBelowFloorFromError(submitError);
@@ -322,6 +340,13 @@ export function OfferSheet({
             <p className="mt-2 text-caption text-text-muted">
               Valid for {expiryHours} hours — the seller must respond before it expires.
             </p>
+            {/* The note quotes back at the commit step — the author's own
+                words, at the strength they were composed with. */}
+            {message.trim().length > 0 ? (
+              <p className="mt-2 border-t border-border-subtle pt-2 text-caption text-text-secondary">
+                &ldquo;{message.trim()}&rdquo;
+              </p>
+            ) : null}
           </div>
 
           {/* The same shipping fact the compose step stated under the
@@ -543,6 +568,32 @@ export function OfferSheet({
                 {s.label} · <span className="tnum">{formatPrice(s.amount)}</span>
               </button>
             ))}
+          </div>
+
+          {/* The optional note (native MakeOfferMessageSection parity —
+              eBay "add a message"): the note travels WITH the offer as
+              metadata.offerMessage and is read back on every surface that
+              renders that round, so it is part of the offer itself, not a
+              chat message sent beside it. Optional by construction — a
+              blank field attaches nothing. */}
+          <div>
+            <label htmlFor="offer-message" className="text-label text-text-secondary">
+              Add a message
+            </label>
+            <textarea
+              id="offer-message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              maxLength={OFFER_MESSAGE_MAX_CHARS}
+              rows={2}
+              placeholder={
+                counterTo
+                  ? 'Add a note for your counter (optional)'
+                  : 'Add a note for the seller (optional)'
+              }
+              aria-label="Message accompanying your offer, optional"
+              className="mt-1.5 w-full resize-none rounded-lg bg-input px-3.5 py-2.5 text-body text-input-text placeholder:text-text-muted"
+            />
           </div>
 
           {/* Expiry — mobile MakeOfferExpirySection parity: 24/48/72h chips,

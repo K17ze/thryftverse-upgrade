@@ -1,10 +1,12 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 const {fetchJson}=vi.hoisted(()=>({fetchJson:vi.fn()}));
 vi.mock('@/lib/api/http',()=>({fetchJson,ApiRequestError:class extends Error{constructor(message:string,public status:number,public details:unknown){super(message);}}}));
 import {executeMoodboardOperation,rememberMoodboardRevision,resumeMoodboardOperation} from '@/lib/api/services/moodboardOperations';
 import {markSessionIdentity} from '@/lib/session/identityEpoch';
 import {createRecoveredMoodboard} from '@/lib/api/services/moodboardCreation';
-import {fetchMoodboard,updateMoodboardMeta} from '@/lib/api/services/social';
+import {addMoodboardItem,fetchMoodboard,updateMoodboardMeta} from '@/lib/api/services/social';
 import {attemptStorageKey,commandFingerprint} from '../../../packages/domain/attempts';
 import {ApiRequestError} from '@/lib/api/http';
 const memoryStorage=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);}};};
@@ -61,5 +63,77 @@ describe('browser board operation and creation parity',()=>{
     await expect(updateMoodboardMeta('meta-board',{title:'Replay'})).rejects.toThrow('response lost');
     const immutable=JSON.parse(fetchJson.mock.calls[1][1].body);fetchJson.mockResolvedValueOnce({outcome:'duplicate',revision:5});
     await resumeMoodboardOperation('meta-board');expect(JSON.parse(fetchJson.mock.calls[2][1].body)).toEqual(immutable);
+  });
+});
+
+// ── The curation add path (584546b82): boards hold looks, not just listings ──
+//
+// The server DERIVES the row's sourceType/sourceLookId from which id the
+// item.add payload carries — `lookId` files a look (anyone's VISIBLE look:
+// the route re-runs the look family's one visibility policy and answers
+// 422 LOOK_SOURCE_INVALID for unpublished or invisible sources),
+// `listingId` files a listing. The web add path mirrors that contract;
+// the picker's Looks source curates from the native Yours/Saved lanes,
+// reusing the saved lane (?saved=true) the saved-looks surface reads.
+const BACKEND_MOODBOARDS=readFileSync(fileURLToPath(new URL('../../../backend/api/src/routes/moodboards.ts',import.meta.url)),'utf8');
+const NATIVE_SOURCE_PICKER=readFileSync(fileURLToPath(new URL('../../../frontend/src/components/moodboard/MoodboardSourcePicker.tsx',import.meta.url)),'utf8');
+const WEB_IMPORT_SHEET=readFileSync(fileURLToPath(new URL('../components/moodboard/MoodboardImportSheet.tsx',import.meta.url)),'utf8');
+const WEB_BOARD_ACTIONS=readFileSync(fileURLToPath(new URL('../lib/hooks/moodboard-queries.ts',import.meta.url)),'utf8');
+
+describe('the look add path — item.add contract',()=>{
+  it('files a look onto the board with the look source key — never a listing key',async()=>{
+    rememberMoodboardRevision('look-board',2);fetchJson.mockResolvedValueOnce({outcome:'applied',revision:3});
+    await addMoodboardItem('look-board',{source:'look',lookId:'look-9'});
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+    const request=JSON.parse(fetchJson.mock.calls[0][1].body);
+    expect(request.type).toBe('item.add');
+    expect(request.payload).toEqual({lookId:'look-9'});
+    expect(request.payload.listingId).toBeUndefined();
+  });
+  it('keeps the listing add contract unchanged',async()=>{
+    rememberMoodboardRevision('listing-board',1);fetchJson.mockResolvedValueOnce({outcome:'applied',revision:2});
+    await addMoodboardItem('listing-board',{source:'listing',listingId:'l1'});
+    const request=JSON.parse(fetchJson.mock.calls[0][1].body);
+    expect(request.type).toBe('item.add');
+    expect(request.payload).toEqual({listingId:'l1'});
+    expect(request.payload.lookId).toBeUndefined();
+  });
+  it('the web actions layer routes the look add through the same operation',()=>{
+    expect(WEB_BOARD_ACTIONS).toMatch(/addLook:\s*\(boardId: string, lookId: string\)/);
+    expect(WEB_BOARD_ACTIONS).toMatch(/addMoodboardItem\(boardId, \{ source: 'look', lookId \}\)/);
+  });
+});
+
+describe('the native gate — source scan',()=>{
+  it('the look source runs the one visibility policy and fails closed',()=>{
+    // Published + visible-to-actor only; invisible or unpublished sources
+    // (including the actor's own draft) stay 422 LOOK_SOURCE_INVALID.
+    expect(BACKEND_MOODBOARDS).toMatch(/resolveVisibleLookSources\(client, \[data\.lookId\], actorUserId\)/);
+    expect(BACKEND_MOODBOARDS).toMatch(/if \(!look \|\| look\.status !== 'published'\)/);
+    expect(BACKEND_MOODBOARDS).toMatch(/code: 'LOOK_SOURCE_INVALID'/);
+  });
+  it('the item.add ops path reads the lookId off the payload',()=>{
+    expect(BACKEND_MOODBOARDS).toMatch(/lookId: typeof payload\.lookId === 'string' \? payload\.lookId : undefined/);
+  });
+  it('the native picker curates from the Yours and Saved lanes',()=>{
+    // Yours: the author's own published catalogue, newest first.
+    expect(NATIVE_SOURCE_PICKER).toMatch(/creatorId,\s*status: 'published',\s*sort: 'recent'/);
+    // Saved: the ?saved=true lane — the same read the saved-looks surface runs.
+    expect(NATIVE_SOURCE_PICKER).toMatch(/saved: true,\s*limit: LOOKS_PAGE_SIZE/);
+    // The add travels as the discriminated look variant.
+    expect(NATIVE_SOURCE_PICKER).toMatch(/addItemToMoodboard\(moodboardId, \{ source: 'look', lookId \}\)/);
+  });
+});
+
+describe('the web picker — source scan (component module)',()=>{
+  it('reuses the saved-lane read for the Saved lane',()=>{
+    expect(WEB_IMPORT_SHEET).toMatch(/saved: true, limit: LOOKS_PAGE_SIZE/);
+  });
+  it('the Yours lane asks for the own published catalogue, newest first',()=>{
+    expect(WEB_IMPORT_SHEET).toMatch(/creatorId: user\?\.id, status: 'published', sort: 'recent'/);
+  });
+  it('look tiles add on tap — one add per tap, pending per tile',()=>{
+    expect(WEB_IMPORT_SHEET).toMatch(/pendingLookId === look\.id/);
+    expect(WEB_IMPORT_SHEET).toMatch(/setPendingLookId\(lookId\)/);
   });
 });

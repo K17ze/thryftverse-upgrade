@@ -216,7 +216,7 @@ export function useMyListingOffer(listingId: string, enabled = true) {
     queryFn: async ({ signal }) => {
       const now = Date.now();
       if (DATA_MODE === 'live') {
-        const offers = await commerceService.fetchOffers(signal);
+        const { offers } = await commerceService.fetchOffers({}, signal);
         const mine = offers.find(
           (o) =>
             o.listingId === listingId &&

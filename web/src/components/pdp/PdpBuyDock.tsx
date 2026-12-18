@@ -160,7 +160,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
 
   if (isOwner) return null;
 
-  const handleSendOffer = (amount: number, expiryHours: number) => {
+  const handleSendOffer = (amount: number, expiryHours: number, message?: string) => {
     if (DATA_MODE === 'live') {
       // Same live-write honesty as the buy panel — the offer only reads
       // as sent once the backend records it (create, or lookup-by-key
@@ -172,6 +172,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           originalPriceGbp: listing.price,
           expiryHours,
           idempotencyKey: offerKeyRef.current,
+          ...(message ? { message } : {}),
         })
         .then(() => {
           offerKeyRef.current = null;
@@ -188,7 +189,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
         .finally(() => setOfferSending(false));
       return;
     }
-    recordSentOffer(listing, amount, expiryHours);
+    recordSentOffer(listing, amount, expiryHours, undefined, message);
     setOfferOpen(false);
     void queryClient.invalidateQueries({ queryKey: ['listing-offer', listing.id] });
     show(`Offer sent — ${formatPrice(amount)}`, 'success');

@@ -57,6 +57,10 @@ export interface CommerceOffer {
   createdAt: string;
   updatedAt: string;
   expiresAt?: string;
+  /** The author's attached note (metadata.offerMessage on the wire). The
+   *  fixture-side carrier for rows this session composed; live rows fill
+   *  it from the wire's metadata at their own mapping boundary. */
+  message?: string | null;
 }
 
 // Offer deadlines are relative so fixtures never lazily-expire into a
@@ -87,7 +91,8 @@ export const OFFERS: CommerceOffer[] = [
     expiresAt: offerExpiresInDays(2),
   },
   {
-    // Received — already countered by me, waiting on the buyer
+    // Sent — my counter stands, waiting on the buyer (authorship-keyed:
+    // I authored the standing amount, so it is my send)
     id: 'of-2',
     listingId: 'ml2',
     buyerId: 'u2',
@@ -117,7 +122,8 @@ export const OFFERS: CommerceOffer[] = [
     updatedAt: '2026-08-28T09:00:00Z',
   },
   {
-    // Sent — my offer on the Jordans, countered by the seller
+    // Received — my offer on the Jordans, countered by the seller (their
+    // counter is the standing amount — it came to me)
     id: 'of-4',
     listingId: 'l4',
     buyerId: 'me',
@@ -166,9 +172,15 @@ export const OFFERS: CommerceOffer[] = [
   },
 ];
 
-/** Offer direction is derived — 'me' is the fixture session user. */
+/** Offer direction is derived — 'me' is the fixture session user.
+ *  Keyed on AUTHORSHIP (offeredByUserId, buyerId as the pre-migration
+ *  fallback — the backend's own rule), not party role: 'sent' holds the
+ *  rows the viewer authored (their offers, their counters, their
+ *  fan-out), 'received' the rows the counterparty authored. Party role
+ *  filed a seller's own private offer under their Received — a row they
+ *  wrote — and a buyer's received seller-counter under their Sent. */
 export function offerDirection(offer: CommerceOffer, viewerId = 'me'): 'received' | 'sent' {
-  return offer.sellerId === viewerId ? 'received' : 'sent';
+  return (offer.offeredByUserId || offer.buyerId) === viewerId ? 'sent' : 'received';
 }
 
 /** Fixture-mode send — appends a pending sent offer (session-local truth).
@@ -181,6 +193,7 @@ export function recordSentOffer(
   amount: number,
   expiryHours: number = OFFER_EXPIRY_DEFAULT_HOURS,
   conversationId?: string | null,
+  message?: string | null,
 ): CommerceOffer {
   const offer: CommerceOffer = {
     id: `of-local-${Date.now()}`,
@@ -196,6 +209,9 @@ export function recordSentOffer(
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + expiryHours * 3600_000).toISOString(),
+    // The composer's note rides the row exactly as the wire carries it
+    // (metadata.offerMessage) — a blank note states no note.
+    ...(message ? { message } : {}),
   };
   OFFERS.push(offer);
   return offer;
@@ -219,6 +235,7 @@ export function counterOffer(
   amount: number,
   byUserId = 'me',
   expiryHours: number = OFFER_EXPIRY_DEFAULT_HOURS,
+  message?: string | null,
 ): void {
   offer.amount = amount;
   offer.status = 'countered';
@@ -226,7 +243,10 @@ export function counterOffer(
   offer.counterRound += 1;
   offer.updatedAt = new Date().toISOString();
   // The server supersedes the standing offer with a fresh pending row whose
-  // expiry restarts from the counter — mirror that clock.
+  // expiry restarts from the counter — mirror that clock. The fixture model
+  // collapses rounds onto one row, so the note becomes the standing
+  // round's (the wire keeps each round's note on its own row).
+  offer.message = message ?? null;
   offer.expiresAt = new Date(Date.now() + expiryHours * 3600_000).toISOString();
 }
 

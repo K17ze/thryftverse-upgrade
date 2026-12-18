@@ -178,6 +178,18 @@ export function OfferCard({
               </p>
             ) : null}
 
+            {/* The author's attached note — their words about this offer,
+                quoted at the Offers row's secondary strength (same meta
+                grammar, same ink, two-line clamp). Not a badge, not a
+                chip: the note the composer captured, rendered where the
+                negotiation lives. Blank states no note (the normalization
+                applied the trim rule), so nothing renders. */}
+            {offer?.message ? (
+              <p className="clamp-2 mt-1 text-meta text-text-secondary">
+                {offer.message}
+              </p>
+            ) : null}
+
             {m.text && m.text !== `Offer ${formatPrice(m.offerPrice)}` ? (
               <p className="mt-1 text-body text-text-secondary">
                 <Highlight text={m.text} query={highlight ?? ''} />

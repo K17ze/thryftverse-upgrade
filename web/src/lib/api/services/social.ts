@@ -23,6 +23,7 @@ interface LookListResponse {
   ok?: boolean;
   items?: Look[];
   looks?: Look[];
+  nextCursor?: string | null;
 }
 
 /** Look rows carry a creator summary + comment/tag counts the base Look
@@ -82,13 +83,44 @@ function mapLookRow(row: Record<string, unknown>): LookWithCounts {
   };
 }
 
-export async function fetchLooks(
-  options?: { creatorId?: string; sort?: 'foryou' | 'following'; limit?: number },
+/** One page of the looks read — the route's own paging shape. `nextCursor`
+ *  is the lane's continuation key (save time on the saved lane, publish
+ *  time on the newest-first lanes, the opaque rank key on foryou); null
+ *  ends the walk. */
+export interface LookPage {
+  items: LookWithCounts[];
+  nextCursor: string | null;
+}
+
+/** GET /looks — the filter-composition read. Lanes:
+ *  - `saved: true` — the caller's own look saves, newest save first. The
+ *    lane REPLACES sort/status server-side (a saved look from an
+ *    unfollowed creator must not vanish under a follow filter; a saved
+ *    draft is not content), composes with `creatorId`, and runs the
+ *    route family's fail-closed visibility gate — a look downgraded after
+ *    saving stops rendering though the save row survives. An anonymous
+ *    caller has no saves and is answered with an empty page.
+ *  - `sort: 'recent'` — newest-first, the order a person's own catalogue
+ *    (profile, pickers) asks for; `'foryou'` is the discovery rank.
+ *  - `status` — the wire's own vocabulary (draft | published | archived);
+ *    omitted means published-only. */
+export async function fetchLooksPage(
+  options?: {
+    creatorId?: string;
+    sort?: 'foryou' | 'following' | 'recent';
+    status?: 'draft' | 'published' | 'archived';
+    saved?: boolean;
+    cursor?: string;
+    limit?: number;
+  },
   signal?: AbortSignal,
-): Promise<LookWithCounts[]> {
+): Promise<LookPage> {
   const usp = new URLSearchParams();
   if (options?.creatorId) usp.set('creatorId', options.creatorId);
   if (options?.sort) usp.set('sort', options.sort);
+  if (options?.status) usp.set('status', options.status);
+  if (options?.saved) usp.set('saved', 'true');
+  if (options?.cursor) usp.set('cursor', options.cursor);
   if (options?.limit) usp.set('limit', String(options.limit));
   const qs = usp.toString() ? `?${usp.toString()}` : '';
   const payload = await fetchJson<LookListResponse & { items?: Array<Record<string, unknown>> }>(
@@ -97,7 +129,24 @@ export async function fetchLooks(
     { signal },
   );
   const rows = (payload.items ?? payload.looks ?? []) as unknown as Array<Record<string, unknown>>;
-  return rows.map(mapLookRow);
+  return {
+    items: rows.map(mapLookRow),
+    nextCursor: typeof payload.nextCursor === 'string' ? payload.nextCursor : null,
+  };
+}
+
+export async function fetchLooks(
+  options?: {
+    creatorId?: string;
+    sort?: 'foryou' | 'following' | 'recent';
+    status?: 'draft' | 'published' | 'archived';
+    saved?: boolean;
+    cursor?: string;
+    limit?: number;
+  },
+  signal?: AbortSignal,
+): Promise<LookWithCounts[]> {
+  return (await fetchLooksPage(options, signal)).items;
 }
 
 export async function fetchLook(id: string, signal?: AbortSignal): Promise<LookWithCounts | null> {
@@ -558,12 +607,26 @@ export async function updateMoodboardMeta(
   await executeMoodboardOperation(moodboardId,'board.update',patch as Record<string,unknown>);
 }
 
-/** POST /moodboards/:moodboardId/items — file a listing onto the board. */
+/** The item-add input, discriminated by source. The server DERIVES the
+ *  row's sourceType/sourceLookId from which id the payload carries —
+ *  `lookId` files a look (anyone's visible look: the route re-runs the
+ *  look family's one visibility policy and answers 422 LOOK_SOURCE_INVALID
+ *  for unpublished or invisible sources), `listingId` files a listing.
+ *  Mirrors the native moodboardApi addItemToMoodboard's variants. */
+export type MoodboardAddItemInput =
+  | { source: 'listing'; listingId: string }
+  | { source: 'look'; lookId: string };
+
+/** POST /moodboards/:moodboardId/items — file a source onto the board. */
 export async function addMoodboardItem(
   moodboardId: string,
-  listingId: string,
+  input: MoodboardAddItemInput,
 ): Promise<void> {
-  await executeMoodboardOperation(moodboardId,'item.add',{listingId});
+  await executeMoodboardOperation(
+    moodboardId,
+    'item.add',
+    input.source === 'look' ? { lookId: input.lookId } : { listingId: input.listingId },
+  );
 }
 
 /** DELETE /moodboards/:moodboardId/items/:itemId — itemId is the board-item

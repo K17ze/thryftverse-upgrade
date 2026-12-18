@@ -63,6 +63,9 @@ interface MoodboardSheetsGroupProps {
   onCloseImport: () => void;
   importCandidates: DiscoveryListingSummary[];
   onAddItems: (ids: string[]) => void;
+  /** Look-curation source for the import sheet — present when the board
+   *  can hold looks (live mode). Absent keeps the sheet listing-only. */
+  onAddLook?: (lookId: string) => Promise<void> | void;
 
   commentsOpen: boolean;
   onCloseComments: () => void;
@@ -97,6 +100,7 @@ export function MoodboardSheetsGroup({
   onCloseImport,
   importCandidates,
   onAddItems,
+  onAddLook,
   commentsOpen,
   onCloseComments,
   commentAnchor,
@@ -125,6 +129,7 @@ export function MoodboardSheetsGroup({
           onClose={onCloseImport}
           candidates={importCandidates}
           onAdd={onAddItems}
+          onAddLook={onAddLook}
         />
       ) : null}
 

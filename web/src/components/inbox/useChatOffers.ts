@@ -30,7 +30,10 @@ import {
 import { acceptOffer, type OfferWithOrder } from '@/lib/commerce/offerAcceptance';
 import { useSession } from '@/lib/session/SessionProvider';
 import { useToast } from '@/components/ui/Toast';
-import type { OfferRowAction } from '@/components/orders/OfferRow';
+import {
+  readOfferMessage,
+  type OfferRowAction,
+} from '@/components/orders/OfferRow';
 import { formatPrice } from '@/lib/utils/format';
 import type { Conversation, Listing, Message } from '@/lib/contracts/domain';
 
@@ -44,9 +47,13 @@ export function useChatOffers() {
     queryKey: ['offers'],
     queryFn: async () => {
       if (DATA_MODE === 'live') {
-        const rows = await commerceService.fetchOffers();
-        return rows.map(
-          (o): OfferWithOrder => ({
+        const page = await commerceService.fetchOffers();
+        return page.offers.map((o): OfferWithOrder => {
+          // The author's attached note (metadata.offerMessage) — the
+          // trim/blank rule applied here so the card renders a fact,
+          // never re-derives one.
+          const note = readOfferMessage(o.metadata);
+          return {
             id: o.id,
             listingId: o.listingId,
             buyerId: o.buyerId,
@@ -60,8 +67,9 @@ export function useChatOffers() {
             updatedAt: o.updatedAt ?? o.createdAt,
             expiresAt: o.expiresAt,
             ...(o.orderId ? { orderId: o.orderId } : {}),
-          }),
-        );
+            ...(note ? { message: note } : {}),
+          };
+        });
       }
       return [...OFFERS];
     },
@@ -210,7 +218,7 @@ export function useChatOfferActions(conversationId: string) {
   );
 
   const sendCounter = useCallback(
-    (offer: OfferWithOrder, amount: number, expiryHours = 48) => {
+    (offer: OfferWithOrder, amount: number, expiryHours = 48, message?: string) => {
       if (!viewerId) return;
       if (DATA_MODE === 'live') {
         void commerceService
@@ -218,6 +226,7 @@ export function useChatOfferActions(conversationId: string) {
             counterPriceGbp: amount,
             conversationId,
             expiryHours,
+            ...(message ? { message } : {}),
           })
           .then(() => {
             refresh();
@@ -226,7 +235,7 @@ export function useChatOfferActions(conversationId: string) {
           .catch(() => toast.show('Could not send the counter — try again.', 'error'));
         return;
       }
-      counterOffer(offer, amount, viewerId, expiryHours);
+      counterOffer(offer, amount, viewerId, expiryHours, message);
       refresh();
       toast.show(`Counter sent — ${formatPrice(amount)}`, 'success');
     },
@@ -240,7 +249,7 @@ export function useChatOfferActions(conversationId: string) {
    * created offer lands as a message in this conversation.
    */
   const sendNewOffer = useCallback(
-    (listing: Listing, amount: number, expiryHours = 48) => {
+    (listing: Listing, amount: number, expiryHours = 48, message?: string) => {
       if (!viewerId) return;
       if (DATA_MODE === 'live') {
         // The offer only reads as sent once the backend confirms — via
@@ -257,6 +266,7 @@ export function useChatOfferActions(conversationId: string) {
             expiryHours,
             conversationId,
             idempotencyKey: key,
+            ...(message ? { message } : {}),
           })
           .then(() => {
             offerKeysRef.current.delete(listing.id);
@@ -271,7 +281,7 @@ export function useChatOfferActions(conversationId: string) {
           );
         return;
       }
-      recordSentOffer(listing, amount, expiryHours, conversationId);
+      recordSentOffer(listing, amount, expiryHours, conversationId, message);
       refresh();
       toast.show(`Offer sent — ${formatPrice(amount)}`, 'success');
     },
