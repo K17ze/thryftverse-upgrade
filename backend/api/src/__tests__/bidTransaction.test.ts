@@ -984,3 +984,219 @@ describe('leave route requires membership', () => {
     assert.equal(decrementCalls.length, 0, 'host leave must not decrement');
   });
 });
+
+// ── 6. Mid-transaction re-pin cannot poison the new projection row ───────────
+//
+// The bid transaction's locking SELECT takes `FOR UPDATE OF l` — it locks
+// the live_lots row, NOT the projection — and the pin route
+// (PUT /streaming/sessions/:sessionId/current-lot) commits without ever
+// touching live_lots. A host re-pin can therefore land between the bid's
+// locked-lot SELECT and its projection UPDATE. The projection UPDATE must
+// bind the locked lot's listing_id (mirroring the buy-now guard in
+// liveLotEngine.ts, "Harmless no-op when the pin has already moved on")
+// so a stale bid no-ops instead of stamping the outgoing lot's price,
+// bid count and high bidder onto the freshly pinned lot's row — phantom
+// state every cold projection reader (GET /current-lot, resnapshots,
+// entitled re-reads, same-lot re-pins) would render.
+//
+// The fake below emulates real DB WHERE semantics against shared row
+// state: the projection UPDATE applies only when the session matches AND,
+// when the statement carries a listing_id predicate, the bound listing
+// equals the row's listing_id. Against an un-predicated projection write
+// this test fails — the phantom state lands on the shared row.
+
+describe('Mid-transaction re-pin cannot poison the projection row', () => {
+  it('guards the projection UPDATE with the locked lot listing and no-ops after a re-pin', async () => {
+    // The locked lot the bid targets — listing-1, what the bidder saw.
+    const lockedLot = LIVE_LOT_ROW({
+      id: 'lot-1',
+      listing_id: 'listing-1',
+      lot_number: 1,
+      start_price_minor: 0,
+      high_bid_minor: 0,
+      high_bidder_id: null,
+      min_increment_minor: 100,
+      buy_now_price_minor: null,
+      closes_at: null,
+      seller_id: 'seller-1',
+      listing_status: 'active',
+    });
+
+    // Shared DB row: the host's re-pin has committed mid-transaction, so
+    // the session's projection now points at listing-2 with fresh state.
+    const projectionRow: {
+      session_id: string;
+      listing_id: string;
+      lot_number: number;
+      current_price: string;
+      bid_count: number;
+      status: string;
+      high_bidder_id: string | null;
+      winner_id: string | null;
+      updated_at: string;
+    } = {
+      session_id: 'sess-1',
+      listing_id: 'listing-2',
+      lot_number: 2,
+      current_price: '0',
+      bid_count: 0,
+      status: 'open',
+      high_bidder_id: null,
+      winner_id: null,
+      updated_at: new Date().toISOString(),
+    };
+    const ledgerInserts: Record<string, unknown>[] = [];
+    let released = 0;
+
+    const clientQueries: QueryCall[] = [];
+    const client: PoolClient = {
+      query: async (sql: string, args: unknown[] = []) => {
+        clientQueries.push({ sql, args });
+        if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+          return { rows: [] };
+        }
+        if (sql.includes('FOR UPDATE') && sql.includes('live_lots')) {
+          return { rows: [{ ...lockedLot, due_now: false }] };
+        }
+        if (sql.includes('INSERT INTO live_shopping_bids')) {
+          ledgerInserts.push({
+            id: args[0],
+            session_id: args[1],
+            listing_id: args[2],
+            lot_number: args[3],
+            bidder_id: args[4],
+            amount: String(args[5]),
+            lot_id: args[6],
+          });
+          return { rows: [] };
+        }
+        if (sql.includes('FROM live_shopping_bids')) {
+          // Armed-ceiling read — no prior bids on lot-1.
+          return { rows: [] };
+        }
+        if (sql.includes('UPDATE live_lots')) {
+          return { rows: [] };
+        }
+        if (sql.includes('UPDATE live_shopping_current_lots')) {
+          // Emulates the real DB's WHERE against the shared row.
+          const sessionMatches = String(args[0]) === projectionRow.session_id;
+          const listingPredicate = sql.match(/listing_id\s*=\s*\$(\d+)/);
+          const listingMatches =
+            listingPredicate === null ||
+            args[Number(listingPredicate[1]) - 1] === projectionRow.listing_id;
+          if (!sessionMatches || !listingMatches) {
+            return { rows: [] };
+          }
+          projectionRow.current_price = String(
+            Math.max(Number(projectionRow.current_price), Number(args[1])),
+          );
+          projectionRow.bid_count =
+            Number(projectionRow.bid_count) + Number(args[2]);
+          projectionRow.high_bidder_id = args[3] == null
+            ? null
+            : String(args[3]);
+          return { rows: [{ ...projectionRow }] };
+        }
+        if (sql.includes('FROM live_shopping_current_lots')) {
+          // In-transaction projection read — READ COMMITTED: the
+          // committed re-pin is visible to it.
+          return { rows: [{ ...projectionRow }] };
+        }
+        return { rows: [] };
+      },
+      release: () => {
+        released++;
+      },
+    };
+
+    const db: MockDb = {
+      queryCalls: [],
+      query: async (sql: string) => {
+        if (sql.includes('live_shopping_sessions')) return { rows: [SESSION_ROW()] };
+        if (sql.includes('live_shopping_bids')) return { rows: [] };
+        if (sql.includes('FROM users')) return { rows: [] };
+        return { rows: [] };
+      },
+      connect: async () => client,
+    };
+
+    const { app, handlers } = createMockApp();
+    const deps = createDeps(db);
+    deps.app = app;
+    registerStreamingRoutes(deps);
+
+    const { result, reply } = await invoke(
+      handlers,
+      '/streaming/sessions/:sessionId/bids',
+      { sessionId: 'sess-1' },
+      { amount: 60 },
+    );
+
+    // The bid is legitimately accepted against the locked lot — the
+    // ledger is the truth and money is never mis-settled either way.
+    assert.equal(reply._sentCode, 201);
+    const body = result as {
+      ok: boolean;
+      isHighBidder: boolean;
+      bid: { id: string; listingId: string };
+      lot: {
+        listingId: string;
+        currentPrice: number;
+        bidCount: number;
+        highBidderId: string | null;
+      };
+    };
+    assert.equal(body.ok, true);
+
+    // Contract: the projection UPDATE binds the locked lot's listing_id
+    // in its WHERE clause, and the bound value is that lot's listing —
+    // resolved from the statement's own placeholder, not a fixed index.
+    const projUpdate = clientQueries.find((c) =>
+      c.sql.includes('UPDATE live_shopping_current_lots'),
+    );
+    assert.ok(projUpdate, 'projection UPDATE must be issued');
+    assert.match(
+      projUpdate.sql,
+      /WHERE[\s\S]*\blisting_id\s*=\s*\$\d+/,
+      'projection UPDATE must carry a listing_id predicate (re-pin safety)',
+    );
+    const boundIndex = Number(
+      projUpdate.sql.match(/listing_id\s*=\s*\$(\d+)/)![1],
+    );
+    assert.equal(
+      projUpdate.args[boundIndex - 1],
+      'listing-1',
+      'the predicate must bind the LOCKED lot listing, not the pinned one',
+    );
+
+    // The bid is durably recorded against the lot it was placed on.
+    assert.equal(ledgerInserts.length, 1);
+    assert.equal(ledgerInserts[0].lot_id, 'lot-1');
+    assert.equal(ledgerInserts[0].listing_id, 'listing-1');
+
+    // The phantom guard: the shared projection row keeps the new pin's
+    // truth — no outgoing-lot price, count or leader lands on it. (Fails
+    // against the pre-fix session-only WHERE, which applied the write.)
+    assert.equal(projectionRow.listing_id, 'listing-2');
+    assert.equal(Number(projectionRow.current_price), 0);
+    assert.equal(projectionRow.bid_count, 0);
+    assert.equal(projectionRow.high_bidder_id, null);
+
+    // The response is honest about both facts: the bid belongs to
+    // listing-1 (its ledger row), while the session's current lot is the
+    // new pin — with no phantom price or leader on it.
+    assert.equal(body.bid.listingId, 'listing-1');
+    assert.equal(body.isHighBidder, true, 'the caller leads the lot they bid on');
+    assert.equal(body.lot.listingId, 'listing-2');
+    assert.equal(body.lot.currentPrice, 0);
+    assert.equal(body.lot.bidCount, 0);
+    assert.equal(body.lot.highBidderId, null);
+
+    // The transaction committed and the client was released.
+    assert.ok(
+      clientQueries.some((c) => c.sql === 'COMMIT'),
+      'the accepted bid must commit',
+    );
+    assert.equal(released, 1);
+  });
+});

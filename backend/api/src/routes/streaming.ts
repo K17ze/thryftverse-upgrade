@@ -3130,6 +3130,23 @@ export const registerStreamingRoutes = ({
         }
       }
 
+      // The projection row is session-keyed, but the bid belongs to ONE lot.
+      // The locking SELECT above takes FOR UPDATE OF l — it locks the
+      // live_lots row, NOT the projection — and the pin route
+      // (PUT /current-lot) commits without touching live_lots, so a host
+      // re-pin can land between that lock and this write. Binding the
+      // locked lot's listing_id makes a mid-flight re-pin a harmless no-op
+      // — the same guard the buy-now path documents (liveLotEngine.ts,
+      // "Harmless no-op when the pin has already moved on") — instead of
+      // stamping the outgoing lot's price, bid count and high bidder onto
+      // the freshly pinned lot's row. Money is never at stake here either
+      // way (gates and settlement read the live_shopping_bids ledger), but
+      // every cold reader of the projection (GET /current-lot, resnapshots,
+      // entitled re-reads, same-lot re-pins) would render the phantom
+      // price/leader this predicate refuses to write. A no-op falls through
+      // to the in-transaction `projection` read below: the bidder's own
+      // response describes the lot their bid was placed against, and the
+      // shared row keeps the new pin's truth.
       const updated = await client.query<LiveShoppingCurrentLotRow>(
         `UPDATE live_shopping_current_lots
            SET current_price = GREATEST(current_price, $2),
@@ -3137,8 +3154,15 @@ export const registerStreamingRoutes = ({
                high_bidder_id = $4,
                updated_at = NOW()
          WHERE session_id = $1
+           AND listing_id = $5
          RETURNING *`,
-        [sessionId, proxyPlan.currentBidGbp, proxyPlan.rows.length, proxyPlan.leadingBidderId],
+        [
+          sessionId,
+          proxyPlan.currentBidGbp,
+          proxyPlan.rows.length,
+          proxyPlan.leadingBidderId,
+          lockedLot.listing_id,
+        ],
       );
 
       await client.query("COMMIT");
