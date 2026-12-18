@@ -15271,6 +15271,9 @@ registerCoOwnRoutes({
 // Co-Own syndicates (pooled group buys) — schema in migration 383/384;
 // contributions debit into a row-derived 1ZE escrow, the organizer-run
 // /execute route settles the primary-pool fill and refunds leftovers.
+// The shared trading policy (halt/exit/eligibility/capability) is omitted
+// here on purpose — production uses the module defaults (real compliance
+// evaluators + the Redis halt flag), the same posture as the DRIP worker.
 registerCoOwnSyndicateRoutes({
   app,
   db,
@@ -15284,6 +15287,7 @@ registerCoOwnSyndicateRoutes({
   ledgerTablesAvailable,
   ensureLedgerAccount,
   appendLedgerEntry,
+  appendComplianceAuditSafe,
 });
 
 // Co-Own market depth & trade tape (public read endpoints).

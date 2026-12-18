@@ -207,6 +207,7 @@ describe('syndicate contribution attempt lifecycle', () => {
     for (const error of [
       { status: 401, details: { code: 'UNAUTHENTICATED', error: 'Sign in' } },
       { status: 403, details: { code: 'FORBIDDEN', error: 'Not allowed' } },
+      { status: 403, details: { code: 'FORBIDDEN_USER_CONTEXT', error: 'Forbidden: user context mismatch' } },
       { status: 408, details: { code: 'TIMEOUT', error: 'Timed out' } },
       { status: 500, details: { error: 'boom' } },
       { status: undefined, details: { code: 'OFFLINE_UNREACHABLE', status: 'unknown' } },
@@ -221,6 +222,25 @@ describe('syndicate contribution attempt lifecycle', () => {
       // The intent survived — those gates run before the server's replay
       // check, so they prove nothing about a stored row.
       expect(storedIntent(), JSON.stringify(error)).not.toBeNull();
+    }
+  });
+
+  it('a trading-policy 403 denial is definite — the replay check ran, the key has no row', async () => {
+    // The contribution route evaluates the shared co-own trading policy
+    // AFTER its idempotency replay check, so a policy denial (KYC family,
+    // wallet capability) proves no commitment exists for this key. The
+    // dead intent must clear — otherwise a KYC-blocked member is stranded
+    // in an unresolvable "check result" loop with no path to the recovery
+    // (verify identity) the denial names.
+    for (const code of ['KYC_REQUIRED', 'WALLET_CAPABILITY_KYC_REQUIRED', 'SANCTIONS_BLOCKED']) {
+      appStorage.clearAll();
+      server.posts.length = 0;
+      server.storedKeys.clear();
+      server.committedGbp = 0;
+      server.nextError = { status: 403, details: { code, error: 'Denied' } };
+      const outcome = await runSyndicateContribution(scope(), { syndicateId: 'syn-1' }, { kind: 'submit', amountGbp: 120 });
+      expect(outcome.status, code).toBe('rejected');
+      expect(peekContributionIntent(scope(), 'syn-1'), code).toBeNull();
     }
   });
 

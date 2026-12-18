@@ -86,11 +86,25 @@ export interface CoOwnPortfolioSummary {
   /** Positions excluded from the value/P&L totals because they carry no
    * mark — surfaces should say the totals exclude them. */
   unpricedCount?: number;
-  // Phase 3: distributions + today's change + data quality
+  /** Lifetime distributions paid to the user, GBP — emitted by the backend
+   * projection from real coown_distributions rows (absent on a partial
+   * projection or the legacy adapter: the Distributions row stays hidden,
+   * fail-closed, never a fabricated 0 that reads as "no distributions"). */
   totalDistributionsGbp?: number;
-  todayChangeGbp?: number;
-  todayChangePct?: number;
-  todayChangeTimestamp?: string;
+  /**
+   * Phase 3 — permanently null until portfolio valuation HISTORY lands.
+   * A "today's change" needs a prior-day mark to differ from; no
+   * prior-day snapshot exists anywhere in the stack, so these fields stay
+   * null and the summary card omits the row. Do NOT populate them from
+   * the current mark (that would be £0.00 every day) or from any
+   * intra-day delta the backend does not persist — a later wave owns the
+   * valuation history these fields wait on.
+   */
+  todayChangeGbp?: number | null;
+  todayChangePct?: number | null;
+  todayChangeTimestamp?: string | null;
+  /** Positions whose mark is older than 24h — derived from the per-position
+   * mark age, computable on every adapter. */
   staleMarkCount?: number;
 }
 
@@ -125,8 +139,16 @@ const EMPTY_SUMMARY: CoOwnPortfolioSummary = {
  * identically. Unpriced positions (no mark) are excluded from value and
  * P&L totals and counted in `unpricedCount`; a null P&L field is never
  * coerced into the sums — a total is null when no position reports it.
+ *
+ * `staleMarkCount` is derived here (both adapters carry the per-position
+ * mark age), and `totalDistributionsGbp` rides in from the backend
+ * projection only — the legacy N+1 adapter has no distribution data, so
+ * the field stays absent there and the Distributions row stays hidden.
  */
-function buildPortfolioSummary(positions: CoOwnPositionVM[]): CoOwnPortfolioSummary {
+function buildPortfolioSummary(
+  positions: CoOwnPositionVM[],
+  extras?: { totalDistributionsGbp?: number }
+): CoOwnPortfolioSummary {
   let totalValueGbp = 0;
   let totalUnits = 0;
   let totalUnrealizedGbp = 0;
@@ -134,6 +156,7 @@ function buildPortfolioSummary(positions: CoOwnPositionVM[]): CoOwnPortfolioSumm
   let hasUnrealized = false;
   let hasRealized = false;
   let unpricedCount = 0;
+  let staleMarkCount = 0;
 
   for (const p of positions) {
     totalUnits += p.unitsOwned;
@@ -141,6 +164,9 @@ function buildPortfolioSummary(positions: CoOwnPositionVM[]): CoOwnPortfolioSumm
       totalValueGbp += p.markedValueGbp;
     } else {
       unpricedCount += 1;
+    }
+    if (p.mark?.isStale === true) {
+      staleMarkCount += 1;
     }
     if (p.unrealizedPnlGbp != null) {
       totalUnrealizedGbp += p.unrealizedPnlGbp;
@@ -152,6 +178,7 @@ function buildPortfolioSummary(positions: CoOwnPositionVM[]): CoOwnPortfolioSumm
     }
   }
 
+  const distributions = extras?.totalDistributionsGbp;
   return {
     totalValueGbp,
     totalUnits,
@@ -159,6 +186,13 @@ function buildPortfolioSummary(positions: CoOwnPositionVM[]): CoOwnPortfolioSumm
     totalRealizedGbp: hasRealized ? totalRealizedGbp : null,
     positionCount: positions.length,
     unpricedCount,
+    staleMarkCount,
+    // Fail-closed: only a finite, non-negative figure from the projection
+    // is emitted — a malformed/absent value stays absent (row hidden),
+    // never a coerced 0 that claims "no distributions".
+    ...(distributions != null && Number.isFinite(distributions) && distributions >= 0
+      ? { totalDistributionsGbp: distributions }
+      : {}),
   };
 }
 
@@ -207,6 +241,11 @@ interface CoOwnPortfolioProjectionResponse {
   holdings: CoOwnPortfolioProjectionHolding[];
   partial: boolean;
   error?: string;
+  /** Lifetime distributions paid to the user (GBP) — emitted by the
+   * backend projection from real coown_distributions rows. Absent on the
+   * partial path; a malformed value fails validation rather than becoming
+   * a plausible total. */
+  totalDistributionsGbp?: number;
 }
 
 function isFiniteMoney(value: unknown): value is number {
@@ -224,6 +263,15 @@ function assertCoOwnPortfolioProjection(value: unknown): asserts value is CoOwnP
   const response = value as Record<string, unknown>;
   if (response.ok !== true || typeof response.partial !== 'boolean' || !Array.isArray(response.holdings)) {
     throw new TypeError('Portfolio projection returned an invalid response');
+  }
+  // The distributions total is optional (absent on the partial path) but
+  // when present it must be real money: a malformed figure must never
+  // reach the summary as a plausible total.
+  if (
+    response.totalDistributionsGbp !== undefined
+    && !(isFiniteMoney(response.totalDistributionsGbp) && response.totalDistributionsGbp >= 0)
+  ) {
+    throw new TypeError('Portfolio projection returned an invalid totalDistributionsGbp');
   }
 
   for (const entry of response.holdings) {
@@ -406,7 +454,11 @@ export async function fetchCoOwnPortfolioProjection(userId: string): Promise<CoO
     });
   }
 
-  const summary = buildPortfolioSummary(positions);
+  const summary = buildPortfolioSummary(positions, {
+    // Real rows behind the figure (backend projection); absent on a
+    // partial projection — the Distributions row stays hidden, not £0.
+    totalDistributionsGbp: payload.totalDistributionsGbp,
+  });
 
   const partial = payload.partial === true;
   return {

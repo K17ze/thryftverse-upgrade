@@ -66,6 +66,40 @@ export interface PortfolioProjectionResult {
   holdings: PortfolioProjectionRow[];
   partial: boolean;
   error?: string;
+  /**
+   * Lifetime distributions paid to this user, in GBP major units — the sum
+   * of their coown_distributions rows that represent money actually owed
+   * or delivered ('settled', 'reinvested', 'retained_cash',
+   * 'reinvest_failed' — the same declared-income status set the tax
+   * statements use, users.ts). Scheduled/pending rows are NOT yet
+   * distributed and reversed rows were cancelled, so neither counts.
+   * Zero is a truthful total (no distributions received), never an
+   * unknown. Absent on the partial/failure path — the client hides the
+   * row rather than showing a figure the failed query never produced.
+   */
+  totalDistributionsGbp?: number;
+}
+
+// Distributions that count toward lifetime income: the status set the tax
+// statements (users.ts /statements) already treats as declared income.
+// 'scheduled'/'pending' have not paid yet; 'reversed' was cancelled.
+const DISTRIBUTED_STATUSES = ['settled', 'reinvested', 'retained_cash', 'reinvest_failed'] as const;
+
+const LIFETIME_DISTRIBUTIONS_SQL = `
+  SELECT COALESCE(SUM(amount_gbp_minor), 0)::bigint AS total_gbp_minor
+  FROM coown_distributions
+  WHERE recipient_user_id = $1
+    AND status = ANY($2::text[])
+`;
+
+async function readLifetimeDistributionsGbp(userId: string): Promise<number> {
+  const result = await db.query<{ total_gbp_minor: string | number }>(
+    LIFETIME_DISTRIBUTIONS_SQL,
+    [userId, [...DISTRIBUTED_STATUSES]]
+  );
+  // amount_gbp_minor is GBP minor units (×100); the portfolio speaks GBP
+  // major units everywhere else.
+  return Number(result.rows[0]?.total_gbp_minor ?? 0) / 100;
 }
 
 // ── Lifecycle projection (mirrors coOwn route helpers) ──
@@ -317,17 +351,23 @@ function rowToProjection(
 
 /**
  * Returns the authenticated user's full portfolio projection in a single
- * bounded SQL round-trip (plus one Redis read for the global 1ZE halt flag).
+ * bounded SQL round-trip (plus one Redis read for the global 1ZE halt flag
+ * and one scalar read for the lifetime distributions total).
  *
  * Empty portfolios resolve to an empty array — never an error. Database
  * failures are reported via `partial: true` and an `error` message so callers
- * can surface a degraded state without throwing.
+ * can surface a degraded state without throwing; the distributions total is
+ * omitted on that path (the client hides the row rather than showing a
+ * figure the failed query never produced).
  */
 export async function getPortfolioProjection(
   userId: string
 ): Promise<PortfolioProjectionResult> {
   try {
-    const isReconciliationHalted = await readOnezeHaltState();
+    const [isReconciliationHalted, totalDistributionsGbp] = await Promise.all([
+      readOnezeHaltState(),
+      readLifetimeDistributionsGbp(userId),
+    ]);
 
     const result = await db.query<ProjectionDbRow>(PROJECTION_SQL, [userId]);
 
@@ -335,7 +375,7 @@ export async function getPortfolioProjection(
       rowToProjection(row, isReconciliationHalted)
     );
 
-    return { holdings, partial: false };
+    return { holdings, partial: false, totalDistributionsGbp };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'portfolio_projection_failed';

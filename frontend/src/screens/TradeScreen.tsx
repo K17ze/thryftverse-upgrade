@@ -24,10 +24,14 @@ import {
   isBookFresh,
   isEligibilityEvidenceCurrent } from '../utils/tradeFlow';
 import { parseApiError } from '../lib/apiClient';
+import { OFFLINE_WRITE_QUEUED_CODE } from '../lib/offlineQueue';
 import { loadCoOwnSellAvailability, loadCoOwnTradeInitialData, getCoOwnSellOrderCap } from '../utils/coOwnSellAvailability';
 import { getCoOwnBuyOrderCap, shouldUseThinMarketConcierge } from '../utils/coOwnTradeTicket';
 import { getCoOwnFeeReviewBlock, resolveCoOwnFeeEvidence } from '../utils/coOwnFeeEvidence';
 import { parseCoOwnPreviewGbp, parseCoOwnPreviewMoney } from '../utils/coOwnPreviewMoney';
+import { coOwnEligibilityRecovery } from '../utils/coOwnComplianceDenials';
+import { acceptActiveRiskDisclosure, RiskDisclosureUnavailableError } from '../services/complianceApi';
+import { BottomSheet } from '../components/BottomSheet';
 import {
   fetchCoOwnAssetById,
   fetchCoOwnEligibility,
@@ -121,6 +125,11 @@ export default function TradeScreen() {
   // The server is the source of truth; this state only drives the disabled UI + reason copy.
   const [eligibilityResult, setEligibilityResult] = React.useState<CoOwnEligibilityResult | null>(null);
   const [maxOrderUnits, setMaxOrderUnits] = React.useState(CO_OWN_MAX_UNITS);
+  // Bumped when a denial recovery resolves (disclosure accepted, or the
+  // screen regains focus from the verification flow) so the advisory probe
+  // re-reads and the alert clears against the new decision instead of the
+  // stale denial.
+  const [eligibilityRefreshNonce, setEligibilityRefreshNonce] = React.useState(0);
 
   React.useEffect(() => {
     let active = true;
@@ -319,7 +328,77 @@ export default function TradeScreen() {
       if (refreshTimer) clearTimeout(refreshTimer);
       if (expiryTimer) clearTimeout(expiryTimer);
     };
-  }, [tradeAssetId, currentUser?.id, assetLoadAttempt, tradeScopeKey]);
+  }, [tradeAssetId, currentUser?.id, assetLoadAttempt, tradeScopeKey, eligibilityRefreshNonce]);
+
+  // ── Compliance-denial recovery ──
+  // The restricted alert is a dead end unless the denial is
+  // self-resolvable: the KYC family routes to identity verification (a
+  // pushed screen — Back returns to this ticket); the risk-disclosure
+  // code opens the same accept flow AssetDetailScreen runs — the consent
+  // mutation records the server-side user_consents row that satisfies the
+  // eligibility gate, and the local flag is only a UX cache. The mapping
+  // keys off the probe's machine codes, never its prose
+  // (coOwnComplianceDenials); non-resolvable denials (sanctions, trading
+  // disabled, jurisdiction, limits) keep the alert text-only.
+  const updateCoOwnCompliance = useStore((s) => s.updateCoOwnCompliance);
+  const coOwnCompliance = useStore((s) => s.coOwnCompliance);
+  const [riskDisclosureVisible, setRiskDisclosureVisible] = React.useState(false);
+  const [riskAckSubmitting, setRiskAckSubmitting] = React.useState(false);
+  const hasFocusedEligibilityRef = React.useRef(false);
+
+  // Returning from a recovery flow (identity verification) re-fetches the
+  // advisory probe so a resolved denial clears promptly instead of waiting
+  // out the 5-minute TTL.
+  useFocusEffect(React.useCallback(() => {
+    if (!hasFocusedEligibilityRef.current) {
+      hasFocusedEligibilityRef.current = true;
+      return undefined;
+    }
+    setEligibilityRefreshNonce((nonce) => nonce + 1);
+    return undefined;
+  }, []));
+
+  const handleAcceptRiskDisclosure = React.useCallback(async () => {
+    if (riskAckSubmitting) return;
+    const userId = currentUser?.id;
+    if (!userId) {
+      show(t('trade.error.signInRequired'), 'error');
+      return;
+    }
+    setRiskAckSubmitting(true);
+    try {
+      const { document } = await acceptActiveRiskDisclosure(userId, {
+        assetId: tradeAssetId,
+        surface: 'trade_risk_disclosure',
+      });
+      updateCoOwnCompliance({
+        riskDisclosureAccepted: true,
+        riskDisclosureDocumentId: document.id,
+        riskDisclosureVersion: document.version,
+      });
+      setRiskDisclosureVisible(false);
+      // Re-read the advisory probe now so the alert clears against the
+      // recorded consent rather than the denial that preceded it.
+      setEligibilityRefreshNonce((nonce) => nonce + 1);
+    } catch (error) {
+      const parsed = parseApiError(error, t('trade.riskAck.failed'));
+      if (parsed.code === OFFLINE_WRITE_QUEUED_CODE) {
+        // The consent write was queued for replay — the honest state is
+        // "not yet recorded": the flag stays unset and the sheet stays
+        // open. The server records consent when the queue flushes.
+        show(parsed.message, 'info');
+      } else {
+        show(
+          error instanceof RiskDisclosureUnavailableError
+            ? error.message
+            : t('trade.riskAck.failed'),
+          'error'
+        );
+      }
+    } finally {
+      setRiskAckSubmitting(false);
+    }
+  }, [currentUser?.id, riskAckSubmitting, show, t, tradeAssetId, updateCoOwnCompliance]);
 
   const marketPrice = asset ? asset.unitPriceGbp : 0;
   // The API currently returns the platform fee schedule on each asset. Keep
@@ -453,6 +532,18 @@ export default function TradeScreen() {
     if (eligibilityResult.eligible) return { ok: true };
     return { ok: false, message: eligibilityResult.message ?? t('trade.error.notEligible') };
   })();
+  // The ONE recovery the restricted alert may offer, keyed off the
+  // probe's machine codes (never its prose): null when the evidence
+  // isn't current, when the asset itself hasn't loaded (the alert's
+  // message would be the asset's, not the decision's), or when no code
+  // in the list has an in-app fix.
+  const denialRecovery = React.useMemo(() => {
+    if (eligibility.ok || !asset) return null;
+    if (!isEligibilityEvidenceCurrent(eligibilityResult, eligibilityScopeKey, tradeScopeKey)) {
+      return null;
+    }
+    return coOwnEligibilityRecovery(eligibilityResult?.reasonCodes);
+  }, [asset, eligibility.ok, eligibilityResult, eligibilityScopeKey, tradeScopeKey]);
   // The age comes from the shared primitive, which is the only place that
   // decides whether an age reads as seconds, minutes, hours or days. The band
   // used to write `${bookAgeSeconds}s ago` itself: an eleven-minute quote read
@@ -828,6 +919,40 @@ export default function TradeScreen() {
                 <Text style={[styles.alertTitle, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{t('trade.alerts.restrictedTitle')}</Text>
               </View>
               <Text style={[styles.alertText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{eligibility.message}</Text>
+              {/* One recovery, only where the denial is self-resolvable
+                  (the machine code decides — coOwnComplianceDenials):
+                  verify identity for the KYC family, accept the risk
+                  disclosure for the disclosure code. Sanctions, trading
+                  disabled, jurisdiction and limit denials have no in-app
+                  fix and stay text. */}
+              {denialRecovery === 'verify_identity' && (
+                <AnimatedPressable
+                  onPress={() => navigation.navigate('Verification')}
+                  style={[styles.alertRecoveryBtn, { borderColor: colors.dangerBorder }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('trade.alerts.verifyIdentityA11y')}
+                  scaleValue={0.97}
+                  hapticFeedback="light"
+                >
+                  <Text style={[styles.alertRecoveryText, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                    {t('trade.alerts.verifyIdentity')}
+                  </Text>
+                </AnimatedPressable>
+              )}
+              {denialRecovery === 'accept_risk_disclosure' && (
+                <AnimatedPressable
+                  onPress={() => setRiskDisclosureVisible(true)}
+                  style={[styles.alertRecoveryBtn, { borderColor: colors.dangerBorder }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('trade.alerts.acceptDisclosureA11y')}
+                  scaleValue={0.97}
+                  hapticFeedback="light"
+                >
+                  <Text style={[styles.alertRecoveryText, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+                    {t('trade.alerts.acceptDisclosure')}
+                  </Text>
+                </AnimatedPressable>
+              )}
             </View>
           </View>
         )}
@@ -1252,6 +1377,25 @@ export default function TradeScreen() {
           </View>
         )}
       </CoOwnStickyActionDock>
+
+      {/* Risk-disclosure accept sheet — the RISK_DISCLOSURE_REQUIRED
+          recovery. The same active-choice "I understand" gate and consent
+          mutation AssetDetailScreen runs: accepting records the
+          server-side user_consents row that satisfies the eligibility
+          probe, so the alert clears on the probe re-read. The flag is a UX
+          cache only — a failed write keeps the sheet open and unset. */}
+      <BottomSheet
+        visible={riskDisclosureVisible}
+        onDismiss={() => setRiskDisclosureVisible(false)}
+        snapPoint={0.7}
+      >
+        <CoOwnRiskDisclosure
+          disclosures={asset?.riskDisclosures ?? null}
+          acknowledged={coOwnCompliance.riskDisclosureAccepted}
+          acknowledging={riskAckSubmitting}
+          onAcknowledge={handleAcceptRiskDisclosure}
+        />
+      </BottomSheet>
     </FlagshipScreen>
   );
 }
@@ -1295,6 +1439,23 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.body.letterSpacing },
+  // The denial's recovery — one outlined text control inside the alert,
+  // aligned to the card's content edge. Not a filled button: the alert is
+  // the dominant object; the recovery is its escape hatch, not a CTA.
+  alertRecoveryBtn: {
+    alignSelf: 'flex-start',
+    marginTop: Space.sm,
+    paddingVertical: Space.xs,
+    paddingHorizontal: Space.md,
+    borderRadius: Radius.md,
+    borderWidth: Stroke.standard,
+    minHeight: Control.row,
+    justifyContent: 'center' },
+  alertRecoveryText: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   paperBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',

@@ -70,6 +70,10 @@ test.after(async () => {
 type CapturedQuery = { sql: string; params: unknown[] | undefined };
 const capturedQueries: CapturedQuery[] = [];
 let stagedRows: Record<string, unknown>[] = [];
+// The lifetime-distributions scalar read is staged separately so the
+// projection rows above stay the only holdings fixture.
+let stagedDistributionRows: Record<string, unknown>[] = [];
+let failDistributionsQuery = false;
 
 (db as unknown as Record<string, unknown>).query = async (
   sql: string,
@@ -77,6 +81,12 @@ let stagedRows: Record<string, unknown>[] = [];
 ) => {
   const normalized = sql.replace(/\s+/g, ' ').trim();
   capturedQueries.push({ sql: normalized, params });
+  if (normalized.includes('FROM coown_distributions')) {
+    if (failDistributionsQuery) {
+      throw new Error('distributions_unavailable');
+    }
+    return { rows: stagedDistributionRows, rowCount: stagedDistributionRows.length };
+  }
   return { rows: stagedRows, rowCount: stagedRows.length };
 };
 
@@ -215,6 +225,71 @@ test('projection SQL: order book excludes the viewer’s own resting orders', as
     'book CTE must exclude the requesting user — own orders cannot back ' +
       'bestBid/saleDepth for the viewer',
   );
+});
+
+// ── Lifetime distributions total (Phase-3 field fed by real rows) ───────
+
+function distributionsQuery(): CapturedQuery {
+  const call = capturedQueries.find((c) => c.sql.includes('FROM coown_distributions'));
+  assert.ok(call, 'the projection must issue its distributions read');
+  return call;
+}
+
+test('projection: totalDistributionsGbp sums the user’s real distribution rows', async () => {
+  capturedQueries.length = 0;
+  stagedRows = [];
+  stagedDistributionRows = [{ total_gbp_minor: '12345' }];
+  failDistributionsQuery = false;
+
+  const result = await getPortfolioProjection('user_1');
+
+  assert.equal(result.partial, false, result.error);
+  // GBP minor units → major units: 12345 / 100 = £123.45.
+  assert.equal(result.totalDistributionsGbp, 123.45);
+
+  const { sql, params } = distributionsQuery();
+  assert.equal(params?.[0], 'user_1');
+  // The declared-income status set the tax statements use — money actually
+  // owed or delivered. Scheduled/pending have not paid; reversed was
+  // cancelled. Neither may count.
+  const statusParam = params?.[1] as string[] | undefined;
+  assert.deepEqual(
+    [...(statusParam ?? [])].sort(),
+    ['reinvest_failed', 'reinvested', 'retained_cash', 'settled'],
+  );
+  assert.ok(
+    sql.includes('recipient_user_id = $1'),
+    'the distributions read must be recipient-scoped',
+  );
+});
+
+test('projection: no distribution rows is a truthful £0, not an unknown', async () => {
+  capturedQueries.length = 0;
+  stagedRows = [];
+  stagedDistributionRows = [];
+
+  const result = await getPortfolioProjection('user_1');
+
+  assert.equal(result.partial, false, result.error);
+  // A user who never received a distribution genuinely has £0 distributed
+  // — unlike a missing mark (unknown), the absence of rows IS the truth.
+  assert.equal(result.totalDistributionsGbp, 0);
+});
+
+test('projection: a failed distributions read degrades the whole projection — the field stays absent', async () => {
+  capturedQueries.length = 0;
+  stagedRows = [];
+  stagedDistributionRows = [{ total_gbp_minor: '12345' }];
+  failDistributionsQuery = true;
+
+  const result = await getPortfolioProjection('user_1');
+
+  // Fail-closed: the client hides the Distributions row rather than
+  // showing a figure the failed query never produced.
+  assert.equal(result.partial, true);
+  assert.equal(result.holdings.length, 0);
+  assert.equal(result.totalDistributionsGbp, undefined);
+  failDistributionsQuery = false;
 });
 
 // ── Source-slice asserts (orderCheckoutReadContract dialect) ──────────────

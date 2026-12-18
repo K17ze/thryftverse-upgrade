@@ -189,6 +189,24 @@ function setup() {
       const factor = 10 ** decimals;
       return Math.round(value * factor) / factor;
     },
+    // This suite pins creation idempotency, not the trading policy — the
+    // fake DB models no compliance tables and no Redis, so the shared
+    // policy (halt → exit → eligibility → capability) is injected
+    // permissive here, the same posture coOwnDripSettlement.test.ts takes.
+    // The policy's own acceptance matrix lives in
+    // syndicateTradingPolicy.test.ts.
+    tradingPolicy: {
+      getHaltState: async () => ({ halted: false }),
+      evaluateMarketEligibility: async () => ({
+        allowed: true,
+        code: 'ELIGIBLE',
+        message: 'eligible',
+      }),
+      evaluateWalletCapability: async () => ({
+        allowed: true,
+        code: 'CAPABLE',
+      }),
+    },
   });
 
   return { app, statements, syndicateInserts, receipts, client };

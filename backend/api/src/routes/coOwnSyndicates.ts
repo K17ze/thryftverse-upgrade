@@ -14,6 +14,11 @@ import {
 } from '../lib/pricingEngine.js';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
 import {
+  evaluateCoOwnTradingPolicy,
+  type CoOwnTradingDenial,
+  type CoOwnTradingPolicyDeps,
+} from '../lib/coOwnEligibility.js';
+import {
   claimWalletIdempotencyKey,
   completeWalletIdempotencyClaim,
   hashWalletIdempotencyPayload,
@@ -209,6 +214,33 @@ type CoOwnSyndicateRouteDependencies = {
       metadata?: Record<string, unknown>;
     }
   ) => Promise<void>;
+  /**
+   * SEP21-FIN-F parity: the shared pre-settlement trading policy the direct
+   * order path and the DRIP worker evaluate (halt → exit → market
+   * eligibility → wallet capability). Production omits it — the policy
+   * defaults to the real compliance evaluators and the Redis-backed halt
+   * flag. Tests inject in-memory doubles so no Redis/compliance tables are
+   * needed. See evaluateCoOwnTradingPolicy for the precedence contract.
+   */
+  tradingPolicy?: CoOwnTradingPolicyDeps;
+  /** Compliance audit sink for policy denials and ungated outflows — the
+   *  same optional-dep posture as the ledger deps above, so test harnesses
+   *  that don't wire the audit table still register. */
+  appendComplianceAuditSafe?: (
+    request: {
+      id: string;
+      ip: string;
+      headers: Record<string, string | string[] | undefined>;
+      authUser?: AuthenticatedUser;
+      log: { error: (payload: unknown, message: string) => void };
+    },
+    input: {
+      eventType: string;
+      actorUserId?: string | null;
+      subjectUserId?: string | null;
+      payload?: Record<string, unknown>;
+    }
+  ) => Promise<void>;
 };
 
 export const registerCoOwnSyndicateRoutes = ({
@@ -224,6 +256,8 @@ export const registerCoOwnSyndicateRoutes = ({
   ledgerTablesAvailable,
   ensureLedgerAccount,
   appendLedgerEntry,
+  tradingPolicy,
+  appendComplianceAuditSafe,
 }: CoOwnSyndicateRouteDependencies): void => {
 
 const round2 = (n: number) => roundTo(n, 2);
@@ -686,6 +720,148 @@ function splitEscrowRefundUnits(
   };
 }
 
+// ── Shared trading policy (SEP21-FIN-F parity for syndicate money paths) ──
+//
+// The direct order path (coOwn.ts POST /co-own/assets/:assetId/orders) and
+// the DRIP reinvestment worker both evaluate ONE shared pre-settlement
+// trading policy before any wallet effect, in one precedence:
+//   1. the global 1ZE reconciliation halt,
+//   2. an active 'exit' corporate action,
+//   3. market eligibility (jurisdiction / KYC / sanctions / notional limits),
+//   4. the buyer's wallet 'settlement' capability.
+// Syndicate money paths move the SAME 1ZE wallet through the SAME settlement
+// primitive (debitCoOwnOnezeUnits), so they enforce the SAME policy in the
+// SAME precedence — never a fork or a softened copy. Without this, a
+// sanctioned, KYC-unverified or jurisdiction-blocked user could commit GBP
+// into pool escrow (and an organizer could run the pooled buy) while direct
+// co-own trading and DRIP were suspended under the very same gates.
+//
+// INFLOW/OUTFLOW ASYMMETRY (deliberate — locked by tests):
+//   GATED  — contributions (the inflow of a member's money into escrow),
+//            the pooled buy (/execute — the escrow converting into units),
+//            and opening a pool (the solicitation of others' commitments).
+//   NOT    — withdrawals, the deadline-sweep auto-refund, and dissolution
+//   GATED    refunds: a member's OWN escrow must always be releasable.
+//            Blocking an outflow behind a gate the member cannot pass (a
+//            lapsed KYC, a sanctions flag, a jurisdiction change) would
+//            strand escrowed funds — exactly the hostage situation the C1
+//            deadline guarantee exists to prevent. Outflows are AUDITED
+//            instead (compliance audit event per refund) so the movement
+//            stays visible in the compliance trail without holding funds.
+//
+// Both the halt and the exit are re-evaluated INSIDE the transaction that
+// holds the pool row lock, so a halt or exit declared mid-flight binds —
+// the same doc contract evaluateCoOwnTradingPolicy carries for the order
+// path and the DRIP worker.
+
+/** Map a policy denial to the compliance-audit event it records. Only the
+ *  user-specific denials are audited — halt and exit are global/asset
+ *  states, not user conduct, and the order path audits them the same way. */
+function policyDenialAuditEventType(reason: CoOwnTradingDenial['reason']): string | null {
+  if (reason === 'market_ineligible') return 'co-own.syndicate.blocked.eligibility';
+  if (reason === 'wallet_capability') return 'co-own.syndicate.blocked.wallet_capability';
+  return null;
+}
+
+/**
+ * Evaluate the shared trading policy for a syndicate money path and, on
+ * denial, roll back, audit, and answer with the SAME code/message/status
+ * the order path returns (403 eligibility / wallet capability, 423 halt /
+ * exit). Callers hold the pool row lock; the policy runs on this locked
+ * transaction so a mid-flight halt binds.
+ */
+async function denySyndicateTradingPolicy(
+  request: {
+    id: string;
+    ip: string;
+    headers: Record<string, string | string[] | undefined>;
+    authUser?: AuthenticatedUser;
+    log: { error: (payload: unknown, message: string) => void };
+  },
+  client: DbQueryable,
+  input: {
+    assetId: string;
+    actorUserId: string;
+    orderNotionalGbp: number;
+    syndicateId: string;
+    /** Which money path was denied — carried in the audit payload. */
+    path: 'create' | 'contribution' | 'execute';
+  }
+): Promise<{ httpCode: number; body: Record<string, unknown> } | null> {
+  const denial = await evaluateCoOwnTradingPolicy(client, {
+    assetId: input.assetId,
+    buyerUserId: input.actorUserId,
+    orderNotionalGbp: input.orderNotionalGbp,
+    deps: tradingPolicy,
+  });
+  if (!denial) {
+    return null;
+  }
+
+  const auditEventType = policyDenialAuditEventType(denial.reason);
+  if (auditEventType && appendComplianceAuditSafe) {
+    await appendComplianceAuditSafe(request, {
+      eventType: auditEventType,
+      subjectUserId: input.actorUserId,
+      payload: {
+        syndicateId: input.syndicateId,
+        assetId: input.assetId,
+        path: input.path,
+        orderNotionalGbp: input.orderNotionalGbp,
+        reason: denial.reason,
+        code: denial.code,
+        message: denial.message,
+      },
+    });
+  }
+
+  return {
+    httpCode: denial.statusCode,
+    body: { ok: false, error: denial.message, code: denial.code },
+  };
+}
+
+/**
+ * Record an ungated escrow OUTFLOW in the compliance audit trail (the
+ * asymmetry's other half — see the block above). Optional dep: harnesses
+ * that don't wire the audit table simply skip the record. The deadline
+ * sweep needs no call here — its dissolveSyndicatePool run appends the
+ * durable `coown.syndicate.dissolved` domain event carrying the full
+ * per-member refunds array, which is already an audited record.
+ */
+async function auditSyndicateOutflow(
+  request: {
+    id: string;
+    ip: string;
+    headers: Record<string, string | string[] | undefined>;
+    authUser?: AuthenticatedUser;
+    log: { error: (payload: unknown, message: string) => void };
+  },
+  input: {
+    syndicateId: string;
+    assetId: string;
+    userId: string;
+    amountGbp: number;
+    reason: 'withdrawal' | 'dissolution';
+  }
+): Promise<void> {
+  if (!appendComplianceAuditSafe) return;
+  await appendComplianceAuditSafe(request, {
+    eventType: 'co-own.syndicate.outflow.refunded',
+    subjectUserId: input.userId,
+    payload: {
+      syndicateId: input.syndicateId,
+      assetId: input.assetId,
+      amountGbp: input.amountGbp,
+      reason: input.reason,
+      // The asymmetry is deliberate: the refund path never evaluates the
+      // trading policy, so the audit row is the only trace that escrow left
+      // the pool for this member.
+      policyGated: false,
+    },
+  });
+}
+
 // ── Routes ─────────────────────────────────────────────────────────────
 
 // GET /co-own/syndicates — discovery list. Same opaque-offset cursor as
@@ -900,6 +1076,28 @@ app.post('/co-own/syndicates', async (request, reply) => {
       }
     }
 
+    // SEP21-FIN-F parity: opening a pool solicits GBP commitments from other
+    // members, so the creator must be eligible to participate in co-own
+    // markets at all — the shared policy (halt → exit → eligibility →
+    // capability), evaluated inside the transaction after the replay
+    // handling so a legitimately-opened pool still replays for a since-
+    // ineligible creator. orderNotionalGbp is 0 — the same convention the
+    // standalone eligibility probe uses: the notional-bearing limits bind
+    // at /execute (the real fill); here the identity/jurisdiction gates do
+    // the work.
+    const createDenial = await denySyndicateTradingPolicy(request, client, {
+      assetId: payload.assetId,
+      actorUserId: userId,
+      orderNotionalGbp: 0,
+      syndicateId,
+      path: 'create',
+    });
+    if (createDenial) {
+      await client.query('ROLLBACK');
+      reply.code(createDenial.httpCode);
+      return createDenial.body;
+    }
+
     await client.query(
       `
         INSERT INTO coown_syndicates (
@@ -1098,6 +1296,30 @@ app.post('/co-own/syndicates/:syndicateId/contributions', async (request, reply)
         error: 'This pool\u2019s asset is not currently available for the pooled buy',
         code: 'SYNDICATE_ASSET_UNAVAILABLE',
       };
+    }
+
+    // SEP21-FIN-F parity — the INFLOW gate. The shared pre-settlement
+    // trading policy (halt \u2192 exit \u2192 market eligibility \u2192 wallet capability)
+    // evaluated inside the pool lock on this contribution's notional,
+    // before any wallet effect: a halt or exit declared mid-flight binds,
+    // and a KYC-unverified / sanctioned / jurisdiction-blocked member can
+    // no more commit GBP into this escrow than place a direct order. The
+    // replay check above already ran, so a stored same-key response still
+    // wins over any policy state — a commitment made while eligible is
+    // never re-litigated. Outflows (withdrawal, deadline refund,
+    // dissolution) are deliberately NOT gated — see the asymmetry note
+    // above denySyndicateTradingPolicy.
+    const contributionDenial = await denySyndicateTradingPolicy(request, client, {
+      assetId: syndicate.asset_id,
+      actorUserId: userId,
+      orderNotionalGbp: amountGbp,
+      syndicateId,
+      path: 'contribution',
+    });
+    if (contributionDenial) {
+      await client.query('ROLLBACK');
+      reply.code(contributionDenial.httpCode);
+      return contributionDenial.body;
     }
 
     if (!member && members.length >= syndicate.member_cap) {
@@ -1556,6 +1778,20 @@ app.post('/co-own/syndicates/:syndicateId/withdrawals', async (request, reply) =
     );
 
     await client.query('COMMIT');
+
+    // OUTFLOW ASYMMETRY: this withdrawal released the member's own escrow
+    // and was deliberately NOT eligibility-gated (blocking it would strand
+    // funds — see the note above denySyndicateTradingPolicy). The audit
+    // row is the compliance trail's record that escrow left the pool,
+    // written after COMMIT so it can never audit a rolled-back refund.
+    await auditSyndicateOutflow(request, {
+      syndicateId,
+      assetId: syndicate.asset_id,
+      userId,
+      amountGbp,
+      reason: 'withdrawal',
+    });
+
     reply.code(201);
     return responseBody;
   } catch (error) {
@@ -1690,6 +1926,29 @@ app.post('/co-own/syndicates/:syndicateId/execute', async (request, reply) => {
       await client.query('ROLLBACK');
       reply.code(409);
       return { ok: false, error: 'Pooled escrow cannot afford any units at the current price', code: 'SYNDICATE_UNDERFUNDED' };
+    }
+
+    // SEP21-FIN-F parity — the pooled buy is a trade and enforces the
+    // shared pre-settlement trading policy, re-evaluated INSIDE the pool
+    // lock on the REAL fill notional (the affordability scan above is pure
+    // computation — no wallet or share effect has happened yet): a halt or
+    // exit declared between the funded check and this point still binds.
+    // The organizer is the buyer of record — the actor committing the
+    // pooled escrow into this buy. Members passed the inflow gate at
+    // contribution; a member's later ineligibility must not strand the
+    // pool's escrow — their unspent share still refunds through the
+    // ungated outflow path below (the asymmetry note above applies).
+    const executeDenial = await denySyndicateTradingPolicy(request, client, {
+      assetId: asset.id,
+      actorUserId: userId,
+      orderNotionalGbp: notionalGbp,
+      syndicateId,
+      path: 'execute',
+    });
+    if (executeDenial) {
+      await client.query('ROLLBACK');
+      reply.code(executeDenial.httpCode);
+      return executeDenial.body;
     }
 
     // Pro-rata allocation by committed GBP — floor shares then hand the
@@ -1968,7 +2227,7 @@ app.post('/co-own/syndicates/:syndicateId/dissolve', async (request, reply) => {
     }
 
     const members = (await loadMembers(client, [syndicateId])).get(syndicateId) ?? [];
-    await dissolveSyndicatePool(client, {
+    const dissolution = await dissolveSyndicatePool(client, {
       syndicate,
       members,
       reason: 'organizer',
@@ -1978,6 +2237,23 @@ app.post('/co-own/syndicates/:syndicateId/dissolve', async (request, reply) => {
     // Organizer-only route — the response carries the full members projection.
     const serialized = await serializeSyndicateById(client, syndicateId, userId);
     await client.query('COMMIT');
+
+    // OUTFLOW ASYMMETRY: the dissolution refunded every member's own
+    // escrow and was deliberately NOT eligibility-gated (see the note above
+    // denySyndicateTradingPolicy). One audit row records the release with
+    // the actor context the durable domain event doesn't carry; written
+    // after COMMIT so it can never audit a rolled-back dissolution. The
+    // deadline sweep runs the same dissolve without this row — its
+    // coown.syndicate.dissolved domain event already carries the full
+    // per-member refunds array.
+    await auditSyndicateOutflow(request, {
+      syndicateId,
+      assetId: syndicate.asset_id,
+      userId,
+      amountGbp: dissolution.refunds.reduce((sum, refund) => sum + refund.amountGbp, 0),
+      reason: 'dissolution',
+    });
+
     reply.code(200);
     return { ok: true, syndicate: serialized };
   } catch (error) {

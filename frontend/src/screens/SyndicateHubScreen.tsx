@@ -1104,6 +1104,7 @@ export default function CoOwnHubScreen() {
         <SyndicatePoolsPanel
           userId={actingUserId}
           onOpenAsset={(assetId) => navigation.navigate('AssetDetail', { assetId })}
+          onVerifyIdentity={() => navigation.navigate('Verification')}
         />
       </FlagshipScreen>
     );

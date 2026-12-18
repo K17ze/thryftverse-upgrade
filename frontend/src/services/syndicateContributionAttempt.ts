@@ -172,6 +172,42 @@ export function clearContributionIntent(
 }
 
 /**
+ * The 403 codes that PROVE a post-replay non-commitment: the co-own
+ * trading-policy denial vocabulary. Backend source of truth —
+ * lib/compliance.ts evaluateMarketEligibility's deny() codes plus the
+ * WALLET_CAPABILITY_* family (evaluateWalletCapability owns the whole
+ * prefix), and lib/coOwnEligibility.ts's halt/exit codes (those answer
+ * 423 and never reach this rule). The contribution route evaluates that
+ * policy AFTER its idempotency replay check, so a denial carrying one of
+ * these codes means the server looked for this key's row, found none, and
+ * refused — a proved non-commitment.
+ *
+ * Fail-safe direction: an UNLISTED 403 stays ambiguous. A backend that
+ * later adds a denial code would degrade to the check-result loop (a UX
+ * bug, flagged by the sync comment below) — never to a cleared intent that
+ * could lose a committed commitment (a money bug).
+ */
+const TRADING_POLICY_DENIAL_CODES: ReadonlySet<string> = new Set([
+  // evaluateMarketEligibility (compliance.ts) — jurisdiction / KYC /
+  // sanctions / trading-enabled / notional-limit denials.
+  'JURISDICTION_RULE_MISSING',
+  'JURISDICTION_BLOCKED',
+  'SANCTIONS_BLOCKED',
+  'SANCTIONS_REVIEW_REQUIRED',
+  'TRADING_DISABLED',
+  'KYC_REQUIRED',
+  'KYC_LEVEL_INSUFFICIENT',
+  'RISK_DISCLOSURE_REQUIRED',
+  'MAX_ORDER_NOTIONAL_EXCEEDED',
+  'MAX_DAILY_NOTIONAL_EXCEEDED',
+  'MAX_OPEN_ORDERS_EXCEEDED',
+]);
+
+function isTradingPolicyDenialCode(code: string): boolean {
+  return TRADING_POLICY_DENIAL_CODES.has(code) || code.startsWith('WALLET_CAPABILITY_');
+}
+
+/**
  * Definite vs ambiguous — the double-debit decision.
  *
  * A SyndicatesUnavailableError is marketApi's conversion of a 404 on the
@@ -182,10 +218,20 @@ export function clearContributionIntent(
  * (isMutationOutcomeUnknown) decides: network drops, offline, 5xx,
  * statusless and IDEMPOTENCY_IN_PROGRESS are ambiguous. A remaining 4xx
  * is definite — with two exceptions this money surface adds over the
- * generic rule: 401/403 are answered by auth/ownership gates that run
- * BEFORE the server's replay check (a stored row would have been replayed
- * instead), and 408 is a timeout, not a refusal. Clearing the intent on
- * any of those could lose a commitment that did commit.
+ * generic rule: 401 is answered by the auth gate that runs BEFORE the
+ * server's replay lookup (an earlier same-key commit cannot be ruled
+ * out), and 408 is a timeout, not a refusal. Clearing the intent on
+ * either could lose a commitment that did commit.
+ *
+ * 403 is the one refinement: it is definite ONLY when the code is a
+ * trading-policy denial (see above) — the policy runs after the replay
+ * check, so its denial proves the key has no row, and clearing the dead
+ * intent is what lets the denial's recovery (verify identity) lead
+ * somewhere instead of stranding the user in an unresolvable "check
+ * result" loop. Every other 403 — the global actor-context gate, an
+ * ownership gate, an unrecognised code — stays ambiguous. SYNC: when the
+ * backend's policy vocabulary grows (coOwnEligibility.ts /
+ * compliance.ts), add the new code to TRADING_POLICY_DENIAL_CODES.
  */
 function isDefiniteRejection(error: unknown): boolean {
   if (error instanceof SyndicatesUnavailableError) return true;
@@ -194,7 +240,10 @@ function isDefiniteRejection(error: unknown): boolean {
   if (isMutationOutcomeUnknown(parsed)) return false;
   const status = parsed.status;
   if (status === undefined || status < 400 || status >= 500) return false;
-  if (status === 401 || status === 403 || status === 408) return false;
+  if (status === 401 || status === 408) return false;
+  if (status === 403) {
+    return Boolean(parsed.code && isTradingPolicyDenialCode(parsed.code));
+  }
   return true;
 }
 

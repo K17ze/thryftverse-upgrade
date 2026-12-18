@@ -50,6 +50,7 @@ import { useToast } from '../../../context/ToastContext';
 import { useConfirmation } from '../../../hooks/useConfirmation';
 import { getAccountScope } from '../../../lib/accountScope';
 import { parseApiError } from '../../../lib/apiClient';
+import { coOwnComplianceRecovery } from '../../../utils/coOwnComplianceDenials';
 import { createStableId } from '../../../utils/createStableId';
 import { getCategoryFocalPoint } from '../../../utils/media';
 import { formatCoOwnGbp, formatRatePercent } from '../../../utils/currency';
@@ -125,9 +126,15 @@ type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 export function SyndicatePoolsPanel({
   userId,
   onOpenAsset,
+  onVerifyIdentity,
 }: {
   userId: string | null;
   onOpenAsset?: (assetId: string) => void;
+  /** Routes a self-resolvable KYC-family contribution denial to the
+   * identity verification flow — the recovery the denial's code names
+   * (coOwnComplianceDenials). Optional: hosts without the route show the
+   * honest reason without an action. */
+  onVerifyIdentity?: () => void;
 }) {
   const { colors } = useAppTheme();
   const { show } = useToast();
@@ -235,13 +242,32 @@ export function SyndicatePoolsPanel({
           await refreshDetail();
           await load('refresh');
           break;
-        case 'rejected':
+        case 'rejected': {
           // Definite: the server proved no commitment exists for this key.
           // The amount stays so the person can correct it; the next tap
           // starts a fresh intent.
           setPendingIntent(null);
-          show(parseApiError(outcome.error, t('pools.errors.contributeFallback')).message, 'error');
+          const denial = parseApiError(outcome.error, t('pools.errors.contributeFallback'));
+          // A self-resolvable compliance denial carries its recovery
+          // instead of being a dead-end reason — the machine CODE decides,
+          // never the prose (coOwnComplianceDenials): the KYC family
+          // routes to identity verification; the disclosure denial routes
+          // to the pool's asset, where the disclosure accept flow lives.
+          // Halt / exit / sanctions / jurisdiction / limit denials have no
+          // in-app recovery and stay text.
+          const recovery = coOwnComplianceRecovery(denial.code);
+          const action =
+            recovery === 'verify_identity' && onVerifyIdentity
+              ? { label: t('pools.denials.verifyIdentity'), onPress: onVerifyIdentity }
+              : recovery === 'accept_risk_disclosure' && detailAsset?.id
+                ? {
+                    label: t('pools.denials.reviewDisclosure'),
+                    onPress: () => onOpenAsset?.(detailAsset.id),
+                  }
+                : undefined;
+          show(denial.message, 'error', action ? { action } : undefined);
           break;
+        }
         case 'unconfirmed':
           // §37.7 unknown outcome — a state, not a success and not a plain
           // failure. The intent (and its key) persists; the composer keeps
@@ -271,7 +297,7 @@ export function SyndicatePoolsPanel({
       setBusy(null);
       setResolvingIntent(false);
     }
-  }, [load, refreshDetail, show, t]);
+  }, [detailAsset, load, onOpenAsset, onVerifyIdentity, refreshDetail, show, t]);
 
   const openDetail = React.useCallback(async (syndicateId: string) => {
     setSelectedId(syndicateId);

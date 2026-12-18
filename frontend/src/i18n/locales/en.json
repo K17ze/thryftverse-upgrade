@@ -9516,6 +9516,10 @@
         "generic": "Something went wrong",
         "contributeFallback": "Check the amount and try again"
       },
+      "denials": {
+        "verifyIdentity": "Verify identity",
+        "reviewDisclosure": "Review disclosure"
+      },
       "contribute": {
         "poolClosed": "This pool is no longer accepting funds",
         "memberCap": "This pool has reached its member cap",
@@ -9856,7 +9860,14 @@
         "rightsIncompleteBody": "This instrument has rights rows marked \"{{tbc}}\". Trading is blocked until all rights are confirmed.",
         "reason": "Reason: {{reason}}",
         "expectedBy": "Expected by {{date}}",
-        "noConfirmationDate": "No confirmation date available."
+        "noConfirmationDate": "No confirmation date available.",
+        "verifyIdentity": "Verify identity",
+        "verifyIdentityA11y": "Verify your identity to trade this asset",
+        "acceptDisclosure": "Accept disclosure",
+        "acceptDisclosureA11y": "Accept the risk disclosure to trade this asset"
+      },
+      "riskAck": {
+        "failed": "Couldn’t record your acceptance. Try again."
       },
       "duration": {
         "gfdA11y": "Good for day",
