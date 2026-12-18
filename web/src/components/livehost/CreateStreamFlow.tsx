@@ -23,6 +23,7 @@ import { CreateStreamSkeleton, FIELD_LABEL, INPUT } from './create/CreateStreamP
 import { CreateStreamCoverPicker } from './create/CreateStreamCoverPicker';
 import { CreateStreamPinsPicker } from './create/CreateStreamPinsPicker';
 import { CreateStreamSchedulePicker } from './create/CreateStreamSchedulePicker';
+import { LIVE_LOT_WINDOW_PRESETS_SECONDS } from './liveLotTerms';
 import dynamic from 'next/dynamic';
 
 // The confirmed screen only exists after a successful create — its chunk
@@ -118,13 +119,48 @@ export function CreateStreamFlow() {
           ) : null}
         </div>
 
-        {/* Pinned products — ordered, max MAX_PINS */}
+        {/* Pinned products — ordered, max MAX_PINS. Live mode also
+            collects each pin's buy-now/reserve terms inline. */}
         <CreateStreamPinsPicker
           available={w.available}
           pinIds={w.pinIds}
           onTogglePin={w.togglePin}
           error={w.errors.pins}
+          lotTerms={w.isLive ? w.lotTerms : undefined}
+          onTermsChange={w.isLive ? w.updateLotTerms : undefined}
         />
+
+        {/* Bidding window — the default window every lot of this show
+            opens with (sent as durationSeconds on open). Live mode only:
+            the fixture show has no lot engine to open. */}
+        {w.isLive ? (
+          <fieldset className="border-t border-border-subtle pt-6">
+            <legend className={FIELD_LABEL}>Bidding window</legend>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Bidding window">
+              {LIVE_LOT_WINDOW_PRESETS_SECONDS.map((seconds) => {
+                const selected = w.windowSeconds === seconds;
+                return (
+                  <button
+                    key={seconds}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => w.setWindowSeconds(seconds)}
+                    className={`pressable h-10 rounded-lg border px-4 text-caption font-semibold transition-colors ${
+                      selected
+                        ? 'border-brand bg-surface text-brand'
+                        : 'border-border bg-surface-alt text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {seconds / 60} min
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-meta text-text-muted">
+              How long each lot stays open for bids before it closes.
+            </p>
+          </fieldset>
+        ) : null}
 
         {/* Start time */}
         <CreateStreamSchedulePicker
@@ -149,7 +185,7 @@ export function CreateStreamFlow() {
             size="lg"
             fullWidth
             variant={w.scheduling ? 'primary' : 'danger'}
-            disabled={w.pending}
+            disabled={w.pending || w.termsInvalid}
           >
             {w.pending ? (w.scheduling ? 'Scheduling…' : 'Going live…') : w.scheduling ? 'Schedule show' : 'Go live'}
           </Button>

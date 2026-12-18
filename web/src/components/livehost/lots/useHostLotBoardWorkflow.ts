@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseApiError } from '@/lib/api/http';
 import * as liveService from '@/lib/api/services/live';
 import { useMyListings } from '@/lib/hooks/queries';
 import { useToast } from '@/components/ui/Toast';
 import { formatPrice } from '@/lib/utils/format';
+import { readConfiguredLotWindow } from '../liveLotTerms';
 
 export const STATUS_LABEL: Record<liveService.LiveLotStatus, string> = {
   scheduled: 'Scheduled',
@@ -49,6 +50,17 @@ export function useHostLotBoardWorkflow(sessionId: string, live: boolean) {
   );
   const scheduledListingIds = new Set((lots ?? []).map((l) => l.listingId));
 
+  /** The show's configured bidding window (seconds) — per-device client
+   *  state committed at compose time (the schedule stores no window
+   *  server-side). Null on a device that never configured one (a resumed
+   *  show, another device, or a show created before the window grammar
+   *  existed); the open calls then fall back to the historical 60s
+   *  default, and the terms line states no window. */
+  const configuredWindowSeconds = useMemo(
+    () => readConfiguredLotWindow(sessionId),
+    [sessionId],
+  );
+
   /** Listings the host can put on the table — their own, still for sale,
    *  not already scheduled into this show. */
   const candidates = (myListings ?? []).filter(
@@ -83,7 +95,9 @@ export function useHostLotBoardWorkflow(sessionId: string, live: boolean) {
     );
 
   /** Whatnot grammar: pin to the table, then open bidding. The bid
-   *  handler joins pinned-listing × open-lot, so both writes are real. */
+   *  handler joins pinned-listing × open-lot, so both writes are real.
+   *  The open carries the show's configured window as durationSeconds —
+   *  the historical fixed 60s only when no window was configured. */
   const startBidding = (lot: liveService.LiveLot) =>
     run(`start-${lot.id}`, async () => {
       await liveService.setStreamCurrentLot(sessionId, {
@@ -91,9 +105,20 @@ export function useHostLotBoardWorkflow(sessionId: string, live: boolean) {
         lotNumber: lot.lotNumber,
       });
       await liveService.openStreamLot(sessionId, lot.id, {
-        durationSeconds: liveService.DEFAULT_LOT_DURATION_SECONDS,
+        durationSeconds:
+          configuredWindowSeconds ?? liveService.DEFAULT_LOT_DURATION_SECONDS,
       });
     });
+
+  /** Open the lot already pinned to the table — same window contract as
+   *  startBidding's open leg. */
+  const openLot = (lot: liveService.LiveLot) =>
+    run(`open-${lot.id}`, () =>
+      liveService.openStreamLot(sessionId, lot.id, {
+        durationSeconds:
+          configuredWindowSeconds ?? liveService.DEFAULT_LOT_DURATION_SECONDS,
+      }),
+    );
 
   const closeLot = (lot: liveService.LiveLot) =>
     run(`close-${lot.id}`, async () => {
@@ -150,11 +175,13 @@ export function useHostLotBoardWorkflow(sessionId: string, live: boolean) {
     pending,
     tableBusy,
     tableStatus,
+    configuredWindowSeconds,
     pickerOpen,
     setPickerOpen,
     run,
     pinLot,
     startBidding,
+    openLot,
     closeLot,
     cancelLot,
     settleLot,

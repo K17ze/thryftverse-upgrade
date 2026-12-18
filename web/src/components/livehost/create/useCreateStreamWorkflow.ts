@@ -12,6 +12,14 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { useHydrated } from '@/lib/store/useStore';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { createHostStream, syncSessionToHub, MAX_PINS } from '../hostStreams';
+import {
+  buildLiveSellerLotSetup,
+  EMPTY_LOT_MONEY_CONFIG,
+  FALLBACK_LOT_WINDOW_SECONDS,
+  validateLiveLotTerms,
+  writeConfiguredLotWindow,
+  type LiveLotMoneyConfig,
+} from '../liveLotTerms';
 
 export interface CoverPick {
   /** listing id or 'upload' */
@@ -55,6 +63,12 @@ export function useCreateStreamWorkflow() {
 
   const [title, setTitle] = useState('');
   const [pinIds, setPinIds] = useState<string[]>([]);
+  /** Per-listing money terms as the host typed them (migration 357) —
+   *  keyed by listing id; a listing with no entry is auction-only. */
+  const [lotTerms, setLotTerms] = useState<Record<string, LiveLotMoneyConfig>>({});
+  /** The show's bidding window (seconds) — sent as durationSeconds when
+   *  the host's lots open. The default preserves today's effective 60s. */
+  const [windowSeconds, setWindowSeconds] = useState<number>(FALLBACK_LOT_WINDOW_SECONDS);
   const [coverKey, setCoverKey] = useState<string | null>(null);
   const [uploadedUri, setUploadedUri] = useState<string | null>(null);
   const [schedule, setSchedule] = useState<'now' | 'later'>('now');
@@ -108,6 +122,23 @@ export function useCreateStreamWorkflow() {
     setErrors((e) => (e.pins ? { ...e, pins: undefined } : e));
   };
 
+  /** One listing's terms patch — the compose form's per-lot money config. */
+  const updateLotTerms = (listingId: string, patch: Partial<LiveLotMoneyConfig>) => {
+    setLotTerms((prev) => ({
+      ...prev,
+      [listingId]: { ...(prev[listingId] ?? EMPTY_LOT_MONEY_CONFIG), ...patch },
+    }));
+  };
+
+  /** True when any SELECTED pin's terms fail the ladder — the commit stays
+   *  disabled until the money is valid (the native grammar: invalid terms
+   *  block go-live; never submit money the UI didn't check). */
+  const termsInvalid = pinIds.some((id) => {
+    const listing = available.find((l) => l.id === id);
+    if (!listing) return false;
+    return !validateLiveLotTerms(lotTerms[id] ?? EMPTY_LOT_MONEY_CONFIG, listing.price).valid;
+  });
+
   const onUpload = (files: FileList | null) => {
     const file = files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
@@ -138,6 +169,24 @@ export function useCreateStreamWorkflow() {
       title: title.trim(),
       scheduledStartAt: scheduledIso,
     });
+    // The validated setup — one build for every lot, null only when the
+    // ladder rejected a pin (the commit is disabled in that state; a race
+    // here still never submits unchecked money).
+    const setup = buildLiveSellerLotSetup(
+      pinIds
+        .map((id) => {
+          const listing = available.find((l) => l.id === id);
+          return listing ? { id: listing.id, priceGbp: listing.price } : null;
+        })
+        .filter((l): l is { id: string; priceGbp: number } => l != null),
+      lotTerms,
+      windowSeconds,
+    );
+    if (!setup) {
+      // The commit is disabled while any pin's terms are invalid; a race
+      // here must still refuse to schedule unchecked money.
+      throw new Error('Check the lot terms before scheduling');
+    }
     for (const [i, listingId] of pinIds.entries()) {
       const listing = available.find((l) => l.id === listingId);
       await liveService.scheduleStreamLot(session.id, {
@@ -145,8 +194,14 @@ export function useCreateStreamWorkflow() {
         lotNumber: i + 1,
         position: i,
         startPriceGbp: listing?.price ?? 0,
+        buyNowPriceGbp: setup.lots[listingId]?.buyNowPriceGbp,
+        reservePriceGbp: setup.lots[listingId]?.reservePriceGbp,
       });
     }
+    // The show's window commits with its lots — per-device state the lot
+    // controls read as durationSeconds when lots open (the schedule
+    // stores no window server-side).
+    if (setup) writeConfiguredLotWindow(session.id, setup.windowSeconds);
     qc.invalidateQueries({ queryKey: ['live-sessions'] });
     setConfirmed({ iso: scheduledIso, streamId: session.id });
     window.scrollTo({ top: 0 });
@@ -205,6 +260,11 @@ export function useCreateStreamWorkflow() {
     setTitle,
     pinIds,
     togglePin,
+    lotTerms,
+    updateLotTerms,
+    termsInvalid,
+    windowSeconds,
+    setWindowSeconds,
     coverKey,
     setCoverKey,
     coverOptions,

@@ -7,24 +7,65 @@ import { formatPrice } from '@/lib/utils/format';
 import { STATUS_LABEL } from './useHostLotBoardWorkflow';
 
 interface CurrentLotCardProps {
-  sessionId: string;
   onTable: liveService.LiveLot | null | undefined;
   tableStatus: liveService.LiveLotStatus | null;
   tableBusy: boolean;
   queueLength: number;
-  run: (key: string, action: () => Promise<unknown>) => Promise<void>;
+  /** The show's configured bidding window (seconds) — null when this
+   *  device never configured one; the terms line then states no window. */
+  configuredWindowSeconds: number | null;
+  openLot: (lot: liveService.LiveLot) => void;
   closeLot: (lot: liveService.LiveLot) => void;
   cancelLot: (lot: liveService.LiveLot) => void;
   settleLot: (lot: liveService.LiveLot) => void;
 }
 
+/** The lot's configured terms, stated before the hammer — the host panel's
+ *  mirror of the native LiveSellerLotPanel terms line. Fail-closed: each
+ *  segment renders only off a figure the lot aggregate states (null buys
+ *  nothing), and terminal lots state none. The window segment is the
+ *  configured window while the lot is scheduled; once open, the
+ *  authoritative deadline owns the slot (closes_at moves with anti-snipe
+ *  extensions, so the deadline shown is the server's). */
+function lotTermsSegments(
+  lot: liveService.LiveLot,
+  configuredWindowSeconds: number | null,
+): string[] {
+  if (lot.status === 'sold' || lot.status === 'passed' || lot.status === 'cancelled') {
+    return [];
+  }
+  const segments: string[] = [];
+  if (lot.buyNowPrice != null && lot.buyNowPrice > 0) {
+    segments.push(`Buy now ${formatPrice(lot.buyNowPrice)}`);
+  }
+  if (lot.reservePrice != null) {
+    segments.push(`Reserve ${formatPrice(lot.reservePrice)}`);
+  }
+  if (lot.status === 'scheduled' && configuredWindowSeconds != null) {
+    segments.push(`${configuredWindowSeconds / 60} min window`);
+  } else if (
+    (lot.status === 'open' || lot.status === 'closing') &&
+    lot.closesAt != null
+  ) {
+    // Client-only render (the card mounts off a client fetch) — the clock
+    // time never crosses the SSR boundary.
+    segments.push(
+      `Closes ${new Date(lot.closesAt).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`,
+    );
+  }
+  return segments;
+}
+
 export function CurrentLotCard({
-  sessionId,
   onTable,
   tableStatus,
   tableBusy,
   queueLength,
-  run,
+  configuredWindowSeconds,
+  openLot,
   closeLot,
   cancelLot,
   settleLot,
@@ -39,6 +80,8 @@ export function CurrentLotCard({
       </p>
     );
   }
+
+  const terms = lotTermsSegments(onTable, configuredWindowSeconds);
 
   return (
     <div className="mt-3 border border-border">
@@ -60,6 +103,11 @@ export function CurrentLotCard({
                 }`
               : `Starts at ${formatPrice(onTable.startPrice)}`}
           </p>
+          {terms.length > 0 ? (
+            <p className="tnum mt-0.5 text-meta text-text-muted">
+              {terms.join(' · ')}
+            </p>
+          ) : null}
         </div>
         <span className="shrink-0 text-label text-text-muted">
           {STATUS_LABEL[tableStatus ?? 'scheduled']}
@@ -70,13 +118,7 @@ export function CurrentLotCard({
           <Button
             variant="primary"
             size="sm"
-            onClick={() =>
-              void run(`open-${onTable.id}`, () =>
-                liveService.openStreamLot(sessionId, onTable.id, {
-                  durationSeconds: liveService.DEFAULT_LOT_DURATION_SECONDS,
-                }),
-              )
-            }
+            onClick={() => openLot(onTable)}
             disabled={tableBusy}
           >
             Open bidding

@@ -67,6 +67,10 @@ export function ReplayClient({
     share,
     retryPlayback,
     moreReplays,
+    lots,
+    watchingLot,
+    playClip,
+    exitClip,
   } = useReplayWorkflow(sessionId, initialSession);
 
   if (isLoading) return <ReplaySkeleton />;
@@ -124,16 +128,38 @@ export function ReplayClient({
       </Link>
 
       {/* The stage — LivePlayer's existing replay path renders the
-          persisted recording in a plain video element. A media error
-          swaps in the honest failure state (the URL may simply have
-          expired — retry refetches the row). */}
+          persisted recording in a plain video element; a selected lot's
+          CONFIRMED clip swaps the source through the same player anatomy
+          (chapter mode). A media error swaps in the honest failure state
+          (the URL may simply have expired — retry refetches the row and
+          the lots, since clip URLs age like the recording's). */}
       <ReplayStage
         stageRef={stageRef}
         session={session}
         playbackFailed={playbackFailed}
         playbackAttempt={playbackAttempt}
         onRetryPlayback={() => void retryPlayback()}
+        clip={
+          watchingLot != null && watchingLot.clipUrl != null
+            ? {
+                url: watchingLot.clipUrl,
+                lotLabel: watchingLot.title || `Lot ${watchingLot.lotNumber}`,
+              }
+            : null
+        }
       />
+
+      {/* Chapter escape — only while a lot clip is on the stage. */}
+      {watchingLot != null ? (
+        <button
+          type="button"
+          onClick={exitClip}
+          className="pressable mt-2 inline-flex h-9 items-center gap-1 rounded-md pr-2 text-caption font-medium text-text-secondary hover:text-text-primary"
+        >
+          <Icon name="back" size={16} />
+          Back to full show
+        </button>
+      ) : null}
 
       {/* Session metadata — flat canvas, type hierarchy only. */}
       <div className="mt-5 flex items-start justify-between gap-4">
@@ -198,9 +224,16 @@ export function ReplayClient({
       </div>
 
       {/* From this show — the replay stays shoppable: unsold lots carry
-          their bag action, sold lots keep their hammer price. Omits
-          itself when the show had no lots. */}
-      <ReplayItems session={session} />
+          their bag action, sold lots keep their hammer price, and each
+          lot states its own clip egress (confirmed → play on the stage;
+          pending/failed → honest inert lines). Omits itself when the show
+          had no lots or the read failed. */}
+      <ReplayItems
+        session={session}
+        lots={lots}
+        playingLotId={watchingLot?.id ?? null}
+        onPlayClip={playClip}
+      />
 
       {/* More replays — the hub's other ended shows; omitted entirely when
           none loaded rather than rendering an empty rail. */}

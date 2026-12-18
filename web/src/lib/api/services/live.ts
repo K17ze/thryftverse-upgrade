@@ -210,10 +210,23 @@ export async function createBroadcastSession(input: {
 }
 
 /** POST /streaming/sessions/:sessionId/lots — schedule one pinned listing as
- *  a lot. Amounts arrive in GBP major units; the wire speaks minor units. */
+ *  a lot. Amounts arrive in GBP major units; the wire speaks minor units.
+ *
+ *  `buyNowPriceGbp` / `reservePriceGbp` are the migration-357 terms the
+ *  setup collects (scheduleLotSchema) — omitted keys keep the payload
+ *  byte-identical to the historical auction-only shape, so a lot scheduled
+ *  without terms never carries a null price the engine would read as a
+ *  declaration. */
 export async function scheduleStreamLot(
   sessionId: string,
-  input: { listingId: string; lotNumber: number; position: number; startPriceGbp: number },
+  input: {
+    listingId: string;
+    lotNumber: number;
+    position: number;
+    startPriceGbp: number;
+    buyNowPriceGbp?: number;
+    reservePriceGbp?: number;
+  },
 ): Promise<void> {
   await fetchJson(`/streaming/sessions/${encodeURIComponent(sessionId)}/lots`, {
     method: 'POST',
@@ -224,6 +237,12 @@ export async function scheduleStreamLot(
       position: input.position,
       startPriceMinor: Math.round(input.startPriceGbp * 100),
       currency: 'GBP',
+      ...(input.buyNowPriceGbp != null
+        ? { buyNowPriceMinor: Math.round(input.buyNowPriceGbp * 100) }
+        : {}),
+      ...(input.reservePriceGbp != null
+        ? { reservePriceMinor: Math.round(input.reservePriceGbp * 100) }
+        : {}),
     }),
   });
 }
@@ -492,6 +511,21 @@ export type LiveLotStatus =
   | 'passed'
   | 'cancelled';
 
+/** Migration 353 — the per-lot clip egress lifecycle, mirrored from the
+ *  backend's live_lots.clip_egress_status: 'none' (no egress ran),
+ *  'recording' (started at lot open, in flight), 'ended' | 'failed'
+ *  (terminal — written ONLY by the verified egress_ended webhook). */
+export type LotClipEgressStatus = 'none' | 'recording' | 'ended' | 'failed';
+
+/** Schema guard for the clip egress status — a value the schema does not
+ *  admit (or one the read never stated) becomes null, the same rule the
+ *  reservation-status guard follows: an unadmitted string is not evidence. */
+export function lotClipEgressStatus(value: unknown): LotClipEgressStatus | null {
+  return value === 'none' || value === 'recording' || value === 'ended' || value === 'failed'
+    ? value
+    : null;
+}
+
 /** One row of the show's lot queue — GBP major units at the boundary,
  *  the backend speaks minor units. */
 export interface LiveLot {
@@ -546,6 +580,14 @@ export interface LiveLot {
    *  projected server-side (mapCurrentLotRow.bidderHandleMasked). Null
    *  until a bid lands — the dock never renders a raw user id. */
   bidderHandle: string | null;
+  /** Migration 353 — the lot's own clip egress state as the aggregate read
+   *  states it. 'ended' with a clipUrl is the only playable clip;
+   *  'recording' is an honest pending; 'failed' states a terminal failure;
+   *  null/'none' mean no clip line. The URL exists only when the verified
+   *  webhook persisted one — never assumed at stop time. The current-lot
+   *  projection carries no clip facts, so dock rows state null. */
+  clipEgressStatus: LotClipEgressStatus | null;
+  clipUrl: string | null;
 }
 
 interface BackendLotSnapshot {
@@ -582,6 +624,11 @@ interface BackendLotAggregate {
   closesAt: string | null;
   extensionCount: number;
   snapshot: BackendLotSnapshot | null;
+  /** Migration 353 — the lot's clip egress facts as the read states them.
+   *  Absent on a pre-353 backend (the columns do not exist); the terminal
+   *  'ended'/'failed' states are written only by the verified webhook. */
+  clipEgressStatus?: string | null;
+  clipUrl?: string | null;
 }
 
 interface BackendLotListResponse {
@@ -615,6 +662,13 @@ function mapBackendLot(lot: BackendLotAggregate): LiveLot {
     // The queue aggregate projects no bidder handle — the dock's masked
     // line only renders off the current-lot wire.
     bidderHandle: null,
+    // Migration 353 — only what the read stated, through the schema guard:
+    // an unadmitted status is not evidence. A URL rides only with the read
+    // that carried one; this map never pairs a status with a URL the server
+    // did not state.
+    clipEgressStatus: lotClipEgressStatus(lot.clipEgressStatus),
+    clipUrl:
+      typeof lot.clipUrl === 'string' && lot.clipUrl.length > 0 ? lot.clipUrl : null,
   };
 }
 
@@ -752,6 +806,10 @@ export function mapCurrentLotWire(
       (sameLot && prev.highBidderId === (lot.highBidderId ?? null)
         ? prev.bidderHandle
         : null),
+    // The current-lot projection carries no clip facts (mapCurrentLotRow
+    // has none) — the replay reads clips off the lot-aggregate list.
+    clipEgressStatus: null,
+    clipUrl: null,
   };
 }
 
@@ -884,6 +942,58 @@ export async function placeStreamBid(
       clientBidId,
     };
   }
+}
+
+// ── Lot bid ledger — GET /streaming/sessions/:sessionId/lots/:lotId/bids
+//    (liveLotEngine 6b), the masked public ledger the dock's "N bids"
+//    count expands into. Viewer-readable: the only identity on the wire is
+//    the eBay-grammar masked handle (first letter + *** + last); the armed
+//    ceiling (max_bid_gbp) is withheld — it is the bidder's private
+//    commitment, and exposing it would leak the number to beat. `isAuto`
+//    rows are server-generated proxy defence/advance steps: honest ledger
+//    rows, labelled, never hidden (the visible price already moved through
+//    them). ──────────────────────────────────────────────────────────────
+
+export interface LiveLotBidRow {
+  id: string;
+  /** GBP major units. */
+  amount: number;
+  /** Masked handle — never a raw bidder id. */
+  bidderHandleMasked: string;
+  /** Server-generated proxy defence/advance row — renders the ledger's
+   *  "Automatic" label so a defence row is never read as a repeat bid. */
+  isAuto: boolean;
+  /** The row carries an explicit/derived ceiling. */
+  isProxy: boolean;
+  createdAt: string;
+}
+
+/**
+ * Fetch one lot's masked bid ledger. Throws on transport or server
+ * failure — the sheet renders an honest error state, never an empty
+ * ledger pretending the read succeeded.
+ *
+ * Fail-closed on an absent bids array: the endpoint always states one on
+ * a 200, so its absence means the contract was not answered — the caller
+ * shows its error state rather than an empty ledger.
+ *
+ * `lotId` is the live_lots aggregate id (the same identity the bid POST
+ * and the broadcast key on).
+ */
+export async function fetchLotBidHistory(
+  sessionId: string,
+  lotId: string,
+  signal?: AbortSignal,
+): Promise<LiveLotBidRow[]> {
+  const res = await fetchJson<{ ok: boolean; bids?: LiveLotBidRow[] }>(
+    `/streaming/sessions/${encodeURIComponent(sessionId)}/lots/${encodeURIComponent(lotId)}/bids`,
+    undefined,
+    { signal },
+  );
+  if (!res.ok || !Array.isArray(res.bids)) {
+    throw new ApiRequestError('Bid history could not be loaded.');
+  }
+  return res.bids;
 }
 
 // ── Host lot controls — the same lot-engine contracts the mobile seller

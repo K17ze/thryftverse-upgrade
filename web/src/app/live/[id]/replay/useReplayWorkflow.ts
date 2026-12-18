@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
@@ -77,21 +77,51 @@ export function useReplayWorkflow(
   // the replay itself is the primary content.
   const { data: sessions } = useLiveSessions();
 
+  // The show's lot queue — the commerce residue AND the clip carrier
+  // (migration 353: each lot states its own egress state). Read once: an
+  // ended show's lots don't move. A failed read leaves the lots section
+  // omitted (the replay stays primary) — the query error is not escalated.
+  const { data: lots } = useQuery({
+    queryKey: ['live-lots', sessionId],
+    enabled: DATA_MODE === 'live' && session?.status === 'ended',
+    queryFn: ({ signal }) => liveService.fetchSessionLots(sessionId, signal),
+  });
+
+  // Chapter selection — the lot whose confirmed clip is on the stage.
+  // Derived, never trusted: only a lot whose egress CONFIRMED a playable
+  // clip ('ended' + a URL) can be selected; anything else resolves to the
+  // full recording.
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
+  const watchingLot = useMemo(
+    () =>
+      (lots ?? []).find(
+        (lot) =>
+          lot.id === selectedLotId &&
+          lot.clipEgressStatus === 'ended' &&
+          Boolean(lot.clipUrl),
+      ) ?? null,
+    [lots, selectedLotId],
+  );
+
   const [playbackFailed, setPlaybackFailed] = useState(false);
   const [playbackAttempt, setPlaybackAttempt] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
 
   // In-page navigation along the "More replays" rail swaps sessionId
-  // without remounting — a stale failure overlay must not survive.
+  // without remounting — a stale failure overlay must not survive, and
+  // neither may a chapter selection from the previous show.
   useEffect(() => {
     setPlaybackFailed(false);
     setPlaybackAttempt(0);
+    setSelectedLotId(null);
   }, [sessionId]);
 
   // LivePlayer's replay <video> accepts no error callback — attach a
   // native listener to the stage's media element instead (React's
   // delegated onError doesn't reach media errors on ancestors). The
   // pre-check covers failures that land before the listener attaches.
+  // The chapter URL joins the deps: swapping the stage's source must
+  // re-attach to the new media element, not watch the old one.
   useEffect(() => {
     if (playbackFailed) return;
     const el = stageRef.current?.querySelector('video');
@@ -103,7 +133,7 @@ export function useReplayWorkflow(
     const onError = () => setPlaybackFailed(true);
     el.addEventListener('error', onError);
     return () => el.removeEventListener('error', onError);
-  }, [playbackFailed, playbackAttempt, session?.recordingUrl]);
+  }, [playbackFailed, playbackAttempt, session?.recordingUrl, watchingLot?.clipUrl]);
 
   const share = useCallback(async () => {
     if (!session) return;
@@ -129,17 +159,35 @@ export function useReplayWorkflow(
   // A playback failure on a signed recording URL usually means it expired
   // — refetch the row through the same API path for a fresh URL (or the
   // honest processing/gone state when the recording is no longer there).
+  // The lots re-read too: a lot clip's URL ages like the recording's.
   const retryPlayback = useCallback(async () => {
     await refetch();
+    void queryClient.invalidateQueries({ queryKey: ['live-lots', sessionId] });
     setPlaybackFailed(false);
     // Remount the player stage — a retry is a fresh watch attempt against
     // the (possibly refreshed) URL, not a resume of the failed source.
     setPlaybackAttempt((n) => n + 1);
-  }, [refetch]);
+  }, [refetch, queryClient, sessionId]);
 
   const moreReplays = (sessions ?? []).filter(
     (s) => s.status === 'ended' && s.id !== session?.id,
   );
+
+  /** Put a lot's confirmed clip on the stage — a fresh watch attempt
+   *  (the previous failure state must not survive the source swap). */
+  const playClip = useCallback((lotId: string) => {
+    setSelectedLotId(lotId);
+    setPlaybackFailed(false);
+    setPlaybackAttempt((n) => n + 1);
+  }, []);
+
+  /** Leave chapter mode — back to the full recording, again a fresh
+   *  attempt. */
+  const exitClip = useCallback(() => {
+    setSelectedLotId(null);
+    setPlaybackFailed(false);
+    setPlaybackAttempt((n) => n + 1);
+  }, []);
 
   return {
     router,
@@ -153,5 +201,10 @@ export function useReplayWorkflow(
     share,
     retryPlayback,
     moreReplays,
+    // Chapter state — the lot queue and the clip selection.
+    lots,
+    watchingLot,
+    playClip,
+    exitClip,
   };
 }

@@ -30,6 +30,7 @@ import {
 } from '@/components/flagship/UnknownOutcomeState';
 import { useLiveLots } from './useLiveLots';
 import { LiveItemSheet } from './LiveItemSheet';
+import { LiveBidHistorySheet } from './LiveBidHistorySheet';
 import { bidderLabel, LotCountdown } from './lotDisplay';
 import {
   BidContractLegend,
@@ -79,7 +80,7 @@ export function LiveLotDock({
 }) {
   const realShow =
     DATA_MODE === 'live' && session.status === 'live' && session.isDemo !== true;
-  const { currentLot, queue, settled } = useLiveLots(
+  const { currentLot, queue, settled, lots } = useLiveLots(
     realShow ? session.id : null,
     realShow ? 'live' : false,
   );
@@ -102,6 +103,10 @@ export function LiveLotDock({
   /** The lot detail sheet (native LiveItemSheet) — opened from the card's
    *  own details glyph; the lot identity zone stays the /item/ link. */
   const [detailsOpen, setDetailsOpen] = useState(false);
+  /** The lot's masked bid ledger (native LiveBidHistorySheet) — opened
+   *  from the "N bids" count; the count was the endpoint's only missing
+   *  consumer while it rendered as inert text. */
+  const [ledgerOpen, setLedgerOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
   const [maxOpen, setMaxOpen] = useState(false);
@@ -115,6 +120,8 @@ export function LiveLotDock({
   // A typed amount or armed ceiling belongs to the lot it was opened
   // against — when the table rotates, entries collapse and the max-bid
   // line resets rather than carrying a stale state onto the next lot.
+  // The open ledger closes with it: the count that opened it belonged to
+  // the previous lot.
   useEffect(() => {
     setCustomOpen(false);
     setCustomDraft('');
@@ -123,6 +130,7 @@ export function LiveLotDock({
     setArmedMax(null);
     setSettleUnknown(false);
     setBuyNowUnknown(false);
+    setLedgerOpen(false);
   }, [currentLot?.id]);
 
   if (!realShow) return null;
@@ -166,6 +174,15 @@ export function LiveLotDock({
     buyNowPrice != null &&
     currentLot.highBid < buyNowPrice &&
     !(user != null && user.id === session.sellerId);
+
+  // The ledger endpoint keys on the live_lots aggregate id — the merged
+  // current-lot frame's `id` carries it whenever the join projected one;
+  // the queue row for the same listing is the authoritative fallback (the
+  // identity rule the settle path applies).
+  const ledgerLotId =
+    currentLot != null
+      ? (lots.find((l) => l.listingId === currentLot.listingId)?.id ?? currentLot.id)
+      : null;
 
   const bid = async (lot: liveService.LiveLot, amount: number, ceiling?: number) => {
     if (bidding || !requireAuth('place_bid')) return;
@@ -429,54 +446,6 @@ export function LiveLotDock({
                       : 'Postage is confirmed at checkout'}
                   </p>
                 ) : null}
-                <p className="tnum mt-0.5 text-caption font-semibold text-scrim-text-primary">
-                  {currentLot.status === 'sold'
-                    ? user != null && currentLot.winnerId === user.id
-                      ? `You won · ${formatPrice(currentLot.highBid)}`
-                      : `Sold · ${formatPrice(currentLot.highBid)}${
-                          currentLot.winnerId != null
-                            ? ` · ${bidderLabel(currentLot, currentLot.winnerId)}`
-                            : ''
-                        }`
-                    : currentLot.status === 'passed' || currentLot.status === 'cancelled'
-                      ? 'Passed'
-                      : currentLot.highBid > 0
-                        ? `${formatPrice(currentLot.highBid)}${
-                            currentLot.bidCount != null
-                              ? ` · ${currentLot.bidCount} ${
-                                  currentLot.bidCount === 1 ? 'bid' : 'bids'
-                                }`
-                              : ''
-                          }`
-                        : `Opens at ${formatPrice(currentLot.startPrice)}`}
-                  {lotLive && currentLot.highBidderId != null
-                    ? user != null && currentLot.highBidderId === user.id
-                      ? ' · You’re winning'
-                      : ` · ${bidderLabel(currentLot, currentLot.highBidderId)}`
-                    : ''}
-                </p>
-                {/* Armed proxy ceiling — rendered only while the merged
-                    lot state still shows the viewer leading; a displaced
-                    ceiling is dead, so the line goes quiet rather than
-                    reporting a defence that isn't armed. */}
-                {armedMax != null &&
-                armedMax.lotId === currentLot.id &&
-                user != null &&
-                currentLot.highBidderId === user.id ? (
-                  <p className="tnum mt-0.5 text-meta text-scrim-text-secondary">
-                    Max bid {formatPrice(armedMax.ceiling)} — bidding for you
-                  </p>
-                ) : viewerOutbid ? (
-                  <p className="mt-0.5 text-meta font-semibold text-scrim-danger">
-                    You’ve been outbid
-                  </p>
-                ) : null}
-                {currentLot.reservePrice != null &&
-                currentLot.highBid > 0 &&
-                currentLot.highBid < currentLot.reservePrice &&
-                (currentLot.status === 'open' || currentLot.status === 'closing') ? (
-                  <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
-                ) : null}
               </div>
               </Link>
               {/* Lot detail sheet — native's card-tap affordance as its
@@ -572,6 +541,76 @@ export function LiveLotDock({
                     </button>
                   )}
                 </div>
+              ) : null}
+            </div>
+
+            {/* Money state — the standing bid, the bid count, the leader
+                and the reserve/ceiling/outbid lines, on their own row.
+                The count lives HERE rather than inside the identity link
+                because web cannot nest a button inside an anchor (native
+                nests its pressable; the dock's identity zone is one /item/
+                link here) — the money row is the ledger's entry point. */}
+            <div className="flex flex-col gap-0.5 border-t border-scrim-text-primary/10 px-2.5 py-2">
+              <p className="tnum flex flex-wrap items-center gap-x-1.5 text-caption font-semibold text-scrim-text-primary">
+                {currentLot.status === 'sold' ? (
+                  user != null && currentLot.winnerId === user.id
+                    ? `You won · ${formatPrice(currentLot.highBid)}`
+                    : `Sold · ${formatPrice(currentLot.highBid)}${
+                        currentLot.winnerId != null
+                          ? ` · ${bidderLabel(currentLot, currentLot.winnerId)}`
+                          : ''
+                      }`
+                ) : currentLot.status === 'passed' || currentLot.status === 'cancelled' ? (
+                  'Passed'
+                ) : currentLot.highBid > 0 ? (
+                  <>
+                    {formatPrice(currentLot.highBid)}
+                    {currentLot.bidCount != null && currentLot.bidCount > 0 ? (
+                      // The count opens the lot's masked bid ledger — the
+                      // dead count this replaces was the endpoint's only
+                      // missing consumer.
+                      <button
+                        type="button"
+                        onClick={() => setLedgerOpen(true)}
+                        aria-label={`${currentLot.bidCount} ${
+                          currentLot.bidCount === 1 ? 'bid' : 'bids'
+                        } — view bid history`}
+                        className="pressable inline-flex min-h-6 items-center rounded-sm px-0.5 text-meta font-medium text-scrim-text-secondary underline-offset-2 hover:underline"
+                      >
+                        {currentLot.bidCount} {currentLot.bidCount === 1 ? 'bid' : 'bids'}
+                      </button>
+                    ) : null}
+                  </>
+                ) : (
+                  `Opens at ${formatPrice(currentLot.startPrice)}`
+                )}
+                {lotLive && currentLot.highBidderId != null
+                  ? user != null && currentLot.highBidderId === user.id
+                    ? ' · You’re winning'
+                    : ` · ${bidderLabel(currentLot, currentLot.highBidderId)}`
+                  : ''}
+              </p>
+              {/* Armed proxy ceiling — rendered only while the merged
+                  lot state still shows the viewer leading; a displaced
+                  ceiling is dead, so the line goes quiet rather than
+                  reporting a defence that isn't armed. */}
+              {armedMax != null &&
+              armedMax.lotId === currentLot.id &&
+              user != null &&
+              currentLot.highBidderId === user.id ? (
+                <p className="tnum text-meta text-scrim-text-secondary">
+                  Max bid {formatPrice(armedMax.ceiling)} — bidding for you
+                </p>
+              ) : viewerOutbid ? (
+                <p className="text-meta font-semibold text-scrim-danger">
+                  You’ve been outbid
+                </p>
+              ) : null}
+              {currentLot.reservePrice != null &&
+              currentLot.highBid > 0 &&
+              currentLot.highBid < currentLot.reservePrice &&
+              (currentLot.status === 'open' || currentLot.status === 'closing') ? (
+                <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
               ) : null}
             </div>
 
@@ -780,12 +819,33 @@ export function LiveLotDock({
 
       {/* The lot detail sheet — stays mounted while a lot is on the
           table; a rotation swaps its contents like native, and a cleared
-          table unmounts it. */}
+          table unmounts it. Its bid count opens the ledger too (the
+          item sheet closes first — one sheet at a time, the native
+          grammar). */}
       {currentLot != null ? (
         <LiveItemSheet
           lot={currentLot}
           open={detailsOpen}
+          onOpenBidHistory={
+            ledgerLotId != null
+              ? () => {
+                  setDetailsOpen(false);
+                  setLedgerOpen(true);
+                }
+              : undefined
+          }
           onClose={() => setDetailsOpen(false)}
+        />
+      ) : null}
+
+      {/* The lot's masked bid ledger — mounted only while open, so every
+          open is a fresh read (the proxy defence/advance rows the
+          broadcast never carries arrive with the next open). */}
+      {ledgerOpen && currentLot != null && ledgerLotId != null ? (
+        <LiveBidHistorySheet
+          sessionId={session.id}
+          lotId={ledgerLotId}
+          onClose={() => setLedgerOpen(false)}
         />
       ) : null}
 

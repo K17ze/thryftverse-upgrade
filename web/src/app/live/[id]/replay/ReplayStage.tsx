@@ -9,12 +9,24 @@ import { Icon } from '@/components/ui/Icon';
  *  so the callbacks are inert by contract, not stubbed-over bugs. */
 const attachNothing = () => {};
 
+/** The chapter on the stage — one lot's CONFIRMED clip (egress 'ended' +
+ *  a persisted URL). The caller derives it; this component never infers
+ *  playability from the lot's status. */
+export interface ReplayStageClip {
+  url: string;
+  lotLabel: string;
+}
+
 interface ReplayStageProps {
   stageRef: RefObject<HTMLDivElement | null>;
   session: LiveSession;
   playbackFailed: boolean;
   playbackAttempt: number;
   onRetryPlayback: () => void;
+  /** Chapter mode — this lot's clip plays on the stage instead of the
+   *  full recording (the native replay's chapter model: one player, the
+   *  escape is "Back to full show"). Null plays the full recording. */
+  clip?: ReplayStageClip | null;
 }
 
 export function ReplayStage({
@@ -23,6 +35,7 @@ export function ReplayStage({
   playbackFailed,
   playbackAttempt,
   onRetryPlayback,
+  clip = null,
 }: ReplayStageProps) {
   return (
     <div
@@ -33,11 +46,11 @@ export function ReplayStage({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
           <Icon name="warning" size={32} className="text-scrim-text-secondary" />
           <p className="text-body font-semibold text-scrim-text-primary">
-            Couldn’t play this replay
+            Couldn’t play this {clip ? 'clip' : 'replay'}
           </p>
           <p className="max-w-bubble text-caption text-scrim-text-secondary">
-            The recording link may have expired — fetching it again usually
-            fixes it.
+            The {clip ? 'clip' : 'recording'} link may have expired — fetching
+            it again usually fixes it.
           </p>
           <button
             type="button"
@@ -48,6 +61,21 @@ export function ReplayStage({
             Retry
           </button>
         </div>
+      ) : clip ? (
+        /* Chapter mode — the stage plays this lot's confirmed clip through
+           the same player anatomy as the full recording (one player, a
+           fresh element per chapter/attempt so a retry is a fresh watch
+           attempt, not a resume of the failed source). */
+        <video
+          key={`lot:${playbackAttempt}`}
+          src={clip.url}
+          controls
+          playsInline
+          preload="metadata"
+          poster={session.coverUri || undefined}
+          aria-label={`${clip.lotLabel} clip`}
+          className="absolute inset-0 h-full w-full bg-scrim-ink object-contain"
+        />
       ) : (
         <LivePlayer
           key={playbackAttempt}

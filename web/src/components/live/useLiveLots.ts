@@ -25,6 +25,10 @@ export interface LiveLotBoard {
   queue: liveService.LiveLot[];
   /** Lots already settled (sold / passed / cancelled), position order. */
   settled: liveService.LiveLot[];
+  /** The full queue list — identity resolution for surfaces that need the
+   *  lot's live_lots aggregate id even while it is open (queue/settled
+   *  derive subsets of it; the ledger endpoint keys on the aggregate id). */
+  lots: liveService.LiveLot[];
   isLoading: boolean;
 }
 
@@ -54,6 +58,7 @@ export function useLiveLots(sessionId: string | null, mode: LiveLotsMode): LiveL
     settled: lots.filter(
       (lot) => lot.status === 'sold' || lot.status === 'passed' || lot.status === 'cancelled',
     ),
+    lots,
     isLoading: lotsQuery.isLoading && currentQuery.isLoading,
   };
 }

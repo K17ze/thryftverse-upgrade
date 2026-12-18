@@ -40,10 +40,15 @@ export function LiveItemSheet({
   lot,
   open,
   onClose,
+  onOpenBidHistory,
 }: {
   lot: liveService.LiveLot;
   open: boolean;
   onClose: () => void;
+  /** Opens the lot's masked bid ledger from the bid count (the dock's
+   *  grammar — the sheet closes first, one sheet at a time). Absent when
+   *  no ledger identity resolved, so the count stays honest text. */
+  onOpenBidHistory?: () => void;
 }) {
   const { user } = useSession();
   const listingQuery = useQuery({
@@ -132,10 +137,22 @@ export function LiveItemSheet({
             </dd>
           </div>
           {(lot.bidCount ?? 0) > 0 ? (
-            <p className="tnum inline-flex items-center gap-1 text-meta text-text-secondary">
-              <Icon name="auction" size={12} />
-              {lot.bidCount} {lot.bidCount === 1 ? 'bid' : 'bids'}
-            </p>
+            onOpenBidHistory ? (
+              <button
+                type="button"
+                onClick={onOpenBidHistory}
+                className="tnum pressable inline-flex min-h-8 items-center gap-1 self-start rounded-sm text-meta font-medium text-text-secondary underline-offset-2 hover:underline"
+                aria-label={`${lot.bidCount} ${lot.bidCount === 1 ? 'bid' : 'bids'} — view bid history`}
+              >
+                <Icon name="auction" size={12} />
+                {lot.bidCount} {lot.bidCount === 1 ? 'bid' : 'bids'}
+              </button>
+            ) : (
+              <p className="tnum inline-flex items-center gap-1 text-meta text-text-secondary">
+                <Icon name="auction" size={12} />
+                {lot.bidCount} {lot.bidCount === 1 ? 'bid' : 'bids'}
+              </p>
+            )
           ) : null}
           {lot.status === 'sold' ? (
             <p className="text-caption text-text-secondary">

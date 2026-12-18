@@ -42,11 +42,12 @@ export function HostLotBoard({ sessionId, live }: HostLotBoardProps) {
     candidates,
     tableBusy,
     tableStatus,
+    configuredWindowSeconds,
     pickerOpen,
     setPickerOpen,
-    run,
     pinLot,
     startBidding,
+    openLot,
     closeLot,
     cancelLot,
     settleLot,
@@ -69,14 +70,16 @@ export function HostLotBoard({ sessionId, live }: HostLotBoardProps) {
       </div>
 
       {/* On the table — the pinned lot; high bid + count are live truth
-          from the same polling/SSE invalidation the viewer card runs. */}
+          from the same polling/SSE invalidation the viewer card runs.
+          The terms line states the lot's buy-now/reserve/window before
+          the hammer, fail-closed from the aggregate. */}
       <CurrentLotCard
-        sessionId={sessionId}
         onTable={onTable}
         tableStatus={tableStatus}
         tableBusy={tableBusy}
         queueLength={queue.length}
-        run={run}
+        configuredWindowSeconds={configuredWindowSeconds}
+        openLot={openLot}
         closeLot={closeLot}
         cancelLot={cancelLot}
         settleLot={settleLot}
