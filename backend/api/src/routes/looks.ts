@@ -9,10 +9,11 @@ import {
   projectMediaPlaceholder,
   type MediaPlaceholderSource,
 } from '../lib/media/mediaPlaceholder.js';
-// The private-profile privacy policy is owned by the profile surface
-// (users.ts). The looks routes must honour the same predicate, so a private
+// The private-profile privacy policy is the shared gate authority
+// (lib/socialPrivacyGate.ts, owned by the profile surface; re-exported from
+// users.ts). The looks routes must honour the same predicate, so a private
 // creator's content cannot be reached through a look list or a look detail.
-import { canViewPrivateSocialContent } from './users.js';
+import { canViewPrivateSocialContent, privateProfileGateConditionSql } from '../lib/socialPrivacyGate.js';
 
 /** Same shape as lib/workerRuntime.ts queueUserNotification — duplicated as
  *  a type (not imported) so this module stays free of the workerRuntime
@@ -807,12 +808,11 @@ export function lookVisibilityConditionSql(viewerParamIndex: number | null): str
   const follows = viewer
     ? `EXISTS (SELECT 1 FROM user_follows uf WHERE uf.follower_id = ${viewer} AND uf.following_id = l.creator_id)`
     : 'FALSE';
-  const ownLeg = viewer ? `l.creator_id = ${viewer} OR ` : '';
+  // The owner-gate leg is the shared SQL mirror of canViewPrivateSocialContent
+  // (users.ts) — the same machinery every other gated read runs. Composed
+  // here under the per-look tier, never re-implemented.
   return `(
-    ${ownLeg}(
-      (u.id IS NOT NULL AND u.private_profile IS NOT TRUE)
-      OR ${follows}
-    )
+    ${privateProfileGateConditionSql({ viewerParamIndex, creatorIdColumn: 'l.creator_id' })}
     AND (
       l.visibility = 'public'
       OR (l.visibility = 'followers' AND ${follows})

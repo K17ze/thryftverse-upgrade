@@ -1545,8 +1545,10 @@ function isPublicRoute(method: string, path: string) {
     'GET /search/trending',
     'GET /search/health',
     'GET /feed/looks',
-    // Discovery lists only public, non-deleted boards. Personalised
-    // pickers, private detail reads, and every write remain authenticated.
+    // Discovery lists only public, non-deleted boards of public-profile
+    // creators (the shared private-profile gate applies to anonymous and
+    // non-follower viewers). Personalised pickers, private detail reads,
+    // and every write remain authenticated.
     'GET /moodboards',
     // Curated editorial shelf — both list endpoints only ever return
     // status='published' rows, so guests can browse like every other

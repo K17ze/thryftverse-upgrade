@@ -118,11 +118,20 @@ function fakeDb() {
     const t = text.trim();
     if (/^(BEGIN|COMMIT|ROLLBACK)/.test(t)) return empty<T>();
 
-    // GET /moodboards/:id — board row + viewer role join.
+    // GET /moodboards/:id — board row + viewer role join + the privacy-gate
+    // inputs the route's access predicate reads (creator_private from the
+    // creator's users row, viewer_follows_creator from the follow edge).
     if (/mm\.role AS viewer_role/.test(text)) {
       const boardId = String(params?.[0]);
+      const viewer = (params?.[1] as string | null) ?? null;
       if (boardId !== board.id || board.deleted_at) return empty<T>();
-      return of<T>([{ ...board, viewer_role: null }]);
+      const creator = users.get(String(board.creator_id));
+      return of<T>([{
+        ...board,
+        viewer_role: null,
+        creator_private: creator ? creator.private_profile : null,
+        viewer_follows_creator: Boolean(viewer) && follows.has(`${viewer}:${board.creator_id}`),
+      }]);
     }
 
     // The board's item read.
@@ -305,6 +314,67 @@ test('GET /moodboards/:id hides a private-tier source look from every non-creato
     const followedItem = firstItem(followed.json() as { items: MappedItem[] });
     assert.equal(followedItem.sourceUnavailable, true);
     assert.equal(followedItem.imageUri, '');
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /moodboards/:id withholds a private-profile curator\'s board from non-followers and answers followers — mirroring the looks gate exactly', async () => {
+  const { app, db } = await buildApp();
+  try {
+    // The board curator turns their profile private: the board follows the
+    // looks rule — hidden from non-followers, visible to followers.
+    (db.users.get(CURATOR) as Row).private_profile = true;
+    db.follows.add(`${FOLLOWER}:${CURATOR}`);
+
+    const anon = await getBoard(app);
+    assert.equal(anon.statusCode, 404);
+    assert.equal((anon.json() as { ok: boolean }).ok, false);
+
+    const outsider = await getBoard(app, 'user-outsider');
+    assert.equal(outsider.statusCode, 404);
+
+    // FOLLOWER follows CURATOR — the follower leg of canViewPrivateSocialContent.
+    const followed = await getBoard(app, FOLLOWER);
+    assert.equal(followed.statusCode, 200);
+
+    // The owner always sees their own board.
+    const owner = await getBoard(app, CURATOR);
+    assert.equal(owner.statusCode, 200);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /moodboards/:id keeps item-level look visibility independent — a visible board never leaks an invisible look', async () => {
+  const { app, db } = await buildApp();
+  try {
+    // The board curator goes private; the LOOK belongs to a different
+    // private-profile creator the board viewer does NOT follow.
+    (db.users.get(CURATOR) as Row).private_profile = true;
+    db.follows.add(`${FOLLOWER}:${CURATOR}`);
+    const LOOK_CREATOR = 'user-look-private';
+    db.users.set(LOOK_CREATOR, {
+      id: LOOK_CREATOR, display_name: 'Look private', avatar: null, private_profile: true,
+    });
+    db.looks.get(LOOK)!.creator_id = LOOK_CREATOR;
+
+    // The follower passes the BOARD gate (follows CURATOR) but must not
+    // receive the look's media — item-level visibility composes on top.
+    const followed = await getBoard(app, FOLLOWER);
+    assert.equal(followed.statusCode, 200);
+    const item = firstItem(followed.json() as { items: MappedItem[] });
+    assert.equal(item.sourceUnavailable, true);
+    assert.equal(item.imageUri, '');
+    assert.equal(item.videoUri, '');
+
+    // A viewer who follows BOTH creators sees the live look.
+    db.follows.add(`${FOLLOWER}:${LOOK_CREATOR}`);
+    const both = await getBoard(app, FOLLOWER);
+    assert.equal(both.statusCode, 200);
+    const bothItem = firstItem(both.json() as { items: MappedItem[] });
+    assert.equal(bothItem.sourceUnavailable, false);
+    assert.equal(bothItem.imageUri, 'https://cdn.example.com/original.jpg');
   } finally {
     await app.close();
   }

@@ -36,8 +36,11 @@ import {
 // The look-visibility SQL mirror is owned by the looks routes (which import
 // the private-profile policy from users.ts). Feed queries that select looks
 // must reuse it — a feed is the widest back door around a private profile,
-// so every looks selection here carries the same viewer-scoped gate.
+// so every looks selection here carries the same viewer-scoped gate. The
+// moodboard selection carries the same policy's owner-gate leg (a private
+// profile hides Boards exactly as it hides Looks).
 import { lookVisibilityConditionSql } from './looks.js';
+import { privateProfileGateConditionSql } from '../lib/socialPrivacyGate.js';
 
 type FeedRouteDependencies = {
   app: FastifyInstance;
@@ -1315,6 +1318,20 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       sharedSourceParams
     );
 
+    // Moodboards bind their own list: cursor, then the viewer slot for the
+    // privacy gate, then the overfetch limit. The gate is the shared SQL
+    // mirror of canViewPrivateSocialContent — a private-profile creator's
+    // boards never surface in discovery for a non-follower (and never for
+    // anonymous viewers), exactly as their looks do.
+    const moodboardParams: Array<string | number> = cursorCreatedAt ? [cursorCreatedAt] : [];
+    let moodboardViewerParam: number | null = null;
+    if (discoverViewerId) {
+      moodboardParams.push(discoverViewerId);
+      moodboardViewerParam = moodboardParams.length;
+    }
+    moodboardParams.push(overfetch);
+    const moodboardLimitSlot = `$${moodboardParams.length}`;
+
     const moodboardsResult = await readDb.query<{
       id: string;
       creator_id: string;
@@ -1336,17 +1353,20 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
                ) AS cover_media,
                COALESCE(mi_count.c, 0)::text AS item_count
         FROM moodboards m
+        LEFT JOIN users u ON u.id = m.creator_id
         LEFT JOIN (
           SELECT moodboard_id, COUNT(*) AS c
           FROM moodboard_items
           GROUP BY moodboard_id
         ) mi_count ON mi_count.moodboard_id = m.id
         WHERE m.visibility = 'public'
+          AND m.deleted_at IS NULL
+          AND ${privateProfileGateConditionSql({ viewerParamIndex: moodboardViewerParam, creatorIdColumn: 'm.creator_id' })}
           ${genericCursorCondition.replace('created_at', 'm.created_at')}
         ORDER BY m.created_at DESC
-        LIMIT ${sharedSourceLimitSlot}
+        LIMIT ${moodboardLimitSlot}
       `,
-      sharedSourceParams
+      moodboardParams
     );
 
     // ── Build candidate pool ─────────────────────────────────────────────

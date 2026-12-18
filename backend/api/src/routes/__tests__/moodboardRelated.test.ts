@@ -79,6 +79,23 @@ function itemRow(boardId: string, listingId: string): Row {
 function fakeDb() {
   const calls: Array<{ text: string; params?: unknown[] }> = [];
 
+  // The privacy model — the shared predicate (users.ts
+  // canViewPrivateSocialContent): a private-profile creator's boards are
+  // hidden from non-followers. Creators default to public profiles.
+  const users = new Map<string, { private_profile: boolean }>([
+    ['u-a', { private_profile: false }],
+    ['u-b', { private_profile: false }],
+    ['u-c', { private_profile: false }],
+    ['u-d', { private_profile: false }],
+    ['u-z', { private_profile: false }],
+    ['u-hidden', { private_profile: true }],
+  ]);
+  // ME follows nobody — the private creator's boards stay hidden from ME;
+  // user-fan is the follower who can see them.
+  const follows = new Set<string>([
+    'user-fan:u-hidden',
+  ]);
+
   const boards = new Map<string, Row>([
     [SRC, boardRow(SRC, 'u-a')],
     // Two shared listings — top of the ranking.
@@ -95,6 +112,12 @@ function fakeDb() {
     ['board-deleted', boardRow('board-deleted', 'u-b', 'public', { deleted_at: '2026-01-08T00:00:00.000Z' })],
     // Private source board for the visibility-gate tests.
     ['board-private-src', boardRow('board-private-src', 'u-z', 'private')],
+    // Public board of a PRIVATE-PROFILE creator sharing lst-1 with the
+    // source — gated for non-followers, surfaced for followers.
+    ['board-hidden-src', boardRow('board-hidden-src', 'u-hidden', 'public', { updated_at: '2026-01-09T00:00:00.000Z' })],
+    // Private source board owned by a private-profile creator, NOT followed
+    // by the viewer — the source read itself must 404.
+    ['board-private-hidden-src', boardRow('board-private-hidden-src', 'u-hidden', 'private')],
   ]);
 
   const itemRows: Row[] = [
@@ -107,6 +130,8 @@ function fakeDb() {
     itemRow('board-none', 'lst-9'),
     itemRow('board-deleted', 'lst-1'),
     itemRow('board-private-src', 'lst-1'),
+    itemRow('board-hidden-src', 'lst-1'),
+    itemRow('board-private-hidden-src', 'lst-1'),
   ];
 
   const members = new Map<string, string>([
@@ -125,25 +150,51 @@ function fakeDb() {
     calls.push({ text, params });
     const t = text.replace(/\s+/g, ' ');
 
-    // Source-board lookup — detail-read shape incl. viewer_role join.
+    // Test-side mirror of the shared board access policy (users.ts
+    // canViewPrivateSocialContent + the board's own tier + the membership
+    // grant). Written from the policy, not from the SQL string.
+    const boardAccessible = (b: Row, viewerId: string | null | undefined): boolean => {
+      if (viewerId && b.creator_id === viewerId) return true;
+      if (viewerId && members.has(`${b.id}:${viewerId}`)) return true;
+      const creator = users.get(String(b.creator_id));
+      // Fail-closed: a missing creator row reads as private.
+      const creatorPrivate = creator ? creator.private_profile === true : true;
+      const followsViewer = Boolean(viewerId) && follows.has(`${viewerId}:${b.creator_id}`);
+      if (creatorPrivate && !followsViewer) return false;
+      return b.visibility === 'public';
+    };
+
+    // Source-board lookup — detail-read shape incl. viewer_role join and
+    // the privacy-gate inputs (creator_private + viewer_follows_creator).
     if (/mm\.role AS viewer_role/.test(t) && /WHERE m\.id = \$1/.test(t)) {
       const [boardId, viewerId] = params as [string, string | null];
       const board = boards.get(boardId);
       if (!board || board.deleted_at) return empty<T>();
       const role = viewerId ? members.get(`${boardId}:${viewerId}`) ?? null : null;
-      return of<T>([{ ...board, viewer_role: role }]);
+      const creator = users.get(String(board.creator_id));
+      return of<T>([{
+        ...board,
+        viewer_role: role,
+        creator_private: creator ? creator.private_profile : null,
+        viewer_follows_creator: Boolean(viewerId) && follows.has(`${viewerId}:${board.creator_id}`),
+      }]);
     }
 
     // Related select — the overlap-join query (params: source id, source
-    // creator, limit+1, offset). The fake recomputes the same semantics
-    // in JS so the assertions exercise the route's contract, not the SQL.
+    // creator, [viewer when authenticated,] limit+1, offset). The fake
+    // recomputes the same semantics in JS so the assertions exercise the
+    // route's contract, not the SQL. When a viewer is bound, the SQL must
+    // carry the shared privacy-gate leg — without it the mirror is bypassed
+    // and the leak assertions fail.
     if (/overlap_count/.test(t)) {
-      const [boardId, creatorId, limitPlus, offset] = params as [
-        string,
-        string,
-        number,
-        number,
-      ];
+      const bound = params as unknown[];
+      // The authenticated form carries the follow EXISTS; the anonymous form
+      // binds no viewer slot at all.
+      const hasViewerSlot = t.includes('user_follows');
+      const [boardId, creatorId, limitPlus, offset] = hasViewerSlot
+        ? [bound[0], bound[1], bound[3], bound[4]]
+        : [bound[0], bound[1], bound[2], bound[3]];
+      const viewerId = hasViewerSlot ? (bound[2] as string | null) : null;
       const srcListingIds = new Set(
         itemRows
           .filter((i) => i.moodboard_id === boardId && !i.deleted_at && i.listing_id)
@@ -164,7 +215,8 @@ function fakeDb() {
             b.id !== boardId &&
             !b.deleted_at &&
             b.visibility === 'public' &&
-            (b.creator_id === creatorId || overlapOf(String(b.id)) > 0),
+            (b.creator_id === creatorId || overlapOf(String(b.id)) > 0) &&
+            boardAccessible(b, viewerId),
         )
         .sort((a, b) => {
           const d = overlapOf(String(b.id)) - overlapOf(String(a.id));
@@ -268,6 +320,82 @@ test('GET /related paginates with the list contract (limit+1 → truthful hasMor
     assert.deepEqual(body2.items.map((b) => b.id), ['board-lo']);
     assert.equal(body2.hasMore, true);
     assert.equal(body2.nextOffset, 2);
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /related hides a private-profile creator\'s boards from non-followers, surfaces them for followers, and pins the gate leg in SQL', async () => {
+  const { app, db } = await buildApp();
+  try {
+    // board-hidden-src shares lst-1 with the source and belongs to
+    // u-hidden (private profile). ME does not follow u-hidden.
+    const outsider = await app.inject({
+      method: 'GET',
+      url: `/moodboards/${SRC}/related`,
+      headers: { ...auth, 'x-test-user': 'user-stranger' },
+    });
+    assert.equal(outsider.statusCode, 200);
+    const outsiderIds = (outsider.json() as { items: Array<{ id: string }> }).items.map((b) => b.id);
+    assert.ok(
+      !outsiderIds.includes('board-hidden-src'),
+      `a non-follower must not see a private-profile creator's board, got ${outsiderIds.join(', ')}`,
+    );
+
+    // user-fan follows u-hidden — the board surfaces, ranked by overlap
+    // then recency (board-hidden-src outranks board-lo on updated_at).
+    const fanRes = await app.inject({
+      method: 'GET',
+      url: `/moodboards/${SRC}/related`,
+      headers: { ...auth, 'x-test-user': 'user-fan' },
+    });
+    assert.equal(fanRes.statusCode, 200);
+    const fanIds = (fanRes.json() as { items: Array<{ id: string }> }).items.map((b) => b.id);
+    assert.deepEqual(fanIds, ['board-hi', 'board-hidden-src', 'board-lo', 'board-curator']);
+
+    // The gate leg must be present in the executed related SQL — without
+    // it the fake's mirror answers an ungated query and the leak assertion
+    // above would pass vacuously.
+    const relatedCall = db.calls.find((c) => /overlap_count/.test(c.text ?? ''));
+    assert.ok(relatedCall, 'the related select must have executed');
+    assert.ok(
+      (relatedCall.text ?? '').includes('private_profile IS NOT TRUE'),
+      'the related suggestions must carry the shared private-profile gate leg',
+    );
+    assert.ok(
+      (relatedCall.text ?? '').includes('user_follows'),
+      'the related suggestions must carry the follow-edge leg',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /related 404s a private-profile source board for a non-follower and answers the follower and the owner', async () => {
+  const { app } = await buildApp();
+  try {
+    // board-hidden-src is a PUBLIC board of a private-profile creator.
+    const denied = await app.inject({
+      method: 'GET',
+      url: '/moodboards/board-hidden-src/related',
+      headers: { ...auth, 'x-test-user': 'user-stranger' },
+    });
+    assert.equal(denied.statusCode, 404);
+    assert.equal((denied.json() as { ok: boolean }).ok, false);
+
+    const fan = await app.inject({
+      method: 'GET',
+      url: '/moodboards/board-hidden-src/related',
+      headers: { ...auth, 'x-test-user': 'user-fan' },
+    });
+    assert.equal(fan.statusCode, 200);
+
+    const owner = await app.inject({
+      method: 'GET',
+      url: '/moodboards/board-hidden-src/related',
+      headers: { ...auth, 'x-test-user': 'u-hidden' },
+    });
+    assert.equal(owner.statusCode, 200);
   } finally {
     await app.close();
   }

@@ -310,3 +310,102 @@ test('discovery gives followers the followers tier and withholds the private tie
     'look_private_pub',
   ]);
 });
+
+// ── GET /feed/discover — moodboards ──────────────────────────────────────────
+// The boards half of the same policy: a private-profile creator's boards are
+// hidden from discovery for non-followers (the profile copy: "Looks, Boards
+// and follower lists are hidden from people who don't follow you"). The
+// discover moodboard selection must carry the shared gate leg, and trashed
+// boards must never surface.
+
+interface BoardRow {
+  id: string;
+  creator_id: string;
+  title: string;
+  deleted_at: string | null;
+  created_at: string;
+}
+
+const isDiscoverMoodboardsQuery = (text: string) =>
+  text.includes('FROM moodboards m') && text.includes('moodboard_items');
+
+function createBoardPool(model: PrivacyModel, boards: BoardRow[]) {
+  const executed: string[] = [];
+  const query = async (sql: string, params: unknown[] = []) => {
+    const text = sql.replace(/\s+/g, ' ').trim();
+    executed.push(text);
+
+    if (isDiscoverMoodboardsQuery(text)) {
+      const gated = text.includes('private_profile IS NOT TRUE');
+      const viewerMatch = text.match(/uf\.follower_id = \$(\d+)/);
+      const viewerId = viewerMatch ? (params[Number(viewerMatch[1]) - 1] as string | null) : null;
+
+      const rows = boards
+        .filter((b) => !b.deleted_at)
+        .filter((b) => {
+          if (!gated) return true;
+          // Test-side mirror of canViewPrivateSocialContent for boards.
+          if (viewerId && b.creator_id === viewerId) return true;
+          const creator = model.users.find((u) => u.id === b.creator_id);
+          const creatorPrivate = creator ? creator.private_profile === true : true;
+          const follows = Boolean(viewerId) && model.follows.some(
+            (f) => f.follower_id === viewerId && f.following_id === b.creator_id
+          );
+          return !creatorPrivate || follows;
+        })
+        .map((b) => ({
+          id: b.id,
+          creator_id: b.creator_id,
+          title: b.title,
+          description: '',
+          cover_image_url: '',
+          cover_media: null,
+          theme: 'theme-linen',
+          created_at: b.created_at,
+          updated_at: b.created_at,
+          item_count: '2',
+        }));
+      return { rows, rowCount: rows.length };
+    }
+
+    // Everything else (listings, looks, posters, identity decoration,
+    // promotion serving) stays empty — the fixture is boards-only.
+    return { rows: [], rowCount: 0 };
+  };
+  return { pool: { query } as unknown as Pool, executed };
+}
+
+const moodboardIdsOf = (items: Array<{ type?: string; id?: string }>) =>
+  items.filter((i) => i.type === 'moodboard').map((i) => i.id ?? '');
+
+test('discovery hides a private creator\'s boards from non-followers, serves followers, and pins the gate + deleted_at in SQL', async () => {
+  const model = feedPrivacyModel();
+  const boards: BoardRow[] = [
+    { id: 'board_hidden', creator_id: 'creator', title: 'Private creator board', deleted_at: null, created_at: hoursAgo(1) },
+    { id: 'board_open', creator_id: 'public_creator', title: 'Open board', deleted_at: null, created_at: hoursAgo(2) },
+    { id: 'board_trashed', creator_id: 'public_creator', title: 'Trashed board', deleted_at: hoursAgo(0.5), created_at: hoursAgo(3) },
+  ];
+  const { pool, executed } = createBoardPool(model, boards);
+  const handlers = registerFeeds(pool);
+
+  const anon = await handlers.get('GET /feed/discover')!(request(null), createReply());
+  assert.deepEqual(moodboardIdsOf(anon.items), ['board_open']);
+
+  const outsider = await handlers.get('GET /feed/discover')!(request('outsider'), createReply());
+  assert.ok(
+    !moodboardIdsOf(outsider.items).includes('board_hidden'),
+    `discovery must not carry a private creator's boards, got ${moodboardIdsOf(outsider.items).join(', ')}`,
+  );
+
+  const follower = await handlers.get('GET /feed/discover')!(request('follower'), createReply());
+  assert.deepEqual(moodboardIdsOf(follower.items).sort(), ['board_hidden', 'board_open']);
+
+  // The gate legs must be present in the executed moodboard SQL — without
+  // them the pool answers an ungated query and the leak assertions fail.
+  const boardQueries = executed.filter(isDiscoverMoodboardsQuery);
+  assert.ok(boardQueries.length > 0, 'a moodboards query must have executed');
+  for (const q of boardQueries) {
+    assert.ok(q.includes('private_profile IS NOT TRUE'), 'the moodboards query must carry the private-profile gate');
+    assert.ok(q.includes('m.deleted_at IS NULL'), 'the moodboards query must exclude trashed boards');
+  }
+});

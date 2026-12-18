@@ -3,6 +3,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { claimAnalyticsWindow, viewerDedupeKey } from '../lib/analyticsDedupe.js';
+// A moodboard-type poster exposes its board's data — the board read policy
+// (the shared private-profile gate + the board's own visibility +
+// membership) must hold here too, or the poster is a side door around a
+// private profile.
+import { canViewPrivateSocialContent } from '../lib/socialPrivacyGate.js';
 
 type PosterRouteDependencies = {
   app: FastifyInstance;
@@ -346,15 +351,32 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
         return { ok: false, error: 'Poster is not moodboard content' };
       }
 
-      // Fetch the moodboard with items
+      // Fetch the moodboard with the access inputs the read policy needs:
+      // the board's own visibility, the creator's private-profile flag and
+      // the viewer's follow edge + membership.
+      const viewerUserId = request.authUser?.userId ?? null;
       const boardResult = await db.query<{
         id: string; creator_id: string; title: string; description: string;
-        theme: string; visibility: string; cover_image: string; revision: number;
+        theme: string; visibility: string; cover_image_url: string; revision: number;
         deleted_at: string | null;
+        creator_private: boolean | null;
+        viewer_follows_creator: boolean;
+        viewer_role: string | null;
       }>(
-        `SELECT id, creator_id, title, description, theme, visibility, cover_image, revision, deleted_at
-         FROM moodboards WHERE id = $1 LIMIT 1`,
-        [poster.moodboard_id]
+        `SELECT m.id, m.creator_id, m.title, m.description, m.theme, m.visibility,
+                m.cover_image_url, m.revision, m.deleted_at,
+                u.private_profile AS creator_private,
+                EXISTS (
+                  SELECT 1 FROM user_follows uf
+                  WHERE uf.follower_id = $2 AND uf.following_id = m.creator_id
+                ) AS viewer_follows_creator,
+                mm.role AS viewer_role
+         FROM moodboards m
+         LEFT JOIN users u ON u.id = m.creator_id
+         LEFT JOIN moodboard_members mm
+           ON mm.board_id = m.id AND mm.user_id = $2 AND mm.state = 'active'
+         WHERE m.id = $1 LIMIT 1`,
+        [poster.moodboard_id, viewerUserId]
       );
       if (!boardResult.rowCount || boardResult.rows[0].deleted_at) {
         reply.code(404);
@@ -362,11 +384,30 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
       }
       const board = boardResult.rows[0];
 
+      // The board access policy, same legs as every other board read: owner,
+      // active member, else the private-profile gate (a private profile hides
+      // its boards from non-followers) and the board's own public tier.
+      // Gated content answers the honest 404 the moodboard detail returns.
+      const isOwner = Boolean(viewerUserId) && board.creator_id === viewerUserId;
+      const gatePasses = canViewPrivateSocialContent({
+        isSelf: false,
+        privateProfile: board.creator_private !== false,
+        isFollowing: board.viewer_follows_creator,
+      });
+      const accessible =
+        isOwner ||
+        Boolean(board.viewer_role) ||
+        (board.visibility === 'public' && gatePasses);
+      if (!accessible) {
+        reply.code(404);
+        return { ok: false, error: 'Moodboard not found' };
+      }
+
       // Fetch items
       const itemsResult = await db.query(
         `SELECT id, listing_id, media_url, title, price_gbp, position_x, position_y, rotation, scale, sort_order
          FROM moodboard_items
-         WHERE board_id = $1 AND deleted_at IS NULL
+         WHERE moodboard_id = $1 AND deleted_at IS NULL
          ORDER BY sort_order ASC`,
         [board.id]
       );
@@ -380,7 +421,7 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
           description: board.description,
           theme: board.theme,
           visibility: board.visibility,
-          coverImage: board.cover_image,
+          coverImage: board.cover_image_url,
           revision: board.revision,
           items: itemsResult.rows.map((row: any) => ({
             id: row.id,

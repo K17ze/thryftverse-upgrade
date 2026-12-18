@@ -102,23 +102,17 @@ function encodeUserSearchCursor(row: { match_tier: number; username: string }): 
 }
 
 // ── Profile social-content privacy gate ─────────────────────────────
-/**
- * The one privacy predicate for social content on a profile surface: the
- * owner always sees their own profile, a public profile is open, and a
- * private profile hides its social content (Looks, creations) and follow
- * graph from non-followers. Shared by the profile aggregate, follow-counts,
- * followers and following — and imported by the looks routes, which must
- * honour the same rule — so every surface agrees on what "gated" means.
- * Fail-closed: callers that cannot read the target's `private_profile`
- * (a missing users row) must pass `privateProfile: true`.
- */
-export function canViewPrivateSocialContent(input: {
-  isSelf: boolean;
-  privateProfile: boolean;
-  isFollowing: boolean;
-}): boolean {
-  return input.isSelf || !input.privateProfile || input.isFollowing;
-}
+// The predicate and its SQL mirror live in lib/socialPrivacyGate.ts — the
+// dependency-free shared authority every gated read imports. They stay
+// re-exported here so the profile surface keeps its historical authority
+// export; the lib module exists so route modules that need only the gate
+// (search, feeds) never drag this route graph — and its dotenv side
+// effects — into their importers.
+export {
+  canViewPrivateSocialContent,
+  privateProfileGateConditionSql,
+} from '../lib/socialPrivacyGate.js';
+import { canViewPrivateSocialContent } from '../lib/socialPrivacyGate.js';
 
 /**
  * Loads the privacy-gate inputs for a profile surface that does not already

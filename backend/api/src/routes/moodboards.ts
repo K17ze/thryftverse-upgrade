@@ -12,6 +12,12 @@ import {
   type MediaPlaceholderSource,
 } from '../lib/media/mediaPlaceholder.js';
 import { resolveVisibleLookSources, type LookSourceProjection } from './looks.js';
+// The private-profile privacy policy is the shared gate authority
+// (lib/socialPrivacyGate.ts, owned by the profile surface). A private
+// profile hides its social content — Looks AND Boards — from non-followers;
+// every board read path must honour the same predicate so the setting's
+// promise holds wherever the board data is served.
+import { canViewPrivateSocialContent, privateProfileGateConditionSql } from '../lib/socialPrivacyGate.js';
 
 type ApiError = Error & { code: string; statusCode?: number };
 type CreateApiError = (code: string, message: string, details?: Record<string, unknown>) => ApiError;
@@ -420,6 +426,59 @@ function hasCapability(
   return requiredRoles.includes(member.role);
 }
 
+// ── Board access control ───────────────────────────────────────────
+
+type BoardAccessRow = {
+  creator_id: string;
+  visibility: string;
+  /** The creator's private_profile flag; NULL/undefined when the creator row is missing. */
+  creator_private: boolean | null | undefined;
+  /** Whether the viewer follows the board's creator. */
+  viewer_follows_creator: boolean;
+  /** The viewer's active membership role, or null when not a member. */
+  viewer_role: string | null;
+};
+
+/**
+ * The one board-read predicate, mirroring the looks routes'
+ * canViewerAccessLook exactly — same legs, same order:
+ *
+ *  - the creator's own boards are always accessible;
+ *  - active membership is the access grant the owner extends explicitly and
+ *    stands on its own leg — the same grant the per-board private rule has
+ *    always honoured (an accepted editor/commenter invite must not 404 on its
+ *    own board, whatever the owner's profile privacy is);
+ *  - otherwise the creator's private-profile gate applies —
+ *    canViewPrivateSocialContent: a private profile hides its boards from
+ *    non-followers — and then the board's own tier: public boards pass,
+ *    private boards never do for a non-member.
+ *
+ * Fail-closed: a missing creator row (NULL private_profile) reads as private.
+ * The list surfaces carry the mirror of the gate leg in SQL
+ * (privateProfileGateConditionSql from lib/socialPrivacyGate.ts); this
+ * predicate is the single-row shape for detail/related/comments reads.
+ */
+function canViewerAccessBoard(
+  board: BoardAccessRow,
+  viewerUserId: string | null,
+): boolean {
+  if (viewerUserId && board.creator_id === viewerUserId) {
+    return true;
+  }
+  if (board.viewer_role) {
+    return true;
+  }
+  if (board.visibility !== 'public') {
+    return false;
+  }
+  // The self leg is handled above, so the predicate runs with isSelf: false.
+  return canViewPrivateSocialContent({
+    isSelf: false,
+    privateProfile: board.creator_private !== false,
+    isFollowing: board.viewer_follows_creator,
+  });
+}
+
 // ── Item source resolution — single trust boundary ──────────────────
 // Both POST /items and the item.add ops path funnel through this helper.
 // Denormalised item fields (media_url, title, price, media_type,
@@ -689,6 +748,7 @@ export function registerMoodboardRoutes({
 }: MoodboardRouteDependencies): void {
   app.get('/moodboards', async (request) => {
     const { limit, offset, q, theme, creatorId } = publicMoodboardsQuerySchema.parse(request.query);
+    const viewerUserId = request.authUser?.userId ?? null;
 
     const params: Array<string | number> = [];
     let whereClause = `WHERE m.visibility = 'public' AND m.deleted_at IS NULL`;
@@ -703,6 +763,17 @@ export function registerMoodboardRoutes({
     if (creatorId) {
       params.push(creatorId);
       whereClause += ` AND m.creator_id = $${params.length}`;
+    }
+    // Privacy gate — a private-profile creator's boards are hidden from
+    // non-followers (the promise the profile surface's copy makes: boards,
+    // like looks, are hidden from people who don't follow). The gate leg is
+    // the shared SQL mirror of canViewPrivateSocialContent; anonymous
+    // viewers get the anonymous form (public-profile creators only).
+    if (viewerUserId) {
+      params.push(viewerUserId);
+      whereClause += ` AND ${privateProfileGateConditionSql({ viewerParamIndex: params.length, creatorIdColumn: 'm.creator_id' })}`;
+    } else {
+      whereClause += ` AND ${privateProfileGateConditionSql({ viewerParamIndex: null, creatorIdColumn: 'm.creator_id' })}`;
     }
     // Fetch one row past the page so hasMore is truthful without a COUNT.
     params.push(limit + 1, offset);
@@ -735,7 +806,6 @@ export function registerMoodboardRoutes({
 
     // Look items re-resolve for the (possibly anonymous) viewer — the public
     // list must not carry media a viewer has no right to see.
-    const viewerUserId = request.authUser?.userId ?? null;
     const lookSources = await resolveLookSourcesFor(db, itemsResult.rows, viewerUserId);
     const itemsByMoodboard = new Map<string, ReturnType<typeof mapItem>[]>();
     for (const itemRow of itemsResult.rows) {
@@ -921,9 +991,14 @@ export function registerMoodboardRoutes({
       const { moodboardId } = request.params;
       const viewerUserId = request.authUser?.userId ?? null;
 
-      const result = await db.query<MoodboardRow & { viewer_role: string | null }>(
+      const result = await db.query<MoodboardRow & { viewer_role: string | null; creator_private: boolean | null; viewer_follows_creator: boolean }>(
         `
-          SELECT ${MOODBOARD_SELECT_COLUMNS}, mm.role AS viewer_role
+          SELECT ${MOODBOARD_SELECT_COLUMNS}, mm.role AS viewer_role,
+                 u.private_profile AS creator_private,
+                 EXISTS (
+                   SELECT 1 FROM user_follows uf
+                   WHERE uf.follower_id = $2 AND uf.following_id = m.creator_id
+                 ) AS viewer_follows_creator
           FROM moodboards m
           LEFT JOIN users u ON u.id = m.creator_id
           LEFT JOIN moodboard_members mm
@@ -940,13 +1015,13 @@ export function registerMoodboardRoutes({
       }
 
       const moodboard = result.rows[0];
-      // Private boards are readable by the creator and active members —
-      // an accepted editor/commenter invite must not 404 on its own board.
-      if (
-        moodboard.visibility === 'private' &&
-        moodboard.creator_id !== viewerUserId &&
-        !moodboard.viewer_role
-      ) {
+      // One access predicate (canViewerAccessBoard): private boards are
+      // readable by the creator and active members — an accepted
+      // editor/commenter invite must not 404 on its own board — and a
+      // private-profile creator's boards are withheld from non-followers.
+      // Gated content answers the same honest 404 the looks routes return
+      // for a gated look: no placeholder, no "private" hint.
+      if (!canViewerAccessBoard(moodboard, viewerUserId)) {
         reply.code(404);
         return { ok: false, error: 'Moodboard not found' };
       }
@@ -980,9 +1055,14 @@ export function registerMoodboardRoutes({
       const viewerUserId = request.authUser?.userId ?? null;
       const { limit, offset } = relatedMoodboardsQuerySchema.parse(request.query);
 
-      const sourceResult = await db.query<MoodboardRow & { viewer_role: string | null }>(
+      const sourceResult = await db.query<MoodboardRow & { viewer_role: string | null; creator_private: boolean | null; viewer_follows_creator: boolean }>(
         `
-          SELECT ${MOODBOARD_SELECT_COLUMNS}, mm.role AS viewer_role
+          SELECT ${MOODBOARD_SELECT_COLUMNS}, mm.role AS viewer_role,
+                 u.private_profile AS creator_private,
+                 EXISTS (
+                   SELECT 1 FROM user_follows uf
+                   WHERE uf.follower_id = $2 AND uf.following_id = m.creator_id
+                 ) AS viewer_follows_creator
           FROM moodboards m
           LEFT JOIN users u ON u.id = m.creator_id
           LEFT JOIN moodboard_members mm
@@ -999,16 +1079,25 @@ export function registerMoodboardRoutes({
       }
 
       const source = sourceResult.rows[0];
-      if (
-        source.visibility === 'private' &&
-        source.creator_id !== viewerUserId &&
-        !source.viewer_role
-      ) {
+      // Same one access predicate as the detail read — a gated source board
+      // must not leak its related set (or its existence) to a non-follower.
+      if (!canViewerAccessBoard(source, viewerUserId)) {
         reply.code(404);
         return { ok: false, error: 'Moodboard not found' };
       }
 
       // Fetch one row past the page so hasMore is truthful without a COUNT.
+      // The suggestions carry the same privacy gate: a private-profile
+      // creator's boards never surface in anyone else's rail.
+      const relatedParams: Array<string | number> = [moodboardId, source.creator_id];
+      let relatedGate: string;
+      if (viewerUserId) {
+        relatedParams.push(viewerUserId);
+        relatedGate = ` AND ${privateProfileGateConditionSql({ viewerParamIndex: relatedParams.length, creatorIdColumn: 'm.creator_id' })}`;
+      } else {
+        relatedGate = ` AND ${privateProfileGateConditionSql({ viewerParamIndex: null, creatorIdColumn: 'm.creator_id' })}`;
+      }
+      relatedParams.push(limit + 1, offset);
       const result = await db.query<MoodboardRow>(
         `
           SELECT ${MOODBOARD_SELECT_COLUMNS}
@@ -1032,12 +1121,13 @@ export function registerMoodboardRoutes({
             AND m.deleted_at IS NULL
             AND m.id <> $1
             AND (m.creator_id = $2 OR COALESCE(overlap.overlap_count, 0) > 0)
+            ${relatedGate}
           ORDER BY COALESCE(overlap.overlap_count, 0) DESC,
                    (m.creator_id = $2) DESC,
                    m.updated_at DESC
-          LIMIT $3 OFFSET $4
+          LIMIT $${relatedParams.length - 1} OFFSET $${relatedParams.length}
         `,
-        [moodboardId, source.creator_id, limit + 1, offset]
+        relatedParams
       );
 
       const hasMore = result.rows.length > limit;
@@ -2185,9 +2275,23 @@ export function registerMoodboardRoutes({
       const { moodboardId } = request.params;
       const viewerUserId = request.authUser?.userId ?? null;
 
-      const boardResult = await db.query<{ visibility: string; creator_id: string; deleted_at: string | null }>(
-        `SELECT visibility, creator_id, deleted_at FROM moodboards WHERE id = $1`,
-        [moodboardId]
+      const boardResult = await db.query<{
+        visibility: string;
+        creator_id: string;
+        deleted_at: string | null;
+        creator_private: boolean | null;
+        viewer_follows_creator: boolean;
+      }>(
+        `SELECT m.visibility, m.creator_id, m.deleted_at,
+                u.private_profile AS creator_private,
+                EXISTS (
+                  SELECT 1 FROM user_follows uf
+                  WHERE uf.follower_id = $2 AND uf.following_id = m.creator_id
+                ) AS viewer_follows_creator
+         FROM moodboards m
+         LEFT JOIN users u ON u.id = m.creator_id
+         WHERE m.id = $1`,
+        [moodboardId, viewerUserId]
       );
       if (!boardResult.rowCount || boardResult.rows[0].deleted_at) {
         reply.code(404);
@@ -2204,7 +2308,22 @@ export function registerMoodboardRoutes({
         isMember = (memberResult.rowCount ?? 0) > 0;
       }
 
-      if (board.visibility === 'private' && !isMember) {
+      // Comments are board content: the same access predicate as the detail
+      // read gates them — a private board stays member-only and a
+      // private-profile creator's board hides its comments from non-
+      // followers.
+      if (
+        !canViewerAccessBoard(
+          {
+            creator_id: board.creator_id,
+            visibility: board.visibility,
+            creator_private: board.creator_private,
+            viewer_follows_creator: board.viewer_follows_creator,
+            viewer_role: isMember ? 'member' : null,
+          },
+          viewerUserId,
+        )
+      ) {
         reply.code(404);
         return { ok: false, error: 'Moodboard not found' };
       }

@@ -24,6 +24,28 @@ function board(id: string, creatorId: string, extra: Row = {}): Row {
   };
 }
 
+// The privacy model for the gate tests — the shared predicate (users.ts
+// canViewPrivateSocialContent): a private-profile creator's boards are
+// hidden from non-followers. Written from the policy, not the SQL string.
+const HIDDEN_CREATOR = 'creator-hidden';
+const FAN = 'viewer-fan';
+const SELF = 'viewer-self';
+
+function boardAccessible(
+  b: Row,
+  viewerId: string | null,
+  users: Map<string, boolean>,
+  follows: Set<string>,
+): boolean {
+  if (viewerId && b.creator_id === viewerId) return true;
+  const privateProfile = users.has(String(b.creator_id))
+    ? users.get(String(b.creator_id)) === true
+    : true; // fail-closed: a missing creator row reads as private
+  const followsViewer = Boolean(viewerId) && follows.has(`${viewerId}:${b.creator_id}`);
+  if (privateProfile && !followsViewer) return false;
+  return b.visibility === 'public';
+}
+
 // The existing moodboard route harness uses a stateful pg fake. Evaluate
 // bound predicates here so missing filters change the injected response.
 async function buildApp() {
@@ -35,7 +57,17 @@ async function buildApp() {
     board('board-other', 'creator-b', { updated_at: '2026-01-03T00:00:00.000Z' }),
     board('board-private', 'creator-a', { visibility: 'private' }),
     board('board-deleted', 'creator-a', { deleted_at: '2026-01-04T00:00:00.000Z' }),
+    // Public boards of a PRIVATE-PROFILE creator — gated from non-followers.
+    board('board-hidden-1', HIDDEN_CREATOR, { updated_at: '2026-01-05T00:00:00.000Z' }),
+    board('board-hidden-2', HIDDEN_CREATOR, { updated_at: '2026-01-06T00:00:00.000Z' }),
   ];
+  // Creator privacy flags + follow edges for the gate mirror.
+  const users = new Map<string, boolean>([
+    ['creator-a', false],
+    ['creator-b', false],
+    [HIDDEN_CREATOR, true],
+  ]);
+  const follows = new Set<string>([`${FAN}:${HIDDEN_CREATOR}`]);
   const db = {
     async query<T extends QueryResultRow>(text: string, params: unknown[] = []): Promise<QueryResult<T>> {
       calls.push({ text, params });
@@ -45,16 +77,25 @@ async function buildApp() {
           const match = text.match(pattern);
           return match ? params[Number(match[1]) - 1] : undefined;
         };
-        const creatorId = bound(/m\.creator_id = \$(\d+)/);
+        // "AND m.creator_id = $n" is the creatorId FILTER; the gate's
+        // own-leg is "m.creator_id = $n OR" inside parentheses and must
+        // not be mistaken for the filter.
+        const creatorId = bound(/AND m\.creator_id = \$(\d+)/);
         const theme = bound(/m\.theme = \$(\d+)/);
         const search = bound(/m\.title ILIKE \$(\d+)/);
+        const viewerMatch = text.match(/uf\.follower_id = \$(\d+)/);
+        const viewerId = viewerMatch ? (params[Number(viewerMatch[1]) - 1] as string | null) ?? null : null;
         const needle = typeof search === 'string' ? search.slice(1, -1).toLowerCase() : undefined;
         rows = boards.filter((b) =>
           (!/m\.visibility = 'public'/.test(text) || b.visibility === 'public') &&
           (!/m\.deleted_at IS NULL/.test(text) || b.deleted_at === null) &&
           (creatorId === undefined || b.creator_id === creatorId) &&
           (theme === undefined || b.theme === theme) &&
-          (needle === undefined || `${b.title} ${b.description}`.toLowerCase().includes(needle)),
+          (needle === undefined || `${b.title} ${b.description}`.toLowerCase().includes(needle)) &&
+          // The privacy mirror applies whenever the executed SQL carries
+          // the shared gate leg — if the route ever drops the gate, the
+          // mirror is bypassed and the leak assertions fail.
+          (!/private_profile IS NOT TRUE/.test(text) || boardAccessible(b, viewerId, users, follows)),
         ).sort((a, b) =>
           String(b.updated_at).localeCompare(String(a.updated_at)) ||
           (/m\.id DESC/.test(text) ? String(b.id).localeCompare(String(a.id)) : 0),
@@ -72,6 +113,14 @@ async function buildApp() {
       error: error instanceof Error ? error.message : 'Internal server error',
     });
   });
+  // Optional auth, mirroring production: no Authorization header → the
+  // handler sees no authUser (anonymous). x-test-user picks the actor.
+  app.addHook('preHandler', async (request) => {
+    if (request.headers.authorization) {
+      const userId = (request.headers['x-test-user'] as string | undefined) ?? SELF;
+      request.authUser = { userId, role: 'user', sessionId: 's1' } as never;
+    }
+  });
   registerMoodboardRoutes({
     app,
     db: db as unknown as Pool,
@@ -82,6 +131,8 @@ async function buildApp() {
   await app.ready();
   return { app, calls };
 }
+
+const authed = (userId: string) => ({ authorization: 'Bearer test', 'x-test-user': userId });
 
 test('public moodboards without a creator filter retain defaults and exclude private/deleted boards', async (t) => {
   const { app, calls } = await buildApp();
@@ -148,6 +199,93 @@ test('unknown and SQL-looking creator identities yield empty pages without inter
     assert.deepEqual(calls[start].params, [creatorId, 25, 0]);
     assert.ok(!calls[start].text.includes(creatorId));
   }
+});
+
+// ── Privacy gate — the profile copy's promise, held at the data layer ──
+// A private-profile creator's boards are hidden from non-followers on every
+// read path; the list is the widest of them (explore, search, direct link).
+
+test('the public list hides a private-profile creator\'s boards from anonymous and non-follower viewers and pins the gate in SQL', async (t) => {
+  const { app, calls } = await buildApp();
+  t.after(() => app.close());
+
+  const anon = await app.inject('/moodboards');
+  assert.equal(anon.statusCode, 200);
+  const anonIds = anon.json<Page>().items.map((b) => b.id);
+  assert.ok(
+    !anonIds.some((id) => id.startsWith('board-hidden-')),
+    `anonymous viewers must not enumerate a private-profile creator's boards, got ${anonIds.join(', ')}`,
+  );
+  assert.ok(anonIds.includes('board-other'), 'public-profile creators stay visible to everyone');
+
+  const outsider = await app.inject({ url: '/moodboards', headers: authed('viewer-outsider') });
+  assert.equal(outsider.statusCode, 200);
+  const outsiderIds = outsider.json<Page>().items.map((b) => b.id);
+  assert.ok(
+    !outsiderIds.some((id) => id.startsWith('board-hidden-')),
+    `non-followers must not enumerate a private-profile creator's boards, got ${outsiderIds.join(', ')}`,
+  );
+
+  // The executed SQL must carry the shared gate leg in BOTH forms — if the
+  // gate is ever dropped, the mirror is bypassed and the assertions above
+  // fail.
+  for (const call of calls.filter((c) => /FROM moodboards m/.test(c.text))) {
+    assert.ok(
+      call.text.includes('private_profile IS NOT TRUE'),
+      'the list query must carry the private-profile gate leg',
+    );
+  }
+  const anonCall = calls[0];
+  assert.ok(
+    !anonCall.text.includes('user_follows'),
+    'the anonymous form binds no viewer slot',
+  );
+  assert.deepEqual(anonCall.params, [25, 0]);
+});
+
+test('the public list serves a private-profile creator\'s boards to followers and to the owner', async (t) => {
+  const { app } = await buildApp();
+  t.after(() => app.close());
+
+  // user-fan follows the private creator — the follower leg of the policy.
+  const fan = await app.inject({ url: '/moodboards', headers: authed(FAN) });
+  assert.equal(fan.statusCode, 200);
+  const fanIds = fan.json<Page>().items.map((b) => b.id);
+  assert.ok(fanIds.includes('board-hidden-1') && fanIds.includes('board-hidden-2'));
+
+  // The owner always sees their own boards.
+  const owner = await app.inject({ url: '/moodboards', headers: authed(HIDDEN_CREATOR) });
+  assert.equal(owner.statusCode, 200);
+  const ownerIds = owner.json<Page>().items.map((b) => b.id);
+  assert.ok(ownerIds.includes('board-hidden-1') && ownerIds.includes('board-hidden-2'));
+});
+
+test('the creator-filtered list composes with the gate — empty for non-followers, full for followers', async (t) => {
+  const { app, calls } = await buildApp();
+  t.after(() => app.close());
+
+  const outsider = await app.inject({
+    url: `/moodboards?creatorId=${HIDDEN_CREATOR}`,
+    headers: authed('viewer-outsider'),
+  });
+  assert.equal(outsider.statusCode, 200);
+  assert.deepEqual(outsider.json(), { items: [], hasMore: false, nextOffset: null });
+
+  const fan = await app.inject({
+    url: `/moodboards?creatorId=${HIDDEN_CREATOR}`,
+    headers: authed(FAN),
+  });
+  assert.equal(fan.statusCode, 200);
+  assert.deepEqual(
+    fan.json<Page>().items.map((b) => b.id).sort(),
+    ['board-hidden-1', 'board-hidden-2'],
+  );
+
+  // The authenticated form binds the viewer and carries both gate legs.
+  const fanCall = calls.find((c) => c.params.includes(FAN));
+  assert.ok(fanCall);
+  assert.ok(fanCall!.text.includes('private_profile IS NOT TRUE'));
+  assert.ok(fanCall!.text.includes('user_follows'));
 });
 
 test('empty, whitespace-only and oversized creator identities fail validation before querying', async (t) => {

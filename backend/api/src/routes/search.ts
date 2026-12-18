@@ -15,6 +15,11 @@ import {
   type AutocompleteSuggestion,
 } from '../lib/searchCache.js';
 import type { RetrievalMeta } from '../lib/retrievalMeta.js';
+// The private-profile privacy policy is the shared gate authority
+// (lib/socialPrivacyGate.ts, owned by the profile surface) — the boards
+// scope must honour the same gate as GET /moodboards so a private-profile
+// creator's boards cannot be found through search.
+import { privateProfileGateConditionSql } from '../lib/socialPrivacyGate.js';
 
 type ApiError = Error & { code: string; statusCode?: number };
 
@@ -262,8 +267,12 @@ type PersonSearchRow = {
 
 /**
  * Shared WHERE for the boards page and its COUNT mirror ($1 = query text,
- * $2 = excluded creator ids) — one predicate so the reported total cannot
- * drift from the rows the page actually ran over.
+ * $2 = excluded creator ids, $3 = viewer id — bound NULL for anonymous) —
+ * one predicate so the reported total cannot drift from the rows the page
+ * actually ran over. The privacy leg is the shared SQL mirror of
+ * canViewPrivateSocialContent (users.ts): a private-profile creator's boards
+ * are hidden from non-followers, exactly as GET /moodboards hides them. An
+ * anonymous viewer ($3 NULL) sees public-profile creators only.
  */
 const BOARD_SEARCH_PREDICATE = `
         m.visibility = 'public'
@@ -271,7 +280,8 @@ const BOARD_SEARCH_PREDICATE = `
         AND (m.title ILIKE '%' || $1 || '%' OR m.description ILIKE '%' || $1 || '%')
         AND NOT (m.creator_id = ANY($2::text[]))
         AND u.is_erased = FALSE
-        AND u.deleted_at IS NULL`;
+        AND u.deleted_at IS NULL
+        AND ${privateProfileGateConditionSql({ viewerParamIndex: 3, creatorIdColumn: 'm.creator_id' })}`;
 
 /**
  * Public moodboards matching the query on title/description — same
@@ -283,7 +293,7 @@ const BOARD_SEARCH_PREDICATE = `
 async function searchPublicBoards(
   db: Pool,
   q: string,
-  opts: { limit: number; offset: number; excludedCreatorIds: string[] },
+  opts: { limit: number; offset: number; excludedCreatorIds: string[]; viewerUserId: string | null },
 ): Promise<BoardSearchRow[]> {
   const result = await db.query<BoardSearchRow>(
     `
@@ -315,9 +325,9 @@ async function searchPublicBoards(
       LEFT JOIN users u ON u.id = m.creator_id
       WHERE ${BOARD_SEARCH_PREDICATE}
       ORDER BY score DESC, m.updated_at DESC, m.id ASC
-      LIMIT $3 OFFSET $4
+      LIMIT $4 OFFSET $5
     `,
-    [q, opts.excludedCreatorIds, opts.limit, opts.offset]
+    [q, opts.excludedCreatorIds, opts.viewerUserId, opts.limit, opts.offset]
   );
   return result.rows;
 }
@@ -333,13 +343,14 @@ async function countPublicBoards(
   db: Pool,
   q: string,
   excludedCreatorIds: string[],
+  viewerUserId: string | null,
 ): Promise<number | null> {
   const result = await db.query<{ total?: number }>(
     `SELECT COUNT(*)::int AS total
      FROM moodboards m
      LEFT JOIN users u ON u.id = m.creator_id
      WHERE ${BOARD_SEARCH_PREDICATE}`,
-    [q, excludedCreatorIds]
+    [q, excludedCreatorIds, viewerUserId]
   );
   const total = result.rows[0]?.total;
   return typeof total === 'number' ? total : null;
@@ -627,8 +638,9 @@ export function registerSearchRoutes({
               limit,
               offset,
               excludedCreatorIds: excludedIdList,
+              viewerUserId,
             }),
-            countPublicBoards(db, q, excludedIdList),
+            countPublicBoards(db, q, excludedIdList, viewerUserId),
           ]);
           hits = boardRows.map(mapBoardHit);
           totalMatches = boardCount;
@@ -725,13 +737,14 @@ export function registerSearchRoutes({
             limit: fusedDepth,
             offset: 0,
             excludedCreatorIds: excludedIdList,
+            viewerUserId,
           }),
           countVisibleItemMatches(db, q, filters, excludedIdList),
           countVisiblePeople(db, q, {
             viewerUserId,
             excludedUserIds: excludedIdList,
           }),
-          countPublicBoards(db, q, excludedIdList),
+          countPublicBoards(db, q, excludedIdList, viewerUserId),
         ]);
 
         // Batch-resolve seller + card fields for the item leg in one query:

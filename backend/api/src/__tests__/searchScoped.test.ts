@@ -79,7 +79,7 @@ const isListingRecheckQuery = (text: string) =>
   text.includes("SELECT id, seller_id FROM listings") &&
   text.includes("id = ANY($1::text[])");
 
-function fakeDb(matcher: (text: string) => QueryResult | undefined) {
+function fakeDb(matcher: (text: string, params?: unknown[]) => QueryResult | undefined) {
   const calls: Array<{ text: string; params?: unknown[] }> = [];
   const db = {
     calls,
@@ -88,7 +88,7 @@ function fakeDb(matcher: (text: string) => QueryResult | undefined) {
       params?: unknown[],
     ): Promise<QueryResult<T>> {
       calls.push({ text, params });
-      return (matcher(text) ?? empty()) as QueryResult<T>;
+      return (matcher(text, params) ?? empty()) as QueryResult<T>;
     },
   };
   return db;
@@ -179,6 +179,77 @@ test("scope=boards serves public moodboards with the tile contract fields", asyn
   assert.match(sql, /m\.title ILIKE '%' \|\| \$1 \|\| '%'/);
   // Blocked creators are excluded through the bidirectional block list.
   assert.match(sql, /NOT \(m\.creator_id = ANY\(\$2::text\[\]\)\)/);
+});
+
+// ── boards scope privacy gate ────────────────────────────────────────────────
+// The shared predicate (users.ts canViewPrivateSocialContent): a
+// private-profile creator's boards are hidden from search for non-followers,
+// exactly as GET /moodboards hides them. The page and its COUNT mirror must
+// carry the same gate leg so the reported total cannot exceed the visible
+// rows.
+
+test("scope=boards hides a private-profile creator's boards from non-followers and pins the gate in SQL and the count mirror", async () => {
+  const boardModel = [
+    { ...BOARD_ROW, id: "mbd_open", creator_id: "usr_open", title: "Open denim moodboard" },
+    { ...BOARD_ROW, id: "mbd_hidden", creator_id: "usr_hidden", title: "Hidden denim moodboard" },
+  ];
+  // Creator privacy flags + follow edges (the policy's inputs).
+  const privateCreators = new Set(["usr_hidden"]);
+  const follows = new Set(["user_fan:usr_hidden"]);
+
+  const evaluate = (text: string, params: unknown[] | undefined) => {
+    // Pin the shared gate legs in every boards-scope query.
+    assert.match(text, /private_profile IS NOT TRUE/);
+    assert.match(text, /uf\.follower_id = \$3/);
+    const viewer = ((params ?? [])[2] as string | null) ?? null;
+    return boardModel.filter((b) => {
+      if (viewer && b.creator_id === viewer) return true;
+      const creatorPrivate = privateCreators.has(String(b.creator_id));
+      const followsViewer = Boolean(viewer) && follows.has(`${viewer}:${b.creator_id}`);
+      return !creatorPrivate || followsViewer;
+    });
+  };
+
+  const db = fakeDb((text, params) => {
+    if (!text.includes("FROM moodboards m")) return undefined;
+    const matched = evaluate(text, params);
+    if (/COUNT\(\*\)::int AS total/.test(text)) {
+      return rows([{ total: matched.length }]);
+    }
+    return rows(matched);
+  });
+  const app = await buildApp(db);
+
+  // Anonymous viewer: public-profile creators only.
+  const anon = await app.inject({ method: "GET", url: "/search?q=denim&scope=boards" });
+  assert.equal(anon.statusCode, 200);
+  const anonBody = anon.json() as { total: number; items: Array<{ id: string }> };
+  assert.deepEqual(anonBody.items.map((i) => i.id), ["mbd_open"]);
+  assert.equal(anonBody.total, 1);
+
+  // Authenticated non-follower: same honest absence.
+  const outsider = await app.inject({
+    method: "GET",
+    url: "/search?q=denim&scope=boards",
+    headers: { "x-test-user": "user_outsider" },
+  });
+  assert.deepEqual((outsider.json() as { items: Array<{ id: string }> }).items.map((i) => i.id), ["mbd_open"]);
+
+  // Follower: the private creator's board surfaces, and the count agrees.
+  const fan = await app.inject({
+    method: "GET",
+    url: "/search?q=denim&scope=boards",
+    headers: { "x-test-user": "user_fan" },
+  });
+  const fanBody = fan.json() as { total: number; items: Array<{ id: string }> };
+  assert.deepEqual(fanBody.items.map((i) => i.id).sort(), ["mbd_hidden", "mbd_open"]);
+  assert.equal(fanBody.total, 2);
+
+  // The COUNT mirror ran with the same gate — the total cannot claim more
+  // rows than the policy allows.
+  const countCall = db.calls.find((c) => /COUNT\(\*\)::int AS total/.test(c.text ?? "") && (c.text ?? "").includes("FROM moodboards m"));
+  assert.ok(countCall, "the boards count mirror must execute");
+  assert.match(countCall!.text ?? "", /private_profile IS NOT TRUE/);
 });
 
 test("scope=boards with an authenticated viewer binds the block list", async () => {
