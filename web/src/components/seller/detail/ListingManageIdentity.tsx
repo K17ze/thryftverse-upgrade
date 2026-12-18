@@ -2,6 +2,7 @@
 
 import { useLocale } from '@/lib/i18n';
 import { formatPrice, timeAgo } from '@/lib/utils/format';
+import { formatScheduleInstant } from '@/lib/utils/listingSchedule';
 import type { Listing } from '@/lib/contracts/domain';
 import type { ManagedListingRow } from '@/components/seller/listingManagementModel';
 import { statusBadge } from '@/components/seller/table/ListingStatusBadge';
@@ -13,6 +14,13 @@ interface ListingManageIdentityProps {
 
 export function ListingManageIdentity({ listing, status }: ListingManageIdentityProps) {
   const { t } = useLocale();
+  // The queued go-live instant — the row's own promise, stated where the
+  // badge states the state. A scheduled row without a parseable slot
+  // states nothing rather than guessing (§11).
+  const goesLive =
+    status === 'scheduled' && listing.scheduledAt
+      ? formatScheduleInstant(listing.scheduledAt)
+      : '';
   return (
     <div className="mt-4 flex items-start justify-between gap-4">
       <div className="min-w-0">
@@ -27,6 +35,11 @@ export function ListingManageIdentity({ listing, status }: ListingManageIdentity
         {listing.createdAt ? (
           <p className="mt-1 text-meta text-text-muted">
             Listed {timeAgo(listing.createdAt)}
+          </p>
+        ) : null}
+        {goesLive ? (
+          <p className="tnum mt-1 text-meta text-text-secondary">
+            {t('listing.manage.goesLive', { date: goesLive })}
           </p>
         ) : null}
       </div>

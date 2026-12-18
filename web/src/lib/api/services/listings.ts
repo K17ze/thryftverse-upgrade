@@ -758,6 +758,57 @@ export async function unscheduleListing(id: string): Promise<UnscheduleListingRe
 }
 
 /**
+ * POST /listings/:id/schedule — (re)schedules a listing's go-live. The
+ * route is an upsert (backend/api/src/routes/listingLifecycle.ts): a
+ * 'scheduled' row moves its slot (eBay's editable-while-queued grammar)
+ * as well as a 'draft' row entering the queue; any other status 409s
+ * LISTING_NOT_SCHEDULABLE. `scheduledAt` must be a valid future instant
+ * within the 21-day cap (validateScheduledAt server-side) — an
+ * 'Immediately' pick is not an owner action; the activation sweep owns
+ * putting a queued row live.
+ */
+export interface ScheduleListingResult {
+  ok: boolean;
+  listingId?: string;
+  status?: string;
+  /** The committed go-live instant (ISO-8601) — trust the server's
+   *  answer, not the request's. */
+  scheduledAt?: string;
+  /** Whether the draft would actually activate when due — the sweep
+   *  re-validates on the slot, so the seller deserves to know NOW whether
+   *  this listing is publishable (missingRequired names what isn't). */
+  activationReady?: boolean;
+  missingRequired?: string[];
+}
+
+export async function scheduleListing(
+  id: string,
+  scheduledAt: string,
+): Promise<ScheduleListingResult> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    listingId?: string;
+    status?: string;
+    scheduledAt?: string;
+    activationReady?: boolean;
+    missingRequired?: string[];
+    error?: string;
+  }>(`/listings/${encodeURIComponent(id)}/schedule`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scheduledAt }),
+  });
+  return {
+    ok: payload.ok,
+    listingId: payload.listingId ?? id,
+    status: payload.status,
+    scheduledAt: payload.scheduledAt,
+    activationReady: payload.activationReady,
+    missingRequired: payload.missingRequired,
+  };
+}
+
+/**
  * POST /listings/:id/relist — a command, not a status transition. It clones
  * content, attributes and media bindings into a NEW listing id (watchers and
  * listing history do not travel), from a `sold` or `paused` source only:

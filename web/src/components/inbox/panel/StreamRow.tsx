@@ -53,6 +53,10 @@ export interface StreamRowProps {
   onReplyPress: (id: string) => void;
   onMediaPress: (m: Message) => void;
   onToggleReaction: (m: Message, emoji: string) => void;
+  /** Group threads: open the who-reacted names sheet for this message's
+   *  reaction chips. Message-keyed and stable (the memo holds); the row
+   *  gates it on isGroup — 1:1 hosts never pass it down. */
+  onReactionDetails?: (m: Message) => void;
   onTogglePollVote: (m: Message, optionIndex: number) => void;
   onRespondToOffer: (
     offer: OfferWithOrder,
@@ -94,6 +98,7 @@ export const StreamRow = memo(function StreamRow({
   onReplyPress,
   onMediaPress,
   onToggleReaction,
+  onReactionDetails,
   onTogglePollVote,
   onRespondToOffer,
   onCounterOffer,
@@ -210,6 +215,10 @@ export const StreamRow = memo(function StreamRow({
               onReact={onReact}
               onMediaPress={onMediaPress}
               onToggleReaction={onToggleReaction}
+              // Group threads only — in a 1:1 the reactor is always the
+              // counterparty, so the names sheet would be ceremony. The
+              // ternary keeps the reference stable for the memo.
+              onReactionDetails={isGroup ? onReactionDetails : undefined}
               onTogglePollVote={onTogglePollVote}
               cluster={cluster}
             />
@@ -260,6 +269,7 @@ export const StreamRow = memo(function StreamRow({
   a.onReplyPress === b.onReplyPress &&
   a.onMediaPress === b.onMediaPress &&
   a.onToggleReaction === b.onToggleReaction &&
+  a.onReactionDetails === b.onReactionDetails &&
   a.onTogglePollVote === b.onTogglePollVote &&
   a.onRespondToOffer === b.onRespondToOffer &&
   a.onCounterOffer === b.onCounterOffer &&

@@ -108,6 +108,11 @@ export interface BackendListingRow {
   /** Detail payload's row timestamp — PATCH sends it back as
    *  expectedUpdatedAt for optimistic concurrency. */
   updatedAt?: string | null;
+  /** The queued go-live instant (ISO-8601) — emitted by both the detail
+   *  and the owner-listings endpoints (GET /users/:id/listings selects
+   *  `l.scheduled_at`). Scheduled rows render it and the Reschedule verb
+   *  preselects from it; null on every non-scheduled row. */
+  scheduledAt?: string | null;
   auctionEndsAt?: string | null;
   /** Live-auction market state — the /auctions payloads carry these;
    *  list wires (/listings, /search/listings) project `auctionEndsAt`
@@ -408,6 +413,10 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     description: nonBlank(row.description) ?? '',
     createdAt: nonBlank(row.createdAt) ?? undefined,
     updatedAt: toIsoDate(row.updatedAt) ?? undefined,
+    // The queued go-live instant — carried so the shelf's scheduled rows
+    // can render "Goes live …" and the Reschedule verb preselects from
+    // the row's own slot (native ListingApiItem.scheduledAt parity).
+    scheduledAt: nonBlank(row.scheduledAt) ?? null,
     auctionEndsAt: nonBlank(row.auctionEndsAt),
     bidCount: toFinitePrice(row.bidCount),
     currentBid: toFinitePrice(row.currentBid ?? row.currentBidGbp),
@@ -515,6 +524,10 @@ export function mapInventoryListings(rows: unknown[] | null | undefined): Listin
       description: nonBlank(raw.description) ?? '',
       createdAt: nonBlank(raw.createdAt) ?? undefined,
       updatedAt: toIsoDate(raw.updatedAt) ?? undefined,
+      // The draft-fallback branch of the inventory mapper carries the
+      // queued slot too — a scheduled row that lacks the buyer display
+      // floor still states when it goes live.
+      scheduledAt: nonBlank(raw.scheduledAt) ?? null,
       status,
     });
   }

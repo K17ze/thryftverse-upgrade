@@ -42,6 +42,10 @@ interface ChatActionMenuWrapperProps {
    *  can reach the deployment surface (workflow's askAgentable). */
   askAgentable: boolean;
   onAskAgent: (m: Message) => void;
+  /** Group threads only (the host gates it): "See who reacted" — the
+   *  menu's reachable mirror of the chips' long-press. Wired only when
+   *  the menu's message actually carries reactions. */
+  onReactionDetails?: (m: Message) => void;
   onRequestConfirm: (config: ConfirmSheetState) => void;
   onClose: () => void;
 }
@@ -69,6 +73,7 @@ export function ChatActionMenuWrapper({
   onStartEdit,
   askAgentable,
   onAskAgent,
+  onReactionDetails,
   onRequestConfirm,
   onClose,
 }: ChatActionMenuWrapperProps) {
@@ -91,6 +96,14 @@ export function ChatActionMenuWrapper({
         menuFailed
           ? undefined
           : (emoji) => threadActions.toggleReaction(menuMessage, emoji)
+      }
+      onReactionDetails={
+        // A failed pending send has no persisted reaction set to name.
+        onReactionDetails &&
+        !menuFailed &&
+        (menuMessage.reactions?.length ?? 0) > 0
+          ? () => onReactionDetails(menuMessage)
+          : undefined
       }
       onRetry={menuFailed ? () => onRetryPending(menuMessage) : undefined}
       onRemove={menuFailed ? () => onDiscardPending(menuMessage) : undefined}

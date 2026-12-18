@@ -7,6 +7,11 @@ interface MessageReactionChipsProps {
   mine: boolean;
   menuable?: boolean;
   onToggleReaction?: (message: Message, emoji: string) => void;
+  /** Group threads only: long-press / right-click on the chips opens the
+   *  who-reacted names sheet. The press itself stays the reaction toggle
+   *  (existing behavior); in a 1:1 thread no handler is passed and the
+   *  chips keep their plain behavior, byte-for-byte. */
+  onReactionDetails?: () => void;
 }
 
 export function MessageReactionChips({
@@ -14,6 +19,7 @@ export function MessageReactionChips({
   mine,
   menuable,
   onToggleReaction,
+  onReactionDetails,
 }: MessageReactionChipsProps) {
   const reactions = m.reactions ?? [];
   if (reactions.length === 0) return null;
@@ -26,6 +32,19 @@ export function MessageReactionChips({
       aria-label={`${reactions.length} reaction${
         reactions.length === 1 ? '' : 's'
       }`}
+      // The web's long-press grammar: contextmenu fires on right-click
+      // (desktop) and touch long-press (mobile) — the same affordance the
+      // row's actions menu uses. Stopped so the chip's own meaning wins
+      // over the bubble-level menu; group-only (the caller gates).
+      onContextMenu={
+        onReactionDetails
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onReactionDetails();
+            }
+          : undefined
+      }
     >
       {reactions.slice(0, 3).map((r, i) => {
         const count = r.count ?? r.userIds.length;

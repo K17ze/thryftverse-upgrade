@@ -44,6 +44,8 @@ import {collectCoOwnScreenerPages} from '../../../../packages/domain/coownScreen
 import type {CoOwnWindowInterval} from '../../../../packages/contracts/coownWindow.js';
 import { ApiRequestError } from '@/lib/api/http';
 import * as coownService from '@/lib/api/services/coown';
+import * as coownPortfolioHistoryService from '@/lib/api/services/coownPortfolioHistory';
+import type { CoOwnPortfolioHistory } from '@/lib/api/services/coownPortfolioHistory';
 import { useSession } from '@/lib/session/SessionProvider';
 import { sessionEpoch } from '@/lib/session/identityEpoch';
 import { useCoOwnVotes } from '@/lib/store/coownVotes';
@@ -301,6 +303,28 @@ export function useCoOwnPortfolioMeta() {
     staleTime: Infinity,
     gcTime: Infinity,
     enabled: DATA_MODE !== 'live',
+  });
+}
+
+// ── Portfolio valuation history — the daily snapshot series ───────────
+
+/**
+ * The holder surface's time-series read (GET /co-own/portfolio/history) —
+ * an augmentation of the portfolio, never a dependency: a failed read
+ * degrades the history section only, the positions list is untouched.
+ * Live-only: the fixture store holds no snapshot rows, and a fabricated
+ * series would be the one thing this family refuses.
+ */
+export function useCoOwnPortfolioHistory() {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ['coown', 'portfolio-history', user?.id],
+    enabled: DATA_MODE === 'live' && !!user,
+    queryFn: ({ signal }): Promise<CoOwnPortfolioHistory> =>
+      coownPortfolioHistoryService.fetchCoOwnPortfolioHistory(signal),
+    // Daily cadence — the series only grows once a day; re-reading it on
+    // every focus would hammer an endpoint that cannot have new rows.
+    staleTime: 10 * 60_000,
   });
 }
 

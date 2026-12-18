@@ -15,11 +15,14 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { gbp } from '@/components/coown/format';
+import { RiskDisclosureRecoverySheet } from '@/components/coown/RiskDisclosureRecoverySheet';
+import { coOwnComplianceRecovery } from '@/lib/utils/coownComplianceDenials';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import type { CoOwnAsset } from '@/lib/contracts/coown';
@@ -67,6 +70,31 @@ export function ContributionComposer({
   const { contribute, resolveContribution } = useSyndicateActions();
   const { data: wallet } = useWalletData();
   const { show } = useToast();
+  const router = useRouter();
+  // The RISK_DISCLOSURE_REQUIRED recovery — the consent mutation records
+  // the server-side row that satisfies the eligibility gate.
+  const [riskRecoveryOpen, setRiskRecoveryOpen] = useState(false);
+
+  /**
+   * A contribution failure that is a compliance denial carries its
+   * recovery instead of being a dead-end reason — the machine CODE
+   * decides, never the prose (coownComplianceDenials): the KYC family
+   * routes to identity verification; the disclosure denial opens the
+   * accept sheet, whose consent row satisfies the gate. Halt / exit /
+   * sanctions / jurisdiction / limit denials have no in-app recovery and
+   * stay text.
+   */
+  const showContributionFailure = (error: unknown) => {
+    const parsed = parseApiError(error, 'Contribution failed — try again.');
+    const recovery = coOwnComplianceRecovery(parsed.code);
+    const action =
+      recovery === 'verify_identity'
+        ? { label: 'Verify identity', onPress: () => router.push('/verification') }
+        : recovery === 'accept_risk_disclosure'
+          ? { label: 'Review disclosure', onPress: () => setRiskRecoveryOpen(true) }
+          : undefined;
+    show(parsed.message, 'error', action);
+  };
   const [raw, setRaw] = useState('');
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -145,9 +173,7 @@ export function ContributionComposer({
     void resolveContribution(syndicate.id, actor)
       .then(applyOutcome)
       .catch((error: unknown) => {
-        if (mounted.current) {
-          show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
-        }
+        if (mounted.current) showContributionFailure(error);
       })
       .finally(() => {
         if (mounted.current) setResolving(false);
@@ -163,9 +189,7 @@ export function ContributionComposer({
     try {
       applyOutcome(await resolveContribution(syndicate.id, actor));
     } catch (error) {
-      if (mounted.current) {
-        show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
-      }
+      if (mounted.current) showContributionFailure(error);
     } finally {
       if (mounted.current) setResolving(false);
     }
@@ -230,9 +254,7 @@ export function ContributionComposer({
     try {
       applyOutcome(await contribute(syndicate.id, amount, actor));
     } catch (error) {
-      if (mounted.current) {
-        show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
-      }
+      if (mounted.current) showContributionFailure(error);
     } finally {
       if (mounted.current) setSubmitting(false);
     }
@@ -361,6 +383,15 @@ export function ContributionComposer({
           ? 'Confirming…'
           : isGuest ? 'Sign in to join' : member ? 'Add funds' : 'Join this pool'}
       </Button>
+
+      {/* The RISK_DISCLOSURE_REQUIRED recovery — accepting records the
+          server-side consent row that satisfies the contribution gate. */}
+      <RiskDisclosureRecoverySheet
+        open={riskRecoveryOpen}
+        onClose={() => setRiskRecoveryOpen(false)}
+        assetId={asset.id}
+        surface="pool_contribution"
+      />
       {wall}
     </div>
   );

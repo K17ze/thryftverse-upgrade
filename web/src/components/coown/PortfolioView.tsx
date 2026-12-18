@@ -18,6 +18,7 @@ import { useOnlineStatus } from '@/lib/offline';
 import {
   useCoOwnAssets,
   useCoOwnOrders,
+  useCoOwnPortfolioHistory,
   useCoOwnPortfolioMeta,
   useCoOwnPositions,
   useDistributionReceipts,
@@ -33,6 +34,7 @@ import { PortfolioOrdersSection } from './portfolio/PortfolioOrdersSection';
 import { PortfolioIssuancesSection } from './portfolio/PortfolioIssuancesSection';
 import { PortfolioSettlementsSection } from './portfolio/PortfolioSettlementsSection';
 import { PortfolioActivitySection } from './portfolio/PortfolioActivitySection';
+import { PortfolioHistorySection } from './portfolio/PortfolioHistorySection';
 import { PortfolioInsights } from './portfolio/PortfolioInsights';
 import { PortfolioSectionState } from './portfolio/PortfolioSectionState';
 import { portfolioIncome, portfolioRows, portfolioTotals, sortPortfolioRows } from './portfolio/portfolioViewModel';
@@ -46,6 +48,9 @@ export function PortfolioView() {
   const ordersQ = useCoOwnOrders();
   const receiptsQ = useDistributionReceipts();
   const portfolioMetaQ = useCoOwnPortfolioMeta();
+  // The daily valuation series — an augmentation of this surface, never
+  // a dependency: a failed read degrades the history section only.
+  const historyQ = useCoOwnPortfolioHistory();
   // Subscribed here only so the rail's section index knows whether the
   // issuances block mounts — the section itself reads the same cached
   // query, so this is a shared subscription, not a second fetch.
@@ -213,6 +218,17 @@ export function PortfolioView() {
         </aside>
 
         <div className="min-w-0">
+          {/* The holder surface's time-series answer — renders first, the
+              anchor of the money story. Gated on holdings: the snapshot
+              worker only sweeps holders, so a position-less reader has no
+              series to anchor and would only ever read the empty state. */}
+          {hasPositions ? (
+            <PortfolioHistorySection
+              history={historyQ.data}
+              isLoading={historyQ.isPending && historyQ.data === undefined}
+              isError={historyQ.isError}
+            />
+          ) : null}
           <PortfolioInsights rows={rows} positions={positionsQ.data ?? []} complete={positionsComplete} />
           <div id="portfolio-positions" className="scroll-mt-24">
             <PortfolioPositionsSection

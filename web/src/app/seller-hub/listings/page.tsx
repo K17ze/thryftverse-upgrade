@@ -15,11 +15,13 @@
  */
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { ListingManagementTable } from '@/components/seller/ListingManagementTable';
 import { ListingManagementToolbar } from '@/components/seller/ListingManagementToolbar';
 import { ListingStatsSheet } from '@/components/seller/ListingStatsSheet';
 import { BulkEditSheet } from '@/components/seller/BulkEditSheet';
+import { ListingScheduleSheet } from '@/components/seller/ListingScheduleSheet';
 import { InventorySearchField } from '@/components/seller/InventorySearchField';
 import { InventorySummaryStrip } from '@/components/seller/InventorySummaryStrip';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -29,6 +31,7 @@ import {
   EMPTY_COPY,
 } from '@/components/seller/listings/SellerListingsPrimitives';
 import { useSellerListingsWorkflow } from '@/components/seller/listings/useSellerListingsWorkflow';
+import type { ManagedListingRow } from '@/components/seller/listingManagementModel';
 
 export default function SellerListingsPage() {
   const workflow = useSellerListingsWorkflow();
@@ -61,6 +64,7 @@ export default function SellerListingsPage() {
     handleRelist,
     handleResume,
     handleUnschedule,
+    handleReschedule,
     statsRow,
     setStatsRow,
     editRows,
@@ -70,6 +74,10 @@ export default function SellerListingsPage() {
     bumps,
     liveMode,
   } = workflow;
+
+  // The queued row whose go-live slot is being moved — the picker opens
+  // on that row's own scheduledAt and the confirm posts the upsert.
+  const [rescheduleRow, setRescheduleRow] = useState<ManagedListingRow | null>(null);
 
   return (
     <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
@@ -171,6 +179,7 @@ export default function SellerListingsPage() {
                 onRelist={handleRelist}
                 onResume={handleResume}
                 onUnschedule={handleUnschedule}
+                onReschedule={(r) => setRescheduleRow(r)}
                 onViewStats={setStatsRow}
               />
             )}
@@ -195,6 +204,19 @@ export default function SellerListingsPage() {
           setEditRows(null);
           setEditResult(null);
         }}
+      />
+      {/* Go-live picker for a queued row — the confirm posts the upsert
+          and the shelf re-read reflects the new slot on the row. */}
+      <ListingScheduleSheet
+        open={rescheduleRow != null}
+        scheduledAt={rescheduleRow?.listing.scheduledAt ?? null}
+        onConfirm={(iso) => {
+          if (rescheduleRow) {
+            handleReschedule(rescheduleRow, iso);
+            setRescheduleRow(null);
+          }
+        }}
+        onClose={() => setRescheduleRow(null)}
       />
     </div>
   );

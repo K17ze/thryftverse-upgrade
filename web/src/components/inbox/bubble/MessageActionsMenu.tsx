@@ -22,6 +22,11 @@ export interface MessageActionsMenuProps {
   /** Quick-react row — reflects reactedByMe so a second tap removes. */
   reactions?: MenuReaction[];
   onReact?: (emoji: string) => void;
+  /** Group threads with reactions: "See who reacted" — the keyboard /
+   *  screen-reader mirror of the chips' long-press (the native mirrors
+   *  its long-press as a named accessibility action; this menu IS the
+   *  web's reachable surface for it). */
+  onReactionDetails?: () => void;
   /** reactedByMe lookup for the expanded emoji grid (the quick row's own
    *  `reactions` prop only covers the default six). */
   hasReacted?: (emoji: string) => boolean;
@@ -73,6 +78,7 @@ export function MessageActionsMenu({
   anchor,
   reactions,
   onReact,
+  onReactionDetails,
   hasReacted,
   onRetry,
   onReply,
@@ -196,6 +202,7 @@ export function MessageActionsMenu({
   };
 
   const rows = [
+    onReactionDetails,
     onRetry,
     onReply,
     onForward,
@@ -284,6 +291,16 @@ export function MessageActionsMenu({
             </div>
           ) : null}
         </div>
+      ) : null}
+      {onReactionDetails ? (
+        <button
+          type="button"
+          role="menuitem"
+          className={item}
+          onClick={pick(onReactionDetails)}
+        >
+          See who reacted
+        </button>
       ) : null}
       {onRetry ? (
         <button

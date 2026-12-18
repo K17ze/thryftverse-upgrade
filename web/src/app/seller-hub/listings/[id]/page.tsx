@@ -11,6 +11,7 @@
 import { use, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -28,7 +29,7 @@ import {
 } from '@/lib/hooks/seller-queries';
 import { ApiRequestError, isRecord } from '@/lib/api/http';
 import { DATA_MODE } from '@/lib/api/client';
-import { relistListing, unscheduleListing } from '@/lib/api/services/listings';
+import { relistListing, scheduleListing, unscheduleListing } from '@/lib/api/services/listings';
 import { useLocale } from '@/lib/i18n';
 import { formatPrice } from '@/lib/utils/format';
 import { ListingManageMediaRail } from '@/components/seller/detail/ListingManageMediaRail';
@@ -40,6 +41,7 @@ import {
   type ListingPendingAction,
 } from '@/components/seller/detail/ListingManageActionMenu';
 import { ListingManageSheets } from '@/components/seller/detail/ListingManageSheets';
+import { ListingScheduleSheet } from '@/components/seller/ListingScheduleSheet';
 import { SmartSellCard } from '@/components/sell/SmartSellCard';
 
 export default function ManageListingPage({
@@ -51,6 +53,7 @@ export default function ManageListingPage({
   const router = useRouter();
   const { show } = useToast();
   const { t } = useLocale();
+  const queryClient = useQueryClient();
   const counts = useFulfilmentCounts();
   const batch = useListingBatchCommand();
   const statusPatch = useListingStatusPatch();
@@ -71,6 +74,11 @@ export default function ManageListingPage({
   const [priceOpen, setPriceOpen] = useState(false);
   const [priceDraft, setPriceDraft] = useState('');
   const [pending, setPending] = useState<ListingPendingAction | null>(null);
+  // Go-live picker for a queued row — the schedule grammar as its own
+  // sheet so a scheduled listing can move its slot instead of being
+  // unscheduled and recreated.
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [reschedulePending, setReschedulePending] = useState(false);
 
   const share = async () => {
     if (!listing) return;
@@ -157,6 +165,12 @@ export default function ManageListingPage({
       show('Not available in the sample data.', 'info');
       return;
     }
+    if (command.kind === 'reschedule') {
+      // The picker opens on the row's own slot; the confirm posts the
+      // upsert below (handleReschedule).
+      setRescheduleOpen(true);
+      return;
+    }
     if (command.kind === 'unschedule') {
       try {
         await unscheduleListing(listing.id);
@@ -185,6 +199,41 @@ export default function ManageListingPage({
         return;
       }
       show(t('listing.manage.relist.failed'), 'error');
+    }
+  };
+
+  /**
+   * Move a queued listing's go-live — POST /schedule is an upsert (a
+   * 'scheduled' row moves its slot; eBay's editable-while-queued
+   * grammar), so this never round-trips through unschedule. The
+   * committed instant is the server's answer, not the request's; the
+   * shelf re-read reflects it. When the response says the draft would
+   * NOT actually activate when due, the seller hears that now — the
+   * route re-validates on the slot, so a quiet "rescheduled" over a
+   * listing missing its required fields would be a false promise.
+   */
+  const handleReschedule = async (scheduledAtIso: string) => {
+    if (!listing || reschedulePending) return;
+    setReschedulePending(true);
+    try {
+      const res = await scheduleListing(listing.id, scheduledAtIso);
+      // The shelf re-read is what reflects the new slot on the row — the
+      // page holds no local copy of scheduledAt to patch.
+      void queryClient.invalidateQueries({ queryKey: ['my-listings'] });
+      if (res.activationReady === false && (res.missingRequired?.length ?? 0) > 0) {
+        show(
+          `Scheduled — still missing: ${res.missingRequired!.join(', ')}`,
+          'info',
+        );
+      } else {
+        show(t('listing.manage.rescheduled'), 'success');
+      }
+      setRescheduleOpen(false);
+      router.refresh();
+    } catch {
+      show(t('stateCopy.variants.inventory.errorRecovery'), 'error');
+    } finally {
+      setReschedulePending(false);
     }
   };
 
@@ -320,6 +369,16 @@ export default function ManageListingPage({
         onSubmitPrice={submitPrice}
         onClosePending={() => setPending(null)}
         onConfirmAction={act}
+      />
+
+      {/* Go-live picker for the queued row — the confirm posts the upsert
+          and the shelf re-read reflects the new slot. */}
+      <ListingScheduleSheet
+        open={rescheduleOpen}
+        scheduledAt={listing?.scheduledAt ?? null}
+        pending={reschedulePending}
+        onConfirm={(iso) => void handleReschedule(iso)}
+        onClose={() => setRescheduleOpen(false)}
       />
     </div>
   );

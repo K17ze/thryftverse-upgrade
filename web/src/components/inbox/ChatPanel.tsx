@@ -17,13 +17,16 @@
  *  - useChatPanelWorkflow
  */
 
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon';
 import { Chip } from '@/components/ui/Chip';
 import { IconButton } from '@/components/ui/IconButton';
 import { CLOSED_CONFIRM } from './ConfirmSheet';
 import { ChatSafetyBanner } from './ChatSafetyBanner';
+import { MessageReactionsSheet } from './MessageReactionsSheet';
 import { requestMessageTranslation } from '@/lib/chat/translation';
+import type { Message } from '@/lib/contracts/domain';
 
 // Domain components
 import { ChatHeader } from './panel/ChatHeader';
@@ -45,6 +48,23 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
   const router = useRouter();
   const workflow = useChatPanelWorkflow(conversationId);
   const chatTheme = useChatTheme(conversationId);
+
+  // Who-reacted sheet — group threads only (the chips' long-press passes
+  // the message; the sheet resolves the live message from the stream so a
+  // reaction landing while it is open updates the names, and a deleted
+  // message closes it instead of naming a stale set).
+  const [reactionsMessageId, setReactionsMessageId] = useState<string | null>(null);
+  const openReactionDetails = useCallback(
+    (m: Message) => setReactionsMessageId(m.id),
+    [],
+  );
+  const reactionsSheetMessage = useMemo(
+    () =>
+      reactionsMessageId == null
+        ? null
+        : workflow.messages.find((m) => m.id === reactionsMessageId) ?? null,
+    [reactionsMessageId, workflow.messages],
+  );
 
   // Early states: Guest barrier, loading skeleton, error retry, or not-found
   if (workflow.isGuest || workflow.isLoading || workflow.isError || !workflow.conversation) {
@@ -229,6 +249,9 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
                 onReplyPress={workflow.scrollToMessage}
                 onMediaPress={workflow.openMediaFor}
                 onToggleReaction={workflow.toggleReactionFor}
+                // ChatMessageList → StreamRow gates this on isGroup —
+                // 1:1 threads never offer the names sheet.
+                onReactionDetails={workflow.isGroup ? openReactionDetails : undefined}
                 onTogglePollVote={workflow.togglePollVoteFor}
                 onRespondToOffer={workflow.respondToOffer}
                 onCounterOffer={workflow.setCounterTarget}
@@ -294,6 +317,7 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
         onCopyText={workflow.copyMessageText}
         askAgentable={workflow.askAgentable}
         onAskAgent={workflow.askAgent}
+        onReactionDetails={workflow.isGroup ? openReactionDetails : undefined}
         onStartEdit={(m) => {
           // One composer staging at a time — a staged edit
           // replaces a staged reply (the reply bar would hide
@@ -357,6 +381,19 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
           if (workflow.shareOfferListing) workflow.sendNewOffer(workflow.shareOfferListing, amount, expiryHours, message);
           workflow.setShareOfferId(null);
         }}
+      />
+
+      {/* Who-reacted — group threads only. The open message is resolved
+          from the live stream each render: a reaction landing while the
+          sheet is open updates the names, and a message that loses its
+          reactions (or is deleted) closes it instead of naming a stale
+          set. */}
+      <MessageReactionsSheet
+        open={Boolean(reactionsSheetMessage?.reactions?.length)}
+        onClose={() => setReactionsMessageId(null)}
+        reactions={reactionsSheetMessage?.reactions ?? []}
+        conversation={conversation}
+        viewerId={workflow.viewerId}
       />
     </div>
   );

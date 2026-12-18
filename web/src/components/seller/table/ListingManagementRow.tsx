@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { formatCount, formatPrice, timeAgo } from '@/lib/utils/format';
+import { formatScheduleInstant } from '@/lib/utils/listingSchedule';
 import { getListingCoverUri } from '@/lib/utils/media';
 import { useLocale } from '@/lib/i18n';
 import { canRelistListing, resolveListingOwnerActions } from '../../../../../packages/domain/listingStatus';
@@ -171,10 +172,15 @@ export function ListingStatusCell({ row }: RowCellProps) {
   const { t } = useLocale();
   // Only a hold for review and a queue carry a reason in the shared vocabulary —
   // precisely the two states this column used to hide behind one "On hold" word.
-  // The instant a queued listing goes live is not on this contract yet, and this
-  // client has no date formatter that follows the reader's language, so the
-  // reason is stated without a date rather than invented here.
+  // A queued row's own instant now rides the contract (scheduledAt), so the
+  // go-live is stated from the row's promise rather than omitted; a scheduled
+  // row without a parseable slot states the reason only — never an invented
+  // date (§11).
   const why = statusExplanation(t, row.status);
+  const goesLive =
+    row.status === 'scheduled' && row.listing.scheduledAt
+      ? formatScheduleInstant(row.listing.scheduledAt)
+      : '';
   return (
     <div className="flex flex-col items-start gap-1">
       <span className="flex items-center gap-1.5">
@@ -183,6 +189,11 @@ export function ListingStatusCell({ row }: RowCellProps) {
       </span>
       {why ? (
         <span className="clamp-2 text-meta text-text-secondary">{why}</span>
+      ) : null}
+      {goesLive ? (
+        <span className="tnum text-meta text-text-secondary">
+          {t('listing.manage.goesLive', { date: goesLive })}
+        </span>
       ) : null}
       <span className="tnum text-meta text-text-muted">
         {row.status === 'draft' ? 'Saved' : 'Listed'} {timeAgo(row.effectiveCreatedAt)}
@@ -213,6 +224,7 @@ export function ListingActionsCell({
   onRelist,
   onResume,
   onUnschedule,
+  onReschedule,
   onViewStats,
 }: RowCellProps & {
   bumpedAt: string | undefined;
@@ -225,6 +237,8 @@ export function ListingActionsCell({
   onRelist?: (row: ManagedListingRow) => void;
   onResume: (row: ManagedListingRow) => void;
   onUnschedule: (row: ManagedListingRow) => void;
+  /** Opens the go-live picker — absent in fixture mode (no queue exists). */
+  onReschedule?: (row: ManagedListingRow) => void;
   onViewStats: (row: ManagedListingRow) => void;
 }) {
   const { listing } = row;
@@ -307,6 +321,21 @@ export function ListingActionsCell({
           aria-label={`${t('listing.status.scheduled.actionLabel')} — ${listing.title}`}
         >
           {t('listing.status.scheduled.actionLabel')}
+        </button>
+      ) : null}
+
+      {row.status === 'scheduled' && onReschedule ? (
+        // Reschedule — a queued row's go-live is movable (POST /schedule is an
+        // upsert), so the seller is not forced through unschedule-then-recreate
+        // to change the slot. Scheduled rows only; the picker opens on the
+        // row's own slot.
+        <button
+          type="button"
+          onClick={() => onReschedule(row)}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`${t('listing.manage.reschedule')} — ${listing.title}`}
+        >
+          {t('listing.manage.reschedule')}
         </button>
       ) : null}
 

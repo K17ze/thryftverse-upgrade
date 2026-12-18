@@ -46,6 +46,11 @@ interface TradeFormComposerProps {
   isGuest: boolean;
   walletIzePresent: boolean;
   reason: string | null;
+  /** The compliance denial's self-resolvable recovery, keyed off the
+   *  probe's machine codes (coownComplianceDenials). Null when the denial
+   *  has no in-app fix — the reason then stays text-only. */
+  denialRecovery: 'verify_identity' | 'accept_risk_disclosure' | null;
+  onOpenRiskRecovery: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }
 
@@ -79,6 +84,8 @@ export function TradeFormComposer({
   isGuest,
   walletIzePresent,
   reason,
+  denialRecovery,
+  onOpenRiskRecovery,
   onSubmit,
 }: TradeFormComposerProps) {
   return (
@@ -272,17 +279,43 @@ export function TradeFormComposer({
       </Button>
 
       {!canSubmit && reason && (
-        <p className="mt-2 text-meta text-text-muted" role="status">
-          {reason}{' '}
-          {DATA_MODE !== 'live' &&
-          side === 'buy' &&
-          izeAvailable != null &&
-          requiredIze != null && requiredIze > izeAvailable ? (
-            <Link href="/wallet/convert" className="font-medium text-text-primary underline underline-offset-4">
-              Convert GBP
+        <div className="mt-2" role="status">
+          <p className="text-meta text-text-muted">
+            {reason}{' '}
+            {DATA_MODE !== 'live' &&
+            side === 'buy' &&
+            izeAvailable != null &&
+            requiredIze != null && requiredIze > izeAvailable ? (
+              <Link href="/wallet/convert" className="font-medium text-text-primary underline underline-offset-4">
+                Convert GBP
+              </Link>
+            ) : null}
+          </p>
+          {/* One recovery, only where the denial is self-resolvable (the
+              machine code decides — coownComplianceDenials): verify
+              identity for the KYC family, accept the risk disclosure for
+              the disclosure code. Sanctions, trading disabled,
+              jurisdiction and limit denials have no in-app fix and stay
+              text. A quiet text control beside the reason, not a filled
+              button — the reason is the statement; the recovery is its
+              escape hatch. */}
+          {denialRecovery === 'verify_identity' ? (
+            <Link
+              href="/verification"
+              className="pressable mt-1.5 inline-flex min-h-11 items-center text-meta font-semibold text-text-primary underline underline-offset-4"
+            >
+              Verify identity
             </Link>
+          ) : denialRecovery === 'accept_risk_disclosure' ? (
+            <button
+              type="button"
+              onClick={onOpenRiskRecovery}
+              className="pressable mt-1.5 inline-flex min-h-11 items-center text-meta font-semibold text-text-primary underline underline-offset-4"
+            >
+              Review the risk disclosure
+            </button>
           ) : null}
-        </p>
+        </div>
       )}
 
       {/* Settlement disclosure — funds sit in escrow until the order

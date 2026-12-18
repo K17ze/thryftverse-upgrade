@@ -712,6 +712,11 @@ export interface CoOwnEligibility {
   eligible: boolean;
   reason: string | null;
   maxUnits: number | null;
+  /** The machine codes behind the verdict (asset lifecycle codes stack
+   *  ahead of the compliance decision's code). The recovery mapping keys
+   *  off these, never the prose — coownComplianceDenials. Null on
+   *  payloads that predate the field. */
+  reasonCodes?: string[] | null;
 }
 
 /** GET /co-own/drip/enrollments — per-asset dividend reinvestment flag. */

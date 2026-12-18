@@ -19,9 +19,14 @@ export type ListingPendingAction =
 
 /** The verbs the API runs as its own commands, with no status transition to
  *  confirm: `relist` creates a new listing, `unschedule` takes a queue out of the
- *  schedule. The native inventory runs both directly (ManageListingScreen), and so
- *  does this page. */
-export type ListingLifecycleCommand = { kind: 'relist' } | { kind: 'unschedule' };
+ *  schedule, `reschedule` moves a queued row's slot (POST /schedule is an upsert —
+ *  a scheduled row moves its go-live instead of round-tripping through
+ *  unschedule-then-recreate). The native inventory runs these directly
+ *  (ManageListingScreen), and so does this page. */
+export type ListingLifecycleCommand =
+  | { kind: 'relist' }
+  | { kind: 'unschedule' }
+  | { kind: 'reschedule' };
 
 /**
  * Statuses the relist command accepts, from the shared capability that is pinned
@@ -225,6 +230,22 @@ export function ListingManageActionMenu({
             >
               <Icon name="clock" size={18} className="text-text-secondary" />
               {t('listing.status.scheduled.actionLabel')}
+            </button>
+          </li>
+        ) : null}
+        {status === 'scheduled' ? (
+          // Reschedule — a queued row's go-live is movable (POST /schedule is an
+          // upsert), so the seller is not forced through unschedule-then-recreate
+          // to change the slot. Scheduled rows only: the verb's destination is the
+          // same schedule grammar the queue was set with.
+          <li>
+            <button
+              type="button"
+              onClick={() => onRunCommand({ kind: 'reschedule' })}
+              className="pressable flex w-full items-center gap-3 py-3.5 text-left text-body text-text-primary"
+            >
+              <Icon name="calendar" size={18} className="text-text-secondary" />
+              {t('listing.manage.reschedule')}
             </button>
           </li>
         ) : null}

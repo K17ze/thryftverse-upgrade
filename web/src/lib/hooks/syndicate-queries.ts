@@ -287,17 +287,69 @@ export function defaultContributionStore(): Storage {
 }
 
 /**
+ * The 403 codes that PROVE a post-replay non-commitment: the co-own
+ * trading-policy denial vocabulary (web port of the native fix in
+ * commit eec2ad7df). Backend source of truth —
+ * lib/compliance.ts evaluateMarketEligibility's deny() codes plus the
+ * WALLET_CAPABILITY_* family (evaluateWalletCapability owns the whole
+ * prefix), and lib/coOwnEligibility.ts's halt/exit codes (those answer
+ * 423 and never reach this rule). The contribution route evaluates that
+ * policy AFTER its idempotency replay check, so a denial carrying one of
+ * these codes means the server looked for this key's row, found none, and
+ * refused — a proved non-commitment.
+ *
+ * Fail-safe direction: an UNLISTED 403 stays ambiguous. A backend that
+ * later adds a denial code would degrade to the check-result loop (a UX
+ * bug) — never to a cleared intent that could lose a committed
+ * commitment (a money bug). SYNC: when the backend's policy vocabulary
+ * grows (coOwnEligibility.ts / compliance.ts), add the new code here.
+ */
+const TRADING_POLICY_DENIAL_CODES: ReadonlySet<string> = new Set([
+  // evaluateMarketEligibility (compliance.ts) — jurisdiction / KYC /
+  // sanctions / trading-enabled / notional-limit denials.
+  'JURISDICTION_RULE_MISSING',
+  'JURISDICTION_BLOCKED',
+  'SANCTIONS_BLOCKED',
+  'SANCTIONS_REVIEW_REQUIRED',
+  'TRADING_DISABLED',
+  'KYC_REQUIRED',
+  'KYC_LEVEL_INSUFFICIENT',
+  'RISK_DISCLOSURE_REQUIRED',
+  'MAX_ORDER_NOTIONAL_EXCEEDED',
+  'MAX_DAILY_NOTIONAL_EXCEEDED',
+  'MAX_OPEN_ORDERS_EXCEEDED',
+]);
+
+function isTradingPolicyDenialCode(code: string): boolean {
+  return TRADING_POLICY_DENIAL_CODES.has(code) || code.startsWith('WALLET_CAPABILITY_');
+}
+
+/**
  * Definite vs ambiguous — the double-debit decision, shared with
- * orderWriteAttempt's rule and extended for this money surface: 401/403
- * are answered by gates that run BEFORE the backend's replay check (a
- * stored row would have been replayed instead), so they prove nothing
- * about a committed contribution and must not clear the intent.
+ * orderWriteAttempt's rule and extended for this money surface: 401 is
+ * answered by the auth gate that runs BEFORE the server's replay lookup
+ * (an earlier same-key commit cannot be ruled out), 408 is a timeout,
+ * 429 a rate limit — none proves anything about a committed
+ * contribution, and clearing the intent on any of them could lose a
+ * commitment that did commit.
+ *
+ * 403 is the one refinement: it is definite ONLY when the code is a
+ * trading-policy denial (see above) — the policy runs after the replay
+ * check, so its denial proves the key has no row, and clearing the dead
+ * intent is what lets the denial's recovery (verify identity, accept the
+ * disclosure) lead somewhere instead of stranding the user in an
+ * unresolvable "check result" loop. Every other 403 — the global
+ * actor-context gate, an ownership gate, an unrecognised code — stays
+ * ambiguous.
  */
 function isDefiniteContributionRejection(error: unknown): boolean {
   if (!(error instanceof ApiRequestError)) return false;
-  const { status } = parseApiError(error);
+  const { status, code } = parseApiError(error);
   if (status === undefined || status >= 500) return false;
-  if (status === 401 || status === 403 || status === 408 || status === 429) return false;
+  if (status === 401 || status === 408 || status === 429) return false;
+  if (status === 403) {
+    return Boolean(code && isTradingPolicyDenialCode(code));
+  }
   return status >= 400;
 }
 

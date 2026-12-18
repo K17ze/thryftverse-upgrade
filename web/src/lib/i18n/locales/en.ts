@@ -818,6 +818,13 @@ export const en = {
         "success": "Listing relisted",
         "notEligible": "This listing can't be relisted",
         "failed": "Could not relist this listing"
+      },
+      "reschedule": "Reschedule",
+      "rescheduled": "Listing rescheduled",
+      "goesLive": "Goes live {{date}}",
+      "schedule": {
+        "tonight": "Tonight",
+        "tomorrow": "Tomorrow"
       }
     },
     "detail": {

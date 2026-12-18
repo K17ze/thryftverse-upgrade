@@ -22,6 +22,7 @@ import type {
   OrderBookLevel,
 } from '@/lib/contracts/coown';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
+import { RiskDisclosureRecoverySheet } from '../RiskDisclosureRecoverySheet';
 import { TradeReceiptView } from './trading/TradeReceiptView';
 import { TradeReviewCard } from './trading/TradeReviewCard';
 import { FirstTradeGate } from './trading/FirstTradeGate';
@@ -164,9 +165,24 @@ export function TradePanel({
           isGuest={workflow.isGuest}
           walletIzePresent={Boolean(workflow.wallet?.ize)}
           reason={workflow.reason}
+          denialRecovery={workflow.denialRecovery}
+          onOpenRiskRecovery={workflow.openRiskRecovery}
           onSubmit={workflow.openReview}
         />
       )}
+
+      {/* The RISK_DISCLOSURE_REQUIRED recovery — accepting records the
+          server-side consent row that satisfies the eligibility gate, so
+          the gated reason clears on the probe re-read. The review
+          checkbox's accepted flag follows the recorded consent (the flag
+          is a UX cache; a failed write never sets it). */}
+      <RiskDisclosureRecoverySheet
+        open={workflow.riskRecoveryOpen}
+        onClose={workflow.closeRiskRecovery}
+        assetId={asset.id}
+        surface="coown_trade_eligibility"
+        onAccepted={() => workflow.setRiskAccepted(true)}
+      />
       {workflow.wall}
     </div>
   );

@@ -961,11 +961,16 @@ export async function fetchCoOwnEligibility(
     ok: true;
     eligible: boolean;
     message?: string;
+    reasonCodes?: string[];
   }>(`/co-own/eligibility/${encodeURIComponent(assetId)}`, undefined, { signal });
   return {
     eligible: payload.eligible,
     reason: payload.message ?? null,
     maxUnits: null,
+    // The machine codes ride through — the recovery mapping (coownComplianceDenials)
+    // keys off them, never the prose. Asset lifecycle codes stack ahead of
+    // the compliance decision's code; the mapping resolves the precedence.
+    reasonCodes: Array.isArray(payload.reasonCodes) ? payload.reasonCodes : null,
   };
 }
 

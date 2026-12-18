@@ -36,6 +36,7 @@ import {
   deleteListing,
   patchListing,
   relistListing,
+  scheduleListing,
   unscheduleListing,
 } from '@/lib/api/services/listings';
 import { ApiRequestError } from '@/lib/api/http';
@@ -206,6 +207,31 @@ export function useSellerListingsWorkflow() {
     show(t('listing.status.scheduled.outcome'), 'success');
   };
 
+  /**
+   * Move a queued row's go-live — POST /schedule is an upsert (a
+   * 'scheduled' row moves its slot), so the seller is never forced
+   * through unschedule-then-recreate. The committed instant is the
+   * server's answer; the shelf re-read reconciles the row against it.
+   * Fixtures hold no queue to operate on — the honest note, the same
+   * posture the manage surface's queue commands take.
+   */
+  const handleReschedule = (row: ManagedListingRow, scheduledAtIso: string) => {
+    if (!LIVE) {
+      show('Not available in the sample data.', 'info');
+      return;
+    }
+    void scheduleListing(row.listing.id, scheduledAtIso)
+      .then((res) => {
+        invalidate();
+        if (res.activationReady === false && (res.missingRequired?.length ?? 0) > 0) {
+          show(`Scheduled — still missing: ${res.missingRequired!.join(', ')}`, 'info');
+        } else {
+          show(t('listing.manage.rescheduled'), 'success');
+        }
+      })
+      .catch(() => show(t('stateCopy.variants.inventory.errorRecovery'), 'error'));
+  };
+
   const retireDraft = (row: ManagedListingRow) => {
     if (row.imported) {
       removeImportDraft(row.listing.id);
@@ -354,6 +380,10 @@ export function useSellerListingsWorkflow() {
     handleRelist: LIVE ? handleRelist : undefined,
     handleResume,
     handleUnschedule,
+    // Unconditional like its sibling queue verb — the fixture branch
+    // states the honest note rather than simulating a queue the fixture
+    // store doesn't hold.
+    handleReschedule,
     statsRow,
     setStatsRow,
     editRows,

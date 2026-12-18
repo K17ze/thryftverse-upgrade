@@ -72,6 +72,12 @@ export interface MessageBubbleProps {
   onReact?: (message: Message, anchor: { x: number; y: number }) => void;
   /** Tapping a reaction chip toggles the viewer's reaction on that emoji. */
   onToggleReaction?: (message: Message, emoji: string) => void;
+  /** Group threads only: long-press / right-click on the reaction chips
+   *  opens the who-reacted names sheet (the native's chip long-press,
+   *  commit 776c819c). Message-keyed like the other callbacks so the
+   *  memo holds — the caller passes one stable handler. Absent in 1:1
+   *  threads, where the reactor is always the counterparty. */
+  onReactionDetails?: (message: Message) => void;
   /** Tap on the inline photo/video — opens the shared media lightbox. */
   onMediaPress?: (message: Message) => void;
   /** Tap on a poll option — toggles the viewer's vote. */
@@ -101,6 +107,7 @@ function MessageBubbleImpl({
   onReply,
   onReact,
   onToggleReaction,
+  onReactionDetails,
   onMediaPress,
   onTogglePollVote,
   failed,
@@ -235,6 +242,9 @@ function MessageBubbleImpl({
           mine={mine}
           menuable={menuable}
           onToggleReaction={onToggleReaction}
+          onReactionDetails={
+            onReactionDetails ? () => onReactionDetails(m) : undefined
+          }
         />
 
         {/* Quiet gutter actions */}
@@ -270,6 +280,7 @@ export const MessageBubble = memo(
     a.onReply === b.onReply &&
     a.onReact === b.onReact &&
     a.onToggleReaction === b.onToggleReaction &&
+    a.onReactionDetails === b.onReactionDetails &&
     a.onMediaPress === b.onMediaPress &&
     a.onTogglePollVote === b.onTogglePollVote,
 );

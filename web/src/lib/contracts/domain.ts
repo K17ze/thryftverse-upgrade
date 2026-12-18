@@ -130,6 +130,11 @@ export interface Listing {
   /** Row's last-write timestamp (GET /listings/:id) — the optimistic
    *  concurrency token PATCH expects back as `expectedUpdatedAt`. */
   updatedAt?: string;
+  /** The queued go-live instant (ISO-8601) — emitted by the detail and
+   *  owner-listings endpoints for scheduled rows; null on every
+   *  non-scheduled row. Scheduled rows render "Goes live …" and the
+   *  Reschedule verb preselects from it. */
+  scheduledAt?: string | null;
   auctionEndsAt?: string | null;
   /** Live-auction market state the list wire may project onto the row
    *  (the /auctions endpoints carry it; the /listings browse route emits

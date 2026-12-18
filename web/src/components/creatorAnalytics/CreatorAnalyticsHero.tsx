@@ -4,6 +4,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { formatCount } from '@/lib/utils/format';
 import type { AnalyticsSummary } from '@/lib/api/services/creatorAnalytics';
+import { CreatorAnalyticsAudience } from './CreatorAnalyticsAudience';
 import {
   completenessLabel,
   completenessTone,
@@ -80,8 +81,14 @@ export function CreatorAnalyticsHero({
         {formatDateRange(summary.range)} vs {formatDateRange(summary.comparisonRange)}
       </p>
 
-      {/* 4. Suppressed dimensions */}
-      {summary.suppressedDimensions.length > 0 ? (
+      {/* 4. Audience — the real split, or the suppressed callout.
+          Mutually exclusive (the native's contract, commit 4d47a3bd):
+          the split renders only when the backend served real data; the
+          callout covers the suppressed case and disappears ONLY when the
+          split renders — never both, never neither silently. */}
+      {summary.audience ? (
+        <CreatorAnalyticsAudience audience={summary.audience} />
+      ) : summary.suppressedDimensions.length > 0 ? (
         <div className="mt-3 flex items-center gap-1.5">
           <Icon name="info" size={14} className="shrink-0 text-text-muted" />
           <p className="text-meta text-text-muted">

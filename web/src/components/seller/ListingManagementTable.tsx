@@ -80,6 +80,7 @@ export function ListingManagementTable({
   onRelist,
   onResume,
   onUnschedule,
+  onReschedule,
   onViewStats,
   isLoading = false,
 }: {
@@ -108,6 +109,9 @@ export function ListingManagementTable({
   onResume: (row: ManagedListingRow) => void;
   /** The only verb a queued listing accepts — see backend/api/src/routes/listingLifecycle.ts. */
   onUnschedule: (row: ManagedListingRow) => void;
+  /** Opens the go-live picker for a queued row (the page hosts the sheet
+   *  and the schedule mutation) — absent in fixture mode. */
+  onReschedule?: (row: ManagedListingRow) => void;
   onViewStats: (row: ManagedListingRow) => void;
   /** Renders column-geometry skeleton rows and inerts the region —
    *  for surfaces that gate loading inside the table rather than at
@@ -228,6 +232,7 @@ export function ListingManagementTable({
           onRelist={onRelist}
           onResume={onResume}
           onUnschedule={onUnschedule}
+          onReschedule={onReschedule}
           onViewStats={onViewStats}
         />
       ),

@@ -63,6 +63,23 @@ export interface SuppressedDimension {
   reason: string;
 }
 
+/** Follower vs non-follower engagement split for the period — aggregate
+ *  counts only; no viewer identity exists in this shape (the route's
+ *  projection carries no follower or viewer id, so none can leave it).
+ *  Null (with a matching suppressedDimensions entry) whenever the
+ *  backend's small-cohort floors suppress the dimension — render the
+ *  callout, never an invented split. Mirrors the native
+ *  creatorAnalyticsApi.ts AudienceSplit (commit 4d47a3bd). */
+export interface AudienceSplit {
+  followerViews: number;
+  nonFollowerViews: number;
+  /** likes + saves + comments + shares + product_clicks from followers. */
+  followerEngagement: number;
+  nonFollowerEngagement: number;
+  /** Size of the creator's follower roster. */
+  followerCount: number;
+}
+
 // ── POST /creator/analytics/events ─────────────────────────────────────
 
 export interface AnalyticsEventBody {
@@ -109,6 +126,12 @@ export interface AnalyticsSummary extends AnalyticsMeta {
     engagementRate: MetricValue;
   };
   suppressedDimensions: SuppressedDimension[];
+  /** The audience split — present only when the backend served real data.
+   *  Absent/null on payloads predating it and whenever the dimension is
+   *  suppressed (suppressedDimensions then carries the reason); the two
+   *  are mutually exclusive — audience-or-callout, never both, never
+   *  neither (backend/api/src/routes/creatorAnalytics.ts). */
+  audience?: AudienceSplit | null;
 }
 
 export async function fetchAnalyticsSummary(

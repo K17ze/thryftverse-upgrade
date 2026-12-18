@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { CO_OWN_FEE_RATE, CO_OWN_MAX_UNITS } from '@/lib/utils/trade';
+import {
+  coOwnComplianceRecovery,
+  coOwnEligibilityRecovery,
+} from '@/lib/utils/coownComplianceDenials';
 import type {
   CoOwnAsset,
   OrderBookLevel,
@@ -86,6 +91,7 @@ export function useTradeWorkflow({
   const { prepareOrder, placeOrder } = usePlaceCoOwnOrder();
   const queryClient = useQueryClient();
   const { show } = useToast();
+  const router = useRouter();
 
   // Server advisory verdict — live mode only; the backend re-checks
   // transactionally at order time, so this only shapes the disabled UI.
@@ -227,6 +233,41 @@ export function useTradeWorkflow({
     totalUnits: asset.totalUnits,
   });
 
+  // ── Compliance-denial recovery ──
+  // The gated state is a dead end unless the denial is self-resolvable:
+  // the KYC family routes to identity verification (a pushed route —
+  // Back returns to this ticket); the risk-disclosure code opens the
+  // accept sheet, whose consent mutation records the server-side row that
+  // satisfies the gate. The mapping keys off the probe's machine codes,
+  // never its prose (coownComplianceDenials); non-resolvable denials
+  // (sanctions, trading disabled, jurisdiction, limits, asset lifecycle)
+  // keep the reason text-only.
+  const denialRecovery = useMemo(
+    () =>
+      eligibility && !eligibility.eligible
+        ? coOwnEligibilityRecovery(eligibility.reasonCodes)
+        : null,
+    [eligibility],
+  );
+  const [riskRecoveryOpen, setRiskRecoveryOpen] = useState(false);
+  const openRiskRecovery = () => setRiskRecoveryOpen(true);
+  const closeRiskRecovery = () => setRiskRecoveryOpen(false);
+
+  /** The ONE recovery a denial may offer, as a toast action — used by the
+   *  preview refusal path (the advisory gate renders its own inline
+   *  control). Null when the code has no in-app fix. */
+  const recoveryToastAction = (
+    recovery: ReturnType<typeof coOwnComplianceRecovery>,
+  ): { label: string; onPress: () => void } | undefined => {
+    if (recovery === 'verify_identity') {
+      return { label: 'Verify identity', onPress: () => router.push('/verification') };
+    }
+    if (recovery === 'accept_risk_disclosure') {
+      return { label: 'Review disclosure', onPress: openRiskRecovery };
+    }
+    return undefined;
+  };
+
   const bump = (delta: number) =>
     setUnitsText(String(Math.min(maxOrderUnits, Math.max(1, units + delta))));
 
@@ -278,9 +319,19 @@ export function useTradeWorkflow({
       setPrepared(p);
       setReviewing(true);
     } catch (err) {
+      // A compliance refusal carries its recovery instead of being a
+      // dead-end reason — the machine CODE decides, never the prose
+      // (coownComplianceDenials). Sanctions, halt, jurisdiction and
+      // limit denials have no in-app fix and stay text.
+      const code =
+        err instanceof ApiRequestError
+          ? (err.details as { code?: string } | undefined)?.code
+          : undefined;
+      const action = recoveryToastAction(coOwnComplianceRecovery(code));
       show(
         err instanceof Error ? err.message : 'Could not prepare this order',
         'error',
+        action,
       );
     } finally {
       setPreparing(false);
@@ -478,6 +529,10 @@ export function useTradeWorkflow({
     reason,
     requireHold,
     holdReason,
+    denialRecovery,
+    riskRecoveryOpen,
+    openRiskRecovery,
+    closeRiskRecovery,
     bump,
     releasePrepared,
     openReview,

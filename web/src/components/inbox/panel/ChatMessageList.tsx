@@ -53,6 +53,8 @@ export interface ChatMessageListProps {
   onReplyPress: (id: string) => void;
   onMediaPress: (m: Message) => void;
   onToggleReaction: (m: Message, emoji: string) => void;
+  /** Group threads: who-reacted sheet host (message-keyed, stable). */
+  onReactionDetails?: (m: Message) => void;
   onTogglePollVote: (m: Message, optionIndex: number) => void;
   onRespondToOffer: (
     offer: OfferWithOrder,
@@ -84,6 +86,7 @@ export function ChatMessageList({
   onReplyPress,
   onMediaPress,
   onToggleReaction,
+  onReactionDetails,
   onTogglePollVote,
   onRespondToOffer,
   onCounterOffer,
@@ -160,6 +163,7 @@ export function ChatMessageList({
                 onReplyPress={onReplyPress}
                 onMediaPress={onMediaPress}
                 onToggleReaction={onToggleReaction}
+                onReactionDetails={onReactionDetails}
                 onTogglePollVote={onTogglePollVote}
                 onRespondToOffer={onRespondToOffer}
                 onCounterOffer={onCounterOffer}
