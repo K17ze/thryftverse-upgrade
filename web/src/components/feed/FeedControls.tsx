@@ -11,6 +11,12 @@
  * Port of the mobile feed-controls loop (UnifiedDiscoveryScreen +
  * FeedExplanationSheet): the choice is applied locally at once and the
  * durable write reports persisted/session-local honestly.
+ *
+ * Search scoping (source 'search', native 486bafc77): the same menu and
+ * reason sheet serve query-matched results — one control system, not a
+ * second — with honest attribution (surface named, no fabricated serve
+ * requestId), the explanation withheld, and no local filtering of the
+ * current results (an explicit search still surfaces its match).
  */
 
 import {
@@ -64,7 +70,10 @@ export interface FeedControlsValue {
   metaFor: (listingId: string) => ServeItemMeta | undefined;
   notInterested: (listing: DiscoveryListingSummary) => void;
   showFewer: (listing: DiscoveryListingSummary) => void;
-  explain: (listing: DiscoveryListingSummary) => void;
+  /** Null on a query-match surface — "Why am I seeing this?" explains a
+   *  personalised serve; a search result matched the query and carries no
+   *  serve signals, so the row is withheld there (native 486bafc77). */
+  explain: ((listing: DiscoveryListingSummary) => void) | null;
 }
 
 const FeedControlsContext = createContext<FeedControlsValue | null>(null);
@@ -110,8 +119,23 @@ export function FeedControlsProvider({
     attribution?: FeedbackAttribution;
   } | null>(null);
 
+  /** Query-match surface (search results, native 486bafc77): the order came
+   *  from the query matcher, not a personalised serve. Feedback writes name
+   *  the surface honestly — no requestId the serve never issued — and the
+   *  feed-only explanation is withheld. The hide still lands (interaction +
+   *  intent ledger, the legs the backend's exclusion resolver reads) and
+   *  binds future serves; the current result set keeps showing the match —
+   *  an explicit search is direct user intent (native S20-05), so the
+   *  results are not locally filtered. */
+  const isSearchServe = source === 'search';
+
   const attributionFor = useCallback(
     (listingId: string): FeedbackAttribution | undefined => {
+      if (isSearchServe) {
+        // /search/listings issued no impression request — the write is
+        // unattributed and the surface is named honestly.
+        return { surface };
+      }
       const meta = metaByListing?.[listingId];
       if (!meta) return undefined;
       return {
@@ -122,7 +146,7 @@ export function FeedControlsProvider({
         policyVersion: policyVersion ?? undefined,
       };
     },
-    [metaByListing, requestId, policyVersion, surface],
+    [metaByListing, requestId, policyVersion, surface, isSearchServe],
   );
 
   const metaFor = useCallback(
@@ -238,9 +262,13 @@ export function FeedControlsProvider({
     [actions, attributionFor, show],
   );
 
-  const explain = useCallback((listing: DiscoveryListingSummary) => {
+  const explainListing = useCallback((listing: DiscoveryListingSummary) => {
     setExplained(listing);
   }, []);
+  // The explanation is a personalised-serve affordance — withheld where the
+  // surface has no serve to explain (a query match; native hides the row in
+  // search mode because the sheet would cite fabricated placement reasons).
+  const explain = isSearchServe ? null : explainListing;
 
   /** Topic-level tunes ("See more like this", "Remove this topic") are
    *  durable intent-ledger writes — they only exist when a signed-in live

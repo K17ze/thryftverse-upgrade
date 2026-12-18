@@ -15,9 +15,9 @@
  *    the fixture store. A failed write toasts and changes nothing.
  */
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import * as commerceService from '@/lib/api/services/commerce';
@@ -41,42 +41,97 @@ import type { Conversation, Listing, Message } from '@/lib/contracts/domain';
 const isLiveStatus = (s: CommerceOffer['status']) =>
   s === 'pending' || s === 'countered';
 
+/** The chat pipeline's offers read — ONE cache entry ('offers') carrying
+ *  the rows AND the page's own `serverNow` stamp: the instant the backend
+ *  evaluated every row's liveness at. fetchOffers already returns the
+ *  stamp; the thread used to drop it, which left the offer cards'
+ *  countdown on the bare device clock — a fast handset retires a live
+ *  offer, a slow one offers a move the server answers 410. */
+async function fetchChatOffersPage(): Promise<{
+  offers: OfferWithOrder[];
+  serverNow: string | null;
+}> {
+  if (DATA_MODE === 'live') {
+    const page = await commerceService.fetchOffers();
+    return {
+      offers: page.offers.map((o): OfferWithOrder => {
+        // The author's attached note (metadata.offerMessage) — the
+        // trim/blank rule applied here so the card renders a fact,
+        // never re-derives one.
+        const note = readOfferMessage(o.metadata);
+        return {
+          id: o.id,
+          listingId: o.listingId,
+          buyerId: o.buyerId,
+          sellerId: o.sellerId,
+          amount: o.offerPriceGbp,
+          originalPrice: o.originalPriceGbp ?? o.offerPriceGbp,
+          status: o.status,
+          offeredByUserId: o.offeredByUserId,
+          counterRound: o.counterRound,
+          createdAt: o.createdAt,
+          updatedAt: o.updatedAt ?? o.createdAt,
+          expiresAt: o.expiresAt,
+          ...(o.orderId ? { orderId: o.orderId } : {}),
+          ...(note ? { message: note } : {}),
+        };
+      }),
+      serverNow: page.serverNow,
+    };
+  }
+  return { offers: [...OFFERS], serverNow: null };
+}
+
+/** Shared observer config — the rows and the expiry clock observe this one
+ *  entry, so a single fetch serves both (react-query dedupes by key). */
+const chatOffersQuery: UseQueryOptions<{
+  offers: OfferWithOrder[];
+  serverNow: string | null;
+}> = {
+  queryKey: ['offers'],
+  queryFn: fetchChatOffersPage,
+  // The 15s conversation poll can't see another party's counter — the
+  // offer list tracks on its own cadence in live mode.
+  refetchInterval: DATA_MODE === 'live' ? 15_000 : false,
+};
+
 /** The viewer's offers in both directions — the /offers read contract. */
 export function useChatOffers() {
-  return useQuery<OfferWithOrder[]>({
-    queryKey: ['offers'],
-    queryFn: async () => {
-      if (DATA_MODE === 'live') {
-        const page = await commerceService.fetchOffers();
-        return page.offers.map((o): OfferWithOrder => {
-          // The author's attached note (metadata.offerMessage) — the
-          // trim/blank rule applied here so the card renders a fact,
-          // never re-derives one.
-          const note = readOfferMessage(o.metadata);
-          return {
-            id: o.id,
-            listingId: o.listingId,
-            buyerId: o.buyerId,
-            sellerId: o.sellerId,
-            amount: o.offerPriceGbp,
-            originalPrice: o.originalPriceGbp ?? o.offerPriceGbp,
-            status: o.status,
-            offeredByUserId: o.offeredByUserId,
-            counterRound: o.counterRound,
-            createdAt: o.createdAt,
-            updatedAt: o.updatedAt ?? o.createdAt,
-            expiresAt: o.expiresAt,
-            ...(o.orderId ? { orderId: o.orderId } : {}),
-            ...(note ? { message: note } : {}),
-          };
-        });
-      }
-      return [...OFFERS];
-    },
-    // The 15s conversation poll can't see another party's counter — the
-    // offer list tracks on its own cadence in live mode.
-    refetchInterval: DATA_MODE === 'live' ? 15_000 : false,
+  return useQuery({
+    ...chatOffersQuery,
+    select: (page) => page.offers,
   });
+}
+
+/**
+ * The anchored liveness clock for in-thread offer cards — Date.now()
+ * corrected by the offers page's own `serverNow` stamp minus the receipt
+ * instant (the auctions / offers boards' serverSkewMs discipline): a
+ * handset clock alone must not decide what a row means. No stamp
+ * (fixture rows, an empty page, pre-response) → skew 0 — the device
+ * clock stands; honest degradation, never a fabricated time. Observes
+ * the same ['offers'] entry as useChatOffers, so the skew re-anchors on
+ * every 15s poll.
+ */
+export function useChatOfferClockMs(): number {
+  const { data, dataUpdatedAt } = useQuery(chatOffersQuery);
+  const skewRef = useRef(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const parsed = data?.serverNow ? Date.parse(data.serverNow) : NaN;
+    const skew =
+      Number.isFinite(parsed) && dataUpdatedAt ? parsed - dataUpdatedAt : 0;
+    skewRef.current = Number.isFinite(skew) ? skew : 0;
+    setNowMs(Date.now() + skewRef.current);
+  }, [data, dataUpdatedAt]);
+  useEffect(() => {
+    const id = setInterval(
+      () => setNowMs(Date.now() + skewRef.current),
+      30_000,
+    );
+    return () => clearInterval(id);
+  }, []);
+  return nowMs;
 }
 
 /**

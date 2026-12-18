@@ -42,7 +42,11 @@ import { useFeedPrefs } from '@/lib/feedPrefs';
 export type FeedSource =
   | 'recommendations' // server-ranked personalised serve
   | 'feed' // live baseline feed (/feed/discover — composed, non-personalised)
-  | 'fixture'; // bundled sample catalogue
+  | 'fixture' // bundled sample catalogue
+  // Query-matched results (/search/listings) — no serve signals exist
+  // here, so the feed-controls surfaces derive their search scoping
+  // (honest attribution, no explanation) from this variant.
+  | 'search';
 
 /** Per-item serve metadata for a server-ranked item — the attribution the
  *  explanation sheet and feedback writes need. */

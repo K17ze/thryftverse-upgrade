@@ -165,3 +165,34 @@ describe('web gated-copy wiring', () => {
     expect(src).toContain('socialContentGated={socialContentGated}');
   });
 });
+
+describe('commerce-obligated surfaces stay visible to gated viewers', () => {
+  // The social gate scopes Looks, Boards and the follower graph. Shop
+  // listings, the closet tabs and order reviews are commerce-obligated
+  // (DSA traceability): the backend reports canViewShop = true
+  // unconditionally, keeps identity/shop listings/basic counts visible to
+  // every viewer (users.ts), and GET /sellers/:id/reviews carries no
+  // privacy gate — native's Listings and Reviews tabs are ungated too.
+  // Hiding them behind canViewSocial contradicted the hero's own real
+  // shop counts (wave 58 finding).
+
+  it('the shop/closet visibility reads the aggregate canViewShop flag, not the social gate', () => {
+    const src = read(WEB_WORKFLOW_PATH);
+    expect(src).toContain('const closetVisible = aggregate?.canViewShop !== false;');
+    expect(src).not.toMatch(/closetVisible\s*=\s*canViewSocial/);
+    // The native precedent — the Listings tab is unconditional.
+    const native = read(NATIVE_SCREEN_PATH);
+    expect(native).toContain(
+      "{ key: 'Listings', label: t('tabs.listings'), count: activeCount + soldCount },",
+    );
+  });
+
+  it('the reviews tab is not socially gated — it rides on review presence alone', () => {
+    const src = read(WEB_WORKFLOW_PATH);
+    expect(src).not.toMatch(/canViewSocial && \(\(user\?\.reviewCount/);
+    expect(src).toMatch(/\.\.\.\(\(user\?\.reviewCount \?\? 0\) > 0/);
+    // The native precedent — `reviewCount > 0` is the only gate.
+    const native = read(NATIVE_SCREEN_PATH);
+    expect(native).toContain("...(reviewCount > 0 ? [{ key: 'Reviews'");
+  });
+});

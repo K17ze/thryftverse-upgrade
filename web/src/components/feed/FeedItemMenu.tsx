@@ -154,11 +154,20 @@ export function FeedItemMenu({
                 },
               ]
             : []),
-          {
-            icon: 'info' as AppIconName,
-            label: 'Why am I seeing this?',
-            onSelect: () => controls.explain(item),
-          },
+          // "Why am I seeing this?" explains a PERSONALISED serve — its
+          // signals, scores and topics. A query-matched surface (search
+          // results) has none: controls.explain is null there, and the row
+          // is withheld rather than promising an explanation that would be
+          // fabricated for a query match (native 486bafc77).
+          ...(controls.explain
+            ? [
+                {
+                  icon: 'info' as AppIconName,
+                  label: 'Why am I seeing this?',
+                  onSelect: () => controls.explain?.(item),
+                },
+              ]
+            : []),
           {
             icon: 'remove' as AppIconName,
             label: 'Show less like this',

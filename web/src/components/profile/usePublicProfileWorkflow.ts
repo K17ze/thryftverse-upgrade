@@ -144,7 +144,15 @@ export function usePublicProfileWorkflow() {
   const away = aggregate?.away ?? null;
   const trader = aggregate?.trader ?? null;
   const storefront = aggregate?.storefront ?? null;
-  const closetVisible = canViewSocial && aggregate?.canViewShop !== false;
+  // Closet/shop visibility is the aggregate's OWN canViewShop flag — NOT
+  // the social gate. Shop listings are commerce-obligated (DSA
+  // traceability): the backend keeps identity, shop listings and basic
+  // counts visible to every viewer and reports canViewShop = true
+  // unconditionally (users.ts); native's Listings tab is unconditional
+  // too. canViewSocial scopes Looks, Boards and the follower graph only —
+  // hiding the shop tabs from a gated viewer contradicted the hero's own
+  // real shop counts and the serve's doctrine.
+  const closetVisible = aggregate?.canViewShop !== false;
 
   const closetMediaPool = closetVisible ? [...forSale, ...soldListings] : [];
   const showMosaic =
@@ -203,8 +211,11 @@ export function usePublicProfileWorkflow() {
     { key: 'about' as const, label: 'About' },
     // Reviews earns a tab only once reviews exist — mobile's tab grammar
     // (`reviewCount > 0` gates the rail); a member with none keeps Items /
-    // Sold / About, and the tab counts themselves stay hidden at 0.
-    ...(canViewSocial && ((user?.reviewCount ?? 0) > 0 || reviewRows.length > 0 || reviewsLoading || reviewsError || tab === 'reviews')
+    // Sold / About. NOT socially gated: the reviews read
+    // (GET /sellers/:id/reviews) carries no privacy gate server-side, and
+    // native shows the tab ungated — order reviews are commerce
+    // transparency, not social content.
+    ...((user?.reviewCount ?? 0) > 0 || reviewRows.length > 0 || reviewsLoading || reviewsError || tab === 'reviews')
       ? [
           {
             key: 'reviews' as const,
@@ -212,7 +223,7 @@ export function usePublicProfileWorkflow() {
             count: user?.reviewCount,
           },
         ]
-      : []),
+      : [],
   ];
 
   const activeTab: ProfileTabKey = tabs.some((t) => t.key === tab) ? tab : 'about';

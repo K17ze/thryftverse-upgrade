@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import type { Message } from '@/lib/contracts/domain';
 import type { OfferWithOrder } from '@/lib/commerce/offerAcceptance';
 import type { OfferRowAction } from '@/components/orders/OfferRow';
@@ -9,22 +8,10 @@ import {
   effectiveOfferStatus,
   resolveOfferActions,
 } from '@/components/orders/OfferRow';
-import { offerResolutionForMessage } from '../useChatOffers';
-
-/**
- * Offer expiry clock — lazily-expired standing offers flip their status
- * and action set on a 30s tick. The interval lives on the card row so
- * only offer messages re-render on it; a panel-level clock would rebuild
- * the whole stream every tick.
- */
-export function useOfferClockMs(): number {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, []);
-  return nowMs;
-}
+import {
+  offerResolutionForMessage,
+  useChatOfferClockMs,
+} from '../useChatOffers';
 
 export interface OfferCardRowProps {
   m: Message;
@@ -50,8 +37,14 @@ export interface OfferCardRowProps {
 
 /**
  * Offer message → OfferCard — resolves the standing record behind the
- * message and owns the expiry clock. An unresolvable offer renders
- * status-only, never a fabricated action surface.
+ * message and owns the expiry clock. The clock is the anchored one
+ * (useChatOfferClockMs — the offers page's serverNow with the
+ * receipt-time skew): lazily-expired standing offers flip their status
+ * and action set on a 30s tick, and a handset clock alone must not
+ * decide what a row means. The interval lives on the card row so only
+ * offer messages re-render on it; a panel-level clock would rebuild the
+ * whole stream every tick. An unresolvable offer renders status-only,
+ * never a fabricated action surface.
  */
 export function OfferCardRow({
   m,
@@ -69,7 +62,7 @@ export function OfferCardRow({
   onCounterOffer,
   onRespondToOffer,
 }: OfferCardRowProps) {
-  const nowMs = useOfferClockMs();
+  const nowMs = useChatOfferClockMs();
   const resolution = offerResolutionForMessage(
     m,
     conversationListingId,
@@ -82,6 +75,7 @@ export function OfferCardRow({
       message={m}
       mine={mine}
       offer={offer}
+      nowMs={nowMs}
       standing={resolution.via === 'listing'}
       showSeen={showSeen}
       status={

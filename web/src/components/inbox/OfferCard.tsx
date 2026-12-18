@@ -22,7 +22,6 @@ import { Button } from '@/components/ui/Button';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
 import { formatPrice } from '@/lib/utils/format';
-import { useNowTick } from '@/lib/hooks/auction-queries';
 import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { MessageActions, ReadReceipt, formatMessageTime, Highlight } from './MessageBubble';
 
@@ -52,6 +51,11 @@ interface OfferCardProps {
    *  displayed amount and the action matrix. Absent on unresolvable
    *  legacy messages, which render status only. */
   offer?: OfferWithOrder;
+  /** The anchored liveness clock (useChatOfferClockMs) — Date.now()
+   *  corrected by the offers page's serverNow stamp. One clock per row:
+   *  the status flip, the action matrix and the countdown all read the
+   *  same instant, so they can never disagree by a tick. */
+  nowMs: number;
   /** Effective display status — the record's lazy-expired status when a
    *  record resolved, else the message snapshot. */
   status: OfferStatus;
@@ -82,6 +86,7 @@ export function OfferCard({
   message: m,
   mine,
   offer,
+  nowMs,
   status,
   actions,
   ownMove,
@@ -101,13 +106,13 @@ export function OfferCard({
   const amount = offer?.amount ?? m.offerPrice;
   const originalPrice = offer?.originalPrice ?? m.originalPrice;
   // Expiry honesty between polls: the thread refetches every ~15s, but the
-  // shared tick flips the card the moment the server deadline passes —
+  // anchored clock flips the card the moment the server deadline passes —
   // actions hide and the status reads Expired rather than leaving an
-  // answerable button on a dead offer.
-  const now = useNowTick(30_000);
+  // answerable button on a dead offer. The clock is the row's anchored
+  // one (serverNow − receipt skew), not the bare device time.
   const statusWasLive = status === 'pending' || status === 'countered';
   const expiredNow =
-    statusWasLive && offer?.expiresAt != null && Date.parse(offer.expiresAt) <= now;
+    statusWasLive && offer?.expiresAt != null && Date.parse(offer.expiresAt) <= nowMs;
   const displayStatus = expiredNow ? 'expired' : status;
   const tone = STATUS_TONE[displayStatus] ?? 'text-text-muted';
   const label = OFFER_STATUS_LABEL[displayStatus] ?? OFFER_STATUS_LABEL.pending;
@@ -201,7 +206,7 @@ export function OfferCard({
                 so assistive tech hears the window without per-tick spam. */}
             {statusWasLive && offer?.expiresAt ? (
               <div className="mt-1.5">
-                <OfferExpiryText expiresAt={offer.expiresAt} nowMs={now} />
+                <OfferExpiryText expiresAt={offer.expiresAt} nowMs={nowMs} />
               </div>
             ) : null}
 

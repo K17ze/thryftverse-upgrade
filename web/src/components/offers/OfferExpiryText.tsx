@@ -37,7 +37,10 @@ export function OfferExpiryText({
   /** Postpone the first read to effect-time so the server render is stable. */
   defer?: boolean;
 }) {
-  const tickNow = useNowTick(30_000);
+  // The self-tick only exists for parents that supply no clock — when
+  // nowMs arrives from a shared (anchored) clock the internal interval
+  // would be a second timer re-rendering this subtree for nothing.
+  const tickNow = useNowTick(30_000, nowMs == null);
   const now = nowMs ?? tickNow;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);

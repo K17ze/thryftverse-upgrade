@@ -69,6 +69,18 @@ const WEB_ROW = fileURLToPath(
 const WEB_LIST = fileURLToPath(
   new URL('../components/offers/OffersListContent.tsx', import.meta.url),
 );
+// The in-thread offer card (chat surface) — the second consumer of the
+// same offers read; its countdown must anchor to serverNow like the
+// board's does (wave 59 finding).
+const WEB_CHAT_OFFERS = fileURLToPath(
+  new URL('../components/inbox/useChatOffers.ts', import.meta.url),
+);
+const WEB_CHAT_CARD = fileURLToPath(
+  new URL('../components/inbox/OfferCard.tsx', import.meta.url),
+);
+const WEB_CHAT_CARD_ROW = fileURLToPath(
+  new URL('../components/inbox/panel/OfferCardRow.tsx', import.meta.url),
+);
 
 const nativeScreen = readFileSync(NATIVE_SCREEN, 'utf-8');
 const nativeChains = readFileSync(NATIVE_CHAINS, 'utf-8');
@@ -76,6 +88,9 @@ const webFixtures = readFileSync(WEB_FIXTURES, 'utf-8');
 const webWorkflow = readFileSync(WEB_WORKFLOW, 'utf-8');
 const webRow = readFileSync(WEB_ROW, 'utf-8');
 const webList = readFileSync(WEB_LIST, 'utf-8');
+const webChatOffers = readFileSync(WEB_CHAT_OFFERS, 'utf-8');
+const webChatCard = readFileSync(WEB_CHAT_CARD, 'utf-8');
+const webChatCardRow = readFileSync(WEB_CHAT_CARD_ROW, 'utf-8');
 
 // ── Authorship-keyed segmentation ─────────────────────────────────────────
 
@@ -247,6 +262,33 @@ describe('the workflow mirror — source scan', () => {
     expect(webWorkflow).toContain('serverNowStamp');
     // The skew discipline: server − device measured at receipt.
     expect(webWorkflow).toMatch(/parsed - offersQuery\.dataUpdatedAt/);
+  });
+});
+
+describe('the in-thread offer card — same anchoring discipline — source scan', () => {
+  // The chat offer card's countdown used to run on the bare device clock
+  // (wave 59): the chat pipeline's offers read carries the same serverNow
+  // stamp as the board's — fetchOffers already returns it — so the card's
+  // clock anchors to it with the receipt-time skew. A fast handset must
+  // not retire a live offer; a slow one must not offer a move the server
+  // answers 410. Fixture rows carry no stamp — skew resolves to 0 and the
+  // device clock stands (honest degradation, never a fabricated time).
+
+  it('the chat offers read keeps the response serverNow stamp', () => {
+    expect(webChatOffers).toContain('serverNow: page.serverNow');
+    // The skew discipline: server − device measured at receipt, same as
+    // the board's serverSkewMs.
+    expect(webChatOffers).toMatch(/parsed - dataUpdatedAt/);
+    // No stamp → skew 0, the device clock stands.
+    expect(webChatOffers).toMatch(/Number\.isFinite\(skew\) \? skew : 0/);
+  });
+
+  it('the offer card runs on the anchored clock, not a bare device tick', () => {
+    // The card no longer owns a useNowTick — the row's anchored clock is
+    // threaded in, so the status flip and the countdown read one instant.
+    expect(webChatCard).not.toContain('useNowTick');
+    expect(webChatCard).toContain('nowMs: number');
+    expect(webChatCardRow).toContain('useChatOfferClockMs');
   });
 });
 
