@@ -14,9 +14,12 @@ import type { IssueCategory } from './IssueReportSheet';
 import type { OrderAction } from './orderCapabilities';
 import { DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
-import { parseApiError } from '@/lib/api/http';
 import { formatPrice } from '@/lib/utils/format';
 import { scrollElementTo } from '@/lib/lenis';
+import {
+  classifyOrderMutationError,
+  orderReadBackConfirms,
+} from './orderMutationOutcome';
 
 import type { useOrderActions } from '@/lib/hooks/queries';
 import type { useSupportActions } from '@/components/support/useSupportTickets';
@@ -40,6 +43,18 @@ interface UseOrderDetailActionsOptions {
   show: (msg: string, variant?: 'success' | 'error' | 'info') => void;
   router: AppRouterInstance;
   queryClient: QueryClient;
+}
+
+/**
+ * The state a mutation drives to when it commits. A 409 refusal whose
+ * read-back proves that state states it instead of inventing an error —
+ * the cancel-replay contract (native handleCancel): the route may have
+ * refused because the goal is already reached, by this request's lost twin
+ * or by another surface.
+ */
+export interface OrderMutationOutcomeContract {
+  /** The normalised order status this mutation commits to. */
+  confirmedStatus: string;
 }
 
 export function useOrderDetailActions({
@@ -66,17 +81,43 @@ export function useOrderDetailActions({
     void queryClient.invalidateQueries({ queryKey: ['order', order.id] });
   };
 
-  const run = (fn: () => Promise<unknown>, toast?: string) => {
+  const run = (
+    fn: () => Promise<unknown>,
+    toast?: string,
+    outcome?: OrderMutationOutcomeContract,
+  ) => {
     setBusy(true);
     void fn()
       .then(() => {
         if (toast) show(toast, 'success');
       })
-      .catch((error) => {
-        show(
-          parseApiError(error, 'Something went wrong — try again.').message,
-          'error',
-        );
+      .catch(async (error) => {
+        const classified = classifyOrderMutationError(error);
+        if (classified.outcome === 'unknown') {
+          // §37.7 — the response was lost after send (or the platform spoke
+          // without answering: no status / 408 / ≥500 / transport). The
+          // mutation may have committed: never an error toast (that invites
+          // a re-tap that can only meet the route's status guard) and never
+          // a success (no evidence yet). The order read is the resolution —
+          // the invalidation below refetches the detail and the page
+          // converges to the order's real state.
+          show(classified.message, 'info');
+          return;
+        }
+        if (classified.status === 409 && outcome?.confirmedStatus) {
+          // The route answered — but read the order back before wording the
+          // refusal: if the read confirms the state this mutation drives to,
+          // the state speaks for itself and no error is invented. Anything
+          // else keeps the server's own wording.
+          const refreshed = await commerceService
+            .fetchOrderById(order.id)
+            .catch(() => null);
+          if (orderReadBackConfirms(refreshed, outcome.confirmedStatus)) {
+            show(toast ?? classified.message, 'info');
+            return;
+          }
+        }
+        show(classified.message, 'error');
       })
       .finally(() => {
         setBusy(false);
@@ -161,7 +202,12 @@ export function useOrderDetailActions({
           confirmLabel: 'Cancel order',
           cancelLabel: 'Keep order',
           variant: 'destructive',
-          onConfirm: () => run(() => actions.cancelOrder(), 'Order cancelled.'),
+          // The cancel-replay contract: a 409 whose read-back confirms the
+          // order is already cancelled states that state, not an error.
+          onConfirm: () =>
+            run(() => actions.cancelOrder(), 'Order cancelled.', {
+              confirmedStatus: 'cancelled',
+            }),
         });
         break;
       case 'report_issue':
@@ -220,10 +266,15 @@ export function useOrderDetailActions({
       show('Claim submitted — our team will review it.', 'success');
       router.push(`/support/${ticket.id}`);
     } catch (error) {
-      show(
-        parseApiError(error, 'Could not submit the claim — try again.').message,
-        'error',
+      // §37.7 — a claim is a creation mutation: an ambiguous outcome (the
+      // claim may have landed) rides the confirming line, never an error
+      // toast that invites a duplicate submission. The sheet stays open so
+      // the buyer can check before trying again.
+      const classified = classifyOrderMutationError(
+        error,
+        'Could not submit the claim — try again.',
       );
+      show(classified.message, classified.outcome === 'unknown' ? 'info' : 'error');
     } finally {
       setClaimBusy(false);
     }

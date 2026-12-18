@@ -45,7 +45,10 @@ export function SettingsIdentityRow({
       </div>
     );
   }
-  const balanceUnavailable = walletError || Boolean(wallet?.balanceError) ||
+  // A failed balances read rejects the wallet query (the error-channel
+  // contract) — walletError carries it; the retained last-good data still
+  // reads as unavailable here until a refresh succeeds.
+  const balanceUnavailable = walletError ||
     Boolean(wallet && !Number.isFinite(wallet.available)) || (!wallet && !walletPending);
   const balanceValue = balanceUnavailable ? 'Unavailable'
     : wallet ? formatPrice(wallet.available, wallet.currency)

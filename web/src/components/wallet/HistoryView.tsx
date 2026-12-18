@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { ListEnd } from '@/components/ui/ListEnd';
+import { Notice } from '@/components/ui/Notice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { DATA_MODE } from '@/lib/api/client';
@@ -270,7 +271,14 @@ export function HistoryView() {
     );
   }
 
-  if (isError || !data || (isLive && txQuery.isError)) {
+  // The LOAD channel — the primary read never loaded (the wallet snapshot,
+  // or the live ledger feed with no rows ever retained): the unavailable
+  // state. The REFRESH channel — a failed refetch over retained rows —
+  // keeps the ledger on screen with the inline notice (the wallet
+  // error-channel split; a blip must not read as "my history is gone").
+  const primaryReadMissing =
+    !data || (isLive && txQuery.isError && txQuery.items.length === 0);
+  if (primaryReadMissing) {
     return (
       <EmptyState
         icon="wallet"
@@ -301,6 +309,31 @@ export function HistoryView() {
           </p>
         </div>
       </div>
+
+      {/* The REFRESH channel's notice — a failed refetch (wallet snapshot
+          or ledger feed) over retained movements. */}
+      {isError || (isLive && txQuery.isError) ? (
+        <Notice
+          role="status"
+          tone="warning"
+          icon="warning"
+          className="mx-2 mt-4 sm:mx-4 lg:mx-6"
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                void refetch();
+                if (isLive) void txQuery.refetch();
+              }}
+              className="pressable min-h-11 text-meta font-semibold text-text-primary"
+            >
+              Try again
+            </button>
+          }
+        >
+          Couldn’t refresh your activity — showing your last loaded movements.
+        </Notice>
+      ) : null}
 
       {/* Metrics Summary Strip (Polymarket / eBay financial standard) —
           flat hairline cells, no card chrome. */}

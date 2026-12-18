@@ -10,12 +10,14 @@
 import Link from 'next/link';
 import { SellerSectionNav } from '@/components/seller/SellerSectionNav';
 import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 import { StateGate } from '@/components/flagship/StateGate';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { useSellerEarnings, useFulfilmentCounts } from '@/lib/hooks/seller-queries';
 import { formatPrice, formatDate } from '@/lib/utils/format';
+import { useOnlineStatus } from '@/lib/offline';
 
 function csvCell(value: string | number): string {
   const s = String(value);
@@ -26,6 +28,7 @@ export default function EarningsPage() {
   const { data, isLoading, isError, refetch } = useSellerEarnings();
   const counts = useFulfilmentCounts();
   const { show } = useToast();
+  const { isOffline } = useOnlineStatus();
 
   const downloadCsv = () => {
     if (!data) return;
@@ -99,10 +102,16 @@ export default function EarningsPage() {
       <h1 className="text-screen-title text-text-primary">Earnings</h1>
       <SellerSectionNav toPost={counts.toPost} posted={counts.posted} />
 
+      {/* The LOAD channel — nothing ever loaded (a failed first read, an
+          offline device before first data): the full-screen error.
+          The REFRESH channel — a failed refetch over last-good earnings —
+          keeps the figures on screen with the inline notice below (the
+          wallet's error-channel split; a network blip must not read as
+          "my earnings are gone"). */}
       <StateGate
         domain="wallet"
         isLoading={isLoading}
-        isError={isError || !data}
+        isError={!data}
         skeleton={
           <div role="status" aria-busy aria-label="Loading earnings">
             <Skeleton className="mt-8 h-3 w-24" />
@@ -122,6 +131,27 @@ export default function EarningsPage() {
       >
         {data ? (
         <>
+          {isError ? (
+            <Notice
+              role="status"
+              tone="warning"
+              icon="warning"
+              className="mt-6"
+              action={
+                <button
+                  type="button"
+                  onClick={() => void refetch()}
+                  className="pressable min-h-11 text-meta font-semibold text-text-primary"
+                >
+                  Try again
+                </button>
+              }
+            >
+              {isOffline
+                ? 'You’re offline — showing your last loaded earnings.'
+                : 'Couldn’t refresh your earnings — showing your last loaded figures.'}
+            </Notice>
+          ) : null}
           {/* At lg the schedule + balances pin to a left rail and the
               ledger (breakdown, monthly) takes the working column —
               Shopify payout grammar, DOM order unchanged. */}

@@ -15,6 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
 import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -79,7 +80,11 @@ function OwnerConvertView() {
     );
   }
 
-  if (isError || !data) {
+  // The LOAD channel — nothing ever loaded: the unavailable state. The
+  // REFRESH channel — a failed refetch over last-good data — keeps the
+  // form and balances on screen with the inline notice (the wallet
+  // error-channel split; a blip must not read as "my money is gone").
+  if (!data) {
     return (
       <EmptyState
         icon="wallet"
@@ -145,6 +150,26 @@ function OwnerConvertView() {
           </p>
         </div>
       </div>
+
+      {isError ? (
+        <Notice
+          role="status"
+          tone="warning"
+          icon="warning"
+          className="mb-4"
+          action={
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="pressable min-h-11 text-meta font-semibold text-text-primary"
+            >
+              Try again
+            </button>
+          }
+        >
+          Couldn’t refresh your wallet — showing your last confirmed figures.
+        </Notice>
+      ) : null}
 
       <ConvertBalanceSection
         settledLabel={workflow.settledLabel}

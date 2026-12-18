@@ -97,10 +97,17 @@ export function usePublicProfileWorkflow() {
     [forSaleQuery.data],
   );
 
+  // The aggregate's social-content gate — false when a private profile
+  // withholds Looks, Boards and the follower graph from this viewer.
+  // Hoisted above the social reads so BOTH gate on it: the boards query
+  // already did; the looks read was ungated, firing a request the backend
+  // answers with the gated empty shape.
+  const canViewSocial = aggregate?.canViewSocialContent !== false;
+
   const looksQuery = useQuery({
     queryKey: ['looks', 'creator', user?.id, DATA_MODE],
     queryFn: () => socialService.fetchLooks({ creatorId: user?.id }),
-    enabled: DATA_MODE === 'live' && !!user?.id,
+    enabled: DATA_MODE === 'live' && !!user?.id && canViewSocial,
   });
 
   const looks = useMemo(
@@ -110,7 +117,9 @@ export function usePublicProfileWorkflow() {
         : LOOKS.filter((l) => l.creatorId === user?.id),
     [looksQuery.data, user?.id],
   );
-  const looksLoading = DATA_MODE === 'live' && looksQuery.isPending;
+  // A gated profile has no looks read to load — the disabled query's
+  // pending state must not read as a permanent skeleton.
+  const looksLoading = DATA_MODE === 'live' && canViewSocial && looksQuery.isPending;
   const looksError = DATA_MODE === 'live' && looksQuery.isError;
 
   const boardsQuery = useOwnerBoards(user?.id ?? '', false, aggregate?.canViewSocialContent !== false);
@@ -135,7 +144,6 @@ export function usePublicProfileWorkflow() {
   const away = aggregate?.away ?? null;
   const trader = aggregate?.trader ?? null;
   const storefront = aggregate?.storefront ?? null;
-  const canViewSocial = aggregate?.canViewSocialContent !== false;
   const closetVisible = canViewSocial && aggregate?.canViewShop !== false;
 
   const closetMediaPool = closetVisible ? [...forSale, ...soldListings] : [];
@@ -160,11 +168,37 @@ export function usePublicProfileWorkflow() {
           },
         ]
       : []),
-    ...(canViewSocial && (looks.length > 0 || looksLoading || looksError || tab === 'looks')
-      ? [{ key: 'looks' as const, label: 'Looks', count: looksLoading || looksError ? undefined : looks.length }]
+    // The gated viewer keeps the tab (native's grammar: "Gated profiles
+    // withhold the look count — no badge, no '0 items' a11y") and the
+    // panel names the boundary instead of promising an empty tab that
+    // will never fill. The count is withheld — a gated projection's zero
+    // is not a fact. A public profile shows the tab by content, as before.
+    ...(!canViewSocial ||
+    looks.length > 0 ||
+    looksLoading ||
+    looksError ||
+    tab === 'looks'
+      ? [{
+          key: 'looks' as const,
+          label: 'Looks',
+          count:
+            !canViewSocial || looksLoading || looksError ? undefined : looks.length,
+        }]
       : []),
-    ...(canViewSocial && (boards.length > 0 || boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore || tab === 'boards')
-      ? [{ key: 'boards' as const, label: 'Boards', count: boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore ? undefined : boards.length }]
+    ...(!canViewSocial ||
+    boards.length > 0 ||
+    boardsQuery.isLoading ||
+    boardsQuery.isError ||
+    boardsQuery.hasMore ||
+    tab === 'boards'
+      ? [{
+          key: 'boards' as const,
+          label: 'Boards',
+          count:
+            !canViewSocial || boardsQuery.isLoading || boardsQuery.isError || boardsQuery.hasMore
+              ? undefined
+              : boards.length,
+        }]
       : []),
     { key: 'about' as const, label: 'About' },
     // Reviews earns a tab only once reviews exist — mobile's tab grammar
@@ -277,6 +311,10 @@ export function usePublicProfileWorkflow() {
     trader,
     storefront,
     closetVisible,
+    /** True when the aggregate withholds this profile's social content
+     *  from the viewer (a private profile, non-follower) — the Looks and
+     *  Boards panels name the boundary instead of claiming absence. */
+    socialContentGated: !canViewSocial,
     unblockPending,
     handleUnblock,
   };

@@ -10,13 +10,14 @@
  * happened to load.
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { data, DATA_MODE } from '@/lib/api/client';
 import * as commerceService from '@/lib/api/services/commerce';
 import { useSessionIdentity } from '@/lib/session/SessionProvider';
 import { allCommerceOrders, orderEnrichmentFor } from '@/lib/data/fixtures-commerce';
 import type { CommerceOrder, OrderAuthentication, OrderSaleReceipt } from '@/lib/contracts/domain';
 import type { OrderVerificationRecord } from '@/lib/contracts/verification';
+import type { OrderLedgerEntry } from '../../../../packages/contracts/orders';
 import { isTerminalStatus } from '@/components/orders/orderCapabilities';
 
 // Native polling cadence (frontend/src/hooks/orders/useOrderDetail.ts):
@@ -176,6 +177,37 @@ export function useOrderSaleReceipt(orderId: string) {
       }
       const receipt = orderEnrichmentFor(orderId).saleReceipt ?? null;
       return receipt ? { ...receipt, isPreview: true } : null;
+    },
+  });
+}
+
+/**
+ * GET /orders/:orderId/ledger — the order's posted money-movement legs
+ * (buyer charge / escrow release / refund reversals; participant-gated
+ * server-side). `null` is the absence verdict (gated 403/404 or a failed
+ * first read) — the Money movement section stays hidden rather than
+ * inventing movements; an array, even empty, is the projection having
+ * answered (see orderMoneyMovementVisible for the mount rule).
+ *
+ * The read rides the order's own refresh cycle so a refund or an escrow
+ * release posted mid-session lands here without a re-mount (§37.6 — the
+ * mutation propagates to its full surface set): order mutations invalidate
+ * the ['order', orderId] prefix this key sits under, window focus re-reads
+ * it (the ['order'] focus family), and the poll cadence mirrors the order
+ * read's — 30s while the order can still move, 300s once terminal.
+ * Fixture mode has no ledger projection; the query stays disabled and the
+ * section renders nothing.
+ */
+export function useOrderLedger(orderId: string) {
+  const { user } = useSessionIdentity();
+  const queryClient = useQueryClient();
+  return useQuery<OrderLedgerEntry[] | null>({
+    queryKey: ['order', orderId, 'ledger'],
+    enabled: DATA_MODE === 'live' && Boolean(orderId) && Boolean(user),
+    queryFn: async ({ signal }) => commerceService.fetchOrderLedger(orderId, signal),
+    refetchInterval: () => {
+      const status = queryClient.getQueryData<CommerceOrder | null>(['order', orderId])?.status;
+      return status && isTerminalStatus(status) ? TERMINAL_POLL_MS : LIVE_POLL_MS;
     },
   });
 }

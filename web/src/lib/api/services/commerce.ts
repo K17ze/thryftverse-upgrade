@@ -38,7 +38,10 @@ import type {
   ListingOfferStatus,
   OfferQuote as CanonicalOfferQuote,
 } from '../../../../../packages/contracts/offers';
-import type { OrderAuthentication as CanonicalOrderAuthentication } from '../../../../../packages/contracts/orders';
+import type {
+  OrderAuthentication as CanonicalOrderAuthentication,
+  OrderLedgerEntry,
+} from '../../../../../packages/contracts/orders';
 
 /** Live-API offer row — derived from the canonical `ListingOffer` in
  *  packages/contracts/offers (backend routes/listingOffers.ts mapRow).
@@ -161,6 +164,36 @@ export async function fetchOrderById(
     // 404 is a verdict, not a failure — the detail surfaces render their
     // not-found state on null; every other error propagates to retry.
     if (error instanceof ApiRequestError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * GET /orders/:orderId/ledger — the order's posted money-movement legs
+ * (payment charge, escrow release, refunds and their reversals; the route
+ * admits source_type 'refund' legs keyed by the same order). Mirrors the
+ * native commerceApi getOrderLedger: resolves `null` for a non-party read
+ * (403/404 — an absence verdict, so the Money movement section stays hidden
+ * instead of inventing movements); `items: []` is the honest empty
+ * projection (the ledger tables may be absent, or nothing has posted yet),
+ * never a fabricated zero. Other errors propagate to the caller.
+ */
+export async function fetchOrderLedger(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<OrderLedgerEntry[] | null> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; items?: OrderLedgerEntry[] }>(
+      `/orders/${encodeURIComponent(orderId)}/ledger`,
+      undefined,
+      { signal },
+    );
+    if (!payload.ok) return null;
+    return payload.items ?? [];
+  } catch (error) {
+    if (error instanceof ApiRequestError && (error.status === 403 || error.status === 404)) {
+      return null;
+    }
     throw error;
   }
 }

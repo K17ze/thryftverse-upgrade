@@ -219,6 +219,7 @@ export default function OrderDetailPage() {
             order={order}
             detail={detail!}
             isBuyer={isBuyer}
+            viewerId={user?.id}
             statusKey={key}
             estimatedReleaseAt={experience.estimatedReleaseAt}
             inspectionDeadlineAt={experience.inspectionDeadlineAt}

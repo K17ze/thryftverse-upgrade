@@ -78,6 +78,7 @@ export function ProfileClient() {
     sellerTrust,
     storefront,
     closetVisible,
+    socialContentGated,
     unblockPending,
     handleUnblock,
   } = usePublicProfileWorkflow();
@@ -190,6 +191,7 @@ export function ProfileClient() {
                 reviewsFetching={reviewsFetching}
                 onRetryReviews={() => void retryReviews()}
                 storefrontPolicies={storefront?.policies}
+                socialContentGated={socialContentGated}
               />
             </div>
           </ProfileHero>

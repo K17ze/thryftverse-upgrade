@@ -7,11 +7,17 @@ import { RatingStars } from '../RatingStars';
 
 export type ProfileStatKey = 'items' | 'sold' | 'reviews';
 
-export function Stat({ value, label }: { value: number; label: string }) {
+/** A stat seam. `value: null` is a WITHHELD count (the aggregate zeroes
+ *  gated stats) — it renders the muted dash, never a factual zero. */
+export function Stat({ value, label }: { value: number | null; label: string }) {
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className="tnum text-body font-bold text-text-primary">
-        {formatCount(value)}
+      <span
+        className={`tnum text-body font-bold ${
+          value == null ? 'text-text-muted' : 'text-text-primary'
+        }`}
+      >
+        {value == null ? '—' : formatCount(value)}
       </span>
       <span className="text-body text-text-muted">{label}</span>
     </span>
@@ -64,6 +70,13 @@ interface ProfileStatsStripProps {
   forSaleCount?: number;
   soldCount?: number;
   onStatPress?: (stat: ProfileStatKey) => void;
+  /** True when the aggregate withholds the social counts from this viewer
+   *  (a private profile, non-follower). A withheld count is unknown, not
+   *  zero: the followers/following stats render the muted dash, carry no
+   *  count in their accessible name, and stay inert — the roster endpoints
+   *  are gated under the same rule, so a link could only ever open a
+   *  fabricated empty list. */
+  socialCountsWithheld?: boolean;
 }
 
 export function ProfileStatsStrip({
@@ -72,6 +85,7 @@ export function ProfileStatsStrip({
   forSaleCount,
   soldCount,
   onStatPress,
+  socialCountsWithheld = false,
 }: ProfileStatsStripProps) {
   const itemsCount = forSaleCount ?? listingCount ?? user.listingCount;
   const itemsText = `${formatCount(itemsCount)} ${forSaleCount != null ? 'for sale' : 'items'}`;
@@ -94,19 +108,35 @@ export function ProfileStatsStrip({
           grammar), then the rating while reviews exist. Commerce counts
           demote to quiet trailing meta — the tab rail already carries
           the same numbers, so the strip doesn't run five metrics at one
-          weight. Seams still land on the closet tabs (FRESH-06). */}
-      <Link
-        href={`/u/${user.username}/followers`}
-        className="inline-flex min-h-6 items-center rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-      >
-        <Stat value={user.followers} label="followers" />
-      </Link>
-      <Link
-        href={`/u/${user.username}/following`}
-        className="inline-flex min-h-6 items-center rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-      >
-        <Stat value={user.following} label="following" />
-      </Link>
+          weight. Seams still land on the closet tabs (FRESH-06).
+          A withheld count renders the muted dash, inert — the aggregate
+          zeroes gated stats, and a zero here would read as a factual
+          "0 followers" (native ProfileHero's dash grammar). */}
+      {socialCountsWithheld ? (
+        <>
+          <span className="inline-flex min-h-6 items-center" aria-label="Followers">
+            <Stat value={null} label="followers" />
+          </span>
+          <span className="inline-flex min-h-6 items-center" aria-label="Following">
+            <Stat value={null} label="following" />
+          </span>
+        </>
+      ) : (
+        <>
+          <Link
+            href={`/u/${user.username}/followers`}
+            className="inline-flex min-h-6 items-center rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            <Stat value={user.followers} label="followers" />
+          </Link>
+          <Link
+            href={`/u/${user.username}/following`}
+            className="inline-flex min-h-6 items-center rounded-sm hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            <Stat value={user.following} label="following" />
+          </Link>
+        </>
+      )}
       {/* Rating only earns a stat once reviews exist — five empty stars
           and "0.0" on an unreviewed member read as a placeholder, not a
           reputation. */}

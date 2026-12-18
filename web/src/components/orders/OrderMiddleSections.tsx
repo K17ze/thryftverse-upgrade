@@ -27,14 +27,19 @@ import { OrderVerificationReport } from './OrderVerificationReport';
 import { ReturnCaseCard } from './ReturnCaseCard';
 import { OrderReviewCard, type OrderReviewView } from './OrderReviewCard';
 import { OrderSaleReceiptSection } from './OrderSaleReceiptSection';
+import { OrderMoneyMovementSection } from './OrderMoneyMovementSection';
 import { isCarrierFailureStatus, isInTransitStatus } from './orderCapabilities';
 import type { useOrderActions } from '@/lib/hooks/queries';
+import type { OrderMutationOutcomeContract } from './useOrderDetailActions';
 import { DATA_MODE } from '@/lib/api/client';
 
 interface OrderMiddleSectionsProps {
   order: CommerceOrder;
   detail: OrderDetailInfo;
   isBuyer: boolean;
+  /** The signed-in reader — the Money movement section itemizes only the
+   *  ledger legs posted against an account they own. */
+  viewerId?: string | null;
   statusKey: string;
   estimatedReleaseAt?: string | null;
   inspectionDeadlineAt?: string | null;
@@ -64,7 +69,7 @@ interface OrderMiddleSectionsProps {
   orderReviewId?: string | null;
   busy: boolean;
   actions: ReturnType<typeof useOrderActions>;
-  run: (fn: () => Promise<unknown>, toast?: string) => void;
+  run: (fn: () => Promise<unknown>, toast?: string, outcome?: OrderMutationOutcomeContract) => void;
   setConfirmSheet: (sheet: ConfirmSheetState | null) => void;
   onConfirmReceipt: () => void;
   onReportIssue: () => void;
@@ -75,6 +80,7 @@ export function OrderMiddleSections({
   order,
   detail,
   isBuyer,
+  viewerId,
   statusKey,
   estimatedReleaseAt,
   inspectionDeadlineAt,
@@ -188,6 +194,19 @@ export function OrderMiddleSections({
           <OrderTimeline order={order} detail={detail} />
         </section>
       ) : null}
+
+      {/* Money movement — the order's posted ledger legs (a buyer: their
+          charge and any refund; a seller: the release and any recovery).
+          The read rides the order's refresh cycle and is participant-gated;
+          a gated or failed read leaves the section absent rather than
+          inventing movements, and an empty projection says so honestly
+          instead of rendering a £0.00 total. The section self-hides, so it
+          mounts unconditionally (fixture orders have no projection). */}
+      <OrderMoneyMovementSection
+        orderId={order.id}
+        viewerId={viewerId}
+        awaitingPayment={statusKey === 'created'}
+      />
 
       {verification ? (
         // The produced record supersedes the flat pipeline row — the

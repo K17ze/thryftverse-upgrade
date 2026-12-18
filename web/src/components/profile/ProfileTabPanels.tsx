@@ -127,6 +127,7 @@ export function ProfileTabPanels({
   reviewsFetching,
   onRetryReviews,
   storefrontPolicies,
+  socialContentGated = false,
 }: {
   activeTab: ProfileTabKey;
   user: User;
@@ -159,6 +160,11 @@ export function ProfileTabPanels({
   reviewsFetching: boolean;
   onRetryReviews: () => void;
   storefrontPolicies?: StorefrontPolicies | null;
+  /** The aggregate withholds this profile's social content from the
+   *  viewer — the Looks/Boards empty states name the boundary instead of
+   *  claiming the member published nothing ("@user hasn't published any
+   *  looks" is an absence claim the gated viewer cannot verify). */
+  socialContentGated?: boolean;
 }) {
   const shopTab: 'items' | 'sold' = activeTab === 'sold' ? 'sold' : 'items';
   const shopItems = shopTab === 'sold' ? soldListings : forSale;
@@ -259,8 +265,21 @@ export function ProfileTabPanels({
           hasData={looks.length > 0} onRetry={onRetryLooks} skeleton={<LooksGridSkeleton />}>
           <LooksGrid
             looks={looks}
-            emptyTitle="No looks yet"
-            emptySubtitle={`@${user.username} hasn't published any looks.`}
+            // Gated viewer: the looks may well exist — they are just not
+            // this viewer's to see. Honest copy names the boundary instead
+            // of promising an empty tab that will never fill (native
+            // states.gatedLooksTitle). No body line when gated — the
+            // boundary IS the statement.
+            emptyTitle={
+              socialContentGated
+                ? `@${user.username}'s Looks are only visible to followers`
+                : 'No looks yet'
+            }
+            emptySubtitle={
+              socialContentGated
+                ? undefined
+                : `@${user.username} hasn't published any looks.`
+            }
           />
           {looks.length > 0 ? <ListEnd /> : null}
         </ProfileReadGate>
@@ -270,8 +289,19 @@ export function ProfileTabPanels({
         <BoardResults query={boardsQuery} empty={
           <EmptyState
             icon="layers"
-            title="No public boards"
-            subtitle={`@${user.username} hasn't shared any collections.`}
+            // Gated viewer: "@user hasn't shared any collections" is an
+            // absence claim the viewer cannot verify — name the boundary
+            // (native states.gatedBoardsTitle).
+            title={
+              socialContentGated
+                ? `@${user.username}'s Boards are only visible to followers`
+                : 'No public boards'
+            }
+            subtitle={
+              socialContentGated
+                ? undefined
+                : `@${user.username} hasn't shared any collections.`
+            }
             compact
           />
         }>

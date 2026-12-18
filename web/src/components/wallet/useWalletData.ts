@@ -67,7 +67,8 @@ export interface WalletData {
   heldInReserve: number;
   /** GBP held by delivery exceptions — its own state, never folded into
    *  pending or available. 0 only when the balances read succeeded and
-   *  reported none (a failed read sets balanceError instead). */
+   *  reported none — a failed read rejects the query (the error channel
+   *  below), it never zeroes these buckets. */
   exceptionHeld: number;
   /** Orders behind the exception hold — null when unreported. */
   exceptionHeldCount: number | null;
@@ -77,11 +78,6 @@ export interface WalletData {
    *  An in-flight payout is shown only on positive knowledge. */
   pendingWithdrawalGbp: number | null;
   cumulativeWithdrawnGbp: number | null;
-  /**
-   * True when the ledger-backed balance read failed. Surfaces must render
-   * an error + retry state — never £0.00.
-   */
-  balanceError: boolean;
   currency: string;
   /**
    * Ledger rows in the live wire shape (unsigned amount + direction,
@@ -96,6 +92,18 @@ export interface WalletData {
   /** 1ZE pocket — null in live mode when the position endpoint fails. */
   ize: IzePocket | null;
 }
+
+/**
+ * Error-channel contract (the native load-vs-refresh split, 4cb4ad5b):
+ * the ledger-backed balances read FAILS THE QUERY — it never resolves with
+ * zeroed buckets. A failed first read is the load channel (nothing ever
+ * loaded: `isError` with no data — the full-screen error is honest); a
+ * failed background refetch is the refresh channel — react-query retains
+ * the last-good WalletData and the surface keeps the balances on screen
+ * with an inline retry notice. Resolving a failed balances read as
+ * `available: 0` would replace good balances with £0.00 on every network
+ * blip — on a money surface that reads as "my money is gone".
+ */
 
 const tick = (ms = 320) => new Promise((r) => setTimeout(r, ms));
 
@@ -295,27 +303,27 @@ export async function fetchWallet(userId?: string): Promise<WalletData> {
     throw new Error('wallet requires a signed-in user');
   }
   if (DATA_MODE === 'live' && userId) {
-    // The balance read fails soft inside Promise.all — a null carries the
-    // error forward as `balanceError` so surfaces render error+retry
-    // instead of a £0.00 collapse (mirrors native sellerBalancesError).
+    // The balance read fails the query (see the WalletData error-channel
+    // contract): a soft-fail here would resolve zeroed buckets and replace
+    // good balances with £0.00 on a failed refetch. The 1ZE pocket and the
+    // payout summary keep their own soft-fail shapes — null means "the
+    // pocket/summary is unavailable", which those surfaces render as
+    // absent, never as a fabricated or zeroed figure.
     const [balances, transactions, ize, payoutSummary] = await Promise.all([
-      commerceService.fetchWalletBalances(userId).catch(() => null),
+      commerceService.fetchWalletBalances(userId),
       fetchWalletLedgerTransactions(userId),
       fetchIzePocket(userId),
       commerceService.fetchWalletPayoutSummary(userId),
     ]);
     return {
-      available: balances?.availableGbp ?? 0,
-      pending: balances?.pendingGbp ?? 0,
-      heldInReserve: balances?.heldInReserveGbp ?? 0,
-      // Same contract as the other buckets: a failed read is carried by
-      // balanceError (surfaces gate on it), never silently zeroed here.
-      exceptionHeld: balances?.exceptionHeldGbp ?? 0,
-      exceptionHeldCount: balances?.exceptionHeldCount ?? null,
-      pendingBreakdown: balances?.pendingBreakdown ?? [],
+      available: balances.availableGbp,
+      pending: balances.pendingGbp,
+      heldInReserve: balances.heldInReserveGbp,
+      exceptionHeld: balances.exceptionHeldGbp,
+      exceptionHeldCount: balances.exceptionHeldCount ?? null,
+      pendingBreakdown: balances.pendingBreakdown ?? [],
       pendingWithdrawalGbp: payoutSummary?.currentPendingWithdrawalGbp ?? null,
       cumulativeWithdrawnGbp: payoutSummary?.cumulativeWithdrawnGbp ?? null,
-      balanceError: balances === null,
       currency: 'GBP',
       transactions,
       session: [],
@@ -350,7 +358,6 @@ export async function fetchWallet(userId?: string): Promise<WalletData> {
     pendingBreakdown: [],
     pendingWithdrawalGbp: 0,
     cumulativeWithdrawnGbp: 0,
-    balanceError: false,
     currency: WALLET_BALANCE.currency,
     transactions,
     session: [],

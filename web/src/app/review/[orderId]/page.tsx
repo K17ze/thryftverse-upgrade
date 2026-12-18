@@ -29,6 +29,7 @@ import {
   type ReviewSubmission,
 } from '@/components/review';
 import { normaliseOrderStatus } from '@/components/orders/orderCapabilities';
+import { resolveAutoFeedbackHorizon } from '@/components/orders/orderAutoFeedback';
 import { useOrderActions } from '@/lib/hooks/queries';
 import { useOrder } from '@/lib/hooks/order-queries';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -220,6 +221,13 @@ export default function ReviewPage() {
   }
 
   // ── Composer ──────────────────────────────────────────────────────────
+  // The auto-feedback horizon disclosure — the pre-warning a buyer who
+  // leaves without reviewing is owed before the platform records positive
+  // feedback for the seller at the horizon. Any review row (buyer-authored
+  // or platform-generated) spends it; an unknown or past horizon renders
+  // nothing (§37.5 fail-closed — the resolver owns the gates).
+  const autoFeedbackAt = resolveAutoFeedbackHorizon(order, liveReview != null, Date.now());
+
   const handleSubmit = (input: ReviewSubmission) => {
     setSubmitting(true);
     void (async () => {
@@ -290,6 +298,7 @@ export default function ReviewPage() {
         // ref, printed in full like the order surfaces do.
         orderRef={`Order ${order.id}`}
         autoReview={hasAutoReview}
+        autoFeedbackAt={autoFeedbackAt}
         submitting={submitting}
         onSubmit={handleSubmit}
       />

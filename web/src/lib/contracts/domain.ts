@@ -1016,6 +1016,16 @@ export interface CommerceOrder extends Omit<Order, 'status'> {
    */
   checkoutExpiresAt?: string | null;
   /**
+   * The buyer-silence horizon the auto-feedback sweep records at (ISO-8601)
+   * — the same anchor + window + no-review guard the sweep evaluates
+   * (backend lib/autoFeedback.ts). The review-defer disclosure renders this
+   * date; a client must never compute one from deliveredAt. Null when the
+   * order cannot earn the projection: not a reviewable status, a review row
+   * already exists, or no anchor timestamp. Emitted by both the list and
+   * detail reads.
+   */
+  autoFeedbackAt?: string | null;
+  /**
    * Server-computed review flag — TRUE only when a buyer-authored review
    * exists (platform auto-feedback rows don't set it). Emitted on the
    * orders LIST read; the detail endpoint omits it — detail surfaces read

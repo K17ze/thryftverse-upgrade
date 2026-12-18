@@ -19,6 +19,7 @@ import { BuyerProtectionSheet, type ProtectionCoverage } from './BuyerProtection
 import { ConfirmSheet, type ConfirmSheetState } from './ConfirmSheet';
 import type { OrderRole } from './orderCapabilities';
 import type { useOrderActions } from '@/lib/hooks/queries';
+import type { OrderMutationOutcomeContract } from './useOrderDetailActions';
 import { DATA_MODE } from '@/lib/api/client';
 import { existingOrderWriteId } from '@/lib/api/orderWriteAttempt';
 import * as commerceService from '@/lib/api/services/commerce';
@@ -51,7 +52,7 @@ interface OrderSheetsGroupProps {
   setConfirmSheet: (sheet: ConfirmSheetState | null) => void;
   busy: boolean;
   actions: ReturnType<typeof useOrderActions>;
-  run: (fn: () => Promise<unknown>, toast?: string) => void;
+  run: (fn: () => Promise<unknown>, toast?: string, outcome?: OrderMutationOutcomeContract) => void;
 }
 
 export function OrderSheetsGroup({

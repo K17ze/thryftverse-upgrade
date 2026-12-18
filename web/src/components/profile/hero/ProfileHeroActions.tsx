@@ -14,6 +14,11 @@ export interface ProfileViewerState {
   /** Server-side DM permission (blocks, messaging settings, privacy) —
    *  false disables the Message CTA rather than failing on send. */
   canMessage?: boolean;
+  /** The aggregate's social-content gate — false when a private profile
+   *  withholds Looks, Boards and the follower graph from this viewer. The
+   *  hero renders a dash for the withheld counts (a withheld count is
+   *  unknown, not zero); undefined means the read didn't state it. */
+  canViewSocialContent?: boolean;
 }
 
 interface ProfileHeroActionsProps {

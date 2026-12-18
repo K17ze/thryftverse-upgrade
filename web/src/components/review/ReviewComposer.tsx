@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { DATA_MODE } from '@/lib/api/client';
+import { formatDate } from '@/lib/utils/format';
 import {
   MAX_REVIEW_CHARS,
   MAX_REVIEW_PHOTOS,
@@ -29,6 +30,12 @@ interface ReviewComposerProps {
   orderRef: string;
   /** True when a platform auto-feedback row exists — this review replaces it. */
   autoReview: boolean;
+  /** The auto-feedback horizon (ISO) the order read stated — null when the
+   *  order cannot earn the disclosure (no horizon, a review exists, or the
+   *  date is no longer ahead; resolved by the caller through
+   *  resolveAutoFeedbackHorizon). The composer renders it verbatim and
+   *  never computes a horizon itself. */
+  autoFeedbackAt?: string | null;
   submitting: boolean;
   onSubmit: (input: ReviewSubmission) => void;
 }
@@ -38,6 +45,7 @@ export function ReviewComposer({
   itemImage,
   orderRef,
   autoReview,
+  autoFeedbackAt,
   submitting,
   onSubmit,
 }: ReviewComposerProps) {
@@ -200,6 +208,17 @@ export function ReviewComposer({
           Remove labels, addresses and faces you don’t want public.
         </p>
       </section>
+
+      {/* The auto-feedback horizon — stated above the publish decision it
+          qualifies. One quiet line: the object (the review) is the label,
+          and the date comes from the order read, never from this device.
+          Fail-closed — the caller's resolver gates it, so an unknown or
+          spent horizon renders nothing rather than a guessed date. */}
+      {autoFeedbackAt ? (
+        <p className="text-caption leading-relaxed text-text-muted">
+          No review by {formatDate(autoFeedbackAt)} — positive feedback is recorded automatically.
+        </p>
+      ) : null}
 
       {/* Footer — publish is gated on a rating, honest about progress */}
       <div className="border-t border-border-subtle pt-4">

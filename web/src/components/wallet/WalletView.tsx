@@ -28,8 +28,10 @@ import { WalletDisclosureSection } from './WalletDisclosureSection';
 import { useWalletData } from './useWalletData';
 import { buildLedger, type WalletLedgerEntry, type LedgerFilter } from './ledgerViewModel';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Notice } from '@/components/ui/Notice';
 import { StateGate } from '@/components/flagship/StateGate';
 import { useSession } from '@/lib/session/SessionProvider';
+import { useOnlineStatus } from '@/lib/offline';
 import { WalletSkeleton } from './hub/WalletSkeleton';
 import { WalletLiquidityAccounts } from './hub/WalletLiquidityAccounts';
 import { WalletActivityHub, WALLET_ACTIVITY_DESKTOP_ROWS } from './hub/WalletActivityHub';
@@ -39,6 +41,7 @@ export function WalletView() {
   const queryClient = useQueryClient();
   const { isGuest, sessionLoading, user } = useSession();
   const { data, isLoading, isError, refetch } = useWalletData();
+  const { isOffline } = useOnlineStatus();
 
   // Wallet-level refresh — re-reads the balance snapshot and the currency
   // pockets in one gesture.
@@ -122,7 +125,14 @@ export function WalletView() {
     );
   }
 
-  if (isError || !data || data.balanceError) {
+  // The LOAD channel — nothing ever loaded for this session (a failed first
+  // read, an offline device before first data): the full-screen error is
+  // the honest surface. The REFRESH channel — a failed background refetch
+  // with last-good balances on screen — must never swap a populated money
+  // surface for "your money is gone" over one network blip (native
+  // 4cb4ad5b): react-query retains the data, the balances below stay, and
+  // the failure rides the inline notice.
+  if (!data) {
     return (
       <StateGate
         domain="wallet"
@@ -187,6 +197,32 @@ export function WalletView() {
 
   return (
     <>
+      {/* The REFRESH channel's notice — a failed refetch over last-good
+          balances. Polite by design: the money is still readable, and an
+          assertive alert for a background failure would be noise. The
+          retry re-runs the same wallet-level refresh the hero uses. */}
+      {isError ? (
+        <Notice
+          role="status"
+          tone="warning"
+          icon="warning"
+          className="mb-4"
+          action={
+            <button
+              type="button"
+              onClick={handleWalletRefresh}
+              className="pressable min-h-11 text-meta font-semibold text-text-primary"
+            >
+              Try again
+            </button>
+          }
+        >
+          {isOffline
+            ? 'You’re offline — showing your last confirmed balances.'
+            : 'Couldn’t refresh your balances — showing your last confirmed figures.'}
+        </Notice>
+      ) : null}
+
       <div className="lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-x-12 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:gap-x-16">
         {/* LEFT COLUMN: Financial Command Center */}
         <div className="min-w-0">

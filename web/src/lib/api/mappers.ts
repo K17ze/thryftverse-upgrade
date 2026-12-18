@@ -1459,6 +1459,10 @@ export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
     // negative the capability model can act on.
     hasReview: o.hasReview,
     hasOpenResolution: o.hasOpenResolution,
+    // The auto-feedback horizon the sweep records at — stated by the
+    // backend's own rule, rendered by the review disclosure; never
+    // re-derived client-side from deliveredAt.
+    autoFeedbackAt: o.autoFeedbackAt ?? null,
   };
 }
 

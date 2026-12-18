@@ -98,6 +98,13 @@ export function ProfileHero({
   const showMosaic = !hasCoverMedia && closetMosaicCells(closetMedia ?? []).length >= CLOSET_MOSAIC_MIN;
   const hasCoverBand = hasCoverMedia || showMosaic;
 
+  // Privacy gate — a private profile withholds its social counts from
+  // non-followers (the aggregate zeroes them and flags canViewSocialContent
+  // false). A withheld count is unknown, not zero: the stats strip renders
+  // the muted dash (the native ProfileHero's grammar) and never a factual
+  // "0 followers".
+  const socialCountsWithheld = viewer?.canViewSocialContent === false;
+
   /** Instagram parity — Message creates the DM when none exists and
    *  deep-links straight into the thread, never just the inbox list. */
   const messageUser = async () => {
@@ -152,6 +159,7 @@ export function ProfileHero({
               forSaleCount={forSaleCount}
               soldCount={soldCount}
               onStatPress={onStatPress}
+              socialCountsWithheld={socialCountsWithheld}
             />
 
             <ProfileHeroActions

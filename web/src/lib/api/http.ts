@@ -288,6 +288,52 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
   return { message: fallback, code: null, status: undefined, isNetworkError: false };
 }
 
+/**
+ * Whether a mutation's outcome is *unknown* rather than refused — the
+ * §37.7 classification every money/creation surface reads before wording a
+ * failure. Web mirror of the native isMutationOutcomeUnknown
+ * (frontend/src/lib/apiClient.ts); it classifies a PARSED error, so it sits
+ * beside parseApiError.
+ *
+ * A mutation has three possible endings, and only two are knowable from the
+ * client's side of the wire. A 4xx is the route answering: it read the
+ * request and declined it, so nothing was committed and the message can name
+ * the reason. A 5xx is not an answer from the route either — it is the
+ * platform speaking for a request that may already have been applied. And a
+ * network failure is the absence of any answer at all.
+ *
+ * Those last two are the same condition, and the honest treatment differs:
+ * a refusal is corrected and retried with a changed request, an unknown
+ * outcome is reconciled against the server's own record before anything is
+ * retried. Treating an unknown as a failure invites a retry that duplicates
+ * a committed mutation; treating it as a success claims a transaction nobody
+ * has evidence for (§11).
+ *
+ * `isNetworkError` alone is not enough — a 502 or a 408 arrives with a status
+ * and without an answer. Two more endings are unknowns wearing the costume
+ * of a refusal: a payload whose code states the result is unconfirmed, and a
+ * 409 whose reason is that the same idempotency key is still committing —
+ * the server saying *not yet*, not *no*.
+ *
+ * No `isOffline` parameter (the native threads one): on web a transport
+ * failure already surfaces as `isNetworkError`, and the offline case is the
+ * same absence-of-answer condition — the classifier's first line.
+ */
+export function isMutationOutcomeUnknown(parsed: ParsedApiError): boolean {
+  // Transport-level absence of an answer — the write may have landed.
+  if (parsed.isNetworkError) return true;
+  // Codes that state the result is unconfirmed rather than refused.
+  if (parsed.code === 'WRITE_RESULT_UNKNOWN') return true;
+  if (parsed.code === 'IDEMPOTENCY_IN_PROGRESS') return true;
+  if (parsed.status === 409 && typeof parsed.message === 'string' && parsed.message.includes('IDEMPOTENCY_IN_PROGRESS')) return true;
+  // No status at all — not an answer from the route.
+  if (parsed.status === undefined) return true;
+  // 408 + 5xx: the platform speaking for a request that may already be
+  // applied. 408 matches the order-write recovery rule (orderWriteAttempt).
+  if (parsed.status === 408 || parsed.status >= 500) return true;
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Network resilience — timeout + retry/backoff (same policy as mobile)
 // ---------------------------------------------------------------------------
