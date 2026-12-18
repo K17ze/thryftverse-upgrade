@@ -658,10 +658,16 @@ export async function listPayoutRequests(
 // timeout), the client cannot tell whether the payout was created. This
 // lookup resolves the ambiguity by querying the backend by idempotency key.
 //
-// Returns one of three states:
+// The payout row is the commit record: the POST inserts it in the same
+// transaction as the ledger legs, behind FOR UPDATE locks (payout_accounts,
+// seller_payable) that a concurrent payout can hold past the client's
+// timeout — so a missing row never proves the payout absent. Returns one
+// of two states:
 //   - 'acknowledged': the payout exists, body contains the payout request
-//   - 'processing': the server returned a transient error (retry)
-//   - 'safe_to_retry': no payout with this key exists (may resubmit)
+//   - 'processing': no committed payout is visible yet (the original POST
+//     may still be committing), or the lookup transiently failed. The
+//     caller must keep its idempotency key and command — clearing the key
+//     on absence would let a retry mint a second payout beside the first.
 
 import type { LookupResult } from '../hooks/useUnknownOutcomeReconciliation';
 
@@ -670,15 +676,22 @@ export async function lookupPayoutByIdempotencyKey(
   idempotencyKey: string,
 ): Promise<LookupResult<PayoutRequestPayload>> {
   try {
-    const payload = await fetchJson<{ ok: true; status: 'acknowledged'; payoutRequest: PayoutRequestPayload }>(
+    const payload = await fetchJson<{
+      ok: true;
+      status: 'acknowledged' | 'processing';
+      payoutRequest?: PayoutRequestPayload;
+    }>(
       `/users/${encodeURIComponent(userId)}/payout-requests/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
-    return { status: 'acknowledged', value: payload.payoutRequest };
-  } catch (error: unknown) {
-    const status = (error as { status?: number }).status;
-    if (status === 404) {
-      return { status: 'safe_to_retry' };
+    if (payload.status === 'acknowledged' && payload.payoutRequest) {
+      return { status: 'acknowledged', value: payload.payoutRequest };
     }
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the payout POST's uncommitted transaction (its row is
+    // inserted behind FOR UPDATE locks that can outlive the client's
+    // timeout). Absence is never proof, so every failure — 404 included —
+    // keeps the caller polling with its key. Never 'safe_to_retry'.
     return { status: 'processing' };
   }
 }

@@ -28862,10 +28862,20 @@ app.get('/users/:userId/payout-requests/:requestId', async (request, reply) => {
 //
 // When a client sends POST /users/:userId/payout-requests but the response
 // is lost (network timeout), the outcome is ambiguous â€” the payout may or
-// may not have been created. This endpoint resolves the ambiguity by looking
-// up the payout request by its idempotency key. Returns:
+// may not have been created. This endpoint resolves the ambiguity only in
+// the direction that is provable: the payout_requests row IS the commit
+// record - it and the ledger legs share one transaction. The POST inserts
+// the row only after taking FOR UPDATE locks on payout_accounts and the
+// seller_payable ledger account, and a concurrent payout can hold those
+// locks past the client's request timeout - so a lookup that races the POST
+// sees nothing while the POST may still commit. Absence is never proof:
+// answering 404 mid-stall told the client its idempotency key was spent,
+// and a retry under a freshly minted key could commit a second payout
+// after the first one landed. Mirrors the 1ZE conversions lookup contract
+// (GET /wallet/1ze/:userId/conversions/lookup-by-key):
 //   - 200 { ok: true, status: 'acknowledged', payoutRequest }
-//   - 404 { ok: false, status: 'safe_to_retry' }
+//   - 200 { ok: true, status: 'processing' } - no committed row is visible
+//     yet; the caller keeps polling with the same key and must not clear it.
 app.get('/users/:userId/payout-requests/lookup-by-key/:idempotencyKey', async (request, reply) => {
   const paramsSchema = z.object({
     userId: z.string().min(2),
@@ -28910,8 +28920,12 @@ app.get('/users/:userId/payout-requests/lookup-by-key/:idempotencyKey', async (r
   );
 
   if (!result.rowCount) {
-    reply.code(404);
-    return { ok: false, status: 'safe_to_retry' as const };
+    // The payout row commits in the same transaction as the ledger legs,
+    // behind locks that can outlive the client's timeout - absence is not
+    // proof that no payout was created (route contract above). Answering
+    // 'processing' keeps the caller polling with its key instead of
+    // minting a fresh one beside a still-committing transaction.
+    return { ok: true as const, status: 'processing' as const };
   }
 
   return {

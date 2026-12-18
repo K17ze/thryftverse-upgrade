@@ -223,12 +223,13 @@ export function useWithdrawWorkflow({
               parseApiError(e, 'Unable to submit the withdrawal right now.').message,
             );
 
-      if (err.safeToRetry) {
-        idempotencyKeyRef.current = null;
-      } else if (err.outcomeUnknown) {
+      if (err.outcomeUnknown) {
         // The lookup stayed inconclusive through its poll budget — the
-        // payout may exist. Unknown-outcome is its own step, not a toast:
-        // Check status re-reads the payout requests entity.
+        // payout may exist (its row commits behind locks that can outlive
+        // the poll). Unknown-outcome is its own step, not a toast:
+        // Check status re-reads the payout requests entity. The key is
+        // kept so a resubmission replays this attempt instead of minting
+        // a second payout beside one that can still commit.
         setStep('unknown');
         return;
       } else {

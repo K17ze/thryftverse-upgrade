@@ -10,9 +10,16 @@
  * The correct UX is:
  *   1. Show an "unknown_outcome" state — "We are checking your request."
  *   2. Poll the backend's lookup-by-idempotency-key endpoint.
- *   3. If the mutation is found → treat as succeeded.
- *   4. If the mutation is not found after a grace period → treat as
- *      safe_to_retry (the user may resubmit).
+ *   3. If the lookup reports the mutation committed → treat as succeeded.
+ *   4. If the lookup reports safe_to_retry → the caller may treat the
+ *      mutation as not committed, but only because the lookup's source of
+ *      truth makes absence conclusive. That is a proof obligation on the
+ *      lookup adapter, not a property of this loop: a lookup that reads
+ *      the mutation's own row races the mutation's transaction (the payout
+ *      POST commits behind FOR UPDATE locks that can outlive the client's
+ *      timeout), so it must answer 'processing' on absence — never
+ *      safe_to_retry. See lookupPayoutByIdempotencyKey and the 1ZE
+ *      conversions lookup for the shipped grammar.
  *   5. If the lookup endpoint is transiently unavailable → keep polling
  *      up to a maximum, then surface a "check your account later" state.
  *
@@ -51,6 +58,10 @@ const MAX_POLL_INTERVAL_MS = 10_000;
 /** Result of a single lookup call. */
 export type LookupResult<T> =
   | { status: 'acknowledged'; value: T }
+  /** Proof-bearing: only an adapter whose source of truth makes absence
+   *  conclusive may report this. An adapter that reads the mutation's own
+   *  row can race an uncommitted mutation and must report 'processing' on
+   *  absence instead. */
   | { status: 'safe_to_retry' }
   | { status: 'processing' };
 
@@ -178,9 +189,14 @@ export function useUnknownOutcomeReconciliation() {
         }
 
         if (result.status === 'safe_to_retry') {
-          // On the first attempt, a 404 is conclusive — the mutation
-          // was not committed. On later attempts, it's still conclusive
-          // because the idempotency key check is deterministic.
+          // The hook acts on the lookup adapter's classification; it does
+          // not derive proof. safe_to_retry is only sound when the
+          // adapter's source of truth makes absence conclusive — an
+          // adapter that reads the mutation's own row can race an
+          // uncommitted mutation and must answer 'processing' instead
+          // (the payout / 1ZE-conversions grammar). A consumer that
+          // clears its idempotency key on this outcome is only safe
+          // behind that adapter-level proof.
           options.onSafeToRetry?.();
           return { outcome: 'safe_to_retry' };
         }

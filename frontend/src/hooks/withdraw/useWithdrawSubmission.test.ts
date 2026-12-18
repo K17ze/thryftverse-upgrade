@@ -262,3 +262,65 @@ describe('useWithdrawSubmission — the receipt fee is server-stated', () => {
     expect(result.current.successData?.feeGbp).toBeNull();
   });
 });
+
+describe('useWithdrawSubmission — a safe_to_retry answer never spends the key', () => {
+  // Regression lock for the double-withdrawal race. The corrected payout
+  // lookup never reports safe_to_retry (absence races the POST's FOR
+  // UPDATE stall — see lookupPayoutByIdempotencyKey), but if any lookup
+  // ever reports it anyway, the hook must NOT declare "no withdrawal was
+  // created" and clear the key: the stalled payout transaction can still
+  // commit, and the retry it invited would mint a second payout the
+  // (user_id, idempotency_key) unique index cannot dedupe — a different
+  // key is a different claim. These tests fail against the old handler,
+  // which cleared the key and said "No withdrawal was created."
+  it('keeps the idempotency key so a retry replays the same attempt', async () => {
+    mocks.createPayoutRequest
+      // First submission: the response is lost after the wire dispatch.
+      .mockRejectedValueOnce(new Error('Network request failed'))
+      // Retry with the retained key: the server answers (replay or fresh).
+      .mockResolvedValueOnce({
+        ok: true,
+        payoutRequest: PAYOUT_REQUEST,
+        fee: { amountGbp: 0, currency: 'GBP' },
+      });
+    mocks.reconcile.mockImplementation(async (options: {
+      onSafeToRetry?: () => void;
+      shouldContinue: () => boolean;
+    }) => {
+      // Simulates a legacy/regressed lookup answering safe_to_retry.
+      options.onSafeToRetry?.();
+      return { outcome: 'safe_to_retry' };
+    });
+
+    const { result, rerender } = renderHook((p: UseWithdrawSubmissionOptions) => useWithdrawSubmission(p));
+    rerender(makeProps());
+
+    await act(async () => {
+      await result.current.handleWithdraw();
+    });
+
+    await waitFor(() => expect(result.current.step).toBe('form'));
+    // The destructive claim is gone; the honest unknown statement stands.
+    expect(mocks.show).not.toHaveBeenCalledWith(
+      'No withdrawal was created. Please try again.',
+      'info',
+    );
+    expect(mocks.show).toHaveBeenCalledWith(
+      'We could not confirm your withdrawal. Check your history before retrying.',
+      'info',
+    );
+
+    // Same amount, second attempt: the retained key must be reused, so a
+    // late-committing first payout replays instead of doubling.
+    await act(async () => {
+      await result.current.handleWithdraw();
+    });
+    await waitFor(() => expect(result.current.step).toBe('success'));
+
+    expect(mocks.createPayoutRequest).toHaveBeenCalledTimes(2);
+    const firstKey = mocks.createPayoutRequest.mock.calls[0][1].idempotencyKey;
+    const secondKey = mocks.createPayoutRequest.mock.calls[1][1].idempotencyKey;
+    expect(typeof firstKey).toBe('string');
+    expect(secondKey).toBe(firstKey);
+  });
+});

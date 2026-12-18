@@ -260,10 +260,11 @@ export async function connectStripePayout(userId: string): Promise<PayoutSetupOu
 
 export class PayoutRequestError extends Error {
   /** The POST response was lost and the key lookup couldn't prove either
-   *  way — the viewer must check payout activity before retrying. */
+   *  way — the viewer must check payout activity before retrying. The
+   *  payout row commits behind FOR UPDATE locks that can outlive the
+   *  client's timeout, so a missing row never proves absence: there is no
+   *  lookup answer that can honestly claim "nothing was recorded". */
   outcomeUnknown?: boolean;
-  /** The lookup proved nothing was recorded — a retry is safe. */
-  safeToRetry?: boolean;
 }
 
 /** Fresh key for one user-initiated payout attempt. Every retry of the
@@ -279,11 +280,14 @@ export function newPayoutAttemptKey(): string {
 
 export type PayoutLookupResult =
   | { status: 'acknowledged'; payoutRequest: PayoutRequestPayload }
-  | { status: 'safe_to_retry' }
   | { status: 'processing' };
 
-/** One lookup poll — 200 → committed; 404 → provably not committed;
- *  anything else → transient, keep polling. */
+/** One lookup poll. The payout row IS the commit record — the POST inserts
+ *  it behind FOR UPDATE locks (payout_accounts, seller_payable) that a
+ *  concurrent payout can hold past the client's timeout — so only a visible
+ *  row proves a commit. A 404 or a server 'processing' answer means no
+ *  committed payout is visible yet: the original POST may still be
+ *  committing, so the caller keeps its key and keeps polling. */
 export async function lookupPayoutByIdempotencyKey(
   userId: string,
   idempotencyKey: string,
@@ -291,17 +295,21 @@ export async function lookupPayoutByIdempotencyKey(
   try {
     const payload = await fetchJson<{
       ok: true;
-      status: 'acknowledged';
-      payoutRequest: PayoutRequestPayload;
+      status: 'acknowledged' | 'processing';
+      payoutRequest?: PayoutRequestPayload;
     }>(
       `/users/${encodeURIComponent(userId)}/payout-requests/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
       undefined,
       // Never let GET-dedup fold a poll into a stale in-flight response.
       { skipDedup: true },
     );
-    return { status: 'acknowledged', payoutRequest: payload.payoutRequest };
-  } catch (error) {
-    if (parseApiError(error).status === 404) return { status: 'safe_to_retry' };
+    if (payload.status === 'acknowledged' && payload.payoutRequest) {
+      return { status: 'acknowledged', payoutRequest: payload.payoutRequest };
+    }
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the payout POST's uncommitted transaction — absence
+    // is never proof. Every failure keeps the caller polling with its key.
     return { status: 'processing' };
   }
 }
@@ -312,9 +320,8 @@ const LOOKUP_MAX_DELAY_MS = 10_000;
 
 const waitMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Poll the lookup until it proves acknowledged / safe_to_retry or the
- *  budget runs out ('unresolved'). Mirrors services/auctions.ts
- *  reconcileBidOutcome. */
+/** Poll the lookup until it proves acknowledged or the budget runs out
+ *  ('unresolved'). Mirrors services/auctions.ts reconcileBidOutcome. */
 async function reconcilePayoutOutcome(
   userId: string,
   idempotencyKey: string,
@@ -398,15 +405,16 @@ export async function submitPayoutRequest(
       return { payoutRequest: outcome.payoutRequest, idempotent: true };
     }
 
+    // There is no "nothing was recorded" answer: the lookup can only prove
+    // a commit, never the absence of one — the payout row commits behind
+    // locks that can outlive this client's polling budget. Unknown-outcome
+    // is the honest terminal state; the caller keeps its key so any
+    // resubmission replays this attempt instead of minting a second payout
+    // beside one that may still commit.
     const err = toPayoutError(error, 'Unable to submit the withdrawal right now.');
-    if (outcome.status === 'safe_to_retry') {
-      err.safeToRetry = true;
-      err.message = 'No withdrawal was recorded. Please try again.';
-    } else {
-      err.outcomeUnknown = true;
-      err.message =
-        'We lost the connection while submitting — check payout activity before trying again, in case it went through.';
-    }
+    err.outcomeUnknown = true;
+    err.message =
+      'We lost the connection while submitting — check payout activity before trying again, in case it went through.';
     throw err;
   }
 }

@@ -266,9 +266,17 @@ export function useWithdrawSubmission({
             void reloadBalance?.();
           },
           onSafeToRetry: () => {
-            idempotencyKeyRef.current = null;
+            // The corrected payout lookup never reports this outcome — the
+            // payout row commits behind FOR UPDATE locks that can outlive
+            // the client's timeout, so absence is never proof (see
+            // lookupPayoutByIdempotencyKey). If a lookup ever reports it
+            // anyway, refuse to treat it as proof that no withdrawal was
+            // created: clearing the key here would let a retry mint a
+            // second payout while the first POST's transaction can still
+            // commit. Keep the key and give the same honest statement as
+            // an unresolved poll.
             setStep('form');
-            show('No withdrawal was created. Please try again.', 'info');
+            show('We could not confirm your withdrawal. Check your history before retrying.', 'info');
           },
           onUnresolved: () => {
             // Keep the idempotency key so a manual retry doesn't create
