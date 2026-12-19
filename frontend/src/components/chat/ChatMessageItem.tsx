@@ -27,6 +27,7 @@ import {
 import {
   voteInPollOnApi,
   unvoteInPollOnApi } from "../../services/chatApi";
+import { useStore } from "../../store/useStore";
 import {
   type Message,
   formatDateSeparator,
@@ -128,6 +129,17 @@ export function ChatMessageItem({
   // below). It used to reach the flat table in src/i18n/index.ts, which is English for every
   // language but three.
   const { t } = useAppTranslation('messaging');
+
+  // Chat-card display preferences (Chat Settings → Marketplace). These are
+  // the viewer's own per-account preferences (users.offers_in_chat_enabled /
+  // order_updates_in_chat_enabled, hydrated via hydrateChatPrivacy) — the
+  // emitters always write the card row for both parties; this gate decides
+  // what THIS viewer sees. Off → the message still renders as its plain
+  // deterministic body row ("Offer: £50", "Order shipped"): nothing is
+  // deleted, history stays intact, and toggling back restores the card.
+  // Accept/decline/counter remain fully available on the Offers screen.
+  const offersInChat = useStore((s) => s.offersInChatEnabled);
+  const orderUpdatesInChat = useStore((s) => s.orderUpdatesInChatEnabled);
 
   const handleLongPress = (m: Message) => {
     if (selectionMode) {
@@ -339,30 +351,66 @@ export function ChatMessageItem({
   }
 
   if (isChatCommerceCardMessage(msg)) {
-    const content = (
-      <ChatCommerceCard
-        key={msg.id}
-        message={msg}
-        spacingTop={spacingTop}
-        marginBottom={marginBottom}
-        isGroup={isGroup}
-        formatFromFiat={formatFromFiat}
-        navigation={navigation}
-        onAcceptOffer={onAcceptOffer}
-        onDeclineOffer={onDeclineOffer}
-        onCancelOffer={onCancelOffer}
-        onCounterOffer={onCounterOffer}
-        onOfferExpired={onOfferExpired}
-      />
-    );
-    return separatorBlock ? (
-      <View key={msg.id + "_group"}>
-        {separatorBlock}
-        {content}
-      </View>
-    ) : (
-      content
-    );
+    // Preference enforcement for the two card kinds the Chat Settings →
+    // Marketplace toggles promise to control ("Show offer cards inside
+    // transaction conversations", "Display shipping and delivery status
+    // cards"). The prefs are the viewer's own server-persisted account
+    // values (users.offers_in_chat_enabled / order_updates_in_chat_enabled,
+    // hydrated by hydrateChatPrivacy). The emitters write the card row for
+    // both parties; this gate decides what THIS viewer sees.
+    //
+    // Off → fall through to the plain bubble path below: the row's text
+    // carries the deterministic body the emitter stored ("Offer: £50",
+    // "Order shipped"), so the message stays in the thread — nothing is
+    // deleted, the counterparty is unaffected, and toggling the preference
+    // back restores the card immediately. Accept/decline/counter and
+    // receipt confirmation remain fully available on the Offers screen and
+    // Order detail. Every other card kind (listing share, purchase status,
+    // trusted system rows) has no toggle and always renders.
+    const cardPrefEnabled =
+      msg.type === "offer" || msg.type === "offer_declined"
+        ? offersInChat
+        : msg.type === "commerce_state"
+          ? orderUpdatesInChat
+          : true;
+    if (cardPrefEnabled) {
+      const content = (
+        <ChatCommerceCard
+          key={msg.id}
+          message={msg}
+          spacingTop={spacingTop}
+          marginBottom={marginBottom}
+          isGroup={isGroup}
+          formatFromFiat={formatFromFiat}
+          navigation={navigation}
+          onAcceptOffer={onAcceptOffer}
+          onDeclineOffer={onDeclineOffer}
+          onCancelOffer={onCancelOffer}
+          onCounterOffer={onCounterOffer}
+          onOfferExpired={onOfferExpired}
+        />
+      );
+      return separatorBlock ? (
+        <View key={msg.id + "_group"}>
+          {separatorBlock}
+          {content}
+        </View>
+      ) : (
+        content
+      );
+    }
+    // Gated off. A card without body text has nothing to degrade to —
+    // return the same null the plain path's no-content check would
+    // produce rather than an empty card.
+    if (!msg.text) {
+      return separatorBlock ? (
+        <View key={msg.id + "_group"}>
+          {separatorBlock}
+        </View>
+      ) : null;
+    }
+    // Otherwise fall through to the plain bubble path below — the body
+    // text is the deterministic line the emitter stored.
   }
 
   const isMedia = msg.type === "media" && msg.mediaUri;

@@ -43,6 +43,13 @@ vi.mock('../components/chat/ChatCommerceCard', () => ({
   ChatCommerceCard: () => null,
   isChatCommerceCardMessage: () => false,
 }));
+// The row subscribes to the two chat-card display prefs (Chat Settings →
+// Marketplace). This suite tests the reaction contract, not the prefs —
+// stub the store so the row's graph stays at the row.
+vi.mock('../store/useStore', () => ({
+  useStore: (selector: (s: Record<string, boolean>) => unknown) =>
+    selector({ offersInChatEnabled: true, orderUpdatesInChatEnabled: true }),
+}));
 vi.mock('../components/chat/PollMessageBubble', () => ({
   PollMessageBubble: () => null,
 }));
