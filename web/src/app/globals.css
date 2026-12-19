@@ -1355,6 +1355,26 @@ html[data-offline] body {
   padding-top: var(--offline-strip-h);
 }
 
+/* Fixture demo banner — the explicit NEXT_PUBLIC_DATA_MODE=fixture production
+   deployment marker (lib/dataMode). Same fixed-strip grammar as the offline
+   banner; the demo marker leads, so an offline strip stacks below it and the
+   body reserves both heights. */
+:root {
+  --fixture-strip-h: 34px;
+}
+.fixture-strip {
+  height: var(--fixture-strip-h);
+}
+html[data-fixture-demo] body {
+  padding-top: var(--fixture-strip-h);
+}
+html[data-fixture-demo] .offline-strip {
+  top: var(--fixture-strip-h);
+}
+html[data-fixture-demo][data-offline] body {
+  padding-top: calc(var(--fixture-strip-h) * 2);
+}
+
 .text-animation-preview {
   overflow: hidden;
   border: 1px solid var(--border-subtle, rgba(127, 127, 127, 0.22));

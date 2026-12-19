@@ -55,23 +55,43 @@ export interface BoardsTabSignal {
   isError: boolean;
   hasMore: boolean;
   isActiveTab: boolean;
+  /**
+   * The aggregate withheld this profile's social content from the viewer
+   * (private profile, non-follower). The gated viewer KEEPS the tab — the
+   * panels name the boundary ("only visible to followers") instead of the
+   * tab vanishing behind the withheld query — and the count is withheld:
+   * a gated projection's zero is not a fact. Mirrors the web workflow's
+   * `!canViewSocial` leg and the Looks tab's withheld-count rule on the
+   * same rail. The self profile never sets it.
+   */
+  socialContentGated?: boolean;
 }
 
 /**
  * Public-profile grammar (web parity): the tab renders while boards exist,
- * while the query is unsettled (loading / error / more pages), or while it
- * is the selected tab — and hides once a settled empty result proves the
- * member has no public boards.
+ * while the query is unsettled (loading / error / more pages), while it is
+ * the selected tab, or while the viewer is gated — and hides once a settled
+ * empty result proves the member has no public boards.
  */
 export function boardsTabVisible(signal: BoardsTabSignal): boolean {
-  return signal.boardCount > 0 || signal.isLoading || signal.isError || signal.hasMore || signal.isActiveTab;
+  return (
+    signal.socialContentGated === true ||
+    signal.boardCount > 0 ||
+    signal.isLoading ||
+    signal.isError ||
+    signal.hasMore ||
+    signal.isActiveTab
+  );
 }
 
 /**
- * Tab count honesty (web parity): while the board list is unsettled or a
- * next page exists, a number would claim a total the client cannot see —
- * the rail renders no count until the fully-loaded length is the truth.
+ * Tab count honesty (web parity): while the board list is unsettled, a next
+ * page exists, or the viewer is gated, a number would claim a total the
+ * client cannot see — the rail renders no count until the fully-loaded
+ * length is the truth.
  */
 export function boardsTabCount(signal: BoardsTabSignal): number | undefined {
-  return signal.isLoading || signal.isError || signal.hasMore ? undefined : signal.boardCount;
+  return signal.socialContentGated === true || signal.isLoading || signal.isError || signal.hasMore
+    ? undefined
+    : signal.boardCount;
 }

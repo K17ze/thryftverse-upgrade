@@ -291,8 +291,11 @@ Utilities: `pressable` (press feedback), `tnum`, `skeleton`, `clamp-1`,
   useUserByUsername(username), useReviews(userId), useConversations,
   useConversation(id), useSendMessage(id), useNotifications, useOrders,
   useMyListings.
-- Client: `@/lib/api/client` `data.*` — same surface as hooks. Fixture mode
-  is default (`NEXT_PUBLIC_DATA_MODE=fixture`); add new fixture data in a NEW
+- Client: `@/lib/api/client` `data.*` — same surface as hooks. Fixture mode is
+  an explicit choice (`NEXT_PUBLIC_DATA_MODE=fixture`) — never a silent
+  default: an API base alone selects live and a production build with neither
+  fails (`src/lib/dataMode.ts`); production fixture deployments render the
+  persistent `FixtureModeBanner` demo strip. Add new fixture data in a NEW
   file `src/lib/data/fixtures-<dept>.ts` and re-export — do NOT edit
   `fixtures.ts` (other agents own it).
 - Store: `@/lib/store/useStore` — wishlist, saved, bag (addToBag/removeFromBag/

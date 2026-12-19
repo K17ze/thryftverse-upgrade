@@ -32,9 +32,15 @@ remain source dependencies in the repository.
 Data modes (`.env`):
 
 ```env
-NEXT_PUBLIC_DATA_MODE=fixture            # default — bundled design dataset
-NEXT_PUBLIC_API_BASE_URL=http://localhost:4000  # backend/api base for live mode
+NEXT_PUBLIC_API_BASE_URL=http://localhost:4000  # backend/api base
+NEXT_PUBLIC_DATA_MODE=live                      # or "fixture" for the demo dataset
 ```
+
+`NEXT_PUBLIC_DATA_MODE` is never a silent default: an API base alone selects
+`live`, and a production build with neither an API base nor an explicit mode
+fails the build (`src/lib/dataMode.ts`). `fixture` is an explicit demo choice —
+a production fixture deployment renders a persistent "Demo deployment" strip
+(`FixtureModeBanner`) so the bundled dataset never passes for a live product.
 
 ### Live mode
 

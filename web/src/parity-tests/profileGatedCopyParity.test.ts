@@ -37,6 +37,12 @@ const NATIVE_HERO_PATH = fileURLToPath(
 const NATIVE_SCREEN_PATH = fileURLToPath(
   new URL('../../../frontend/src/screens/UserProfileScreen.tsx', import.meta.url),
 );
+const NATIVE_BOARDS_ITEMS_PATH = fileURLToPath(
+  new URL('../../../frontend/src/components/profile/boardItems.ts', import.meta.url),
+);
+const BACKEND_USERS_PATH = fileURLToPath(
+  new URL('../../../backend/api/src/routes/users.ts', import.meta.url),
+);
 const WEB_TABS_PATH = fileURLToPath(
   new URL('../../../web/src/components/profile/ProfileTabPanels.tsx', import.meta.url),
 );
@@ -194,5 +200,44 @@ describe('commerce-obligated surfaces stay visible to gated viewers', () => {
     // The native precedent — `reviewCount > 0` is the only gate.
     const native = read(NATIVE_SCREEN_PATH);
     expect(native).toContain("...(reviewCount > 0 ? [{ key: 'Reviews'");
+  });
+
+  it('the backend reports canViewShop unconditionally — commerce visibility is doctrine, not a viewer preference', () => {
+    // The web's closetVisible and native's unconditional Listings tab both
+    // rest on this line. A conditional flag would re-hide the commerce tabs
+    // for gated viewers on web while native stayed ungated — the divergence
+    // wave 58 recorded, reintroduced at the source of truth.
+    const src = read(BACKEND_USERS_PATH);
+    expect(src).toContain('const canViewShop = true;');
+  });
+});
+
+describe('gated social tabs keep the tab and name the boundary — both sides', () => {
+  // The privacy gate withholds the OWNER's social content (Looks, Boards,
+  // the follower graph); it never deletes the gated viewer's wayfinding.
+  // Both rails keep the social tabs with the count withheld and the panels
+  // naming the boundary. Native's Boards tab once hid behind the disabled
+  // query's settled-empty signal — the withheld query's zero read as
+  // absence, and the tab vanished while the Looks tab beside it stayed
+  // (wave 72 reconciliation of the gated-profile tab grammar).
+
+  it('the native boards-tab grammar keeps the gated viewer and withholds the count', () => {
+    const src = read(NATIVE_BOARDS_ITEMS_PATH);
+    expect(src).toContain('socialContentGated');
+    // The gate leg leads both projections — before the settled-empty hide.
+    expect(src).toMatch(/return \(\s*signal\.socialContentGated === true \|\|/);
+    expect(src).toMatch(/return signal\.socialContentGated === true \|\| signal\.isLoading/);
+    // The screen threads the aggregate's gate into the boards signal.
+    const screen = read(NATIVE_SCREEN_PATH);
+    expect(screen).toMatch(/boardsSignal = \{[^}]*socialContentGated/);
+  });
+
+  it('the web keeps the gated leg on both social tab spreads', () => {
+    const src = read(WEB_WORKFLOW_PATH);
+    // Looks and Boards each open with `!canViewSocial ||` — the gated
+    // viewer keeps the tab; the count-withholding legs follow the same rule
+    // (locked above in the web gated-copy wiring describe).
+    expect(src).toMatch(/\.\.\.\(!canViewSocial \|\|\s+looks\.length > 0/);
+    expect(src).toMatch(/\.\.\.\(!canViewSocial \|\|\s+boards\.length > 0/);
   });
 });

@@ -15,9 +15,10 @@ import TestRenderer, { act } from 'react-test-renderer';
  *   - moodboardsToBoardItems — Moodboard → collection-grid card projection
  *     (cover-first collage, itemCount, visibility → isPrivate, ms epoch).
  *   - boardsTabVisible / boardsTabCount — the tab stays rendered while the
- *     query is unsettled or selected, and hides once a settled empty page
- *     proves the member has none; the count stays hidden until the loaded
- *     length is the real total.
+ *     query is unsettled or selected, while the viewer is gated (the panel
+ *     then names the boundary), and hides once a settled empty page proves
+ *     the member has none; the count stays hidden until the loaded length is
+ *     the real total — and while the viewer is gated.
  *   - UserProfileListStates — the Boards branch renders the shared grid,
  *     plus skeleton / retryable error / handle-grammar empty states.
  */
@@ -275,6 +276,21 @@ describe('boards tab visibility grammar', () => {
     expect(boardsTabCount({ ...base, hasMore: true, boardCount: 24 })).toBeUndefined();
     expect(boardsTabCount({ ...base, boardCount: 3 })).toBe(3);
     expect(boardsTabCount(base)).toBe(0);
+  });
+
+  it('keeps the tab for a gated viewer and withholds the count — the panel names the boundary', () => {
+    // Web parity (usePublicProfileWorkflow's `!canViewSocial` leg) and this
+    // rail's own Looks-tab rule: the gated viewer keeps the tab. The boards
+    // query is disabled when gated, so its settled-empty signal alone would
+    // drop the tab — and the withheld query's zero must never render as a
+    // count ("0 Boards" would be a gated projection's zero as fact).
+    expect(boardsTabVisible({ ...base, socialContentGated: true })).toBe(true);
+    expect(boardsTabCount({ ...base, socialContentGated: true, boardCount: 0 })).toBeUndefined();
+  });
+
+  it('an explicitly ungated signal behaves exactly as before the gate leg existed', () => {
+    expect(boardsTabVisible({ ...base, socialContentGated: false })).toBe(false);
+    expect(boardsTabCount({ ...base, socialContentGated: false, boardCount: 3 })).toBe(3);
   });
 });
 

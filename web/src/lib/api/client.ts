@@ -1,6 +1,8 @@
 /**
  * Data access layer — one interface, two backends:
- *  - "fixture": bundled design dataset (NEXT_PUBLIC_DATA_MODE=fixture, default)
+ *  - "fixture": bundled design dataset (NEXT_PUBLIC_DATA_MODE=fixture — an
+ *    explicit demo choice; production fails closed without an API base or an
+ *    explicit mode, and an API base alone selects live — see lib/dataMode)
  *  - "live":    the Thryftverse backend API (backend/api routes, same as mobile)
  *
  * Screens consume hooks from lib/hooks — never fetch directly.

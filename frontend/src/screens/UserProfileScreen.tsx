@@ -291,13 +291,18 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // while the boards query is unsettled (loading / error / more pages) or
   // selected, and hides only once a settled empty page proves the member
   // has no public boards. The count follows the same truth rule — hidden
-  // until the fully-loaded length is the real total.
+  // until the fully-loaded length is the real total. A gated viewer keeps
+  // the tab (web's `!canViewSocial` leg, and this rail's own Looks-tab
+  // rule): the boards query stays disabled — no wasted request — and the
+  // panel names the boundary instead of the tab vanishing behind the
+  // withheld query, whose settled-empty signal must not read as absence.
   const boardsSignal = {
     boardCount: boards.length,
     isLoading: boardsLoading,
     isError: boardsError,
     hasMore: boardsHasMore,
     isActiveTab: activeTab === 'Boards',
+    socialContentGated,
   };
   const tabs: { key: TabKey; label: string; count?: number }[] = [
     { key: 'Listings', label: t('tabs.listings'), count: activeCount + soldCount },
