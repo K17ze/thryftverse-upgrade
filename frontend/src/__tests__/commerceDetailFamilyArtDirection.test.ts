@@ -142,8 +142,13 @@ describe('commerce-detail family art direction (spec 05)', () => {
       const src = readDetailComponent('CommerceDetailStateDock');
       expect(src).toContain('rowStacked');
       expect(src).toContain('actionClusterStacked');
-      expect(src).toContain('primaryActionStacked');
-      expect(src).toContain('secondaryActionStacked');
+      // The action rungs' stacked geometry lives in the dock's one button
+      // owner (wave 92 item 1) — the dock passes `stacked`, the button
+      // declares the rungs.
+      const button = readDetailComponent('CommerceDockButton');
+      expect(button).toContain('primaryActionStacked');
+      expect(button).toContain('secondaryActionStacked');
+      expect(src).toContain('stacked={shouldStack}');
     });
 
     it('uses useWindowDimensions for responsive layout', () => {
@@ -155,17 +160,62 @@ describe('commerce-detail family art direction (spec 05)', () => {
   // ── §5 Restrained radii ──
   describe('restrained radii', () => {
     it('primary action uses full-pill radius (not 24)', () => {
-      const src = readDetailComponent('CommerceDetailStateDock');
-      expect(src).toContain('Radius.full');
-      expect(src).not.toMatch(/borderRadius: Radius.xxl/);
+      // The action rungs' radius grammar lives in CommerceDockButton — the
+      // dock's one button owner (wave 92 item 1).
+      const button = readDetailComponent('CommerceDockButton');
+      expect(button).toContain('Radius.full');
+      expect(button).not.toMatch(/borderRadius: Radius.xxl/);
     });
 
     it('thumbnail uses medium Radius', () => {
       const src = readDetailComponent('CommerceDetailStateDock');
-      // Thumbnail uses Radius.md; primary and secondary use Radius.full
+      // Thumbnail uses Radius.md; the dock's buttons use Radius.full in
+      // CommerceDockButton.
       const matches = src.match(/Radius\.md/g);
       expect(matches).toBeTruthy();
       expect(matches!.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  // ── §4b The dock's one button owner (wave 92 item 1 — eBay 6.280 audit) ──
+  describe('dock button ownership', () => {
+    it('both dock action slots render through CommerceDockButton', () => {
+      const src = readDetailComponent('CommerceDetailStateDock');
+      // One primitive for the dock, not a new global: the primary and
+      // secondary slots both render through it, and the dock keeps only
+      // the policy (slot, emphasis, stacking, the commitment haptic).
+      const renders = src.match(/<CommerceDockButton/g) ?? [];
+      expect(renders).toHaveLength(2);
+      expect(src).toContain("slot=\"primary\"");
+      expect(src).toContain("slot=\"secondary\"");
+    });
+
+    it('the dock composes no pressable of its own', () => {
+      // Press, state and geometry have a single owner. If a hand-composed
+      // AnimatedPressable/Pressable ever returns to the dock shell, the
+      // dock's buttons are being forked again — this fails here first.
+      const src = readDetailComponent('CommerceDetailStateDock');
+      expect(src).not.toMatch(/AnimatedPressable/);
+      expect(src).not.toMatch(/<Pressable/);
+    });
+
+    it('the dock still owns the commitment haptic, not the button', () => {
+      const dock = readDetailComponent('CommerceDetailStateDock');
+      const button = readDetailComponent('CommerceDockButton');
+      expect(dock).toContain('haptic.medium()');
+      // The button passes no hapticFeedback prop — AnimatedPressable's
+      // silent default holds so the dock's handlePress stays the only
+      // haptic source (no double-fire on a committing press). Matched as
+      // the prop syntax, not the word: the button's docblock names the
+      // prop it deliberately does not pass.
+      expect(button).not.toMatch(/hapticFeedback\s*=/);
+    });
+
+    it('the button keeps the dock geometry tokens', () => {
+      const button = readDetailComponent('CommerceDockButton');
+      expect(button).toContain('DockConstants.primaryButtonHeight');
+      expect(button).toContain('DockConstants.secondaryButtonHeight');
+      expect(button).toContain('DockConstants.primaryActionMinWidth');
     });
   });
 

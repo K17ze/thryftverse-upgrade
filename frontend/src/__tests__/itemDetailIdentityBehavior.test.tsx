@@ -113,6 +113,20 @@ describe('truthful product identity', () => {
     expect(derive({ ...listing, originalPrice: Infinity }).hasDiscount).toBe(false);
   });
 
+  it('gives the gallery a caption card only for long-form description copy (wave 92 item 2)', () => {
+    // The gallery's editorial story page carries the seller's own copy, and
+    // only when the body collapses it: above the long-form threshold the
+    // card carries the trimmed description; at or below it — or absent,
+    // blank, whitespace-only — the card fails closed and never renders.
+    const long = 'a'.repeat(121);
+    expect(derive({ ...listing, description: long }).captionCard).toEqual({ text: long });
+    expect(derive({ ...listing, description: `  ${long}  ` }).captionCard).toEqual({ text: long });
+    expect(derive({ ...listing, description: 'a'.repeat(120) }).captionCard).toBeNull();
+    expect(derive({ ...listing, description: '' }).captionCard).toBeNull();
+    expect(derive({ ...listing, description: null }).captionCard).toBeNull();
+    expect(derive({ ...listing, description: '   \n  ' }).captionCard).toBeNull();
+  });
+
   it('renders measured response time as a complete fact and keeps inferred speed hidden', async () => {
     const seller = { id: 'seller', username: 'seller', rating: 5, reviewCount: 1, responseTimeLabel: 'in 1h', avgResponseHours: 1 };
     let renderer!: TestRenderer.ReactTestRenderer;

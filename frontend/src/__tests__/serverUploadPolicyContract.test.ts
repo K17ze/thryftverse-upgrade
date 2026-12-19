@@ -104,6 +104,11 @@ function serverStatedPolicy() {
     scope: 'listing' as const,
     formats: serverListingFormats(),
     maxCount: numberAfter(serverPolicySource, 'maxCount', 'item count'),
+    recommendedPhotoCount: numberAfter(
+      serverPolicySource,
+      'recommendedPhotoCount',
+      'recommended photo count',
+    ),
     maxImageSizeBytes: configDefault('s3MaxImageUploadBytes'),
     maxVideoSizeBytes: configDefault('s3MaxVideoUploadBytes'),
     maxVideoDurationMs: numberAfter(serverPolicySource, 'maxVideoDurationMs', 'clip length'),
@@ -137,6 +142,7 @@ describe('the server emits the contract the client parser reads', () => {
   const keys = [
     'formats',
     'maxCount',
+    'recommendedPhotoCount',
     'maxImageSizeBytes',
     'maxVideoSizeBytes',
     'maxVideoDurationMs',
@@ -183,6 +189,7 @@ describe('a server-stated spec reaches the picker through the real parser', () =
     expect(spec).not.toBeNull();
     expect(spec!.source).toBe('server');
     expect(spec!.maxCount).toBe(stated.maxCount);
+    expect(spec!.recommendedPhotoCount).toBe(stated.recommendedPhotoCount);
     expect(spec!.maxImageSizeBytes).toBe(stated.maxImageSizeBytes);
     expect(spec!.maxVideoSizeBytes).toBe(stated.maxVideoSizeBytes);
     expect(spec!.maxVideoDurationMs).toBe(stated.maxVideoDurationMs);
@@ -223,6 +230,7 @@ describe('shipping the route moves authority, not permissions', () => {
   it('states the caps the app has already been enforcing', () => {
     const stated = serverStatedPolicy();
     expect(stated.maxCount).toBe(LISTING_MEDIA_SPEC_FALLBACK.maxCount);
+    expect(stated.recommendedPhotoCount).toBe(LISTING_MEDIA_SPEC_FALLBACK.recommendedPhotoCount);
     expect(stated.maxImageSizeBytes).toBe(LISTING_MEDIA_SPEC_FALLBACK.maxImageSizeBytes);
     expect(stated.maxVideoSizeBytes).toBe(LISTING_MEDIA_SPEC_FALLBACK.maxVideoSizeBytes);
     expect(stated.maxVideoDurationMs).toBe(LISTING_MEDIA_SPEC_FALLBACK.maxVideoDurationMs);
@@ -235,6 +243,22 @@ describe('shipping the route moves authority, not permissions', () => {
     // picker already refuses.
     expect(stated.coachingMinImageShortSide).toBeGreaterThan(stated.minImageWidth);
     expect(stated.coachingMinImageShortSide).toBeGreaterThan(stated.minImageHeight);
+    // The recommendation coaches toward a count the same policy allows —
+    // never at or past the cap it states.
+    expect(stated.recommendedPhotoCount).toBeGreaterThan(0);
+    expect(stated.recommendedPhotoCount).toBeLessThan(stated.maxCount);
+  });
+
+  it('clamps a stated recommendation that reaches past the stated maximum', () => {
+    const stated = serverStatedPolicy();
+    const spec = parseListingMediaSpec({ policy: { ...stated, recommendedPhotoCount: stated.maxCount + 5 } });
+    expect(spec?.recommendedPhotoCount).toBe(stated.maxCount);
+    // An absent recommendation degrades to the pinned one, never to zero or
+    // a fabricated number.
+    const withoutRecommendation = parseListingMediaSpec({
+      policy: { ...stated, recommendedPhotoCount: undefined },
+    });
+    expect(withoutRecommendation?.recommendedPhotoCount).toBe(LISTING_MEDIA_SPEC_FALLBACK.recommendedPhotoCount);
   });
 
   it('offers the same media formats the fallback offers, so no picker gains or loses a kind', () => {

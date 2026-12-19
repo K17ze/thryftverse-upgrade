@@ -94,11 +94,21 @@ describe('listingMediaPolicy - derived from what the server already enforces', (
   it('holds the product caps the app has been enforcing client-side, unchanged', () => {
     const policy = listingMediaPolicy('listing')!;
     expect(policy.maxCount).toBe(LISTING_PRODUCT_CAPS.maxCount);
+    expect(policy.recommendedPhotoCount).toBe(LISTING_PRODUCT_CAPS.recommendedPhotoCount);
     expect(policy.maxVideoDurationMs).toBe(LISTING_PRODUCT_CAPS.maxVideoDurationMs);
     expect(policy.minImageWidth).toBe(LISTING_PRODUCT_CAPS.minImageWidth);
     expect(policy.minImageHeight).toBe(LISTING_PRODUCT_CAPS.minImageHeight);
     expect(policy.coachingMinImageShortSide).toBe(LISTING_PRODUCT_CAPS.coachingMinImageShortSide);
     expect(LISTING_PRODUCT_CAPS.maxCount).toBeLessThanOrEqual(40);
+  });
+
+  it('states a recommended photo count inside the stated maximum', () => {
+    // The recommendation coaches toward a count the policy itself allows;
+    // a recommended count at or above maxCount would tell the seller to
+    // fill the listing to its cap, and one at zero would recommend nothing.
+    const policy = listingMediaPolicy('listing')!;
+    expect(policy.recommendedPhotoCount).toBeGreaterThan(0);
+    expect(policy.recommendedPhotoCount).toBeLessThan(policy.maxCount);
   });
 
   it('states the coaching floor above the hard usability floor', () => {
@@ -124,8 +134,8 @@ describe('GET /uploads/policy', () => {
     expect(body.policy.formats.length).toBeGreaterThan(0);
     expect(body.policy.formats.map((format: { mimeType: string }) => format.mimeType))
       .toContain('image/jpeg');
-    for (const key of ['maxCount', 'maxImageSizeBytes', 'maxVideoSizeBytes', 'maxVideoDurationMs',
-      'minImageWidth', 'minImageHeight', 'coachingMinImageShortSide']) {
+    for (const key of ['maxCount', 'recommendedPhotoCount', 'maxImageSizeBytes', 'maxVideoSizeBytes',
+      'maxVideoDurationMs', 'minImageWidth', 'minImageHeight', 'coachingMinImageShortSide']) {
       expect(body.policy[key]).toBeTypeOf('number');
       expect(body.policy[key]).toBeGreaterThan(0);
     }

@@ -78,6 +78,7 @@ vi.mock('expo-image-picker', () => ({
 vi.mock('../services/listingMediaSpec', () => {
   const spec = {
     maxCount: 10,
+    recommendedPhotoCount: 3,
     maxImageSizeBytes: 20 * 1024 * 1024,
     maxVideoSizeBytes: 100 * 1024 * 1024,
     maxVideoDurationMs: 60_000,

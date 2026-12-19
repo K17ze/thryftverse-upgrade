@@ -1014,7 +1014,7 @@
       "addPhotosTitle": "시작하려면 사진을 추가하세요",
       "addPhotosSubtitle": "조명이 좋은 여러 각도의 사진이 더 빨리 팔립니다.",
       "photoTips": "사진 팁",
-      "photoTipsMin": "최소 3장 권장",
+      "photoTipsMin": "최소 {{count}}장 권장",
       "photoTipLighting": "좋은 조명",
       "photoTipAngles": "모든 각도 표시",
       "photoTipBackground": "자연스러운 배경",

@@ -29,7 +29,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Control, HitSlop, LetterSpacing, PressScale, Radius, Space, Stroke, ZIndex } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -220,6 +220,68 @@ function formatVideoTime(seconds: number): string {
   const s = Math.floor(seconds % 60);
   return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
+
+/**
+ * The pager's caption-card page type (eBay 6.280 audit, wave 92 item 2 —
+ * `CaptionImageMediaCard`). One non-photo page appended after the media
+ * pages through the FlatList's own trailing-page slot, so the media index
+ * space — count badge, dots, fullscreen viewer, thumbnail rail, analytics —
+ * stays photography-only and the card is never counted as a photo.
+ *
+ * Editorial tone: the seller's own long-form copy set in the app's editorial
+ * serif, on the canvas the page below the hero already uses, so swiping
+ * past the last photograph reads as the page continuing into the item's
+ * story. Fail-closed: the caller supplies the card only when real caption
+ * copy exists; this page renders nothing for absent or blank text, and an
+ * empty card never exists. No gestures, no press target, no zoom — it is a
+ * reading page, not media.
+ */
+export interface CaptionCard {
+  /** The editorial caption copy — real listing copy, never generated. */
+  text: string;
+}
+
+function CaptionPage({ text, width, height }: {
+  text: string;
+  width: number;
+  height: number;
+}) {
+  const { colors } = useAppTheme();
+  const captionStyles = useMemo(() => createCaptionStyles(colors), [colors]);
+  return (
+    <View
+      style={[
+        captionStyles.page,
+        { width, height, backgroundColor: colors.background },
+      ]}
+    >
+      <Text
+        style={[captionStyles.text, { color: colors.textPrimary }]}
+        numberOfLines={5}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+const createCaptionStyles = (colors: ThemeColors) => StyleSheet.create({
+  // A full pager page on the canvas — the same background the media pages
+  // sit on, so the swipe from photograph to story is one continuous surface.
+  page: {
+    justifyContent: 'center',
+    paddingHorizontal: Space.lg },
+  // The app's editorial serif — the voice reserved for authored moments
+  // (auction lot titles, editorial headers), here carrying the seller's own
+  // long-form copy. Capped at five lines: the card is the story's opening,
+  // the item-details section below owns the full text.
+  text: {
+    fontSize: TypographyV2.editorialTitle.size,
+    lineHeight: TypographyV2.editorialTitle.lineHeight,
+    fontFamily: TypographyV2.editorialTitle.fontFamily,
+    letterSpacing: TypographyV2.editorialTitle.letterSpacing },
+});
 
 function VideoPage({
   item,
@@ -830,6 +892,14 @@ export interface CommerceMediaStageProps {
   mediaLabel?: string;
   /** The detail viewer or another covering surface owns playback while open. */
   playbackSuspended?: boolean;
+  /**
+   * Opt-in editorial caption card — one non-photo page appended after the
+   * media pages (eBay's CaptionImageMediaCard pattern, wave 92 item 2).
+   * Fail-closed: the card renders only when `text` carries real copy;
+   * absent or blank text appends nothing. The caller owns the data truth —
+   * this stage never generates or truncates copy into existence.
+   */
+  captionCard?: CaptionCard | null;
 }
 
 export function CommerceMediaStage({
@@ -867,7 +937,8 @@ export function CommerceMediaStage({
   showPageIndicator = true,
   category,
   mediaLabel,
-  playbackSuspended = false }: CommerceMediaStageProps) {
+  playbackSuspended = false,
+  captionCard = null }: CommerceMediaStageProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
@@ -968,6 +1039,18 @@ export function CommerceMediaStage({
   });
 
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 });
+  // The caption-card page — appended through the pager's own trailing-page
+  // slot so it never enters the media index space (count badge, dots,
+  // fullscreen, rail and analytics all keep counting photographs).
+  // Fail-closed: blank or absent copy appends no page. Keyed on the text
+  // so a paging re-render never rebuilds the footer element.
+  const captionText = captionCard?.text.trim() ?? '';
+  const captionPage = useMemo(
+    () => (captionText.length > 0 ? (
+      <CaptionPage text={captionText} width={screenWidth} height={heroHeight} />
+    ) : null),
+    [captionText, screenWidth, heroHeight],
+  );
   const belowMedia = thumbnailPlacement === 'below';
   const showGalleryInRail = belowMedia && showThumbnailStrip;
   const hasVideo = mediaItems.some((mediaItem) => mediaItem.kind === 'video');
@@ -1094,6 +1177,7 @@ export function CommerceMediaStage({
         onScrollBeginDrag={onScrollBeginDrag}
         scrollEnabled={scrollEnabled}
         viewabilityConfig={viewabilityConfig.current}
+        ListFooterComponent={captionPage ?? undefined}
         renderItem={({ item, index }) =>
           item.kind === 'video' ? (
             <VideoPage

@@ -1,5 +1,6 @@
 import { type SharedValue } from 'react-native-reanimated';
 import { CommerceMediaStage } from '../../commerce';
+import type { CaptionCard } from '../../commerce/CommerceMediaStage';
 import type { ProductMediaItem } from '../../../platform/product';
 
 export interface CommerceMediaHeroProps {
@@ -22,12 +23,16 @@ export interface CommerceMediaHeroProps {
   showThumbnailStrip: boolean;
   playbackSuspended?: boolean;
   mediaLabel?: string;
+  /** Opt-in editorial caption card appended after the media pages —
+   *  the caller owns the data truth; the stage renders nothing for
+   *  absent or blank copy (wave 92 item 2). */
+  captionCard?: CaptionCard | null;
 }
 
 export function CommerceMediaHero({
   media, category, objectId, isSold, scrollY, onDoubleTap, onMediaLongPress, onZoomStart,
   onOpenFullscreen, heightFraction, initialIndex, onActiveIndexChange, bigHeartOpacity,
-  bigHeartScale, showThumbnailStrip, playbackSuspended, mediaLabel,
+  bigHeartScale, showThumbnailStrip, playbackSuspended, mediaLabel, captionCard,
 }: CommerceMediaHeroProps) {
   return (
     <CommerceMediaStage
@@ -43,6 +48,7 @@ export function CommerceMediaHero({
       onOpenFullscreen={onOpenFullscreen}
       playbackSuspended={playbackSuspended}
       mediaLabel={mediaLabel}
+      captionCard={captionCard}
       heightFraction={heightFraction}
       capIntrinsicHeight
       initialIndex={initialIndex}

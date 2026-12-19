@@ -3,6 +3,7 @@ import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { FontFamily, LetterSpacing, Radius, Space } from '../../../theme/designTokens'
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { AnnotatedText } from './AnnotatedText';
 import type {
   CommerceDetailFamily,
   CommerceDetailIdentityDensity } from './types';
@@ -123,28 +124,25 @@ export function CommerceDetailIdentity({
 
       {(showPrimaryValue || showOriginalValue || showDiscountBadge) && (
         <View style={styles.valueRow}>
-          {showPrimaryValue ? (
-            <Text
-              style={[
-                styles.primaryValue,
-                isMedia && styles.primaryValueMedia,
-                { color: isMedia ? colors.scrimTextPrimary : colors.textPrimary },
+          {/* The price pair renders through the transactional annotated-text
+              primitive — one owner for the emphasis grammar (wave 92 item
+              3). The runs are client-derived from real facts (the price
+              pair, hasDiscount); the discount badge keeps its own
+              containment because a badge is a status surface, not a run of
+              text. Accessibility note: the pair reads as ONE text element
+              ("£120.00 £150.00") instead of two — it is one price
+              statement, current value plus its superseded original. */}
+          {(showPrimaryValue || showOriginalValue) ? (
+            <AnnotatedText
+              segments={[
+                ...(showPrimaryValue
+                  ? [{ text: showPrimaryValue, role: 'price' as const }]
+                  : []),
+                ...(showOriginalValue
+                  ? [{ text: showOriginalValue, role: 'strike' as const }]
+                  : []),
               ]}
-              accessibilityRole="text"
-            >
-              {showPrimaryValue}
-            </Text>
-          ) : null}
-          {showOriginalValue ? (
-            <Text
-              style={[
-                styles.originalValue,
-                { color: isMedia ? colors.scrimTextSecondary : colors.textMuted },
-              ]}
-              accessibilityRole="text"
-            >
-              {showOriginalValue}
-            </Text>
+            />
           ) : null}
           {showDiscountBadge ? (
             <View style={[styles.discountBadge, { backgroundColor: colors.danger }]}>
@@ -265,32 +263,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexWrap: 'wrap',
     gap: Space.sm,
     marginTop: Space.sm },
-  // Per Design.md: the in-page product price is the primary price
-  // anchor — larger than a line item (priceList 20px) but smaller
-  // than a checkout total (priceLarge 28px). 22px matches the
-  // media-tone variant. The dock carries its own priceList (20px)
-  // value, so the identity price remains the visual anchor while
-  // the dock is the actionable repetition.
-  primaryValue: {
-    fontSize: TypographyV2.priceList.size + 2,
-    lineHeight: TypographyV2.priceList.lineHeight + 3,
-    fontFamily: TypographyV2.priceList.fontFamily,
-    fontVariant: ['tabular-nums'] },
-  primaryValueMedia: {
-    fontSize: TypographyV2.priceList.size + 2,
-    lineHeight: TypographyV2.priceList.lineHeight + 3,
-    textShadowColor: colors.shadow,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 8 },
-  // Strikethrough original price — quiet, muted, line-through.
-  // Depop/eBay pattern: shows the savings visually without requiring
-  // the user to read the secondary line.
-  originalValue: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily,
-    textDecorationLine: 'line-through',
-    fontVariant: ['tabular-nums'] },
+  // The price pair's voice moved into AnnotatedText's role map
+  // (`price` / `strike`) — the transactional emphasis grammar has one
+  // owner (wave 92 item 3). The media-tone price variants went with it:
+  // only the direct family shows price in identity and the direct family
+  // renders on canvas, so a media-tone value row never exists.
   // Discount badge — small danger-tinted pill with the savings %.
   // eBay pattern: draws the eye to the deal without dominating.
   discountBadge: {

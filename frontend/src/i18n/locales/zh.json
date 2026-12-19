@@ -1014,7 +1014,7 @@
       "addPhotosTitle": "添加照片以开始",
       "addPhotosSubtitle": "光线充足的多角度照片卖得更快。",
       "photoTips": "拍照技巧",
-      "photoTipsMin": "建议至少 3 张照片",
+      "photoTipsMin": "建议至少 {{count}} 张照片",
       "photoTipLighting": "光线充足",
       "photoTipAngles": "展示所有角度",
       "photoTipBackground": "自然背景",

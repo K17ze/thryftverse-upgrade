@@ -49,6 +49,16 @@ export interface ListingMediaPolicy {
   formats: MediaFormatPolicy[];
   /** Media items a single listing may carry. */
   maxCount: number;
+  /**
+   * The recommended minimum photo count for a listing — the number the
+   * composer's "Min N photos recommended" guidance states. Advisory like
+   * the coaching floor: nothing rejects a thinner set, the seller simply
+   * has not reached the count the guidance recommends. Stated here so the
+   * number the seller reads is the number the API states, not a constant
+   * smuggled into client copy (wave 92 item 4 — the guidance set is
+   * server-stated per facet).
+   */
+  recommendedPhotoCount: number;
   maxImageSizeBytes: number;
   maxVideoSizeBytes: number;
   maxVideoDurationMs: number;
@@ -78,6 +88,12 @@ export interface ListingMediaPolicy {
  */
 export const LISTING_PRODUCT_CAPS = {
   maxCount: 10,
+  // The recommended photo count the composer's guidance states. It repeats
+  // the number the client copy has recommended since the sell flow shipped
+  // ("Min 3 photos recommended") — shipping it here moves the authority for
+  // that number to the policy, the same move the caps above made. Advisory:
+  // a two-photo listing publishes; the guidance simply has not been reached.
+  recommendedPhotoCount: 3,
   maxVideoDurationMs: 60 * 1000,
   minImageWidth: 200,
   minImageHeight: 200,
@@ -120,6 +136,7 @@ export function listingMediaPolicy(scope: string): ListingMediaPolicy | null {
     scope: 'listing',
     formats: listingMediaFormats(),
     maxCount: LISTING_PRODUCT_CAPS.maxCount,
+    recommendedPhotoCount: LISTING_PRODUCT_CAPS.recommendedPhotoCount,
     maxImageSizeBytes: maxUploadBytesForContentType('image/jpeg'),
     maxVideoSizeBytes: maxUploadBytesForContentType('video/mp4'),
     maxVideoDurationMs: LISTING_PRODUCT_CAPS.maxVideoDurationMs,

@@ -8,12 +8,8 @@ import { ListingMediaStudio } from '../listing/ListingMediaStudio';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingMediaDraftItem, MediaEditResult } from '../../utils/mediaUploadAsset';
 import type { UploadQueueItem } from '../../services/mediaUploadQueue';
-import { countLowResolutionPhotos } from './photoQualityCoaching';
+import { listingPhotoGuidance } from './photoGuidance';
 import { sellFormStyles as styles } from './sellFormStyles';
-
-/** The "Min N photos recommended" threshold the photoTips copy states —
- *  the hint hides at-or-above it (the guidance has done its job). */
-export const SELL_PHOTO_TIPS_RECOMMENDED = 3;
 
 interface SellMediaSectionProps {
   /** "Draft restored" one-line hint — a restored draft with media but no
@@ -27,6 +23,11 @@ interface SellMediaSectionProps {
    *  only from real measured dimensions against this floor; a non-positive
    *  floor renders nothing (fail-closed). */
   photoQualityFloor: number;
+  /** Server-stated recommended photo count —
+   *  `ListingMediaSpec.recommendedPhotoCount`. The count rule's threshold;
+   *  the guidance copy states this number, so the seller reads the number
+   *  the API states (wave 92 item 4). */
+  recommendedPhotoCount: number;
   errorText?: string;
   isOffline: boolean;
   onPickFromLibrary: () => void;
@@ -44,6 +45,12 @@ interface SellMediaSectionProps {
  * grammar (media → description → pills → price → shipping). The empty
  * state is the primary action; once items exist the studio owns add,
  * reorder, remove, retry and transform.
+ *
+ * The photo guidance is the ordered server-stated set from
+ * `listingPhotoGuidance` — count guidance while the draft is below the
+ * recommended minimum, then the resolution verdict over real measured
+ * dimensions. The studio below owns the maximum-count rule (its "N of M"
+ * counter and limit line already state the policy's own number).
  */
 export function SellMediaSection({
   showDraftHint,
@@ -51,6 +58,7 @@ export function SellMediaSection({
   queueItems,
   maxCount,
   photoQualityFloor,
+  recommendedPhotoCount,
   errorText,
   isOffline,
   onPickFromLibrary,
@@ -66,11 +74,16 @@ export function SellMediaSection({
   // flat table never carried these keys, which is why they sat dead.
   const { t: tListing } = useAppTranslation('listing');
 
-  // Server-stated quality coaching — the count of photos whose REAL measured
-  // short side (server-confirmed geometry when present, picker-measured
-  // otherwise) falls under the floor. Fail-closed: unmeasured photos are
-  // never counted, so zero measured facts renders no line at all.
-  const lowResolutionCount = countLowResolutionPhotos(items, queueItems, photoQualityFloor);
+  // The ordered, server-stated guidance set for this draft. Every rule's
+  // number comes from the policy; every verdict from real measured facts.
+  // Fail-closed throughout: no measured facts render no line.
+  const guidance = listingPhotoGuidance({
+    coachingFloorPx: photoQualityFloor,
+    recommendedPhotoCount,
+    items,
+    queueItems,
+  });
+
   return (
     <View onLayout={onSectionLayout} collapsable={false}>
       {/* Draft-restored hint — confirms previous work is back without being
@@ -84,43 +97,40 @@ export function SellMediaSection({
         </View>
       ) : null}
 
-      {/* Photo-guidance hint — eBay's "min N photos" coaching (R3§3).
-          Rendered only while the seller has started but not yet reached
-          the recommended count; the keys were already in the catalogue
-          but never rendered (R5#3 dead keys). */}
-      {items.length > 0 && items.length < SELL_PHOTO_TIPS_RECOMMENDED ? (
-        <View style={styles.draftHintRow} testID="sell-photo-tips">
-          <AppIcon name="camera" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.draftHintText, { color: colors.textSecondary }]}>
-              {`${tListing('create.photoTips')} — ${tListing('create.photoTipsMin')}`}
-            </Text>
-            <Text style={[styles.draftHintText, { color: colors.textMuted }]}>
-              {[
-                tListing('create.photoTipLighting'),
-                tListing('create.photoTipAngles'),
-                tListing('create.photoTipBackground'),
-              ].join(' · ')}
+      {/* The ordered guidance set — eBay's per-facet coaching (R3§3), each
+          rule rendered in the existing hint grammar. Count first (the
+          seller has started but not reached the server-stated recommendation),
+          then the resolution verdict (real measured dimensions under the
+          server-stated floor — never a score, never blocking). */}
+      {guidance.activeRules.map((rule) =>
+        rule.facet === 'count' ? (
+          <View key="photo-count-guidance" style={styles.draftHintRow} testID="sell-photo-tips">
+            <AppIcon name="camera" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.draftHintText, { color: colors.textSecondary }]}>
+                {`${tListing('create.photoTips')} — ${tListing('create.photoTipsMin', { count: rule.recommendedPhotoCount })}`}
+              </Text>
+              <Text style={[styles.draftHintText, { color: colors.textMuted }]}>
+                {[
+                  tListing('create.photoTipLighting'),
+                  tListing('create.photoTipAngles'),
+                  tListing('create.photoTipBackground'),
+                ].join(' · ')}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View key="photo-resolution-guidance" style={styles.draftHintRow} testID="sell-photo-low-resolution">
+            <AppIcon name="alert-circle" size={IconSize.sm} color="warningText" opticalCenter accessible={false} />
+            <Text style={[styles.draftHintText, { color: colors.warningText }]}>
+              {tListing('create.photoLowResolution', {
+                count: rule.lowCount,
+                floor: rule.floorPx,
+              })}
             </Text>
           </View>
-        </View>
-      ) : null}
-
-      {/* Low-resolution note — the quiet per-photo verdict. Rendered only
-          when real measured dimensions cross the server-stated floor: one
-          muted warning line in the existing hint grammar, never a score,
-          never blocking. Unmeasured photos produce no verdict (fail-closed). */}
-      {lowResolutionCount > 0 ? (
-        <View style={styles.draftHintRow} testID="sell-photo-low-resolution">
-          <AppIcon name="alert-circle" size={IconSize.sm} color="warningText" opticalCenter accessible={false} />
-          <Text style={[styles.draftHintText, { color: colors.warningText }]}>
-            {tListing('create.photoLowResolution', {
-              count: lowResolutionCount,
-              floor: photoQualityFloor,
-            })}
-          </Text>
-        </View>
-      ) : null}
+        ),
+      )}
 
       {items.length === 0 ? (
         <EmptyState

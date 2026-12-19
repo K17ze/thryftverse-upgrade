@@ -34,7 +34,6 @@ import {
   formatSpecificLabel,
   formatSpecificValue,
 } from '../components/sell/SellItemSpecificsSection';
-import { SELL_PHOTO_TIPS_RECOMMENDED } from '../components/sell/SellMediaSection';
 import type { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
 import type { ListingMode } from '../constants/listingModes';
 
@@ -632,6 +631,9 @@ describe('SellProgressBanner', () => {
 // ---------------------------------------------------------------------------
 
 describe('SellMediaSection photoTips', () => {
+  // The server-stated recommended count the guidance copy states — the
+  // same number the policy fallback pins (LISTING_MEDIA_SPEC_FALLBACK).
+  const recommendedPhotoCount = 3;
   const baseProps = {
     showDraftHint: false,
     queueItems: [] as never[],
@@ -639,6 +641,7 @@ describe('SellMediaSection photoTips', () => {
     // A real floor — these items carry no measured dimensions, so the
     // low-resolution line must stay absent regardless (fail-closed).
     photoQualityFloor: 600,
+    recommendedPhotoCount,
     isOffline: false,
     onPickFromLibrary: () => {},
     onPickFromCamera: () => {},
@@ -662,7 +665,7 @@ describe('SellMediaSection photoTips', () => {
     const atCap = render(
       <SellMediaSection
         {...baseProps}
-        items={Array.from({ length: SELL_PHOTO_TIPS_RECOMMENDED }, (_, i) => item(`p${i}`))}
+        items={Array.from({ length: recommendedPhotoCount }, (_, i) => item(`p${i}`))}
       />,
     );
     expect(allText(atCap)).not.toContain('Min 3 photos recommended');

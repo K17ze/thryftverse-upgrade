@@ -918,7 +918,7 @@
       "addPhotosTitle": "Añade fotos para empezar",
       "addPhotosSubtitle": "Fotos bien iluminadas desde varios ángulos venden más rápido.",
       "photoTips": "Consejos de fotos",
-      "photoTipsMin": "Mín. 3 fotos recomendadas",
+      "photoTipsMin": "Mín. {{count}} fotos recomendadas",
       "photoTipLighting": "Buena iluminación",
       "photoTipAngles": "Muestra todos los ángulos",
       "photoTipBackground": "Fondo natural",

@@ -40,6 +40,13 @@ export interface ListingMediaSpec {
   source: 'server' | 'fallback';
   /** Product cap on attached media items per listing. */
   maxCount: number;
+  /**
+   * The recommended minimum photo count — advisory guidance the composer
+   * states while the draft is below it; nothing rejects a thinner set.
+   * Mirrors `LISTING_PRODUCT_CAPS.recommendedPhotoCount` server-side;
+   * unknown field on an older server → the pinned value below.
+   */
+  recommendedPhotoCount: number;
   /** Accepted formats; picker media-type filter and validation derive from
    *  this list, never from a hardcoded set. */
   formats: readonly ListingMediaFormat[];
@@ -68,6 +75,10 @@ export interface ListingMediaSpec {
 export const LISTING_MEDIA_SPEC_FALLBACK: ListingMediaSpec = {
   source: 'fallback',
   maxCount: 10,
+  // Mirrors LISTING_PRODUCT_CAPS.recommendedPhotoCount — the number the
+  // composer's "Min N photos recommended" copy has stated since the sell
+  // flow shipped; the policy endpoint now owns the authority for it.
+  recommendedPhotoCount: 3,
   formats: [
     { mimeType: 'image/jpeg', kind: 'image' },
     { mimeType: 'image/png', kind: 'image' },
@@ -97,6 +108,7 @@ const SERVER_MAX_COUNT_CEILING = 40;
 
 interface ListingMediaSpecDto {
   maxCount?: number;
+  recommendedPhotoCount?: number;
   formats?: ReadonlyArray<string | { mimeType?: string; kind?: string }>;
   maxImageSizeBytes?: number;
   maxVideoSizeBytes?: number;
@@ -167,6 +179,15 @@ export function parseListingMediaSpec(payload: unknown): ListingMediaSpec | null
   return {
     source: 'server',
     maxCount,
+    // A recommendation is guidance, not a gate: an absent or malformed
+    // value degrades to the pinned recommendation, and a stated value is
+    // clamped under maxCount so the guidance can never coach past the cap
+    // the same policy states.
+    recommendedPhotoCount: (() => {
+      const stated = finitePositiveInt(dto.recommendedPhotoCount);
+      if (stated === null) return LISTING_MEDIA_SPEC_FALLBACK.recommendedPhotoCount;
+      return Math.min(stated, maxCount);
+    })(),
     formats,
     maxImageSizeBytes:
       finitePositiveInt(dto.maxImageSizeBytes) ?? LISTING_MEDIA_SPEC_FALLBACK.maxImageSizeBytes,

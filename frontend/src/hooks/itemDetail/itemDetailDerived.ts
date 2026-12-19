@@ -36,6 +36,17 @@ export interface ItemDetailConditionMeta {
   definition: string;
 }
 
+/**
+ * The long-form threshold for seller description copy. Above it the
+ * item-details section collapses the description behind "Read more"
+ * (the pre-measurement fallback; the measured line count wins when
+ * available), and the gallery's editorial caption card (wave 92 item 2)
+ * decides the description earns an excerpt in the pager — copy the body
+ * hides is copy the gallery may tell. One owner for the number: the
+ * section's collapse fallback and the caption gate both read it here.
+ */
+export const ITEM_DETAIL_DESCRIPTION_LONG_FORM_CHARS = 120;
+
 export interface ItemDetailPriceInsightRow {
   label: string;
   value: string;
@@ -97,6 +108,14 @@ export interface ItemDetailDerived {
    * same category focal-point default the stage applied internally.
    */
   mediaItems: ProductMediaItem[];
+  /**
+   * The gallery's editorial caption card (wave 92 item 2) — the seller's
+   * own long-form description copy for the pager's story page. Null when
+   * the description is absent or short: the card fails closed and is never
+   * rendered empty, and short copy the body already shows in full earns no
+   * excerpt.
+   */
+  captionCard: { text: string } | null;
   isDualActionDock: boolean;
   dockHeight: number;
   scrollBottomPadding: number;
@@ -251,6 +270,18 @@ export function buildItemDetailDerived(
 
   const mediaItems = mediaFromListing(item);
 
+  // ── Gallery caption card (wave 92 item 2) ──
+  // The pager's story page carries the seller's own long-form copy. The
+  // gate is the body's own long-form threshold: copy the item-details
+  // section collapses behind "Read more" earns an editorial excerpt in
+  // the gallery; short or absent copy appends no card. The trimmed text
+  // is the card's whole content — nothing is generated, spliced or
+  // reworded here.
+  const descriptionText = item.description?.trim() ?? '';
+  const captionCard = descriptionText.length > ITEM_DETAIL_DESCRIPTION_LONG_FORM_CHARS
+    ? { text: descriptionText }
+    : null;
+
   // ── Dock geometry ──
   const isDualActionDock = !capabilities.isOwner && !capabilities.isSold && capabilities.canBuy && capabilities.canOffer;
   const dockHeight = isDualActionDock
@@ -359,6 +390,7 @@ export function buildItemDetailDerived(
     attributeLine,
     conditionMeta,
     mediaItems,
+    captionCard,
     isDualActionDock,
     dockHeight,
     scrollBottomPadding,

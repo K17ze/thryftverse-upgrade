@@ -1016,7 +1016,7 @@
       "addPhotosTitle": "Başlamak için fotoğraf ekleyin",
       "addPhotosSubtitle": "Birden fazla açıdan iyi aydınlatılmış fotoğraflar daha hızlı satılır.",
       "photoTips": "Fotoğraf ipuçları",
-      "photoTipsMin": "En az 3 fotoğraf önerilir",
+      "photoTipsMin": "En az {{count}} fotoğraf önerilir",
       "photoTipLighting": "İyi aydınlatma",
       "photoTipAngles": "Tüm açıları göster",
       "photoTipBackground": "Doğal arka plan",

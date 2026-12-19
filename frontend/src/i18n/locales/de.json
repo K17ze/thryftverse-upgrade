@@ -892,7 +892,7 @@
       "addPhotosTitle": "Fotos hinzufügen, um zu beginnen",
       "addPhotosSubtitle": "Gut beleuchtete Fotos aus mehreren Winkeln verkaufen sich schneller.",
       "photoTips": "Fototipps",
-      "photoTipsMin": "Mindestens 3 Fotos empfohlen",
+      "photoTipsMin": "Mindestens {{count}} Fotos empfohlen",
       "photoTipLighting": "Gute Beleuchtung",
       "photoTipAngles": "Alle Winkel zeigen",
       "photoTipBackground": "Natürlicher Hintergrund",

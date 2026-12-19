@@ -1012,7 +1012,7 @@
       "addPhotosTitle": "写真を追加して始めましょう",
       "addPhotosSubtitle": "複数の角度から明るい写真が早く売れます。",
       "photoTips": "写真のヒント",
-      "photoTipsMin": "最低3枚の写真を推奨",
+      "photoTipsMin": "最低{{count}}枚の写真を推奨",
       "photoTipLighting": "良い照明",
       "photoTipAngles": "すべての角度を表示",
       "photoTipBackground": "自然な背景",

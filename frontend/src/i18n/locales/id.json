@@ -999,7 +999,7 @@
       "addPhotosTitle": "Tambahkan foto untuk memulai",
       "addPhotosSubtitle": "Foto dengan pencahayaan baik dari berbagai sudut terjual lebih cepat.",
       "photoTips": "Tips foto",
-      "photoTipsMin": "Minimal 3 foto direkomendasikan",
+      "photoTipsMin": "Minimal {{count}} foto direkomendasikan",
       "photoTipLighting": "Pencahayaan baik",
       "photoTipAngles": "Tampilkan semua sudut",
       "photoTipBackground": "Latar alami",

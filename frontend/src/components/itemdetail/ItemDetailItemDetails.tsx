@@ -12,7 +12,7 @@ import { CommerceSpecTable } from '../commerce/detail/CommerceSpecTable';
 import { resolveEvidenceGroups } from '../../platform/commerce/categoryEvidence';
 import { Space, FontFamily, Control, Radius } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
-import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
+import { ITEM_DETAIL_DESCRIPTION_LONG_FORM_CHARS, type ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
 import { projectItemSpecifics } from './itemSpecifics';
 import { withAlpha } from '../../utils/color';
 import { SELLER_SUSTAINABILITY_TAGS } from '../../../../packages/contracts/sustainabilityTags';
@@ -74,7 +74,7 @@ export function ItemDetailItemDetails({
   const [measuredDescLines, setMeasuredDescLines] = React.useState(0);
   const descriptionOverflows = measuredDescLines > 0
     ? measuredDescLines > DESCRIPTION_COLLAPSED_LINES
-    : (item.description?.length ?? 0) > 120;
+    : (item.description?.length ?? 0) > ITEM_DETAIL_DESCRIPTION_LONG_FORM_CHARS;
 
   // Seller-declared sustainability tags as a comma-separated metadata
   // line — plain text, not pills: pills are reserved for interactive

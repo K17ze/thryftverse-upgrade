@@ -1,18 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
-import { View, StyleSheet, Text, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { CommerceLayout, Control, DockConstants, Elevation, PressScale, Radius, Space, Stroke, ZIndex } from '../../../theme/designTokens';
+import { CommerceLayout, Control, DockConstants, Elevation, Radius, Space, ZIndex } from '../../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CachedImage } from '../../CachedImage';
-import { AnimatedPressable } from '../../AnimatedPressable';
+import { CommerceDockButton } from './CommerceDockButton';
 import { COMMERCE_DETAIL_COMPACT_WIDTH } from './types';
 import type { CommerceDetailDockLayout } from './types';
 
@@ -50,10 +50,10 @@ const DOCK_STACK_FONT_SCALE = 1.2;
  *   - keep visible controls from becoming giant pills;
  *   - preserve 44–48pt hit targets.
  *
- * Per spec 05 §5 (restrained radii):
- *   - primary commerce action: medium radius (Radius.md = 8);
- *   - secondary: quiet text or outlined control;
- *   - no radius 24 for every action by default.
+ * Per spec 05 §5 (restrained radii): the action rungs' radius grammar
+ * lives in CommerceDockButton — the dock's one button owner (wave 92
+ * item 1): full-pill primary, quiet secondary, no radius 24 for every
+ * action by default.
  *
  * The dock is the only persistent chrome at the bottom of the page. It
  * never covers the last content row because screens add bottom padding
@@ -157,7 +157,6 @@ export function CommerceDetailStateDock({
   const { t: tt } = useAppTranslation('listing');
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const safeBottom = bottomInset ?? insets.bottom;
-  const [primaryLabelWidth, setPrimaryLabelWidth] = useState<number | null>(null);
 
   // Dock surface fill — used for the container background across
   // light/dark and elevated/non-elevated states.
@@ -382,99 +381,33 @@ export function CommerceDetailStateDock({
               {lowStockHint}
             </Text>
           ) : null}
+          {/* Both action slots render through the dock's one button
+              primitive — press, state and geometry have a single owner
+              (eBay 6.280 audit, wave 92 item 1). The dock keeps the
+              policy: slot order, emphasis, stacking and the commitment
+              haptic fired in handlePress above. */}
           {secondaryAction ? (
-            <AnimatedPressable
+            <CommerceDockButton
+              slot="secondary"
+              stacked={shouldStack}
+              label={secondaryAction.label}
               onPress={() => handlePress(secondaryAction, false)}
-              disabled={secondaryAction.disabled || secondaryAction.loading}
-              scaleValue={PressScale.tap}
-              activeOpacity={0.85}
-              style={[
-                shouldStack ? styles.secondaryActionStacked : styles.secondaryAction,
-                secondaryAction.disabled && styles.disabled,
-              ]}
-              accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
-              accessibilityRole="button"
-              accessibilityState={{
-                disabled: secondaryAction.disabled,
-                busy: secondaryAction.loading }}
-            >
-              {secondaryAction.loading ? (
-                <ActivityIndicator size="small" color={colors.textPrimary} />
-              ) : (
-                <Text
-                  style={[
-                    styles.secondaryActionText,
-                    {
-                      color: secondaryAction.disabled
-                        ? colors.textMuted
-                        : colors.textSecondary },
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
-                >
-                  {secondaryAction.label}
-                </Text>
-              )}
-            </AnimatedPressable>
+              disabled={secondaryAction.disabled}
+              loading={secondaryAction.loading}
+              accessibilityLabel={secondaryAction.accessibilityLabel}
+            />
           ) : null}
           {primaryAction ? (
-            <AnimatedPressable
+            <CommerceDockButton
+              slot="primary"
+              stacked={shouldStack}
+              emphasized={primaryIsEmphasized}
+              label={primaryAction.label}
               onPress={() => handlePress(primaryAction, true)}
-              disabled={primaryAction.disabled || primaryAction.loading}
-              scaleValue={PressScale.tap}
-              activeOpacity={0.85}
-              style={[
-                shouldStack ? styles.primaryActionStacked : styles.primaryAction,
-                {
-                  backgroundColor: primaryAction.disabled
-                    ? colors.surfaceAlt
-                    : primaryIsEmphasized
-                      ? colors.brand
-                      : colors.background,
-                  borderColor: colors.border,
-                  borderWidth: primaryIsEmphasized ? 0 : Stroke.standard },
-                primaryAction.loading && primaryLabelWidth != null
-                  ? { minWidth: primaryLabelWidth + Space.xl * 2 }
-                  : null,
-                primaryAction.disabled && styles.disabled,
-              ]}
-              accessibilityLabel={primaryAction.accessibilityLabel ?? primaryAction.label}
-              accessibilityRole="button"
-              accessibilityState={{
-                disabled: primaryAction.disabled,
-                busy: primaryAction.loading }}
-            >
-              {primaryAction.loading ? (
-                <ActivityIndicator
-                  size="small"
-                  color={primaryIsEmphasized ? colors.textInverse : colors.textPrimary}
-                />
-              ) : (
-                <Text
-                  style={[
-                    styles.primaryActionText,
-                    {
-                      color: primaryAction.disabled
-                        ? colors.textMuted
-                        : primaryIsEmphasized
-                          ? colors.textInverse
-                          : colors.textPrimary },
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                  maxFontSizeMultiplier={MAX_FONT_SCALE.content}
-                  onLayout={(e) => {
-                    const w = e.nativeEvent.layout.width;
-                    if (w > 0) setPrimaryLabelWidth(w);
-                  }}
-                >
-                  {primaryAction.label}
-                </Text>
-              )}
-            </AnimatedPressable>
+              disabled={primaryAction.disabled}
+              loading={primaryAction.loading}
+              accessibilityLabel={primaryAction.accessibilityLabel}
+            />
           ) : null}
         </View>
       </View>
@@ -613,62 +546,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     flexGrow: 1 },
-  // Per Design.md button-primary spec: full-pill (Radius.full), 52px
-  // height, brand fill, body-strong typography. The dock micro spec
-  // confirms: "Primary CTA: full-pill." Primary action uses full-pill
-  // treatment for clear hierarchy. The previous 8px rectangle looked
-  // weak and non-premium.
-  primaryAction: {
-    minHeight: DockConstants.primaryButtonHeight,
-    paddingHorizontal: Space.xl,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: DockConstants.primaryActionMinWidth },
-  // Stacked primary: flexes to consume available width so the label
-  // never truncates on compact widths.
-  primaryActionStacked: {
-    minHeight: DockConstants.primaryButtonHeight,
-    paddingHorizontal: Space.xl,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexGrow: 1,
-    flexShrink: 1 },
-  primaryActionText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily },
-  // Per Design.md: secondary is a quiet text control, not a full
-  // outlined button. Reduces visual noise so the primary action
-  // dominates. Secondary action is a text link to reduce visual
-  // competition.
-  secondaryAction: {
-    minHeight: DockConstants.secondaryButtonHeight,
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center' },
-  secondaryActionStacked: {
-    minHeight: DockConstants.secondaryButtonHeight,
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexBasis: '40%',
-    flexShrink: 0 },
-  secondaryActionText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: PressScale.tap }] },
-  // Disabled state — opacity reduction per research: "Use opacity
-  // reduction (40%), avoid graying out (can be confused with secondary
-  // actions)."
-  disabled: {
-    opacity: 0.4 },
+  // The action buttons' own geometry, press and disabled grammar live in
+  // CommerceDockButton — the dock's one button owner (wave 92 item 1).
   subtitle: {
     // Per Design.md trust/commerce card micro spec: captionElevated
     // (13px) for trust copy and state explanations. The subtitle

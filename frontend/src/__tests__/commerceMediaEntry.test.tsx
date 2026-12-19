@@ -127,3 +127,57 @@ describe('product gallery entry and scrolling', () => {
     await act(async () => tree.unmount());
   });
 });
+
+describe('gallery caption-card page (wave 92 item 2)', () => {
+  const images = ['cover.jpg', 'detail.jpg'];
+  function Stage({ captionCard }: { captionCard?: { text: string } | null }) {
+    return <CommerceMediaStage objectId="caption-item" topInset={0} scrollY={useSharedValue(0)}
+      images={images} captionCard={captionCard}
+      onBack={vi.fn()} onShare={vi.fn()} onOpenFullscreen={vi.fn()}
+      showDefaultControls={false} showPageIndicator={false} />;
+  }
+
+  it('appends the caption page after the media pages without entering the media index space', async () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    const story = 'A long-form seller story about provenance, wear and care that the body collapses.';
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(<Stage captionCard={{ text: story }} />);
+    });
+    const gallery = tree.root.findByType('detail-gallery' as never);
+    // The pager's data stays photography-only — count badge, dots,
+    // fullscreen, rail and analytics keep counting photos, and the card
+    // rides the FlatList's trailing-page slot.
+    expect(gallery.props.data).toHaveLength(2);
+    const footer = gallery.props.ListFooterComponent as React.ReactElement | undefined;
+    expect(footer).toBeDefined();
+    // Rendering the appended page shows the real caption copy.
+    let footerTree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { footerTree = TestRenderer.create(footer!); });
+    const texts: string[] = [];
+    const collect = (node: TestRenderer.ReactTestInstance | string | null) => {
+      if (typeof node === 'string') { texts.push(node); return; }
+      if (!node) return;
+      for (const child of (node as TestRenderer.ReactTestInstance).children) collect(child);
+    };
+    collect(footerTree.root);
+    expect(texts).toContain(story);
+    await act(async () => { footerTree.unmount(); tree.unmount(); });
+  });
+
+  it('fails closed — absent or blank caption copy appends no page', async () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<Stage />); });
+    expect(tree.root.findByType('detail-gallery' as never).props.ListFooterComponent).toBeUndefined();
+    await act(async () => tree.unmount());
+    await act(async () => { tree = TestRenderer.create(<Stage captionCard={null} />); });
+    expect(tree.root.findByType('detail-gallery' as never).props.ListFooterComponent).toBeUndefined();
+    await act(async () => tree.unmount());
+    await act(async () => { tree = TestRenderer.create(<Stage captionCard={{ text: '   \n ' }} />); });
+    expect(tree.root.findByType('detail-gallery' as never).props.ListFooterComponent).toBeUndefined();
+    await act(async () => tree.unmount());
+  });
+});

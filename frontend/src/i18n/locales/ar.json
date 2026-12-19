@@ -1050,7 +1050,7 @@
       "addPhotosTitle": "أضف صوراً للبدء",
       "addPhotosSubtitle": "الصور الجيدة الإضاءة من زوايا متعددة تُباع أسرع.",
       "photoTips": "نصائح للصور",
-      "photoTipsMin": "يُنصح بـ 3 صور على الأقل",
+      "photoTipsMin": "يُنصح بـ {{count}} صور على الأقل",
       "photoTipLighting": "إضاءة جيدة",
       "photoTipAngles": "اعرض جميع الزوايا",
       "photoTipBackground": "خلفية طبيعية",

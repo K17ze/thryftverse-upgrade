@@ -147,6 +147,7 @@ const ORDER_DETAIL_ROWS = 'components/orders/OrderDetailRows.tsx';
 const COMPLETED_ORDER_SUMMARY = 'components/orders/CompletedOrderSummary.tsx';
 const SHIPMENT_DETAILS = 'components/orders/ShipmentDetails.tsx';
 const COMMERCE_DETAIL_STATE_DOCK = 'components/commerce/detail/CommerceDetailStateDock.tsx';
+const COMMERCE_DOCK_BUTTON = 'components/commerce/detail/CommerceDockButton.tsx';
 const SYNDICATE_POOLS_PANEL = 'components/coown/syndicate/SyndicatePoolsPanel.tsx';
 const ASSET_DETAIL_DOCK = 'components/coown/asset-detail/AssetDetailDock.tsx';
 const AUCTION_BID_HISTORY_SHEET = 'components/auction/AuctionBidHistorySheet.tsx';
@@ -190,6 +191,7 @@ const SWEPT_FILES = [
   COMPLETED_ORDER_SUMMARY,
   SHIPMENT_DETAILS,
   COMMERCE_DETAIL_STATE_DOCK,
+  COMMERCE_DOCK_BUTTON,
   SYNDICATE_POOLS_PANEL,
   ASSET_DETAIL_DOCK,
   AUCTION_BID_HISTORY_SHEET,
@@ -437,7 +439,9 @@ const DOMINANT_CAPS: CapLock[] = [
   // ── CommerceDetailStateDock — the one dock whose value cluster carries
   //    the dominant price of the auction, product and co-own asset detail
   //    screens. Its value keeps adjustsFontSizeToFit as the shrink guard;
-  //    the financial ceiling bounds OS growth on top of it. ──
+  //    the financial ceiling bounds OS growth on top of it. The action
+  //    labels' ceiling lives in CommerceDockButton — the dock's one button
+  //    owner (wave 92 item 1), where the label grammar moved with them. ──
   { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.value', tier: 'financial' },
   { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.originalValue', tier: 'financial' },
   { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.valueEquivalent', tier: 'financial' },
@@ -446,8 +450,7 @@ const DOMINANT_CAPS: CapLock[] = [
   { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.shippingHint', tier: 'utility' },
   { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.lowStockHint', tier: 'utility' },
   { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.protectionText', tier: 'utility' },
-  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.primaryActionText', tier: 'content' },
-  { file: COMMERCE_DETAIL_STATE_DOCK, styleRef: 'styles.secondaryActionText', tier: 'content' },
+  { file: COMMERCE_DOCK_BUTTON, styleRef: 'styles.actionText', tier: 'content' },
 
   // ── SyndicatePoolsPanel — the pool detail's funding line is the
   //    dominant object and reflows: the one-line constraint on the amount

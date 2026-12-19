@@ -337,8 +337,11 @@ describe('structural architecture checks', () => {
     });
 
     it('commerce detail dock has pressed feedback', () => {
-      const dock = readComponent('commerce/detail/CommerceDetailStateDock.tsx');
-      expect(dock).toMatch(/pressed|Pressable/);
+      // The dock's buttons render through CommerceDockButton (wave 92 item
+      // 1 — one owner for the dock's press/state/geometry), so the press
+      // feedback lives in that renderer, not in the dock shell.
+      const dockButton = readComponent('commerce/detail/CommerceDockButton.tsx');
+      expect(dockButton).toMatch(/pressed|Pressable/);
     });
   });
 

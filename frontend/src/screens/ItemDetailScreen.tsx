@@ -512,7 +512,7 @@ export default function ItemDetailScreen() {
     displayTitle, hasPrice, hasDiscount, formattedPrice, formattedOriginal,
     discountPercent, formattedProtectionTotal, priceIzeText, capabilities,
     commerce, bundleItems, seenInLooksItems, socialProofLine,
-    attributeLine, conditionMeta, mediaItems,
+    attributeLine, conditionMeta, mediaItems, captionCard,
     scrollBottomPadding, priceInsightRows, priceInsightSummary,
   } = buildItemDetailDerived({
     item, seller, listingEngagement, serverCommerce,
@@ -727,6 +727,7 @@ export default function ItemDetailScreen() {
             onOpenFullscreen={media.openViewer}
             playbackSuspended={anyOverlayVisible}
             mediaLabel={displayTitle}
+            captionCard={captionCard}
             heightFraction={galleryHeightFraction}
             initialIndex={media.activeIndex}
             onActiveIndexChange={media.setActiveIndex}

@@ -2231,7 +2231,7 @@
       "addPhotosTitle": "Add photos to get started",
       "addPhotosSubtitle": "Well-lit photos from multiple angles sell faster.",
       "photoTips": "Photo tips",
-      "photoTipsMin": "Min 3 photos recommended",
+      "photoTipsMin": "Min {{count}} photos recommended",
       "photoTipLighting": "Good lighting",
       "photoTipAngles": "Show all angles",
       "photoTipBackground": "Natural background",

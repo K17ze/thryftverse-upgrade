@@ -1022,7 +1022,7 @@
       "addPhotosTitle": "शुरू करने के लिए फ़ोटो जोड़ें",
       "addPhotosSubtitle": "कई कोणों से अच्छी रोशनी वाली फ़ोटो जल्दी बिकती हैं।",
       "photoTips": "फ़ोटो युक्तियाँ",
-      "photoTipsMin": "न्यूनतम 3 फ़ोटो अनुशंसित",
+      "photoTipsMin": "न्यूनतम {{count}} फ़ोटो अनुशंसित",
       "photoTipLighting": "अच्छी रोशनी",
       "photoTipAngles": "सभी कोण दिखाएँ",
       "photoTipBackground": "प्राकृतिक पृष्ठभूमि",
