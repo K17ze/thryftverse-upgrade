@@ -379,6 +379,15 @@ const FLOOR_REGISTER = [
   // header, right of the section label — the ProfileUtilityRail link closure,
   // not a full-width row. The floor is declared, not borrowed.
   'components/home/HomeLookBreak.tsx seeAllTarget', // looks-rail see-all verb — compact 44pt inline text control in the rail header, the label row owns the line height
+  // 2026-12-19 (livestream item 8 — persisted session summaries): the setup
+  // header's past-shows action and the history sheet's failed-read retry, each
+  // read in context before being named. The header action is a transparent
+  // 44pt text target beside the console header (hit area is not a visible
+  // shape — no pill, no fill); the sheet retry is the bid ledger's quiet
+  // state-row text action. Neither draws a container — the floor is declared,
+  // not borrowed, in the families above.
+  'components/livestream/liveSellerStyles.ts pastShowsHit', // past-shows header action — transparent 44pt inline text target in the setup console header, the header owns the line height
+  'components/livestream/liveSellerStyles.ts pastShowsRetry', // past-shows sheet retry — quiet inline text action in the state block, the sheet's canvas owns the row
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

@@ -11,6 +11,7 @@ import { useStore } from '../../store/useStore';
 import { consumeMagicLink, loginWithAppleIdentityToken, loginWithGoogleIdToken, type MagicLinkConsumeError } from '../../services/authApi';
 import { getLatestUnresolvedBidIntent, type BidIntent } from '../../services/bidIntentStore';
 import { generateAuthNonce } from '../../lib/authNonce';
+import { hasGoogleOAuthConfig, googleIdTokenAuthRequestConfig } from '../../lib/googleOAuthConfig';
 import { authFailureMessage, isAuthTransportError } from '../../components/login/loginViewModels';
 import { isPasskeySupported, loginWithPasskey } from '../../services/passkeyApi';
 import { useAppleSignInAvailability } from '../login/useAppleSignInAvailability';
@@ -76,19 +77,13 @@ export function useAuthLanding() {
     setBidIntentResume(getLatestUnresolvedBidIntent());
   }, []);
 
-  // Prevent crash when OAuth client IDs are not configured in dev builds
-  const hasGoogleOAuth = Boolean(
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID
-  );
+  // Offered only when this platform's resolved client id is a real
+  // Google-issued one — placeholder or forgotten ids render no Google button
+  // rather than one that fails obscurely (lib/googleOAuthConfig.ts).
+  const hasGoogleOAuth = hasGoogleOAuthConfig();
 
-  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest({
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || 'dev-client-id-placeholder',
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID,
-    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID || 'dev-android-client-id-placeholder',
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID });
+  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest(
+    googleIdTokenAuthRequestConfig());
 
   const handleMagicLink = useCallback(
     async (url: string | null) => {

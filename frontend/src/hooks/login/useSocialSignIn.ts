@@ -6,10 +6,10 @@ import { loginWithAppleIdentityToken, loginWithGoogleIdToken } from '../../servi
 import { namespaceT } from '../../i18n/i18n';
 import {
   authFailureMessage,
-  hasGoogleOAuthConfig,
   isAuthTransportError,
   type LoginAuthSuccessHandler,
 } from '../../components/login/loginViewModels';
+import { hasGoogleOAuthConfig, googleIdTokenAuthRequestConfig } from '../../lib/googleOAuthConfig';
 
 export interface SocialSignInParams {
   isSubmitting: boolean;
@@ -29,11 +29,8 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
   const hasGoogleOAuth = hasGoogleOAuthConfig();
   const hasAppleSignIn = useAppleSignInAvailability();
 
-  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest({
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || 'dev-client-id-placeholder',
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID,
-    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID || 'dev-android-client-id-placeholder',
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID });
+  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest(
+    googleIdTokenAuthRequestConfig());
 
   // Handle Google OAuth response for login
   useEffect(() => {

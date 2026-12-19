@@ -49,6 +49,16 @@ interface RequestDataExportResponse {
     // "absent" is a state the counting rule has to answer and a screen has to be able to show.
     notificationPreferences?: Record<string, unknown> | null;
     emailPreferences?: Record<string, unknown> | null;
+    /**
+     * The row caps the export applied — the server's own disclosure
+     * (backend/api/src/lib/exportRowLimits.ts is its single source): a note
+     * plus one entry per capped category, keyed by the payload's category
+     * names. A bounded copy that says nothing about its bound reads as the
+     * whole picture (Art. 15(3)), so the screen states the bound when a
+     * category sits at it. The caps are the server's to state; this side
+     * never keeps its own copy of a number.
+     */
+    rowLimits?: Record<string, number | string> | null;
   };
 }
 
@@ -77,6 +87,9 @@ export interface DataExportResult {
   username: string | null;
   estimatedRecords: number;
   categories: DataExportCategorySummary[];
+  /** The caps the server disclosed for this export, or null when it sent
+   *  none — the summary states the bound only against what arrived. */
+  rowLimits: Record<string, number | string> | null;
   exportPayload: unknown;
 }
 
@@ -160,6 +173,27 @@ function countEstimatedRecords(payload: RequestDataExportResponse['export'] | un
   return summarizeExportCategories(payload).reduce((total, category) => total + category.count, 0);
 }
 
+/**
+ * The categories whose count sits at a disclosed row cap — for those, the
+ * exported copy is a bounded slice (the category's most recent rows), and the
+ * summary says so. A category the caps do not name is either uncapped or a
+ * single-row record: complete by definition, never listed here. The caps are
+ * read from the server's disclosure, never from a copy kept on this side, so
+ * a cap the server changes is a cap the screen states without a deploy.
+ */
+export function cappedExportCategories(
+  categories: DataExportCategorySummary[],
+  rowLimits: Record<string, number | string> | null | undefined,
+): DataExportCategorySummary[] {
+  if (!rowLimits) {
+    return [];
+  }
+  return categories.filter((category) => {
+    const cap = rowLimits[category.key];
+    return typeof cap === 'number' && category.count >= cap;
+  });
+}
+
 export async function requestMyDataExport(): Promise<DataExportResult> {
   const payload = await fetchJson<RequestDataExportResponse>('/users/me/export');
 
@@ -169,6 +203,7 @@ export async function requestMyDataExport(): Promise<DataExportResult> {
     username: payload.export?.user?.username ?? null,
     estimatedRecords: countEstimatedRecords(payload.export),
     categories: summarizeExportCategories(payload.export),
+    rowLimits: payload.export?.rowLimits ?? null,
     exportPayload: payload.export ?? null,
   };
 }

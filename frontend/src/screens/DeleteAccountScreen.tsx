@@ -25,7 +25,7 @@ import {
   type ConnectedAccount,
   type DeleteAccountOauthProof,
 } from '../services/accountApi';
-import { hasGoogleOAuthConfig } from '../components/login/loginViewModels';
+import { hasGoogleOAuthConfig, googleIdTokenAuthRequestConfig } from '../lib/googleOAuthConfig';
 import { logoutFromSession } from '../services/authApi';
 import { clearUserScopedQueryCache } from '../platform/server';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -96,12 +96,12 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   const username = currentUser?.username ?? '';
 
   // Identity-token request only — unlike the login flow, this token is sent
-  // to DELETE /users/me as re-auth proof and never creates a session.
-  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest({
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || 'dev-client-id-placeholder',
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID,
-    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID || 'dev-android-client-id-placeholder',
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID });
+  // to DELETE /users/me as re-auth proof and never creates a session. The
+  // config is the shared one; when this build's resolved client id is not a
+  // real Google-issued one, handleGoogleVerify answers with the honest
+  // "unavailable" line instead of prompting a request that would fail.
+  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest(
+    googleIdTokenAuthRequestConfig());
 
   // A password is required only when the account actually has one; OAuth-only
   // accounts prove identity with a provider identity token instead. RHF reads

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, StatusBar, Keyboard, Linking, Pressable, ActivityIndicator } from 'react-native';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSequence, withTiming, FadeInRight, FadeOutLeft, FadeInUp, FadeOutUp, Layout } from 'react-native-reanimated';
-import { useNavigation } from '@react-navigation/native';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { AppIcon } from '../components/common/AppIcon';
@@ -25,10 +25,14 @@ import { Control, DockConstants, Radius, Space, Stroke, Typography } from '../th
 import { IconSize } from '../theme/iconTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { StepProgressIndicator } from '../onboarding/StepProgressIndicator';
+import { RootStackParamList } from '../navigation/types';
+import { hasGoogleOAuthConfig, googleIdTokenAuthRequestConfig } from '../lib/googleOAuthConfig';
 
 WebBrowser.maybeCompleteAuthSession();
 
 type SignUpStep = 0 | 1 | 2;
+
+type Props = NativeStackScreenProps<RootStackParamList, 'SignUp'>;
 
 // The payload's '/support' route, mapped to the surface a session-less
 // user can actually reach: the public support page (the in-app
@@ -36,8 +40,7 @@ type SignUpStep = 0 | 1 | 2;
 // established link grammar as the terms/privacy targets below.
 const SUPPORT_URL = 'https://thryftverse.com/support';
 
-export default function SignUpScreen() {
-  const navigation = useNavigation<any>();
+export default function SignUpScreen({ navigation }: Props) {
   const { colors, isDark } = useAppTheme();
   const { t } = useAppTranslation('auth');
   const haptic = useHaptic();
@@ -75,18 +78,14 @@ export default function SignUpScreen() {
   const [deniedOutcome, setDeniedOutcome] = useState(false);
   const reducedMotionEnabled = useReducedMotion();
 
-  const hasGoogleOAuth = Boolean(
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID
-  );
+  // Offered only when this platform's resolved client id is a real
+  // Google-issued one — a build with placeholder or forgotten ids renders
+  // no Google button rather than one that fails obscurely (see
+  // lib/googleOAuthConfig.ts for the full rule).
+  const hasGoogleOAuth = hasGoogleOAuthConfig();
 
-  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest({
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || 'dev-client-id-placeholder',
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID,
-    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID || 'dev-android-client-id-placeholder',
-    webClientId: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID });
+  const [googleRequest, googleResponse, promptGoogleAuth] = Google.useIdTokenAuthRequest(
+    googleIdTokenAuthRequestConfig());
 
   // Handle Google OAuth response — creates account or signs in if it exists.
   React.useEffect(() => {
@@ -369,7 +368,11 @@ export default function SignUpScreen() {
         // the entry (login + MainTabs) once verification is confirmed.
         track('user_signed_up', { method: 'email', outcome: 'verify_email' });
         trackFunnelStep('signup', 'signup_completed', { method: 'email' });
-        navigation.replace('VerifyEmail');
+        // Tokenless by design — the step-up outcome issues no verification
+        // token; VerifyEmailScreen's send-prompt state is this path. The
+        // explicit empty params match the repo's grammar for optional-param
+        // routes (EditProfile, BotBuilder) now that navigation is typed.
+        navigation.replace('VerifyEmail', {});
         return;
       }
 

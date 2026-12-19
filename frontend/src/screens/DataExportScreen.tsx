@@ -21,6 +21,7 @@ import {
   requestDataExport,
   requestAsyncDataExport,
   fetchDataExportRequestStatus,
+  cappedExportCategories,
   type DataExportResult,
 } from '../services/accountApi';
 import { AppButton } from '../components/ui/AppButton';
@@ -271,6 +272,15 @@ export default function DataExportScreen({ navigation }: Props) {
     return instantResult.categories.filter((c) => c.count > 0);
   }, [instantResult?.categories]);
 
+  // The categories sitting at a row cap the server disclosed with the export.
+  // The bound is stated once, under the rows, exactly when it applies — a
+  // complete export carries no caveat, and a capped one never lets a bounded
+  // count read as the whole picture.
+  const cappedCategories = useMemo(
+    () => cappedExportCategories(exportedCategories, instantResult?.rowLimits),
+    [exportedCategories, instantResult?.rowLimits],
+  );
+
   const expiresLabel = useMemo(() => {
     if (!expiresAt) return null;
     const date = new Date(expiresAt);
@@ -386,34 +396,46 @@ export default function DataExportScreen({ navigation }: Props) {
 
       {/* ── Instant export summary (secondary path result) ── */}
       {instantResult ? (
-        <SettingsSection
-          title={ts('dataExport.instantSummaryTitle')}
-          description={ts('dataExport.instantSummaryRecords', { count: instantResult.estimatedRecords })}
-        >
-          <SettingsRow
-            title={ts('dataExport.requestIdLabel')}
-            subtitle={instantResult.requestId}
-            isFirst
-            isLast={exportedCategories.length === 0}
-          />
-          {exportedCategories.map((category, i) => (
+        <>
+          <SettingsSection
+            title={ts('dataExport.instantSummaryTitle')}
+            description={ts('dataExport.instantSummaryRecords', { count: instantResult.estimatedRecords })}
+          >
             <SettingsRow
-              key={category.key}
-              title={ts(category.labelKey)}
-              value={String(category.count)}
-              isFirst={false}
-              isLast={i === exportedCategories.length - 1}
+              title={ts('dataExport.requestIdLabel')}
+              subtitle={instantResult.requestId}
+              isFirst
+              isLast={exportedCategories.length === 0}
             />
-          ))}
-          {exportedCategories.length === 0 ? (
-            <SettingsRow
-              title={ts('dataExport.emptyTitle')}
-              subtitle={ts('dataExport.emptyBody')}
-              isFirst={false}
-              isLast
+            {exportedCategories.map((category, i) => (
+              <SettingsRow
+                key={category.key}
+                title={ts(category.labelKey)}
+                value={String(category.count)}
+                isFirst={false}
+                isLast={i === exportedCategories.length - 1}
+              />
+            ))}
+            {exportedCategories.length === 0 ? (
+              <SettingsRow
+                title={ts('dataExport.emptyTitle')}
+                subtitle={ts('dataExport.emptyBody')}
+                isFirst={false}
+                isLast
+              />
+            ) : null}
+          </SettingsSection>
+          {/* The bound, stated where the counts land: one quiet line, and
+              only when a category actually sits at a cap the export
+              disclosed. No caps arrived — nothing to state. */}
+          {cappedCategories.length > 0 ? (
+            <SettingsInfoBanner
+              tone="info"
+              icon="info"
+              text={ts('dataExport.rowLimitsNote')}
             />
           ) : null}
-        </SettingsSection>
+        </>
       ) : null}
 
       {/* ── Actions ── */}

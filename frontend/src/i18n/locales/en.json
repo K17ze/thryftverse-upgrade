@@ -802,6 +802,7 @@
       "emptyBody": "The export completed and reported no records in any category. Request it again if you expected data here.",
       "instantSummaryRecords_one": "{{count}} record across the categories listed below",
       "instantSummaryRecords_other": "{{count}} records across the categories listed below",
+      "rowLimitsNote": "Some categories include only their most recent rows. The file lists each category's limit.",
       "groups": {
         "account": {
           "title": "Your account",

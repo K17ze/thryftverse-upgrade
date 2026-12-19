@@ -19,7 +19,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DATA_EXPORT_GROUPS } from '../lib/dataExportGroups';
-import { summarizeExportCategories } from '../services/accountApi';
+import { summarizeExportCategories, cappedExportCategories } from '../services/accountApi';
 
 const SRC = path.resolve(__dirname, '..');
 const SCREEN = readFileSync(path.join(SRC, 'screens/DataExportScreen.tsx'), 'utf8');
@@ -141,6 +141,78 @@ describe('the record count is a plural sentence', () => {
     expect(one).not.toBe(other);
     expect(one).toContain('{{count}} record ');
     expect(other).toContain('{{count}} records');
+  });
+});
+
+/**
+ * The export is a bounded slice: most categories carry a LIMIT the server
+ * applies and discloses in the payload's `rowLimits`. A summary that printed
+ * "1,000 interactions" without the bound let a capped copy read as the whole
+ * picture (Art. 15(3)) — the user was told an export existed without being
+ * told it was capped. The caps are the server's to state; this side reads
+ * them off the response and says so exactly when a category sits at one.
+ */
+describe('the export summary states the bound when a category sits at it', () => {
+  const disclosedCaps = {
+    note: 'Each category listed here includes at most this many of its most recent rows.',
+    interactions: 1000,
+    orders: 1000,
+  };
+
+  it('lists a category whose count reached the disclosed cap', () => {
+    const capped = cappedExportCategories(
+      [
+        { key: 'interactions', labelKey: 'dataExport.categories.interactions', count: 1000 },
+        { key: 'orders', labelKey: 'dataExport.categories.orders', count: 250 },
+      ],
+      disclosedCaps,
+    );
+    expect(capped.map((category) => category.key)).toEqual(['interactions']);
+  });
+
+  it('lists nothing when no category reached its cap', () => {
+    const categories = [
+      { key: 'orders', labelKey: 'dataExport.categories.orders', count: 3 },
+      { key: 'addresses', labelKey: 'dataExport.categories.addresses', count: 2 },
+    ];
+    expect(cappedExportCategories(categories, disclosedCaps)).toEqual([]);
+  });
+
+  it('lists nothing when the server disclosed no caps — no claim without a row', () => {
+    const categories = [{ key: 'orders', labelKey: 'dataExport.categories.orders', count: 5000 }];
+    expect(cappedExportCategories(categories, null)).toEqual([]);
+    expect(cappedExportCategories(categories, undefined)).toEqual([]);
+  });
+
+  it('treats a category the caps do not name as complete, and never reads the note as a cap', () => {
+    // sessions is uncapped; `note` is prose, not a category. Neither may be
+    // reported as bounded, however large the count.
+    const capped = cappedExportCategories(
+      [
+        { key: 'sessions', labelKey: 'dataExport.categories.sessions', count: 99999 },
+        { key: 'note', labelKey: 'dataExport.categories.sessions', count: 99999 },
+      ],
+      disclosedCaps,
+    );
+    expect(capped).toEqual([]);
+  });
+
+  it('the service carries the server disclosure instead of dropping it', () => {
+    expect(API, 'the response type or mapping no longer carries rowLimits').toContain('rowLimits');
+    expect(API).toContain('cappedExportCategories');
+  });
+
+  it('the screen states the bound against the response, not against a number it owns', () => {
+    expect(SCREEN).toContain('cappedExportCategories');
+    expect(SCREEN).toContain('instantResult?.rowLimits');
+    expect(SCREEN).toContain("ts('dataExport.rowLimitsNote')");
+  });
+
+  it('the caps copy is a real sentence, not a key standing in for one', () => {
+    const value = english['settings.dataExport.rowLimitsNote'];
+    expect(typeof value, 'settings.dataExport.rowLimitsNote is missing from the catalogues').toBe('string');
+    expect(value.trim().length, 'the caps note is empty').toBeGreaterThan(20);
+    expect(value, 'the caps note renders the key name itself').not.toBe('rowLimitsNote');
   });
 });
 

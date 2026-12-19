@@ -234,12 +234,7 @@ export function deriveLoginActionState(input: LoginActionInput) {
   };
 }
 
-/** Google OAuth is configured when any platform client id is present. */
-export function hasGoogleOAuthConfig(): boolean {
-  return Boolean(
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_ANDROID_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_IOS_CLIENT_ID ||
-    process.env.EXPO_PUBLIC_GOOGLE_OAUTH_WEB_CLIENT_ID
-  );
-}
+// hasGoogleOAuthConfig moved to lib/googleOAuthConfig.ts — the Google button
+// gate is shared by login, sign-up, the auth landing and account deletion,
+// and it now fails closed on placeholder client ids instead of accepting
+// "any client id present".

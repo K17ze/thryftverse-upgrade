@@ -134,6 +134,23 @@ test('the synchronous export fallback gathers the same table', () => {
   );
 });
 
+test('the CCPA request-data export gathers the same table as the DSAR builders', () => {
+  // POST /compliance/ccpa/request-data is a disclosure surface of the same
+  // data: it returned the legal-document consents but not the privacy
+  // toggles the settings screens write, so the two disclosure surfaces
+  // disagreed about what "your data" contains. Same projection discipline.
+  const source = readSource('../routes/compliance.ts');
+
+  assert.ok(
+    source.includes('FROM user_privacy_consents'),
+    'the CCPA request-data export must query user_privacy_consents — the DSAR copy carries it, so this one must too',
+  );
+  assert.ok(
+    source.includes('privacyConsents: privacyConsents.rows[0] ?? null'),
+    'the CCPA payload must carry the privacy-consent row, not only the legal-document consents',
+  );
+});
+
 test('both export builders disclose the row caps they applied', () => {
   // A bounded copy that says nothing about its bound reads as the whole
   // picture (Art. 15(3)). The disclosure and the LIMIT clauses read from the

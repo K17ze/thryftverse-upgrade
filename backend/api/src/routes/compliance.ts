@@ -250,6 +250,7 @@ export function registerComplianceRoutes({
         orders,
         auctionBids,
         consents,
+        privacyConsents,
         profile,
         kycCases,
         amlAlerts,
@@ -265,6 +266,12 @@ export function registerComplianceRoutes({
         client.query('SELECT * FROM orders WHERE buyer_id = $1 OR seller_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
         client.query('SELECT * FROM auction_bids WHERE bidder_id = $1 ORDER BY created_at DESC LIMIT 1000', [userId]),
         client.query('SELECT * FROM user_consents WHERE user_id = $1 ORDER BY accepted_at DESC LIMIT 1000', [userId]),
+        // The settings privacy-consent toggles (PATCH /users/me/consent) — the
+        // same table the DSAR export builders carry. The CCPA copy used to
+        // include the legal-document consents but not the toggles the person
+        // actually set, so the two disclosure surfaces disagreed about what
+        // "your data" contains.
+        client.query('SELECT * FROM user_privacy_consents WHERE user_id = $1 LIMIT 1', [userId]),
         client.query('SELECT * FROM user_compliance_profiles WHERE user_id = $1 LIMIT 1', [userId]),
         client.query('SELECT * FROM kyc_cases WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
         client.query('SELECT * FROM aml_alerts WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500', [userId]),
@@ -302,6 +309,7 @@ export function registerComplianceRoutes({
         orders: orders.rows,
         auctionBids: auctionBids.rows,
         consents: consents.rows,
+        privacyConsents: privacyConsents.rows[0] ?? null,
         complianceProfile: profile.rows[0] ?? null,
         kycCases: kycCases.rows,
         amlAlerts: amlAlerts.rows,
