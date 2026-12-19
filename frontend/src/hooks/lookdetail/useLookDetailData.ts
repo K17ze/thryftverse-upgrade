@@ -19,6 +19,11 @@ export interface UseLookDetailDataResult {
   commentCount: number;
   setCommentCount: (count: number) => void;
   loadLook: () => Promise<void>;
+  /** Merge server-confirmed edit fields into the held look — the owner's
+   *  edit sheet applies exactly the fields PATCH /looks/:id committed, so
+   *  the screen reflects the new truth without a loading-flash refetch.
+   *  Not a fabrication seam: callers pass only what the server applied. */
+  applyLookUpdate: (fields: Partial<LookApiItem>) => void;
   /** Report the hero carousel's first image/video decode to the readiness
    *  tracker — wired to LookMediaCarousel's onFirstMediaLoad. */
   reportFirstMedia: () => void;
@@ -91,6 +96,14 @@ export function useLookDetailData(lookId: string): UseLookDetailDataResult {
     loadLook();
   }, [loadLook]);
 
+  // Post-edit merge — the fields a confirmed PATCH committed, applied to the
+  // held look so the screen shows the new truth immediately. Only confirmed
+  // server state ever enters here (the edit action calls it after the PATCH
+  // resolves), so this is propagation, not optimistic fabrication.
+  const applyLookUpdate = useCallback((fields: Partial<LookApiItem>) => {
+    setLook((prev) => (prev ? { ...prev, ...fields } : prev));
+  }, []);
+
   // Readiness milestones: 'data-ready' when the look fetch settles
   // (success or terminal error — isLoading flips in loadLook's finally);
   // 'interaction-ready' once a look is on screen with its controls.
@@ -114,6 +127,7 @@ export function useLookDetailData(lookId: string): UseLookDetailDataResult {
     commentCount,
     setCommentCount,
     loadLook,
+    applyLookUpdate,
     reportFirstMedia,
   };
 }

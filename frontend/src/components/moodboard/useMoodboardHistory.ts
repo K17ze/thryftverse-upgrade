@@ -213,11 +213,15 @@ export function useMoodboardHistory({ board, selection, mutations }: UseMoodboar
       const mb = moodboardRef.current;
       const snapshot = mb?.items.find((it) => it.id === id);
       const orderBefore = mb?.items.map((it) => it.id) ?? [];
-      const ok = await mutationsRef.current.handleDeleteItem(id);
-      if (ok && snapshot) {
+      // The inverse is recorded only when the remove actually persisted or
+      // is durably queued — a rejected remove must not land on the undo
+      // stack claiming a deletion (P2, same rule as the transform gate).
+      const outcome = await mutationsRef.current.handleDeleteItem(id);
+      const persisted = outcome === 'applied' || outcome === 'queued';
+      if (persisted && snapshot) {
         record({ kind: 'removeItems', items: [snapshot], orderBefore });
       }
-      return ok;
+      return persisted;
     },
     [record],
   );
@@ -227,11 +231,12 @@ export function useMoodboardHistory({ board, selection, mutations }: UseMoodboar
     const ids = selectionRef.current.selectedItemIds;
     const removed = mb?.items.filter((it) => ids.has(it.id)) ?? [];
     const orderBefore = mb?.items.map((it) => it.id) ?? [];
-    const ok = await mutationsRef.current.handleDeleteSelected();
-    if (ok && removed.length > 0) {
+    const outcome = await mutationsRef.current.handleDeleteSelected();
+    const persisted = outcome === 'applied' || outcome === 'queued';
+    if (persisted && removed.length > 0) {
       record({ kind: 'removeItems', items: removed, orderBefore });
     }
-    return ok;
+    return persisted;
   }, [record]);
 
   const handleReorder = useCallback(
@@ -242,11 +247,12 @@ export function useMoodboardHistory({ board, selection, mutations }: UseMoodboar
         direction === 'front' ? [...others, id] : [id, ...others];
       const changed = orderAfter.length === orderBefore.length &&
         orderAfter.some((x, i) => x !== orderBefore[i]);
-      const ok = await mutationsRef.current.handleReorder(id, direction);
-      if (ok && changed) {
+      const outcome = await mutationsRef.current.handleReorder(id, direction);
+      const persisted = outcome === 'applied' || outcome === 'queued';
+      if (persisted && changed) {
         record({ kind: 'order', orderBefore, orderAfter });
       }
-      return ok;
+      return persisted;
     },
     [record],
   );
@@ -258,11 +264,12 @@ export function useMoodboardHistory({ board, selection, mutations }: UseMoodboar
     const moved = orderBefore.filter((id) => ids.has(id));
     const orderAfter = orderBefore.filter((id) => !ids.has(id)).concat(moved);
     const changed = orderAfter.some((x, i) => x !== orderBefore[i]);
-    const ok = await mutationsRef.current.handleBringAllToFront();
-    if (ok && changed) {
+    const outcome = await mutationsRef.current.handleBringAllToFront();
+    const persisted = outcome === 'applied' || outcome === 'queued';
+    if (persisted && changed) {
       record({ kind: 'order', orderBefore, orderAfter });
     }
-    return ok;
+    return persisted;
   }, [record]);
 
   const handleThemeChange = useCallback(

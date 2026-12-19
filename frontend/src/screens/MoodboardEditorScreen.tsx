@@ -74,7 +74,8 @@ import {
   PICKER_TILE_SIZE,
   PICKER_TILE_GAP,
   PICKER_TILE_RADIUS } from '../components/moodboard';
-import { addItemToMoodboard, type Moodboard, type MoodboardItem } from '../services/moodboardApi';
+import { type Moodboard, type MoodboardItem } from '../services/moodboardApi';
+import type { LookApiItem } from '../services/looksApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MoodboardEditor'>;
@@ -265,7 +266,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   const {
     publishing,
     handlePublishAsPoster,
-    handleBoardSettingsSave } = mutations;
+    handleBoardSettingsSave,
+    handleAddLookItem } = mutations;
   const {
     canUndo,
     canRedo,
@@ -336,16 +338,19 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     }
   }, []);
 
-  // Add a published look to the canvas. Errors propagate so the picker can
-  // surface an honest failure; the board refresh is the picker's
+  // Add a published look to the canvas through the editor's canonical op
+  // path (item.add — op-logged, realtime-emitting, offline-queued like every
+  // other canvas write). Outcome surfacing (sync overlay) lives in the
+  // mutations layer; the history layer records the inverse once the item is
+  // placed. The board refresh after the add lands is the picker's
   // onItemAdded callback (reconcileBoard).
   const handleAddLook = useCallback(
-    async (lookId: string) => {
+    async (look: LookApiItem) => {
       if (!moodboard || !canEdit) return;
-      const added = await addItemToMoodboard(moodboard.id, { source: 'look', lookId });
+      const added = await handleAddLookItem(look);
       if (added) recordAddedItem(added);
     },
-    [moodboard, canEdit, recordAddedItem],
+    [moodboard, canEdit, handleAddLookItem, recordAddedItem],
   );
 
   // Viewer-mode tap-through: on a board a tile is a doorway. Look items

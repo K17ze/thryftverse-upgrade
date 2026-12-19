@@ -2164,6 +2164,24 @@ export function registerMoodboardRoutes({
               boardRevision + 1,
             ]
           );
+
+          // A board cover must be a renderable image — use the poster frame
+          // for video items. Ported verbatim from POST /items: when the board
+          // has no cover yet, the first item lands it. Routing editor adds
+          // through this op endpoint must not silently drop that behaviour —
+          // the board's cover is what the profile rail, share sheet and
+          // discovery tiles render.
+          const coverCandidate =
+            resolved.mediaType === 'video'
+              ? resolved.posterUrl
+              : resolved.mediaUrl;
+          if (coverCandidate) {
+            await client.query(
+              `UPDATE moodboards SET cover_image_url = $1, updated_at = NOW()
+               WHERE id = $2 AND (cover_image_url = '' OR cover_image_url IS NULL)`,
+              [coverCandidate, moodboardId],
+            );
+          }
         } else if (op.type === 'item.transform') {
           await client.query(
             `UPDATE moodboard_items

@@ -15094,7 +15094,7 @@
       "savingVideoA11y": "Saving this video",
       "saveVideoHint": "Saves the published video file of this Look to your device",
       "edit": "Edit look",
-      "editHint": "Opens this Look in the creator studio so you can change it",
+      "editHint": "Edit this look’s title, caption, visibility and status",
       "delete": "Delete look",
       "deleteHint": "Permanently removes this Look and is asked for first",
       "recreate": "Recreate this look",
@@ -15246,6 +15246,28 @@
       "loadRemoved": "This content is no longer available.",
       "loadConnection": "Check your connection and try again.",
       "loadOffline": "You're offline. Check your connection and try again."
+    },
+    "edit": {
+      "title": "Edit look",
+      "titleLabel": "Title",
+      "titlePlaceholder": "Add a title",
+      "captionLabel": "Caption",
+      "captionPlaceholder": "Add a caption",
+      "visibilityLabel": "Visibility",
+      "visibilityPublic": "Public",
+      "visibilityFollowers": "Followers",
+      "visibilityPrivate": "Private",
+      "publicHint": "Anyone can see this look.",
+      "followersHint": "People who follow you can see this look.",
+      "privateHint": "Only you can see this look.",
+      "statusLabel": "Status",
+      "statusPublished": "Published",
+      "statusDraft": "Draft",
+      "publishedHint": "Visible on your profile and in discovery.",
+      "draftHint": "Hidden from everyone but you.",
+      "saving": "Saving…",
+      "saveFailed": "Changes weren’t saved. Try again.",
+      "saveUnconfirmed": "Couldn’t confirm the save. Your changes are kept — try again."
     }
   },
   "pulseFeed": {

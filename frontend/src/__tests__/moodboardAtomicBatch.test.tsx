@@ -331,10 +331,12 @@ const selection = {
   setMultiSelectMode: vi.fn(),
 } as unknown as ReturnType<typeof useMoodboardSelection>;
 
-// The delete mutation reports success — history records the inverse; the
-// test then mirrors the post-delete server board into the hook state.
+// The delete mutation reports a persisted outcome — history records the
+// inverse; the test then mirrors the post-delete server board into the hook
+// state. (SubmitBoardOpsOutcome contract since the editor's deletes route
+// through submitBoardOps.)
 const mutations = {
-  handleDeleteItem: vi.fn(async (_id: string) => true),
+  handleDeleteItem: vi.fn(async (_id: string) => 'applied' as const),
 } as unknown as ReturnType<typeof useMoodboardMutations>;
 
 let board!: ReturnType<typeof useMoodboardBoard>;

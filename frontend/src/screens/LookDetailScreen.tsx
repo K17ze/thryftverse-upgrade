@@ -39,6 +39,7 @@ import { LookExploreTile } from '../components/lookdetail/LookExploreTile';
 import { LookExploreFilterRail, LookExploreFilteredEmpty } from '../components/lookdetail/LookExploreFilterRail';
 import { ExploreSeam, ExploreFooter, ExploreEmpty } from '../components/lookdetail/LookExploreStates';
 import { LookInspectSheet } from '../components/lookdetail/LookInspectSheet';
+import { LookEditSheet } from '../components/lookdetail/LookEditSheet';
 import { LookOverflowMenu } from '../components/lookdetail/LookOverflowMenu';
 import { LookDetailLoadingState, LookDetailErrorState } from '../components/lookdetail/LookDetailStates';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -86,6 +87,7 @@ export default function LookDetailScreen() {
     commentCount,
     setCommentCount,
     loadLook,
+    applyLookUpdate,
     reportFirstMedia } = useLookDetailData(lookId);
 
   const isOwner = look?.creatorId === currentUser?.id;
@@ -147,6 +149,9 @@ export default function LookDetailScreen() {
     repostBusy,
     canSaveVideo,
     saveVideoBusy,
+    editSheetVisible,
+    closeEditSheet,
+    saveLookEdit,
     handleShare,
     handleSaveVideo,
     handleEdit,
@@ -160,7 +165,10 @@ export default function LookDetailScreen() {
     currentUserId: currentUser?.id,
     // The video the person is looking at, when the hero presents one slide at
     // a time: the row and the save are both planned for that media.
-    activeMediaSource });
+    activeMediaSource,
+    // A confirmed edit PATCH propagates to the held look — the screen
+    // shows the new title/caption/visibility/status without a refetch.
+    onLookUpdated: applyLookUpdate });
 
   const [commentsVisible, setCommentsVisible] = useState(false);
 
@@ -525,6 +533,18 @@ export default function LookDetailScreen() {
         onRepost={handleRepost}
         onReport={handleReport}
       />
+
+      {/* Owner's edit sheet — title / caption / visibility / status. The
+          look is loaded at this point (the error states returned above), so
+          the sheet only renders with a held look. */}
+      {look ? (
+        <LookEditSheet
+          visible={editSheetVisible}
+          onDismiss={closeEditSheet}
+          look={look}
+          onSave={saveLookEdit}
+        />
+      ) : null}
 
       {/* Fullscreen media viewer — opened on single-tap of a carousel page */}
       <FullscreenMediaViewer

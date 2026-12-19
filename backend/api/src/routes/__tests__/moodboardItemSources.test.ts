@@ -244,7 +244,9 @@ function fakeDb() {
     }
 
     if (/UPDATE moodboards SET cover_image_url/.test(text)) {
-      board.cover_image_url = params?.[0];
+      // Honour the SQL WHERE guard: the cover lands only when the board
+      // has none — an existing cover is never overwritten by an add.
+      if (!board.cover_image_url) board.cover_image_url = params?.[0];
       return of<T>([]);
     }
 
@@ -830,6 +832,144 @@ test('POST /items emits mediaAssetId on the wire for media items', async () => {
     assert.equal(res.statusCode, 200);
     const body = res.json() as Record<string, unknown>;
     assert.equal(body.mediaAssetId, 'masset-1');
+  } finally {
+    await app.close();
+  }
+});
+
+// ── Cover auto-set parity — REST POST /items vs the item.add op ─────
+//
+// The board cover is what the profile rail, share sheet and discovery tiles
+// render. POST /items lands the first item's media as the cover when the
+// board has none; routing editor adds through the op endpoint must carry
+// the same behaviour or boards lose their cover the moment the editor moves
+// off the legacy route.
+
+const coverUpdateCall = (db: ReturnType<typeof fakeDb>) =>
+  db.calls.find((c) => /UPDATE moodboards SET cover_image_url/.test(c.text));
+
+test('POST /items auto-sets the board cover from the first item', async () => {
+  const { app, db } = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/items`,
+      headers: auth,
+      payload: { listingId: 'lst-1' },
+    });
+    assert.equal(res.statusCode, 200);
+    const cover = coverUpdateCall(db);
+    assert.ok(cover, 'the cover update must fire for a coverless board');
+    assert.equal(cover!.params![0], 'https://cdn.example.com/jacket.jpg');
+    assert.equal(db.board.cover_image_url, 'https://cdn.example.com/jacket.jpg');
+  } finally {
+    await app.close();
+  }
+});
+
+test('ops item.add auto-sets the board cover from the first item', async () => {
+  const { app, db } = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/operations`,
+      headers: auth,
+      payload: {
+        clientOperationId: 'op-cover',
+        baseRevision: 0,
+        type: 'item.add',
+        payload: { listingId: 'lst-1' },
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    const cover = coverUpdateCall(db);
+    assert.ok(cover, 'the op path must carry the cover auto-set POST /items has');
+    assert.equal(cover!.params![0], 'https://cdn.example.com/jacket.jpg');
+    assert.equal(db.board.cover_image_url, 'https://cdn.example.com/jacket.jpg');
+  } finally {
+    await app.close();
+  }
+});
+
+test('ops item.add uses the poster frame as the cover for a video look', async () => {
+  const { app, db } = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/operations`,
+      headers: auth,
+      payload: {
+        clientOperationId: 'op-cover-video',
+        baseRevision: 0,
+        type: 'item.add',
+        payload: { lookId: 'look-vid' },
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    const cover = coverUpdateCall(db);
+    assert.ok(cover);
+    // A video look's media_url is an m3u8 playlist — the cover must be the
+    // renderable poster frame, never the playlist.
+    assert.equal(cover!.params![0], 'https://cdn.example.com/look-poster.jpg');
+  } finally {
+    await app.close();
+  }
+});
+
+test('an add never overwrites an existing board cover (both paths)', async () => {
+  const { app, db } = await buildApp();
+  try {
+    db.board.cover_image_url = 'https://cdn.example.com/existing-cover.jpg';
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/operations`,
+      headers: auth,
+      payload: {
+        clientOperationId: 'op-cover-existing',
+        baseRevision: 0,
+        type: 'item.add',
+        payload: { listingId: 'lst-1' },
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(db.board.cover_image_url, 'https://cdn.example.com/existing-cover.jpg');
+  } finally {
+    await app.close();
+  }
+});
+
+// ── Op-log row — every applied op writes its row ────────────────────
+//
+// The op log is the conflict-catch-up and version primitives' source: an
+// edit that persists without its row is invisible to catch-up clients.
+
+test('ops item.add writes the op-log row with the op type and payload', async () => {
+  const { app, db } = await buildApp();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/moodboards/${BOARD}/operations`,
+      headers: auth,
+      payload: {
+        clientOperationId: 'op-log-row',
+        baseRevision: 0,
+        type: 'item.add',
+        payload: { itemId: 'item-locked', listingId: 'lst-1' },
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    const opInsert = db.calls.find((c) => /INSERT INTO moodboard_operations/.test(c.text));
+    assert.ok(opInsert, 'the applied op must write its op-log row');
+    const p = opInsert!.params!;
+    assert.equal(p[3], 'op-log-row'); // client_operation_id (idempotency key)
+    assert.equal(p[5], 'item.add'); // operation_type
+    assert.equal(p[6], null); // item_id — the top-level column; item.add carries its id in the payload
+    const payload = JSON.parse(String(p[7])) as Record<string, unknown>;
+    assert.equal(payload.itemId, 'item-locked');
+    assert.equal(payload.listingId, 'lst-1');
+    // The item inserts under the payload's id — the op log and the row agree.
+    const ins = insertItemCall(db);
+    assert.equal(ins!.params![0], 'item-locked');
   } finally {
     await app.close();
   }

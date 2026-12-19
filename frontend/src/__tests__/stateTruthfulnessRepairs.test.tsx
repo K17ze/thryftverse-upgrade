@@ -774,7 +774,12 @@ const mutationsBoard = {
   // asserting a reconcile that never had a chance to happen.
   canEdit: true,
   isOwner: true,
-  setMoodboard: (mb: Moodboard | null) => setMoodboardSpy(mb),
+  // The hook's optimistic mirrors pass updater functions (wave 83 — the
+  // fan-out writes mirror locally before the op batch submits); the fake
+  // applies the updater so the mirror is observable after each handler.
+  setMoodboard: (
+    updater: Moodboard | null | ((prev: Moodboard | null) => Moodboard | null),
+  ) => setMoodboardSpy(typeof updater === 'function' ? updater(boardState) : updater),
   setSaving: vi.fn(),
   setSyncStatus: vi.fn(),
   setConflictDetail: vi.fn(),
@@ -782,6 +787,10 @@ const mutationsBoard = {
   boardRevisionRef: { current: 3 },
   submitBoardOps: vi.fn(async (_ops: MoodboardQueuedOp[]): Promise<SubmitBoardOpsOutcome> => 'applied'),
   loadAll: vi.fn(async () => {}),
+  // The editor's canvas writes reconcile an unverified optimistic mirror
+  // against server truth through the board's reconcile (wave 83 — the
+  // fan-out mutations now submit op batches instead of per-item REST calls).
+  reconcileBoard: vi.fn(async (): Promise<boolean> => true),
 } as unknown as ReturnType<typeof useMoodboardBoard>;
 
 const mutationsSelection = {
@@ -809,59 +818,67 @@ describe('P2 — moodboard fan-out mutations reconcile on partial failure', () =
   });
 
   it('handleDeleteSelected reconciles the canvas when only some deletes persisted', async () => {
-    // 'a' deletes server-side; 'b' fails — the server board still has b,c.
-    removeItemMock.mockImplementation((_boardId: string, id: string) =>
-      id === 'a' ? Promise.resolve(true) : Promise.reject(new Error('down')),
-    );
-    fetchMoodboardDetailMock.mockResolvedValue(makeBoard(['b', 'c']));
+    // The op batch did not fully persist ('a' applied server-side, 'b' did
+    // not) — the server board still has b,c. Wave 83: the fan-out delete
+    // submits ONE op batch; a non-persisted outcome leaves the optimistic
+    // mirror unverified, so the canvas reconciles against server truth.
+    (mutationsBoard.submitBoardOps as ReturnType<typeof vi.fn>).mockResolvedValue('failed');
+    (mutationsBoard.reconcileBoard as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      boardState = makeBoard(['b', 'c']);
+      return true;
+    });
 
     const renderer = await mount(<MutationsProbe />);
-    let ok = true;
+    let ok: SubmitBoardOpsOutcome | undefined;
     await act(async () => {
       ok = await mutations.handleDeleteSelected();
     });
 
-    expect(ok).toBe(false);
+    expect(ok).toBe('failed');
     // Pre-repair: the catch returned false without re-fetching — the canvas
     // kept rendering items the server no longer has.
-    expect(fetchMoodboardDetailMock).toHaveBeenCalledWith('board-1');
+    expect(mutationsBoard.reconcileBoard).toHaveBeenCalledTimes(1);
     expect(boardState.items.map((it) => it.id)).toEqual(['b', 'c']);
 
     act(() => { renderer.unmount(); });
   });
 
   it('handleBringAllToFront reconciles layer order when a reorder prefix persisted', async () => {
-    reorderItemMock
-      .mockImplementationOnce(() => Promise.resolve(true))
-      .mockImplementationOnce(() => Promise.reject(new Error('down')));
+    // A prefix of the front-moves applied; the batch outcome is unverified.
+    (mutationsBoard.submitBoardOps as ReturnType<typeof vi.fn>).mockResolvedValue('failed');
     // Server truth after the partial reorder: only 'a' moved to front.
-    fetchMoodboardDetailMock.mockResolvedValue(makeBoard(['b', 'c', 'a']));
+    (mutationsBoard.reconcileBoard as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      boardState = makeBoard(['b', 'c', 'a']);
+      return true;
+    });
 
     const renderer = await mount(<MutationsProbe />);
-    let ok = true;
+    let ok: SubmitBoardOpsOutcome | undefined;
     await act(async () => {
       ok = await mutations.handleBringAllToFront();
     });
 
-    expect(ok).toBe(false);
-    expect(fetchMoodboardDetailMock).toHaveBeenCalledWith('board-1');
+    expect(ok).toBe('failed');
+    expect(mutationsBoard.reconcileBoard).toHaveBeenCalledTimes(1);
     expect(boardState.items.map((it) => it.id)).toEqual(['b', 'c', 'a']);
 
     act(() => { renderer.unmount(); });
   });
 
   it('handleDeleteSelected still reports success when every delete resolves', async () => {
-    removeItemMock.mockResolvedValue(true);
-    fetchMoodboardDetailMock.mockResolvedValue(makeBoard(['c']));
+    (mutationsBoard.submitBoardOps as ReturnType<typeof vi.fn>).mockResolvedValue('applied');
 
     const renderer = await mount(<MutationsProbe />);
-    let ok = false;
+    let ok: SubmitBoardOpsOutcome | undefined = undefined;
     await act(async () => {
       ok = await mutations.handleDeleteSelected();
     });
 
-    expect(ok).toBe(true);
+    expect(ok).toBe('applied');
+    // The optimistic mirror already removed the selection — no refetch was
+    // needed for the happy path.
     expect(boardState.items.map((it) => it.id)).toEqual(['c']);
+    expect(mutationsBoard.reconcileBoard).not.toHaveBeenCalled();
 
     act(() => { renderer.unmount(); });
   });

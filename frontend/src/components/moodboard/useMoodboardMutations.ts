@@ -1,10 +1,19 @@
 /**
  * useMoodboardMutations — mutation handlers for the moodboard editor.
  *
- * Optimistic + op-endpoint + outbox logic, moved verbatim from
- * MoodboardEditorScreen. Position commits and theme changes flow through
- * the idempotent operation endpoint (with the offline outbox as the
- * no-network path); add/delete/reorder re-fetch the full board.
+ * Every item edit flows through the canonical operation endpoint
+ * (`submitBoardOps`: idempotent, op-logged, realtime-emitting, offline
+ * outbox as the no-network path). The legacy per-item REST routes
+ * (POST/DELETE/PATCH /moodboards/:id/items…) wrote no op-log row and
+ * emitted no realtime event, so collaborators never saw editor edits and
+ * the conflict-catch-up primitives missed them — add/delete/reorder now
+ * carry the same op vocabulary the undo/redo and conflict-resolution
+ * paths already use (item.add / item.remove / item.reorder).
+ *
+ * The optimistic mirror follows the position/theme grammar: the canvas
+ * updates immediately, the sync status machine reports the outcome, and a
+ * non-persisted outcome reconciles the optimistic state against server
+ * truth so the canvas never claims an edit the server did not accept.
  */
 import { useCallback, useState } from 'react';
 
@@ -15,15 +24,13 @@ import { clearMoodboardOutboxForBoard } from '../../storage/moodboardOutbox';
 import { createStableId } from '../../utils/createStableId';
 import { namespaceT } from '../../i18n/i18n';
 import {
-  fetchMoodboardDetail,
-  addItemToMoodboard,
-  removeItemFromMoodboard,
-  reorderItem,
   publishMoodboardAsPoster,
   type Moodboard,
   type MoodboardItem,
   type MoodboardItemPosition,
   type MoodboardOperationType } from '../../services/moodboardApi';
+import type { LookApiItem } from '../../services/looksApi';
+import { itemAddPayload, type MoodboardQueuedOp } from './moodboardHistory';
 import type { SubmitBoardOpsOutcome, useMoodboardBoard } from './useMoodboardBoard';
 import type { useMoodboardSelection } from './useMoodboardSelection';
 
@@ -50,13 +57,13 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     canEdit,
     isOwner,
     setMoodboard,
-    setSaving,
     setSyncStatus,
     setConflictDetail,
     setActiveThemeId,
     boardRevisionRef,
     submitBoardOps,
-    loadAll } = board;
+    loadAll,
+    reconcileBoard } = board;
   const {
     selectedItemIds,
     setSelectedItemIds,
@@ -101,149 +108,226 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     [moodboard, canEdit, setMoodboard, submitBoardOps],
   );
 
+  // ── Canvas-write outcome rule (shared by add/delete/reorder) ──
+  // 'applied'/'queued' keep the optimistic mirror — the op carried exactly
+  // what the mirror shows, or the intent is durable in the outbox and will
+  // land. 'conflict' and 'unreconciled' were already reconciled inside
+  // submitBoardOps (the conflict compare sheet owns a conflict; the sync
+  // overlay flags an unreconciled drain). 'forbidden'/'failed' left the
+  // mirror unverified — the canonical board is re-fetched so the canvas
+  // never keeps claiming an edit the server did not accept.
+  const resolveCanvasWrite = useCallback(
+    async (outcome: SubmitBoardOpsOutcome): Promise<SubmitBoardOpsOutcome> => {
+      if (outcome === 'forbidden' || outcome === 'failed') {
+        await reconcileBoard();
+      }
+      return outcome;
+    },
+    [reconcileBoard],
+  );
+
+  /** Place an item optimistically and submit its `item.add` op. Shared by
+   *  the listing-picker and look-pin adds: the optimistic item carries the
+   *  client-minted id the op payload also carries, so the server inserts
+   *  the row under that id and the canvas, the op log and the undo inverse
+   *  all name the same item. The op's server-side source resolution
+   *  (resolveItemSource) re-verifies the listing/look — the payload's
+   *  display fields are hints, never trusted values. */
+  const placeItem = useCallback(
+    async (item: MoodboardItem): Promise<MoodboardItem | null> => {
+      if (!moodboard || !canEdit) return null;
+      // Optimistic mirror — the item appears on the canvas immediately.
+      setMoodboard((prev) =>
+        prev
+          ? { ...prev, items: [...prev.items, item], updatedAt: new Date().toISOString() }
+          : prev,
+      );
+      const outcome = await submitBoardOps([{
+        operationId: createStableId('add'),
+        operation: 'item.add',
+        payload: itemAddPayload(item),
+      }]);
+      const resolved = await resolveCanvasWrite(outcome);
+      if (resolved === 'applied' || resolved === 'queued') {
+        setSelectedItemId(item.id);
+        // Returned so the history layer can record the inverse (remove).
+        return item;
+      }
+      return null;
+    },
+    [moodboard, canEdit, setMoodboard, submitBoardOps, resolveCanvasWrite, setSelectedItemId],
+  );
+
   const handleAddItem = useCallback(
     async (source: MoodboardItem): Promise<MoodboardItem | null> => {
       if (!moodboard || !canEdit) return null;
       haptic.light();
-      setSaving(true);
-      try {
-        const added = await addItemToMoodboard(moodboard.id, { source: 'listing', listingId: source.listingId });
-        if (added) {
-          // Re-fetch to get the full updated item list with the new item
-          const mb = await fetchMoodboardDetail(moodboard.id);
-          if (mb) {
-            setMoodboard(mb);
-            setSelectedItemId(added.id);
-          }
-        }
-        // Returned so the history layer can record the inverse (remove).
-        return added;
-      } catch {
-        haptic.error();
-        return null;
-      } finally {
-        setSaving(false);
-      }
+      // The picker item is server-resolved display data; the board item is
+      // the same data under a fresh id, placed at the canvas centre — the
+      // position the REST add's schema default used.
+      const item: MoodboardItem = {
+        ...source,
+        id: createStableId('item'),
+        position: { x: 0.5, y: 0.5, scale: 1, rotation: 0 },
+        addedAt: new Date().toISOString(),
+        revision: 0,
+      };
+      return placeItem(item);
     },
-    [haptic, moodboard, canEdit, setSaving, setMoodboard, setSelectedItemId],
+    [moodboard, canEdit, haptic, placeItem],
+  );
+
+  /** Add a published look (picker Looks tab) as a board item. The look's
+   *  display fields seed the optimistic tile; the server re-resolves the
+   *  source through the same verified path as every item.add. */
+  const handleAddLookItem = useCallback(
+    async (look: LookApiItem): Promise<MoodboardItem | null> => {
+      if (!moodboard || !canEdit) return null;
+      haptic.light();
+      const aspectRatio = look.coverAspectRatio
+        ?? (look.mediaWidth && look.mediaHeight && look.mediaHeight > 0
+          ? look.mediaWidth / look.mediaHeight
+          : 1);
+      const item: MoodboardItem = {
+        id: createStableId('item'),
+        sourceType: 'look',
+        listingId: '',
+        sourceLookId: look.id,
+        mediaAssetId: null,
+        // Video looks serve m3u8 in mediaUrl — the poster frame is the tile.
+        imageUri: look.posterUrl ?? look.mediaUrl,
+        videoUri: look.mediaType === 'video' ? look.mediaUrl : '',
+        mediaType: look.mediaType ?? 'image',
+        title: look.title,
+        caption: '',
+        price: 0,
+        aspectRatio,
+        position: { x: 0.5, y: 0.5, scale: 1, rotation: 0 },
+        addedAt: new Date().toISOString(),
+        isDemo: false,
+        revision: 0,
+      };
+      return placeItem(item);
+    },
+    [moodboard, canEdit, haptic, placeItem],
   );
 
   const handleDeleteItem = useCallback(
-    async (id: string): Promise<boolean> => {
-      if (!moodboard || !canEdit) return false;
+    async (id: string): Promise<SubmitBoardOpsOutcome> => {
+      if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
       haptic.warning();
-      setSaving(true);
       setSelectedItemId(null);
-      try {
-        const ok = await removeItemFromMoodboard(moodboard.id, id);
-        if (ok) {
-          const mb = await fetchMoodboardDetail(moodboard.id);
-          if (mb) setMoodboard(mb);
-        }
-        return ok;
-      } catch {
-        haptic.error();
-        return false;
-      } finally {
-        setSaving(false);
-      }
+      // Optimistic mirror — the item leaves the canvas immediately.
+      setMoodboard((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.filter((it) => it.id !== id),
+              updatedAt: new Date().toISOString(),
+            }
+          : prev,
+      );
+      const outcome = await submitBoardOps([{
+        operationId: createStableId('remove'),
+        operation: 'item.remove',
+        payload: { itemId: id },
+      }]);
+      return resolveCanvasWrite(outcome);
     },
-    [haptic, moodboard, canEdit, setSaving, setMoodboard, setSelectedItemId],
+    [moodboard, canEdit, haptic, setSelectedItemId, setMoodboard, submitBoardOps, resolveCanvasWrite],
   );
 
   const handleReorder = useCallback(
-    async (id: string, direction: 'front' | 'back'): Promise<boolean> => {
-      if (!moodboard || !canEdit) return false;
+    async (id: string, direction: 'front' | 'back'): Promise<SubmitBoardOpsOutcome> => {
+      if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
       haptic.selection();
-      setSaving(true);
-      try {
-        const ok = await reorderItem(moodboard.id, id, direction);
-        if (ok) {
-          const mb = await fetchMoodboardDetail(moodboard.id);
-          if (mb) setMoodboard(mb);
-        }
-        return ok;
-      } catch {
-        haptic.error();
-        return false;
-      } finally {
-        setSaving(false);
-      }
+      // Optimistic mirror — front moves the item to the top of the layer
+      // stack (end of the back→front array), back to the bottom, mirroring
+      // the server's sort_order arithmetic.
+      setMoodboard((prev) => {
+        if (!prev) return prev;
+        const moved = prev.items.filter((it) => it.id === id);
+        if (!moved.length) return prev;
+        const others = prev.items.filter((it) => it.id !== id);
+        const items = direction === 'front' ? [...others, ...moved] : [...moved, ...others];
+        return { ...prev, items, updatedAt: new Date().toISOString() };
+      });
+      const outcome = await submitBoardOps([{
+        operationId: createStableId('reorder'),
+        operation: 'item.reorder',
+        payload: { itemId: id, direction },
+      }]);
+      return resolveCanvasWrite(outcome);
     },
-    [haptic, moodboard, canEdit, setSaving, setMoodboard],
+    [moodboard, canEdit, haptic, setMoodboard, submitBoardOps, resolveCanvasWrite],
   );
 
-  // Re-fetch the canonical board after a partially-applied multi-item
-  // mutation — the deletes/reorders that already resolved persisted
-  // server-side, so the server board is the truth the canvas must return
-  // to. A failed re-fetch leaves local state untouched; the sync affordance
-  // still communicates trouble and the next load reconciles.
-  const reconcileLocalBoard = useCallback(async () => {
-    if (!moodboard) return;
-    try {
-      const mb = await fetchMoodboardDetail(moodboard.id);
-      if (mb) setMoodboard(mb);
-    } catch {
-      // Keep local state — the next load or mutation reconciles.
-    }
-  }, [moodboard, setMoodboard]);
-
   const handleDeleteSelected = useCallback(
-    async (): Promise<boolean> => {
-      if (!moodboard || !canEdit || selectedItemIds.size === 0) return false;
+    async (): Promise<SubmitBoardOpsOutcome> => {
+      if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
+      if (selectedItemIds.size === 0) return 'applied';
       haptic.warning();
       const ids = Array.from(selectedItemIds);
       setMultiSelectMode(false);
       setSelectedItemIds(new Set());
-      setSaving(true);
-      try {
-        await Promise.all(ids.map((id) => removeItemFromMoodboard(moodboard.id, id)));
-        const mb = await fetchMoodboardDetail(moodboard.id);
-        if (mb) setMoodboard(mb);
-        return true;
-      } catch {
-        haptic.error();
-        // Partial failure is possible — the deletes that already resolved
-        // persisted server-side while the local board was never updated.
-        // Reconcile against the canonical board so the canvas doesn't keep
-        // rendering items the server no longer has (P2).
-        await reconcileLocalBoard();
-        return false;
-      } finally {
-        setSaving(false);
-      }
+      // Optimistic mirror — the selection leaves the canvas as one batch.
+      setMoodboard((prev) =>
+        prev
+          ? {
+              ...prev,
+              items: prev.items.filter((it) => !selectedItemIds.has(it.id)),
+              updatedAt: new Date().toISOString(),
+            }
+          : prev,
+      );
+      // ONE batch: the outbox enqueues every remove in a single SQLite
+      // transaction; the online path submits sequentially and stops at the
+      // first conflict, which reconciles against server truth — a partially
+      // applied batch can no longer leave the canvas claiming items the
+      // server no longer has.
+      const outcome = await submitBoardOps(
+        ids.map((id): MoodboardQueuedOp => ({
+          operationId: createStableId('remove'),
+          operation: 'item.remove',
+          payload: { itemId: id },
+        })),
+      );
+      return resolveCanvasWrite(outcome);
     },
-    [haptic, moodboard, canEdit, selectedItemIds, setMultiSelectMode, setSelectedItemIds, setSaving, setMoodboard, reconcileLocalBoard],
+    [moodboard, canEdit, haptic, selectedItemIds, setMultiSelectMode, setSelectedItemIds, setMoodboard, submitBoardOps, resolveCanvasWrite],
   );
 
   const handleBringAllToFront = useCallback(
-    async (): Promise<boolean> => {
-      if (!moodboard || !canEdit || selectedItemIds.size === 0) return false;
+    async (): Promise<SubmitBoardOpsOutcome> => {
+      if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
+      if (selectedItemIds.size === 0) return 'applied';
       haptic.selection();
-      // Preserve relative layer order: bring to front in back→front (array) order.
+      // Preserve relative layer order: bring to front in back→front (array)
+      // order, so the batch of front-moves lands the selection at the top
+      // in its original internal order.
       const ids = moodboard.items
         .map((it) => it.id)
         .filter((id) => selectedItemIds.has(id));
-      setSaving(true);
-      try {
-        for (const id of ids) {
-          await reorderItem(moodboard.id, id, 'front');
-        }
-        const mb = await fetchMoodboardDetail(moodboard.id);
-        if (mb) setMoodboard(mb);
-        return true;
-      } catch {
-        haptic.error();
-        // A prefix of the reorders may have persisted — the local layer
-        // order no longer matches the server. Reconcile so the canvas
-        // shows the real arrangement (P2).
-        await reconcileLocalBoard();
-        return false;
-      } finally {
-        setSaving(false);
-      }
+      setMoodboard((prev) => {
+        if (!prev) return prev;
+        const selected = prev.items.filter((it) => selectedItemIds.has(it.id));
+        const rest = prev.items.filter((it) => !selectedItemIds.has(it.id));
+        return { ...prev, items: [...rest, ...selected], updatedAt: new Date().toISOString() };
+      });
+      const outcome = await submitBoardOps(
+        ids.map((id): MoodboardQueuedOp => ({
+          operationId: createStableId('reorder'),
+          operation: 'item.reorder',
+          payload: { itemId: id, direction: 'front' },
+        })),
+      );
+      return resolveCanvasWrite(outcome);
     },
-    [haptic, moodboard, canEdit, selectedItemIds, setSaving, setMoodboard, reconcileLocalBoard],
+    [moodboard, canEdit, haptic, selectedItemIds, setMoodboard, submitBoardOps, resolveCanvasWrite],
   );
 
   const handleThemeChange = useCallback(
@@ -462,6 +546,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     publishing,
     handlePositionCommit,
     handleAddItem,
+    handleAddLookItem,
     handleDeleteItem,
     handleReorder,
     handleDeleteSelected,

@@ -3,7 +3,12 @@ import { Share } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
-import { deleteLookOnApi, repostLookOnApi, type LookApiItem } from '../../services/looksApi';
+import {
+  deleteLookOnApi,
+  repostLookOnApi,
+  updateLookOnApi,
+  type LookApiItem } from '../../services/looksApi';
+import { classifyNetworkError } from '../../lib/apiClient';
 import { savePublishedFileToDevice } from '../../services/publishedMediaSave';
 import { planPublishedVideoSave, type PublishedVideoSource } from './publishedVideoSave';
 import { useHaptic } from '../useHaptic';
@@ -23,6 +28,23 @@ export interface ConfirmSheetState {
   onConfirm: () => void;
 }
 
+/** The look fields the owner's edit sheet edits — exactly the set
+ *  PATCH /looks/:lookId applies without the upload pipeline (media
+ *  replacement is verified against a finalized receipt and belongs to the
+ *  composer, not a field edit). */
+export interface LookEditDraft {
+  title: string;
+  caption: string;
+  visibility: 'public' | 'followers' | 'private';
+  status: 'draft' | 'published';
+}
+
+/** The honest outcome of an edit save: the PATCH committed ('saved'), the
+ *  server definitively refused ('rejected'), or the response was lost after
+ *  send and the result is unverified ('unconfirmed' — §37.7; retry is safe
+ *  because the PATCH sets fields to values). */
+export type LookEditSaveOutcome = 'saved' | 'rejected' | 'unconfirmed';
+
 export interface UseLookDetailActionsOptions {
   look: LookApiItem | null;
   isOwner: boolean;
@@ -33,6 +55,9 @@ export interface UseLookDetailActionsOptions {
    *  it (or pass null) for a composition Look, whose media on stage is the
    *  rendered artifact the Look itself carries. */
   activeMediaSource?: PublishedVideoSource | null;
+  /** Propagation seam — called with exactly the fields a confirmed edit
+   *  PATCH committed, so the screen's held look reflects the new truth. */
+  onLookUpdated?: (fields: Partial<LookApiItem>) => void;
 }
 
 export interface UseLookDetailActionsResult {
@@ -49,6 +74,13 @@ export interface UseLookDetailActionsResult {
   canSaveVideo: boolean;
   /** A save is in flight. The row shows it rather than pretending otherwise. */
   saveVideoBusy: boolean;
+  /** The owner's edit sheet (title / caption / visibility / status). */
+  editSheetVisible: boolean;
+  openEditSheet: () => void;
+  closeEditSheet: () => void;
+  /** Persist an edit draft through PATCH /looks/:lookId — only the fields
+   *  the draft changed, with an honest outcome per §37.7. */
+  saveLookEdit: (draft: LookEditDraft) => Promise<LookEditSaveOutcome>;
   handleShare: () => Promise<void>;
   handleSaveVideo: () => Promise<void>;
   handleEdit: () => void;
@@ -70,6 +102,7 @@ export function useLookDetailActions({
   isOwner,
   currentUserId,
   activeMediaSource,
+  onLookUpdated,
 }: UseLookDetailActionsOptions): UseLookDetailActionsResult {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
@@ -168,15 +201,65 @@ export function useLookDetailActions({
     }
   }, [look, saveSource, isOwner, haptic, show, t]);
 
-  const handleEdit = useCallback(() => {
+  // ── Owner's edit sheet ──
+  // The overflow's "Edit look" row opens this sheet. It used to navigate to
+  // the creator studio, which cannot edit a published look: the publication
+  // orchestrator inserts a fresh look row and re-saving the published
+  // creator document is refused (immutable) — a control that could not
+  // perform its represented action (§11). The sheet edits the fields the
+  // PATCH genuinely supports and propagates the confirmed result.
+  const [editSheetVisible, setEditSheetVisible] = useState(false);
+
+  const openEditSheet = useCallback(() => {
     if (!look || !isOwner) return;
     setOverflowVisible(false);
     haptic.light();
-    navigation.navigate('CreatorStudio', {
-      type: 'look',
-      sourceDocumentId: look.id,
-      sourceMode: 'edit' });
-  }, [look, isOwner, navigation, haptic]);
+    setEditSheetVisible(true);
+  }, [look, isOwner, haptic]);
+
+  const closeEditSheet = useCallback(() => setEditSheetVisible(false), []);
+
+  const handleEdit = openEditSheet;
+
+  // Save the edit draft through PATCH /looks/:lookId. Only the fields the
+  // draft changed are sent — an unchanged field is not re-asserted, so a
+  // concurrent edit to another field cannot be clobbered by this save.
+  // Outcome honesty (§37.7): a definitive 4xx is a refusal; a lost response
+  // after send is unconfirmed, never a success — the draft stays on screen
+  // and the retry is safe because the PATCH sets fields to values.
+  const saveLookEdit = useCallback(
+    async (draft: LookEditDraft): Promise<LookEditSaveOutcome> => {
+      if (!look || !isOwner) return 'rejected';
+      // Only the fields the PATCH genuinely edits without the upload
+      // pipeline — typed as that exact subset so the diff can never widen
+      // into a media field by accident.
+      const payload: Partial<Pick<LookApiItem, 'title' | 'caption' | 'visibility' | 'status'>> = {};
+      if (draft.title !== look.title) payload.title = draft.title;
+      if (draft.caption !== look.caption) payload.caption = draft.caption;
+      if (draft.visibility !== look.visibility) payload.visibility = draft.visibility;
+      // The sheet's status pair is draft↔published; an archived look seeds
+      // as published and is only moved by an explicit choice.
+      const seedStatus = look.status === 'draft' ? 'draft' : 'published';
+      if (draft.status !== seedStatus) payload.status = draft.status;
+      if (Object.keys(payload).length === 0) return 'saved';
+
+      try {
+        const res = await updateLookOnApi(look.id, payload);
+        if (!res.ok) return 'rejected';
+        onLookUpdated?.(payload);
+        return 'saved';
+      } catch (error) {
+        // 'client_error' is a definitive refusal (403 not-owner, 422
+        // validation). Everything else after a send — 5xx, timeout, network
+        // drop — is an ambiguous outcome: the write may have committed.
+        const kind = classifyNetworkError(error);
+        if (kind === 'client_error') return 'rejected';
+        Sentry.captureException?.(error);
+        return 'unconfirmed';
+      }
+    },
+    [look, isOwner, onLookUpdated],
+  );
 
   // Recreate — open the creator studio seeded from this look so the user can
   // build their own version from this composition. Fashion-native term for
@@ -277,6 +360,10 @@ export function useLookDetailActions({
     repostBusy,
     canSaveVideo,
     saveVideoBusy,
+    editSheetVisible,
+    openEditSheet,
+    closeEditSheet,
+    saveLookEdit,
     handleShare,
     handleSaveVideo,
     handleEdit,

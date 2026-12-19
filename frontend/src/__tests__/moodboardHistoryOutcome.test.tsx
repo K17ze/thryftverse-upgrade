@@ -94,10 +94,12 @@ const selection = {
   setSelectedItemIds: vi.fn(),
 } as unknown as ReturnType<typeof useMoodboardSelection>;
 
-// The delete mutation reports success and the "server" applies the remove —
-// the optimistic board is updated by the test to mirror persisted truth.
+// The delete mutation reports a persisted outcome and the "server" applies
+// the remove — the optimistic board is updated by the test to mirror
+// persisted truth. (The mutation contract is SubmitBoardOpsOutcome since
+// the editor's deletes route through submitBoardOps.)
 const mutations = {
-  handleDeleteItem: vi.fn(async (_id: string) => true),
+  handleDeleteItem: vi.fn(async (_id: string) => 'applied' as const),
 } as unknown as ReturnType<typeof useMoodboardMutations>;
 
 let latest: ReturnType<typeof useMoodboardHistory>;

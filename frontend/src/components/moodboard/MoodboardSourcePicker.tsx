@@ -355,7 +355,7 @@ function LooksPane({
   yoursState: MyLooksState;
   savedState: MyLooksState;
   pendingLookId: string | null;
-  onSelectLook: (lookId: string) => void;
+  onSelectLook: (look: LookApiItem) => void;
   onRetryYours: () => void;
   onRetrySaved: () => void;
   notice: string | null;
@@ -411,7 +411,7 @@ function LooksPane({
             key={look.id}
             look={look}
             pending={pendingLookId === look.id}
-            onPress={() => onSelectLook(look.id)}
+            onPress={() => onSelectLook(look)}
           />
         ))}
       </HorizontalRail>
@@ -516,11 +516,11 @@ export interface MoodboardSourcePickerProps {
   pickerItems: MoodboardItem[];
   onAddListing: (item: MoodboardItem) => void;
   /**
-   * Optional override for the look-add mutation (e.g. screen-level
-   * telemetry). When omitted, the picker adds the look itself via
-   * addItemToMoodboard({ source: 'look' }).
+   * Optional override for the look-add mutation. Receives the tapped look
+   * (the picker already holds its server-resolved display fields). When
+   * omitted, the picker adds the look itself via the verified REST path.
    */
-  onAddLook?: (lookId: string) => void | Promise<void>;
+  onAddLook?: (look: LookApiItem) => void | Promise<void>;
   importHook: MoodboardImportController;
   /** Board refresh callback — fired after an item lands on the board. The
    *  return is ignored — `Promise<unknown>` so `board.reconcileBoard`
@@ -572,16 +572,16 @@ export function MoodboardSourcePicker({
   );
 
   const handleSelectLook = useCallback(
-    async (lookId: string) => {
+    async (look: LookApiItem) => {
       if (pendingLookId) return;
       haptic.selection();
-      setPendingLookId(lookId);
+      setPendingLookId(look.id);
       setLooksNotice(null);
       try {
         if (onAddLook) {
-          await onAddLook(lookId);
+          await onAddLook(look);
         } else {
-          await addItemToMoodboard(moodboardId, { source: 'look', lookId });
+          await addItemToMoodboard(moodboardId, { source: 'look', lookId: look.id });
         }
         await onItemAdded();
       } catch {
