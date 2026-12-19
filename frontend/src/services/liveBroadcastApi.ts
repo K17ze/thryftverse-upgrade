@@ -100,6 +100,66 @@ export async function fetchBroadcastSession(roomId: string): Promise<BroadcastSe
   return response.session ?? null;
 }
 
+// ── Persisted session summaries (seller show history) ──────────────────────
+
+/**
+ * A persisted per-session performance record (backend migration 412),
+ * written once at stream end from the same aggregate read that feeds
+ * `live.session.ended`. Nullable fields are fail-closed: null means the
+ * backend never evidenced the fact — the surface renders no line for it
+ * rather than a fabricated zero.
+ */
+export interface HostSessionSummary {
+  sessionId: string;
+  /** The show's title (joined from the session row — single source). */
+  title: string;
+  /** ISO instant the session ended. */
+  endedAt: string;
+  /** Tracked viewer count at end — the end event's totalViewers computation
+   *  (in-memory membership set size). */
+  viewerCountAtEnd: number;
+  /** Peak tracked concurrent viewers — null when the ending process never
+   *  tracked presence for the session (fail-closed: no peak line). */
+  peakViewers: number | null;
+  /** Lots that actually opened on air (opens_at stamped at open time). */
+  lotsShown: number;
+  lotsSold: number;
+  /** Gross merchandise value in minor units — sold lots' hammer total at
+   *  end (the end event's totalSales, in minor units). */
+  gmvMinor: number;
+  /** Per-lot clip egress outcomes at end (migration 353 states — terminal
+   *  values written only by the verified egress webhook). */
+  clipsRequested: number;
+  clipsEnded: number;
+  clipsFailed: number;
+}
+
+interface SummariesResponse {
+  ok: boolean;
+  summaries?: HostSessionSummary[];
+}
+
+/**
+ * Fetch the signed-in host's persisted show summaries — most recent first.
+ * Pass `sessionId` to read one session's record (host-gated server-side:
+ * 404 unknown session, 403 another host's session). A session with no
+ * persisted record (ended before migration 412) resolves to an empty list —
+ * the surface renders the ephemeral numbers it has or an honest empty.
+ * Throws on transport/HTTP failure so callers render an honest error state.
+ */
+export async function fetchHostSessionSummaries(
+  opts: { sessionId?: string; limit?: number } = {},
+): Promise<HostSessionSummary[]> {
+  const params = new URLSearchParams();
+  if (opts.sessionId) params.set('sessionId', opts.sessionId);
+  if (opts.limit != null) params.set('limit', String(opts.limit));
+  const suffix = params.toString();
+  const response = await fetchJson<SummariesResponse>(
+    `/streaming/summaries${suffix ? `?${suffix}` : ''}`,
+  );
+  return response.summaries ?? [];
+}
+
 /** Request a host token — LiveKit credentials for publishing video. */
 export async function fetchBroadcastHostToken(roomId: string): Promise<BroadcastHostToken> {
   const response = await fetchJson<{ ok: boolean; token?: BroadcastHostToken }>(

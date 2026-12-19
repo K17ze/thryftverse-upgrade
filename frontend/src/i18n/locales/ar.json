@@ -5973,7 +5973,19 @@
     },
     "summary": {
       "viewers": "المشاهدون",
-      "done": "تم"
+      "done": "تم",
+      "peakViewers": "ذروة المشاهدين",
+      "lotsShown": "القطع المعروضة",
+      "clipsReady": "المقاطع جاهزة"
+    },
+    "past": {
+      "title": "عروض سابقة",
+      "closeA11y": "إغلاق العروض السابقة",
+      "emptyTitle": "لا توجد عروض سابقة بعد",
+      "emptySubtitle": "ستظهر هنا العروض التي تنهيها مع نتائجها.",
+      "loadFailedTitle": "تعذر تحميل العروض السابقة",
+      "soldCount": "{{sold}} مبيعة",
+      "rowA11y": "{{title}}، انتهى في {{date}}، {{sold}} مبيعة"
     },
     "moderation": {
       "cancelAction": "إلغاء"

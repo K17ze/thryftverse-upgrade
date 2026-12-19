@@ -5849,7 +5849,19 @@
     },
     "summary": {
       "viewers": "Zuschauer",
-      "done": "Fertig"
+      "done": "Fertig",
+      "peakViewers": "Zuschauerspitze",
+      "lotsShown": "Gezeigte Lots",
+      "clipsReady": "Clips bereit"
+    },
+    "past": {
+      "title": "Vergangene Shows",
+      "closeA11y": "Vergangene Shows schließen",
+      "emptyTitle": "Noch keine vergangenen Shows",
+      "emptySubtitle": "Beendete Shows erscheinen hier mit ihren Ergebnissen.",
+      "loadFailedTitle": "Vergangene Shows konnten nicht geladen werden",
+      "soldCount": "{{sold}} verkauft",
+      "rowA11y": "{{title}}, beendet am {{date}}, {{sold}} verkauft"
     },
     "moderation": {
       "cancelAction": "Abbrechen"

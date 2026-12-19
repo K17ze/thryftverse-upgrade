@@ -115,6 +115,10 @@ interface LiveSellerSetupPhaseProps {
   onScheduleShow?: (scheduledStartAt: string, lotSetup: LiveSellerLotSetup) => Promise<boolean>;
   scheduling?: boolean;
   setupError: string | null;
+  /** Opens the persisted show-history sheet. Optional: when the host screen
+   *  does not wire it, the header action is absent (fail-closed, no dead
+   *  chevron). */
+  onViewPastShows?: () => void;
   onBack: () => void;
 }
 
@@ -177,6 +181,7 @@ export function LiveSellerSetupPhase({
   onScheduleShow,
   scheduling = false,
   setupError,
+  onViewPastShows,
   onBack }: LiveSellerSetupPhaseProps) {
   const { colors } = useAppTheme();
   const { isOffline } = useConnectivity();
@@ -286,6 +291,22 @@ export function LiveSellerSetupPhase({
         <FlagshipHeader
           title={t('setup.title')}
           onBack={onBack}
+          rightAction={onViewPastShows ? (
+            // Transparent 44pt text target — the words are the control,
+            // no pill or fill around them (§4 hit-area grammar).
+            <AnimatedPressable
+              testID="live-seller-past-shows"
+              onPress={onViewPastShows}
+              style={styles.pastShowsHit}
+              hapticFeedback="selection"
+              accessibilityRole="button"
+              accessibilityLabel={t('past.title')}
+            >
+              <Text style={[styles.pastShowsActionText, { color: colors.brand }]}>
+                {t('past.title')}
+              </Text>
+            </AnimatedPressable>
+          ) : undefined}
         />
       }
       scrollEnabled={false}

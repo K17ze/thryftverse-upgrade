@@ -20,7 +20,7 @@
  * - Viewer count, chat and bid events come from realtime subscriptions.
  *   Metrics that are not reported (likes, earnings mid-stream) are omitted.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -32,11 +32,15 @@ import {
   useSellerLotControls } from '../hooks/livestream';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import {
+  fetchHostSessionSummaries,
+  type HostSessionSummary } from '../services/liveBroadcastApi';
 import { LiveSellerSetupPhase } from '../components/livestream/LiveSellerSetupPhase';
 import { LiveSellerLivePhase } from '../components/livestream/LiveSellerLivePhase';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
 import { LiveSellerQueueSheet } from '../components/livestream/LiveSellerQueueSheet';
 import { LiveSellerSummaryPhase } from '../components/livestream/LiveSellerSummaryPhase';
+import { LivePastShowsSheet } from '../components/livestream/LivePastShowsSheet';
 
 type LiveStreamSellerRoute = RouteProp<RootStackParamList, 'LiveStreamSeller'>;
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -101,36 +105,121 @@ export function LiveStreamSellerScreen() {
   const requestAddLot = useCallback(() => setQueueSheetMode('add'), []);
   const dismissQueueSheet = useCallback(() => setQueueSheetMode(null), []);
 
+  // ── Show history (migration 412) ──
+  // The setup header's "Past shows" action opens the persisted show-history
+  // sheet; a row re-opens that show's summary in view mode. The screen owns
+  // both — same ownership rule as the end confirmation and queue sheet.
+  const [pastShowsVisible, setPastShowsVisible] = useState(false);
+  const [viewingPastSummary, setViewingPastSummary] = useState<HostSessionSummary | null>(null);
+  // The persisted record backing the just-ended summary. The end route
+  // writes it before responding, so the read lands immediately and upgrades
+  // the ephemeral end-event numbers with the tracked peak and the
+  // lots-shown/clips lines. Best-effort: a failed read keeps the ephemeral
+  // numbers (the honest fallback — never a fabricated record), and a
+  // pre-migration session simply has no row. Keyed by session id — a second
+  // show on the same console must never inherit the first show's record.
+  const [endedRecord, setEndedRecord] = useState<{
+    sessionId: string;
+    record: HostSessionSummary;
+  } | null>(null);
+  const endedSessionId = broadcast.sessionId;
+  useEffect(() => {
+    if (broadcast.phase !== 'summary' || !endedSessionId) return;
+    if (endedRecord?.sessionId === endedSessionId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const rows = await fetchHostSessionSummaries({ sessionId: endedSessionId });
+        if (!cancelled && rows.length > 0) {
+          setEndedRecord({ sessionId: endedSessionId, record: rows[0] });
+        }
+      } catch {
+        // Keep the ephemeral numbers — the fallback is honest.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [broadcast.phase, endedSessionId, endedRecord]);
+  // The record renders only for the session it belongs to. Explicit null
+  // guard — `endedRecord?.sessionId === endedSessionId` alone is true when
+  // BOTH are absent (undefined === undefined), which would then read
+  // .record off null.
+  const endedRecordForSession =
+    endedRecord != null && endedRecord.sessionId === endedSessionId
+      ? endedRecord.record
+      : null;
+
   // ── Setup phase ──
   if (broadcast.phase === 'setup') {
+    // A past show re-opened from the history sheet — the summary surface
+    // in view mode. Done/Back returns to the setup console; the seller
+    // cannot go live from inside a re-opened summary.
+    if (viewingPastSummary) {
+      const record = viewingPastSummary;
+      return (
+        <LiveSellerSummaryPhase
+          viewerCount={record.viewerCountAtEnd}
+          lotsSold={record.lotsSold}
+          totalSalesMinor={record.gmvMinor}
+          peakViewers={record.peakViewers}
+          lotsShown={record.lotsShown}
+          clips={{ requested: record.clipsRequested, ended: record.clipsEnded }}
+          identity={{ title: record.title, endedAt: record.endedAt }}
+          onDone={() => setViewingPastSummary(null)}
+          onBack={() => setViewingPastSummary(null)}
+        />
+      );
+    }
     return (
-      <LiveSellerSetupPhase
-        title={title}
-        onTitleChange={handleTitleChange}
-        listings={listings.listings}
-        listingsLoading={listings.listingsLoading}
-        listingsError={listings.listingsError}
-        selectedIds={listings.selectedIds}
-        onToggleListing={listings.toggleListing}
-        onRetryListings={listings.loadListings}
-        onCreateListing={handleCreateListing}
-        onGoLive={broadcast.handleGoLive}
-        goingLive={broadcast.goingLive}
-        onScheduleShow={broadcast.handleScheduleShow}
-        scheduling={broadcast.scheduling}
-        setupError={broadcast.setupError}
-        onBack={handleBack}
-      />
+      <View style={{ flex: 1 }}>
+        <LiveSellerSetupPhase
+          title={title}
+          onTitleChange={handleTitleChange}
+          listings={listings.listings}
+          listingsLoading={listings.listingsLoading}
+          listingsError={listings.listingsError}
+          selectedIds={listings.selectedIds}
+          onToggleListing={listings.toggleListing}
+          onRetryListings={listings.loadListings}
+          onCreateListing={handleCreateListing}
+          onGoLive={broadcast.handleGoLive}
+          goingLive={broadcast.goingLive}
+          onScheduleShow={broadcast.handleScheduleShow}
+          scheduling={broadcast.scheduling}
+          setupError={broadcast.setupError}
+          onViewPastShows={() => setPastShowsVisible(true)}
+          onBack={handleBack}
+        />
+        {/* Mount-gated like the queue sheet — every open re-reads the
+            persisted history, so a show ended since the last open is
+            already in the list. */}
+        {pastShowsVisible ? (
+          <LivePastShowsSheet
+            onDismiss={() => setPastShowsVisible(false)}
+            onSelect={(summary) => {
+              setPastShowsVisible(false);
+              setViewingPastSummary(summary);
+            }}
+          />
+        ) : null}
+      </View>
     );
   }
 
   // ── Summary phase ──
   if (broadcast.phase === 'summary') {
+    // The persisted record (migration 412) backs the numbers when the
+    // end-route read landed; the ephemeral end-event stats are the
+    // fallback until it does (or if the read failed / the session
+    // predates the record).
+    const record = endedRecordForSession;
     return (
       <LiveSellerSummaryPhase
-        viewerCount={broadcast.viewerCount}
-        lotsSold={broadcast.lotsSold}
-        totalSalesMinor={broadcast.totalSalesMinor}
+        viewerCount={record ? record.viewerCountAtEnd : broadcast.viewerCount}
+        lotsSold={record ? record.lotsSold : broadcast.lotsSold}
+        totalSalesMinor={record ? record.gmvMinor : broadcast.totalSalesMinor}
+        peakViewers={record?.peakViewers ?? null}
+        lotsShown={record?.lotsShown ?? null}
+        clips={record ? { requested: record.clipsRequested, ended: record.clipsEnded } : null}
         onDone={handleBack}
         onBack={handleBack}
       />

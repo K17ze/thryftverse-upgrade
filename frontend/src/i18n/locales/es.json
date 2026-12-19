@@ -5892,7 +5892,19 @@
     },
     "summary": {
       "viewers": "Espectadores",
-      "done": "Listo"
+      "done": "Listo",
+      "peakViewers": "Espectadores máximos",
+      "lotsShown": "Lotes presentados",
+      "clipsReady": "Clips listos"
+    },
+    "past": {
+      "title": "Shows anteriores",
+      "closeA11y": "Cerrar shows anteriores",
+      "emptyTitle": "Aún no hay shows anteriores",
+      "emptySubtitle": "Los shows que termines aparecerán aquí con sus resultados.",
+      "loadFailedTitle": "No se pudieron cargar los shows anteriores",
+      "soldCount": "{{sold}} vendidos",
+      "rowA11y": "{{title}}, finalizado el {{date}}, {{sold}} vendidos"
     },
     "moderation": {
       "cancelAction": "Cancelar"

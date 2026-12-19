@@ -16257,7 +16257,19 @@
       "viewers": "Viewers",
       "lotsSold": "Lots sold",
       "totalSales": "Total sales",
-      "done": "Done"
+      "done": "Done",
+      "peakViewers": "Peak viewers",
+      "lotsShown": "Lots shown",
+      "clipsReady": "Clips ready"
+    },
+    "past": {
+      "title": "Past shows",
+      "closeA11y": "Close past shows",
+      "emptyTitle": "No past shows yet",
+      "emptySubtitle": "Shows you end appear here with their results.",
+      "loadFailedTitle": "Couldn't load past shows",
+      "soldCount": "{{sold}} sold",
+      "rowA11y": "{{title}}, ended {{date}}, {{sold}} sold"
     },
     "moderation": {
       "actionsTitle": "Viewer actions",

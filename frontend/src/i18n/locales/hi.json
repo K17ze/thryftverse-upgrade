@@ -5795,7 +5795,19 @@
     },
     "summary": {
       "viewers": "दर्शक",
-      "done": "पूर्ण"
+      "done": "पूर्ण",
+      "peakViewers": "अधिकतम दर्शक",
+      "lotsShown": "प्रदर्शित लॉट",
+      "clipsReady": "क्लिप तैयार"
+    },
+    "past": {
+      "title": "पिछले शो",
+      "closeA11y": "पिछले शो बन्द करें",
+      "emptyTitle": "अभी कोई पिछला शो नहीं",
+      "emptySubtitle": "आपके द्वारा समाप्त किए गए शो यहाँ उनके परिणामों के साथ दिखाई देंगे।",
+      "loadFailedTitle": "पिछले शो लोड नहीं हो सके",
+      "soldCount": "{{sold}} बिके",
+      "rowA11y": "{{title}}, {{date}} को समाप्त, {{sold}} बिके"
     },
     "moderation": {
       "cancelAction": "रद्द करें"

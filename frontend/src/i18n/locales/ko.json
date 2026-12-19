@@ -5731,7 +5731,19 @@
     },
     "summary": {
       "viewers": "시청자",
-      "done": "완료"
+      "done": "완료",
+      "peakViewers": "최대 시청자",
+      "lotsShown": "진행된 Lot 수",
+      "clipsReady": "클립 준비 완료"
+    },
+    "past": {
+      "title": "지난 라이브",
+      "closeA11y": "지난 라이브 닫기",
+      "emptyTitle": "아직 지난 라이브가 없습니다",
+      "emptySubtitle": "종료한 라이브와 결과가 여기에 표시됩니다.",
+      "loadFailedTitle": "지난 라이브를 불러올 수 없습니다",
+      "soldCount": "{{sold}}개 판매",
+      "rowA11y": "{{title}}, {{date}} 종료, {{sold}}개 판매"
     },
     "moderation": {
       "cancelAction": "취소"

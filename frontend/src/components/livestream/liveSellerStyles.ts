@@ -319,7 +319,42 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
   summaryStats: {
     width: '100%',
     marginTop: Space.sm,
-    marginBottom: Space.sm } });
+    marginBottom: Space.sm },
+  // ── Past shows (setup header action + history sheet) ──
+  // The header action is a transparent 44pt text target (§4: hit area is
+  // not a visible shape — no pill, no fill around the words).
+  pastShowsHit: {
+    minHeight: Control.hit,
+    minWidth: Control.hit,
+    paddingHorizontal: Space.xs,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  pastShowsActionText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily },
+  pastShowsTitle: {
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily },
+  // The sheet's quiet state block — the bid ledger's centered state text,
+  // with the empty state's two-line title/subtitle register.
+  pastShowsStateBlock: {
+    alignItems: 'center',
+    gap: Space.xxs,
+    paddingVertical: Space.lg },
+  pastShowsStateText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    textAlign: 'center' },
+  pastShowsEmptyTitle: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    textAlign: 'center' },
+  pastShowsRetry: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    minHeight: Control.hit,
+    textAlign: 'center',
+    paddingTop: Space.xs } });
 
 export type SellerStyles = ReturnType<typeof createSellerStyles>;
 

@@ -5675,7 +5675,19 @@
     },
     "summary": {
       "viewers": "Penonton",
-      "done": "Selesai"
+      "done": "Selesai",
+      "peakViewers": "Penonton terbanyak",
+      "lotsShown": "Lot ditampilkan",
+      "clipsReady": "Klip siap"
+    },
+    "past": {
+      "title": "Siaran sebelumnya",
+      "closeA11y": "Tutup siaran sebelumnya",
+      "emptyTitle": "Belum ada siaran sebelumnya",
+      "emptySubtitle": "Siaran yang kamu akhiri muncul di sini beserta hasilnya.",
+      "loadFailedTitle": "Gagal memuat siaran sebelumnya",
+      "soldCount": "{{sold}} terjual",
+      "rowA11y": "{{title}}, berakhir {{date}}, {{sold}} terjual"
     },
     "moderation": {
       "cancelAction": "Batal"

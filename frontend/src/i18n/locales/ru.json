@@ -5908,7 +5908,19 @@
     },
     "summary": {
       "viewers": "Зрители",
-      "done": "Готово"
+      "done": "Готово",
+      "peakViewers": "Пиковая аудитория",
+      "lotsShown": "Показано лотов",
+      "clipsReady": "Клипы готовы"
+    },
+    "past": {
+      "title": "Прошлые эфиры",
+      "closeA11y": "Закрыть прошлые эфиры",
+      "emptyTitle": "Прошлых эфиров пока нет",
+      "emptySubtitle": "Завершённые эфиры и их результаты появятся здесь.",
+      "loadFailedTitle": "Не удалось загрузить прошлые эфиры",
+      "soldCount": "Продано: {{sold}}",
+      "rowA11y": "{{title}}, завершён {{date}}, продано {{sold}}"
     },
     "moderation": {
       "cancelAction": "Отмена"

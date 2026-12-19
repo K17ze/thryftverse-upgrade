@@ -5731,7 +5731,19 @@
     },
     "summary": {
       "viewers": "观众",
-      "done": "完成"
+      "done": "完成",
+      "peakViewers": "峰值观众",
+      "lotsShown": "已上拍数量",
+      "clipsReady": "片段已就绪"
+    },
+    "past": {
+      "title": "过往直播",
+      "closeA11y": "关闭过往直播",
+      "emptyTitle": "还没有过往直播",
+      "emptySubtitle": "你结束的直播及其结果会显示在这里。",
+      "loadFailedTitle": "无法加载过往直播",
+      "soldCount": "已售 {{sold}}",
+      "rowA11y": "{{title}}，{{date}} 结束，已售 {{sold}}"
     },
     "moderation": {
       "cancelAction": "取消"

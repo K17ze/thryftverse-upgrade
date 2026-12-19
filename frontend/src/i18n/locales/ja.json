@@ -5729,7 +5729,19 @@
     },
     "summary": {
       "viewers": "視聴者数",
-      "done": "完了"
+      "done": "完了",
+      "peakViewers": "最大視聴者数",
+      "lotsShown": "展示商品数",
+      "clipsReady": "クリップ準備完了"
+    },
+    "past": {
+      "title": "過去のライブ",
+      "closeA11y": "過去のライブを閉じる",
+      "emptyTitle": "過去のライブはまだありません",
+      "emptySubtitle": "終了したライブとその結果がここに表示されます。",
+      "loadFailedTitle": "過去のライブを読み込めませんでした",
+      "soldCount": "{{sold}}点販売",
+      "rowA11y": "{{title}}、{{date}}に終了、{{sold}}点販売"
     },
     "moderation": {
       "cancelAction": "キャンセル"

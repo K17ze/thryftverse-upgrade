@@ -344,7 +344,107 @@ const fetchSessionRow = async (
 
 const liveSessionTopic = (sessionId: string) => `live.session:${sessionId}`;
 
+// ── Session summary reads (migration 412) ────────────────────────────
+//
+// The persisted per-session performance record. The title/identity comes
+// from the session row (single source of truth — the summary table
+// denormalises nothing but host_user_id, which exists so the host-scoped
+// history filter needs no join predicate). peak_viewers stays NULL when no
+// peak was evidenced at end; the mapper passes it through so the surface
+// can fail closed on it.
+
+type LiveSessionSummaryRow = {
+  session_id: string;
+  title: string;
+  ended_at: string;
+  viewer_count_at_end: string | number;
+  peak_viewers: string | number | null;
+  lots_shown: string | number;
+  lots_sold: string | number;
+  gmv_minor: string | number;
+  clips_requested: string | number;
+  clips_ended: string | number;
+  clips_failed: string | number;
+};
+
+const mapSessionSummaryRow = (row: LiveSessionSummaryRow) => ({
+  sessionId: row.session_id,
+  title: row.title,
+  endedAt: row.ended_at,
+  viewerCountAtEnd: Number(row.viewer_count_at_end),
+  // Fail-closed: null is "no peak evidence" — never coerced to 0.
+  peakViewers: row.peak_viewers == null ? null : Number(row.peak_viewers),
+  lotsShown: Number(row.lots_shown),
+  lotsSold: Number(row.lots_sold),
+  gmvMinor: Number(row.gmv_minor),
+  clipsRequested: Number(row.clips_requested),
+  clipsEnded: Number(row.clips_ended),
+  clipsFailed: Number(row.clips_failed),
+});
+
+const readSessionSummaries = async (
+  db: Pool,
+  args: { hostUserId: string; sessionId?: string; limit: number },
+) => {
+  const conditions = ["sm.host_user_id = $1"];
+  const params: unknown[] = [args.hostUserId];
+  if (args.sessionId) {
+    params.push(args.sessionId);
+    conditions.push(`sm.session_id = $${params.length}`);
+  }
+  params.push(args.limit);
+  const result = await db.query<LiveSessionSummaryRow>(
+    `SELECT sm.session_id, s.title, sm.ended_at, sm.viewer_count_at_end, sm.peak_viewers,
+            sm.lots_shown, sm.lots_sold, sm.gmv_minor,
+            sm.clips_requested, sm.clips_ended, sm.clips_failed
+       FROM live_session_summaries sm
+       JOIN live_shopping_sessions s ON s.id = sm.session_id
+      WHERE ${conditions.join(" AND ")}
+      ORDER BY sm.ended_at DESC, sm.session_id ASC
+      LIMIT $${params.length}`,
+    params,
+  );
+  return result.rows.map(mapSessionSummaryRow);
+};
+
 const activeViewersBySession = new Map<string, Set<string>>();
+
+// ── Peak viewer tracking (migration 412) ─────────────────────────────
+//
+// The peak tracked concurrent viewers per session — updated on every viewer
+// token issuance, where the in-memory membership set is the authoritative
+// live count (the viewer_count column is deliberately never incremented —
+// bidTransaction.test.ts pins that). This is the ONLY place peak viewership
+// exists: the set dies with the process, so a session ended by a process
+// that never issued a viewer token for it has no peak evidence — the
+// summary record keeps peak_viewers NULL (fail-closed, §37.5) and the
+// seller surface renders no peak line rather than a fabricated zero.
+//
+// Entries are consumed at end (the session is over) and the map is bounded
+// in insertion order — the same single-instance convention as the like
+// bucket above. Pruning a live session's entry costs only a NULL peak at
+// its end; it never fabricates a number.
+const peakViewersBySession = new Map<string, number>();
+const LIVE_PEAK_TRACK_MAX_KEYS = 5_000;
+
+const trackPeakViewers = (sessionId: string, concurrent: number): void => {
+  if (peakViewersBySession.size >= LIVE_PEAK_TRACK_MAX_KEYS) {
+    // Bound the map: drop the oldest ~10% (insertion order) — those are the
+    // longest-running sessions, and losing a peak entry only means an
+    // honest NULL at end, never a wrong number.
+    const overflow = Math.max(1, Math.floor(LIVE_PEAK_TRACK_MAX_KEYS * 0.1));
+    const iterator = peakViewersBySession.keys();
+    for (let i = 0; i < overflow; i += 1) {
+      const next = iterator.next();
+      if (next.done) break;
+      peakViewersBySession.delete(next.value);
+    }
+  }
+  const previous = peakViewersBySession.get(sessionId) ?? 0;
+  if (concurrent > previous) {
+    peakViewersBySession.set(sessionId, concurrent);
+  }
+};
 
 // ── Host viewer moderation ───────────────────────────────────────────
 //
@@ -1396,13 +1496,77 @@ export const registerStreamingRoutes = ({
     // The sales tally comes from the lot engine, not estimates.
     const finalViewerCount = activeViewersBySession.get(roomId)?.size ?? 0;
     activeViewersBySession.delete(roomId);
-    const salesRow = await db.query<{ lots_sold: string; total_sales_minor: string }>(
-      `SELECT COUNT(*)::text AS lots_sold,
-              COALESCE(SUM(high_bid_minor), 0)::text AS total_sales_minor
+    // Peak viewership evidence for this end (migration 412) — consumed here;
+    // the session is over and the entry has no further use. Absent = this
+    // process never issued a viewer token for the session, so there is no
+    // peak evidence to record and the summary keeps peak_viewers NULL
+    // (fail-closed — the surface renders no peak line).
+    const trackedPeakViewers = peakViewersBySession.get(roomId) ?? null;
+    peakViewersBySession.delete(roomId);
+    // One aggregate read feeds BOTH the end event and the persisted summary —
+    // the record and the broadcast can never disagree about the show's
+    // numbers. `lots_shown` counts the lots that actually opened on air
+    // (the engine stamps opens_at at open time); the clip counters read the
+    // per-lot egress states (migration 353 — terminal values written only by
+    // the verified webhook).
+    const salesRow = await db.query<{
+      lots_shown: string;
+      lots_sold: string;
+      total_sales_minor: string;
+      clips_requested: string;
+      clips_ended: string;
+      clips_failed: string;
+    }>(
+      `SELECT COUNT(*) FILTER (WHERE opens_at IS NOT NULL)::text AS lots_shown,
+              COUNT(*) FILTER (WHERE status = 'sold')::text AS lots_sold,
+              COALESCE(SUM(high_bid_minor) FILTER (WHERE status = 'sold'), 0)::text AS total_sales_minor,
+              COUNT(*) FILTER (WHERE clip_egress_id IS NOT NULL)::text AS clips_requested,
+              COUNT(*) FILTER (WHERE clip_egress_status = 'ended')::text AS clips_ended,
+              COUNT(*) FILTER (WHERE clip_egress_status = 'failed')::text AS clips_failed
          FROM live_lots
-        WHERE session_id = $1 AND status = 'sold'`,
+        WHERE session_id = $1`,
       [roomId],
     );
+
+    // Persist the per-session performance record at the natural end point —
+    // the seller's summary becomes a surface (re-openable from their show
+    // history), not an ephemeral moment. Best-effort: a summary write
+    // failure must not fail or delay the end response (the seller surface
+    // falls back to the end event's ephemeral numbers, which are honest).
+    // First record wins (ON CONFLICT DO NOTHING) — the end route is
+    // retryable (the client's unknown-outcome retry posts the same end
+    // again), and a retried end can never rewrite the show's record or
+    // regress a recorded peak to NULL.
+    try {
+      const aggregates = salesRow.rows[0];
+      await db.query(
+        `INSERT INTO live_session_summaries
+           (session_id, host_user_id, ended_at, viewer_count_at_end, peak_viewers,
+            lots_shown, lots_sold, gmv_minor,
+            clips_requested, clips_ended, clips_failed)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         ON CONFLICT (session_id) DO NOTHING`,
+        [
+          roomId,
+          persisted.host_user_id,
+          persisted.ended_at ?? new Date().toISOString(),
+          finalViewerCount,
+          trackedPeakViewers,
+          Number(aggregates?.lots_shown ?? 0),
+          Number(aggregates?.lots_sold ?? 0),
+          Number(aggregates?.total_sales_minor ?? 0),
+          Number(aggregates?.clips_requested ?? 0),
+          Number(aggregates?.clips_ended ?? 0),
+          Number(aggregates?.clips_failed ?? 0),
+        ],
+      );
+    } catch (error) {
+      logger.warn(
+        { err: error, sessionId: roomId },
+        "[streaming] session summary persist failed",
+      );
+    }
+
     void publishRealtimeEvent({
       topic: liveSessionTopic(roomId),
       type: "live.session.ended",
@@ -1418,6 +1582,51 @@ export const registerStreamingRoutes = ({
     });
 
     return { ok: true, session: mapRowToStreamRoom(persisted) };
+  });
+
+  // ── Host session summaries (migration 412) ────────────────────────
+  //
+  // GET /streaming/summaries — the authenticated host's own persisted show
+  // records (most recent first), or the record for one session via
+  // `sessionId`. Host-scoped fail-closed: the list is WHERE host_user_id =
+  // the caller (there is no cross-user parameter to probe), and the
+  // single-session read 404s an unknown session and 403s another host's
+  // session — the same grammar as the end route's host gate. Admin keeps
+  // the operator view on the single-session read, mirroring the settlements
+  // precedent (routes/coOwn.ts). A session with no persisted record (ended
+  // before migration 412) simply has no row — the surface renders the
+  // ephemeral numbers it has or an honest empty, never a fabricated record.
+  app.get("/streaming/summaries", async (request, reply) => {
+    const userId = resolveAuthenticatedUserId(request);
+    const querySchema = z.object({
+      sessionId: z.string().trim().min(2).max(200).optional(),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    });
+    const { sessionId, limit } = querySchema.parse(request.query ?? {});
+
+    if (sessionId) {
+      const sessionRow = await fetchSessionRow(db, sessionId);
+      if (!sessionRow) {
+        throw createApiError("STREAM_NOT_FOUND", `Stream session ${sessionId} not found`);
+      }
+      if (sessionRow.host_user_id !== userId && request.authUser?.role !== "admin") {
+        reply.code(403);
+        return {
+          ok: false,
+          error: "Forbidden: only the host can read this session's summary",
+          code: "FORBIDDEN",
+        };
+      }
+      const summaries = await readSessionSummaries(db, {
+        hostUserId: sessionRow.host_user_id,
+        sessionId,
+        limit: 1,
+      });
+      return { ok: true, summaries };
+    }
+
+    const summaries = await readSessionSummaries(db, { hostUserId: userId, limit });
+    return { ok: true, summaries };
   });
 
   app.get("/streaming/sessions", async (request) => {
@@ -1789,6 +1998,11 @@ export const registerStreamingRoutes = ({
         activeViewersBySession.set(roomId, viewers);
       }
       viewers.add(userId);
+
+      // Peak viewership evidence (migration 412) — the membership set is
+      // the authoritative live count, so the peak observed here is a tracked
+      // fact the end route persists on the session's summary record.
+      trackPeakViewers(roomId, viewers.size);
 
       // The viewer_count column is deliberately never incremented on token
       // issuance (pinned by bidTransaction.test.ts), so it is always stale.

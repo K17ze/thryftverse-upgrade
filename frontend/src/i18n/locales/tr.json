@@ -5773,7 +5773,19 @@
     },
     "summary": {
       "viewers": "İzleyiciler",
-      "done": "Bitti"
+      "done": "Bitti",
+      "peakViewers": "Zirve izleyici",
+      "lotsShown": "Sunulan lotlar",
+      "clipsReady": "Klipler hazır"
+    },
+    "past": {
+      "title": "Geçmiş yayınlar",
+      "closeA11y": "Geçmiş yayınları kapat",
+      "emptyTitle": "Henüz geçmiş yayın yok",
+      "emptySubtitle": "Sona erdirdiğin yayınlar sonuçlarıyla burada görünür.",
+      "loadFailedTitle": "Geçmiş yayınlar yüklenemedi",
+      "soldCount": "{{sold}} satıldı",
+      "rowA11y": "{{title}}, {{date}} tarihinde bitti, {{sold}} satıldı"
     },
     "moderation": {
       "cancelAction": "İptal"
