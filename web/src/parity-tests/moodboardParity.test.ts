@@ -120,8 +120,11 @@ describe('the native gate — source scan',()=>{
     expect(NATIVE_SOURCE_PICKER).toMatch(/creatorId,\s*status: 'published',\s*sort: 'recent'/);
     // Saved: the ?saved=true lane — the same read the saved-looks surface runs.
     expect(NATIVE_SOURCE_PICKER).toMatch(/saved: true,\s*limit: LOOKS_PAGE_SIZE/);
-    // The add travels as the discriminated look variant.
-    expect(NATIVE_SOURCE_PICKER).toMatch(/addItemToMoodboard\(moodboardId, \{ source: 'look', lookId \}\)/);
+    // The add travels as the discriminated look variant. Since wave 83 the
+    // picker delegates to onAddLook (the editor's op-path handler) and keeps
+    // the standalone fallback carrying lookId: look.id.
+    expect(NATIVE_SOURCE_PICKER).toMatch(/await onAddLook\(look\)/);
+    expect(NATIVE_SOURCE_PICKER).toMatch(/addItemToMoodboard\(moodboardId, \{ source: 'look', lookId: look\.id \}\)/);
   });
 });
 
