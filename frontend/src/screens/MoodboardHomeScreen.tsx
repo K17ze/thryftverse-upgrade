@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Pressable } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { FlashList } from '@shopify/flash-list';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { ChromeGeometry, Space, Radius, Stroke, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
@@ -353,10 +353,14 @@ export default function MoodboardHomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // ── Data loading ──
-  const loadAll = useCallback(async (isRefresh: boolean) => {
+  // `silent` re-reads without replacing the list with skeletons — used when
+  // the screen regains focus with rows already on screen (the editor may
+  // have renamed the board or flipped its visibility since).
+  const hasLoadedRef = React.useRef(false);
+  const loadAll = useCallback(async (isRefresh: boolean, silent = false) => {
     if (isRefresh) {
       setRefreshing(true);
-    } else {
+    } else if (!silent || !hasLoadedRef.current) {
       setLoading(true);
     }
     setError(null);
@@ -370,14 +374,22 @@ export default function MoodboardHomeScreen() {
     } catch (e) {
       setError(t('home.loadError'));
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
       setRefreshing(false);
     }
   }, [t]);
 
-  useEffect(() => {
-    void loadAll(false);
-  }, [loadAll]);
+  // Re-fetch on focus, not just on mount: a board renamed or made public in
+  // the editor must appear here when the user comes back (mutation
+  // propagation — the home list and the public rail both read these rows).
+  // The re-fetch is silent while rows are on screen — a skeleton flash on
+  // every focus would be a regression, not propagation.
+  useFocusEffect(
+    useCallback(() => {
+      void loadAll(false, hasLoadedRef.current);
+    }, [loadAll]),
+  );
 
   const handleRefresh = useCallback(() => {
     haptic.selection();

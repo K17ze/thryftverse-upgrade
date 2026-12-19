@@ -16870,7 +16870,8 @@
       "unfollowCurator": "Unfollow curator",
       "unfollowCuratorHint": "Stops following this board’s curator",
       "shareBoard": "Share board",
-      "shareBoardHint": "Copies or shares this board’s link"
+      "shareBoardHint": "Copies or shares this board’s link",
+      "editBoard": "Edit board"
     },
     "import": {
       "retryJob": "Retry import of {{name}}",
@@ -17049,7 +17050,18 @@
       "yourVersion": "Your version",
       "serverVersionColumn": "Server version",
       "itemCount_one": "{{count}} item",
-      "itemCount_other": "{{count}} items"
+      "itemCount_other": "{{count}} items",
+      "boardSettings": "Board settings",
+      "settingsName": "Name",
+      "settingsNamePlaceholder": "Board name",
+      "settingsDescription": "Description",
+      "settingsDescriptionPlaceholder": "Add a description",
+      "settingsVisibility": "Visibility",
+      "settingsVisibilityPublic": "Public",
+      "settingsVisibilityPrivate": "Private",
+      "settingsPublicHint": "Anyone can find and view this board.",
+      "settingsPrivateHint": "Only you and your collaborators can view this board.",
+      "settingsSaveFailed": "Changes weren’t saved. Try again."
     }
   },
   "verification": {

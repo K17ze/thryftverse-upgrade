@@ -49,6 +49,7 @@ import { MoodboardCollaboratorSheet } from '../components/MoodboardCollaboratorS
 import { MoodboardCommentsSheet } from '../components/MoodboardCommentsSheet';
 import { MoodboardVersionHistorySheet } from '../components/MoodboardVersionHistorySheet';
 import { MoodboardConflictCompareSheet } from '../components/MoodboardConflictCompareSheet';
+import { MoodboardSettingsSheet } from '../components/MoodboardSettingsSheet';
 import { useHaptic } from '../hooks/useHaptic';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -263,7 +264,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     handleCanvasBackgroundPress } = selection;
   const {
     publishing,
-    handlePublishAsPoster } = mutations;
+    handlePublishAsPoster,
+    handleBoardSettingsSave } = mutations;
   const {
     canUndo,
     canRedo,
@@ -288,6 +290,11 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   const [versionHistoryVisible, setVersionHistoryVisible] = useState(false);
   const [conflictCompareVisible, setConflictCompareVisible] = useState(false);
   const [localConflictSnapshot, setLocalConflictSnapshot] = useState<Moodboard | null>(null);
+  // Board settings (name / description / visibility). The entry point is the
+  // header's board title — the sheet's subject IS the title, so pressing the
+  // name to edit the board's metadata is the native grammar (Pinterest's
+  // board-edit affordance). No seventh icon joins the header row.
+  const [settingsSheetVisible, setSettingsSheetVisible] = useState(false);
 
   useEffect(() => {
     if (!canEdit && multiSelectMode) handleCancelMultiSelect();
@@ -299,13 +306,17 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       setVersionHistoryVisible(false);
       setCollaboratorSheetVisible(false);
       setConflictCompareVisible(false);
+      setSettingsSheetVisible(false);
       return;
     }
     if (!isMember) {
       setVersionHistoryVisible(false);
       setCollaboratorSheetVisible(false);
     }
-    if (!canEdit) setConflictCompareVisible(false);
+    if (!canEdit) {
+      setConflictCompareVisible(false);
+      setSettingsSheetVisible(false);
+    }
   }, [permissionsReady, isMember, canEdit]);
 
   // ── Handlers ──
@@ -640,6 +651,18 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             title={moodboard?.title ?? t('editor.title')}
             onBack={handleGoBack}
             rightAction={headerActions}
+            // Editors open board settings from the title itself — the name is
+            // the sheet's subject. Read-only viewers get no press affordance:
+            // there is nothing for them to edit.
+            onTitlePress={
+              moodboard && canEdit
+                ? () => {
+                    haptic.selection();
+                    setSettingsSheetVisible(true);
+                  }
+                : undefined
+            }
+            titleAccessibilityLabel={moodboard && canEdit ? t('editor.editBoard') : undefined}
           />
         }
       >
@@ -808,6 +831,12 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             moodboardId={moodboard.id}
             isOwner={isOwner}
             onRestored={() => void loadAll()}
+          />}
+          {canEdit && <MoodboardSettingsSheet
+            visible={settingsSheetVisible}
+            onDismiss={() => setSettingsSheetVisible(false)}
+            moodboard={moodboard}
+            onSave={handleBoardSettingsSave}
           />}
           {canEdit && <MoodboardConflictCompareSheet
             visible={conflictCompareVisible}

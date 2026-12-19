@@ -31,6 +31,10 @@ export interface FormSheetProps {
     onPress: () => void;
     /** When true, renders the right action in the danger color. */
     destructive?: boolean;
+    /** When true, the action is inert, dimmed and exposed as disabled —
+     *  a truthful disabled state for actions that have nothing to do yet
+     *  (an unchanged form save, an in-flight submit). */
+    disabled?: boolean;
   };
   /** Fraction of screen height. Defaults to 0.6. */
   snapPoint?: number;
@@ -86,9 +90,11 @@ export function FormSheet({
             {rightAction && (
               <Pressable
                 style={styles.actionButton}
-                onPress={rightAction.onPress}
+                onPress={rightAction.disabled ? undefined : rightAction.onPress}
+                disabled={rightAction.disabled}
                 accessibilityRole="button"
                 accessibilityLabel={rightAction.label}
+                accessibilityState={rightAction.disabled ? { disabled: true } : undefined}
               >
                 <Text
                   style={[
@@ -96,6 +102,7 @@ export function FormSheet({
                     rightAction.destructive
                       ? styles.actionTextDestructive
                       : styles.actionTextEmphasis,
+                    rightAction.disabled && styles.actionTextDisabled,
                   ]}
                 >
                   {rightAction.label}
@@ -139,6 +146,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
     actionTextDestructive: {
       fontFamily: FontFamily.semibold,
       color: colors.dangerText },
+    actionTextDisabled: {
+      color: colors.textMuted },
     title: {
       flex: 1,
       textAlign: 'center',

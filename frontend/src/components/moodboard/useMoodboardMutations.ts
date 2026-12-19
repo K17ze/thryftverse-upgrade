@@ -32,6 +32,15 @@ interface UseMoodboardMutationsArgs {
   selection: ReturnType<typeof useMoodboardSelection>;
 }
 
+/** The editable board metadata a settings draft carries. Seeded from the
+ *  board's server state when the sheet opens — `isPublic` mirrors the
+ *  board's real `visibility` ('public' ⇄ true), never a local default. */
+export interface BoardSettingsDraft {
+  title: string;
+  description: string;
+  isPublic: boolean;
+}
+
 export function useMoodboardMutations({ board, selection }: UseMoodboardMutationsArgs) {
   const haptic = useHaptic();
   const { show } = useToast();
@@ -379,6 +388,56 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     [canEdit, moodboard, loadAll, setSyncStatus, setConflictDetail],
   );
 
+  // ── Board settings — name, description, visibility ──
+  // One atomic `board.update` op carrying ONLY the fields the user changed:
+  // the endpoint applies a subset in a single revision bump and rejects an
+  // empty payload, so an unchanged save submits nothing and claims nothing.
+  // The sheet's draft is seeded from the board's server truth, so the diff
+  // against it IS the user's edit — never a fabricated default. The
+  // optimistic update mirrors the edit until the op response lands; a
+  // conflict reconcile replaces it with canonical server state. Offline,
+  // the op queues through the same durable outbox as every other edit.
+  const handleBoardSettingsSave = useCallback(
+    async (draft: BoardSettingsDraft): Promise<SubmitBoardOpsOutcome> => {
+      if (!moodboard) return 'failed';
+      if (!canEdit) return 'forbidden';
+      const payload: Record<string, unknown> = {};
+      const nextTitle = draft.title.trim();
+      if (nextTitle && nextTitle !== moodboard.title) payload.title = nextTitle;
+      const nextDescription = draft.description.trim();
+      if (nextDescription !== (moodboard.description ?? '').trim()) {
+        payload.description = nextDescription;
+      }
+      const nextVisibility = draft.isPublic ? 'public' : 'private';
+      if (nextVisibility !== (moodboard.isPublic ? 'public' : 'private')) {
+        payload.visibility = nextVisibility;
+      }
+      if (Object.keys(payload).length === 0) return 'applied';
+      haptic.medium();
+      setMoodboard((prev) =>
+        prev
+          ? {
+              ...prev,
+              title: typeof payload.title === 'string' ? payload.title : prev.title,
+              description:
+                typeof payload.description === 'string' ? payload.description : prev.description,
+              isPublic:
+                typeof payload.visibility === 'string'
+                  ? payload.visibility === 'public'
+                  : prev.isPublic,
+              updatedAt: new Date().toISOString(),
+            }
+          : prev,
+      );
+      return submitBoardOps([{
+        operationId: createStableId('settings'),
+        operation: 'board.update',
+        payload,
+      }]);
+    },
+    [moodboard, canEdit, haptic, setMoodboard, submitBoardOps],
+  );
+
   // ── Publish the moodboard as a poster to the user's feed ──
   const handlePublishAsPoster = useCallback(async () => {
     // Publish feedback comes from the `moodboard` namespace — the same catalogue
@@ -408,6 +467,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     handleDeleteSelected,
     handleBringAllToFront,
     handleThemeChange,
+    handleBoardSettingsSave,
     handleKeepLocalVersion,
     handleKeepServerVersion,
     handlePublishAsPoster };

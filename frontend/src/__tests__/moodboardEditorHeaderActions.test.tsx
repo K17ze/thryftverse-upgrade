@@ -21,7 +21,7 @@
  */
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Text, Pressable } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toastShow: vi.fn(),
   shareSheetProps: [] as Array<Record<string, unknown>>,
+  settingsSheetProps: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock('@react-navigation/native', () => ({
@@ -73,9 +74,34 @@ vi.mock('../components/flagship', () => ({
     <>{header}{children}</>
   ),
   // The header renders its rightAction slot — the follow/share controls
-  // live there, so a stub that drops it would test nothing.
-  FlagshipHeader: ({ title, rightAction }: { title?: string; rightAction?: React.ReactNode }) => (
-    <>{title}{rightAction}</>
+  // live there, so a stub that drops it would test nothing. The title's
+  // press affordance is rendered when wired (the board-settings entry),
+  // so a stub that dropped onTitlePress would test nothing there either.
+  FlagshipHeader: ({
+    title,
+    rightAction,
+    onTitlePress,
+    titleAccessibilityLabel,
+  }: {
+    title?: string;
+    rightAction?: React.ReactNode;
+    onTitlePress?: () => void;
+    titleAccessibilityLabel?: string;
+  }) => (
+    <>
+      {onTitlePress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={titleAccessibilityLabel}
+          onPress={onTitlePress}
+        >
+          <Text>{title}</Text>
+        </Pressable>
+      ) : (
+        <Text>{title}</Text>
+      )}
+      {rightAction}
+    </>
   ),
   FlagshipState: () => null,
 }));
@@ -84,6 +110,12 @@ vi.mock('../components/MoodboardCollaboratorSheet', () => ({ MoodboardCollaborat
 vi.mock('../components/MoodboardCommentsSheet', () => ({ MoodboardCommentsSheet: () => null }));
 vi.mock('../components/MoodboardVersionHistorySheet', () => ({ MoodboardVersionHistorySheet: () => null }));
 vi.mock('../components/MoodboardConflictCompareSheet', () => ({ MoodboardConflictCompareSheet: () => null }));
+vi.mock('../components/MoodboardSettingsSheet', () => ({
+  MoodboardSettingsSheet: (props: Record<string, unknown>) => {
+    mocks.settingsSheetProps.push(props);
+    return null;
+  },
+}));
 // The canvas, picker and board-state hooks are stubbed: this file tests the
 // header's gating and wiring, not the canvas grammar (its own family locks
 // that) or the picker's lanes.
@@ -105,7 +137,11 @@ vi.mock('../components/moodboard', () => ({
     handleCancelMultiSelect: vi.fn(),
     handleCanvasBackgroundPress: vi.fn(),
   }),
-  useMoodboardMutations: () => ({ publishing: false, handlePublishAsPoster: vi.fn() }),
+  useMoodboardMutations: () => ({
+    publishing: false,
+    handlePublishAsPoster: vi.fn(),
+    handleBoardSettingsSave: vi.fn(),
+  }),
   useMoodboardHistory: () => ({
     canUndo: false,
     canRedo: false,
@@ -229,6 +265,7 @@ beforeEach(() => {
   mocks.profileAggregate = { viewer: { isFollowing: false } };
   mocks.followPending = false;
   mocks.shareSheetProps = [];
+  mocks.settingsSheetProps = [];
 });
 
 describe('MoodboardEditorScreen — read-only header actions', () => {
@@ -288,6 +325,28 @@ describe('MoodboardEditorScreen — read-only header actions', () => {
     const tree = renderScreen();
     expect(hasA11y(tree, 'Follow curator')).toBe(false);
     expect(hasA11y(tree, 'Share board')).toBe(false);
+    act(() => tree.unmount());
+  });
+});
+
+describe('MoodboardEditorScreen — board settings entry', () => {
+  it('the board title opens the settings sheet for editors, carrying the live board', () => {
+    mocks.board = boardFixture({ board: { isOwner: true, canEdit: true, viewerRole: 'owner' } });
+    const tree = renderScreen();
+    // The entry is the title itself — no seventh icon joins the header row.
+    pressA11y(tree, 'Edit board');
+    const sheet = mocks.settingsSheetProps.find((props) => props.visible === true);
+    expect(sheet).toBeDefined();
+    const board = sheet!.moodboard as { id: string; title: string };
+    expect(board.id).toBe('board-1');
+    expect(board.title).toBe('Summer capsule');
+    expect(typeof sheet!.onSave).toBe('function');
+    act(() => tree.unmount());
+  });
+
+  it('a read-only viewer gets no title press — there is nothing for them to edit', () => {
+    const tree = renderScreen();
+    expect(hasA11y(tree, 'Edit board')).toBe(false);
     act(() => tree.unmount());
   });
 });

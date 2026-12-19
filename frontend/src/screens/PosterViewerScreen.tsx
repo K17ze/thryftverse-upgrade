@@ -489,12 +489,21 @@ export default function PosterViewerScreen() {
   // Fire creator analytics v2 view event when a new story is viewed.
   // This feeds the summary/timeline/content-ranking dashboards. Only fires
   // once per story (not per frame) and skips self-views via ownerId.
+  //
+  // Attribution grammar: content_type names the TABLE the id lives in — the
+  // backend resolves the owner from (content_type, content_id) via
+  // CONTENT_TABLE_MAP (look→looks, poster→posters, story→poster_stories),
+  // and rejects the event when the row does not resolve. This viewer plays
+  // poster STORIES, so every event here records ('story', activeStory.id);
+  // tagging a story id as 'poster' made every event unresolvable and the
+  // creator's story analytics structurally dead. The pairing is locked by
+  // creatorAnalyticsAttribution.test.ts.
   const recordedStoryIdsRef = React.useRef<Set<string>>(new Set());
   React.useEffect(() => {
     if (!activeStory || isOwner) return;
     if (recordedStoryIdsRef.current.has(activeStory.id)) return;
     recordedStoryIdsRef.current.add(activeStory.id);
-    analyticsEvent.view('poster', activeStory.id, {
+    analyticsEvent.view('story', activeStory.id, {
       surface: 'poster_viewer',
       ownerId: activeStory.creatorId,
     });
@@ -612,7 +621,7 @@ export default function PosterViewerScreen() {
       const res = await setPosterFrameReaction(frameId, reaction);
       // Reconcile with the server's authoritative counts/viewerReaction.
       patchFrameReaction(frameId, res.viewerReaction ?? reaction, res.reactionCounts);
-      analyticsEvent.like('poster', activeStory.id, {
+      analyticsEvent.like('story', activeStory.id, {
         surface: 'poster_viewer',
         ownerId: activeStory.creatorId,
       });
@@ -700,7 +709,7 @@ export default function PosterViewerScreen() {
       await createPosterReply(activeFrame.id, { id: replyId, body: text });
       haptic.success();
       show(t('viewer.replySent'), 'success');
-      analyticsEvent.comment('poster', activeStory.id, {
+      analyticsEvent.comment('story', activeStory.id, {
         surface: 'poster_viewer',
         ownerId: activeStory.creatorId,
       });
@@ -719,7 +728,7 @@ export default function PosterViewerScreen() {
   const handleShare = () => {
     haptic.light();
     if (activeStory) {
-      analyticsEvent.share('poster', activeStory.id, {
+      analyticsEvent.share('story', activeStory.id, {
         surface: 'poster_viewer',
         ownerId: activeStory.creatorId,
       });
@@ -1157,7 +1166,7 @@ export default function PosterViewerScreen() {
           <AnimatedPressable
             style={styles.authorBtn}
             onPress={() => {
-              analyticsEvent.profileVisit('poster', activeStory.id, {
+              analyticsEvent.profileVisit('story', activeStory.id, {
                 surface: 'poster_viewer',
                 ownerId: activeStory.creatorId,
               });
@@ -1429,7 +1438,7 @@ export default function PosterViewerScreen() {
               toggleSavedPosterStory(activeStory.id);
               const isNowSaved = !isSavedPosterStory(activeStory.id);
               if (isNowSaved) {
-                analyticsEvent.save('poster', activeStory.id, {
+                analyticsEvent.save('story', activeStory.id, {
                   surface: 'poster_viewer',
                   ownerId: activeStory.creatorId,
                 });
@@ -1544,7 +1553,7 @@ function handleTagPress(
 ) {
   haptic.selection();
   recordPosterTagClick(activeFrame.id, tag.id).catch((err: unknown) => { Sentry.captureException?.(err); });
-  analyticsEvent.productClick('poster', activeStory.id, {
+  analyticsEvent.productClick('story', activeStory.id, {
     surface: 'poster_viewer',
     ownerId: activeStory.creatorId,
   });
