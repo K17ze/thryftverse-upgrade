@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '../lib/auth.js';
+import { normaliseListingWriteFields } from '../lib/taxonomyValidation.js';
 
 interface ApiError extends Error {
   code: string;
@@ -223,6 +224,17 @@ export const registerSyncRoutes = ({
         reply.code(403);
         return { ok: false, error: 'Seller identity must match the authenticated user' };
       }
+
+      // Wave 80 write-path normalisation — device sync is a seller-authored
+      // listing write, so it converges the free-text taxonomy fields against
+      // taxonomy_nodes with the same lenient contract as POST /listings
+      // before either the UPDATE or the INSERT branch runs.
+      Object.assign(parsedBody, await normaliseListingWriteFields(db, {
+        category: parsedBody.category,
+        brand: parsedBody.brand,
+        size: parsedBody.size,
+        condition: parsedBody.condition,
+      }));
 
       const existing = await db.query<{ seller_id: string; updated_at: Date | string | null }>(
         `SELECT seller_id, updated_at FROM listings WHERE id = $1 LIMIT 1`,

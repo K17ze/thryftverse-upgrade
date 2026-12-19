@@ -17,13 +17,26 @@ import type {
   CatalogSource,
   FieldConfidence,
 } from '../../domain/catalogImports/catalogImportTypes.js';
+import {
+  resolveSizeName,
+  type TaxonomyVocabularyNode,
+} from '../../lib/taxonomyValidation.js';
 import { fromDeterministicMap } from './canonicalListingSchema.js';
 
 // ---------------------------------------------------------------------------
 // Version
+//
+// 2.0.0 (wave 80): resolution is vocabulary-first. A label that matches the
+// seeded size vocabulary (name, synonym, or folded token — '2xl' → 'XXL',
+// 'uk 7' → 'UK 7', '28w' → '28') resolves without a category, because a
+// seeded size is globally valid. The category-group grammar below remains
+// for what the vocabulary cannot disambiguate: bare numerals ('8' is a UK 8
+// dress or a UK 8 shoe only once the category says which). Migration 413
+// seeded the grammar's canonical values, so both tiers now land in the same
+// vocabulary — the parity lock in catalogMapping.test.ts proves it.
 // ---------------------------------------------------------------------------
 
-export const SIZE_MAPPING_VERSION = '1.0.0';
+export const SIZE_MAPPING_VERSION = '2.0.0';
 
 // ---------------------------------------------------------------------------
 // Size system detection
@@ -186,16 +199,24 @@ export interface MappedSize {
  * - The original label is ALWAYS preserved verbatim in `originalLabel` with
  *   marketplace provenance, regardless of whether the canonical mapping
  *   succeeds. This guarantees the source truth is never lost.
- * - The canonical `size` is resolved via the category-group mapping table.
+ * - Resolution order (pass `vocabulary` to enable the first tier):
+ *     1. the seeded size vocabulary (name / synonym / folded token) —
+ *        category-independent; a seeded size is globally valid,
+ *     2. the category-group grammar for numerals the vocabulary cannot
+ *        disambiguate ('8', '42'), routed by the category's keywords or
+ *        node-id shape ('women-shoes' routes to the shoe group),
  *   Unknown sizes return null with low confidence and reasonCode
  *   'unmapped_size' so the seller can pick one during review.
- * - When no category is available, the size cannot be safely mapped and
- *   returns null with low confidence and reasonCode 'size_category_unknown'.
+ * - A bare numeral with no resolvable category returns null with low
+ *   confidence and reasonCode 'size_category_unknown' — the numeral alone
+ *   cannot be safely mapped. (A vocabulary-resolvable label never reaches
+ *   this state: '2xl' maps without a category.)
  */
 export function mapSize(
   source: CatalogSource,
   sourceSize: string | null,
   category: string | null,
+  vocabulary?: readonly TaxonomyVocabularyNode[],
 ): MappedSize {
   const originalLabel: CanonicalListingField<string | null> = {
     value: sourceSize,
@@ -216,6 +237,23 @@ export function mapSize(
       ),
       originalLabel,
     };
+  }
+
+  // Tier 1 — the seeded size vocabulary. Covers every source: a label that
+  // MEANS a seeded size converges to it regardless of category.
+  if (vocabulary && vocabulary.length > 0) {
+    const canonical = resolveSizeName(sourceSize, vocabulary);
+    if (canonical) {
+      return {
+        size: fromDeterministicMap<string | null>(
+          canonical,
+          sourceSize,
+          SIZE_MAPPING_VERSION,
+          'high',
+        ),
+        originalLabel,
+      };
+    }
   }
 
   const group = resolveCategoryGroup(category);

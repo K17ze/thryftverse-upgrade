@@ -20,13 +20,22 @@ import type {
   CatalogSource,
   FieldConfidence,
 } from '../../domain/catalogImports/catalogImportTypes.js';
+import {
+  resolveConditionName,
+  type TaxonomyVocabularyNode,
+} from '../../lib/taxonomyValidation.js';
 import { fromDeterministicMap } from './canonicalListingSchema.js';
 
 // ---------------------------------------------------------------------------
 // Version
+//
+// 2.0.0 (wave 80): seller_package resolves the CSV condition column through
+// the taxonomy condition vocabulary (name + migration-414 synonyms) instead
+// of always landing 'unmapped_condition'. The eBay table's targets already
+// were the four canonical condition names — unchanged.
 // ---------------------------------------------------------------------------
 
-export const CONDITION_MAPPING_VERSION = '1.0.0';
+export const CONDITION_MAPPING_VERSION = '2.0.0';
 
 // ---------------------------------------------------------------------------
 // Canonical condition ordering (higher = better)
@@ -101,15 +110,23 @@ export function assertNoConditionUpgrade(from: string, to: string): boolean {
  * Resolve a source-specific condition to a Thryftverse canonical condition.
  *
  * - Known mappings return a deterministic_map field with the table version.
+ * - seller_package resolves the CSV's free-text condition through the
+ *   taxonomy condition vocabulary (pass `vocabulary`) — canonical names and
+ *   the migration-414 synonyms ('Used - Very good', 'Fair', …) converge;
+ *   anything else is unmapped. Without a vocabulary the honest null.
  * - Unknown conditions return null with low confidence and reasonCode
  *   'unmapped_condition' for seller review.
  * - The anti-upgrade guard is applied: if a table entry would rank higher
  *   than a recognisable source label, the mapping is refused and returned
  *   as null with low confidence and reasonCode 'condition_upgrade_blocked'.
+ *   The vocabulary tier has no such guard because its synonyms are curated
+ *   rank-neutral-or-downward at seed time (migration 414's header records
+ *   the rule — a bare 'new' is deliberately not a synonym).
  */
 export function mapCondition(
   source: CatalogSource,
   sourceCondition: string | null,
+  vocabulary?: readonly TaxonomyVocabularyNode[],
 ): CanonicalListingField<string | null> {
   if (!sourceCondition) {
     return fromDeterministicMap<string | null>(
@@ -118,6 +135,29 @@ export function mapCondition(
       CONDITION_MAPPING_VERSION,
       'low',
       'unmapped_condition',
+    );
+  }
+
+  // seller_package: vocabulary resolution over the seller's free text.
+  if (source === 'seller_package') {
+    const canonical =
+      vocabulary && vocabulary.length > 0
+        ? resolveConditionName(sourceCondition, vocabulary)
+        : null;
+    if (!canonical) {
+      return fromDeterministicMap<string | null>(
+        null,
+        sourceCondition,
+        CONDITION_MAPPING_VERSION,
+        'low',
+        'unmapped_condition',
+      );
+    }
+    return fromDeterministicMap<string | null>(
+      canonical,
+      sourceCondition,
+      CONDITION_MAPPING_VERSION,
+      'high',
     );
   }
 

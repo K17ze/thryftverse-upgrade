@@ -25,6 +25,10 @@ import crypto from 'node:crypto';
 
 import { db } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
+import {
+  loadListingTaxonomyVocabulary,
+  type TaxonomyVocabularyNode,
+} from '../../lib/taxonomyValidation.js';
 import type {
   BlockingIssue,
   CanonicalListingCandidate,
@@ -33,7 +37,9 @@ import type {
   ItemReadiness,
 } from '../../domain/catalogImports/catalogImportTypes.js';
 import {
+  brandRowsFromVocabulary,
   fromMarketplace,
+  mapBrand,
   mapCategory,
   mapCondition,
   mapSize,
@@ -116,15 +122,24 @@ function parseQuantity(raw: string): number {
 // Canonical candidate builder
 // ---------------------------------------------------------------------------
 
+/**
+ * Build the canonical candidate for one item. `vocabulary` is the loaded
+ * taxonomy_nodes set (category/condition/size/brand rows) that wave 80's
+ * mapping tiers resolve against — the eBay table path ignores it, the
+ * seller_package path and the brand resolver require it. An empty
+ * vocabulary degrades honestly: seller_package category/condition stay
+ * unmapped (needs_input) rather than guessing.
+ */
 function buildCanonicalCandidate(
   source: CatalogSource,
   fields: SourceFields,
+  vocabulary: readonly TaxonomyVocabularyNode[],
 ): CanonicalListingCandidate {
   const price = parsePrice(fields.price);
 
-  const categoryField = mapCategory(source, fields.category || null);
-  const conditionField = mapCondition(source, fields.condition || null);
-  const sizeMapping = mapSize(source, fields.size || null, categoryField.value);
+  const categoryField = mapCategory(source, fields.category || null, vocabulary);
+  const conditionField = mapCondition(source, fields.condition || null, vocabulary);
+  const sizeMapping = mapSize(source, fields.size || null, categoryField.value, vocabulary);
   const currencyResolution = resolveCurrency(fields.currency || null, price);
 
   const title = fields.title.trim();
@@ -138,7 +153,9 @@ function buildCanonicalCandidate(
     priceGbp: currencyResolution.priceGbp,
     currency: currencyResolution.currency,
     category: categoryField,
-    brand: fromMarketplace<string | null>(brand || null, fields.brand, brand ? 'high' : 'low'),
+    // Wave 80: brand converges through the taxonomy brand grammar — known
+    // brands land on their canonical display name, unknown brands verbatim.
+    brand: mapBrand(brand || null, brandRowsFromVocabulary(vocabulary)),
     size: sizeMapping.size,
     originalSizeLabel: sizeMapping.originalLabel,
     condition: conditionField,
@@ -539,6 +556,12 @@ export async function processCatalogImportNormalisation(
 
   const source = batch.source as CatalogSource;
 
+  // Wave 80: load the taxonomy vocabulary once per item — the seller_package
+  // mapping tiers (category/condition/size) and the brand grammar resolve
+  // against it. Lenient loader: a taxonomy outage degrades to an empty
+  // vocabulary and unmapped (needs_input) results, never a guess.
+  const vocabulary = await loadListingTaxonomyVocabulary(db);
+
   // Extract source fields from normalised_fields (seller_package) or
   // raw_snapshot (OAuth). For seller_package, the CSV fields were stored
   // in normalised_fields during discovery. For OAuth, the raw payload was
@@ -547,7 +570,7 @@ export async function processCatalogImportNormalisation(
   const fields = extractSourceFields(rawFields, item);
 
   // Build the canonical candidate.
-  const candidate = buildCanonicalCandidate(source, fields);
+  const candidate = buildCanonicalCandidate(source, fields, vocabulary);
 
   // Validate.
   const validationResult = validateCanonicalCandidate(candidate);

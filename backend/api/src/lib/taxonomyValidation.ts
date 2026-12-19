@@ -1,86 +1,416 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import {
+  createBrandResolver,
+  normalizeBrandToken,
+  type TaxonomyBrandNode,
+} from './brandResolver.js';
 
-// ── Taxonomy write-path normalisation ──────────────────────────────────────
+// ── Taxonomy write-path normalisation (wave 80 — WIRED) ───────────────────
 //
-// Closes the data-integrity leak identified in P2 #25: the listings write
-// path accepted free-text category/brand/size/condition, so casing and
-// synonym drift ('One Size' vs 'One size', 'sportswear' vs 'Sports',
-// 'hm' vs 'H&M') produced split facets and broken filter joins.
+// The listings write path accepts free-text category/subcategory/brand/size/
+// condition (z.string().min(1).optional() on POST /listings and the shared
+// listingPatchSchema). Casing and synonym drift ('One Size' vs 'One size',
+// 'sportswear' vs 'Sports', 'hm' vs 'H&M', '2xl' vs 'XXL') split facets and
+// break filter joins. This module converges those values against the
+// canonical `taxonomy_nodes` vocabulary BEFORE the row is written.
 //
-// On every listing create/update, free-text values are normalised against
-// the canonical `taxonomy_nodes` set (name + synonyms, case-insensitive).
-// Unknown values pass through unchanged — this is intentionally lenient so
-// legacy listings with values outside the canonical set (e.g. 'Vintage')
-// remain editable until the backfill job maps them. Strict enum enforcement
-// is a separate rollout step that requires the backfill to complete first.
+// WIRED CONTRACT — every listing write path that accepts these fields calls
+// `normaliseListingWriteFields` before the INSERT/UPDATE:
+//   POST /listings (create/upsert, index.ts)
+//   PATCH /listings/:id + POST /listings/:id/revisions (applyListingPatch)
+//   applyListingFieldPatch (seller-hub batch edit + price adjust, lib)
+//   catalog import publication (createDraftListing)
+//   device sync push (routes/sync.ts)
+//   clone/relist (cloneListingRow)
+// The listingQuantityPatch-style source-guard lock in
+// __tests__/listingTaxonomyWriteWiring.test.ts keeps the call sites honest.
+//
+// CANONICAL FORM DECISIONS (recorded; evidence in each rationale):
+//   category    → taxonomy node id ('women-clothing', 'hobbies').
+//                 Both composers write node ids today — native resolves the
+//                 picker's display name through resolveTaxonomyNodeId
+//                 (frontend hooks/sell/useSellScreenActions.ts) and the web
+//                 composer's TaxonomyOption documents "node id — what the
+//                 draft and the write payload carry" (web components/sell/
+//                 taxonomy.ts) — and the backend policy layer keys its
+//                 attribute schemas on node ids (lib/categoryAttributes.ts).
+//                 Legacy display-name rows keep working through the read
+//                 path's categoryAliasTerms (below), which accepts every
+//                 storable spelling.
+//   subcategory → taxonomy node id, resolved parent-aware when the write
+//                 carries a category, else only when the spelling is
+//                 globally unique; ambiguous names ('Clothing' exists under
+//                 women/men/designer/kids) pass through untouched — a
+//                 normaliser that guesses a parent corrupts the row.
+//   brand       → canonical display name via lib/brandResolver.ts (the one
+//                 brand grammar: exact → NFKD-normalized → synonym).
+//                 Unknown brands pass through verbatim — the marketplace is
+//                 open (migration 413's recorded spelling decision).
+//   size        → seeded size node name ('2XL', 'UK 7', '28', 'One size'),
+//                 matched case-insensitively and through the seeded synonyms
+//                 ('2xl', '28w', …) and a folded token (spaces/punctuation
+//                 dropped: 'uk 7' == 'UK7'). Unmatched values stay verbatim.
+//   condition   → one of the four canonical condition names, matched through
+//                 name + seeded synonyms (migration 414) case-insensitively.
+//
+// LENIENT BY CONTRACT: a value that matches nothing is stored as given —
+// the marketplace is open and rejection is a product decision, not a
+// normaliser's. What the normaliser guarantees is the other direction: every
+// spelling that MEANS a canonical value collapses to it.
+//
+// The pure resolution functions below are shared with the catalogue-import
+// mapping layer (mapping/catalog/*), which applies the same vocabulary with
+// importer semantics (unresolved required field → null + needs_input, never
+// a guess).
 
-interface TaxonomyNormaliser {
-  category: Map<string, string>;
-  condition: Map<string, string>;
-  size: Map<string, string>;
-  brand: Map<string, string>;
+export type TaxonomyExecutor = Pick<Pool | PoolClient, 'query'>;
+
+export interface TaxonomyVocabularyNode {
+  id: string;
+  name: string;
+  displayKey: string;
+  type: 'category' | 'condition' | 'size' | 'brand';
+  parentId: string | null;
+  sortOrder: number;
+  synonyms: readonly string[];
 }
 
-const EMPTY: TaxonomyNormaliser = {
-  category: new Map(),
-  condition: new Map(),
-  size: new Map(),
-  brand: new Map(),
-};
+/** The five free-text listing taxonomy fields a write may carry. */
+export interface ListingTaxonomyFieldValues {
+  category?: string | null;
+  subcategory?: string | null;
+  brand?: string | null;
+  size?: string | null;
+  condition?: string | null;
+}
 
-let cache: { normaliser: TaxonomyNormaliser; expiresAt: number } | null = null;
-const CACHE_TTL_MS = 60_000;
+const key = (value: string): string => value.trim().toLowerCase();
 
-async function loadNormaliser(db: Pool): Promise<TaxonomyNormaliser> {
-  const result = await db.query<{ type: string; name: string; synonyms: string[] }>(
-    `SELECT type, name, synonyms
-     FROM taxonomy_nodes
-     WHERE is_active = true`,
+// ── Category resolution ────────────────────────────────────────────────────
+
+/**
+ * Resolve any storable spelling of a category to its node id.
+ *
+ * Match order (first hit wins):
+ *   1. exact node id (byte-equal) — the composer's native form,
+ *   2. root-node spellings (id / display_key / name / synonyms,
+ *      case-insensitive) — root-first so 'sports' lands on the root even
+ *      though 'cars-sports' is also named 'Sports',
+ *   3. non-root node id / display_key (globally unique) — converges legacy
+ *      rows that stored a child id spelling.
+ *
+ * Non-root NAMES are deliberately not matched here: 'Clothing' under
+ * four parents is ambiguous without a category context, and guessing a
+ * parent would corrupt the row. Subcategory resolution owns that case.
+ * Returns null when nothing matches (callers decide: write path keeps the
+ * raw value; the importer reports needs_input).
+ */
+export function resolveCategoryNodeId(
+  value: string | null | undefined,
+  nodes: readonly TaxonomyVocabularyNode[],
+): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+
+  const categories = nodes.filter((n) => n.type === 'category');
+
+  for (const node of categories) {
+    if (node.id === raw) return node.id;
+  }
+
+  const lower = key(raw);
+  for (const node of categories) {
+    if (node.parentId !== null) continue;
+    if (matchesSpelling(node, lower)) return node.id;
+  }
+  for (const node of categories) {
+    if (node.parentId === null) continue;
+    if (key(node.id) === lower || key(node.displayKey) === lower) return node.id;
+  }
+  return null;
+}
+
+function matchesSpelling(
+  node: TaxonomyVocabularyNode,
+  lower: string,
+): boolean {
+  return (
+    key(node.id) === lower ||
+    key(node.displayKey) === lower ||
+    key(node.name) === lower ||
+    node.synonyms.some((synonym) => key(synonym) === lower)
   );
+}
 
-  const normaliser: TaxonomyNormaliser = {
-    category: new Map(),
-    condition: new Map(),
-    size: new Map(),
-    brand: new Map(),
-  };
+/**
+ * Resolve a subcategory spelling to its node id.
+ *
+ * Match order:
+ *   1. exact node id,
+ *   2. children of `parentCategory` (resolved through
+ *      resolveCategoryNodeId first) matched on id / display_key / name /
+ *      synonyms — the parent-aware tier that makes 'Clothing' resolvable
+ *      exactly when the write says which parent it means,
+ *   3. a globally unique name/synonym across ALL category nodes —
+ *      'Trading cards' owns one row, so it resolves without context.
+ *
+ * An ambiguous name with no usable parent hint returns null — the write
+ * path keeps the raw value, the importer surfaces needs_input. It never
+ * guesses a parent.
+ */
+export function resolveSubcategoryNodeId(
+  value: string | null | undefined,
+  parentCategory: string | null | undefined,
+  nodes: readonly TaxonomyVocabularyNode[],
+): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
 
-  for (const row of result.rows) {
-    const map = normaliser[row.type as keyof TaxonomyNormaliser];
-    if (!map) continue;
-    // Map the canonical name and every synonym (case-insensitive) to the
-    // canonical display name so inbound free text collapses to one value.
-    map.set(row.name.toLowerCase(), row.name);
-    for (const synonym of row.synonyms) {
-      map.set(synonym.toLowerCase(), row.name);
+  const categories = nodes.filter((n) => n.type === 'category');
+
+  for (const node of categories) {
+    if (node.id === raw) return node.id;
+  }
+
+  const lower = key(raw);
+
+  const parentId = resolveCategoryNodeId(parentCategory, nodes);
+  if (parentId) {
+    for (const node of categories) {
+      if (node.parentId !== parentId) continue;
+      if (matchesSpelling(node, lower)) return node.id;
     }
   }
 
-  return normaliser;
+  const uniqueMatches = new Set<string>();
+  for (const node of categories) {
+    const hits =
+      key(node.name) === lower ||
+      node.synonyms.some((synonym) => key(synonym) === lower) ||
+      key(node.id) === lower ||
+      key(node.displayKey) === lower;
+    if (hits) uniqueMatches.add(node.id);
+    if (uniqueMatches.size > 1) return null; // ambiguous — never guess
+  }
+  const [only] = [...uniqueMatches];
+  return only ?? null;
 }
 
-export async function getTaxonomyNormaliser(db: Pool): Promise<TaxonomyNormaliser> {
-  if (cache && Date.now() < cache.expiresAt) {
-    return cache.normaliser;
+// ── Condition / size / brand resolution ───────────────────────────────────
+
+/**
+ * Resolve a condition spelling to one of the four canonical condition names
+ * (name + seeded synonyms, case-insensitive). Null when unrecognised.
+ */
+export function resolveConditionName(
+  value: string | null | undefined,
+  nodes: readonly TaxonomyVocabularyNode[],
+): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  const lower = key(raw);
+
+  const conditions = nodes.filter((n) => n.type === 'condition');
+  // Name tier first: a canonical name always beats a synonym of another row.
+  for (const node of conditions) {
+    if (key(node.name) === lower) return node.name;
+  }
+  for (const node of conditions) {
+    if (node.synonyms.some((synonym) => key(synonym) === lower)) return node.name;
+  }
+  return null;
+}
+
+/**
+ * Resolve a size spelling to its seeded canonical name.
+ *
+ * Tiers: exact name → lowercase name/synonym → folded token (normalizeBrandToken:
+ * NFKD, diacritics/case/punctuation/spacing dropped) over names, then
+ * synonyms. The folded tier collapses 'uk 7' / 'UK7' / 'UK-7' onto 'UK 7'
+ * and '28 W' / 'w28' onto '28'. Build order is sort_order-stable and a key
+ * that would collide across different targets keeps the first winner —
+ * seeded collisions are locked absent in taxonomyNormalisation.test.ts.
+ */
+export function resolveSizeName(
+  value: string | null | undefined,
+  nodes: readonly TaxonomyVocabularyNode[],
+): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+
+  const sizes = [...nodes.filter((n) => n.type === 'size')].sort(
+    (a, b) => a.sortOrder - b.sortOrder,
+  );
+
+  for (const node of sizes) {
+    if (node.name === raw) return node.name;
+  }
+
+  const lower = key(raw);
+  for (const node of sizes) {
+    if (
+      key(node.name) === lower ||
+      node.synonyms.some((synonym) => key(synonym) === lower)
+    ) {
+      return node.name;
+    }
+  }
+
+  const token = normalizeBrandToken(raw);
+  if (token) {
+    for (const node of sizes) {
+      if (normalizeBrandToken(node.name) === token) return node.name;
+    }
+    for (const node of sizes) {
+      if (node.synonyms.some((synonym) => normalizeBrandToken(synonym) === token)) {
+        return node.name;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolve a brand spelling to its canonical display name through
+ * lib/brandResolver.ts — the single brand grammar shared with
+ * GET /taxonomy/brand/search and the importer. Null when the brand is not
+ * in the vocabulary (callers keep the raw value / land it verbatim).
+ */
+export function resolveBrandCanonical(
+  value: string | null | undefined,
+  nodes: readonly TaxonomyVocabularyNode[],
+): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  const brands: TaxonomyBrandNode[] = nodes
+    .filter((n) => n.type === 'brand')
+    .map((n) => ({ id: n.id, name: n.name, synonyms: n.synonyms }));
+  return createBrandResolver(brands).resolve(raw).canonicalName;
+}
+
+// ── Pure field normaliser (write-path semantics) ──────────────────────────
+
+/**
+ * Normalise the five listing taxonomy fields against the vocabulary.
+ * PURE: same input + vocabulary → same output; no database, no clock.
+ *
+ * Lenient contract: every key of `values` is present in the result; an
+ * unmatched (or empty-vocabulary) value passes through unchanged, and
+ * null/undefined survive as given. The subcategory tier uses the write's
+ * own (already-normalised) category as its parent hint, so a create that
+ * carries both converges both.
+ */
+export function normaliseListingTaxonomyValues(
+  values: ListingTaxonomyFieldValues,
+  nodes: readonly TaxonomyVocabularyNode[],
+): {
+  category: string | null | undefined;
+  subcategory: string | null | undefined;
+  brand: string | null | undefined;
+  size: string | null | undefined;
+  condition: string | null | undefined;
+} {
+  const category =
+    values.category === undefined || values.category === null
+      ? values.category
+      : resolveCategoryNodeId(values.category, nodes) ?? values.category;
+
+  const subcategory =
+    values.subcategory === undefined || values.subcategory === null
+      ? values.subcategory
+      : resolveSubcategoryNodeId(values.subcategory, category, nodes) ?? values.subcategory;
+
+  const brand =
+    values.brand === undefined || values.brand === null
+      ? values.brand
+      : resolveBrandCanonical(values.brand, nodes) ?? values.brand;
+
+  const size =
+    values.size === undefined || values.size === null
+      ? values.size
+      : resolveSizeName(values.size, nodes) ?? values.size;
+
+  const condition =
+    values.condition === undefined || values.condition === null
+      ? values.condition
+      : resolveConditionName(values.condition, nodes) ?? values.condition;
+
+  return { category, subcategory, brand, size, condition };
+}
+
+// ── DB-backed loader + wiring helper ──────────────────────────────────────
+
+const VOCABULARY_TYPES = ['category', 'condition', 'size', 'brand'] as const;
+
+let vocabCache: {
+  nodes: TaxonomyVocabularyNode[];
+  expiresAt: number;
+} | null = null;
+const CACHE_TTL_MS = 60_000;
+
+/**
+ * Load the active taxonomy vocabulary (category/condition/size/brand rows)
+ * through any executor — Pool for routes, PoolClient inside a transaction.
+ * 60s TTL cache (same convention as the alias cache below); on any query
+ * failure the vocabulary degrades to empty and the normaliser is a
+ * pass-through — a taxonomy outage must never block a listing write.
+ */
+export async function loadListingTaxonomyVocabulary(
+  executor: TaxonomyExecutor,
+): Promise<TaxonomyVocabularyNode[]> {
+  if (vocabCache && Date.now() < vocabCache.expiresAt) {
+    return vocabCache.nodes;
   }
   try {
-    const normaliser = await loadNormaliser(db);
-    cache = { normaliser, expiresAt: Date.now() + CACHE_TTL_MS };
-    return normaliser;
+    const result = await executor.query<{
+      id: string;
+      name: string;
+      display_key: string;
+      type: TaxonomyVocabularyNode['type'];
+      parent_id: string | null;
+      sort_order: number;
+      synonyms: string[] | null;
+    }>(
+      `SELECT id, name, display_key, type, parent_id, sort_order, synonyms
+       FROM taxonomy_nodes
+       WHERE is_active = true
+         AND type IN ('category', 'condition', 'size', 'brand')`,
+    );
+
+    const nodes: TaxonomyVocabularyNode[] = result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      displayKey: row.display_key,
+      type: row.type,
+      parentId: row.parent_id,
+      sortOrder: Number(row.sort_order),
+      synonyms: Array.isArray(row.synonyms) ? row.synonyms : [],
+    }));
+    vocabCache = { nodes, expiresAt: Date.now() + CACHE_TTL_MS };
+    return nodes;
   } catch {
-    // Taxonomy table unavailable — lenient fallback, values pass through.
-    return EMPTY;
+    // Taxonomy unavailable — lenient degradation, values pass through.
+    return [];
   }
 }
 
-// Normalise a single free-text value to its canonical taxonomy name via the
-// synonym map. Returns the original value when no match exists.
-export function normaliseTaxonomyValue(
-  map: Map<string, string>,
-  value: string | undefined,
-): string | undefined {
-  if (!value) return value;
-  return map.get(value.toLowerCase()) ?? value;
+/**
+ * The write-path wiring entry point: normalise the five free-text fields
+ * against the live vocabulary. Async because the vocabulary is DB-backed;
+ * lenient by contract (see the module header) — an unavailable taxonomy
+ * returns the input unchanged.
+ *
+ * Generic over the caller's field shape: the pure normaliser only ever
+ * outputs a resolution (a string) or the caller's own value, so the
+ * caller's `string | undefined` (zod-parsed bodies) or `string | null`
+ * (stored rows) field types survive the round trip.
+ */
+export async function normaliseListingWriteFields<
+  T extends ListingTaxonomyFieldValues,
+>(executor: TaxonomyExecutor, values: T): Promise<T> {
+  const nodes = await loadListingTaxonomyVocabulary(executor);
+  if (nodes.length === 0) return { ...values };
+  return { ...values, ...normaliseListingTaxonomyValues(values, nodes) } as T;
 }
 
 // ── Browse/read-path category aliasing ────────────────────────────────────
@@ -127,9 +457,9 @@ async function loadCategoryAliases(db: Pool): Promise<Map<string, CategoryNodeAl
     ];
     const alias: CategoryNodeAlias = { storables };
     // Every inbound spelling resolves to the same storable set.
-    for (const key of [row.id, row.display_key, row.name, ...row.synonyms]) {
-      const k = key.toLowerCase();
-      if (k && !map.has(k)) map.set(k, alias);
+    for (const k of [row.id, row.display_key, row.name, ...row.synonyms]) {
+      const lower = k.toLowerCase();
+      if (lower && !map.has(lower)) map.set(lower, alias);
     }
   }
   return map;

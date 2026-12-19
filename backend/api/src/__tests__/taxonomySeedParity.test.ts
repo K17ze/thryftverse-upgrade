@@ -1,6 +1,6 @@
 /**
  * taxonomySeedParity — seeding-parity lock for taxonomy_nodes (migrations
- * 171 + 413).
+ * 171 + 413 + 414).
  *
  * The taxonomy is the source of truth three other layers already key on,
  * and the 171-era drift (cars/yachts ids the attribute registry uses but no
@@ -96,10 +96,11 @@ function parseInserts(sql: string): SeedRow[] {
   return out;
 }
 
-/** Final seeded state: 171 inserts + 413 inserts + 413 updates applied. */
+/** Final seeded state: 171 inserts + 413 (inserts + updates) + 414 updates. */
 function buildFinalState(): Map<string, SeedRow> {
   const sql171 = readMigration('171_taxonomy.sql');
   const sql413 = readMigration('413_taxonomy_depth_sizes_brands_materials.sql');
+  const sql414 = readMigration('414_condition_synonyms.sql');
 
   const rows171 = parseInserts(sql171);
   const rows413 = parseInserts(sql413);
@@ -121,14 +122,18 @@ function buildFinalState(): Map<string, SeedRow> {
     }
   }
 
-  // 413: synonym rewrites (size-xxl, brand-levis, brand-stussy).
+  // 413 + 414: synonym rewrites (413: size-xxl, brand-levis, brand-stussy;
+  // 414: the four condition rows).
   const synonymsUpdate =
     /UPDATE taxonomy_nodes\s+SET synonyms = '((?:[^']|'')*)'::jsonb\s+WHERE id = '((?:[^']|'')*)'/g;
   let sm: RegExpExecArray | null;
-  while ((sm = synonymsUpdate.exec(sql413))) {
-    const node = nodes.get(unescape(sm[2]));
-    if (!node) continue;
-    node.synonyms = JSON.parse(unescape(sm[1])) as string[];
+  for (const sql of [sql413, sql414]) {
+    synonymsUpdate.lastIndex = 0;
+    while ((sm = synonymsUpdate.exec(sql))) {
+      const node = nodes.get(unescape(sm[2]));
+      if (!node) continue;
+      node.synonyms = JSON.parse(unescape(sm[1])) as string[];
+    }
   }
 
   // 413: 'Other' moves to the picker tail.

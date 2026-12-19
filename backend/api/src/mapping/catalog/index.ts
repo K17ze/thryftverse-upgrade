@@ -54,6 +54,12 @@ export type {
 } from './sizeMapping.js';
 
 export {
+  BRAND_MAPPING_VERSION,
+  mapBrand,
+  brandRowsFromVocabulary,
+} from './brandMapping.js';
+
+export {
   CURRENCY_POLICY_VERSION,
   SUPPORTED_CURRENCIES,
   isCurrencySupported,

@@ -172,6 +172,7 @@ import {
 } from './lib/listingRevision.js';
 import { canListingTransition, executeListingCommand, isListingOnCheckoutHold } from './lib/listingCommandService.js';
 import { validateListingAttributes, type ListingAttributes } from './lib/categoryAttributes.js';
+import { normaliseListingWriteFields } from './lib/taxonomyValidation.js';
 import { fetchSellerAwayState, isEffectivelyAway } from './lib/sellerAway.js';
 import {
   getSellerReach,
@@ -18160,6 +18161,20 @@ app.post('/listings', {
     return { ok: false, error: 'A verified cover upload is required' };
   }
 
+  // Wave 80 write-path normalisation: converge free-text taxonomy values
+  // against taxonomy_nodes BEFORE activation validation, the attribute gate
+  // and the INSERT, so the row is stored in the canonical vocabulary and the
+  // policy checks see canonical values. Lenient - unmatched values pass
+  // through verbatim (lib/taxonomyValidation.ts records the canonical-form
+  // decisions and the wiring lock).
+  Object.assign(payload, await normaliseListingWriteFields(db, {
+    category: payload.category,
+    subcategory: payload.subcategory,
+    brand: payload.brand,
+    size: payload.size,
+    condition: payload.condition,
+  }));
+
   // Category-aware activation validation â€” only for active listings.
   // Drafts bypass validation so sellers can save incomplete work.
   const targetStatus = payload.status ?? 'active';
@@ -20173,6 +20188,20 @@ async function applyListingPatch(request: FastifyRequest, reply: FastifyReply, u
   const revision = useReceipt ? listingRevisionSchema.parse(request.body) : undefined;
   const requestHash = revision ? listingRevisionHash(revision) : undefined;
   const payload: ListingPatchBody = revision?.changes ?? listingPatchSchema.parse(request.body);
+
+  // Wave 80 write-path normalisation — same contract as POST /listings: the
+  // five free-text taxonomy fields converge against taxonomy_nodes before
+  // the column loop, so PATCH and the revision receipt path both store the
+  // canonical vocabulary. The request hash above is computed from the raw
+  // revision body (idempotency reflects what the client sent); this
+  // normalisation only shapes what the row stores. Lenient pass-through.
+  Object.assign(payload, await normaliseListingWriteFields(db, {
+    category: payload.category,
+    subcategory: payload.subcategory,
+    brand: payload.brand,
+    size: payload.size,
+    condition: payload.condition,
+  }));
 
   const sets: string[] = [];
   const values: unknown[] = [];

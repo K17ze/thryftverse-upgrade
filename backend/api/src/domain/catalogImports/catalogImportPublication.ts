@@ -20,6 +20,7 @@
 import crypto from 'node:crypto';
 import { db } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
+import { normaliseListingWriteFields } from '../../lib/taxonomyValidation.js';
 import { CatalogImportService, mapItemRow } from './catalogImportService.js';
 import type {
   CatalogImportItemRow,
@@ -399,6 +400,20 @@ async function createDraftListing(
       return pubRow.listing_id;
     }
 
+    // Wave 80 write-path normalisation — the last-mile convergence at the
+    // listings boundary. The mapping tables already target the taxonomy
+    // vocabulary, but seller review edits (catalogImportService's
+    // toCanonicalFieldPatch) store raw scalars, so the INSERT normalises
+    // like every other listing write path. Lenient: unmatched values pass
+    // through; the request hash above still reflects the frozen import
+    // intent (reconciliation proves request identity, not stored bytes).
+    const taxonomy = await normaliseListingWriteFields(db, {
+      category: fields.category,
+      brand: fields.brand,
+      size: fields.size,
+      condition: fields.condition,
+    });
+
     // Create the draft listing in the listings table.
     await client.query(
       `INSERT INTO listings (
@@ -413,10 +428,10 @@ async function createDraftListing(
         fields.title,
         fields.description,
         fields.priceGbp,
-        fields.category,
-        fields.brand,
-        fields.size,
-        fields.condition,
+        taxonomy.category ?? null,
+        taxonomy.brand ?? null,
+        taxonomy.size ?? null,
+        taxonomy.condition ?? null,
       ],
     );
 

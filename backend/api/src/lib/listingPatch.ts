@@ -18,6 +18,7 @@ import {
   listingScheduledAtSchema,
   listingShippingOptionsSchema,
 } from './listingCommerceFields.js';
+import { normaliseListingWriteFields } from './taxonomyValidation.js';
 import { parseSellerSustainabilityTags } from '../../../../packages/contracts/sustainabilityTags.js';
 
 /**
@@ -237,7 +238,26 @@ export async function applyListingFieldPatch(
     correlationId?: string | null;
   },
 ): Promise<ListingFieldPatchResult> {
-  const { listingId, patch, actorId } = input;
+  const { listingId, actorId } = input;
+
+  // Wave 80 write-path normalisation — the batch-edit surface converges the
+  // five free-text taxonomy fields against taxonomy_nodes with the same
+  // lenient contract as POST /listings and the single-PATCH route, so the
+  // column loop, the attribute gate and the audit entry below all see the
+  // canonical vocabulary. The parent hint for an ambiguous subcategory name
+  // is the patch's own category (the locked row's category is read after
+  // the sets are built; an ambiguous name without a patch category passes
+  // through untouched rather than guessing a parent).
+  const patch: ListingEditPatch = {
+    ...input.patch,
+    ...(await normaliseListingWriteFields(db, {
+      category: input.patch.category,
+      subcategory: input.patch.subcategory,
+      brand: input.patch.brand,
+      size: input.patch.size,
+      condition: input.patch.condition,
+    })),
+  };
 
   const sets: string[] = [];
   const values: unknown[] = [];

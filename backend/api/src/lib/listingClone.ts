@@ -47,6 +47,7 @@ import {
   type ListingFieldValues,
   type ListingValidationResult,
 } from './listingCategoryPolicy.js';
+import { normaliseListingWriteFields } from './taxonomyValidation.js';
 import { logger } from './logger.js';
 
 type Queryable = Pick<Pool | PoolClient, 'query'>;
@@ -420,6 +421,20 @@ export async function cloneListingRow(
       ? Math.max(1, Number(source.quantity_available ?? 1) || 1)
       : Number(source.quantity_available ?? 1) || 1;
 
+  // Wave 80 write-path normalisation — a clone/relist is an INSERT INTO
+  // listings, so the copied taxonomy values converge against the canonical
+  // vocabulary like every other write path: a legacy source row ('Hobbies &
+  // collectables') relists into the canonical spelling ('hobbies') instead
+  // of re-propagating the drift. Lenient — unmatched values copy verbatim,
+  // and a taxonomy outage degrades to a plain copy.
+  const taxonomy = await normaliseListingWriteFields(client, {
+    category: source.category,
+    subcategory: source.subcategory,
+    brand: source.brand,
+    size: source.size,
+    condition: source.condition,
+  });
+
   await client.query(
     `
       INSERT INTO listings (
@@ -449,11 +464,11 @@ export async function cloneListingRow(
       source.price_gbp,
       source.image_url,
       input.targetStatus,
-      source.category,
-      source.subcategory,
-      source.brand,
-      source.size,
-      source.condition,
+      taxonomy.category ?? null,
+      taxonomy.subcategory ?? null,
+      taxonomy.brand ?? null,
+      taxonomy.size ?? null,
+      taxonomy.condition ?? null,
       source.original_price_gbp,
       source.shipping_method,
       source.shipping_payer,
