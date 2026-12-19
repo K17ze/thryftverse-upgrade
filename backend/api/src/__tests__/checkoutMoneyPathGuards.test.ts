@@ -424,10 +424,14 @@ test("every expiry-driven order cancel routes through the shared in-flight guard
     `index.ts must guard all expiry cancels (sweep, POST /orders lazy reclaim, ` +
       `payment-intent create, checkout PATCH) — found ${guardedCalls}`,
   );
-  const offers = repoSrc("routes/listingOffers.ts");
+  // 2026-12-19: the listingOffers.ts offer-sweep entry was dropped — the
+  // POST /offers/sweep-expired route that carried this wiring was retired
+  // in d2f7f770 (its logic lives in the reservation sweep's tail in
+  // index.ts, whose assertion above covers the guard). This lock had
+  // rotted unnoticed because npm test silently died on Windows
+  // (ENAMETOOLONG) until the test:offline runner landed.
   const liveLot = repoSrc("routes/liveLotEngine.ts");
   for (const [name, source] of [
-    ["listingOffers.ts (offer sweep)", offers],
     ["liveLotEngine.ts (lot settle lazy reclaim)", liveLot],
   ] as const) {
     assert.ok(
@@ -452,10 +456,12 @@ test("seller-initiated pauses stamp pause_source='seller'", () => {
 
 test("automatic restores are scoped to their own pause source", () => {
   const index = repoSrc("index.ts");
-  const offers = repoSrc("routes/listingOffers.ts");
+  // 2026-12-19: the listingOffers.ts offer-sweep entry was dropped with
+  // the retirement of POST /offers/sweep-expired (d2f7f770) — the
+  // reservation sweep's tail in index.ts is the only restore site now,
+  // and the index assertion below covers it.
   for (const [name, source] of [
     ["index.ts (reservation sweep drifted branch)", index],
-    ["listingOffers.ts (offer sweep)", offers],
   ] as const) {
     assert.ok(
       source.includes("AND pause_source = 'checkout_reservation'")
