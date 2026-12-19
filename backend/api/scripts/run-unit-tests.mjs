@@ -45,13 +45,40 @@ console.log(`[unit-tests] running ${files.length} node:test files`);
 // a 3-minute ceiling so infra-dependent hangs surface as failures, not dead
 // processes (overridable via UNIT_TEST_TIMEOUT_MS).
 const testTimeoutMs = process.env.UNIT_TEST_TIMEOUT_MS ?? '180000';
-const result = spawnSync(
-  process.execPath,
-  // --test-force-exit terminates lingering handles (e.g. reconnecting ioredis
-  // clients imported transitively by test files) AFTER the run reports — a
-  // manual process.exit() inside an after() hook instead truncates reporting
-  // and exits 0 even when assertions fail.
-  ['--import', 'tsx', '--test', '--test-force-exit', '--test-concurrency=1', `--test-timeout=${testTimeoutMs}`, ...files.map((rel) => join(srcRoot, rel))],
-  { stdio: 'inherit', cwd: apiRoot },
-);
-process.exit(result.status ?? 1);
+// Paths are passed RELATIVE to apiRoot and the argv is chunked: 250+ absolute
+// Windows paths exceed the 32,767-char command-line ceiling, and the failed
+// spawn previously surfaced as a silent exit 1 (status null, no output).
+const MAX_CHUNK_CHARS = 20000;
+const chunks = [];
+let current = [];
+let currentLen = 0;
+for (const rel of files) {
+  const arg = `src/${rel}`; // relative to apiRoot (spawn cwd), not srcRoot
+  const cost = arg.length + 3;
+  if (current.length > 0 && currentLen + cost > MAX_CHUNK_CHARS) {
+    chunks.push(current);
+    current = [];
+    currentLen = 0;
+  }
+  current.push(arg);
+  currentLen += cost;
+}
+if (current.length > 0) chunks.push(current);
+
+let failed = false;
+chunks.forEach((chunk, index) => {
+  const result = spawnSync(
+    process.execPath,
+    // --test-force-exit terminates lingering handles (e.g. reconnecting ioredis
+    // clients imported transitively by test files) AFTER the run reports — a
+    // manual process.exit() inside an after() hook instead truncates reporting
+    // and exits 0 even when assertions fail.
+    ['--import', 'tsx', '--test', '--test-force-exit', '--test-concurrency=1', `--test-timeout=${testTimeoutMs}`, ...chunk],
+    { stdio: 'inherit', cwd: apiRoot },
+  );
+  if (result.error || result.status !== 0) {
+    failed = true;
+    console.error(`[unit-tests] chunk ${index + 1}/${chunks.length} failed${result.error ? ` to spawn: ${result.error.message}` : ` (exit ${result.status})`}`);
+  }
+});
+process.exit(failed ? 1 : 0);

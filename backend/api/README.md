@@ -5,6 +5,18 @@
 - Docker Desktop (Windows / macOS) or Docker Engine (Linux)
 - Node.js 20+ and npm
 
+## Testing
+
+Backend tests run in two dialects (node:test and vitest) and most need no
+services. From a plain checkout:
+
+```bash
+npm run test:offline   # all offline-runnable contract locks, both dialects
+```
+
+See [TESTING.md](./TESTING.md) for dialect routing, the live-service
+exclusions (`src/integration/**` needs Postgres), and the known harness traps.
+
 ## 1. Create Environment File
 
 ```bash

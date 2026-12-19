@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-unit-tests.mjs",
+    "test:offline": "node scripts/run-offline-tests.mjs",
     "test:vitest": "vitest run",
     "test:creator-lifecycle": "node --import tsx --test --test-force-exit src/__tests__/bots.test.ts src/__tests__/creatorSchedules.test.ts",
     "test:contracts": "node --import tsx --test src/__tests__/coOwnSharedContracts.test.ts src/__tests__/listingTemplateParity.test.ts src/__tests__/transferContracts.test.ts src/__tests__/notificationSystem.test.ts src/support/__tests__/conversationPagination.test.ts",
