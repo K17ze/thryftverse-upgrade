@@ -5878,8 +5878,18 @@ app.get('/co-own/assets/:assetId/orders/lookup-by-key/:idempotencyKey', async (r
     return { ok: true, status: 'processing' };
   }
 
-  reply.code(404);
-  return { ok: false, status: 'safe_to_retry' };
+  // Absence is never proof (the payout lookup's repaired grammar,
+  // GET /users/:userId/payout-requests/lookup-by-key/:idempotencyKey):
+  // the order POST inserts its pending command row and its order inside
+  // ONE transaction — the command INSERT happens before the asset FOR
+  // UPDATE lock, which a concurrent placement can hold past the client's
+  // request timeout, so a still-committing order is invisible here AND
+  // can still land. Answering 404 safe_to_retry mid-stall told the
+  // client nothing was placed; a fresh-key retry could commit a second
+  // order beside the first — the (asset, actor, key) unique index cannot
+  // dedupe a different key. The caller keeps its key and keeps polling.
+  reply.code(200);
+  return { ok: true, status: 'processing' };
 });
 
 app.post('/co-own/assets/:assetId/orders/:orderId/cancel', async (request, reply) => {

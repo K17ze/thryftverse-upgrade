@@ -12,13 +12,17 @@ import { resolve } from 'path';
 //
 // FIX: Add a `lookupCoOwnOrderByIdempotencyKey(assetId, key)` API function
 // that queries the backend for the result of a previously-submitted order.
-// The backend should return:
+// The backend answers:
 //   200 — order acknowledged (body contains the order)
-//   202 — order still processing (no result yet)
-//   404 — no order found for this key (safe_to_retry: the client may resubmit)
+//   200/202 — still processing (no result yet)
+// (The original P0.7 also had a 404 → safe_to_retry; the repaired co-own
+// lookup maps absence to 'processing' — the order POST commits its command
+// and its order in one transaction, so a still-committing order is invisible
+// and absence is never proof. The 'safe_to_retry' union member remains for
+// shared-type compatibility; no failure mode emits it.)
 //
 // This lets the client recover gracefully after a network error: look up the
-// key, and either confirm the order, wait for processing, or safely retry.
+// key, and either confirm the order or keep the key and wait.
 //
 // Expected API function shape:
 //   lookupCoOwnOrderByIdempotencyKey(assetId: string, key: string)

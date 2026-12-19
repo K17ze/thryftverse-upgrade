@@ -788,9 +788,17 @@ function parseAuctionCancelResponse(value) {
 function parseAuctionBidLookupResponse(value) {
   const response = record(value, 'auction bid lookup response');
   if (response.ok === false && response.status === 'safe_to_retry') {
+    // Legacy wire (pre-"absence is never proof"): tolerated for version
+    // skew, never emitted by the repaired backend.
     return response;
   }
   assertOkEnvelope(response, 'auction bid lookup response');
+  // An invisible bid is 'processing', not a safe-retry claim: the bid row
+  // commits behind the auction FOR UPDATE lock a concurrent writer can
+  // hold past the client's timeout, so absence is not proof.
+  if (response.status === 'processing') {
+    return response;
+  }
   if (response.status !== 'acknowledged') {
     throw new TypeError('Invalid auction bid lookup response status');
   }
@@ -832,16 +840,23 @@ function parseAuctionLaunchLookupResponse(value) {
   return response;
 }
 
-/** A buyer's Buy Now reconciliation. `safe_to_retry` is a complete answer: the
- *  claim row is inserted inside the transaction that creates the order, so its
- *  absence proves nothing was bought. `orderId`/`amountGbp` are nullable because
- *  a ledger row predating order provisioning still proves the purchase committed. */
+/** A buyer's Buy Now reconciliation. `orderId`/`amountGbp` are nullable
+ *  because a ledger row predating order provisioning still proves the
+ *  purchase committed. An invisible claim is `processing`, never a
+ *  safe-retry claim: the claim row is written inside the transaction that
+ *  creates the order, ahead of the auction FOR UPDATE lock — a still-
+ *  running purchase is invisible AND can still commit. (The legacy
+ *  `safe_to_retry` envelope is tolerated for version skew; the repaired
+ *  backend never emits it.) */
 function parseAuctionBuyNowLookupResponse(value) {
   const response = record(value, 'auction buy-now lookup response');
   if (response.ok === false && response.status === 'safe_to_retry') {
     return response;
   }
   assertOkEnvelope(response, 'auction buy-now lookup response');
+  if (response.status === 'processing') {
+    return response;
+  }
   if (response.status !== 'acknowledged') {
     throw new TypeError('Invalid auction buy-now lookup response status');
   }

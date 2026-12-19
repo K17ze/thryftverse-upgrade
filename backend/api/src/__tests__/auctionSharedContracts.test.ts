@@ -165,6 +165,11 @@ describe('shared auction contracts used by mobile, web, and API', () => {
     const retry = parseAuctionBidLookupResponse(responses.validBidLookupRetry);
     assert.equal(retry.ok, false);
     assert.equal(retry.status, 'safe_to_retry');
+    // The repaired backend answers 'processing' for an invisible row — a
+    // valid envelope, not a rejection (absence is never proof).
+    const processing = parseAuctionBidLookupResponse(responses.validBidLookupProcessing);
+    assert.equal(processing.ok, true);
+    assert.equal(processing.status, 'processing');
 
     // A seller's launch is reconciled the same way, and `safe_to_retry` is a
     // complete answer there rather than a maybe: the key is only ever stored on a
@@ -201,6 +206,12 @@ describe('shared auction contracts used by mobile, web, and API', () => {
     const retry = parseAuctionBuyNowLookupResponse(responses.validBuyNowLookupRetry);
     assert.equal(retry.ok, false);
     assert.equal(retry.status, 'safe_to_retry');
+    // The repaired backend answers 'processing' for an invisible claim —
+    // a valid envelope: a still-running purchase is invisible and can
+    // still commit, so absence is not a safe-retry proof.
+    const processing = parseAuctionBuyNowLookupResponse(responses.validBuyNowLookupProcessing);
+    assert.equal(processing.ok, true);
+    assert.equal(processing.status, 'processing');
 
     // Nullability is explicit: the reader must be told the order is unknown, not
     // left to infer it from a missing key.

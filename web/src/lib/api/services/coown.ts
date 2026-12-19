@@ -703,8 +703,14 @@ export async function placeCoOwnOrder(input: CoOwnOrderCommand & {
  *  (network cut, 202 ack) the idempotency key is the only safe way to
  *  learn whether the write landed:
  *    - 200 'acknowledged' — replays the stored response body (order inside)
- *    - 202 'processing' — command accepted, still settling; poll again
- *    - 404 'safe_to_retry' — no record; resubmission is safe
+ *    - everything else — 'processing': the repaired backend answers 200
+ *      'processing' for an invisible order (the POST inserts its command
+ *      and its order in ONE transaction behind the asset FOR UPDATE lock,
+ *      so a still-committing order is invisible AND can still land), and
+ *      a 404/5xx/drop says nothing conclusive either. The caller keeps
+ *      its key and keeps polling.
+ *  'safe_to_retry' remains in the union for shared-type compatibility
+ *  only — no failure mode emits it.
  *  (native reference: marketApi.ts lookupCoOwnOrderByIdempotencyKey). */
 export type CoOwnOrderLookupResult =
   | { status: 'acknowledged'; order: CoOwnOrder; aml: { alertId: string; status: string } | null }
@@ -724,6 +730,8 @@ export async function lookupCoOwnOrderByKey(
     }>(
       `/co-own/assets/${encodeURIComponent(assetId)}/orders/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
+    // Acknowledge only a VISIBLE order — a 200 without one (the repaired
+    // backend's 'processing' body) proves nothing.
     if (payload.order) {
       return {
         status: 'acknowledged',
@@ -732,12 +740,13 @@ export async function lookupCoOwnOrderByKey(
       };
     }
     return { status: 'processing' };
-  } catch (error) {
-    if (error instanceof ApiRequestError) {
-      if (error.status === 404) return { status: 'safe_to_retry' };
-      if (error.status === 202) return { status: 'processing' };
-    }
-    throw error;
+  } catch {
+    // A 404 can race the order transaction's uncommitted command row
+    // (inserted behind the asset FOR UPDATE lock); a 202, 5xx or dropped
+    // connection is no answer either. Absence is never proof — every
+    // failure keeps the caller polling with its key. Never
+    // 'safe_to_retry', never a throw that reads as a refusal.
+    return { status: 'processing' };
   }
 }
 

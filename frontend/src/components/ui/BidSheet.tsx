@@ -481,10 +481,18 @@ export function BidSheet({
             void onRefreshDetail();
           },
           onSafeToRetry: () => {
-            // No bid was committed — safe to retry with a new key.
-            idempotencyKeyRef.current = null;
-            setError(null);
-            setStage('review');
+            // The corrected bid lookup never reports this outcome — the
+            // bid row commits behind the auction FOR UPDATE lock a
+            // concurrent writer can hold past the client's timeout, so
+            // absence is never proof (see lookupAuctionBidByIdempotencyKey).
+            // If a lookup ever reports it anyway, refuse to treat it as
+            // proof that no bid was placed: clearing the key here would
+            // let a retry mint a second bid while the first POST's
+            // transaction can still commit. Keep the key and give the same
+            // honest ambiguous state as an unresolved poll — its retry
+            // replays the same key.
+            setError(txError);
+            setStage('error');
           },
           onUnresolved: () => {
             // Could not determine — show the ambiguous error with retry.

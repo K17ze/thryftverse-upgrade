@@ -845,8 +845,11 @@ export interface AuctionCancelPreBidContract {
 
 /** GET /users/me/auction-bids/lookup-by-key/:key — the unknown-outcome
  *  reconciler read. 200 → acknowledged (the bid committed; includes
- *  the stored bid row and the post-resolution auction echo); 404 →
- *  {ok:false, status:'safe_to_retry'} proves nothing committed. */
+ *  the stored bid row and the post-resolution auction echo) or 200 →
+ *  processing (no committed bid visible yet — the POST commits behind the
+ *  auction FOR UPDATE lock and absence is never proof; keep the key and
+ *  keep polling). The legacy 404 safe_to_retry is dead wire, tolerated
+ *  for version skew. */
 export interface AuctionBidLookupAcknowledgedContract {
   ok: true;
   status: 'acknowledged';
@@ -868,12 +871,23 @@ export interface AuctionBidLookupAcknowledgedContract {
 }
 
 export interface AuctionBidLookupSafeRetryContract {
+  /** Legacy wire (pre-"absence is never proof"). The repaired backend
+   *  never emits this; tolerated for version skew. */
   ok: false;
   status: 'safe_to_retry';
 }
 
+/** No committed bid is visible yet for this key — the bid POST may still
+ *  be committing behind the auction row lock. The caller keeps its
+ *  idempotency key and keeps polling. */
+export interface AuctionBidLookupProcessingContract {
+  ok: true;
+  status: 'processing';
+}
+
 export type AuctionBidLookupResponseContract =
   | AuctionBidLookupAcknowledgedContract
+  | AuctionBidLookupProcessingContract
   | AuctionBidLookupSafeRetryContract;
 
 /** GET /users/me/auctions/lookup-by-key/:key — the seller's unknown-outcome
@@ -914,12 +928,16 @@ export type AuctionLaunchLookupResponseContract =
  *  purchase and nothing in the app could check it. The route claims
  *  `buy_now:<key>` and stores its 201 body in the same transaction that
  *  creates the order and the payment hold, and the claim INSERT is inside that
- *  transaction — a row exists only for a purchase that committed with its
- *  response, so 404 proves nothing was bought. Recorded facts (which order this
- *  key bought, at what amount, when) come from the ledger and the order row;
- *  the lot's figures are its current values, never its values at the instant of
- *  the attempt. A ledger row predating order provisioning reports a null order
- *  and still proves the purchase. */
+ *  transaction, ahead of the auction FOR UPDATE lock — a still-running
+ *  purchase is invisible AND can still commit, so absence is never proof:
+ *  200 → acknowledged (the purchase committed) or 200 → processing (no
+ *  committed purchase visible yet — keep the key and keep polling). The
+ *  legacy 404 safe_to_retry is dead wire, tolerated for version skew.
+ *  Recorded facts (which order this key bought, at what amount, when) come
+ *  from the ledger and the order row; the lot's figures are its current
+ *  values, never its values at the instant of the attempt. A ledger row
+ *  predating order provisioning reports a null order and still proves the
+ *  purchase. */
 export interface AuctionBuyNowLookupAcknowledgedContract {
   ok: true;
   status: 'acknowledged';
@@ -942,12 +960,23 @@ export interface AuctionBuyNowLookupAcknowledgedContract {
 }
 
 export interface AuctionBuyNowLookupSafeRetryContract {
+  /** Legacy wire (pre-"absence is never proof"). The repaired backend
+   *  never emits this; tolerated for version skew. */
   ok: false;
   status: 'safe_to_retry';
 }
 
+/** No committed purchase is visible yet for this key — the buy-now POST
+ *  may still be committing behind the auction row lock. The caller keeps
+ *  its idempotency key and keeps polling. */
+export interface AuctionBuyNowLookupProcessingContract {
+  ok: true;
+  status: 'processing';
+}
+
 export type AuctionBuyNowLookupResponseContract =
   | AuctionBuyNowLookupAcknowledgedContract
+  | AuctionBuyNowLookupProcessingContract
   | AuctionBuyNowLookupSafeRetryContract;
 
 /** Payment-intent handle — POST /payment and GET /payment-status.

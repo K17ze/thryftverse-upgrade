@@ -3405,15 +3405,27 @@ export const registerStreamingRoutes = ({
   });
 
   // ── Bid outcome lookup (R2) ──
-  // Read-only recovery for a bid whose response was lost. Mirrors the
-  // auction engine's /users/me/auction-bids/lookup-by-key contract: the
-  // clientBidId is the attempt's immutable identity, scoped to the bidder;
-  // a committed row answers `acknowledged` (with its durable status, so a
-  // recorded rejection stays a rejection), and no row answers
-  // `safe_to_retry`. It NEVER mutates state, so it can run on mount,
-  // after relaunch, or on every "Check result" tap — an attempt can only
-  // be re-placed through the same-key POST path, which the lotId pin
-  // above keeps honest across a lot rollover.
+  // Read-only recovery for a bid whose response was lost. The clientBidId
+  // is the attempt's immutable identity, scoped to the bidder; a committed
+  // row answers `acknowledged` (with its durable status, so a recorded
+  // rejection stays a rejection), and no row answers `safe_to_retry`. It
+  // NEVER mutates state, so it can run on mount, after relaunch, or on
+  // every "Check result" tap — an attempt can only be re-placed through
+  // the same-key POST path, which the lotId pin above keeps honest across
+  // a lot rollover.
+  //
+  // Unlike the auction-engine lookups, this 404 does NOT carry the
+  // "absence is never proof" obligation (payout/bid/buy-now grammar) —
+  // deliberately, and only because of how its clients are built:
+  // useLiveBidActions never discards the clientBidId on a lost response
+  // (the attempt record is durable before the POST, and every recovery
+  // path — remount lookup, "Check result" — re-issues the SAME key, which
+  // the idx_live_bids_client_bid_id unique index plus the 23505 replay
+  // dedupe against a still-committing original in either ordering). A
+  // 404 here can never trigger a fresh-key bid; it only chooses between
+  // "resolve from the row" and "re-POST the same key", both safe. If a
+  // future client ever mints a fresh clientBidId from this 404, this
+  // route must join the processing-grammar family instead.
   app.get(
     "/streaming/sessions/:sessionId/bids/lookup-by-key/:clientBidId",
     async (request, reply) => {
@@ -3437,8 +3449,12 @@ export const registerStreamingRoutes = ({
       );
       const bid = prior.rows[0];
       if (!bid || bid.session_id !== sessionId) {
-        // No committed attempt under this key in this session — the
-        // original POST never landed; the same-key retry is safe.
+        // No committed attempt under this key in this session. This is
+        // not a proof that the original POST never landed (a still-
+        // committing one is invisible here too) — see the route contract
+        // above for why this 404 needs no processing grammar: clients
+        // only ever answer it with a SAME-key re-POST, which the unique
+        // index dedupes against the original in either ordering.
         reply.code(404);
         return { ok: false, status: "safe_to_retry" };
       }

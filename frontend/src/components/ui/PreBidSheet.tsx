@@ -442,6 +442,13 @@ export function PreBidSheet({
         // Lost response — the viewer's own pending row on the prebids
         // read is the proof of commitment (the wire upserts in place,
         // so a present row IS the committed row).
+        //
+        // A missing row here is NOT the payout-class defect: a pre-bid
+        // commitment is keyed by (auction, bidder), not by the
+        // idempotency key — the POST re-reads any live row under the
+        // auction FOR UPDATE lock and raises it in place, so the
+        // fresh-key retry in onSafeToRetry can only ever replace the
+        // same commitment, never place a second one beside it.
         setStage('unknown_outcome');
         const result = await reconcile<{ committed: boolean }>({
           lookup: async () => {

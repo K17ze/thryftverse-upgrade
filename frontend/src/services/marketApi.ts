@@ -1292,10 +1292,17 @@ export async function getMyAuctionBids(
 // timeout), the client cannot tell whether the bid was placed. This
 // lookup resolves the ambiguity by querying the backend by idempotency key.
 //
-// Returns one of three states:
-//   - 'acknowledged': the bid exists, body contains the bid
-//   - 'processing': the server returned a transient error (retry)
-//   - 'safe_to_retry': no bid with this key exists (may resubmit)
+// The bid row is the commit record: the POST inserts it in the same
+// transaction as the idempotency claim, behind the auction FOR UPDATE lock
+// a concurrent bid, Buy Now or settlement can hold past the client's
+// timeout — so a missing row never proves the bid absent. Returns one of
+// two states (the payout lookup's repaired grammar,
+// lookupPayoutByIdempotencyKey):
+//   - 'acknowledged': a visible bid row exists; body contains the bid
+//   - 'processing': no committed bid is visible yet (the original POST
+//     may still be committing), or the lookup transiently failed. The
+//     caller must keep its idempotency key — clearing the key on absence
+//     would let a retry mint a second bid beside the first.
 
 import type { LookupResult } from '../hooks/useUnknownOutcomeReconciliation';
 
@@ -1314,12 +1321,20 @@ export async function lookupAuctionBidByIdempotencyKey(
     const payload = await fetchJson<AuctionBidLookupAcknowledgedContract>(
       `/users/me/auction-bids/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
-    return { status: 'acknowledged', value: { ...payload.bid, auction: payload.auction } };
-  } catch (error: unknown) {
-    const status = (error as { status?: number }).status;
-    if (status === 404) {
-      return { status: 'safe_to_retry' };
+    // Acknowledge only a VISIBLE bid row. The repaired backend answers
+    // 200 {status:'processing'} for an invisible one (the bid POST commits
+    // behind the auction lock); an older backend answers 404. Neither is
+    // proof the bid is absent.
+    if (payload.status === 'acknowledged' && payload.bid) {
+      return { status: 'acknowledged', value: { ...payload.bid, auction: payload.auction } };
     }
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the bid POST's uncommitted transaction (its row is
+    // inserted behind the auction FOR UPDATE lock that can outlive the
+    // client's timeout). Absence is never proof, so every failure — 404
+    // included — keeps the caller polling with its key. Never
+    // 'safe_to_retry'.
     return { status: 'processing' };
   }
 }
@@ -1352,12 +1367,15 @@ export async function lookupAuctionLaunchByIdempotencyKey(
   }
 }
 
-/** A Buy Now whose response never arrived. The route claims `buy_now:<key>` and
- *  stores its 201 body inside the same transaction that creates the order, and
- *  the claim INSERT is inside that transaction — so a rolled-back or still
- *  running purchase is invisible to any reader, and 404 proves nothing was
- *  bought. The claim is filtered to `operation_type = 'buy_now'`, so the same
- *  client key used for a bid can never be answered as a purchase. */
+/** A Buy Now whose response never arrived. The route claims `buy_now:<key>`
+ *  and stores its 201 body inside the same transaction that creates the
+ *  order, and the claim INSERT is inside that transaction — so a rolled-back
+ *  purchase is invisible, AND a still-running one is invisible while it can
+ *  still commit. Absence is never proof (the payout lookup's repaired
+ *  grammar): this adapter acknowledges only a visible purchase and maps
+ *  every failure — 404 included — to 'processing'. The claim is filtered to
+ *  `operation_type = 'buy_now'`, so the same client key used for a bid can
+ *  never be answered as a purchase. */
 export type AuctionBuyNowLookupValue = AuctionBuyNowLookupAcknowledgedContract['purchase'];
 
 export async function lookupAuctionBuyNowByIdempotencyKey(
@@ -1367,15 +1385,20 @@ export async function lookupAuctionBuyNowByIdempotencyKey(
     const payload = await fetchJson<AuctionBuyNowLookupResponseContract>(
       `/users/me/auction-purchases/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
-    if (payload.status === 'acknowledged') {
+    // Acknowledge only a VISIBLE purchase claim. The repaired backend
+    // answers 200 {status:'processing'} for an invisible one (the purchase
+    // commits behind the auction lock); an older backend answers 404.
+    // Neither is proof nothing was bought.
+    if (payload.status === 'acknowledged' && payload.purchase) {
       return { status: 'acknowledged', value: payload.purchase };
     }
-    return { status: 'safe_to_retry' };
-  } catch (error: unknown) {
-    const status = (error as { status?: number }).status;
-    if (status === 404) {
-      return { status: 'safe_to_retry' };
-    }
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the buy-now POST's uncommitted transaction (its claim
+    // is inserted behind the auction FOR UPDATE lock that can outlive the
+    // client's timeout). Absence is never proof, so every failure — 404
+    // included — keeps the caller polling with its key. Never
+    // 'safe_to_retry'.
     return { status: 'processing' };
   }
 }
@@ -2467,10 +2490,17 @@ export async function placeCoOwnOrder(
 // ── P0.7: Unknown-result lookup ──
 // After a network error during order submission, the client can look up
 // the result by idempotency key to determine whether the order was placed.
-// Returns one of three states:
-//   - 'acknowledged': the order was placed, body contains the order
-//   - 'processing': the order is still being processed (poll with backoff)
-//   - 'safe_to_retry': no record found, the client may resubmit the order
+//
+// The order POST inserts its pending command row and the order inside ONE
+// transaction — the command ahead of the asset FOR UPDATE lock a concurrent
+// placement can hold past the client's timeout — so a still-committing
+// order is invisible to this lookup AND can still land. Absence is never
+// proof (the payout lookup's repaired grammar): this adapter acknowledges
+// only a visible order and maps every failure — 404 included — to
+// 'processing'. The caller must keep its idempotency key; clearing it on
+// absence would let a retry commit a second order beside the first.
+// 'safe_to_retry' remains in the union for shared-type compatibility only —
+// no failure mode of this adapter emits it.
 
 export type CoOwnOrderLookupResult =
   | { status: 'acknowledged'; order: MarketCoOwnOrder; asset?: unknown }
@@ -2481,22 +2511,32 @@ export async function lookupCoOwnOrderByIdempotencyKey(
   assetId: string,
   idempotencyKey: string
 ): Promise<CoOwnOrderLookupResult> {
-  const response = await fetchWithAuth(
-    `/co-own/assets/${encodeURIComponent(assetId)}/orders/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
-    { method: 'GET' }
-  );
+  try {
+    const response = await fetchWithAuth(
+      `/co-own/assets/${encodeURIComponent(assetId)}/orders/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
+      { method: 'GET' }
+    );
 
-  if (response.status === 200) {
-    const body = await response.json() as { ok: true; status: 'acknowledged'; order: MarketCoOwnOrder; asset?: unknown };
-    return { status: 'acknowledged', order: body.order, asset: body.asset };
-  }
+    if (response.status === 200) {
+      const body = await response.json() as { ok: true; status?: string; order?: MarketCoOwnOrder; asset?: unknown };
+      // Acknowledge only a VISIBLE order. The repaired backend answers
+      // 200 {status:'processing'} for an invisible one; a 200 without an
+      // order proves nothing.
+      if (body.order) {
+        return { status: 'acknowledged', order: body.order, asset: body.asset };
+      }
+      return { status: 'processing' };
+    }
 
-  if (response.status === 202) {
+    // 202 (accepted command) and everything else — 404 included — keep the
+    // caller polling with its key. A 404 can race the order transaction's
+    // uncommitted command row (inserted behind the asset FOR UPDATE lock);
+    // a 5xx says nothing about the order at all. Never 'safe_to_retry'.
+    return { status: 'processing' };
+  } catch {
+    // A dropped lookup connection is not an answer about the order.
     return { status: 'processing' };
   }
-
-  // 404 or any other → safe to retry
-  return { status: 'safe_to_retry' };
 }
 
 // ── Order preview (authoritative server-side) ──

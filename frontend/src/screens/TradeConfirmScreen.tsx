@@ -471,9 +471,16 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           goOrderHistory({ idempotencyKey: idempotencyKeyRef.current!, assetId });
           return;
         }
-        // safe_to_retry — no record was ever written, so this order was not placed and the key may
-        // be used again. Saying so is safe precisely because the lookup proved it.
-        show(t('trade.confirm.outcome.notPlaced'), 'error');
+        // safe_to_retry — the corrected co-own lookup never emits this from a
+        // missing row: the order POST inserts its command and its order in ONE
+        // transaction behind the asset FOR UPDATE lock, so a still-committing
+        // order is invisible AND can still land (absence is never proof —
+        // lookupCoOwnOrderByIdempotencyKey maps every absence to 'processing').
+        // If an adapter ever reports this anyway, refuse to claim the order
+        // was not placed: state the unknown and hand the key to the history
+        // reader, exactly as the processing branch does.
+        show(t('trade.confirm.outcome.unknown'), 'info');
+        goOrderHistory({ idempotencyKey: idempotencyKeyRef.current!, assetId });
       } catch {
         // The lookup could not answer either. The order may still be live, so the honest statement
         // is that the result is unconfirmed — not that the trading engine is down, which is a claim

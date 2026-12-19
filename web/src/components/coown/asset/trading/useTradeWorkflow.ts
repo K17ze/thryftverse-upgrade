@@ -428,8 +428,10 @@ export function useTradeWorkflow({
 
   /** 'Check status' on the unknown outcome — the same by-key read the
    *  write path reconciles with. `acknowledged` proves the order placed
-   *  and lands on its real receipt; `safe_to_retry` proves nothing was
-   *  recorded and returns to the composer; `processing` stays unknown. */
+   *  and lands on its real receipt; `processing` (and any `safe_to_retry`
+   *  an adapter wrongly emits — absence is never proof, the repaired
+   *  lookup maps it to 'processing') stays honestly unknown with the key
+   *  intact. */
   const checkOrderStatus = async () => {
     const key = attemptKey.current;
     if (checkingStatus || !key) return;
@@ -456,12 +458,11 @@ export function useTradeWorkflow({
         setOrderOutcome(null);
         return;
       }
-      if (lookup.status === 'safe_to_retry') {
-        attemptKey.current = null;
-        setOrderOutcome(null);
-        show('No order was recorded — review and place it again when ready.', 'info');
-        return;
-      }
+      // safe_to_retry falls through with processing: the order POST
+      // commits its command and its order in one transaction behind the
+      // asset lock, so absence is never proof — clearing the key here
+      // would let a fresh-key retry commit a second order beside a
+      // still-committing one. The outcome stays honestly unknown.
       show('The order is still settling — check open orders in a moment.', 'info');
     } catch {
       // Stay on unknown — the read itself dropped; nothing is claimed.

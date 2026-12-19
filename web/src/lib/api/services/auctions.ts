@@ -410,8 +410,13 @@ export type PlaceAuctionBidInput = PlaceAuctionBidRequestContract & {
 };
 
 /** One lookup poll — GET /users/me/auction-bids/lookup-by-key/:key
- *  (backend/api/src/routes/auctions.ts:572). 200 → the bid committed;
- *  404 → nothing committed for this key; anything else → keep polling. */
+ *  (backend/api/src/routes/auctions.ts). The bid POST commits its row
+ *  behind the auction FOR UPDATE lock a concurrent writer can hold past
+ *  the client's timeout, so absence is never proof (the payout lookup's
+ *  repaired grammar): a 200 'acknowledged' proves the bid committed; a
+ *  200 'processing', a 404 mid-stall and every transient failure all keep
+ *  the caller polling with its key. 'safe_to_retry' remains in the union
+ *  for shared-type compatibility only — no failure mode emits it. */
 export type BidLookupResult =
   | { status: 'acknowledged' }
   | { status: 'safe_to_retry' }
@@ -421,16 +426,24 @@ export async function lookupAuctionBidByIdempotencyKey(
   idempotencyKey: string,
 ): Promise<BidLookupResult> {
   try {
-    await fetchJson<AuctionBidLookupResponseContract>(
+    const payload = await fetchJson<AuctionBidLookupResponseContract>(
       `/users/me/auction-bids/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
       undefined,
       // Never let GET-dedup fold a poll into a stale in-flight response.
       { skipDedup: true },
     );
-    return { status: 'acknowledged' };
-  } catch (e) {
-    const parsed = parseApiError(e);
-    if (parsed.status === 404) return { status: 'safe_to_retry' };
+    // Acknowledge only a VISIBLE bid row — the repaired backend answers
+    // 200 {status:'processing'} for an invisible one (the bid commits
+    // behind the auction lock); an older backend answers 404. Neither is
+    // proof the bid is absent.
+    if (payload.status === 'acknowledged' && payload.bid) {
+      return { status: 'acknowledged' };
+    }
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the bid POST's uncommitted transaction. Absence is
+    // never proof — every failure keeps the caller polling with its key.
+    // Never 'safe_to_retry'.
     return { status: 'processing' };
   }
 }
@@ -444,9 +457,10 @@ const LOOKUP_MAX_DELAY_MS = 10_000;
 
 const waitMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** 'acknowledged' → committed; 'safe_to_retry' → provably not committed;
- *  'unresolved' → the lookup stayed transiently broken through the poll
- *  budget. */
+/** 'acknowledged' → committed; 'unresolved' → the lookup stayed
+ *  transiently broken through the poll budget. ('safe_to_retry' is
+ *  unreachable from the repaired lookup — absence is never proof — but
+ *  stays plumbed defensively for an adapter that claims evidence.) */
 async function reconcileBidOutcome(
   idempotencyKey: string,
 ): Promise<'acknowledged' | 'safe_to_retry' | 'unresolved'> {

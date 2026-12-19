@@ -254,11 +254,17 @@ export function BuyNowSheet({
             void onRefreshDetail();
           },
           onSafeToRetry: () => {
-            // The ledger proved nothing was written. The lot is still buyable and
-            // the buyer is not left thinking they may have bought it.
-            idempotencyKeyRef.current = null;
-            setError(null);
-            setStage('review');
+            // The corrected buy-now lookup never reports this outcome — the
+            // purchase claim commits behind the auction FOR UPDATE lock a
+            // concurrent writer can hold past the client's timeout, so
+            // absence is never proof (see lookupAuctionBuyNowByIdempotencyKey).
+            // If a lookup ever reports it anyway, refuse to treat it as proof
+            // nothing was bought: clearing the key here would let a retry
+            // mint a second purchase while the first POST's transaction can
+            // still commit. Keep the key and give the same honest ambiguous
+            // state as an unresolved poll — its retry replays the same key.
+            setError(txError);
+            setStage('error');
           },
           onUnresolved: () => {
             setError(txError);

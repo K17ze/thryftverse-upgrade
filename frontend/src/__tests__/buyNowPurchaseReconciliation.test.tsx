@@ -8,17 +8,21 @@
  *
  * The purchase is claimed under `buy_now:<key>` and its 201 body is written in
  * the same transaction that creates the order, and the claim INSERT is inside
- * that transaction: a rolled-back or still-running purchase is invisible to any
- * reader. So a lookup answers in exactly two states — acknowledged, or 404 which
- * proves nothing was bought. These tests drive the real sheet through them:
+ * that transaction, ahead of the auction FOR UPDATE lock a concurrent writer
+ * can hold past the client's timeout: a still-running purchase is invisible to
+ * any reader AND can still commit. Absence is never proof (the payout lookup's
+ * repaired grammar) — the mapper acknowledges only a visible purchase and maps
+ * every absence, 404 included, to 'processing'. These tests drive the real
+ * sheet through that contract:
  *
  *  - an ambiguous outcome asks the server with the key it already dispatched, and
  *    the buyer sees the app finding out instead of being told to check it;
  *  - an acknowledged purchase produces the identical confirmation a delivered
  *    response would have produced — same stage, same purchase haptic, same detail
  *    refresh — not a softer message;
- *  - a conclusive non-purchase returns the buyer to the review they already made
- *    and never says "you may have bought this";
+ *  - an unprovable outcome never clears the key and never says "nothing was
+ *    bought" — a fresh-key retry could commit a second purchase beside a
+ *    still-committing one;
  *  - a reconciliation is a read: after an unresolved one, the manual retry
  *    replays the same key rather than minting a second purchase.
  */
@@ -236,7 +240,13 @@ describe('A Buy Now whose response never arrived', () => {
     await act(async () => { tree.unmount(); });
   });
 
-  it('returns the buyer to the review they already made when nothing was bought', async () => {
+  it('refuses to treat a safe-to-retry answer as proof — the key survives and the retry replays it', async () => {
+    // The old contract cleared the key on this answer and returned the buyer
+    // to review — a fresh-key retry could commit a second purchase beside a
+    // still-committing one, because the purchase claim is written inside the
+    // transaction (invisible until commit) ahead of a lock that can outlive
+    // the client's timeout. The repaired sheet keeps the key and states the
+    // ambiguous outcome; its retry replays the same key.
     lookupMock.mockResolvedValue({ status: 'safe_to_retry' });
 
     const tree = openSheet();
@@ -244,11 +254,26 @@ describe('A Buy Now whose response never arrived', () => {
     await settle();
 
     const seen = texts(tree);
-    // Nothing was bought, so the sheet must not say it might have been.
-    expect(seen.some((line) => line.startsWith(MAY_HAVE_GONE_THROUGH))).toBe(false);
+    // No fabricated success — and the sheet states the honest unknown
+    // ("your payment may have gone through"), never "nothing was bought":
+    // a missing claim row is not proof the purchase did not commit.
+    expect(seen.some((line) => line.startsWith(MAY_HAVE_GONE_THROUGH))).toBe(true);
     expect(seen).not.toContain(SUCCESS_TITLE);
-    // The lot is still buyable and the buyer is back on the decision they made.
-    expect(tree.root.findAllByType(AppButton).some((node) => node.props.title === CONFIRM)).toBe(true);
+    // The ambiguous error state offers the same-key recovery.
+    expect(
+      tree.root.findAllByType(AppButton).some((node) => node.props.title === CHECK_RESULT),
+    ).toBe(true);
+
+    await press(tree, CHECK_RESULT);
+    await settle();
+    await press(tree, CONFIRM);
+    await settle();
+
+    const keys = submitMock.mock.calls.map((call) => call[1]);
+    expect(keys.length).toBe(2);
+    // The safe-to-retry answer did not spend the attempt it was reading
+    // about — the retry carries the original key and replays it.
+    expect(keys[1]).toBe(keys[0]);
 
     await act(async () => { tree.unmount(); });
   });
@@ -304,6 +329,9 @@ describe('A Buy Now whose response never arrived', () => {
     await press(tree, CONFIRM);
     await settle();
 
+    // An unprovable answer fires no purchase haptic — and the sheet now
+    // sits in the ambiguous error state (the key kept), so the next
+    // attempt goes through its same-key recovery.
     expect(purchaseHaptic).not.toHaveBeenCalled();
 
     lookupMock.mockResolvedValue({
@@ -316,6 +344,8 @@ describe('A Buy Now whose response never arrived', () => {
         committedAt: '2026-11-26T17:58:04.000Z',
       },
     });
+    await press(tree, CHECK_RESULT);
+    await settle();
     await press(tree, CONFIRM);
     await settle();
 

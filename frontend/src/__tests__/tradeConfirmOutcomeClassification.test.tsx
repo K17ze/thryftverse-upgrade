@@ -141,6 +141,11 @@ describe('what the trade confirm screen does when an order attempt does not answ
     // The order transaction may already have committed; the answer is what was lost. Before the fix
     // this branch showed the gateway's own sentence and never asked the server what happened.
     harness.place.mockRejectedValueOnce(new ApiRequestError('Bad gateway', 502));
+    // The repaired co-own lookup answers 'processing' for an invisible order — the order POST
+    // commits its command and its order in one transaction behind the asset lock, so absence is
+    // never proof. A screen that still received 'safe_to_retry' must refuse to claim the order
+    // was not placed (a fresh-key retry could commit a second order beside a still-committing
+    // one) and state the unknown instead.
     harness.lookup.mockResolvedValueOnce({ status: 'safe_to_retry' });
 
     const renderer = renderConfirmation();
@@ -151,7 +156,12 @@ describe('what the trade confirm screen does when an order attempt does not answ
     // sent with is the key the lookup asks about.
     expect(harness.lookup).toHaveBeenCalledWith(ASSET_ID, expect.any(String));
     expect(shownText()).not.toContain('Bad gateway');
-    expect(shownText()).toContain('Order was not placed');
+    expect(shownText()).toContain('Result not confirmed');
+    expect(shownText()).not.toContain('Order was not placed');
+    expect(harness.navigate).toHaveBeenCalledWith('CoOwnOrderHistory', {
+      idempotencyKey: expect.any(String),
+      assetId: ASSET_ID,
+    });
     act(() => renderer.unmount());
   });
 

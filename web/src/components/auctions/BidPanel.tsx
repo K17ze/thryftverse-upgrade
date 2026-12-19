@@ -252,7 +252,10 @@ export function BidPanel({
   /** 'Check status' on an unknown buy-now — the commit lands the same
    *  keyed row the bid lookup reads. `acknowledged` proves the purchase
    *  went through → the orders surface owns the orderId the lost
-   *  response carried. `safe_to_retry` clears the key for a real retry. */
+   *  response carried. The repaired lookup never answers `safe_to_retry`
+   *  from absence (the purchase commits behind the auction lock — absence
+   *  is never proof); if one ever arrives anyway, keep the key and stay
+   *  honestly unknown rather than clearing it for a fresh-key retry. */
   const checkBuyStatus = async () => {
     const key = buyNowKeyRef.current;
     if (checkingBuy || !key) return;
@@ -267,12 +270,8 @@ export function BidPanel({
         router.push('/orders');
         return;
       }
-      if (result.status === 'safe_to_retry') {
-        buyNowKeyRef.current = null;
-        setBuyOutcome(null);
-        show('No purchase was recorded — you can try again.', 'info');
-        return;
-      }
+      // safe_to_retry falls through with processing: the key survives and
+      // the outcome stays unknown — see the contract note above.
       show('Still checking — the purchase status hasn’t settled yet.', 'info');
     } finally {
       setCheckingBuy(false);
@@ -362,8 +361,10 @@ export function BidPanel({
   /** 'Check status' on the unknown outcome — the same lookup-by-key read
    *  the write path reconciles with. `acknowledged` proves the bid
    *  landed (refresh the auction + bids queries and close with the real
-   *  result); `safe_to_retry` proves nothing committed, so the sheet's
-   *  re-submit — same key — is the safe replay. */
+   *  result). The repaired lookup never answers `safe_to_retry` from
+   *  absence (the bid commits behind the auction lock — absence is never
+   *  proof); the sheet's re-submit keeps the same key either way, which
+   *  is the safe replay. */
   const checkBidStatus = async () => {
     const key = confirming?.idempotencyKey;
     if (checkingBid || !key) return;
@@ -410,11 +411,9 @@ export function BidPanel({
         );
         return;
       }
-      if (result.status === 'safe_to_retry') {
-        setBidOutcome(null);
-        show('No bid was recorded — confirm again when you’re ready.', 'info');
-        return;
-      }
+      // safe_to_retry falls through with processing: absence is never
+      // proof (see the contract note above), so the outcome stays honestly
+      // unknown and the sheet's re-submit replays the same key.
       show('Still checking — the bid status hasn’t settled yet.', 'info');
     } finally {
       setCheckingBid(false);

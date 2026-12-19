@@ -85,8 +85,12 @@ describe('GET /users/me/auction-purchases/lookup-by-key/:idempotencyKey', () => 
     assert.match(sql, /operation_type = 'buy_now'/);
     assert.match(sql, /t\.user_id = \$1/);
     assert.deepEqual(params, ['buyer_1', 'buy_now:command-key-123']);
-    // A missing claim is a complete answer, not a timeout in disguise.
-    assert.deepEqual(result, { ok: false, status: 'safe_to_retry' });
+    // Absence is never proof: the buy-now POST writes its claim inside the
+    // transaction, ahead of the auction FOR UPDATE lock a concurrent bid or
+    // settlement can hold past the client's timeout — an invisible claim
+    // while the purchase still commits is 'processing', never a safe-retry
+    // claim that invites a fresh-key second purchase.
+    assert.deepEqual(result, { ok: true, status: 'processing' });
   });
 
   it('reports the purchase from the ledger and the lot from the live row', async () => {
@@ -167,8 +171,10 @@ describe('GET /users/me/auction-purchases/lookup-by-key/:idempotencyKey', () => 
     assert.equal(result.purchase.orderId, null);
     assert.equal(result.purchase.amountGbp, null);
     // The lot moved on after the attempt: the reader is told the current truth,
-    // not the state the purchase left behind.
-    assert.equal(result.auction.winnerBidderId, 'other_bidder');
+    // not the state the purchase left behind. The winner id is served only to
+    // the winning buyer (fail-closed identity projection — pinned in
+    // bidderIdentityPrivacy.test.ts); this reader lost, so it is null.
+    assert.equal(result.auction.winnerBidderId, null);
     assert.equal(result.auction.settledAt, '2026-11-27T09:00:00.000Z');
   });
 });

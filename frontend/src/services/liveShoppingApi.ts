@@ -2501,9 +2501,18 @@ type ReadOutcome =
  * `clientBidId`. Never mutates state, so it is safe to run on mount,
  * after relaunch, or repeatedly while the outcome is unknown.
  *
- * Returns 'safe_to_retry' when the server holds no row for the key (the
- * original POST never committed) and 'unavailable' when the endpoint is
- * absent (older deploy) so the caller can fall back to the same-key POST.
+ * Returns 'safe_to_retry' when the server holds no row for the key and
+ * 'unavailable' when the endpoint is absent (older deploy) so the caller
+ * can fall back to the same-key POST.
+ *
+ * The 404 behind 'safe_to_retry' is NOT the payout-class defect (an
+ * invisible row is not proof the bid never lands — the live bid POST can
+ * stall behind the lot lock and commit late). This path is sound because
+ * no caller ever discards the clientBidId: checkBidStatus answers the
+ * 404 by re-POSTing the SAME key, which the bid table's unique index plus
+ * the 23505 replay dedupe against the original in either ordering. A
+ * fresh-key bid from this 404 would re-open the defect — see the route
+ * contract in backend streaming.ts.
  */
 async function readBidOutcome(attempt: LiveBidAttemptRef): Promise<ReadOutcome> {
   const response = await fetchWithAuth(

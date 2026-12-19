@@ -580,14 +580,22 @@ const runVerifiedAuctionSettlement = async (
 
 // ── Unknown-outcome reconciliation for auction bids ────────────────
 //
-// GET /users/me/auction-bids/lookup-by-key/:idempotencyKey
-//
 // When a client sends POST /auctions/:auctionId/bids but the response is
 // lost (network timeout), the outcome is ambiguous — the bid may or may
 // not have been placed. This endpoint resolves the ambiguity by looking
-// up the bid by its idempotency key. Returns:
+// up the bid by its idempotency key. The bid POST inserts its row only
+// after claiming `bid:<key>` and taking FOR UPDATE OF a on the auction —
+// and a concurrent bid, Buy Now or settlement can hold that row lock past
+// the client's request timeout, so a lookup that races the POST sees no
+// row while the POST may still commit. Absence is never proof (the payout
+// lookup's repaired grammar, GET
+// /users/:userId/payout-requests/lookup-by-key/:idempotencyKey):
 //   - 200 { ok: true, status: 'acknowledged', bid, auction }
-//   - 404 { ok: false, status: 'safe_to_retry' }
+//   - 200 { ok: true, status: 'processing' } — no committed bid is
+//     visible yet; the caller keeps polling with the same key and must
+//     not clear it. A fresh-key retry beside a still-committing bid can
+//     place a second bid, and the (bidder, key) dedupe cannot help a
+//     different key.
 // `auction.extended` replays the stored response's per-bid flag so the
 // reconciled bidder learns truthfully whether their own bid extended
 // the close; `endsAt`/`extensionCount` are the live authoritative values.
@@ -628,8 +636,13 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
   );
 
   if (!result.rowCount) {
-    reply.code(404);
-    return { ok: false, status: 'safe_to_retry' as const };
+    // The bid row commits behind the auction FOR UPDATE lock, which a
+    // concurrent bid, Buy Now or settlement can hold past the client's
+    // timeout — absence is not proof that no bid was placed (route
+    // contract above). Answering 'processing' keeps the caller polling
+    // with its key instead of minting a fresh one beside a still-
+    // committing transaction.
+    return { ok: true as const, status: 'processing' as const };
   }
 
   const row = result.rows[0];
@@ -747,12 +760,19 @@ app.get('/users/me/auctions/lookup-by-key/:idempotencyKey', async (request, repl
 // that had no lookup. POST /auctions/:auctionId/buy-now claims `buy_now:<key>`
 // in auction_transaction_idempotency and writes its 201 body in the same
 // transaction that creates the order and the payment hold (index.ts:42944,
-// index.ts:42981) — and the claim INSERT itself is inside that transaction, so
-// a rolled-back or still-running purchase is not visible to any other reader.
-// A row therefore exists only for a purchase that committed with its response:
-// 404 is conclusive in the direction that matters, nothing was bought.
+// index.ts:42981) — and the claim INSERT itself is inside that transaction,
+// so a rolled-back or still-running purchase is not visible to any other
+// reader. That visibility cut is exactly why absence is NOT proof: a
+// still-running purchase is invisible AND can still commit. The claim is
+// written before the auction FOR UPDATE lock, which a concurrent bid or
+// settlement can hold past the client's request timeout — a lookup that
+// races the POST sees no row while the purchase may still land. Absence is
+// never proof (the payout lookup's repaired grammar):
 //   - 200 { ok: true, status: 'acknowledged', purchase, auction }
-//   - 404 { ok: false, status: 'safe_to_retry' }
+//   - 200 { ok: true, status: 'processing' } — no committed purchase is
+//     visible yet; the caller keeps polling with the same key and must
+//     not clear it. A fresh-key retry beside a still-committing purchase
+//     is a second order attempt the buy_now:<key> claim cannot dedupe.
 // The recorded facts (which order this key bought, at what amount, when) come
 // from the ledger and the order row; the lot's current figures come from the
 // live auctions row, so a reconciled purchase never reports the lot as it was
@@ -794,8 +814,13 @@ app.get('/users/me/auction-purchases/lookup-by-key/:idempotencyKey', async (requ
   );
 
   if (!found.rowCount) {
-    reply.code(404);
-    return { ok: false, status: 'safe_to_retry' as const };
+    // The claim and the order commit together, behind the auction FOR
+    // UPDATE lock a concurrent bid or settlement can hold past the
+    // client's timeout — a missing claim row is not proof that nothing
+    // was bought (route contract above). 'processing' keeps the caller
+    // polling with its key instead of minting a fresh purchase attempt
+    // beside a still-committing one.
+    return { ok: true as const, status: 'processing' as const };
   }
 
   const row = found.rows[0];

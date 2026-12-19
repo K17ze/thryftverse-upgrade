@@ -228,7 +228,12 @@ export async function resolveUnresolvedBidIntent(
       return { outcome: 'placed', auctionTitle: intent.auctionTitle };
     }
     if (lookup.status === 'safe_to_retry') {
-      // The key exists on no committed bid — nothing was placed.
+      // Only an adapter whose source of truth makes absence conclusive may
+      // report this — the repaired bid mapper maps a missing row (404
+      // included) to 'processing' (the bid POST commits behind the auction
+      // lock; absence is never proof), so in production this branch stays
+      // unreachable. If an adapter ever reports it, its proof obligation
+      // was met: nothing was placed, retire the record.
       clearBidIntent(intent.userId, intent.auctionId);
       return { outcome: 'not_placed', auctionTitle: intent.auctionTitle };
     }
