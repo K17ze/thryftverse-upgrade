@@ -72,6 +72,18 @@ const CONNECT_TIMEOUT_MS = 30_000;
  * stall sequence-gap detection while the socket itself stays healthy.
  */
 const GAP_CHECK_TIMEOUT_MS = 10_000;
+/**
+ * Mirror of the backend's per-request topic bound
+ * (MAX_REALTIME_TOPICS_PER_REQUEST in backend/api/src/lib/realtime.ts):
+ * one connect query — like one control frame — carries at most this many
+ * topics, and the connect route authorizes at most that many per
+ * connection. The client sends the bound's worth on connect and re-offers
+ * the remainder through subscribe frames (the separately bounded frame
+ * grammar), so a desired set larger than the bound converges instead of
+ * silently losing everything past it — and the connect URL itself stays
+ * short enough for proxies that reject long query strings.
+ */
+const MAX_TOPICS_PER_REQUEST = 50;
 
 // ── Utility ────────────────────────────────────────────────────────
 
@@ -313,7 +325,10 @@ export class RealtimeClient {
       return;
     }
 
-    const topics = Array.from(this.desiredTopics.keys());
+    // The connect query carries at most the backend's per-request bound;
+    // the remainder is re-offered through subscribe frames once connected
+    // (see reofferUnconfirmedTopics).
+    const topics = Array.from(this.desiredTopics.keys()).slice(0, MAX_TOPICS_PER_REQUEST);
     const url = apiUrlToWsUrl(this.config.apiUrl, '/realtime/ws', {
       topics: topics.join(','),
     });
@@ -492,9 +507,16 @@ export class RealtimeClient {
         if (Array.isArray(topics)) {
           this.subscribedTopics = new Set(topics);
         }
+        // The connect query is capped at MAX_TOPICS_PER_REQUEST — re-offer
+        // the desired topics the server did not confirm (bound overflow, an
+        // authorization decline, or a subscribe that landed while the socket
+        // was still connecting) through the subscribe control path, batched
+        // to the same bound, so a large desired set converges instead of
+        // vanishing.
+        const reoffered = this.reofferUnconfirmedTopics();
         // After (re)connection, check for gaps and request replay.
         if (this.config.enableGapReplay) {
-          void this.checkAndReplayGaps();
+          void this.checkAndReplayGaps(reoffered);
         }
         break;
       }
@@ -528,16 +550,48 @@ export class RealtimeClient {
   // ── Internal: gap detection & replay ─────────────────────────────
 
   /**
+   * Re-offer desired topics the server did not confirm on connect — the
+   * connect-query bound's overflow, an authorization decline, or a
+   * subscribe that landed while the socket was still connecting. Batched
+   * to the same per-request bound the backend enforces on control frames,
+   * and answered by the existing subscription_ack channel
+   * (acceptedTopics/rejectedTopics), so a legitimate large desired set
+   * converges through the bounded frame grammar instead of vanishing.
+   * Returns the re-offered topics so the reconnect gap check can extend
+   * its coverage to them on this pass — their subscribe frames are in
+   * flight, but /realtime/seq and /realtime/replay read per-topic server
+   * state that does not depend on this socket's subscription.
+   */
+  private reofferUnconfirmedTopics(): string[] {
+    const unconfirmed = Array.from(this.desiredTopics.keys()).filter(
+      (topic) => topic !== 'system' && topic !== '*' && !this.subscribedTopics.has(topic),
+    );
+    for (let i = 0; i < unconfirmed.length; i += MAX_TOPICS_PER_REQUEST) {
+      this.sendControl({
+        action: 'subscribe',
+        topics: unconfirmed.slice(i, i + MAX_TOPICS_PER_REQUEST),
+      });
+    }
+    return unconfirmed;
+  }
+
+  /**
    * After reconnecting, check each subscribed topic for sequence gaps.
    * If the server's current sequence is ahead of our last-seen sequence,
    * request a replay of missed events. If the gap is too large (buffer
    * overflow), emit a `resnapshot` signal so the caller can refetch.
+   *
+   * `reofferedTopics` are the topics re-offered through subscribe frames
+   * on this connection (see reofferUnconfirmedTopics): a gap on one of
+   * them is still recoverable on this pass even though its subscription
+   * has not been acked yet.
    */
-  private async checkAndReplayGaps(): Promise<void> {
+  private async checkAndReplayGaps(reofferedTopics: readonly string[]): Promise<void> {
     const token = await this.config.getAccessToken();
     if (!token) return;
 
-    for (const topic of this.subscribedTopics) {
+    const topicsToCheck = new Set([...this.subscribedTopics, ...reofferedTopics]);
+    for (const topic of topicsToCheck) {
       if (topic === 'system' || topic === '*') continue;
 
       // Restore from persistent storage if available.

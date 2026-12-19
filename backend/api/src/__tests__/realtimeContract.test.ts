@@ -1,10 +1,10 @@
 /**
- * Realtime contract — the envelope version stamp and the control-frame
- * budget (charter §37.8: every event carries seq + v; control frames are
- * bounded).
+ * Realtime contract — the envelope version stamp, the control-frame
+ * budget, and the connect-time topic bound (charter §37.8: every event
+ * carries seq + v; control frames and connect queries are bounded).
  *
- * Exercises the real `lib/realtime` module against fake WebSocket
- * sockets:
+ * Exercises the real `lib/realtime` module (and the real connect route's
+ * handler) against fake WebSocket sockets:
  *
  *  - `publishChatRealtimeEvent` stamps the chat payload schema version on
  *    the delivered envelope (and the sequence number rides with it); the
@@ -17,24 +17,33 @@
  *  - One frame carrying more topics than the per-frame bound processes at
  *    most the bound; the overflow rides the existing rejectedTopics ack
  *    channel — the client is told exactly what was not accepted.
+ *  - A connect query carrying more topics than the shared per-request
+ *    bound authorizes at most the bound (the overflow costs zero authz
+ *    queries) and reports the overflow on the connected envelope's
+ *    rejectedTopics — the same grammar the subscribe ack uses. The bound
+ *    constant is pinned so the frame and connect paths cannot drift.
  *  - Legitimate rates stay open: a handful of control frames across a
  *    session are answered with acks and never close the socket.
  *
  * The sequence store is Redis-backed and unreachable here; the instance's
  * INCR is pinned so envelope creation completes (the sequence VALUE is
  * incidental — the contracts under test are the version stamp and the
- * frame budget).
+ * frame/connect budgets).
  */
 
 import assert from 'node:assert/strict';
 import test, { after, beforeEach } from 'node:test';
+import type { FastifyInstance } from 'fastify';
+import type { Pool } from 'pg';
 import {
+  MAX_REALTIME_TOPICS_PER_REQUEST,
   publishChatRealtimeEvent,
   publishRealtimeEvent,
   registerWsClient,
   closeRealtimeConnections,
   CHAT_EVENT_SCHEMA_VERSION,
 } from '../lib/realtime.js';
+import { registerRealtimeRoutes } from '../routes/realtime.js';
 import { getRedisClient } from '../lib/redisClient.js';
 
 const TOPIC = 'chat.conversation:conv-1';
@@ -240,4 +249,134 @@ test('a legitimate control rate stays open — frames are answered with acks', a
 
   assert.equal(socket.closedWith.length, 0);
   assert.equal(envelopes(socket).filter((e) => e.type === 'subscription_ack').length, 3);
+});
+
+// ── 3. The connect-time topic bound ──
+//
+// The connect analog of the per-frame cap: the `?topics=` query string is
+// unbounded client input, and the connect route awaits one authorization
+// check per requested topic before the socket is even registered. The
+// shared per-request bound (MAX_REALTIME_TOPICS_PER_REQUEST — the same
+// constant the frame handler uses) caps what one connection can buy, and
+// the overflow is reported on the connected envelope's rejectedTopics —
+// never silently dropped, never authorized.
+//
+// Drives the REAL route handler: a fake Fastify app captures the
+// registered handlers, a fake pool counts the authorization queries, and
+// the fake socket receives the real connected envelope.
+
+const CONNECT_USER = 'user-connect';
+
+interface CapturedRoute {
+  path: string;
+  handler: (connection: unknown, request: unknown) => Promise<void>;
+}
+
+function fakeApp(): { app: FastifyInstance; routes: CapturedRoute[] } {
+  const routes: CapturedRoute[] = [];
+  const app = {
+    // Fastify accepts both (path, handler) and (path, opts, handler);
+    // the websocket route uses the three-argument form.
+    get: (
+      path: string,
+      optsOrHandler: unknown,
+      maybeHandler?: unknown,
+    ) => {
+      const handler = typeof optsOrHandler === 'function' ? optsOrHandler : maybeHandler;
+      routes.push({ path, handler: handler as CapturedRoute['handler'] });
+    },
+  };
+  return { app: app as unknown as FastifyInstance, routes };
+}
+
+function countingAuthzDb(): { db: Pool; queries: Array<{ text: string; params: unknown[] }> } {
+  const queries: Array<{ text: string; params: unknown[] }> = [];
+  const db = {
+    query: async (text: string, params?: unknown[]) => {
+      queries.push({ text, params: params ?? [] });
+      // Every authorization check answers "allowed" — the contract under
+      // test is the COUNT of checks and the overflow reporting, not the
+      // membership rules (locked by realtimeAuthorization.test.ts).
+      return { rows: [{ allowed: true }], rowCount: 1 };
+    },
+  };
+  return { db: db as unknown as Pool, queries };
+}
+
+async function connectWithTopics(topicsParam: string): Promise<{
+  socket: FakeSocket;
+  queries: Array<{ text: string; params: unknown[] }>;
+}> {
+  const { app, routes } = fakeApp();
+  const { db, queries } = countingAuthzDb();
+  registerRealtimeRoutes({ app, db });
+
+  const wsRoute = routes.find((route) => route.path === '/realtime/ws');
+  assert.ok(wsRoute, 'the /realtime/ws route is registered');
+
+  const socket = makeSocket();
+  // The fake socket has no OPEN constant, so the route's presence-tracking
+  // isClosed probe reads closed and returns immediately — the presence
+  // path stays out of this contract (it has its own family).
+  await wsRoute.handler(
+    { socket },
+    { query: { topics: topicsParam }, authUser: { userId: CONNECT_USER } },
+  );
+  return { socket, queries };
+}
+
+const connectedEnvelope = (socket: FakeSocket): Record<string, unknown> | undefined =>
+  envelopes(socket).find((e) => e.type === 'connected');
+
+const connectedPayload = (socket: FakeSocket): { topics?: string[]; rejectedTopics?: string[] } =>
+  (connectedEnvelope(socket)?.payload ?? {}) as { topics?: string[]; rejectedTopics?: string[] };
+
+test('the per-request topic bound is pinned — one grammar for frames and connects', () => {
+  // Pinned so the frame path and the connect path cannot drift apart:
+  // both must keep authorizing at most this many topics per request.
+  assert.equal(MAX_REALTIME_TOPICS_PER_REQUEST, 50);
+});
+
+test('an over-cap connect authorizes at most the bound and reports the overflow', async () => {
+  const topics = Array.from({ length: 60 }, (_, i) => `chat.conversation:t${i}`);
+  const { socket, queries } = await connectWithTopics(topics.join(','));
+
+  // The authorization loop stopped at the bound: the 10 overflow topics
+  // cost zero queries, so one connection can no longer buy an unbounded
+  // awaited authorization loop.
+  assert.equal(queries.length, MAX_REALTIME_TOPICS_PER_REQUEST);
+
+  const connected = connectedEnvelope(socket);
+  assert.ok(connected, 'the socket received the connected envelope');
+  const payload = connectedPayload(socket);
+  // The bound's worth of requested topics plus the server-injected own
+  // notifications topic — the injection rides outside the bound (it is
+  // the subscriber's own topic and costs no authorization query).
+  assert.equal(payload.topics?.length, MAX_REALTIME_TOPICS_PER_REQUEST + 1);
+  assert.ok(payload.topics?.includes(`notifications.user:${CONNECT_USER}`));
+  // The overflow came back through the rejectedTopics channel — the same
+  // grammar the subscribe ack uses. The client is told exactly what was
+  // not accepted and can re-offer it through the frame path.
+  assert.deepEqual(payload.rejectedTopics, topics.slice(MAX_REALTIME_TOPICS_PER_REQUEST));
+});
+
+test('a connect at exactly the bound is fully accepted — no false rejections', async () => {
+  const topics = Array.from({ length: MAX_REALTIME_TOPICS_PER_REQUEST }, (_, i) => `chat.conversation:b${i}`);
+  const { socket, queries } = await connectWithTopics(topics.join(','));
+
+  assert.equal(queries.length, MAX_REALTIME_TOPICS_PER_REQUEST);
+  const payload = connectedPayload(socket);
+  assert.equal(payload.topics?.length, MAX_REALTIME_TOPICS_PER_REQUEST + 1);
+  assert.deepEqual(payload.rejectedTopics, []);
+});
+
+test('an under-cap connect is unchanged — everything requested is authorized', async () => {
+  const { socket, queries } = await connectWithTopics(
+    'chat.conversation:one,chat.conversation:two',
+  );
+
+  assert.equal(queries.length, 2);
+  const payload = connectedPayload(socket);
+  assert.equal(payload.topics?.length, 3);
+  assert.deepEqual(payload.rejectedTopics, []);
 });

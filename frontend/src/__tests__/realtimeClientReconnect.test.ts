@@ -69,6 +69,23 @@ async function flushMicrotasks(rounds = 20) {
   }
 }
 
+/** The server's `connected` envelope — the topics it confirmed. */
+function serverConnectedMessage(topics: string[]): string {
+  return JSON.stringify({
+    id: 'sys-1',
+    topic: 'system',
+    type: 'connected',
+    payload: { topics },
+    timestamp: new Date(0).toISOString(),
+  });
+}
+
+/** Control frames the client has sent on a socket, parsed. */
+function sentControlFrames(socket: MockWebSocket): Array<{ action?: string; topics?: string[] }> {
+  return socket.sent
+    .map((raw) => JSON.parse(raw) as { action?: string; topics?: string[] });
+}
+
 describe('RealtimeClient reconnect', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -379,16 +396,6 @@ describe('RealtimeClient gap-check fetches', () => {
     vi.restoreAllMocks();
   });
 
-  function serverConnectedMessage(topics: string[]): string {
-    return JSON.stringify({
-      id: 'sys-1',
-      topic: 'system',
-      type: 'connected',
-      payload: { topics },
-      timestamp: new Date(0).toISOString(),
-    });
-  }
-
   it('times out a hung gap-check fetch and still checks the next topic', async () => {
     const signals: AbortSignal[] = [];
     fetchMock.mockImplementation((_input, init) => {
@@ -545,6 +552,124 @@ describe('RealtimeClient gap-check fetches', () => {
     // persisted, so a later reconnect against the same gap does not
     // re-emit the signal.
     expect(setSequence).toHaveBeenCalledWith('chat.conversation:c1', 900);
+
+    client.disconnect();
+  });
+
+  it('gap-checks the re-offered topics on the same pass', async () => {
+    // The connect bound confirmed 50 of 51 desired topics; the 51st was
+    // re-offered through a subscribe frame. Its sequence check must still
+    // run on this pass — a gap on a just-re-offered topic is recoverable
+    // even though its subscription has not been acked yet.
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: false }), { status: 200 }),
+    );
+
+    const client = makeClient({ enableGapReplay: true });
+    const topics = Array.from({ length: 51 }, (_, i) => `chat.conversation:g${i}`);
+    client.subscribe(topics);
+    await client.connect();
+    const socket = MockWebSocket.instances[0];
+    socket.onopen?.();
+    socket.onmessage?.({ data: serverConnectedMessage(topics.slice(0, 50)) });
+    await flushMicrotasks(400);
+
+    // 50 confirmed + 1 re-offered = every desired topic checked.
+    expect(fetchMock).toHaveBeenCalledTimes(51);
+    const lastUrl = String(fetchMock.mock.calls[50][0]);
+    expect(lastUrl).toContain('chat.conversation%3Ag50');
+
+    client.disconnect();
+  });
+});
+
+/**
+ * The connect-query bound (the client mirror of the backend's
+ * MAX_REALTIME_TOPICS_PER_REQUEST): the connect URL carries at most the
+ * bound's worth of desired topics, and the remainder is re-offered through
+ * subscribe frames — batched to the same bound — once the server confirms
+ * the connection. Without this the backend's cap would silently drop
+ * everything past the bound for a deep desired set (an inbox with more
+ * conversations than the bound), and the connect URL itself could outgrow
+ * what proxies accept.
+ */
+describe('RealtimeClient connect-query bound', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    MockWebSocket.instances = [];
+    vi.stubGlobal('WebSocket', MockWebSocket);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('caps the connect query at the bound and re-offers the overflow as subscribe frames', async () => {
+    const client = makeClient({ enableGapReplay: false });
+    const topics = Array.from({ length: 60 }, (_, i) => `chat.conversation:c${i}`);
+    client.subscribe(topics);
+    await client.connect();
+    const socket = MockWebSocket.instances[0];
+
+    // The connect query carries at most the bound's worth of topics...
+    const queryParams = new URL(socket.url).searchParams;
+    const connectTopics = (queryParams.get('topics') ?? '').split(',').filter(Boolean);
+    expect(connectTopics).toHaveLength(50);
+    expect(connectTopics).toEqual(topics.slice(0, 50));
+
+    socket.onopen?.();
+    // The server confirms the bound's worth — the client re-offers the
+    // remaining 10 as ONE subscribe frame (within the per-frame bound)
+    // instead of silently dropping them.
+    socket.onmessage?.({ data: serverConnectedMessage(topics.slice(0, 50)) });
+
+    const frames = sentControlFrames(socket).filter((frame) => frame.action === 'subscribe');
+    expect(frames).toHaveLength(1);
+    expect(frames[0].topics).toEqual(topics.slice(50));
+
+    client.disconnect();
+  });
+
+  it('re-offers the overflow in bound-sized batches when it exceeds one frame', async () => {
+    // 120 desired: 50 ride the query, the remaining 70 re-offer as
+    // 50 + 20 — two frames, each within the bound the server enforces.
+    const client = makeClient({ enableGapReplay: false });
+    const topics = Array.from({ length: 120 }, (_, i) => `chat.conversation:c${i}`);
+    client.subscribe(topics);
+    await client.connect();
+    const socket = MockWebSocket.instances[0];
+
+    socket.onopen?.();
+    socket.onmessage?.({ data: serverConnectedMessage(topics.slice(0, 50)) });
+
+    const frames = sentControlFrames(socket).filter((frame) => frame.action === 'subscribe');
+    expect(frames.map((frame) => frame.topics?.length)).toEqual([50, 20]);
+    expect(frames[0].topics).toEqual(topics.slice(50, 100));
+    expect(frames[1].topics).toEqual(topics.slice(100, 120));
+
+    client.disconnect();
+  });
+
+  it('re-offers topics that were desired only after the query was built', async () => {
+    // A subscribe that lands while the socket is still CONNECTING never
+    // rode the query (the URL was already built) and sends no frame yet —
+    // the connected handler must still re-offer it, or the topic is
+    // silently lost for the whole connection.
+    const client = makeClient({ enableGapReplay: false });
+    await client.connect();
+    const socket = MockWebSocket.instances[0];
+    // State is 'connecting': the subscribe records the desire but cannot
+    // send a frame, and the connect query is already built without it.
+    client.subscribe(['chat.conversation:late']);
+    socket.onopen?.();
+    socket.onmessage?.({ data: serverConnectedMessage([]) });
+
+    const frames = sentControlFrames(socket).filter((frame) => frame.action === 'subscribe');
+    expect(frames).toHaveLength(1);
+    expect(frames[0].topics).toEqual(['chat.conversation:late']);
 
     client.disconnect();
   });

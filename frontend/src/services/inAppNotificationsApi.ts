@@ -266,11 +266,16 @@ export function dismissNotification(
   // Engagement dismissal — the user saw the banner and chose to close it.
   // Mark the persisted event read and drop the unread badge it carried
   // (realtime bumped it +1 on arrival). Best-effort: the banner is already
-  // gone regardless of the mutation's outcome.
+  // gone regardless of the mutation's outcome. The decrement is consumed
+  // per event id — the tray-tap path may already have dropped this event's
+  // badge within the banner's window, and one event decrements exactly
+  // once across the dismissal paths.
   if (!options?.autoExpired && dismissed?.persistedEventId) {
     markNotificationRead(dismissed.persistedEventId).catch(() => {});
-    const s = useStore.getState();
-    s.setNotificationCount(Math.max(0, s.notificationCount - 1));
+    if (consumeNotificationBadgeDecrement(dismissed.persistedEventId)) {
+      const s = useStore.getState();
+      s.setNotificationCount(Math.max(0, s.notificationCount - 1));
+    }
   }
   const timer = dismissTimers.get(id);
   if (timer) {
@@ -350,6 +355,38 @@ export function claimPersistedEventSurface(eventId: string): boolean {
     // Sets iterate in insertion order — the first key is the oldest claim.
     const oldest = surfacedEventIds.values().next().value;
     if (oldest !== undefined) surfacedEventIds.delete(oldest);
+  }
+  return true;
+}
+
+/**
+ * Session-lifetime set of event ids whose local badge decrement has
+ * already been consumed. The claim set above gates the +1 (one bump per
+ * delivered event); this gates the −1 (one decrement per engaged event).
+ * The two dismissal paths — an OS tray tap and an in-app banner dismiss —
+ * both mark the persisted event read and drop the badge it carried, and
+ * both can fire for the SAME event within the banner's 4–6s window (tap
+ * the tray notification, then dismiss the still-visible banner). Without
+ * this guard the badge drops below truth until the next count poll.
+ * Bounded and evicted exactly like the claim set: an id evicted this far
+ * back is older than any banner still on screen — only an OS-tray re-tap
+ * 500+ engagements deep could re-decrement, and the next count poll
+ * corrects it.
+ */
+const badgeDecrementedEventIds = new Set<string>();
+
+/**
+ * Consume the local badge decrement for a persisted event. Returns true
+ * the first time an event id is engaged this session and false for every
+ * later dismissal path — the idempotency the claim family gives the +1,
+ * applied to the −1. Callers decrement only when this returns true.
+ */
+export function consumeNotificationBadgeDecrement(eventId: string): boolean {
+  if (badgeDecrementedEventIds.has(eventId)) return false;
+  badgeDecrementedEventIds.add(eventId);
+  if (badgeDecrementedEventIds.size > MAX_SURFACED_EVENT_IDS) {
+    const oldest = badgeDecrementedEventIds.values().next().value;
+    if (oldest !== undefined) badgeDecrementedEventIds.delete(oldest);
   }
   return true;
 }
@@ -496,4 +533,5 @@ export function __resetForTesting(): void {
   queue = { active: [], pending: [] };
   subscribers.clear();
   surfacedEventIds.clear();
+  badgeDecrementedEventIds.clear();
 }

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import {
+  MAX_REALTIME_TOPICS_PER_REQUEST,
   parseRealtimeTopics,
   registerSseClient,
   registerWsClient,
@@ -254,7 +255,20 @@ export const registerRealtimeRoutes = ({ app, db }: RealtimeRouteDependencies) =
     }
 
     const requestedTopics = parsed.success ? parseRealtimeTopics(parsed.data.topics) : [];
-    const authorizedTopics = await authorizedTopicsFor(db, authUserId, requestedTopics);
+    // Connect-time topic bound — the connect analog of the control-frame
+    // cap (776c819c): a connect query is one client→server request like one
+    // frame, and every requested topic costs one awaited authorization
+    // check in the loop below, so the shared per-request bound covers both.
+    // The overflow is NEVER authorized — the amplification stops at the cap
+    // instead of settling at it — and rides the connected envelope's
+    // rejectedTopics so the client is told exactly what was not accepted;
+    // the app's client re-offers them through the separately bounded
+    // subscribe-frame grammar. The server-injected notifications topic
+    // rides outside the bound: it is the subscriber's own topic and costs
+    // no authorization query.
+    const connectBatch = requestedTopics.slice(0, MAX_REALTIME_TOPICS_PER_REQUEST);
+    const connectOverflow = requestedTopics.slice(MAX_REALTIME_TOPICS_PER_REQUEST);
+    const authorizedTopics = await authorizedTopicsFor(db, authUserId, connectBatch);
     const topics = new Set<string>([
       `notifications.user:${authUserId}`,
       ...authorizedTopics,
@@ -264,6 +278,7 @@ export const registerRealtimeRoutes = ({ app, db }: RealtimeRouteDependencies) =
       socket: connection.socket,
       topics: Array.from(topics.values()),
       userId: authUserId,
+      rejectedTopics: connectOverflow,
       authorizeTopic: async (topic) =>
         canUserSubscribeToRealtimeTopic(db, authUserId, topic),
     });
@@ -290,7 +305,12 @@ export const registerRealtimeRoutes = ({ app, db }: RealtimeRouteDependencies) =
     }
 
     const requestedTopics = parsed.success ? parseRealtimeTopics(parsed.data.topics) : [];
-    const authorizedTopics = await authorizedTopicsFor(db, authUserId, requestedTopics);
+    // Same connect-time bound as /realtime/ws (see the rationale there):
+    // the overflow is never authorized and is reported on the connected
+    // envelope's rejectedTopics, keeping the transport pair one grammar.
+    const streamBatch = requestedTopics.slice(0, MAX_REALTIME_TOPICS_PER_REQUEST);
+    const streamOverflow = requestedTopics.slice(MAX_REALTIME_TOPICS_PER_REQUEST);
+    const authorizedTopics = await authorizedTopicsFor(db, authUserId, streamBatch);
     const topics = new Set<string>([
       `notifications.user:${authUserId}`,
       ...authorizedTopics,
@@ -306,6 +326,7 @@ export const registerRealtimeRoutes = ({ app, db }: RealtimeRouteDependencies) =
       reply,
       topics: Array.from(topics.values()),
       userId: authUserId,
+      rejectedTopics: streamOverflow,
     });
 
     void trackConnectionPresence({

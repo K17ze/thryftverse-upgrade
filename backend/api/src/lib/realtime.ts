@@ -86,7 +86,20 @@ const REALTIME_PUBSUB_PATTERN = `${REALTIME_PUBSUB_PREFIX}*`;
  *  throttled, so the per-frame authorization-query amplification stops. */
 const CONTROL_FRAME_WINDOW_MS = 10_000;
 const MAX_CONTROL_FRAMES_PER_WINDOW = 30;
-const MAX_TOPICS_PER_CONTROL_FRAME = 50;
+
+/** One client→server topic request — a connect query string or a control
+ *  frame — carries at most this many topics. Both paths pay one awaited
+ *  authorization check per topic, so a single bound covers both: the
+ *  control-frame budget (30 frames/10s, above) bounds the in-socket rate,
+ *  and the connect routes apply the same bound to `?topics=` BEFORE their
+ *  authorization loop (routes/realtime.ts) — the connect analog of the
+ *  per-frame cap, so an unbounded topic string can no longer buy an
+ *  unbounded awaited authorization loop per connection. 50 is the repo's
+ *  established per-request topic bound; the app's own client batches every
+ *  newly desired topic into one subscribe frame per screen transition and
+ *  caps its connect query at the same number, so legitimate traffic never
+ *  rides the bound — it re-offers the remainder through the frame grammar. */
+export const MAX_REALTIME_TOPICS_PER_REQUEST = 50;
 const instanceId = randomUUID();
 const clients = new Map<string, RealtimeClient>();
 let heartbeatTimer: NodeJS.Timeout | null = null;
@@ -457,6 +470,13 @@ export async function registerWsClient(input: {
   socket: WsLike;
   topics: string[];
   userId?: string;
+  /** Connect-time topics the per-request bound rejected (overflow past
+   *  MAX_REALTIME_TOPICS_PER_REQUEST, enforced by the connect route before
+   *  its authorization loop). Reported on the connected envelope so the
+   *  client is told exactly what was not accepted — the same channel the
+   *  subscribe ack uses — and its reconcile path can re-offer them through
+   *  the separately bounded subscribe-frame grammar. */
+  rejectedTopics?: string[];
   authorizeTopic?: (topic: string, userId?: string) => boolean | Promise<boolean>;
 }): Promise<string> {
   const clientId = runtimeId('rt_ws');
@@ -508,10 +528,12 @@ export async function registerWsClient(input: {
   // crossing it is a loop or an attack, and it is closed (4429) rather than
   // throttled so the amplification stops instead of settling at the cap.
   // The client's bounded reconnect backoff re-establishes it legitimately.
-  // Topics per frame are capped too: one frame carrying thousands of topics
-  // would run thousands of authorization queries in a single "legal" frame.
-  // Overflow topics ride the existing rejectedTopics ack channel — the
-  // client is told exactly what was not accepted.
+  // Topics per frame are capped too (the shared
+  // MAX_REALTIME_TOPICS_PER_REQUEST bound — the connect query carries the
+  // same limit, enforced in routes/realtime.ts): one frame carrying
+  // thousands of topics would run thousands of authorization queries in a
+  // single "legal" frame. Overflow topics ride the existing rejectedTopics
+  // ack channel — the client is told exactly what was not accepted.
   let controlFrameCount = 0;
   let controlWindowStart = Date.now();
 
@@ -553,12 +575,12 @@ export async function registerWsClient(input: {
       const topicInput = decoded.topics ?? decoded.topic;
       const parsedTopics = parseRealtimeTopics(topicInput);
       const nextTopics =
-        parsedTopics.length > MAX_TOPICS_PER_CONTROL_FRAME
-          ? parsedTopics.slice(0, MAX_TOPICS_PER_CONTROL_FRAME)
+        parsedTopics.length > MAX_REALTIME_TOPICS_PER_REQUEST
+          ? parsedTopics.slice(0, MAX_REALTIME_TOPICS_PER_REQUEST)
           : parsedTopics;
       const overflowTopics =
-        parsedTopics.length > MAX_TOPICS_PER_CONTROL_FRAME
-          ? parsedTopics.slice(MAX_TOPICS_PER_CONTROL_FRAME)
+        parsedTopics.length > MAX_REALTIME_TOPICS_PER_REQUEST
+          ? parsedTopics.slice(MAX_REALTIME_TOPICS_PER_REQUEST)
           : [];
       const acceptedTopics: string[] = [];
       const rejectedTopics: string[] = [...overflowTopics];
@@ -611,6 +633,9 @@ export async function registerWsClient(input: {
   const connected = await createEnvelope('system', 'connected', {
     transport: 'ws',
     topics: Array.from(topicSet.values()),
+    // Always present, like the subscribe ack's channel: an empty array is
+    // the honest "everything requested was accepted".
+    rejectedTopics: input.rejectedTopics ?? [],
   }, { seq: false });
   client.send(connected);
 
@@ -621,6 +646,9 @@ export async function registerSseClient(input: {
   reply: FastifyReply;
   topics: string[];
   userId?: string;
+  /** See registerWsClient — the connect-time bound's overflow, reported on
+   *  the connected envelope so the transport pair stays one grammar. */
+  rejectedTopics?: string[];
 }): Promise<string> {
   const clientId = runtimeId('rt_sse');
   const topicSet = new Set(input.topics.length > 0 ? input.topics.map(normalizeTopic) : ['*']);
@@ -661,6 +689,7 @@ export async function registerSseClient(input: {
   const connected = await createEnvelope('system', 'connected', {
     transport: 'sse',
     topics: Array.from(topicSet.values()),
+    rejectedTopics: input.rejectedTopics ?? [],
   }, { seq: false });
   client.send(connected);
 

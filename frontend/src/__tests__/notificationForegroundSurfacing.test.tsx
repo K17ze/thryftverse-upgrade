@@ -3,7 +3,11 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { usePushNotificationTap } from '../hooks/usePushNotificationTap';
 import { useNotificationRealtime } from '../hooks/notifications/useNotificationRealtime';
-import { getActiveNotifications, __resetForTesting } from '../services/inAppNotificationsApi';
+import {
+  dismissNotification,
+  getActiveNotifications,
+  __resetForTesting,
+} from '../services/inAppNotificationsApi';
 import type * as Notifications from 'expo-notifications';
 
 /**
@@ -431,5 +435,115 @@ describe('push Reply action routing', () => {
       'Chat',
       expect.objectContaining({ conversationId: 'conv_1' }),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Badge-decrement idempotency across the dismissal paths.
+//
+// The tray-tap path and the banner-dismiss path both mark the persisted
+// event read and drop the badge it carried — and both can fire for the
+// SAME event within the banner's 4–6s window (tap the OS tray
+// notification, then dismiss the still-visible banner). The claim set
+// gates the +1; consumeNotificationBadgeDecrement gates the −1, so one
+// event decrements exactly once no matter how many dismissal paths fire.
+// The badge starts at 3 (prior unread) so an under-report is observable:
+// the Math.max(0, …) clamp would hide a double-decrement only at zero.
+// ---------------------------------------------------------------------------
+
+describe('badge decrement idempotency across dismissal paths', () => {
+  let renderer: ReactTestRenderer;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    __resetForTesting();
+    mocks.storeState.count = 3;
+    mocks.storeState.auth = true;
+    mocks.storeState.userId = 'user_1';
+    mocks.setCount.mockClear();
+    mocks.markRead.mockClear();
+    mocks.received = null;
+    mocks.response = null;
+    mocks.rtHandler = null;
+    renderer = renderHooks();
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      renderer.unmount();
+    });
+    vi.useRealTimers();
+  });
+
+  function deliverEvent(id: string) {
+    act(() => {
+      mocks.rtHandler?.(
+        queuedEnvelope({ id, title: 'Order dispatched', body: 'On its way', eventType: 'order_dispatched' }),
+      );
+    });
+  }
+
+  function tapTray(id: string) {
+    return act(async () => {
+      mocks.response?.(
+        pushResponse({ eventId: id, eventType: 'order_dispatched' }, 'expo.modules.notifications.actions.DEFAULT'),
+      );
+    });
+  }
+
+  it('tray-tap then banner dismiss decrements the badge exactly once', async () => {
+    deliverEvent('evt_dd1');
+    expect(mocks.storeState.count).toBe(4);
+    const banner = getActiveNotifications()[0];
+
+    // Tray tap: mark-read resolves, the badge drops to 3.
+    await tapTray('evt_dd1');
+    expect(mocks.storeState.count).toBe(3);
+
+    // The banner is still on screen. Dismissing it marks the event read
+    // again (idempotent server-side) but must NOT decrement a second time.
+    act(() => {
+      dismissNotification(banner.id);
+    });
+
+    expect(mocks.markRead).toHaveBeenCalledTimes(2);
+    // +1 on arrival, −1 on the tray tap — and nothing from the dismiss.
+    expect(mocks.setCount.mock.calls.map((call) => call[0])).toEqual([4, 3]);
+    expect(mocks.storeState.count).toBe(3);
+  });
+
+  it('banner dismiss then tray tap also decrements exactly once', async () => {
+    deliverEvent('evt_dd2');
+    expect(mocks.storeState.count).toBe(4);
+    const banner = getActiveNotifications()[0];
+
+    // Banner dismiss first: it consumes this event's decrement.
+    act(() => {
+      dismissNotification(banner.id);
+    });
+    expect(mocks.storeState.count).toBe(3);
+
+    // The tray tap still marks read (idempotent) but does not decrement.
+    await tapTray('evt_dd2');
+
+    expect(mocks.markRead).toHaveBeenCalledTimes(2);
+    expect(mocks.setCount.mock.calls.map((call) => call[0])).toEqual([4, 3]);
+    expect(mocks.storeState.count).toBe(3);
+  });
+
+  it('the same tray notification tapped twice decrements exactly once', async () => {
+    deliverEvent('evt_dd3');
+    expect(mocks.storeState.count).toBe(4);
+
+    await tapTray('evt_dd3');
+    expect(mocks.storeState.count).toBe(3);
+
+    // The OS tray keeps the notification — a second tap marks read again
+    // but must not drop the badge a second time.
+    await tapTray('evt_dd3');
+
+    expect(mocks.markRead).toHaveBeenCalledTimes(2);
+    expect(mocks.setCount.mock.calls.map((call) => call[0])).toEqual([4, 3]);
+    expect(mocks.storeState.count).toBe(3);
   });
 });

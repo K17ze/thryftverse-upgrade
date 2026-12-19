@@ -3,7 +3,10 @@ import * as Notifications from 'expo-notifications';
 import { extractRouteFromPushData, resolveNotificationRoute, type ResolvedRoute } from '../utils/notificationRouting';
 import { getAppNavigationRef } from '../platform/monitoring/appNavigation';
 import { markNotificationRead } from '../services/notificationsApi';
-import { surfacePersistedEvent } from '../services/inAppNotificationsApi';
+import {
+  consumeNotificationBadgeDecrement,
+  surfacePersistedEvent,
+} from '../services/inAppNotificationsApi';
 import { sendPushChatReply } from '../services/pushChatReply';
 import { useStore } from '../store/useStore';
 import { track } from '../analytics';
@@ -95,12 +98,19 @@ function readPushEventId(data: Record<string, unknown> | undefined): string | nu
  * its event id (`data.eventId` is set by the push dispatcher). Best-effort —
  * the tap has already been handled; a failure only leaves the unread badge
  * stale until the next count poll.
+ *
+ * The badge decrement is consumed per event id: the in-app banner dismiss
+ * path may already have dropped this event's badge within the banner's
+ * 4–6s window (or the OS tray may deliver the same notification twice),
+ * and one event decrements exactly once across the dismissal paths — the
+ * mark-read itself stays idempotent server-side and still fires.
  */
 function markTappedEventRead(data: Record<string, unknown> | undefined) {
   const eventId = readPushEventId(data);
   if (!eventId) return;
   markNotificationRead(eventId)
     .then(() => {
+      if (!consumeNotificationBadgeDecrement(eventId)) return;
       const store = useStore.getState();
       store.setNotificationCount(Math.max(0, store.notificationCount - 1));
     })
