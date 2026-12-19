@@ -329,6 +329,14 @@ export function ChatComposer({
               />
             ) : null}
 
+            {/* Chat deliberately renders the shared OfflineBanner HERE, not as a
+                screen-level banner under the header: offline truth in chat lives
+                beside the send/outbox semantics it changes — the composer is
+                where a queued message is composed and where "waiting for
+                connection" is felt. It rides the same budgeted stack as
+                reply/edit/undo, and MessageBubble carries the per-message
+                queued/sending/failed states, so ChatScreen adds no second copy
+                of the banner. */}
             {isSlotVisible(resolution, 'offlineBanner') && isOffline && (
               <OfflineBanner message={msg('conversation.offlineMessage')} />
             )}

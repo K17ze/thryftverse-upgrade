@@ -56,9 +56,14 @@ function LookMasonryTileImpl({
 
   const creator = look.creator.username ?? t('detail.unknownCreator');
   const caption = look.caption || look.title || '';
+  // Verified is fail-closed: the announcement carries the tile.verifiedSuffix
+  // fragment only when the backend row holds verification evidence — no
+  // badge without a tier. The tile.a11yLabel template has the {{verified}}
+  // slot for exactly this; the caption template appends the same fragment.
+  const verifiedSuffix = look.creator.verified ? t('tile.verifiedSuffix') : '';
   const tileA11yLabel = caption
-    ? t('tile.a11yWithCaption', { caption, handle: creator })
-    : t('tile.a11yLabel', { handle: `@${creator}`, verified: '' });
+    ? `${t('tile.a11yWithCaption', { caption, handle: creator })}${verifiedSuffix}`
+    : t('tile.a11yLabel', { handle: `@${creator}`, verified: verifiedSuffix });
   const hasItems = look.tags.length > 0;
   const isVideo = isLookVideo(look);
   const isCarousel = isLookCarousel(look);

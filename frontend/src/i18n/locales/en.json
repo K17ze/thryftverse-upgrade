@@ -16945,6 +16945,8 @@
       "kindItem": "item",
       "selectedState": "Selected.",
       "tapToSelectState": "Tap to select.",
+      "tapToSelectAndPlayState": "Tap to select and play.",
+      "multiSelectModeState": "Multi-select mode.",
       "itemA11yMulti": "Canvas {{kind}}: {{title}}, {{price}}. {{state}} Multi-select mode.",
       "itemA11y": "Canvas {{kind}}: {{title}}, {{price}}. {{state}} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.",
       "dragHint": "Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.",

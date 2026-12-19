@@ -446,20 +446,28 @@ export const CanvasItem = React.memo(function CanvasItem({
   // the tile is exactly where the sighted reader sees it.
   const a11yCreator =
     showAttribution && item.sourceCreator?.name ? `, by ${item.sourceCreator.name}` : '';
+  // Every announcement fragment resolves from the moodboard catalogue —
+  // state and gesture words come from the keys written for them (canvas.
+  // selectedState / tapToSelectState / videoItem / kindItem / dragHint /
+  // toggleSelection / multiSelectModeState), so the announcement follows the
+  // app's language instead of freezing English into every board.
   // The announced gesture follows the wired one: viewer-mode tiles with a
-  // destination say "open", tiles without it (and edit-mode tiles) say
-  // "select". An unavailable tile names its state in the subject — in every
+  // destination say "open", selected tiles say so, the rest say what a tap
+  // does. An unavailable tile names its state in the subject — in every
   // mode, because the state is what the tile is.
+  const a11yState = isSelected ? t('canvas.selectedState') : t('canvas.tapToSelectState');
   const a11yGesture = openableSource
     ? t('canvas.openA11y')
-    : isVideo
-      ? 'Tap to select and play.'
-      : 'Tap to select.';
-  const a11ySubject = `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}${a11yCreator}, ${a11yPrice}${unavailable ? `. ${t('canvas.unavailableA11y')}` : ''}`;
+    : isSelected
+      ? t('canvas.selectedState')
+      : isVideo
+        ? t('canvas.tapToSelectAndPlayState')
+        : t('canvas.tapToSelectState');
+  const a11ySubject = `Canvas ${isVideo ? t('canvas.videoItem') : t('canvas.kindItem')}: ${item.title}${a11yCreator}, ${a11yPrice}${unavailable ? `. ${t('canvas.unavailableA11y')}` : ''}`;
   const a11yLabel = multiSelectMode
-    ? `${a11ySubject}. ${isSelected ? 'Selected.' : 'Tap to select.'} Multi-select mode.`
+    ? `${a11ySubject}. ${a11yState} ${t('canvas.multiSelectModeState')}`
     : editable
-      ? `${a11ySubject}. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`
+      ? `${a11ySubject}. ${a11yState} ${t('canvas.dragHint')}`
       : `${a11ySubject}. ${a11yGesture}`;
 
   // Glyph legibility on arbitrary media — semantic media-overlay tokens, no chrome.
@@ -486,14 +494,16 @@ export const CanvasItem = React.memo(function CanvasItem({
         accessibilityRole="button"
         accessibilityHint={
           multiSelectMode
-            ? 'Tap to toggle selection.'
+            ? t('canvas.toggleSelection')
             : editable
-              ? 'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.'
+              ? t('canvas.dragHint')
               : unavailable
                 ? t('canvas.unavailableHint')
                 : openableSource
                   ? t('canvas.openHint')
-                  : `Tap to select${isVideo ? ' and play' : ''}.`
+                  : isVideo
+                    ? t('canvas.tapToSelectAndPlayState')
+                    : t('canvas.tapToSelectState')
         }
         accessible
       >
@@ -590,8 +600,8 @@ export const CanvasItem = React.memo(function CanvasItem({
                       ]}
                       onPress={handleTogglePlayback}
                       accessibilityRole="button"
-                      accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
-                      accessibilityHint={isPlaying ? 'Pauses playback and returns to the poster frame' : 'Plays the video muted on a loop'}
+                      accessibilityLabel={isPlaying ? t('canvas.pauseVideo') : t('canvas.playVideo')}
+                      accessibilityHint={isPlaying ? t('canvas.pauseVideoHint') : t('canvas.playVideoHint')}
 
                       hitSlop={HitSlop.around(Control.iconCompact)}>
                       <AppIcon

@@ -1139,6 +1139,10 @@ export default function ChatScreen({ navigation, route }: Props) {
             }
             setReactingToMessage(null);
           }}
+          // Offline truth is NOT missing here — the shared OfflineBanner renders
+          // inside the composer's budgeted banner stack (see ChatComposer), next
+          // to the outbox semantics it changes, and MessageBubble carries the
+          // per-message queued/sending/failed states. ChatScreen adds no second copy.
           isOffline={isOffline}
           recentlyDeletedCount={recentlyDeleted.length}
           onUndoDelete={handleUndoDelete}

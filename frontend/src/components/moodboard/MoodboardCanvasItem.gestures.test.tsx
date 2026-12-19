@@ -1,6 +1,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AspectRatio } from '../../theme/designTokens';
 
@@ -335,5 +336,82 @@ describe('CanvasItem curation grammar', () => {
     expect(json).toContain('by Aya');
     expect(json).toContain('Tap to open the source.');
     act(() => tree.unmount());
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Wave 69 — the announcement grammar. Every state and gesture fragment of the
+// tile's label and hint resolves from the moodboard catalogue (canvas.
+// selectedState / tapToSelectState / videoItem / kindItem / dragHint /
+// toggleSelection / playVideo / pauseVideo + hints), so the announcement
+// follows the app's language and changes with the tile's state instead of
+// freezing English literals into the component.
+// ---------------------------------------------------------------------------
+
+const announcementOf = (tree: TestRenderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
+
+describe('CanvasItem announcement grammar', () => {
+  it('announces the CURRENT selection state, not a static string', () => {
+    const unselected = renderCurationItem({});
+    const unselectedJson = announcementOf(unselected.tree);
+    expect(unselectedJson).toContain('Canvas item: Curated look, by Aya');
+    expect(unselectedJson).toContain('Tap to select.');
+    act(() => unselected.tree.unmount());
+
+    const selected = renderCurationItem({ isSelected: true });
+    const selectedJson = announcementOf(selected.tree);
+    expect(selectedJson).toContain('Selected.');
+    expect(selectedJson).not.toContain('Tap to select.');
+    act(() => selected.tree.unmount());
+  });
+
+  it('multi-select announces the state, the mode, and the toggle hint', () => {
+    const { tree } = renderCurationItem({ multiSelectMode: true });
+    const json = announcementOf(tree);
+    expect(json).toContain('Tap to select. Multi-select mode.');
+    expect(json).toContain('Tap to toggle selection.');
+    act(() => tree.unmount());
+  });
+
+  it('the selected edit-mode tile carries the transform grammar from the catalogue', () => {
+    const { tree } = renderCurationItem({ isSelected: true });
+    expect(announcementOf(tree)).toContain(
+      'Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.',
+    );
+    act(() => tree.unmount());
+  });
+
+  it('a video tile announces its kind and the selected one offers the playback control', () => {
+    const { tree } = renderCurationItem({
+      isSelected: true,
+      item: curationItem({ mediaType: 'video', videoUri: 'https://example.test/clip.m3u8' }),
+    });
+    const json = announcementOf(tree);
+    expect(json).toContain('Canvas video item:');
+    // The corner control's own label and hint — canvas.playVideo / playVideoHint.
+    expect(json).toContain('Play video');
+    expect(json).toContain('Plays the video muted on a loop');
+    act(() => tree.unmount());
+  });
+
+  it('every announcement fragment is wired from the catalogue — no frozen literals', () => {
+    const source = readFileSync(new URL('./MoodboardCanvasItem.tsx', import.meta.url), 'utf8');
+    const wiredKeys = [
+      'videoItem', 'kindItem', 'selectedState', 'tapToSelectState',
+      'tapToSelectAndPlayState', 'multiSelectModeState', 'toggleSelection', 'dragHint',
+      'playVideo', 'playVideoHint', 'pauseVideo', 'pauseVideoHint',
+      'openA11y', 'openHint', 'unavailableA11y', 'unavailableHint', 'itemUnavailable',
+    ];
+    for (const key of wiredKeys) {
+      expect(source, `canvas.${key} must resolve from the catalogue`).toContain(`t('canvas.${key}')`);
+    }
+    const frozenLiterals = [
+      "'Selected.'", "'Tap to select.'", "'Tap to select and play.'", 'Multi-select mode.',
+      "'Tap to toggle selection.'", "'Pause video'", "'Play video'",
+      "'Pauses playback", "'Plays the video muted", "'Drag to move, pinch to resize",
+    ];
+    for (const literal of frozenLiterals) {
+      expect(source, `frozen announcement literal ${literal} must be gone`).not.toContain(literal);
+    }
   });
 });
