@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   formSheetProps: [] as Array<Record<string, any>>,
   submitBoardOps: vi.fn(),
   setMoodboard: vi.fn(),
+  confirmSheetProps: [] as Array<Record<string, any>>,
 }));
 
 vi.mock('../theme/ThemeContext', () => ({
@@ -53,6 +54,15 @@ vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: vi.fn() }) 
 vi.mock('../components/sheets/FormSheet', () => ({
   FormSheet: (props: Record<string, any>) => {
     mocks.formSheetProps.push(props);
+    return <>{props.visible ? props.children : null}</>;
+  },
+}));
+// The delete confirmation is a prop-capturing shell: the contract is the
+// gating and the onDelete hand-off — not the confirm chrome (its own family
+// covers that).
+vi.mock('../components/ConfirmationSheet', () => ({
+  ConfirmationSheet: (props: Record<string, any>) => {
+    mocks.confirmSheetProps.push(props);
     return <>{props.visible ? props.children : null}</>;
   },
 }));
@@ -171,6 +181,7 @@ describe('MoodboardSettingsSheet — server truth, honest Save', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.formSheetProps = [];
+    mocks.confirmSheetProps = [];
   });
 
   it('seeds the draft from the board\'s real state — a private board opens on Private, name and description pre-filled', () => {
@@ -265,6 +276,58 @@ describe('MoodboardSettingsSheet — server truth, honest Save', () => {
     expect(textInputs(tree)[0].props.value).toBe('Renamed remotely');
   });
 });
+
+// ── Owner trash move (wave 87, item 3) ─────────────────────────────────
+
+describe('MoodboardSettingsSheet — the owner trash move', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.formSheetProps = [];
+    mocks.confirmSheetProps = [];
+  });
+
+  const latestConfirmSheet = () => mocks.confirmSheetProps[mocks.confirmSheetProps.length - 1];
+
+  it('the owner sees the delete row — a member does not (the server delete is owner-only)', () => {
+    const { tree: ownerTree } = renderSheet(boardFixture(), { isOwner: true, onDelete: vi.fn().mockResolvedValue(true) });
+    expect(pressableLabelExists(ownerTree, 'Delete board')).toBe(true);
+
+    const { tree: memberTree } = renderSheet(boardFixture(), { isOwner: false, onDelete: undefined });
+    expect(pressableLabelExists(memberTree, 'Delete board')).toBe(false);
+  });
+
+  it('the delete confirms before anything is deleted — the copy states the truth', async () => {
+    const onDelete = vi.fn().mockResolvedValue(true);
+    const { tree } = renderSheet(boardFixture(), { isOwner: true, onDelete });
+    pressA11y(tree, 'Delete board');
+    // Nothing was deleted by the press alone.
+    expect(onDelete).not.toHaveBeenCalled();
+    const confirm = latestConfirmSheet();
+    expect(confirm.visible).toBe(true);
+    expect(confirm.variant).toBe('danger');
+    expect(String(confirm.message)).toContain('Trash');
+    // Confirming hands the trash move to the caller.
+    act(() => { confirm.onConfirm(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('a delete that did not land keeps the sheet open — no fabricated exit', async () => {
+    const onDelete = vi.fn().mockResolvedValue(false);
+    const { tree, props } = renderSheet(boardFixture(), { isOwner: true, onDelete });
+    pressA11y(tree, 'Delete board');
+    act(() => { latestConfirmSheet().onConfirm(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(onDelete).toHaveBeenCalled();
+    expect(props.onDismiss).not.toHaveBeenCalled();
+  });
+});
+
+function pressableLabelExists(tree: TestRenderer.ReactTestRenderer, label: string): boolean {
+  return tree.root
+    .findAll((node) => node.props?.accessibilityLabel === label)
+    .some((node) => typeof node.props?.onPress === 'function');
+}
 
 // ── Op payload contract ────────────────────────────────────────────────
 

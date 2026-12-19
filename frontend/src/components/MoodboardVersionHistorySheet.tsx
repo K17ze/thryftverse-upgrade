@@ -8,6 +8,7 @@ import { Space, Radius, FontFamily, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import {
+  createMoodboardVersion,
   fetchMoodboardVersions,
   restoreMoodboardVersion,
   pinMoodboardVersion,
@@ -16,17 +17,31 @@ import { formatShortDateTime } from '../utils/dateFormat';
 import { ConfirmationSheet } from './ConfirmationSheet';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { namespaceT } from '../i18n/i18n';
 
 export interface MoodboardVersionHistorySheetProps {
   visible: boolean;
   onDismiss: () => void;
   moodboardId: string;
   isOwner: boolean;
+  /** Owner/editor may checkpoint the board (the server's version create is
+   *  owner/editor-gated) — the Save-version action is not offered to anyone
+   *  who could only fail it (§13). */
+  canSaveVersion?: boolean;
   onRestored: () => void;
 }
 
+/** The server's version-source vocabulary, localised. A version's source is
+ *  metadata the row shows — 'manual' (the user checkpointed), 'auto' (a
+ *  milestone checkpoint: first publish, pre-restore), 'restore' (the state a
+ *  restore landed). */
+const sourceLabelKey = (source: MoodboardVersion['source']) =>
+  source === 'auto' ? 'sheets.sourceAuto'
+  : source === 'restore' ? 'sheets.sourceRestore'
+  : 'sheets.sourceManual';
+
 export function MoodboardVersionHistorySheet({
-  visible, onDismiss, moodboardId, isOwner, onRestored }: MoodboardVersionHistorySheetProps) {
+  visible, onDismiss, moodboardId, isOwner, canSaveVersion, onRestored }: MoodboardVersionHistorySheetProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -36,6 +51,8 @@ export function MoodboardVersionHistorySheet({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [savingVersion, setSavingVersion] = useState(false);
+  const [saveVersionError, setSaveVersionError] = useState<string | null>(null);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -45,17 +62,21 @@ export function MoodboardVersionHistorySheet({
     onConfirm: () => void;
   }>({ visible: false, title: '', message: '', onConfirm: () => {} });
 
+  // The error copy is resolved per use through the catalogue (the
+  // mutations hook's pattern) rather than captured from the translation
+  // hook — the callback's identity must not chase the hook's, or the
+  // open-effect below re-runs every render.
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
       setVersions(await fetchMoodboardVersions(moodboardId));
     } catch {
-      setError(t('sheets.versionsLoadError'));
+      setError(namespaceT('moodboard')('sheets.versionsLoadError'));
     } finally {
       setIsLoading(false);
     }
-  }, [moodboardId, t]);
+  }, [moodboardId]);
 
   useEffect(() => {
     if (visible) load();
@@ -116,6 +137,26 @@ export function MoodboardVersionHistorySheet({
       } });
   }, [haptic, moodboardId, load, onRestored, t]);
 
+  // ── Save version (wave 87) ──
+  // The one manual checkpoint affordance. It snapshots the board's SERVER
+  // state — an unsaved settings draft is not in the database, so the version
+  // tells the truth about what exists. The refreshed list is the feedback
+  // (S1): the new row appears at the top; nothing else celebrates.
+  const handleSaveVersion = useCallback(async () => {
+    if (savingVersion) return;
+    haptic.light();
+    setSavingVersion(true);
+    setSaveVersionError(null);
+    try {
+      await createMoodboardVersion(moodboardId);
+      await load();
+    } catch {
+      setSaveVersionError(t('sheets.saveVersionFailed'));
+    } finally {
+      setSavingVersion(false);
+    }
+  }, [savingVersion, haptic, moodboardId, load, t]);
+
   const renderRow = (version: MoodboardVersion, index: number) => {
     const isCurrent = version.revision === currentRevision;
     const isBusy = busyId === version.id;
@@ -125,7 +166,7 @@ export function MoodboardVersionHistorySheet({
           <View style={styles.rowHeader}>
             <Text style={styles.revision}>r{version.revision}</Text>
             <Text style={styles.label} numberOfLines={1}>{version.label?.trim() || t('sheets.untitled')}</Text>
-            <Text style={styles.source}>{version.source}</Text>
+            <Text style={styles.source}>{t(sourceLabelKey(version.source))}</Text>
           </View>
           <View style={styles.rowMeta}>
             <Text style={styles.timestamp}>{formatShortDateTime(version.createdAt)}</Text>
@@ -204,7 +245,19 @@ export function MoodboardVersionHistorySheet({
         onDismiss={onDismiss}
         title={t('sheets.versions')}
         snapPoint={0.7}
+        rightAction={
+          canSaveVersion
+            ? {
+                label: savingVersion ? t('sheets.saveVersionBusy') : t('sheets.saveVersion'),
+                onPress: () => void handleSaveVersion(),
+                disabled: savingVersion,
+              }
+            : undefined
+        }
       >
+        {saveVersionError ? (
+          <Text style={styles.saveVersionError}>{saveVersionError}</Text>
+        ) : null}
         {content}
       </FormSheet>
       <ConfirmationSheet
@@ -273,4 +326,12 @@ const createStyles = (colors: ThemeColors) =>
       marginTop: Space.md, paddingHorizontal: Space.md, minHeight: Control.hit,
       borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center',
       backgroundColor: colors.brandSubtle },
-    retryText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.meta.size, color: colors.brand } });
+    retryText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.meta.size, color: colors.brand },
+    // Inline failure line for the Save-version action — same grammar as the
+    // sheet's load-error state: one quiet line, text-tier danger ink.
+    saveVersionError: {
+      paddingHorizontal: Space.xs,
+      paddingBottom: Space.sm,
+      fontFamily: FontFamily.regular,
+      fontSize: TypographyV2.meta.size,
+      color: colors.dangerText } });

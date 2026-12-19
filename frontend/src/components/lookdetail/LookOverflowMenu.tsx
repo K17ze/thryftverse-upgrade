@@ -19,6 +19,9 @@ export interface LookOverflowMenuProps {
   saveVideoBusy: boolean;
   onClose: () => void;
   onSaveVideo: () => void;
+  /** Open the board picker (wave 87) — shown to every viewer: saving a look
+   *  onto a moodboard is a curation action, not an owner action. */
+  onSaveToBoard: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onRecreate: () => void;
@@ -28,6 +31,8 @@ export interface LookOverflowMenuProps {
 
 /**
  * Overflow Menu — context-aware bottom sheet shown to ALL users.
+ * Every viewer sees: Save to board (the curation path — the look lands on a
+ * moodboard through the canonical op path).
  * Owner sees: Save to camera roll (video Looks whose published file is
  * available) → Edit → Delete (destructive, red, separated).
  * Non-owner sees: Recreate → Repost → Report (destructive, red, separated).
@@ -44,6 +49,7 @@ function LookOverflowMenuImpl({
   saveVideoBusy,
   onClose,
   onSaveVideo,
+  onSaveToBoard,
   onEdit,
   onDelete,
   onRecreate,
@@ -70,6 +76,21 @@ function LookOverflowMenuImpl({
           accessibilityRole="menu"
           accessibilityLabel={t('overflow.menu')}
         >
+          {/* ── Every viewer: the curation path ──
+              Saving a look onto a moodboard is not an owner action — it is
+              the reason a viewer is looking at the look. First row, separated
+              from the audience-specific group below. */}
+          <Pressable
+            style={styles.overflowItem}
+            onPress={onSaveToBoard}
+            accessibilityRole="menuitem"
+            accessibilityLabel={t('overflow.saveToBoard')}
+            accessibilityHint={t('overflow.saveToBoardHint')}
+          >
+            <AppIcon name="images" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+            <Text style={styles.overflowItemText}>{t('overflow.saveToBoard')}</Text>
+          </Pressable>
+          <View style={styles.overflowDivider} />
           {isOwner ? (
             <>
               {/* ── Owner: take your own work off the platform ── */}

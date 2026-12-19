@@ -15089,6 +15089,8 @@
     "overflow": {
       "closeMenu": "Close menu",
       "menu": "Look options menu",
+      "saveToBoard": "Save to board",
+      "saveToBoardHint": "Opens a board picker to save this look onto one of your moodboards",
       "saveVideo": "Save to camera roll",
       "savingVideo": "Saving…",
       "savingVideoA11y": "Saving this video",
@@ -16861,7 +16863,27 @@
       "relDay": "{{count}}d",
       "relWeek": "{{count}}w",
       "relMonth": "{{count}}mo",
-      "relYear": "{{count}}y"
+      "relYear": "{{count}}y",
+      "trash": "Trash",
+      "trashHint": "Boards you've deleted",
+      "trashEmpty": "No boards in Trash",
+      "trashLoadError": "Couldn't load Trash.",
+      "trashRestore": "Restore",
+      "trashRestoreA11y": "Restore {{title}}",
+      "trashRestoreFailed": "Restore failed. Try again.",
+      "trashRestored": "{{title}} restored"
+    },
+    "saveToBoard": {
+      "title": "Save to board",
+      "newBoard": "New board",
+      "empty": "No boards yet",
+      "loadError": "Couldn't load your boards.",
+      "saved": "Saved to {{title}}",
+      "saveFailed": "Couldn't save to this board.",
+      "forbidden": "You can't save to this board.",
+      "createFailed": "Couldn't create the board.",
+      "boardA11y": "Save to {{title}}",
+      "boardHint": "Adds this look to the board"
     },
     "editor": {
 
@@ -17005,6 +17027,13 @@
       "forbidden": "You no longer have permission to edit this board. Your unsaved work is preserved locally.",
       "published": "Published as poster",
       "publishFailed": "Could not publish",
+      "publishConfirmTitle": "Publish as poster",
+      "publishConfirmMessage": "Your board goes live as a poster for 24 hours — anyone can open it.",
+      "publishConfirmCta": "Publish",
+      "publishPrivateBlocked": "This board is private — only you and your collaborators can open it. Make it public to publish it as a poster.",
+      "publishQueued": "Saved offline — it will publish when you're back online.",
+      "publishUnconfirmed": "Couldn't confirm the publish. Tap Publish again to retry safely.",
+      "deleteBoardFailed": "Couldn't delete the board. Try again.",
       "notReady": "The moodboard is not ready yet.",
       "importFailed": "Import failed.",
       "signInFollow": "Sign in to follow creators",
@@ -17083,7 +17112,18 @@
       "settingsVisibilityPrivate": "Private",
       "settingsPublicHint": "Anyone can find and view this board.",
       "settingsPrivateHint": "Only you and your collaborators can view this board.",
-      "settingsSaveFailed": "Changes weren’t saved. Try again."
+      "settingsSaveFailed": "Changes weren’t saved. Try again.",
+      "settingsDeleteBoard": "Delete board",
+      "settingsDeleteBoardHint": "Moves the board to Trash",
+      "settingsDeleteConfirmTitle": "Delete board?",
+      "settingsDeleteConfirmMessage": "This board moves to Trash — you can restore it from Trash on your moodboards screen. Its published poster, if any, is retired with it.",
+      "settingsDeleteConfirmCta": "Delete",
+      "saveVersion": "Save version",
+      "saveVersionBusy": "Saving…",
+      "saveVersionFailed": "Couldn't save the version.",
+      "sourceManual": "Saved",
+      "sourceAuto": "Automatic",
+      "sourceRestore": "Restored"
     }
   },
   "verification": {

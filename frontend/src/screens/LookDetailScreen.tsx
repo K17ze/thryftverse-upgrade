@@ -41,6 +41,7 @@ import { ExploreSeam, ExploreFooter, ExploreEmpty } from '../components/lookdeta
 import { LookInspectSheet } from '../components/lookdetail/LookInspectSheet';
 import { LookEditSheet } from '../components/lookdetail/LookEditSheet';
 import { LookOverflowMenu } from '../components/lookdetail/LookOverflowMenu';
+import { LookSaveToBoardSheet } from '../components/look/LookSaveToBoardSheet';
 import { LookDetailLoadingState, LookDetailErrorState } from '../components/lookdetail/LookDetailStates';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { CreatorCredentialDisclosure } from '../creator/publish/CreatorCredentialDisclosure';
@@ -171,6 +172,10 @@ export default function LookDetailScreen() {
     onLookUpdated: applyLookUpdate });
 
   const [commentsVisible, setCommentsVisible] = useState(false);
+  // Board picker (wave 87) — "Save to board" from the overflow menu. The
+  // look is loaded by the time the menu can open, so the sheet only renders
+  // with a held look.
+  const [saveToBoardVisible, setSaveToBoardVisible] = useState(false);
 
   // ── Related-feed tag filter (Pinterest `related_pins_filter_rep`) ──
   // The chip vocabulary is the source look's own tag labels — the same
@@ -527,12 +532,26 @@ export default function LookDetailScreen() {
         saveVideoBusy={saveVideoBusy}
         onClose={closeOverflow}
         onSaveVideo={() => void handleSaveVideo()}
+        onSaveToBoard={() => {
+          closeOverflow();
+          setSaveToBoardVisible(true);
+        }}
         onEdit={handleEdit}
         onDelete={handleDelete}
         onRecreate={handleRecreate}
         onRepost={handleRepost}
         onReport={handleReport}
       />
+
+      {/* Board picker — the look lands on the chosen board through the
+          canonical op path; the sheet owns its own honest outcomes. */}
+      {look ? (
+        <LookSaveToBoardSheet
+          visible={saveToBoardVisible}
+          onDismiss={() => setSaveToBoardVisible(false)}
+          look={look}
+        />
+      ) : null}
 
       {/* Owner's edit sheet — title / caption / visibility / status. The
           look is loaded at this point (the error states returned above), so

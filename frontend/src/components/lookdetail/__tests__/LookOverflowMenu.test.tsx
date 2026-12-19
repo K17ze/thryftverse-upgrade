@@ -42,6 +42,7 @@ function handlers() {
   return {
     onClose: vi.fn(),
     onSaveVideo: vi.fn(),
+    onSaveToBoard: vi.fn(),
     onEdit: vi.fn(),
     onDelete: vi.fn(),
     onRecreate: vi.fn(),
@@ -132,8 +133,19 @@ describe('Look detail overflow sheet', () => {
   it('does not offer a save it cannot keep', () => {
     const { tree } = renderSheet({ canSaveVideo: false });
     expect(labels(tree)).not.toContain('Save to camera roll');
-    // The rest of the owner menu is untouched.
-    expect(labels(tree)).toEqual(['Edit look', 'Delete look']);
+    // The rest of the owner menu is untouched — plus the curation row every
+    // viewer gets (wave 87), which sits above the audience-specific group.
+    expect(labels(tree)).toEqual(['Save to board', 'Edit look', 'Delete look']);
+  });
+
+  it('every viewer gets the save-to-board row, first — it is curation, not ownership', () => {
+    for (const isOwner of [true, false]) {
+      const { tree, handlers: h } = renderSheet({ isOwner });
+      const shown = labels(tree);
+      expect(shown[0]).toBe('Save to board');
+      act(() => { rowFor(tree, 'Save to board').props.onPress(); });
+      expect(h.onSaveToBoard).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('does not offer it in someone else’s menu', () => {

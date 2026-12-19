@@ -19,6 +19,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
 import { HorizontalRail } from '../components/HorizontalRail';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { MoodboardTrashSheet } from '../components/MoodboardTrashSheet';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AppInput } from '../components/ui/AppInput';
@@ -351,6 +352,10 @@ export default function MoodboardHomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  // Trash (wave 87) — the owner's soft-deleted boards and their way back.
+  // The sheet reads the trash on open; the home lists re-read silently after
+  // a restore so the board reappears where it belongs (propagation).
+  const [trashSheetVisible, setTrashSheetVisible] = useState(false);
 
   // ── Data loading ──
   // `silent` re-reads without replacing the list with skeletons — used when
@@ -599,6 +604,21 @@ export default function MoodboardHomeScreen() {
     <View style={styles.headerActions}>
       <AnimatedPressable
         style={styles.headerActionButton}
+        onPress={() => {
+          haptic.light();
+          setTrashSheetVisible(true);
+        }}
+        activeOpacity={0.7}
+        scaleValue={PressScale.icon}
+        hapticFeedback="light"
+        accessibilityRole="button"
+        accessibilityLabel={t('home.trash')}
+        accessibilityHint={t('home.trashHint')}
+      >
+        <AppIcon name="trash" size={IconSize.md} color="textPrimary" accessible={false} />
+      </AnimatedPressable>
+      <AnimatedPressable
+        style={styles.headerActionButton}
         onPress={handleCreateWithPosterStudio}
         activeOpacity={0.7}
         scaleValue={PressScale.icon}
@@ -622,6 +642,18 @@ export default function MoodboardHomeScreen() {
         <AppIcon name="plus" size={IconSize.lg} color="textPrimary" accessible={false} />
       </AnimatedPressable>
     </View>
+  );
+
+  // The trash sheet is reachable from the header wherever the header actions
+  // are — including the empty state, where the user's own boards may ALL be
+  // trashed (the home lists exclude them, so "no boards" and "empty trash"
+  // are different facts). The error state keeps its retry-first chrome.
+  const trashSheet = (
+    <MoodboardTrashSheet
+      visible={trashSheetVisible}
+      onDismiss={() => setTrashSheetVisible(false)}
+      onRestored={() => void loadAll(false, true)}
+    />
   );
 
   // ── Error state ──
@@ -669,6 +701,7 @@ export default function MoodboardHomeScreen() {
             onAction={handleCreatePress}
           />
         </View>
+        {trashSheet}
       </FlagshipScreen>
     );
   }
@@ -711,6 +744,7 @@ export default function MoodboardHomeScreen() {
           />
         }
       />
+      {trashSheet}
     </FlagshipScreen>
   );
 }

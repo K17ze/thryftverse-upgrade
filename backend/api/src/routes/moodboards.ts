@@ -12,6 +12,11 @@ import {
   type MediaPlaceholderSource,
 } from '../lib/media/mediaPlaceholder.js';
 import { resolveVisibleLookSources, type LookSourceProjection } from './looks.js';
+import {
+  buildMoodboardSnapshot,
+  insertMoodboardVersion,
+  type MoodboardSnapshot,
+} from '../lib/moodboardSnapshot.js';
 // The private-profile privacy policy is the shared gate authority
 // (lib/socialPrivacyGate.ts, owned by the profile surface). A private
 // profile hides its social content — Looks AND Boards — from non-followers;
@@ -37,6 +42,10 @@ const listMoodboardsQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   q: z.string().trim().max(120).optional(),
   theme: z.string().trim().max(80).optional(),
+  // Trash view (wave 87): owner-only listing of soft-deleted boards. The
+  // default list never carries trashed rows; this flag inverts the predicate
+  // for the restore surface and nothing else.
+  trashed: z.coerce.boolean().default(false),
 });
 
 const publicMoodboardsQuerySchema = listMoodboardsQuerySchema.extend({
@@ -202,33 +211,9 @@ type MoodboardCommentRow = {
   author_avatar: string | null;
 };
 
-type MoodboardSnapshot = {
-  title: string;
-  description: string;
-  theme: string;
-  visibility: string;
-  items: Array<{
-    id: string;
-    listingId: string | null;
-    // Added by migration 318; optional so snapshots taken before the column
-    // set existed still restore cleanly.
-    sourceType?: string | null;
-    sourceLookId?: string | null;
-    mediaAssetId?: string | null;
-    mediaType?: string | null;
-    mediaUrl: string;
-    posterUrl?: string | null;
-    title: string;
-    priceGbp: string | number;
-    caption?: string | null;
-    aspectRatio?: string | number | null;
-    positionX: string | number;
-    positionY: string | number;
-    rotation: string | number;
-    scale: string | number;
-    sortOrder: number;
-  }> | null;
-};
+// The snapshot shape lives in lib/moodboardSnapshot.ts — the manual version
+// route, the restore checkpoint and the publish checkpoint all build the
+// same document through the shared builder.
 
 const moodboardTopic = (boardId: string) => `moodboard:${boardId}`;
 
@@ -925,10 +910,15 @@ export function registerMoodboardRoutes({
   // their own private boards here.
   app.get('/me/moodboards', async (request) => {
     const actorUserId = resolveAuthenticatedUserId(request);
-    const { limit, offset, q, theme } = listMoodboardsQuerySchema.parse(request.query);
+    const { limit, offset, q, theme, trashed } = listMoodboardsQuerySchema.parse(request.query);
 
     const params: Array<string | number> = [actorUserId];
-    let whereClause = `WHERE m.deleted_at IS NULL AND (
+    // Trash view: the owner's soft-deleted boards only. Trash is the owner's
+    // affordance — delete and restore are both owner-only — so a member never
+    // sees the owner's trash through this list.
+    let whereClause = trashed
+      ? `WHERE m.deleted_at IS NOT NULL AND m.creator_id = $1`
+      : `WHERE m.deleted_at IS NULL AND (
       m.creator_id = $1
       OR EXISTS (
         SELECT 1 FROM moodboard_members mm
@@ -1424,6 +1414,32 @@ export function registerMoodboardRoutes({
           await client.query('ROLLBACK');
           reply.code(403);
           return { ok: false, error: 'Forbidden: insufficient capability' };
+        }
+        // Retire the board's published story in the SAME transaction
+        // (wave 87). The story's frame renders the LIVE board; a story
+        // backed by a trashed board is a public error frame for every
+        // viewer, so it cannot survive the board. Restoring the board does
+        // not resurrect the story — republishing is the path back.
+        const publishedResult = await client.query<{ published_poster_id: string | null }>(
+          `SELECT published_poster_id FROM moodboards WHERE id = $1 LIMIT 1`,
+          [moodboardId]
+        );
+        const publishedPosterId = publishedResult.rows[0]?.published_poster_id ?? null;
+        if (publishedPosterId) {
+          const storyResult = await client.query<{ id: string }>(
+            `SELECT story_id AS id FROM posters WHERE id = $1 LIMIT 1`,
+            [publishedPosterId]
+          );
+          const storyId = storyResult.rows[0]?.id;
+          if (storyId) {
+            // poster_stories → posters cascades; the board link is cleared
+            // with it so the column never names a deleted poster.
+            await client.query(`DELETE FROM poster_stories WHERE id = $1`, [storyId]);
+          }
+          await client.query(
+            `UPDATE moodboards SET published_poster_id = NULL WHERE id = $1`,
+            [moodboardId]
+          );
         }
         await client.query(
           `UPDATE moodboards SET deleted_at = NOW(), revision = revision + 1, updated_at = NOW(), updated_by = $1 WHERE id = $2`,
@@ -3131,12 +3147,12 @@ export function registerMoodboardRoutes({
 
         const boardRevision = Number(board.revision);
 
-        const snapshotResult = await client.query<{ snapshot: MoodboardSnapshot }>(
-          `SELECT jsonb_build_object('title', m.title, 'description', m.description, 'theme', m.theme, 'visibility', m.visibility, 'items', (SELECT jsonb_agg(jsonb_build_object('id', mi.id, 'listingId', mi.listing_id, 'sourceType', mi.source_type, 'sourceLookId', mi.source_look_id, 'mediaAssetId', mi.media_asset_id, 'mediaType', mi.media_type, 'mediaUrl', mi.media_url, 'posterUrl', mi.poster_url, 'title', mi.title, 'priceGbp', mi.price_gbp, 'caption', mi.caption, 'aspectRatio', mi.aspect_ratio, 'positionX', mi.position_x, 'positionY', mi.position_y, 'rotation', mi.rotation, 'scale', mi.scale, 'sortOrder', mi.sort_order) ORDER BY mi.sort_order) FROM moodboard_items mi WHERE mi.moodboard_id = m.id AND mi.deleted_at IS NULL)) AS snapshot FROM moodboards m WHERE m.id = $1`,
-          [moodboardId]
-        );
-
-        const snapshot = snapshotResult.rows[0].snapshot;
+        const snapshot = await buildMoodboardSnapshot(client, moodboardId);
+        if (!snapshot) {
+          await client.query('ROLLBACK');
+          reply.code(404);
+          return { ok: false, error: 'Moodboard not found' };
+        }
 
         const insertResult = await client.query<{
           id: string;
@@ -3249,8 +3265,19 @@ export function registerMoodboardRoutes({
   /**
    * Restore a board from a version snapshot.
    * Owner-only. Creates a new revision from the snapshot — history is
-   * never overwritten. All current items are soft-deleted and re-inserted
-   * from the snapshot with new ids.
+   * never overwritten.
+   *
+   * Comment preservation (wave 87): the restore re-inserts snapshot items
+   * under their ORIGINAL ids instead of minting fresh ones. `moodboard_comments
+   * .item_id` is an unenforced anchor (plain TEXT, no FK), so the old
+   * delete-then-reinsert-with-new-ids flow left every anchored comment
+   * pointing at a dead row. Items the restore removes (added after the
+   * snapshot) keep their comments by re-anchoring them to the board itself —
+   * the comment content survives, its anchor becomes the board.
+   *
+   * Reversibility (wave 87): the pre-restore state is checkpointed as an
+   * 'auto' version BEFORE anything is overwritten, so a restore can itself
+   * be restored — the promise the confirm copy has always made.
    */
   app.post<{ Params: { moodboardId: string; versionId: string } }>(
     '/moodboards/:moodboardId/versions/:versionId/restore',
@@ -3288,14 +3315,83 @@ export function registerMoodboardRoutes({
         const boardRevision = Number(board.revision);
         const now = new Date();
 
-        await client.query(
-          `UPDATE moodboard_items SET deleted_at = NOW(), revision = revision + 1 WHERE moodboard_id = $1 AND deleted_at IS NULL`,
+        // 1. Checkpoint the state about to be overwritten — the restore is
+        //    reversible, and the history sheet's promise ("a new version is
+        //    created from the current state first") becomes true. Skips
+        //    silently when a version already stands at this revision (it IS
+        //    the current state — every write bumps the revision).
+        const preRestoreSnapshot = await buildMoodboardSnapshot(client, moodboardId);
+        if (preRestoreSnapshot) {
+          await insertMoodboardVersion(client, {
+            versionId: randomUUID(),
+            boardId: moodboardId,
+            revision: boardRevision,
+            snapshot: preRestoreSnapshot,
+            label: null,
+            createdBy: actorUserId,
+            source: 'auto',
+          });
+        }
+
+        // 2. Determine which live items the restore removes: those not named
+        //    by the snapshot. They are soft-deleted and their comments
+        //    re-anchored to the board (step 4).
+        const snapshotItemIds = new Set((snapshot.items ?? []).map((it) => it.id));
+        const removedResult = await client.query<{ id: string }>(
+          `SELECT id FROM moodboard_items WHERE moodboard_id = $1 AND deleted_at IS NULL`,
           [moodboardId]
         );
+        const removedItemIds = removedResult.rows
+          .map((r) => r.id)
+          .filter((id) => !snapshotItemIds.has(id));
 
+        if (removedItemIds.length > 0) {
+          await client.query(
+            `UPDATE moodboard_items SET deleted_at = NOW(), revision = revision + 1
+             WHERE moodboard_id = $1 AND deleted_at IS NULL AND id = ANY($2::text[])`,
+            [moodboardId, removedItemIds]
+          );
+        }
+
+        // 3. Re-insert the snapshot's items under their ORIGINAL ids. An item
+        //    the board still carries (live or soft-deleted since the snapshot)
+        //    is updated back to the snapshot's fields; one with no row at all
+        //    is inserted. Either way the id — and every comment anchored to
+        //    it — survives the restore.
         const items = snapshot.items ?? [];
         for (const item of items) {
-          const newItemId = randomUUID();
+          const updated = await client.query(
+            `UPDATE moodboard_items SET
+               deleted_at = NULL, listing_id = $3, source_type = $4, source_look_id = $5,
+               media_url = $6, poster_url = $7, media_type = $8, media_asset_id = $9,
+               title = $10, price_gbp = $11, caption = $12, aspect_ratio = $13,
+               position_x = $14, position_y = $15, rotation = $16, scale = $17,
+               sort_order = $18, revision = $19
+             WHERE id = $1 AND moodboard_id = $2`,
+            [
+              item.id,
+              moodboardId,
+              item.listingId ?? null,
+              item.sourceType ?? (item.listingId ? 'listing' : 'media'),
+              item.sourceLookId ?? null,
+              item.mediaUrl,
+              item.posterUrl ?? '',
+              item.mediaType === 'video' ? 'video' : 'image',
+              item.mediaAssetId ?? null,
+              item.title,
+              Number(item.priceGbp),
+              item.caption ?? '',
+              clampAspectRatio(item.aspectRatio == null ? undefined : Number(item.aspectRatio)),
+              Number(item.positionX),
+              Number(item.positionY),
+              Number(item.rotation),
+              Number(item.scale),
+              Number(item.sortOrder),
+              boardRevision + 1,
+            ]
+          );
+          if ((updated.rowCount ?? 0) > 0) continue;
+
           await client.query(
             `INSERT INTO moodboard_items
               (id, moodboard_id, listing_id, source_type, source_look_id,
@@ -3304,7 +3400,7 @@ export function registerMoodboardRoutes({
                position_x, position_y, rotation, scale, sort_order, created_at, revision)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
             [
-              newItemId,
+              item.id,
               moodboardId,
               item.listingId ?? null,
               item.sourceType ?? (item.listingId ? 'listing' : 'media'),
@@ -3328,17 +3424,33 @@ export function registerMoodboardRoutes({
           );
         }
 
+        // 4. Comments anchored to items the restore removed become board-level
+        //    comments — the content survives, the dead anchor does not.
+        if (removedItemIds.length > 0) {
+          await client.query(
+            `UPDATE moodboard_comments SET item_id = NULL, updated_at = NOW()
+             WHERE board_id = $1 AND item_id = ANY($2::text[])`,
+            [moodboardId, removedItemIds]
+          );
+        }
+
         const updateResult = await client.query<{ revision: string | number }>(
           `UPDATE moodboards SET title = $1, description = $2, theme = $3, visibility = $4, revision = revision + 1, updated_at = NOW(), updated_by = $5 WHERE id = $6 RETURNING revision`,
           [snapshot.title, snapshot.description, snapshot.theme, snapshot.visibility, actorUserId, moodboardId]
         );
         const newRevision = Number(updateResult.rows[0].revision);
 
-        const restoreVersionId = randomUUID();
-        await client.query(
-          `INSERT INTO moodboard_versions (id, board_id, revision, snapshot, created_by, source) VALUES ($1, $2, $3, $4, $5, 'restore')`,
-          [restoreVersionId, moodboardId, newRevision, JSON.stringify(snapshot), actorUserId]
-        );
+        // 5. Checkpoint the restored state itself so the history reads
+        //    truthfully at the new revision.
+        await insertMoodboardVersion(client, {
+          versionId: randomUUID(),
+          boardId: moodboardId,
+          revision: newRevision,
+          snapshot,
+          label: null,
+          createdBy: actorUserId,
+          source: 'restore',
+        });
 
         const result = await client.query<MoodboardRow>(
           `SELECT ${MOODBOARD_SELECT_COLUMNS}

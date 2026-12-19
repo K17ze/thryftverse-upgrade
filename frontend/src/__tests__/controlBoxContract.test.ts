@@ -277,6 +277,12 @@ const FLOOR_REGISTER = [
   'components/MoodboardCommentsSheet.tsx sendButton', // comment send pill — 40 until measured; now the 44 floor and growable
   'components/MoodboardVersionHistorySheet.tsx restoreButton', // version restore — 32 until measured; now the 44 floor and growable
   'components/MoodboardVersionHistorySheet.tsx retryButton', // history retry — 36 until measured; now the 44 floor and growable
+  // Wave 87 (moodboard trash + look board picker): the same sheet-action
+  // grammar as the version history's restore/retry — a commit or recovery
+  // action inside a sheet body, so it carries the 44 floor, not a row box.
+  'components/MoodboardTrashSheet.tsx restoreButton', // trash restore — the row's commit action, the version history's restore grammar
+  'components/MoodboardTrashSheet.tsx retryButton', // trash load retry — quiet recovery action in the state block
+  'components/look/LookSaveToBoardSheet.tsx retryButton', // picker load retry — quiet recovery action in the state block
   'components/notifications/SocialNotificationRow.tsx avatarWrap', // profile target around the 40 dp avatar — reached 56 only via hitSlop={8}; now a declared 44 dp box
   'components/commerce/CommerceMediaStage.tsx countBadge', // "1/8" photo-count pill over the media pager — the gallery's "see all N photos" entry; keeps its drawn pill size but declares a 44 dp target so the item page can open the full-screen gallery from the photo count
   'components/itemdetail/ItemDetailQuantitySelector.tsx valueBox', // the readout between two 44 dp stepper buttons — a display cell in a compact stepper, not a tappable row; the buttons beside it carry the targets

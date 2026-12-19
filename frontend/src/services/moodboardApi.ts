@@ -693,6 +693,27 @@ export async function restoreMoodboard(moodboardId: string): Promise<Moodboard> 
 }
 
 /**
+ * Soft-delete (trash) a moodboard. Owner-only. The board leaves every list
+ * and becomes restorable from the trash until then — it is never hard-deleted
+ * by this call. Errors propagate.
+ */
+export async function deleteMoodboard(moodboardId: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(
+    `/moodboards/${moodboardId}`,
+    { method: 'DELETE' },
+  );
+}
+
+/**
+ * The signed-in user's trashed boards (owner-only) — the restore surface's
+ * source. Ordered by the trash time (a delete bumps updated_at).
+ */
+export async function fetchTrashedMoodboards(): Promise<Moodboard[]> {
+  const data = await fetchJson<ApiMoodboardListResponse>('/me/moodboards?trashed=true&limit=50');
+  return data.items.map(mapApiMoodboard);
+}
+
+/**
  * Resolve a theme by its ID synchronously using LOCAL_THEME_FALLBACK.
  * Used by the editor before fetchMoodboardThemes() has loaded.
  */
@@ -988,18 +1009,25 @@ export async function pinMoodboardVersion(
  * Publish a moodboard as a poster story. Creates a poster story with
  * contentType='moodboard' that references this board. The poster viewer
  * renders the moodboard canvas interactively. Returns the story ID.
+ *
+ * `publishKey` is the publish-intent identity (wave 87): the same key
+ * derives the same story on the server, so a retry after a dropped response
+ * replays the original publish instead of minting a duplicate poster. One
+ * key per intent — minted when the user commits to publishing, reused across
+ * that intent's retries, never shared across two intentional publishes.
  */
 export async function publishMoodboardAsPoster(
   moodboardId: string,
-  options?: { caption?: string; expiryHours?: number },
-): Promise<{ storyId: string }> {
+  options?: { caption?: string; expiryHours?: number; publishKey?: string },
+): Promise<{ storyId: string; idempotentReplay?: boolean }> {
   const body: Record<string, unknown> = {
     moodboardId,
   };
   if (options?.caption) body.caption = options.caption;
   if (options?.expiryHours) body.expiresInHours = options.expiryHours;
-  const data = await fetchJson<{ ok: boolean; storyId: string }>(`/poster-stories/moodboard`, {
+  if (options?.publishKey) body.publishKey = options.publishKey;
+  const data = await fetchJson<{ ok: boolean; storyId: string; idempotentReplay?: boolean }>(`/poster-stories/moodboard`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  return { storyId: data.storyId };
+  return { storyId: data.storyId, idempotentReplay: data.idempotentReplay };
 }

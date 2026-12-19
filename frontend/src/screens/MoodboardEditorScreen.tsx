@@ -50,6 +50,7 @@ import { MoodboardCommentsSheet } from '../components/MoodboardCommentsSheet';
 import { MoodboardVersionHistorySheet } from '../components/MoodboardVersionHistorySheet';
 import { MoodboardConflictCompareSheet } from '../components/MoodboardConflictCompareSheet';
 import { MoodboardSettingsSheet } from '../components/MoodboardSettingsSheet';
+import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useHaptic } from '../hooks/useHaptic';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -267,7 +268,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
     publishing,
     handlePublishAsPoster,
     handleBoardSettingsSave,
-    handleAddLookItem } = mutations;
+    handleAddLookItem,
+    handleDeleteBoard } = mutations;
   const {
     canUndo,
     canRedo,
@@ -297,6 +299,9 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   // name to edit the board's metadata is the native grammar (Pinterest's
   // board-edit affordance). No seventh icon joins the header row.
   const [settingsSheetVisible, setSettingsSheetVisible] = useState(false);
+  // Publish confirmation — the publish makes the board publicly visible as a
+  // timed story, so the commit is stated before it happens (§11 truthful UI).
+  const [publishConfirmVisible, setPublishConfirmVisible] = useState(false);
 
   useEffect(() => {
     if (!canEdit && multiSelectMode) handleCancelMultiSelect();
@@ -415,6 +420,39 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       targetId: moodboard.id,
     });
   }, [moodboard, canReportBoard, haptic, nav]);
+
+  // ── Publish gate ──
+  // A private board's content is member-only; publishing it as a story would
+  // create a PUBLIC story whose body every non-member opens as an error —
+  // the server refuses it (BOARD_PRIVATE) and the gate says so here, before
+  // a request is sent. A public board confirms the commit (timed public
+  // visibility) before the idempotent publish runs.
+  const handlePublishPress = useCallback(() => {
+    if (!moodboard || !canEdit || publishing) return;
+    haptic.light();
+    if (!moodboard.isPublic) {
+      show(t('hooks.publishPrivateBlocked'), 'info');
+      return;
+    }
+    setPublishConfirmVisible(true);
+  }, [moodboard, canEdit, publishing, haptic, show, t]);
+
+  // ── Delete (trash) the board — owner-only, confirmed in the settings sheet ──
+  // On a landed trash move the editor leaves the board behind: the truthful
+  // destination is wherever the user came from (home refetches on focus and
+  // the board is gone from its rail).
+  const handleDeleteBoardConfirmed = useCallback(async (): Promise<boolean> => {
+    const deleted = await handleDeleteBoard();
+    if (deleted) {
+      setSettingsSheetVisible(false);
+      if (nav.canGoBack()) {
+        nav.goBack();
+      } else {
+        nav.navigate('MoodboardHome');
+      }
+    }
+    return deleted;
+  }, [handleDeleteBoard, nav]);
 
   // ── Header actions — transparent 44pt icon targets (AGENTS.md §4) ──
   const headerActions = (
@@ -567,7 +605,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
       </AnimatedPressable>}
       {canEdit && <AnimatedPressable
         style={styles.headerActionButton}
-        onPress={handlePublishAsPoster}
+        onPress={handlePublishPress}
         activeOpacity={0.7}
         scaleValue={PressScale.icon}
         hapticFeedback="light"
@@ -835,6 +873,7 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             onDismiss={() => setVersionHistoryVisible(false)}
             moodboardId={moodboard.id}
             isOwner={isOwner}
+            canSaveVersion={canEdit}
             onRestored={() => void loadAll()}
           />}
           {canEdit && <MoodboardSettingsSheet
@@ -842,7 +881,23 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
             onDismiss={() => setSettingsSheetVisible(false)}
             moodboard={moodboard}
             onSave={handleBoardSettingsSave}
+            isOwner={isOwner}
+            onDelete={handleDeleteBoardConfirmed}
           />}
+          {/* Publish confirmation — states what the commit does before it
+              happens: the board goes live as a timed story. */}
+          <ConfirmationSheet
+            visible={publishConfirmVisible}
+            onDismiss={() => setPublishConfirmVisible(false)}
+            title={t('hooks.publishConfirmTitle')}
+            message={t('hooks.publishConfirmMessage')}
+            confirmLabel={t('hooks.publishConfirmCta')}
+            variant="default"
+            onConfirm={() => {
+              setPublishConfirmVisible(false);
+              void handlePublishAsPoster();
+            }}
+          />
           {canEdit && <MoodboardConflictCompareSheet
             visible={conflictCompareVisible}
             onDismiss={() => setConflictCompareVisible(false)}

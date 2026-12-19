@@ -1,9 +1,10 @@
-import crypto from 'node:crypto';
+import crypto, { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { validateCompositionDocument } from '../lib/compositionValidation.js';
+import { buildMoodboardSnapshot, insertMoodboardVersion } from '../lib/moodboardSnapshot.js';
 import {
   mediaAssetPlaceholderByIdSql,
   projectMediaPlaceholder,
@@ -385,18 +386,35 @@ async function enrichPosterStory(
 // â”€â”€ Poster Stories API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 // POST /poster-stories/moodboard â€” publish a moodboard as a poster story
+//
+// Idempotent creation (wave 87). A retry that lands after the original
+// commit â€” dropped response, relaunch, offline replay â€” carries the same
+// `publishKey` and derives the SAME story/poster ids, so the insert skips
+// and the original story replays instead of minting a duplicate poster.
+// The key is the client's intent identity: one publish intent, one key,
+// reused across its retries; a new intent mints a new key.
+//
+// Private boards are refused (fail-closed). The story would be publicly
+// distributed while its frame renders the LIVE board, and the board's own
+// read gate 404s the content for every non-member â€” a public story whose
+// body is an error frame for everyone but the owner. The board's content
+// never leaks (the detail read gates it), but the public shell is a broken
+// artifact, so the publish is rejected with an actionable reason.
 app.post('/poster-stories/moodboard', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const bodySchema = z.object({
     moodboardId: z.string().min(2).max(120),
     caption: z.string().max(2200).default(''),
     expiresInHours: z.number().int().min(1).max(168).default(24),
+    // Client-minted publish-intent key. Optional for backward compatibility
+    // with shipped clients; the current client always sends one.
+    publishKey: z.string().trim().min(8).max(160).optional(),
   });
   const payload = bodySchema.parse(request.body);
 
   // Validate the moodboard exists, is not deleted, and the actor has access
-  const boardResult = await db.query<{ id: string; creator_id: string; deleted_at: string | null }>(
-    `SELECT id, creator_id, deleted_at FROM moodboards WHERE id = $1 LIMIT 1`,
+  const boardResult = await db.query<{ id: string; creator_id: string; deleted_at: string | null; visibility: string; published_poster_id: string | null }>(
+    `SELECT id, creator_id, deleted_at, visibility, published_poster_id FROM moodboards WHERE id = $1 LIMIT 1`,
     [payload.moodboardId]
   );
   if (!boardResult.rowCount || boardResult.rows[0].deleted_at) {
@@ -404,6 +422,16 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
     return { ok: false, error: 'Moodboard not found' };
   }
   const board = boardResult.rows[0];
+
+  // Private boards cannot back a public story (see the route note above).
+  if (board.visibility === 'private') {
+    reply.code(422);
+    return {
+      ok: false,
+      code: 'BOARD_PRIVATE',
+      error: 'This board is private â€” only you and your collaborators can open it. Make the board public to publish it as a story.',
+    };
+  }
 
   // Check membership: creator or active member can publish
   const isCreator = board.creator_id === actorUserId;
@@ -420,26 +448,98 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
     return { ok: false, error: 'Forbidden: not a member of this moodboard' };
   }
 
-  const storyId = `ps_mb_${payload.moodboardId}_${Date.now()}`;
-  const frameId = `frame_mb_${payload.moodboardId}_${Date.now()}`;
-  const posterId = `poster_mb_${payload.moodboardId}_${Date.now()}`;
+  // Deterministic ids from the publish key make the create replayable: the
+  // same key always derives the same ids, so ON CONFLICT resolves a retry
+  // to the original row instead of a duplicate story. Without a key the
+  // legacy timestamp ids stand (shipped clients keep working; they keep
+  // their duplicate-on-retry exposure â€” honest, not hidden).
+  const keySuffix = payload.publishKey
+    ? crypto.createHash('sha256').update(payload.publishKey).digest('hex').slice(0, 24)
+    : null;
+  const storyId = keySuffix
+    ? `ps_mb_${payload.moodboardId}_${keySuffix}`
+    : `ps_mb_${payload.moodboardId}_${Date.now()}`;
+  const posterId = keySuffix
+    ? `poster_mb_${payload.moodboardId}_${keySuffix}`
+    : `poster_mb_${payload.moodboardId}_${Date.now()}`;
   const expiresAt = new Date(Date.now() + payload.expiresInHours * 3600_000).toISOString();
 
   const client = await db.connect();
   try {
     await client.query('BEGIN');
 
-    // Create the story with moodboard content type
-    await client.query(
+    // Replay path: the story row for this key already exists. Verify it is
+    // the actor's and return the original result â€” never a second story.
+    if (keySuffix) {
+      const existing = await client.query<{ creator_id: string }>(
+        `SELECT creator_id FROM poster_stories WHERE id = $1 LIMIT 1`,
+        [storyId]
+      );
+      if (existing.rowCount) {
+        if (existing.rows[0].creator_id !== actorUserId && request.authUser?.role !== 'admin') {
+          await client.query('ROLLBACK');
+          reply.code(403);
+          return { ok: false, error: 'Forbidden: this publish key belongs to another creator' };
+        }
+        await client.query('COMMIT');
+        return { ok: true, storyId, idempotentReplay: true };
+      }
+    }
+
+    // First-publish checkpoint (wave 87): the state that goes live is
+    // preserved as an 'auto' version so the board can be restored to what
+    // was published. Skips silently when a version already stands at this
+    // revision or the snapshot cannot be read â€” a checkpoint never fails a
+    // publish.
+    if (!board.published_poster_id) {
+      const snapshot = await buildMoodboardSnapshot(client, payload.moodboardId);
+      if (snapshot) {
+        const boardRevisionResult = await client.query<{ revision: string | number }>(
+          `SELECT revision FROM moodboards WHERE id = $1 LIMIT 1`,
+          [payload.moodboardId]
+        );
+        await insertMoodboardVersion(client, {
+          versionId: randomUUID(),
+          boardId: payload.moodboardId,
+          revision: Number(boardRevisionResult.rows[0]?.revision ?? 0),
+          snapshot,
+          label: null,
+          createdBy: actorUserId,
+          source: 'auto',
+        });
+      }
+    }
+
+    // Create the story with moodboard content type. ON CONFLICT keeps a
+    // concurrent same-key insert from minting a second story: the loser's
+    // transaction finds the winner's row on replay above.
+    const storyInsert = await client.query(
       `INSERT INTO poster_stories (id, creator_id, audience, allow_replies, allow_reactions, status, expires_at, content_type, moodboard_id)
-       VALUES ($1, $2, 'public', true, true, 'active', $3, 'moodboard', $4)`,
+       VALUES ($1, $2, 'public', true, true, 'active', $3, 'moodboard', $4)
+       ON CONFLICT (id) DO NOTHING`,
       [storyId, actorUserId, expiresAt, payload.moodboardId]
     );
+    if (!storyInsert.rowCount) {
+      // A concurrent same-key publish won the row between our replay check
+      // and our insert. Resolve to that row rather than failing or duplicating.
+      const winner = await client.query<{ creator_id: string }>(
+        `SELECT creator_id FROM poster_stories WHERE id = $1 LIMIT 1`,
+        [storyId]
+      );
+      if (winner.rowCount && winner.rows[0].creator_id === actorUserId) {
+        await client.query('COMMIT');
+        return { ok: true, storyId, idempotentReplay: true };
+      }
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return { ok: false, code: 'PUBLISH_KEY_TAKEN', error: 'This publish key is already in use' };
+    }
 
     // Create a single frame that references the moodboard
     await client.query(
       `INSERT INTO posters (id, creator_id, story_id, media_url, caption, media_type, layout, status, expiry_hours, content_type, moodboard_id)
-       VALUES ($1, $2, $3, '', $4, 'text', 'single', 'published', $5, 'moodboard', $6)`,
+       VALUES ($1, $2, $3, '', $4, 'text', 'single', 'published', $5, 'moodboard', $6)
+       ON CONFLICT (id) DO NOTHING`,
       [posterId, actorUserId, storyId, payload.caption, payload.expiresInHours, payload.moodboardId]
     );
 
@@ -1718,6 +1818,16 @@ app.delete('/poster-stories/:storyId', async (request, reply) => {
     return { ok: false, error: 'Forbidden' };
   }
 
+  // Clear the board link BEFORE the cascade removes the poster rows —
+  // `moodboards.published_poster_id` would otherwise point at a deleted
+  // poster forever (wave 87: the column is only truthful while the poster
+  // it names exists).
+  await db.query(
+    `UPDATE moodboards SET published_poster_id = NULL
+     WHERE published_poster_id IN (SELECT id FROM posters WHERE story_id = $1)`,
+    [storyId]
+  );
+
   await db.query(`DELETE FROM poster_stories WHERE id = $1`, [storyId]);
   return { ok: true };
 });
@@ -1743,6 +1853,13 @@ app.delete('/poster-frames/:frameId', async (request, reply) => {
   }
 
   const storyId = frame.story_id;
+  // A moodboard story's single frame IS its published poster — clear the
+  // board link before the row goes so published_poster_id never points at a
+  // deleted poster (wave 87).
+  await db.query(
+    `UPDATE moodboards SET published_poster_id = NULL WHERE published_poster_id = $1`,
+    [frameId]
+  );
   await db.query(`DELETE FROM posters WHERE id = $1`, [frameId]);
 
   // Check if any frames remain

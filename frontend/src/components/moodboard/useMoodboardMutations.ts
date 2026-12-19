@@ -15,7 +15,7 @@
  * non-persisted outcome reconciles the optimistic state against server
  * truth so the canvas never claims an edit the server did not accept.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useHaptic } from '../../hooks/useHaptic';
 import { useToast } from '../../context/ToastContext';
@@ -24,6 +24,7 @@ import { clearMoodboardOutboxForBoard } from '../../storage/moodboardOutbox';
 import { createStableId } from '../../utils/createStableId';
 import { namespaceT } from '../../i18n/i18n';
 import {
+  deleteMoodboard,
   publishMoodboardAsPoster,
   type Moodboard,
   type MoodboardItem,
@@ -523,6 +524,15 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
   );
 
   // ── Publish the moodboard as a poster to the user's feed ──
+  // Idempotent creation (wave 87). The publish intent carries a client-minted
+  // key from the moment the user confirms until a definitive outcome: a retry
+  // after a dropped response reuses the key, so the server replays the
+  // original publish instead of minting a duplicate poster. The key is held
+  // through an unresolved outcome — network ambiguity, or the offline
+  // hand-off where the queue owns the intent — and cleared on a definitive
+  // one (success, or a rejection the server answered before rolling back).
+  // A later publish is a new intent with a new key.
+  const publishIntentKeyRef = useRef<string | null>(null);
   const handlePublishAsPoster = useCallback(async () => {
     // Publish feedback comes from the `moodboard` namespace — the same catalogue
     // the editor surfaces use. Resolved per use, so it follows the active language.
@@ -530,17 +540,68 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     if (!moodboard || !canEdit) return;
     haptic.medium();
     setPublishing(true);
+    if (!publishIntentKeyRef.current) {
+      publishIntentKeyRef.current = createStableId('pub');
+    }
+    const publishKey = publishIntentKeyRef.current;
     try {
-      await publishMoodboardAsPoster(moodboard.id);
+      await publishMoodboardAsPoster(moodboard.id, { publishKey });
+      // Definitive success — the intent is done; a future publish is new.
+      publishIntentKeyRef.current = null;
       haptic.success();
       show(t('hooks.published'), 'success');
-    } catch {
+    } catch (error) {
       haptic.error();
-      show(t('hooks.publishFailed'), 'error');
+      const details = (error as { details?: { status?: string; error?: string } } | null)?.details;
+      const status = (error as { status?: number } | null)?.status;
+      if (details?.status === 'queued') {
+        // Offline hand-off: the intent is durably queued WITH this key and
+        // submits on reconnect — not a failure, not yet a success. The key
+        // stays held so a re-tap cannot queue a second, competing publish.
+        show(t('hooks.publishQueued'), 'info');
+      } else if (status === undefined) {
+        // Unresolved outcome — the request may have committed before the
+        // response was lost. Keep the key; the next tap retries safely
+        // instead of duplicating the poster (§37.7: unknown is not success).
+        show(t('hooks.publishUnconfirmed'), 'error');
+      } else {
+        // Definitive rejection — the server answered (and this route rolls
+        // back before answering an error), so the intent failed. Clear the
+        // key; surface the server's own reason when it carries one.
+        publishIntentKeyRef.current = null;
+        const serverMessage = details?.error;
+        show(
+          typeof serverMessage === 'string' && serverMessage.trim()
+            ? serverMessage
+            : t('hooks.publishFailed'),
+          'error',
+        );
+      }
     } finally {
       setPublishing(false);
     }
   }, [moodboard, canEdit, haptic, show]);
+
+  // ── Delete (trash) the board ──
+  // Owner-only soft delete: the board leaves every list and becomes
+  // restorable from the trash — it is never hard-deleted here. The backend
+  // retires the board's published story in the same transaction (a story
+  // backed by a trashed board renders an error frame for every viewer);
+  // restoring the board does not resurrect that story — republishing is the
+  // path back. Returns whether the trash move landed so the caller can
+  // navigate; the failure is stated here, honestly.
+  const handleDeleteBoard = useCallback(async (): Promise<boolean> => {
+    if (!moodboard || !isOwner) return false;
+    haptic.warning();
+    try {
+      await deleteMoodboard(moodboard.id);
+      return true;
+    } catch {
+      haptic.error();
+      show(namespaceT('moodboard')('hooks.deleteBoardFailed'), 'error');
+      return false;
+    }
+  }, [moodboard, isOwner, haptic, show]);
 
   return {
     publishing,
@@ -555,5 +616,6 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     handleBoardSettingsSave,
     handleKeepLocalVersion,
     handleKeepServerVersion,
-    handlePublishAsPoster };
+    handlePublishAsPoster,
+    handleDeleteBoard };
 }
