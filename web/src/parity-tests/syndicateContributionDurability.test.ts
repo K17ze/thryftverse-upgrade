@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // The wallet hook in syndicate-queries' import chain reaches
-// SessionProvider.tsx (JSX), which this node-environment parity runner does
-// not transform. The lifecycle under test never renders a session — the
-// mock keeps the module graph loadable without dragging JSX in.
+// SessionProvider.tsx. The lifecycle under test never renders a session —
+// the mock keeps the session out of the module graph. (Wave 76 lifted the
+// runner's no-JSX limit — iconButtonAccessibility.test.ts renders through
+// it; this mock stands on the lifecycle, not the transform.)
 vi.mock('@/lib/session/SessionProvider', () => ({
   useSession: () => ({ user: null, isGuest: true }),
 }));

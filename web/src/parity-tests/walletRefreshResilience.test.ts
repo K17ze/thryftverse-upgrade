@@ -19,8 +19,9 @@ import { fileURLToPath } from 'node:url';
  *
  * The transport is mocked at fetchJson (the established technique) so
  * fetchWallet and the real QueryClient run against controlled wire
- * responses; the surface split is pinned by source scan (the node parity
- * runner cannot render components).
+ * responses; the surface split is pinned by source scan — the wallet
+ * surfaces are provider-bound containers (rendering them would need the
+ * app's providers), while the query contract itself runs behaviorally.
  */
 
 vi.hoisted(() => {
@@ -32,10 +33,10 @@ vi.mock('@/lib/api/http', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/http')>();
   return { ...actual, fetchJson: transport.fetchJson };
 });
-// The wallet hook's import chain reaches SessionProvider.tsx (JSX), which
-// this node-environment parity runner does not transform — the technique
-// syndicateContributionDurability.test.ts established. The lifecycle under
-// test never renders a session.
+// The wallet hook's import chain reaches SessionProvider.tsx — the
+// technique syndicateContributionDurability.test.ts established. The
+// lifecycle under test never renders a session; the mock keeps the
+// session out of the module graph.
 vi.mock('@/lib/session/SessionProvider', () => ({
   useSession: () => ({ user: null, isGuest: true }),
 }));

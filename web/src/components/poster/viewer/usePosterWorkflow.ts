@@ -250,7 +250,7 @@ export function usePosterWorkflow(id: string) {
   const share = useShare();
   const { user: me } = useSession();
   const hydrated = useHydrated();
-  const { data, isLoading } = usePoster(id);
+  const { data, isLoading, isError, refetch } = usePoster(id);
   const { data: rail } = usePosterRail();
   const queryClient = useQueryClient();
   const { requireAuth, wall } = useSignupWall();
@@ -610,6 +610,17 @@ export function usePosterWorkflow(id: string) {
 
   const isRemoved = hydrated && !!data?.story && removedStoryIds.includes(data.id);
 
+  // Load-channel honesty (native PosterViewerScreen's loadError split):
+  // a story that 404s resolves to null — "unavailable" is a verified
+  // absence. A THROWN read (network drop, 5xx) is a different fact: the
+  // viewer cannot claim the story is gone, and it owes a recovery.
+  // Gated on !data so a failed background refetch never nukes a
+  // populated stage (the 4cb4ad5b wallet-resilience contract).
+  const loadFailed = isError && !data;
+  const retryLoad = () => {
+    void refetch();
+  };
+
   const author =
     data?.creator ??
     (DATA_MODE === 'live' ? null : data ? userById(data.authorId) : null);
@@ -868,6 +879,8 @@ export function usePosterWorkflow(id: string) {
     data,
     isLoading,
     isRemoved,
+    loadFailed,
+    retryLoad,
     slides,
     frameCount,
     frame,

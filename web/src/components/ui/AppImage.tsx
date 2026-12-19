@@ -42,6 +42,10 @@ interface AppImageProps {
   naturalHeight?: number | null;
   fallbackIcon?: AppIconName;
   quality?: number;
+  /** Optional failure signal for surfaces that own a recovery grammar
+   *  (the poster viewer freezes playback and offers a per-frame retry
+   *  over the quiet placeholder this component renders by default). */
+  onError?: () => void;
 }
 
 export function AppImage({
@@ -62,6 +66,7 @@ export function AppImage({
   naturalHeight,
   fallbackIcon = 'image',
   quality = 80,
+  onError,
 }: AppImageProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(Boolean(priority));
@@ -132,7 +137,10 @@ export function AppImage({
               if (el?.complete && el.naturalWidth > 0) setLoaded(true);
             }}
             onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
+            onError={() => {
+              setFailed(true);
+              onError?.();
+            }}
             className={`img-fade h-full w-full object-cover ${
               loaded ? 'opacity-100' : 'opacity-0'
             } ${imgClassName}`}
@@ -161,7 +169,10 @@ export function AppImage({
             placeholder={blurDataURL ? 'blur' : 'empty'}
             blurDataURL={blurDataURL ?? undefined}
             onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
+            onError={() => {
+              setFailed(true);
+              onError?.();
+            }}
             className={`img-fade object-cover ${
               loaded ? 'opacity-100' : 'opacity-0'
             } ${imgClassName}`}

@@ -44,8 +44,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 // The wallet hook in syndicate-queries' import chain reaches
-// SessionProvider.tsx (JSX), which this node-environment parity runner does
-// not transform — same mock the contribution-durability suite uses.
+// SessionProvider.tsx — same mock the contribution-durability suite uses
+// (the mock keeps the session out of the graph; the lifecycle under test
+// never renders one).
 vi.mock('@/lib/session/SessionProvider', () => ({
   useSession: () => ({ user: null, isGuest: true }),
 }));

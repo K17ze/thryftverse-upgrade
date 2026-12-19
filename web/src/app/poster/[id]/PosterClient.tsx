@@ -19,6 +19,15 @@
  * (fixtures-posters), so archive cards open in the same chrome. Own
  * stories get archive/delete; every viewer gets report (non-owners),
  * copy-link, and download where a savable file exists.
+ *
+ * Load-channel honesty: a story that 404s is the "unavailable" state; a
+ * thrown read (network drop, 5xx) is a distinct transient state with a
+ * retry — the absence claim is never rendered for a failure the surface
+ * cannot verify. A media-less frame (moodboard stories publish an empty
+ * media_url) renders the quiet stage treatment, never a broken media
+ * element; every media stage reports failures into the freeze + retry
+ * overlay. The shared grammar and the recorded native-only divergences
+ * are pinned in parity-tests/posterViewerGrammarParity.test.ts.
  */
 
 import { useParams } from 'next/navigation';
@@ -54,6 +63,22 @@ export function PosterClient() {
       >
         <Skeleton className="h-full w-full max-w-compact lg:max-w-160" />
       </div>
+    );
+  }
+
+  if (w.loadFailed) {
+    /* Transient read failure — the honest reason, with the recovery
+       (native loadFailedTitle/loadFailedBody/tryAgain). Never the
+       "expired or been removed" absence claim below: a network drop or
+       a 5xx does not verify the story is gone (§11). */
+    return (
+      <EmptyState
+        icon="alert"
+        title="Couldn't load this story"
+        subtitle="Check your connection and try again."
+        actionLabel="Try again"
+        onAction={w.retryLoad}
+      />
     );
   }
 
@@ -129,15 +154,24 @@ export function PosterClient() {
             onEnded={w.onVideoEnded}
             onError={() => w.setMediaError(true)}
           />
-        ) : activeFrame?.backgroundColor && !activeFrame.mediaUrl ? (
-          /* Text-only frames — the authored background, no media element. */
+        ) : activeFrame && !activeFrame.mediaUrl ? (
+          /* Text-only / media-less frames — the authored background when
+             one is set, otherwise the quiet stage backdrop; a media-less
+             frame never renders a broken media element (moodboard stories
+             publish an empty media_url — native shows the live board
+             there; a web canvas port is a product build, recorded in
+             posterViewerGrammarParity). */
           <div
             className="absolute inset-0"
-            style={{ backgroundColor: activeFrame.backgroundColor }}
+            style={
+              activeFrame.backgroundColor
+                ? { backgroundColor: activeFrame.backgroundColor }
+                : undefined
+            }
           />
-        ) : (
+        ) : w.slides[w.frame] ? (
           <AppImage
-            key={w.slides[w.frame]}
+            key={`${w.slides[w.frame]}-${w.mediaRetryKey}`}
             src={w.slides[w.frame]}
             alt={w.caption ?? `Poster by @${w.authorUsername ?? 'author'}`}
             fill
@@ -145,14 +179,17 @@ export function PosterClient() {
             className="h-full w-full"
             imgClassName="object-cover"
             sizes="(max-width: 560px) 100vw, 560px"
+            onError={() => w.setMediaError(true)}
           />
-        )}
+        ) : null}
 
-        {/* Media failure — honest retry, never a fake still. */}
+        {/* Media failure — honest retry, never a fake still. "Load", not
+            "play": the freeze covers video, composition and image stages
+            (native viewer.mediaErrorTitle: "Couldn't load this media"). */}
         {w.mediaError ? (
           <div className="absolute inset-0 z-elevated flex flex-col items-center justify-center gap-3 bg-scrim-ink">
             <p className="text-body text-scrim-text-secondary">
-              Couldn&apos;t play this frame
+              Couldn&apos;t load this frame
             </p>
             <button
               type="button"
