@@ -205,6 +205,13 @@ export function useSellScreenData(
   useEffect(() => {
     const queue = uploadQueueRef.current;
     const unsub = queue.subscribe((s) => setQueueState(s));
+    // Resume anything the durable snapshot still holds — picks whose upload
+    // was interrupted before publish (process kill, unmount). The bytes land
+    // while the seller edits, the same promise the selection-time enqueue in
+    // useSellScreenActions makes; offline-parked items stay parked until
+    // NetInfo reports recovery. start() awaits the hydration gate, so this
+    // is a no-op on a queue with nothing pending.
+    queue.start();
     return () => {
       unsub();
       // Stop orphaned workers from uploading in the background after the

@@ -117,8 +117,9 @@ function buildExistingMediaList(
 /**
  * Runs media validation against the existing list, surfaces any validation
  * errors via `setErrorMsg`, appends the valid assets through `appendFn`, and
- * returns the count of appended assets. Centralises the validate → report →
- * append flow shared by library picking and camera capture.
+ * returns the assets that passed validation. Centralises the validate →
+ * report → append flow shared by library picking and camera capture; the
+ * returned list is also what selection-time upload enqueueing consumes.
  */
 function processValidatedAssets(
   assets: MediaUploadAsset[],
@@ -126,7 +127,7 @@ function processValidatedAssets(
   options: MediaValidationOptions,
   appendFn: (asset: MediaUploadAsset) => void,
   setErrorMsg: (msg: string) => void,
-): number {
+): MediaUploadAsset[] {
   const validation = validateMediaAssets(assets, existing, options);
   if (validation.errors.length > 0) {
     const skipped = validation.errors.map((e) => e.message).join('. ');
@@ -135,7 +136,7 @@ function processValidatedAssets(
   for (const asset of validation.assets) {
     appendFn(asset);
   }
-  return validation.assets.length;
+  return validation.assets;
 }
 
 /**
@@ -266,6 +267,30 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     });
   }, [listingMode, coOwnEnabled, authPhotos.length, mediaSpec.maxCount, setMediaDraftItems, setAuthPhotos]);
 
+  /**
+   * Selection-time upload start. The moment validated assets land in the
+   * draft they enter the queue and the bytes upload in the background, so
+   * publish consumes already-uploaded assets instead of charging the seller
+   * the full upload latency at tap time — and a failure surfaces here as a
+   * per-photo failed state (the studio's retry ring) while there is still
+   * time to act on it, instead of blocking the whole publication.
+   *
+   * co_own is the exception: that publish redirects to CreateCoOwn, which
+   * builds its listing from the `authPhotos` URIs — this queue's bytes would
+   * never be referenced, so uploading them would burn the seller's data plan
+   * on objects no listing points at. A later mode switch still works:
+   * executePublication enqueues whatever is missing at publish time.
+   */
+  const enqueueForBackgroundUpload = useCallback((assets: MediaUploadAsset[]) => {
+    if (assets.length === 0) return;
+    if (listingMode === 'co_own') return;
+    const queue = uploadQueueRef.current;
+    // Order matters: start() only AFTER addAssets resolves. start() against a
+    // queue that has not absorbed the new assets yet snapshots the pending
+    // set without them, and nothing restarts the loop on a late append.
+    void queue.addAssets(assets).then(() => queue.start());
+  }, [listingMode, uploadQueueRef]);
+
   const handlePickFromLibrary = useCallback(async () => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -294,14 +319,15 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         const existing = buildExistingMediaList(mediaDraftItems);
         const appended = processValidatedAssets(
           assets, existing, specValidationOptions(mediaSpec), appendPhotoAsset, setErrorMsg);
-        if (appended > 0) {
+        if (appended.length > 0) {
           haptics.success();
+          enqueueForBackgroundUpload(appended);
         }
       }
     } catch (e) {
       setErrorMsg(tListing('create.errorPhotoLibrary'));
     }
-  }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg, tListing]);
+  }, [appendPhotoAsset, enqueueForBackgroundUpload, mediaDraftItems, mediaSpec, setErrorMsg, tListing]);
 
   const handlePickFromCamera = useCallback(async () => {
     // No ImagePicker camera pre-request here: ListingCameraSheet's inner
@@ -318,11 +344,12 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     const existing = buildExistingMediaList(mediaDraftItems);
     const appended = processValidatedAssets(
       assets, existing, specValidationOptions(mediaSpec), appendPhotoAsset, setErrorMsg);
-    if (appended > 0) {
+    if (appended.length > 0) {
       haptics.success();
+      enqueueForBackgroundUpload(appended);
     }
     setCameraSheetVisible(false);
-  }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg]);
+  }, [appendPhotoAsset, enqueueForBackgroundUpload, mediaDraftItems, mediaSpec, setErrorMsg]);
 
   const removeItem = useCallback((itemId: string) => {
     setMediaDraftItems((prev) => {
@@ -330,8 +357,12 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
       if (!item) return prev;
       return prev.filter((m) => m.id !== itemId);
     });
+    // Drop the queue record too (mirrors useEditListingMedia.handleRemoveItem):
+    // an in-flight upload for a removed photo is aborted instead of finishing
+    // into an orphan, and a stale record can never shadow a later pick.
+    uploadQueueRef.current.removeItem(itemId);
     haptics.tap();
-  }, [setMediaDraftItems]);
+  }, [setMediaDraftItems, uploadQueueRef]);
 
   const handleRetryItem = useCallback((itemId: string) => {
     const queue = uploadQueueRef.current;
@@ -344,9 +375,16 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
       );
       haptics.tap();
     } else {
+      // Honest dead end: the retry budget is spent (or the record is gone).
+      // A silent warning haptic leaves the seller tapping a ring that does
+      // nothing while publish stays blocked — say what the recovery is.
+      const isVideo = mediaDraftItems.find((m) => m.id === itemId)?.kind === 'video';
+      setErrorMsg(
+        `This ${isVideo ? 'video' : 'photo'} can't be re-uploaded. Remove it and pick a fresh copy.`,
+      );
       haptics.warning();
     }
-  }, [uploadQueueRef, setMediaDraftItems]);
+  }, [uploadQueueRef, setMediaDraftItems, mediaDraftItems, setErrorMsg]);
 
   const handleReorderIds = useCallback((newOrderedIds: string[]) => {
     setMediaDraftItems((prev) => {
@@ -364,20 +402,39 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   // uploaded state — only a real URI replacement clears publicUrl and
   // re-queues the item (mirrors EditListingScreen).
   const handleTransformItem = useCallback((itemId: string, edit: MediaEditResult) => {
+    const current = mediaDraftItems.find((m) => m.id === itemId);
+    const uriChanged = !!current && edit.uri !== current.uri;
     setMediaDraftItems((prev) =>
       prev.map((m) => {
         if (m.id !== itemId) return m;
-        const uriChanged = edit.uri !== m.uri;
+        const changed = edit.uri !== m.uri;
         return {
           ...m,
-          ...(uriChanged ? { uri: edit.uri, publicUrl: undefined, status: 'draft' as const } : {}),
+          ...(changed ? { uri: edit.uri, publicUrl: undefined, status: 'draft' as const } : {}),
           ...(edit.focalPoint ? { focalPoint: edit.focalPoint } : {}),
           ...(edit.width !== undefined ? { width: edit.width } : {}),
           ...(edit.height !== undefined ? { height: edit.height } : {}),
           editResult: edit };
       })
     );
-  }, [setMediaDraftItems]);
+    // A real URI replacement produces NEW bytes under the same item id. The
+    // queue's record still describes the pre-crop file — and addAssets skips
+    // an id it already holds as uploaded, so without this the publish would
+    // attach the stale pre-crop image. Drop the record, then enqueue the
+    // new bytes under the same selection-time grammar.
+    if (uriChanged && current) {
+      uploadQueueRef.current.removeItem(itemId);
+      enqueueForBackgroundUpload([{
+        id: current.id,
+        uri: edit.uri,
+        fileName: current.fileName ?? 'edited',
+        mimeType: current.mimeType ?? 'image/jpeg',
+        kind: current.kind,
+        width: edit.width,
+        height: edit.height,
+      }]);
+    }
+  }, [mediaDraftItems, enqueueForBackgroundUpload, uploadQueueRef, setMediaDraftItems]);
 
   /* -- price handlers -- */
   const handlePriceChange = useCallback((text: string) => {

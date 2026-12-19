@@ -202,7 +202,13 @@ describe('publication media resume', () => {
 
     expect(queue.addAssets).toHaveBeenCalledTimes(1);
     expect(result.ok).toBe(false);
-    expect(result.error).toBe('1 upload(s) failed. Try again to finish saving.');
+    // The failure copy names the per-photo recovery the queue grammar
+    // supports — retry the photo itself (per-photo retry, no full restart)
+    // or remove it — instead of a blind "try again" that loops a
+    // deterministically-rejected photo forever.
+    expect(result.error).toBe(
+      "1 photo(s) didn't upload. Retry or remove them in the photos section to finish saving.",
+    );
   });
 
   it('says the photos are still processing when the server rejects with MEDIA_NOT_PUBLISHED', async () => {
@@ -267,7 +273,7 @@ describe('publication media resume', () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain('could not be recovered');
     expect(result.error).toContain('pick fresh copies');
-    expect(result.error).not.toBe('1 upload(s) failed. Try again to finish saving.');
+    expect(result.error).not.toContain("didn't upload");
   });
 
   it('keeps uploading when the readability check itself fails (fail-open)', async () => {

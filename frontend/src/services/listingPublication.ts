@@ -310,16 +310,25 @@ export async function executePublication(
       (m) => m.source === 'local' && !ctx.uploadedMediaByAssetId[m.id]
     );
     if (unresolvedLocals.length > 0) {
+      // Fail-closed: publication never creates the listing row while any
+      // picked media is unresolved. The recovery copy names the PER-PHOTO
+      // actions the queue grammar actually supports — the studio shows each
+      // failed photo with its own retry ring (a retry re-runs only that
+      // photo, reusing the finalize-only checkpoint instead of restarting
+      // the whole upload), and removing the photo unblocks publish once the
+      // cover floor still holds. A blind "try again" would send the seller
+      // into the same loop for a deterministically-rejected photo.
       // A dead source is not a transient upload failure — retrying cannot
-      // help, and "try again" copy would send the seller into the same
-      // loop. State the recoverable action instead: remove or re-pick.
+      // help. State the recoverable action instead: remove or re-pick.
       const deadCount = unresolvedLocals.filter((m) => deadAssetIds.has(m.id)).length;
       if (deadCount > 0) {
         return fail(
           `${deadCount} photo(s) could not be recovered after the app closed — remove them or pick fresh copies to finish saving.`,
         );
       }
-      return fail(`${unresolvedLocals.length} upload(s) failed. Try again to finish saving.`);
+      return fail(
+        `${unresolvedLocals.length} photo(s) didn't upload. Retry or remove them in the photos section to finish saving.`,
+      );
     }
 
     const uploadedUrls: string[] = resolvedMedia
