@@ -176,7 +176,16 @@ export function FollowedMembers() {
     <>
       <ul className="divide-y divide-border-subtle px-4 sm:px-6">
         {rows.map((u) => (
-          <li key={u.id} className="flex items-center gap-3 py-3">
+          // Render bound for the accumulated list — Load-more appends with
+          // no other ceiling; off-screen rows skip layout/paint while
+          // staying in the a11y tree and find-in-page, the same grammar as
+          // the inbox rail, notification and order rows. The hint is the
+          // 44px avatar row's best-known height.
+          <li
+            key={u.id}
+            className="flex items-center gap-3 py-3"
+            style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 72px' }}
+          >
             <Link
               href={`/u/${u.username}`}
               className="pressable flex min-w-0 flex-1 items-center gap-3 rounded-md"

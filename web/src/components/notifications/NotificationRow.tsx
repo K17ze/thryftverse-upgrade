@@ -32,6 +32,21 @@ interface NotificationRowProps {
   onDismiss?: (notification: NotificationRowModel) => void;
 }
 
+/**
+ * Render bound for a long feed. The notifications list appends a page per
+ * Load-more press with no other ceiling, so every accumulated row would
+ * otherwise stay layout/paint-active — the same grammar the inbox rail and
+ * chat rows use: off-screen rows skip layout/paint while the node stays in
+ * the a11y tree and find-in-page, and the intrinsic hint (a dense day's
+ * best-known row height) keeps the scrollbar honest until first render.
+ * `auto` remembers each row's rendered size afterwards, so the clamp-2 /
+ * action-label variants settle without a scrollbar jump.
+ */
+const ROW_RENDER_BOUND = {
+  contentVisibility: 'auto',
+  containIntrinsicSize: 'auto 72px',
+} as const;
+
 export function NotificationRow({ notification: n, onOpen, onDismiss }: NotificationRowProps) {
   const accent = KIND_ACCENT[n.kind] ?? KIND_ACCENT.system;
 
@@ -187,7 +202,7 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
       // data-notification-row marks the group for focus parking — the
       // dismiss action's parent moves focus to a sibling row's primary
       // control ([data-notification-open]) before this one unmounts.
-      <div className="relative" data-notification-row>
+      <div className="relative" style={ROW_RENDER_BOUND} data-notification-row>
         <div className={className}>{inner}</div>
         {n.href ? (
           <Link
@@ -215,6 +230,7 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
       <Link
         href={n.href}
         aria-label={label}
+        style={ROW_RENDER_BOUND}
         data-notification-row
         data-notification-open
         className={className}
@@ -228,6 +244,7 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
     <button
       type="button"
       aria-label={label}
+      style={ROW_RENDER_BOUND}
       data-notification-row
       data-notification-open
       className={className}

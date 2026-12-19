@@ -176,7 +176,13 @@ export function OrderRow({
     attention?.action === 'leave_review' ? `/review/${order.id}` : `/orders/${order.id}`;
 
   return (
-    <li>
+    // Render bound for the accumulated board — the list appends a 50-row
+    // page per Load-more press with no other ceiling, so off-screen rows
+    // skip layout/paint here the same way the inbox rail and notification
+    // rows do, while staying in the a11y tree and find-in-page. The
+    // intrinsic hint (thumb + density padding) keeps the scrollbar honest
+    // until the row's first render; `auto` remembers the real height after.
+    <li style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 88px' }}>
       <Link
         href={href}
         className={`pressable flex items-center gap-3 py-[var(--density-row-py)] hover:bg-row active:bg-row-pressed sm:gap-4 lg:grid ${ORDER_ROW_GRID} lg:gap-x-5`}
