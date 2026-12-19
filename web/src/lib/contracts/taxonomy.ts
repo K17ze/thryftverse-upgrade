@@ -416,6 +416,73 @@ const materialNodes: TaxonomyNode[] = [
   { id: 'material-stainless-steel', name: 'Stainless steel', displayKey: 'stainless-steel', type: 'material', parentId: null, sortOrder: 15 },
 ];
 
+// ── Category-aware size routing (wave 81) ─────────────────────────────────
+//
+// 1:1 mirror of frontend/src/contracts/taxonomy.ts — the routing table lives
+// beside the size_system tags it resolves so both clients answer "which sizes
+// does this category offer" the same way. Parity lock:
+// web/src/parity-tests/catalogueTaxonomyConvergence.test.ts.
+
+/**
+ * The size families a picked category routes to, or null when no family can
+ * be resolved.
+ *
+ * Resolution is leaf-first: the subcategory ('women-shoes') is the honest
+ * signal — a root ('Women') proves nothing about which family its sizes
+ * belong to. The taxonomy's own id grammar carries the group: every
+ * '*-shoes' leaf routes to the UK/EU families (sizeMapping's SHOE group),
+ * every '*-clothing' leaf to alpha ('One size' rides in alpha, so it is
+ * offered with the rest of the family). A display-name match covers the
+ * surfaces that store names ('Shoes', 'Clothing') — every node sharing a
+ * routing-relevant name routes the same way, so the cross-parent ambiguity
+ * of those names is harmless here.
+ *
+ * null means "unrouted": no category picked yet, or a category the taxonomy
+ * carries no size family for (bags, electronics, home…). Callers keep the
+ * full list — honest, because the family genuinely cannot be resolved from
+ * what the seller has picked.
+ */
+export function routeSizeSystemsForCategory(
+  categories: readonly TaxonomyNode[],
+  categoryId: string | null | undefined,
+  subcategoryId?: string | null | undefined,
+): TaxonomySizeSystem[] | null {
+  const findNode = (value: string | null | undefined): TaxonomyNode | undefined => {
+    const v = value?.trim();
+    if (!v) return undefined;
+    return categories.find((n) => n.id === v || n.name === v);
+  };
+  const node = findNode(subcategoryId) ?? findNode(categoryId);
+  if (!node) return null;
+  if (node.id.endsWith('-shoes') || node.name.toLowerCase() === 'shoes') {
+    return ['uk', 'eu'];
+  }
+  if (node.id.endsWith('-clothing') || node.name.toLowerCase() === 'clothing') {
+    return ['alpha'];
+  }
+  return null;
+}
+
+/**
+ * The size rows a Size picker offers for a draft's category — the routed
+ * families' sizes in taxonomy order, or the full list when no family
+ * resolves (routeSizeSystemsForCategory). A routed family that yields no
+ * rows (a taxonomy missing that family) also falls back to the full list
+ * rather than offering an empty picker.
+ */
+export function sizesForCategoryRoute(
+  sizes: readonly TaxonomyNode[],
+  categories: readonly TaxonomyNode[],
+  categoryId: string | null | undefined,
+  subcategoryId?: string | null | undefined,
+): TaxonomyNode[] {
+  const systems = routeSizeSystemsForCategory(categories, categoryId, subcategoryId);
+  if (!systems) return [...sizes];
+  const wanted = new Set(systems);
+  const routed = sizes.filter((n) => n.sizeSystem != null && wanted.has(n.sizeSystem));
+  return routed.length > 0 ? routed : [...sizes];
+}
+
 export const CONDITION_NAMES: readonly string[] = conditionNodes.map(n => n.name);
 
 export const TAXONOMY_SEED: TaxonomyCollection = {

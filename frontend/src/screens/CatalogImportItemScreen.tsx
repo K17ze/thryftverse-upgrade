@@ -51,6 +51,12 @@ import { useExtractionCandidates } from '../hooks/useExtractionCandidates';
 import type { CatalogImportStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
+import { BottomSheetPicker } from '../components/BottomSheetPicker';
+import { useTaxonomy } from '../context/TaxonomyContext';
+import { sizesForCategoryRoute } from '../contracts/taxonomy';
+// The taxonomy id grammar (id → display name) — the same pure resolvers the
+// sell draft uses, so a stored node id never renders raw on this surface.
+import { resolveTaxonomyName } from '../hooks/sell/listingDraftModel';
 
 type Nav = NativeStackNavigationProp<CatalogImportStackParamList, 'CatalogImportItem'>;
 type ItemRoute = RouteProp<CatalogImportStackParamList, 'CatalogImportItem'>;
@@ -75,6 +81,23 @@ const FIELD_SPECS: readonly FieldSpec[] = [
   { key: 'quantity', label: 'Quantity' },
   { key: 'sku', label: 'SKU' },
 ];
+
+/**
+ * Fields whose values live in the taxonomy vocabulary (wave 81). Editing one
+ * opens the taxonomy picker instead of the free-text modal — the same
+ * grammar the composer and Bulk List use — while the write still carries the
+ * canonical form the write path expects (node id for category, canonical
+ * display name for brand/size/condition). Brand and size are the vocabulary's
+ * OPEN fields (the write path accepts off-taxonomy values), so their pickers
+ * keep the free-text escape row; category and condition are closed
+ * vocabularies and offer vocabulary only.
+ */
+const TAXONOMY_FIELD_KEYS: ReadonlySet<string> = new Set([
+  'category',
+  'brand',
+  'size',
+  'condition',
+]);
 
 const THUMB_SIZE = 100;
 const WARNING_GLYPH_SIZE = 14;
@@ -222,6 +245,125 @@ export default function CatalogImportItemScreen() {
       }
     },
     [item, load]
+  );
+
+  // ── Taxonomy vocabulary (wave 81) — the pickers for the taxonomy-typed
+  // field edits, and the id→name resolution the diff rows render through. ──
+  const { categories, brands, sizes, conditions } = useTaxonomy();
+
+  // Category picker options: every node — roots by name, leaves
+  // parent-prefixed ('Women · Clothing') so duplicate leaf names ('Clothing'
+  // sits under four roots) stay unambiguous in one flat list. The map is the
+  // write grammar: a pick writes the node id, the canonical category form the
+  // importer emits and the listing write path converges on.
+  const categoryPicker = useMemo(() => {
+    const options: string[] = [];
+    const labelToId = new Map<string, string>();
+    for (const node of categories) {
+      const parent = node.parentId
+        ? categories.find((n) => n.id === node.parentId)
+        : undefined;
+      const label = parent ? `${parent.name} · ${node.name}` : node.name;
+      if (labelToId.has(label)) continue;
+      labelToId.set(label, node.id);
+      options.push(label);
+    }
+    return { options, labelToId };
+  }, [categories]);
+
+  /**
+   * The picker spec for the field being edited — null when the field is
+   * free-text (title/description/price/…) and the text modal owns it.
+   */
+  const taxonomyPicker = useMemo(() => {
+    if (!editing || !TAXONOMY_FIELD_KEYS.has(editing.fieldKey)) return null;
+    const current = editing.current;
+    const customBrandOrSize = (query: string) => `Use "${query}"`;
+    switch (editing.fieldKey) {
+      case 'category': {
+        // Highlight the current value: node id → its label; a legacy display
+        // name → the first node carrying that name; anything else stays raw
+        // (no highlight — honest, the value is off-vocabulary).
+        const node =
+          categories.find((n) => n.id === current) ??
+          categories.find((n) => n.name === current);
+        const parent = node?.parentId
+          ? categories.find((n) => n.id === node.parentId)
+          : undefined;
+        const selectedValue = node
+          ? parent
+            ? `${parent.name} · ${node.name}`
+            : node.name
+          : current;
+        return {
+          options: categoryPicker.options,
+          selectedValue,
+          searchable: true,
+          customEntryLabel: undefined,
+          onPick: (label: string) => categoryPicker.labelToId.get(label) ?? label,
+        };
+      }
+      case 'brand':
+        return {
+          options: brands.map((n) => n.name),
+          selectedValue: current,
+          searchable: true,
+          customEntryLabel: customBrandOrSize,
+          onPick: (value: string) => value,
+        };
+      case 'size': {
+        // Routed by the item's current category — the same family routing the
+        // composer uses; an item without a resolvable category keeps the full
+        // list (honest: the family can't be resolved yet).
+        const categoryValue = stringify(fields.category?.value);
+        return {
+          options: sizesForCategoryRoute(
+            sizes,
+            categories,
+            categoryValue || undefined,
+          ).map((n) => n.name),
+          selectedValue: current,
+          searchable: false,
+          customEntryLabel: customBrandOrSize,
+          onPick: (value: string) => value,
+        };
+      }
+      case 'condition':
+        return {
+          options: conditions.map((n) => n.name),
+          selectedValue: current,
+          searchable: false,
+          customEntryLabel: undefined,
+          onPick: (value: string) => value,
+        };
+      default:
+        return null;
+    }
+  }, [editing, fields, categories, brands, sizes, conditions, categoryPicker]);
+
+  // ── Taxonomy picker save ─────────────────────────────────────────────────
+  // Mirrors handleSaveEdit's write grammar: an unchanged pick just closes;
+  // an extraction-opened edit routes through the decision path as 'edited'
+  // (provenance chain + revision bump); a normal edit patches the field with
+  // the canonical value the picker offered (or the typed custom value).
+  const handleTaxonomyPick = useCallback(
+    (value: string) => {
+      if (!editing || !taxonomyPicker) return;
+      const { fieldKey, current, fromExtraction } = editing;
+      const next = taxonomyPicker.onPick(value);
+      setEditing(null);
+      if (!next || next === current) return;
+      if (fromExtraction && item) {
+        void extraction
+          .decide(fieldKey, 'edited', item.fieldRevision, next, fromExtraction.candidateId)
+          .then(() => {
+            if (isMountedRef.current) void load();
+          });
+      } else {
+        void applyPatch({ fields: { [fieldKey]: next } });
+      }
+    },
+    [editing, taxonomyPicker, item, extraction, load, applyPatch],
   );
 
   const handleStartEdit = useCallback(
@@ -480,7 +622,16 @@ export default function CatalogImportItemScreen() {
           {FIELD_SPECS.map((spec) => {
             const field = fields[spec.key];
             const imported = stringify(field?.sourceValue);
-            const resolved = stringify(field?.value);
+            const rawResolved = stringify(field?.value);
+            // Wave 80 left the category row rendering the raw canonical node
+            // id ('women-clothing'). Resolve it to the display name through
+            // the taxonomy contract so the row reads as the seller's
+            // category; brand/size canonical forms are already display names,
+            // and the imported side stays the source truth verbatim.
+            const resolved =
+              spec.key === 'category' && rawResolved
+                ? resolveTaxonomyName(rawResolved, categories)
+                : rawResolved;
             const hasFieldData = imported !== null || resolved !== null;
             // Extraction candidate for this field (top-ranked, non-abstained).
             const candidate = extraction.topCandidateFor(spec.key);
@@ -529,9 +680,11 @@ export default function CatalogImportItemScreen() {
         </View>
       ) : null}
 
-      {/* ── Inline edit modal — minimal, single field ── */}
+      {/* ── Inline edit modal — minimal, single field. Taxonomy-typed
+          fields (category/brand/size/condition) never reach it: they open
+          the taxonomy picker below instead (wave 81). ── */}
       <Modal
-        visible={editing !== null}
+        visible={editing !== null && taxonomyPicker === null}
         transparent
         animationType="fade"
         onRequestClose={handleCancelEdit}
@@ -581,6 +734,22 @@ export default function CatalogImportItemScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* ── Taxonomy picker — category/brand/size/condition edits (wave 81).
+          The same BottomSheetPicker grammar the composer and Bulk List use;
+          a pick writes the canonical form (node id for category, canonical
+          display name otherwise) through the same patch/decision paths the
+          text modal wrote through. ── */}
+      <BottomSheetPicker
+        visible={editing !== null && taxonomyPicker !== null}
+        onClose={() => setEditing(null)}
+        title={editing?.label ?? ''}
+        options={taxonomyPicker?.options ?? []}
+        selectedValue={taxonomyPicker?.selectedValue}
+        searchable={taxonomyPicker?.searchable}
+        customEntryLabel={taxonomyPicker?.customEntryLabel}
+        onSelect={handleTaxonomyPick}
+      />
     </View>
   );
 }

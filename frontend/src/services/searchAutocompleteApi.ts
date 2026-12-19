@@ -94,25 +94,15 @@ const CATALOGUE: CatalogueEntry[] = [
   { term: 'Jewellery', type: 'category' },
   { term: 'Watches', type: 'category' },
   { term: 'Sunglasses', type: 'category' },
-  // Brands
-  { term: 'Nike', type: 'brand' },
-  { term: 'Adidas', type: 'brand' },
-  { term: 'Zara', type: 'brand' },
-  { term: 'H&M', type: 'brand' },
-  { term: 'Gucci', type: 'brand' },
-  { term: 'Prada', type: 'brand' },
-  { term: 'Louis Vuitton', type: 'brand' },
-  { term: 'Burberry', type: 'brand' },
-  { term: 'Balenciaga', type: 'brand' },
-  { term: 'Uniqlo', type: 'brand' },
-  { term: "Levi's", type: 'brand' },
-  { term: 'New Balance', type: 'brand' },
-  { term: 'Carhartt', type: 'brand' },
-  { term: 'Patagonia', type: 'brand' },
-  { term: 'The North Face', type: 'brand' },
-  { term: 'Supreme', type: 'brand' },
-  { term: 'Saint Laurent', type: 'brand' },
-  { term: 'Valentino', type: 'brand' },
+  // Brands — the canonical taxonomy vocabulary (migration 413), not a
+  // hand-copied subset: every brand the composer, import and write path
+  // converge on is also a term the offline typeahead can suggest, so the
+  // fallback never answers a brand the picker cannot represent. 'Other' is
+  // the picker's tail row for sellers, not a brand buyers search for, so it
+  // stays out of the catalogue.
+  ...TAXONOMY_SEED.brands
+    .filter((b) => b.id !== 'brand-other')
+    .map((b) => ({ term: b.name, type: 'brand' as const })),
   // Styles
   { term: 'Vintage', type: 'style' },
   { term: 'Y2K', type: 'style' },

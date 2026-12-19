@@ -32,7 +32,7 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
-import type { TaxonomyNode } from '../contracts/taxonomy';
+import { sizesForCategoryRoute, type TaxonomyNode } from '../contracts/taxonomy';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { PriceInput } from '../components/ui/PriceInput';
@@ -112,12 +112,16 @@ export default function BulkListingScreen({ navigation }: Props) {
   const currentUser = useStore((s) => s.currentUser);
   const { show } = useToast();
   const { isOffline } = useConnectivity();
-  const { categories, conditions } = useTaxonomy();
+  const { categories, conditions, brands, sizes } = useTaxonomy();
   const categoryOptions = useMemo(
     () => categories.filter((n) => n.parentId === null).map((n) => n.name),
     [categories],
   );
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
+  // Brand/size converge on the same taxonomy vocabulary the composer and the
+  // import workbench use (wave 81) — the surface's own picker grammar below,
+  // not free-text fields that drift from the canonical spellings.
+  const brandOptions = useMemo(() => brands.map((n) => n.name), [brands]);
 
   const [items, setItems] = useState<BulkListingItem[]>([]);
   // Hydrate the persisted batch once on mount; the save effect below is
@@ -192,7 +196,7 @@ export default function BulkListingScreen({ navigation }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [pickerMode, setPickerMode] = useState<'Category' | 'Subcategory' | 'Condition' | null>(null);
+  const [pickerMode, setPickerMode] = useState<'Category' | 'Subcategory' | 'Condition' | 'Brand' | 'Size' | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState({ done: 0, total: 0 });
   const [confirmSheet, setConfirmSheet] = useState<{
@@ -470,21 +474,41 @@ export default function BulkListingScreen({ navigation }: Props) {
     return root ? categories.filter((n) => n.parentId === root.id).map((n) => n.name) : [];
   }, [categories, form.category]);
 
+  // Size vocabulary routed by the draft's picked category — the same family
+  // routing the composer uses (shoes pick UK/EU, clothing picks alpha). The
+  // bulk form stores display names, which the router resolves by name.
+  const sizeOptions = useMemo(
+    () => sizesForCategoryRoute(sizes, categories, form.category, form.subcategory).map((n) => n.name),
+    [sizes, categories, form.category, form.subcategory],
+  );
+
   const pickerOptions = pickerMode === 'Category'
     ? categoryOptions
     : pickerMode === 'Subcategory'
       ? subcategoryOptions
-      : conditionOptions;
+      : pickerMode === 'Brand'
+        ? brandOptions
+        : pickerMode === 'Size'
+          ? sizeOptions
+          : conditionOptions;
   const pickerTitle = pickerMode === 'Category'
     ? t('bulkListing.pickerCategory')
     : pickerMode === 'Subcategory'
       ? t('bulkListing.pickerSubcategory')
-      : t('bulkListing.pickerCondition');
+      : pickerMode === 'Brand'
+        ? t('bulkListing.pickerBrand')
+        : pickerMode === 'Size'
+          ? t('bulkListing.pickerSize')
+          : t('bulkListing.pickerCondition');
   const pickerSelected = pickerMode === 'Category'
     ? form.category
     : pickerMode === 'Subcategory'
       ? form.subcategory
-      : form.condition;
+      : pickerMode === 'Brand'
+        ? form.brand ?? ''
+        : pickerMode === 'Size'
+          ? form.size ?? ''
+          : form.condition;
 
   const renderHeader = () => {
     if (items.length === 0) return null;
@@ -625,7 +649,16 @@ export default function BulkListingScreen({ navigation }: Props) {
         title={pickerTitle}
         options={pickerOptions}
         selectedValue={pickerSelected}
-        searchable={pickerMode === 'Category'}
+        searchable={pickerMode === 'Category' || pickerMode === 'Brand'}
+        // Open-marketplace escape hatch: brand and size are the vocabulary's
+        // open fields (the write path accepts off-taxonomy values), so the
+        // typed query stays enterable. Category/condition are closed
+        // vocabularies — a free-text one would be non-canonical garbage.
+        customEntryLabel={
+          pickerMode === 'Brand' || pickerMode === 'Size'
+            ? (query) => t('bulkListing.pickerUseCustom', { value: query })
+            : undefined
+        }
         onSelect={(value) => {
           if (pickerMode === 'Category') {
             // A new root invalidates the picked type — 'Shoes' under Women
@@ -633,6 +666,10 @@ export default function BulkListingScreen({ navigation }: Props) {
             setForm((prev) => ({ ...prev, category: value, subcategory: '' }));
           } else if (pickerMode === 'Subcategory') {
             setForm((prev) => ({ ...prev, subcategory: value }));
+          } else if (pickerMode === 'Brand') {
+            setForm((prev) => ({ ...prev, brand: value }));
+          } else if (pickerMode === 'Size') {
+            setForm((prev) => ({ ...prev, size: value }));
           } else if (pickerMode === 'Condition') {
             setForm((prev) => ({ ...prev, condition: value }));
           }
@@ -814,7 +851,7 @@ interface DraftFormProps {
   /** Server media spec's maxCount — the photo cap, never hardcoded. */
   maxPhotos: number;
   onRemovePhoto: (index: number) => void;
-  onOpenPicker: (mode: 'Category' | 'Subcategory' | 'Condition') => void;
+  onOpenPicker: (mode: 'Category' | 'Subcategory' | 'Condition' | 'Brand' | 'Size') => void;
   /** Children of the picked root category — the "Type" row only renders
    *  when the category actually has children (same as the sell form). */
   subcategoryOptions: string[];
@@ -918,13 +955,23 @@ function DraftForm({
             accessibilityLabel={t('bulkListing.a11y.editPrice')}
           />
         </View>
-        <AppInput
-          label={t('bulkListing.field.brand')}
-          value={form.brand ?? ''}
-          onChangeText={(text) => setForm((prev) => ({ ...prev, brand: text }))}
-          placeholder={t('bulkListing.field.optional')}
-          containerStyle={[styles.field, { flex: 1 }]}
-        />
+        {/* Brand — the taxonomy picker grammar (wave 81), not free text:
+            the vocabulary's canonical spellings, with the picker's
+            free-text escape row keeping off-taxonomy brands enterable. */}
+        <AnimatedPressable
+          style={[styles.pickerField, { borderColor: colors.border, backgroundColor: colors.input }]}
+          onPress={() => onOpenPicker('Brand')}
+          accessibilityRole="button"
+          accessibilityLabel={t('bulkListing.a11y.selectBrand')}
+        >
+          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.brand')}</Text>
+          <View style={styles.pickerValueRow}>
+            <Text style={[styles.pickerValue, { color: form.brand ? colors.textPrimary : colors.textMuted }]}>
+              {form.brand || t('bulkListing.select')}
+            </Text>
+            <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
+          </View>
+        </AnimatedPressable>
       </View>
 
       <View style={styles.fieldRow}>
@@ -979,13 +1026,23 @@ function DraftForm({
         </AnimatedPressable>
       )}
 
-      <AppInput
-        label={t('bulkListing.field.size')}
-        value={form.size ?? ''}
-        onChangeText={(text) => setForm((prev) => ({ ...prev, size: text }))}
-        placeholder={t('bulkListing.field.optional')}
-        containerStyle={styles.field}
-      />
+      {/* Size — the same routed picker grammar as the composer: the picked
+          category's size family, with the free-text escape row for sizes the
+          vocabulary does not carry. */}
+      <AnimatedPressable
+        style={[styles.pickerField, styles.field, { flex: 0, borderColor: colors.border, backgroundColor: colors.input }]}
+        onPress={() => onOpenPicker('Size')}
+        accessibilityRole="button"
+        accessibilityLabel={t('bulkListing.a11y.selectSize')}
+      >
+        <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.size')}</Text>
+        <View style={styles.pickerValueRow}>
+          <Text style={[styles.pickerValue, { color: form.size ? colors.textPrimary : colors.textMuted }]}>
+            {form.size || t('bulkListing.select')}
+          </Text>
+          <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
+        </View>
+      </AnimatedPressable>
 
       {!validation.valid && (form.title || form.price > 0 || form.images.length > 0) && (
         <View style={styles.formErrorList}>

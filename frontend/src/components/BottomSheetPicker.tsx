@@ -32,9 +32,18 @@ interface Props {
    * without an entry render exactly as before.
    */
   optionDescriptions?: Record<string, string>;
+  /**
+   * Optional free-text escape hatch for open-marketplace values. When the
+   * typed search does not exactly match an option, a row offers the typed
+   * value itself — brands and sizes the vocabulary does not carry stay
+   * enterable instead of forcing the seller onto the 'Other' tail. The label
+   * comes from the caller (the string lives in the surface's own namespace);
+   * omitted (the default) keeps the picker a pure vocabulary picker.
+   */
+  customEntryLabel?: (query: string) => string;
 }
 
-export function BottomSheetPicker({ visible, onClose, title, options, selectedValue, onSelect, searchable, optionDescriptions }: Props) {
+export function BottomSheetPicker({ visible, onClose, title, options, selectedValue, onSelect, searchable, optionDescriptions, customEntryLabel }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('common');
   const { height, width } = useWindowDimensions();
@@ -52,6 +61,16 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
 
   // Derived filtered options
   const filteredOptions = options.filter(o => o?.toLowerCase()?.includes(searchQuery.toLowerCase()) ?? false);
+
+  // The free-text escape hatch (open-marketplace values): offered once the
+  // query is non-empty and no option already IS the query, so it never
+  // duplicates a visible option row.
+  const trimmedQuery = searchQuery.trim();
+  const hasExactOption = filteredOptions.some(
+    (o) => o?.toLowerCase() === trimmedQuery.toLowerCase(),
+  );
+  const showCustomEntry =
+    customEntryLabel != null && trimmedQuery.length > 0 && !hasExactOption;
 
   useEffect(() => {
     if (visible) {
@@ -153,7 +172,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
           )}
 
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollList} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {filteredOptions.length === 0 ? (
+            {filteredOptions.length === 0 && !showCustomEntry ? (
               <Text style={styles.noResultsText}>{t('noResults')}</Text>
             ) : (
               filteredOptions.map((opt) => {
@@ -179,6 +198,17 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
                 );
               })
             )}
+            {showCustomEntry && customEntryLabel ? (
+              <AnimatedPressable
+                style={styles.customEntryRow}
+                activeOpacity={0.7}
+                onPress={() => handleSelect(trimmedQuery)}
+                accessibilityRole="button"
+                accessibilityLabel={customEntryLabel(trimmedQuery)}
+              >
+                <Text style={styles.customEntryText}>{customEntryLabel(trimmedQuery)}</Text>
+              </AnimatedPressable>
+            ) : null}
           </ScrollView>
         </Reanimated.View>
       </GestureDetector>
@@ -240,5 +270,16 @@ const createStyles = (colors: ThemeColors, contentWidth: number, height: number)
   optionText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, },
   optionDescription: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, marginTop: Space.xxs },
   optionTextActive: { fontFamily: TypographyV2.body.fontFamily, color: colors.brand },
+
+  // The free-text escape row reads as an action, not a vocabulary option —
+  // brand colour, same row rhythm as the options above it.
+  customEntryRow: {
+    paddingVertical: Space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle },
+  customEntryText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    color: colors.brand },
 
   noResultsText: { textAlign: 'center', color: colors.textMuted, marginTop: Space.xlXxl, fontFamily: TypographyV2.body.fontFamily } });

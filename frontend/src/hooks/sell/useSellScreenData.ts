@@ -13,7 +13,7 @@ import { useSoldComps } from '../useSoldComps';
 import { useConnectivity } from '../useConnectivity';
 import { useBackendData } from '../../context/BackendDataContext';
 import { useTaxonomy } from '../../context/TaxonomyContext';
-import type { TaxonomyNode } from '../../contracts/taxonomy';
+import { sizesForCategoryRoute, type TaxonomyNode } from '../../contracts/taxonomy';
 import { useFeatureFlag, trackFunnelStep } from '../../analytics';
 import { computeCoOwnPricing } from '../../utils/sellScreenLogic';
 import { MediaUploadQueue } from '../../services/mediaUploadQueue';
@@ -163,7 +163,7 @@ export function useSellScreenData(
 
   const { values, setters } = useSellFormState();
   const {
-    title, desc, price, originalPrice, tags, tagInput, category, brand, size, condition,
+    title, desc, price, originalPrice, tags, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, shippingSheetOpen, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
@@ -246,10 +246,14 @@ export function useSellScreenData(
         .filter((n) => n.parentId === category)
         .map((n) => n.name),
       brand: brands.map((n) => n.name),
-      size: sizes.map((n) => n.name),
+      // Category-aware routing (wave 81): the Size picker offers the family
+      // the picked category's sizes belong to — shoes pick UK/EU, clothing
+      // picks alpha — instead of one flat 38-item list. No category picked
+      // (or none the taxonomy carries a family for) keeps the full list.
+      size: sizesForCategoryRoute(sizes, categories, category, subcategory).map((n) => n.name),
       condition: conditions.map((n) => n.name),
     }),
-    [categories, conditions, sizes, brands, category],
+    [categories, conditions, sizes, brands, category, subcategory],
   );
 
   // AI autofill suggestions from first photo filename — category hints are

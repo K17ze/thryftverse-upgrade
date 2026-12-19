@@ -23,6 +23,7 @@
  */
 
 import {
+  sizesForCategoryRoute,
   TAXONOMY_SEED,
   type TaxonomyNode,
 } from '@/lib/contracts/taxonomy';
@@ -73,8 +74,9 @@ export function categoryNodeName(
   return categories.find((n) => n.id === id)?.name ?? null;
 }
 
-/** Canonical size vocabulary — the taxonomy's size node names (mirrors the
- *  mobile picker, which offers the single global list per category). */
+/** Canonical size vocabulary — the taxonomy's full size list. Autofill
+ *  matching and unrouted categories use it; the composer's chips route
+ *  through sizesForCategory instead (wave 81). */
 export const SIZE_OPTIONS: readonly string[] = TAXONOMY_SEED.sizes.map(
   (n) => n.name,
 );
@@ -252,10 +254,18 @@ export function isSizelessCategory(
   return sizeRequirement(category, subcategory) === 'hidden';
 }
 
-/** Size chips offered for the draft's bucket — the canonical size set, or
- *  nothing where the category doesn't carry sizing. */
+/** Size chips offered for the draft's category — the size family the picked
+ *  category routes to (alpha for clothing, UK/EU for shoes; wave 81's
+ *  routing table beside the taxonomy contract), the full canonical set where
+ *  no family resolves, and nothing where the category carries no sizing. */
 export function sizesForCategory(category: string, subcategory?: string): string[] {
-  return isSizelessCategory(category, subcategory) ? [] : [...SIZE_OPTIONS];
+  if (isSizelessCategory(category, subcategory)) return [];
+  return sizesForCategoryRoute(
+    TAXONOMY_SEED.sizes,
+    TAXONOMY_SEED.categories,
+    category,
+    subcategory,
+  ).map((n) => n.name);
 }
 
 // ============================================================================

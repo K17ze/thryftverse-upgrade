@@ -22,6 +22,8 @@ import {
   type ImportItemDTO,
 } from '@/lib/api/services/catalogImport';
 import { useExtractionCandidates } from './useExtractionCandidates';
+import { useTaxonomy } from '@/lib/hooks/sell/useTaxonomy';
+import { sizesForCategoryRoute } from '@/lib/contracts/taxonomy';
 
 type Confidence = 'high' | 'medium' | 'low';
 
@@ -48,6 +50,21 @@ const FIELD_SPECS: readonly FieldSpec[] = [
   { key: 'quantity', label: 'Quantity' },
   { key: 'sku', label: 'SKU' },
 ];
+
+/**
+ * Fields whose values live in the taxonomy vocabulary (wave 81, mobile
+ * parity). 'closed' vocabularies (category, condition) replace the free
+ * text with a vocabulary select — a free-text category is non-canonical
+ * garbage. 'open' vocabularies (brand, size) keep the free-text input and
+ * gain a canonical quick-pick that fills it: the write path accepts
+ * off-taxonomy values, so the seller's own spelling stays enterable.
+ */
+const TAXONOMY_FIELDS: Record<string, 'closed' | 'open'> = {
+  category: 'closed',
+  condition: 'closed',
+  brand: 'open',
+  size: 'open',
+};
 
 function stringify(value: unknown): string | null {
   if (value === null || value === undefined) return null;
@@ -124,6 +141,64 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
     const raw = item.normalisedFields;
     return raw && typeof raw === 'object' ? (raw as Record<string, NormalisedField>) : {};
   }, [item]);
+
+  // ── Taxonomy vocabulary (wave 81, mobile parity) — the edit panel's
+  // vocabulary options for the taxonomy-typed fields, and the id→name
+  // resolution the diff rows render through. ──
+  const { taxonomy } = useTaxonomy();
+
+  /** The vocabulary for the field being edited — null for free-text fields.
+   *  Category options carry the node id as the value (the canonical form the
+   *  importer emits and the write path converges on); leaf labels are
+   *  parent-prefixed so duplicate names ('Clothing' under four roots) stay
+   *  unambiguous. Size options route through the item's current category —
+   *  the same family routing the composer uses. */
+  const editVocabulary = useMemo(() => {
+    if (!editing) return null;
+    const kind = TAXONOMY_FIELDS[editing.key];
+    if (!kind) return null;
+    if (editing.key === 'category') {
+      return {
+        kind,
+        options: taxonomy.categories.map((node) => {
+          const parent = node.parentId
+            ? taxonomy.categories.find((n) => n.id === node.parentId)
+            : undefined;
+          return {
+            value: node.id,
+            label: parent ? `${parent.name} · ${node.name}` : node.name,
+          };
+        }),
+      };
+    }
+    if (editing.key === 'condition') {
+      return {
+        kind,
+        options: taxonomy.conditions.map((node) => ({
+          value: node.name,
+          label: node.name,
+        })),
+      };
+    }
+    if (editing.key === 'brand') {
+      return {
+        kind,
+        options: taxonomy.brands.map((node) => ({
+          value: node.name,
+          label: node.name,
+        })),
+      };
+    }
+    const categoryValue = stringify(fields.category?.value);
+    return {
+      kind,
+      options: sizesForCategoryRoute(
+        taxonomy.sizes,
+        taxonomy.categories,
+        categoryValue || undefined,
+      ).map((node) => ({ value: node.name, label: node.name })),
+    };
+  }, [editing, taxonomy, fields]);
 
   const title = stringify(fields.title?.value) ?? item.externalItemId ?? 'Untitled';
   const media = (item.media ?? [])
@@ -295,6 +370,16 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
           const field = fields[spec.key];
           const imported = stringify(field?.sourceValue);
           const resolved = stringify(field?.value);
+          // Wave 80 left the category row rendering the raw canonical node
+          // id ('women-clothing'). Resolve it to the display name for
+          // rendering only — the edit prefill and the changed-comparison
+          // keep the canonical value the patch writes. Brand/size canonical
+          // forms are already display names; the imported side stays the
+          // source truth verbatim.
+          const displayResolved =
+            spec.key === 'category' && resolved
+              ? taxonomy.categories.find((n) => n.id === resolved)?.name ?? resolved
+              : resolved;
           const candidate = extraction.topCandidateFor(spec.key);
           if (imported === null && resolved === null && !candidate) return null;
           const changed = imported !== null && imported !== resolved;
@@ -313,7 +398,7 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
                 <span className="w-24 shrink-0 text-meta text-text-muted">{spec.label}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body text-text-primary">
-                    {resolved ?? <span className="text-text-muted">Empty</span>}
+                    {displayResolved ?? <span className="text-text-muted">Empty</span>}
                   </span>
                   {changed ? (
                     <span className="block truncate text-meta text-text-muted line-through">
@@ -407,7 +492,11 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
         </p>
       ) : null}
 
-      {/* ── Inline edit — one field at a time ── */}
+      {/* ── Inline edit — one field at a time. Taxonomy-typed fields edit
+          through the taxonomy vocabulary (wave 81, mobile parity): a closed
+          vocabulary (category, condition) replaces the free text with a
+          vocabulary select; the open vocabularies (brand, size) keep the
+          free-text input and gain a canonical quick-pick that fills it. ── */}
       {editing ? (
         <div className="mt-6 rounded-lg border border-border-subtle p-4">
           <label
@@ -416,17 +505,63 @@ export function LiveItemStep({ itemId, seed, onDone }: LiveItemStepProps) {
           >
             {editing.label}
           </label>
-          <input
-            id="import-field-edit"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') saveEdit();
-              if (e.key === 'Escape') setEditing(null);
-            }}
-            autoFocus
-            className="mt-2 w-full rounded-md border border-border-subtle bg-transparent px-3 py-2 text-body text-text-primary outline-none focus:border-text-primary"
-          />
+          {editVocabulary?.kind === 'closed' ? (
+            <select
+              id="import-field-edit"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              className="mt-2 w-full rounded-md border border-border-subtle bg-transparent px-3 py-2 text-body text-text-primary outline-none focus:border-text-primary"
+            >
+              {/* An unset value (an unmapped row) reads as unselected —
+                  the select never implies a pick nobody made. */}
+              {!draft ? <option value="">Select…</option> : null}
+              {/* A value outside the vocabulary (a legacy row) stays
+                  selectable as itself — the panel never silently replaces
+                  what the seller is editing. */}
+              {draft && !editVocabulary.options.some((o) => o.value === draft) ? (
+                <option value={draft}>{draft}</option>
+              ) : null}
+              {editVocabulary.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <>
+              {editVocabulary ? (
+                <select
+                  aria-label={`Pick a canonical ${editing.label.toLowerCase()}`}
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) setDraft(e.target.value);
+                  }}
+                  className="mt-2 w-full rounded-md border border-border-subtle bg-transparent px-3 py-2 text-body text-text-primary outline-none focus:border-text-primary"
+                >
+                  <option value="">
+                    Pick a canonical {editing.label.toLowerCase()}…
+                  </option>
+                  {editVocabulary.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <input
+                id="import-field-edit"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveEdit();
+                  if (e.key === 'Escape') setEditing(null);
+                }}
+                autoFocus
+                placeholder={editVocabulary ? 'Or type your own' : undefined}
+                className="mt-2 w-full rounded-md border border-border-subtle bg-transparent px-3 py-2 text-body text-text-primary outline-none focus:border-text-primary"
+              />
+            </>
+          )}
           <div className="mt-3 flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
               Cancel

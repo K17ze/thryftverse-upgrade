@@ -1079,6 +1079,13 @@ export const EN_TRANSLATIONS = {
   'bulkListing.a11y.selectCategory': 'Select category',
   'bulkListing.a11y.selectSubcategory': 'Select type',
   'bulkListing.a11y.selectCondition': 'Select condition',
+  'bulkListing.a11y.selectBrand': 'Select brand',
+  'bulkListing.a11y.selectSize': 'Select size',
+  'bulkListing.pickerBrand': 'Select brand',
+  'bulkListing.pickerSize': 'Select size',
+  // The picker's free-text escape row (open-marketplace values) — the typed
+  // query is offered verbatim so an off-vocabulary brand/size stays enterable.
+  'bulkListing.pickerUseCustom': 'Use "{value}"',
   'preview.badge': 'PREVIEW',
   'preview.noPhotos': 'No photos added',
   'preview.untitled': 'Untitled listing',

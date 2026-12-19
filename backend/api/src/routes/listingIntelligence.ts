@@ -2,6 +2,14 @@ import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import {
+  loadListingTaxonomyVocabulary,
+  type TaxonomyVocabularyNode,
+} from '../lib/taxonomyValidation.js';
+import {
+  normalizeBrandToken,
+  type TaxonomyBrandNode,
+} from '../lib/brandResolver.js';
 
 type ListingIntelligenceRouteDependencies = {
   app: FastifyInstance;
@@ -9,7 +17,12 @@ type ListingIntelligenceRouteDependencies = {
   resolveAuthenticatedUserId: (request: FastifyRequest) => string;
 };
 
-const LISTING_INTELLIGENCE_VERSION = 'listing-intel-v1-2026-08-25.1';
+// v2 (wave 81): brand suggestions resolve against the live taxonomy
+// vocabulary instead of a hand-copied brand list — every proposal is a
+// canonical taxonomy brand name, and an unavailable taxonomy fails closed
+// to abstention rather than proposing spellings the write path would have
+// to renormalise.
+const LISTING_INTELLIGENCE_VERSION = 'listing-intel-v2-2026-12-19.1';
 
 const runSuggestionsSchema = z.object({
   listingId: z.string().min(2).max(120).optional(),
@@ -53,42 +66,121 @@ type SuggestionRun = {
   createdAt: string;
 };
 
+// ── Brand evidence over the taxonomy vocabulary (wave 81) ─────────────────
+//
+// The suggestions this route makes are advisory, but a suggestion the seller
+// accepts lands in a listing row — so a brand proposal must be a canonical
+// taxonomy brand name, not a hand-copied spelling ('adidas', 'UNIQLO',
+// 'Stüssy') the write path would have to renormalise afterwards. The
+// vocabulary is the same rows the composer, import mapping and write-path
+// normaliser converge on (loadListingTaxonomyVocabulary, 60s cache), and the
+// matching grammar is lib/brandResolver.ts's: NFKD + case/punctuation
+// folding, so 'HERMÈS', 'hermes' and "Levi's" all evidence their brand.
+
+/**
+ * The brand rows suggestions may propose — taxonomy brands in sort order,
+ * minus the 'Other' picker tail (a fallback row for sellers, not a brand a
+ * filename or note evidences). Empty when the taxonomy is unavailable: brand
+ * detection fails closed to abstention rather than proposing a spelling the
+ * vocabulary cannot confirm.
+ */
+function suggestionBrands(
+  vocabulary: readonly TaxonomyVocabularyNode[],
+): TaxonomyBrandNode[] {
+  return vocabulary
+    .filter((n) => n.type === 'brand' && n.id !== 'brand-other')
+    .map((n) => ({ id: n.id, name: n.name, synonyms: n.synonyms }));
+}
+
+/** Precomputed match tokens per brand (name + synonyms, normalised). */
+function brandTokenIndex(
+  brands: readonly TaxonomyBrandNode[],
+): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  for (const brand of brands) {
+    index.set(
+      brand.id,
+      [normalizeBrandToken(brand.name), ...(brand.synonyms ?? []).map(normalizeBrandToken)]
+        .filter((t) => t.length > 0),
+    );
+  }
+  return index;
+}
+
+/**
+ * First brand evidenced by the filename's parts — brand-major, taxonomy
+ * order (the grammar the hardcoded list had): a part matches when its
+ * normalised token equals a brand token or contains one ('rednike' → Nike).
+ * The proposal is the taxonomy's canonical display name, never the source
+ * spelling.
+ */
+function findBrandInFilename(
+  parts: readonly string[],
+  brands: readonly TaxonomyBrandNode[],
+): { brand: TaxonomyBrandNode; part: string } | null {
+  const tokens = brandTokenIndex(brands);
+  for (const brand of brands) {
+    const brandTokens = tokens.get(brand.id) ?? [];
+    for (const part of parts) {
+      const token = normalizeBrandToken(part);
+      if (!token) continue;
+      if (brandTokens.some((t) => token === t || token.includes(t))) {
+        return { brand, part };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * First brand mentioned in the seller's free-text notes. One normalisation
+ * pass over the whole note (spaces included dropped — 'the north face
+ * jacket' becomes one token stream containing 'thenorthface'), then the
+ * same token-containment grammar as the filename.
+ */
+function findBrandInNotes(
+  notes: string,
+  brands: readonly TaxonomyBrandNode[],
+): TaxonomyBrandNode | null {
+  const haystack = normalizeBrandToken(notes);
+  if (!haystack) return null;
+  const tokens = brandTokenIndex(brands);
+  for (const brand of brands) {
+    const brandTokens = tokens.get(brand.id) ?? [];
+    if (brandTokens.some((t) => haystack.includes(t))) return brand;
+  }
+  return null;
+}
+
 /**
  * Extract field-level candidates from the filename.
  * This is a heuristic parser — it does NOT fabricate fields it cannot
  * evidence from the filename. Fields with no evidence are abstained.
  */
-function parseFilename(filename: string): FieldCandidate[] {
+function parseFilename(
+  filename: string,
+  brands: readonly TaxonomyBrandNode[],
+): FieldCandidate[] {
   const candidates: FieldCandidate[] = [];
   const baseName = filename.replace(/\.[^.]+$/, ''); // strip extension
   const parts = baseName.split(/[-_\s]+/).filter(Boolean);
 
-  // Brand detection: look for known brand patterns in the filename.
-  // This is intentionally conservative — only brands with clear evidence
-  // in the filename are suggested.
-  const knownBrands = [
-    'nike', 'adidas', 'zara', 'h&m', 'uniqlo', 'levis', 'converse',
-    'vans', 'patagonia', 'northface', 'thenorthface', 'carhartt',
-    'supreme', 'stussy', 'gucci', 'prada', 'burberry', 'ralphlauren',
-    'lacoste', 'tommy', 'calvinklein', 'armani', 'stoneisland',
-  ];
-  const lowerParts = parts.map((p) => p.toLowerCase());
-  for (const brand of knownBrands) {
-    const matchIdx = lowerParts.findIndex((p) => p === brand || p.includes(brand));
-    if (matchIdx >= 0) {
-      // Use the original-cased part as the value.
-      candidates.push({
-        field: 'brand',
-        value: capitalizeBrand(parts[matchIdx]),
-        evidence: {
-          source: 'filename',
-          detail: `Found "${parts[matchIdx]}" in filename`,
-        },
-        abstained: false,
-      });
-      break;
-    }
+  // Brand detection: evidence from the taxonomy vocabulary only — the
+  // proposal is always the canonical brand name.
+  const evidence = findBrandInFilename(parts, brands);
+  if (evidence) {
+    candidates.push({
+      field: 'brand',
+      value: evidence.brand.name,
+      evidence: {
+        source: 'filename',
+        detail: `Found "${evidence.part}" in filename`,
+      },
+      abstained: false,
+    });
   }
+
+  const lowerParts = parts.map((p) => p.toLowerCase());
 
   // Size detection: look for common size patterns.
   const sizePattern = /^(xs|s|m|l|xl|xxl|xxxl|2xl|3xl|4xl|5xl|6xl|onesize|os)$/i;
@@ -162,9 +254,11 @@ function parseFilename(filename: string): FieldCandidate[] {
 /**
  * Extract candidates from seller notes (free-text the seller typed).
  */
-function parseSellerNotes(notes: string): FieldCandidate[] {
+function parseSellerNotes(
+  notes: string,
+  brands: readonly TaxonomyBrandNode[],
+): FieldCandidate[] {
   const candidates: FieldCandidate[] = [];
-  const lowerNotes = notes.toLowerCase();
 
   // Condition detection from seller notes.
   const conditionPatterns: Array<{ pattern: RegExp; value: string }> = [
@@ -189,24 +283,18 @@ function parseSellerNotes(notes: string): FieldCandidate[] {
     }
   }
 
-  // Brand mention in notes.
-  const knownBrands = [
-    'nike', 'adidas', 'zara', 'uniqlo', 'levi', 'converse',
-    'vans', 'patagonia', 'north face', 'carhartt', 'supreme',
-  ];
-  for (const brand of knownBrands) {
-    if (lowerNotes.includes(brand)) {
-      candidates.push({
-        field: 'brand',
-        value: capitalizeBrand(brand),
-        evidence: {
-          source: 'seller_notes',
-          detail: `Seller mentioned "${brand}" in notes`,
-        },
-        abstained: false,
-      });
-      break;
-    }
+  // Brand mention in notes — taxonomy vocabulary only, canonical name out.
+  const mentioned = findBrandInNotes(notes, brands);
+  if (mentioned) {
+    candidates.push({
+      field: 'brand',
+      value: mentioned.name,
+      evidence: {
+        source: 'seller_notes',
+        detail: `Seller mentioned "${mentioned.name}" in notes`,
+      },
+      abstained: false,
+    });
   }
 
   return candidates;
@@ -244,35 +332,6 @@ function capitalizeWords(s: string): string {
   return s.split(' ').map(capitalizeFirst).join(' ');
 }
 
-function capitalizeBrand(s: string): string {
-  const special: Record<string, string> = {
-    'h&m': 'H&M',
-    'nike': 'Nike',
-    'adidas': 'adidas',
-    'zara': 'Zara',
-    'uniqlo': 'UNIQLO',
-    'levis': "Levi's",
-    'converse': 'Converse',
-    'vans': 'Vans',
-    'patagonia': 'Patagonia',
-    'northface': 'The North Face',
-    'thenorthface': 'The North Face',
-    'carhartt': 'Carhartt',
-    'supreme': 'Supreme',
-    'stussy': 'Stüssy',
-    'gucci': 'Gucci',
-    'prada': 'Prada',
-    'burberry': 'Burberry',
-    'ralphlauren': 'Ralph Lauren',
-    'lacoste': 'Lacoste',
-    'tommy': 'Tommy Hilfiger',
-    'calvinklein': 'Calvin Klein',
-    'armani': 'Armani',
-    'stoneisland': 'Stone Island',
-  };
-  return special[s.toLowerCase()] ?? capitalizeFirst(s);
-}
-
 export const registerListingIntelligenceRoutes = ({
   app,
   db,
@@ -290,14 +349,21 @@ export const registerListingIntelligenceRoutes = ({
     const runId = `lir_${crypto.randomUUID()}`;
     const candidates: FieldCandidate[] = [];
 
+    // Brand evidence resolves against the live taxonomy vocabulary — the
+    // same rows the composer, import mapping and write-path normaliser
+    // converge on. An unavailable taxonomy yields no brand proposals: the
+    // brand field abstains rather than suggesting a spelling the vocabulary
+    // cannot confirm.
+    const brands = suggestionBrands(await loadListingTaxonomyVocabulary(db));
+
     // Parse filename for evidence.
     if (payload.filename) {
-      candidates.push(...parseFilename(payload.filename));
+      candidates.push(...parseFilename(payload.filename, brands));
     }
 
     // Parse seller notes for evidence.
     if (payload.sellerNotes) {
-      candidates.push(...parseSellerNotes(payload.sellerNotes));
+      candidates.push(...parseSellerNotes(payload.sellerNotes, brands));
     }
 
     // Deduplicate: if multiple sources suggest the same field, prefer the
