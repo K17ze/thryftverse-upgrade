@@ -169,7 +169,7 @@ export default function SellerHubScreen() {
     // sheet unchanged, because the history named above is in it and was, until now,
     // being thrown away by this line.
     loadCase: getReturnCaseById,
-    caseGoneMessage: tHub('sellerHub.caseGone'),
+    caseGoneMessage: tHub('stateCopy:sellerHub.caseGone'),
     // An accepted transition changes the queue this screen is showing: the task
     // count, the order the windows close in, whether this row is still open.
     // loadAll is epoch-guarded and silent, so the hub re-derives without a flash.

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Radius, Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface SettingsSectionProps {
@@ -34,7 +34,7 @@ export function SettingsSection({
       {eyebrow ? (
         <Text style={[styles.eyebrow, { color: colors.textMuted }]}>{eyebrow}</Text>
       ) : null}
-      {/* Small uppercase header label — flat canvas, no icon chrome.
+      {/* Small uppercase header label — muted, caps, compact.
           A section header is a navigation landmark for screen readers, so it
           is announced as a header rather than as body text. */}
       <Text
@@ -44,8 +44,17 @@ export function SettingsSection({
         {title.toUpperCase()}
       </Text>
       {description ? <Text style={[styles.description, { color: colors.textMuted }]}>{description}</Text> : null}
-      {/* Flat canvas — no card surface, hairline separators handled by rows */}
-      <View style={styles.flatCanvas}>
+      {/* Grouped card — the iOS Settings gold standard. The option rows sit on
+          a rounded surface panel that reads as a deliberate container distinct
+          from the screen background in both themes: the surface/background token
+          pair separates in light and dark alike, so no per-theme override is
+          needed here. The bare flat canvas this replaces made the list read
+          sparse and unstructured next to composed surfaces like the Seller Hub;
+          the card gives each group a clear boundary without adding a shadow,
+          border, or decoration of its own. No shadow — the surface contrast and
+          the radius carry the grouping (AGENTS.md §4: elevation from
+          composition, not decoration). */}
+      <View style={[styles.card, { backgroundColor: colors.surface }]}>
         {children}
       </View>
     </View>
@@ -64,8 +73,9 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.label.letterSpacing,
     textTransform: 'uppercase',
     lineHeight: TypographyV2.meta.lineHeight },
-  // Small uppercase header label — muted, caps, compact.
-  // This is the group category label per 2026 mobile UX research.
+  // Small uppercase header label — muted, caps, compact. Sits above its card
+  // with the same horizontal inset as the rows' content, so the label and the
+  // first row read as one group.
   headerLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
@@ -82,7 +92,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     lineHeight: TypographyV2.meta.lineHeight,
     letterSpacing: TypographyV2.meta.letterSpacing },
-  flatCanvas: {
-    // Flat — no background, no border, no radius, no shadow.
-    // Hairline separators between rows are handled by SettingsRow.
-  } });
+  // The grouped surface. Rows carry their own hairline separators and pressed
+  // states; overflow clips them (and the pressed fill) to the rounded corners.
+  card: {
+    borderRadius: Radius.lg,
+    overflow: 'hidden' } });
