@@ -126,6 +126,17 @@ test('createDraftListing normalises the published fields at the INSERT', () => {
     fn.includes('taxonomy.category ?? null'),
     'the INSERT must write the normalised values, not the raw fields',
   );
+  // Wave-84: subcategory carries through when the source's normalised_fields
+  // include one — resolved to a node id by the normaliser, honest null
+  // otherwise (never a guessed child node).
+  assert.ok(
+    fn.includes('subcategory: fields.subcategory'),
+    'createDraftListing must pass the extracted subcategory to the normaliser',
+  );
+  assert.ok(
+    fn.includes('taxonomy.subcategory ?? null'),
+    'the draft INSERT must write the normalised subcategory column',
+  );
 });
 
 // ── 5. Device sync push ───────────────────────────────────────────────────

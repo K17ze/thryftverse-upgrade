@@ -168,9 +168,9 @@ describe('publication saga integrity', () => {
 
   it('createDraftListing returns the committed listing id on replay', () => {
     const match = publicationSource.match(
-      /RETURNING id, listing_id, \(xmax = 0\) AS inserted[\s\S]*?!pubRow\.inserted[\s\S]*?return pubRow\.listing_id/,
+      /RETURNING id, listing_id, \(xmax = 0\) AS inserted[\s\S]*?!pubRow\.inserted[\s\S]*?return \{ listingId: pubRow\.listing_id, media: null \}/,
     );
-    assert.ok(match, 'replayed publish must reuse the committed listing id');
+    assert.ok(match, 'replayed publish must reuse the committed listing id (and not re-run media binding)');
   });
 
   it('createDraftListing re-checks the batch state under lock before creating drafts', () => {

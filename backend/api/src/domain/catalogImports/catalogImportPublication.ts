@@ -18,9 +18,11 @@
  */
 
 import crypto from 'node:crypto';
+import { config } from '../../config.js';
 import { db } from '../../db/pool.js';
 import { logger } from '../../lib/logger.js';
 import { normaliseListingWriteFields } from '../../lib/taxonomyValidation.js';
+import { bindImportedMediaToDraft, type ImportMediaBindingSummary } from './catalogImportMediaBinding.js';
 import { CatalogImportService, mapItemRow } from './catalogImportService.js';
 import type {
   CatalogImportItemRow,
@@ -58,6 +60,13 @@ interface ListingFields {
   description: string;
   priceGbp: number;
   category: string | null;
+  /**
+   * Carried through when a source's normalised_fields include one (the
+   * canonical schema has no subcategory field today, so this is null in
+   * practice — an honest null, never a guessed child node). When present it
+   * is resolved to a taxonomy node id by normaliseListingWriteFields.
+   */
+  subcategory: string | null;
   brand: string | null;
   size: string | null;
   condition: string | null;
@@ -120,6 +129,7 @@ function extractListingFields(
     description: fieldStringValue(normalisedFields, 'description', ''),
     priceGbp: fieldNumberValue(normalisedFields, 'price_gbp', 0),
     category: fieldNullableStringValue(normalisedFields, 'category'),
+    subcategory: fieldNullableStringValue(normalisedFields, 'subcategory'),
     brand: fieldNullableStringValue(normalisedFields, 'brand'),
     size: fieldNullableStringValue(normalisedFields, 'size'),
     condition: fieldNullableStringValue(normalisedFields, 'condition'),
@@ -141,7 +151,9 @@ const service = new CatalogImportService();
  * 3. For each selected, ready item:
  *    a. Create a publication record with a deterministic idempotency key.
  *    b. Compute the request_hash from the frozen normalised_fields.
- *    c. Create a draft listing (status='draft') in its own transaction.
+ *    c. Create a draft listing (status='draft') in its own transaction and
+ *       bind the item's finalized import media to it (fail-closed — see
+ *       catalogImportMediaBinding).
  *    d. Update the item's publication_status to 'draft_created'.
  *    e. On failure: record the error and set 'failed_recoverable'.
  *    f. On ambiguous outcome (timeout): set 'outcome_unknown'.
@@ -243,7 +255,7 @@ export async function publishBatch(
     const fields = extractListingFields(item.normalised_fields);
 
     try {
-      const draftListingId = await createDraftListing(
+      const { listingId: draftListingId, media } = await createDraftListing(
         batchId,
         item,
         idempotencyKey,
@@ -251,12 +263,22 @@ export async function publishBatch(
         fields,
       );
 
+      // Honest media residue: a draft created while some of the item's media
+      // never finalized (or is not yet published behind the production gate)
+      // says so — the seller sees which imports arrived text-only instead of
+      // discovering empty image slots on the listing screen.
+      const mediaNote =
+        media && media.skippedCount > 0
+          ? `${media.skippedCount} of ${media.boundCount + media.skippedCount} imported ` +
+            `image(s) not attached — media not finalized or not published yet`
+          : null;
+
       receiptItems.push({
         itemId: item.id,
         externalItemId: item.external_item_id,
         publicationStatus: 'draft_created',
         draftListingId,
-        reason: null,
+        reason: mediaNote,
       });
       draftCount += 1;
     } catch (error) {
@@ -343,10 +365,30 @@ export async function publishBatch(
   return receipt;
 }
 
+export interface DraftListingResult {
+  listingId: string;
+  /**
+   * How the item's ingested media landed on the draft. `null` on an
+   * idempotency replay — the bindings were committed with the original
+   * publication, not re-run.
+   */
+  media: ImportMediaBindingSummary | null;
+}
+
 /**
  * Create a single draft listing in its own transaction. Per blueprint §13,
  * each listing creation is a separate transaction so a failure on one item
  * does not roll back the others.
+ *
+ * The listing's media is bound in the SAME transaction via the canonical
+ * attach grammar (catalogImportMediaBinding) — an import that already paid
+ * for verified media must not publish as a text-only draft.
+ *
+ * Shipping is deliberately NOT written: the import contract carries no
+ * shipping data (the canonical field schema has no shipping field), and the
+ * draft state requires none — activation-time policy validation
+ * (validateListingActivation) is where shipping becomes required. Writing a
+ * default here would fabricate a seller commitment they never made.
  */
 async function createDraftListing(
   batchId: string,
@@ -354,7 +396,7 @@ async function createDraftListing(
   idempotencyKey: string,
   requestHash: string,
   fields: ListingFields,
-): Promise<string> {
+): Promise<DraftListingResult> {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -393,11 +435,13 @@ async function createDraftListing(
     );
 
     // Replay: the record already existed — return the committed listing id
-    // instead of inserting a duplicate draft under a fresh id.
+    // instead of inserting a duplicate draft under a fresh id. Media
+    // bindings were committed with the original publication; re-running them
+    // here would be redundant (the binding upserts would converge anyway).
     const pubRow = pubResult.rows[0];
     if (pubRow && !pubRow.inserted && pubRow.listing_id) {
       await client.query('COMMIT');
-      return pubRow.listing_id;
+      return { listingId: pubRow.listing_id, media: null };
     }
 
     // Wave 80 write-path normalisation — the last-mile convergence at the
@@ -409,19 +453,21 @@ async function createDraftListing(
     // intent (reconciliation proves request identity, not stored bytes).
     const taxonomy = await normaliseListingWriteFields(db, {
       category: fields.category,
+      subcategory: fields.subcategory,
       brand: fields.brand,
       size: fields.size,
       condition: fields.condition,
     });
 
-    // Create the draft listing in the listings table.
+    // Create the draft listing in the listings table. Shipping columns stay
+    // null — see the function docstring; the import contract has none.
     await client.query(
       `INSERT INTO listings (
          id, seller_id, title, description, price_gbp,
-         status, category, brand, size, condition,
+         status, category, subcategory, brand, size, condition,
          created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, NOW(), NOW())`,
+       VALUES ($1, $2, $3, $4, $5, 'draft', $6, $7, $8, $9, $10, NOW(), NOW())`,
       [
         listingId,
         item.user_id,
@@ -429,10 +475,23 @@ async function createDraftListing(
         fields.description,
         fields.priceGbp,
         taxonomy.category ?? null,
+        taxonomy.subcategory ?? null,
         taxonomy.brand ?? null,
         taxonomy.size ?? null,
         taxonomy.condition ?? null,
       ],
+    );
+
+    // Bind the media the import saga already ingested, in this same
+    // transaction (listing_images FKs to listings, so this runs post-INSERT).
+    // Fail-closed: only verified/finalized/publishable media binds; the rest
+    // is skipped and reported, never written as a broken reference.
+    const media = await bindImportedMediaToDraft(
+      client,
+      listingId,
+      item.user_id,
+      item.id,
+      config.mediaPublicationGateEnabled,
     );
 
     // Update the item to reflect the draft listing.
@@ -449,11 +508,18 @@ async function createDraftListing(
     await client.query('COMMIT');
 
     logger.info(
-      { batchId, itemId: item.id, listingId, pubRecordId: pubResult.rows[0]?.id },
+      {
+        batchId,
+        itemId: item.id,
+        listingId,
+        pubRecordId: pubResult.rows[0]?.id,
+        mediaBound: media.boundCount,
+        mediaSkipped: media.skippedCount,
+      },
       'catalogImport.createDraftListing',
     );
 
-    return listingId;
+    return { listingId, media };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -618,7 +684,7 @@ export async function reconcileOutcomeUnknown(itemId: string): Promise<void> {
         ? `pub_${itemId}_${approvalRevision}`
         : `recon_${itemId}_${createId('k')}`;
 
-      const listingId = await createDraftListing(
+      const { listingId, media } = await createDraftListing(
         row.batch_id,
         { ...row, publication_status: 'approved' },
         idempotencyKey,
@@ -627,7 +693,7 @@ export async function reconcileOutcomeUnknown(itemId: string): Promise<void> {
       );
 
       logger.info(
-        { itemId, draftListingId: listingId },
+        { itemId, draftListingId: listingId, mediaBound: media?.boundCount ?? 0, mediaSkipped: media?.skippedCount ?? 0 },
         'catalogImport.reconcileOutcomeUnknown.republished',
       );
     } catch (error) {
