@@ -4,9 +4,10 @@
  * The withdraw confirm step makes no fee claim of its own (the client-side
  * `formatFromFiat(0, 'GBP')` constant is gone — a money confirmation must
  * never carry a fee the client invented). The fee the receipt states comes
- * from the payout-request response's stated `fee` field, and only when the
- * response stated one: an absent field (an idempotent replay, which cannot
- * state what the original charged) renders no fee line, never a guessed
+ * from the server's stated `fee` — the 201 response, an idempotent replay
+ * and the unknown-outcome key lookup all restate the statement persisted
+ * on the payout_requests row (backend migration 411) — and only when a
+ * statement exists: a row without one renders no fee line, never a guessed
  * zero. These tests pin that wiring end to end through the hook.
  */
 import React from 'react';
@@ -212,8 +213,9 @@ describe('useWithdrawSubmission — the receipt fee is server-stated', () => {
   });
 
   it('a response that states no fee yields no fee claim — never a client-invented zero', async () => {
-    // The idempotent-replay shape: the request replays, the fee is not
-    // persisted on the row, so the response omits the statement.
+    // A row predating the fee-statement columns (migration 411) carries no
+    // statement — the response states null and the receipt renders no fee
+    // line rather than a fabricated zero.
     mocks.createPayoutRequest.mockResolvedValue({
       ok: true,
       idempotent: true,
@@ -230,13 +232,50 @@ describe('useWithdrawSubmission — the receipt fee is server-stated', () => {
     expect(result.current.successData?.feeGbp).toBeNull();
   });
 
-  it('a reconciled unknown outcome states no fee — the lookup carries no fee statement', async () => {
-    // A bare Error carries no status — parseApiError classifies it as a
-    // network error, which isMutationOutcomeUnknown reads as unknown.
+  it('a reconciled unknown outcome restates the fee the stored row was written with', async () => {
+    // The fee is persisted on the payout_requests row (backend migration
+    // 411), so the lookup acknowledgement carries the statement — the
+    // reconciled receipt restates it instead of silently omitting the
+    // fee line. A bare Error carries no status — parseApiError classifies
+    // it as a network error, which isMutationOutcomeUnknown reads as
+    // unknown.
     mocks.createPayoutRequest.mockRejectedValue(new Error('Network request failed'));
     mocks.lookupPayoutByIdempotencyKey.mockResolvedValue({
       status: 'acknowledged',
-      value: PAYOUT_REQUEST,
+      value: { ...PAYOUT_REQUEST, fee: { amountGbp: 0, currency: 'GBP' } },
+    });
+    mocks.reconcile.mockImplementation(async (options: {
+      lookup: () => Promise<{ status: string; value?: unknown }>;
+      onAcknowledged?: (value: unknown) => void;
+      shouldContinue: () => boolean;
+    }) => {
+      const r = await options.lookup();
+      if (r.status === 'acknowledged') {
+        options.onAcknowledged?.(r.value);
+        return { outcome: 'acknowledged', value: r.value };
+      }
+      return { outcome: 'unresolved' };
+    });
+
+    const { result, rerender } = renderHook((p: UseWithdrawSubmissionOptions) => useWithdrawSubmission(p));
+    rerender(makeProps());
+
+    await act(async () => {
+      await result.current.handleWithdraw();
+    });
+
+    await waitFor(() => expect(result.current.step).toBe('success'));
+    // A stated 0 reaches the receipt as 0 — not as "no statement".
+    expect(result.current.successData?.feeGbp).toBe(0);
+  });
+
+  it('a reconciled row without a statement renders no fee — never a guessed zero', async () => {
+    // Rows written before the statement columns (migration 411) carry no
+    // fee: the reconciled receipt states no fee line for them.
+    mocks.createPayoutRequest.mockRejectedValue(new Error('Network request failed'));
+    mocks.lookupPayoutByIdempotencyKey.mockResolvedValue({
+      status: 'acknowledged',
+      value: { ...PAYOUT_REQUEST, fee: null },
     });
     mocks.reconcile.mockImplementation(async (options: {
       lookup: () => Promise<{ status: string; value?: unknown }>;

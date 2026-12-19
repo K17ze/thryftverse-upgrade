@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { moneyFromMinor } from '../lib/money.js';
+import { moneyFromMinor, PAYOUT_REQUEST_FEE_STATEMENT } from '../lib/money.js';
 import {
   createRuntimeId,
   ledgerTablesAvailable,
@@ -1233,10 +1233,11 @@ export const registerCreatorAnalyticsRoutes = ({
              id, user_id, payout_account_id, amount_gbp, amount_currency,
              amount_minor, currency_exponent, money_registry_version,
              money_conversion_trace, status, idempotency_key, request_hash,
+             fee_amount_gbp, fee_currency,
              metadata, created_at, updated_at
            )
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'requested',
-                   $10, $11, $12::jsonb, NOW(), NOW())`,
+                   $10, $11, $13, $14, $12::jsonb, NOW(), NOW())`,
           [
             payoutRequestId,
             actorUserId,
@@ -1259,6 +1260,11 @@ export const registerCreatorAnalyticsRoutes = ({
               payoutId,
               entryIds,
             }),
+            // $13/$14 — the one fee statement every payout_requests write
+            // persists (migration 411): this row states its fee like any
+            // other, so its receipts never silently omit the fee line.
+            PAYOUT_REQUEST_FEE_STATEMENT.amountGbp,
+            PAYOUT_REQUEST_FEE_STATEMENT.currency,
           ],
         );
 

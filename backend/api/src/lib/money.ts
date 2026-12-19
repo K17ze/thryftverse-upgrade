@@ -4,6 +4,19 @@ export const MAX_CANONICAL_MINOR_AMOUNT = 9_000_000_000_000_000n;
 export const MAX_TRANSACTION_MAJOR_UNITS = 1_000_000n;
 export const ONEZE_BASE_UNIT_SCALE = 1_000n;
 
+/**
+ * The fee the payout rail charges — the one source of truth for the payout
+ * fee statement. Every payout_requests write path persists it onto the row
+ * at insert time (fee_amount_gbp / fee_currency, migration 411), and every
+ * response path — the 201, both idempotent replays, the lookup-by-key
+ * acknowledgement — restates the PERSISTED statement, so an unknown-outcome
+ * receipt can restate the fee the request was actually charged. The rail
+ * charges no fee today; a fee introduced later is computed here, written on
+ * the row, and rendered by clients from the row — no surface carries a
+ * client-side fee constant that can drift from this.
+ */
+export const PAYOUT_REQUEST_FEE_STATEMENT = { amountGbp: 0, currency: 'GBP' } as const;
+
 const CURRENCY_EXPONENTS = {
   AED: 2,
   AUD: 2,

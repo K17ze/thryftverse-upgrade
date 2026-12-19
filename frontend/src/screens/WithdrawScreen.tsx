@@ -241,6 +241,7 @@ export default function WithdrawScreen() {
     return (
       <WithdrawConfirmStep
         amountLabel={amountLabel}
+        amountGbp={numericAmount}
         destinationLabel={getWithdrawDestinationLabel(payoutAccount, bankCopy.details)}
         rateTimestampLabel={rateTimestampLabel}
         isWithdrawing={isWithdrawing}

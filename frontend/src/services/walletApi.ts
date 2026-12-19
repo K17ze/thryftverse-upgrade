@@ -88,6 +88,12 @@ export interface PayoutRequestPayload {
   status: 'requested' | 'processing' | 'paid' | 'failed' | 'cancelled';
   providerPayoutRef: string | null;
   failureReason: string | null;
+  /** The fee statement persisted on the request row (backend migration
+   *  411) — what the request was charged, restated on every acknowledged
+   *  replay and lookup. Null (or absent on a backend predating the
+   *  statement columns) when the row carries no statement: receipts render
+   *  no fee line for those — never a client-side fee. */
+  fee?: { amountGbp: number; currency: string } | null;
   metadata: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -246,11 +252,13 @@ interface CreatePayoutAccountResponse {
 interface CreatePayoutRequestResponse {
   ok: true;
   payoutRequest: PayoutRequestPayload;
-  /** The fee this request was charged, stated by the server (currently
-   *  zero — the payout rail charges none). Optional: an idempotent replay
-   *  omits it (the fee is not persisted on the request row), and callers
-   *  render no fee line when it is absent — never a client-side fee. */
-  fee?: { amountGbp: number; currency: string };
+  /** The fee this request was charged, stated by the server — derived from
+   *  the row the server persisted, so the 201, an idempotent replay and
+   *  the key lookup all restate the same statement (currently zero: the
+   *  rail charges none). Null when the row carries no statement (a row
+   *  predating the statement columns) — callers then render no fee line,
+   *  never a client-side fee. */
+  fee?: { amountGbp: number; currency: string } | null;
   balance?: {
     sellerPayableBeforeRequestGbp: number;
     sellerPayableAfterRequestGbp: number;

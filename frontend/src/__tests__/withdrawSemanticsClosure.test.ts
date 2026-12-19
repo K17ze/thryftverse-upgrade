@@ -33,6 +33,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { resolveWithdrawReceiveLabel } from '../components/withdraw/withdrawViewModels';
 
 const source = (relative: string) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
@@ -147,9 +148,40 @@ describe('the receipt fee is server truth', () => {
     expect(SUBMISSION).toContain('feeGbp: typeof payoutResponse.fee?.amountGbp === \'number\' ? payoutResponse.fee.amountGbp : null');
   });
 
-  it('the reconciled unknown outcome states no fee', () => {
-    // The key-lookup returns the request, not its fee statement — the
-    // receipt renders no fee line there rather than guess one.
-    expect(SUBMISSION).toContain('feeGbp: null');
+  it('the reconciled unknown outcome restates the persisted fee statement', () => {
+    // The fee is persisted on the payout_requests row (backend migration
+    // 411), so the key-lookup acknowledgement carries the statement the
+    // request was charged — the reconciled receipt restates it with the
+    // same number guard. A row without a statement stays null: no fee
+    // line, never a guess.
+    expect(SUBMISSION).toContain("typeof payoutRequest.fee?.amountGbp === 'number'");
+    expect(SUBMISSION).toContain('feeGbp: typeof payoutRequest.fee?.amountGbp === \'number\' ? payoutRequest.fee.amountGbp : null');
+    // The old omission (the receipt silently stated no fee on the
+    // reconciled path) is gone.
+    expect(SUBMISSION).not.toMatch(/feeGbp: null,\s*\/\/[\s\S]{0,200}payoutCurrency: payoutRequest\.amountCurrency/);
+  });
+});
+
+describe('the confirm receive line is coupled to fee state', () => {
+  it('the "You receive" line derives through resolveWithdrawReceiveLabel', () => {
+    // The full-amount claim lives in exactly one derivation: with a stated
+    // non-zero fee the helper renders the net, so a non-zero-fee case
+    // structurally cannot render the full-amount label on the confirm step.
+    expect(CONFIRM_STEP).toContain('resolveWithdrawReceiveLabel(');
+    expect(CONFIRM_STEP).toContain('statedFeeGbp');
+    const viewModel = source('../components/withdraw/withdrawViewModels.ts');
+    expect(viewModel).toContain('export function resolveWithdrawReceiveLabel(');
+  });
+
+  it('the helper renders the net for a non-zero stated fee — never the full amount', () => {
+    // Behavioural pin of the derivation the confirm step renders through.
+    const format = (v: number) => `£${v.toFixed(2)}`;
+    // No fee stated (today's state): the line stands at the full amount.
+    expect(resolveWithdrawReceiveLabel('£100.00', 100, null, format)).toBe('£100.00');
+    // A stated zero fee: the claim is true, the copy may stay.
+    expect(resolveWithdrawReceiveLabel('£100.00', 100, 0, format)).toBe('£100.00');
+    // A stated non-zero fee: the full-amount claim is structurally
+    // impossible — the line renders the net instead.
+    expect(resolveWithdrawReceiveLabel('£100.00', 100, 2.5, format)).toBe('£97.50');
   });
 });

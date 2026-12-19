@@ -212,9 +212,11 @@ export function useWithdrawSubmission({
       setSuccessData({
         reference: payoutResponse.payoutRequest.providerPayoutRef ?? payoutResponse.payoutRequest.id,
         amountGbp: debitedAmountGbp,
-        // Server-stated fee only (additive response field, currently zero).
-        // Absent — e.g. an idempotent replay, which cannot state what the
-        // original charged — renders no fee line on the receipt.
+        // Server-stated fee only (currently zero). The response states the
+        // fee persisted on the row, so a same-key replay restates what the
+        // original was charged. Null — the row carries no statement (a row
+        // predating the statement columns) — renders no fee line on the
+        // receipt, never a client-side fee.
         feeGbp: typeof payoutResponse.fee?.amountGbp === 'number' ? payoutResponse.fee.amountGbp : null,
         payoutCurrency,
         createdAt: payoutResponse.payoutRequest.createdAt });
@@ -253,10 +255,12 @@ export function useWithdrawSubmission({
             setSuccessData({
               reference: payoutRequest.providerPayoutRef ?? payoutRequest.id,
               amountGbp: payoutRequest.amountGbp,
-              // The key-lookup reconciles the request, not its fee — the
-              // lookup payload carries no fee statement, so the receipt
-              // renders no fee line here rather than guess one.
-              feeGbp: null,
+              // The reconciled receipt restates the fee the stored row was
+              // written with (backend migration 411) — the lookup carries
+              // the persisted statement, so the unknown-outcome receipt no
+              // longer silently omits the fee line. Null (a row predating
+              // the statement columns) renders no fee line, never a guess.
+              feeGbp: typeof payoutRequest.fee?.amountGbp === 'number' ? payoutRequest.fee.amountGbp : null,
               payoutCurrency: payoutRequest.amountCurrency,
               createdAt: payoutRequest.createdAt });
             haptic.success();

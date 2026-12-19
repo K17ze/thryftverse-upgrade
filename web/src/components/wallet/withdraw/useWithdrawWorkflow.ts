@@ -160,6 +160,9 @@ export function useWithdrawWorkflow({
       reference: request.reference,
       amountGbp: request.amountGbp,
       destinationLabel: label,
+      // Demo mode records locally — no server ever stated a fee for it, so
+      // the receipt renders no fee line rather than an invented one.
+      feeGbp: null,
       createdAt,
     });
     setSubmitting(false);
@@ -210,6 +213,11 @@ export function useWithdrawWorkflow({
         reference: res.payoutRequest.providerPayoutRef ?? res.payoutRequest.id,
         amountGbp: debitedGbp,
         destinationLabel: label,
+        // The server-stated fee, restated on the fresh 201, the idempotent
+        // replay and the reconciled lookup alike (backend migration 411).
+        // Null = the row carries no statement: the receipt renders no fee
+        // line, never a client-side fee.
+        feeGbp: res.feeGbp,
         createdAt: res.payoutRequest.createdAt,
       });
       idempotencyKeyRef.current = null;

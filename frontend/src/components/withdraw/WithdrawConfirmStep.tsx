@@ -6,11 +6,21 @@ import { AppButton } from '../ui/AppButton';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { ChromeGeometry, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { resolveWithdrawReceiveLabel } from './withdrawViewModels';
 
 interface Props {
   /** Formatted GBP withdrawal amount — drives the Amount / You receive
    *  lines and the confirm CTA's accessibility label. */
   amountLabel: string;
+  /** Numeric GBP amount — the "You receive" line derives from this and the
+   *  stated fee, so a non-zero fee can never render the full-amount claim. */
+  amountGbp: number;
+  /** The fee stated against this request, when one has been stated. Null /
+   *  absent = none stated (the rail charges none today). The day a fee is
+   *  introduced, the stated value flows in here and the receive line
+   *  renders the net — see resolveWithdrawReceiveLabel. */
+  statedFeeGbp?: number | null;
   destinationLabel: string;
   /** "Reference rate as of …" disclosure, or null when not applicable. */
   rateTimestampLabel: string | null;
@@ -20,12 +30,17 @@ interface Props {
 }
 
 // Confirmation step — full withdrawal summary, destination and the
-// irreversible-action note before submission. No fee line: the fee is
+// irreversible-action note before submission. No fee LINE: the fee is
 // stated by the server on the request response and rendered on the receipt
-// (WithdrawSuccessStep). A client-side fee constant here would silently
-// lie on a money confirmation the day the server starts charging.
+// (WithdrawSuccessStep) — a client-side fee constant here would silently
+// lie on a money confirmation the day the server starts charging. The
+// "You receive" line is the surface's one receive claim, and it is derived
+// from fee state (resolveWithdrawReceiveLabel): with a non-zero stated fee
+// it renders the net, so the full-amount claim cannot outlive the fee.
 export function WithdrawConfirmStep({
   amountLabel,
+  amountGbp,
+  statedFeeGbp = null,
   destinationLabel,
   rateTimestampLabel,
   isWithdrawing,
@@ -34,6 +49,7 @@ export function WithdrawConfirmStep({
 }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { formatFromFiat } = useFormattedPrice();
 
   return (
     <FlagshipScreen
@@ -83,7 +99,20 @@ export function WithdrawConfirmStep({
         <View>
           <FlagshipFormSection variant="flat" title="Withdrawal summary">
             <FlagshipMetricLine label="Amount" value={amountLabel} />
-            <FlagshipMetricLine label="You receive" value={amountLabel} emphasis separated />
+            {/* Derived from fee state, never the raw amount: a stated non-zero
+                fee renders the net here, so the full-amount claim is
+                structurally impossible once a fee exists. */}
+            <FlagshipMetricLine
+              label="You receive"
+              value={resolveWithdrawReceiveLabel(
+                amountLabel,
+                amountGbp,
+                statedFeeGbp,
+                (value) => formatFromFiat(value, 'GBP', { displayMode: 'fiat' }),
+              )}
+              emphasis
+              separated
+            />
             <FlagshipMetricLine label="Destination" value={destinationLabel} separated />
             {/* The same settlement line as the form footer - one flow, one account of what happens next.
                 This row used to read "Reviewed by our team before it's sent". Nothing in the product works

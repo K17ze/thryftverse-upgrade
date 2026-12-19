@@ -26,17 +26,45 @@ export interface WithdrawSuccessData {
   reference: string;
   amountGbp: number;
   destinationLabel: string;
+  /** The fee the server stated this request was charged (GBP), restated on
+   *  every acknowledged path from the persisted row (backend migration
+   *  411). Null when the row carries no statement — the receipt renders no
+   *  fee line, never a client-side fee constant. */
+  feeGbp: number | null;
   createdAt: string;
 }
 
 /**
- * Payout economics. The mobile model is zero-fee on withdrawals
- * (WithdrawConfirmStep renders `formatFromFiat(0, 'GBP')`) and commits to
- * no arrival promise — requests sit in `requested` until reviewed. The
- * 1–3 business-day figure is the form's "estimated arrival" disclosure
- * (WithdrawFormFooter), not a guarantee.
+ * The confirm step's "You receive" line — the one place this surface can
+ * make a receive claim, derived from fee state. A NON-ZERO stated fee can
+ * never render the full-amount label through this function: it renders the
+ * net (amount − fee) instead, so the day a fee is stated the full-amount
+ * claim is structurally impossible, not merely edited out. `null` means no
+ * fee has been stated — the rail charges none today, so the line stands at
+ * the full amount; a server fee introduced later flows in as the stated
+ * value and the claim can no longer silently lie. Mirrors the mobile
+ * resolveWithdrawReceiveLabel.
  */
-export const WITHDRAWAL_FEE_GBP = 0;
+export function resolveWithdrawReceiveLabel(
+  amountLabel: string,
+  amountGbp: number,
+  statedFeeGbp: number | null,
+  formatGbp: (value: number) => string,
+): string {
+  if (statedFeeGbp === null || statedFeeGbp <= 0) {
+    return amountLabel;
+  }
+  return formatGbp(Math.max(0, Math.round((amountGbp - statedFeeGbp) * 100) / 100));
+}
+
+/**
+ * Payout economics. The rail charges no fee today and the fee is NEVER a
+ * client constant: the receipt states the server-persisted statement, and
+ * the confirm "You receive" line derives from fee state
+ * (resolveWithdrawReceiveLabel). No arrival promise is made — requests sit
+ * in `requested` until reviewed. The 1–3 business-day figure is the form's
+ * "estimated arrival" disclosure (WithdrawFormFooter), not a guarantee.
+ */
 export const WITHDRAWAL_ETA_LABEL = '1–3 business days';
 export const WITHDRAWAL_REVIEW_LABEL = "Reviewed by our team before it's sent";
 /** Below this a payout request isn't accepted by the rail. */

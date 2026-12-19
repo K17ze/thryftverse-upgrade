@@ -2,22 +2,29 @@
  * payoutFeeStatement.test.ts
  *
  * Contract guards for the payout-request fee statement (wallet research
- * backlog, item 3) and the evidence premise of the withdraw gating
- * (item 1):
+ * backlog, item 3 — wave 67 durability pass) and the evidence premise of
+ * the withdraw gating (item 1):
  *
- *  1. POST /users/:userId/payout-requests states the fee it charged on the
- *     creation response — an additive `fee` field, zero today because the
- *     route charges none. It is the statement point: a fee introduced later
- *     is computed here and every client renders it, so no confirm surface
- *     ever carries a client-side fee constant that can silently drift from
- *     the server's truth (the client constant it replaces was
- *     `formatFromFiat(0, 'GBP')` on the withdraw confirm step).
- *  2. The idempotent-replay responses OMIT the fee: the fee is not
- *     persisted on the request row, so a replay cannot state what the
- *     original charged. Omission is honest; a guessed zero would not be.
- *     Clients treat the field as optional and render no fee line when it is
- *     absent (fail-closed, AGENTS.md §37.5).
- *  3. The evidence premise for gating the wallet's Withdraw entry on sale
+ *  1. The fee has ONE source of truth: PAYOUT_REQUEST_FEE_STATEMENT in
+ *     lib/money.ts. The payout rail charges no fee today, so the value is
+ *     zero — this contract makes the STATEMENT durable and restatable, not
+ *     the pricing. Every payout_requests write path persists the statement
+ *     onto the row at insert time (fee_amount_gbp / fee_currency,
+ *     migration 411), in the same transaction as the row.
+ *  2. Every acknowledged response path restates the PERSISTED statement —
+ *     the 201 creation response, both idempotent replays (in-transaction
+ *     and the 23505 concurrent-loser), and the lookup-by-key
+ *     acknowledgement. Before wave 67 the replays and the lookup omitted
+ *     the fee (it existed only in the 201 response), so the unknown-outcome
+ *     receipt path could never restate the fee it charged. The single
+ *     derivation is payoutFeeStatementFromRow: a response path that omits
+ *     the fee, or a SELECT that omits the statement columns, fails these
+ *     locks — the day a fee column is added, no response path can silently
+ *     drop it.
+ *  3. Fail-closed: payoutFeeStatementFromRow returns null when the row
+ *     carries no statement (rows written before migration 411), so receipts
+ *     for those rows render no fee line — never a fabricated zero.
+ *  4. The evidence premise for gating the wallet's Withdraw entry on sale
  *     proceeds: the 1ZE corridor's settlement fabricates its rail reference
  *     (`${rail}_${createRuntimeId('payout')}`) — no provider client exists
  *     anywhere in the payout path — so the corridor is not a genuine
@@ -26,8 +33,11 @@
  *     (WalletScreen's canWithdraw / WalletSubBalanceSection's convert exit)
  *     must be revisited with it.
  *
- * Harness: whitespace-normalised source-slice asserts on index.ts
- * (moneyIntegrityFixes / wave4ContractClosure dialect). Runs without a DB.
+ * Harness: whitespace-normalised source-slice asserts on index.ts +
+ * lib/money.ts + routes/creatorAnalytics.ts (moneyIntegrityFixes /
+ * wave4ContractClosure dialect). Runs without a DB. Static imports only —
+ * no top-level await (wave-65: --test-force-exit kills files whose later
+ * tests register after an awaited import).
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -41,6 +51,8 @@ const repoSrc = (rel: string) =>
   readFileSync(path.join(srcRoot, rel), 'utf8').replace(/\s+/g, ' ');
 
 const index = repoSrc('index.ts');
+const moneyLib = repoSrc('lib/money.ts');
+const creatorRoutes = repoSrc('routes/creatorAnalytics.ts');
 
 /** POST /users/:userId/payout-requests handler body. */
 const payoutCreateSection = index.slice(
@@ -48,6 +60,20 @@ const payoutCreateSection = index.slice(
   index.indexOf("app.post('/users/:userId/payout-requests/:requestId/status'"),
 );
 assert.ok(payoutCreateSection.length > 0, 'payout-requests create section must be locatable');
+
+/** GET lookup-by-key handler body (it precedes the POST route). */
+const lookupSection = index.slice(
+  index.indexOf("app.get('/users/:userId/payout-requests/lookup-by-key/:idempotencyKey'"),
+  index.indexOf("app.post('/users/:userId/payout-requests'"),
+);
+assert.ok(lookupSection.length > 0, 'payout by-key lookup section must be locatable');
+
+/** The single fee derivation + the payout payload mapper. */
+const feeDerivationSection = index.slice(
+  index.indexOf('function payoutFeeStatementFromRow'),
+  index.indexOf('function toWalletIzeTransferPayload'),
+);
+assert.ok(feeDerivationSection.length > 0, 'fee derivation section must be locatable');
 
 /** executeReservedWithdrawal — the settlement the corridor routes and the
  *  queue worker both run through. */
@@ -64,40 +90,107 @@ const workerExecutionSection = workerRuntime.slice(
 );
 assert.ok(workerExecutionSection.length > 0, 'worker runtime execution section must be locatable');
 
-const FEE_STATEMENT = "fee: { amountGbp: 0, currency: 'GBP' }";
-
-test('payout-request creation states the fee it charged (additive, zero today)', () => {
-  assert.ok(
-    payoutCreateSection.includes(FEE_STATEMENT),
-    'the creation response must state the fee — clients render the server statement, never a client constant',
+test('the fee statement has one source of truth, charged zero today', () => {
+  assert.match(
+    moneyLib,
+    /export const PAYOUT_REQUEST_FEE_STATEMENT = \{ amountGbp: 0, currency: 'GBP' \} as const/,
+    'lib/money.ts must own the one fee statement — zero today because the rail charges no fee (this wave makes the STATEMENT durable, not the pricing)',
   );
+  // Both consumers import the shared constant; neither re-declares a fee.
+  assert.match(index, /PAYOUT_REQUEST_FEE_STATEMENT,[\s\S]{0,200}from '\.\/lib\/money\.js'/);
+  assert.match(creatorRoutes, /import \{ moneyFromMinor, PAYOUT_REQUEST_FEE_STATEMENT \} from '\.\.\/lib\/money\.js'/);
+});
 
-  // Positional pin: the statement rides the 201 creation response, between
-  // its status code and the safeguards block — not some other return.
-  const code201 = payoutCreateSection.lastIndexOf('reply.code(201);');
-  const feeAt = payoutCreateSection.indexOf(FEE_STATEMENT);
-  const safeguardsAt = payoutCreateSection.indexOf('safeguards: {', code201);
-  assert.ok(code201 > 0, 'creation response status code must be locatable');
-  assert.ok(feeAt > code201, 'the fee statement must sit inside the 201 creation response');
-  assert.ok(
-    safeguardsAt > feeAt,
-    'the fee statement must precede the safeguards block of the same response',
+test('every payout_requests write path persists the statement at insert time', () => {
+  // Scan every INSERT INTO payout_requests in the three files that write
+  // the table: each column list must carry fee_amount_gbp + fee_currency,
+  // bound to the shared constant. A new write path added without the
+  // statement fails this lock — the receipt for that row could never
+  // restate a fee (the exact defect this wave closes).
+  const insertSites: Array<[string, string]> = [
+    ['index.ts', index],
+    ['creatorAnalytics.ts', creatorRoutes],
+  ];
+  for (const [name, source] of insertSites) {
+    const sections = source.split('INSERT INTO payout_requests').slice(1);
+    assert.ok(sections.length > 0, `${name} must contain payout_requests inserts`);
+    for (const section of sections) {
+      // The insert body up to its parameter tail — columns must include the
+      // statement pair, values must bind the shared constant.
+      const body = section.slice(0, 2500);
+      assert.match(
+        body,
+        /fee_amount_gbp, fee_currency/,
+        `${name}: every payout_requests insert must persist the fee statement columns`,
+      );
+      assert.match(
+        body,
+        /PAYOUT_REQUEST_FEE_STATEMENT\.amountGbp/,
+        `${name}: the persisted fee must be the shared statement, never a re-declared literal`,
+      );
+    }
+  }
+});
+
+test('the one fee derivation reads the persisted columns and fails closed', () => {
+  assert.match(
+    feeDerivationSection,
+    /fee: payoutFeeStatementFromRow\(row\)/,
+    'toPayoutRequestPayload must derive the fee through the single row derivation — every acknowledged path (list, detail, settle, lookup, replays) restates it from here',
+  );
+  assert.match(
+    feeDerivationSection,
+    /row\.fee_amount_gbp === undefined \|\| row\.fee_amount_gbp === null \|\| !row\.fee_currency/,
+    'a row without a persisted statement yields null (fail-closed) — receipts render no fee line, never a fabricated zero',
   );
 });
 
-test('the fee statement appears exactly once — replays omit it, never guess a zero', () => {
-  const occurrences = payoutCreateSection.split(FEE_STATEMENT).length - 1;
-  assert.equal(
-    occurrences,
-    1,
-    'only the creation response states the fee; an idempotent replay cannot state what the original charged (the fee is not persisted on the request row), so it must omit the field',
+test('the 201, both idempotent replays, and the lookup restate the persisted statement', () => {
+  // 201 — derived from the row just written, so the response and the
+  // stored statement cannot diverge.
+  assert.match(
+    payoutCreateSection,
+    /fee: payoutFeeStatementFromRow\(result\.rows\[0\]\)/,
+    'the 201 must state the fee the row stores, not a response-only value',
   );
+  // In-transaction same-key replay.
+  assert.match(
+    payoutCreateSection,
+    /fee: payoutFeeStatementFromRow\(existing\.rows\[0\]\)/,
+    'the in-transaction replay must restate the stored fee — omission was the old defect',
+  );
+  // 23505 concurrent-loser replay.
+  assert.match(
+    payoutCreateSection,
+    /fee: payoutFeeStatementFromRow\(existingRow\)/,
+    'the concurrent-loser replay must restate the winner row\'s stored fee',
+  );
+  // Lookup-by-key acknowledgement — the unknown-outcome receipt path.
+  assert.match(
+    lookupSection,
+    /payoutRequest: toPayoutRequestPayload\(result\.rows\[0\]\)/,
+    'the acknowledged branch must replay the stored row (its payload now carries the fee)',
+  );
+  assert.match(
+    lookupSection,
+    /fee_amount_gbp, fee_currency,/,
+    'the lookup SELECT must read the statement columns — a receipt that cannot restate the fee it charged is the defect this wave closes',
+  );
+});
 
-  // The replay shapes are present in the section — the omission guard is
-  // only meaningful because the replays exist to omit it from.
+test('the POST route\'s row reads carry the statement columns', () => {
+  // The in-transaction existing-key SELECT feeds the 200 replay; it (and
+  // the INSERT RETURNING) must read the statement pair. The 23505 replay
+  // uses SELECT * and needs no column list.
+  const statementReads = payoutCreateSection.split('fee_amount_gbp').length - 1;
   assert.ok(
-    payoutCreateSection.includes('idempotent: true,'),
-    'the idempotent-replay responses must exist for the omission contract to be about',
+    statementReads >= 2,
+    'the in-transaction SELECT and the INSERT RETURNING must both read fee_amount_gbp',
+  );
+  assert.match(
+    payoutCreateSection,
+    /idempotent: true, payoutRequest: toPayoutRequestPayload\(existing\.rows\[0\]\),[\s\S]{0,400}fee: payoutFeeStatementFromRow\(existing\.rows\[0\]\)/,
+    'the in-transaction replay response must pair the row with its fee statement',
   );
 });
 

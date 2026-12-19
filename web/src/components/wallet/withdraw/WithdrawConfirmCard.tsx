@@ -2,8 +2,14 @@
 
 /**
  * WithdrawConfirmCard — explicit withdrawal confirmation view.
- * Shows requested amount, fee breakdown (0 GBP standard), net proceeds,
- * destination bank/Stripe account, and SLA payout review disclosure.
+ * Shows requested amount, receive line, destination bank/Stripe account,
+ * and payout review disclosure. No fee LINE: the fee is stated by the
+ * server on the request response and rendered on the receipt
+ * (WithdrawSuccessReceipt) — a client-side fee constant here would
+ * silently lie on a money confirmation the day the server starts charging.
+ * The "You receive" line is derived from fee state
+ * (resolveWithdrawReceiveLabel): a stated non-zero fee renders the net, so
+ * the full-amount claim cannot outlive the fee.
  */
 
 import { Button } from '@/components/ui/Button';
@@ -13,7 +19,7 @@ import { formatPrice } from '@/lib/utils/format';
 import { ConvertSummaryRow } from '../ConvertSummaryRow';
 import {
   destinationLabel,
-  WITHDRAWAL_FEE_GBP,
+  resolveWithdrawReceiveLabel,
   WITHDRAWAL_REVIEW_LABEL,
   type PayoutDestination,
 } from './withdrawViewModel';
@@ -21,6 +27,9 @@ import {
 interface WithdrawConfirmCardProps {
   numericAmount: number;
   selected: PayoutDestination;
+  /** The fee stated against this request, when one has been stated. Null /
+   *  absent = none stated (the rail charges none today). */
+  statedFeeGbp?: number | null;
   onExecute: () => void;
   onBack: () => void;
 }
@@ -28,10 +37,17 @@ interface WithdrawConfirmCardProps {
 export function WithdrawConfirmCard({
   numericAmount,
   selected,
+  statedFeeGbp = null,
   onExecute,
   onBack,
 }: WithdrawConfirmCardProps) {
   const amountLabel = formatPrice(numericAmount, 'GBP');
+  const receiveLabel = resolveWithdrawReceiveLabel(
+    amountLabel,
+    numericAmount,
+    statedFeeGbp,
+    (value) => formatPrice(value, 'GBP'),
+  );
 
   return (
     <div className="mx-auto w-full max-w-compact pb-16 lg:max-w-column">
@@ -42,8 +58,7 @@ export function WithdrawConfirmCard({
 
       <section aria-label="Withdrawal summary" className="mt-8 px-4 sm:px-6">
         <ConvertSummaryRow label="Amount" value={amountLabel} />
-        <ConvertSummaryRow label="Fee" value={formatPrice(WITHDRAWAL_FEE_GBP, 'GBP')} />
-        <ConvertSummaryRow label="You receive" value={amountLabel} total />
+        <ConvertSummaryRow label="You receive" value={receiveLabel} total />
         <ConvertSummaryRow label="Destination" value={destinationLabel(selected)} />
         <ConvertSummaryRow label="Payout review" value={WITHDRAWAL_REVIEW_LABEL} />
       </section>

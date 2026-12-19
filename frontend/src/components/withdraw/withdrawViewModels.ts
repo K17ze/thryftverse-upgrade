@@ -9,12 +9,35 @@ export type WithdrawStep = 'form' | 'confirm' | 'success' | 'unknown_outcome';
 export interface WithdrawSuccessData {
   reference: string;
   amountGbp: number;
-  /** The fee the server stated this request was charged (GBP). Null when
-   *  the response did not state one — the receipt renders no fee line,
-   *  never a client-side fee constant. */
+  /** The fee the server stated this request was charged (GBP), restated on
+   *  every acknowledged path from the persisted row. Null when the row
+   *  carries no statement — the receipt renders no fee line, never a
+   *  client-side fee constant. */
   feeGbp: number | null;
   payoutCurrency: string;
   createdAt: string;
+}
+
+/**
+ * The confirm step's "You receive" line — the one place this surface can
+ * make a receive claim, derived from fee state. A NON-ZERO stated fee can
+ * never render the full-amount label through this function: it renders the
+ * net (amount − fee) instead, so the day a fee is stated the full-amount
+ * claim is structurally impossible, not merely edited out. `null` means no
+ * fee has been stated — the rail charges none today, so the line stands at
+ * the full amount; a server fee introduced later flows in as the stated
+ * value and the claim can no longer silently lie.
+ */
+export function resolveWithdrawReceiveLabel(
+  amountLabel: string,
+  amountGbp: number,
+  statedFeeGbp: number | null,
+  formatGbp: (value: number) => string,
+): string {
+  if (statedFeeGbp === null || statedFeeGbp <= 0) {
+    return amountLabel;
+  }
+  return formatGbp(Math.max(0, Math.round((amountGbp - statedFeeGbp) * 100) / 100));
 }
 
 // Honest payout status labeling. The backend distinguishes `processing`

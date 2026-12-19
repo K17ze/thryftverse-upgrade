@@ -43,6 +43,13 @@ export function WithdrawSuccessReceipt({ result, isLive }: WithdrawSuccessReceip
       <div className="mt-8 px-4 sm:px-6">
         <ConvertSummaryRow label="Reference" value={result.reference} />
         <ConvertSummaryRow label="Amount" value={formatPrice(result.amountGbp, 'GBP')} />
+        {/* The fee the server stated this request was charged — rendered
+            only when the persisted row carries a statement (fail-closed,
+            backend migration 411). A row without one renders no fee line,
+            never a client-side fee constant. */}
+        {result.feeGbp !== null && (
+          <ConvertSummaryRow label="Fee" value={formatPrice(result.feeGbp, 'GBP')} />
+        )}
         <ConvertSummaryRow label="Destination" value={result.destinationLabel} />
         <ConvertSummaryRow label="Requested" value={formatRequestedAt(result.createdAt)} />
         <ConvertSummaryRow

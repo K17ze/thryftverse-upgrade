@@ -117,6 +117,7 @@ import {
   moneyFromMinor,
   moneyToMajorDecimal,
   moneyToSafeInteger,
+  PAYOUT_REQUEST_FEE_STATEMENT,
   toProviderMoney,
   type Money,
   type MoneyConversionTrace,
@@ -2231,6 +2232,11 @@ interface PayoutRequestRow {
   status: PayoutRequestStatus;
   provider_payout_ref: string | null;
   failure_reason: string | null;
+  /** Fee statement persisted at write time (migration 411). NULL on rows
+   *  written before the statement columns existed — those receipts render
+   *  no fee line, never a fabricated zero (fail-closed). */
+  fee_amount_gbp?: number | string | null;
+  fee_currency?: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
   updated_at: string;
@@ -2431,6 +2437,24 @@ function toPaymentIntentPayload(row: PaymentIntentRow) {
   };
 }
 
+/**
+ * The fee statement persisted on a payout_requests row (migration 411).
+ * Returns null when the row carries no statement — rows written before the
+ * statement columns existed — so a receipt for those rows renders no fee
+ * line rather than a fabricated zero (fail-closed, AGENTS.md §37.5). This
+ * is the ONE derivation of the fee from a row: every response path that
+ * replays a payout request states the fee through here, so a replay and a
+ * lookup re-state the statement the request was actually charged.
+ */
+function payoutFeeStatementFromRow(
+  row: PayoutRequestRow
+): { amountGbp: number; currency: string } | null {
+  if (row.fee_amount_gbp === undefined || row.fee_amount_gbp === null || !row.fee_currency) {
+    return null;
+  }
+  return { amountGbp: Number(row.fee_amount_gbp), currency: row.fee_currency };
+}
+
 function toPayoutRequestPayload(row: PayoutRequestRow) {
   return {
     id: row.id,
@@ -2454,6 +2478,11 @@ function toPayoutRequestPayload(row: PayoutRequestRow) {
     status: row.status,
     providerPayoutRef: row.provider_payout_ref,
     failureReason: row.failure_reason,
+    // The fee the row was written with (migration 411) — null when the row
+    // predates the statement columns. The receipt renders the fee line only
+    // when this is non-null, so a replayed or reconciled request restates
+    // the fee it was charged instead of omitting the line.
+    fee: payoutFeeStatementFromRow(row),
     metadata: row.metadata,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -10232,6 +10261,8 @@ async function settlePayoutRequest(
         status,
         provider_payout_ref,
         failure_reason,
+        fee_amount_gbp,
+        fee_currency,
         metadata,
         created_at,
         updated_at
@@ -10596,6 +10627,8 @@ async function settlePayoutRequest(
         status,
         provider_payout_ref,
         failure_reason,
+        fee_amount_gbp,
+        fee_currency,
         metadata,
         created_at,
         updated_at
@@ -28215,9 +28248,10 @@ app.post('/ops/payouts/schedule-sweep', async (request, reply) => {
            id, user_id, payout_account_id, amount_gbp, amount_currency,
            amount_minor, currency_exponent, money_registry_version,
            money_conversion_trace, status, idempotency_key, request_hash,
+           fee_amount_gbp, fee_currency,
            metadata, created_at, updated_at
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'requested', $10, $11, $12::jsonb, NOW(), NOW())`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'requested', $10, $11, $13, $14, $12::jsonb, NOW(), NOW())`,
         [
           requestId,
           account.user_id,
@@ -28239,6 +28273,11 @@ app.post('/ops/payouts/schedule-sweep', async (request, reply) => {
           scheduleKey,
           scheduleKey,
           toJsonString({ source: 'schedule_sweep', payoutAccountCurrency: account.currency }),
+          // $13/$14 — the same fee statement the POST writes (migration
+          // 411): a swept payout states the fee it was charged like any
+          // other row, so its receipts never silently omit the line.
+          PAYOUT_REQUEST_FEE_STATEMENT.amountGbp,
+          PAYOUT_REQUEST_FEE_STATEMENT.currency,
         ]
       );
 
@@ -28766,6 +28805,8 @@ app.get('/users/:userId/payout-requests', async (request, reply) => {
         status,
         provider_payout_ref,
         failure_reason,
+        fee_amount_gbp,
+        fee_currency,
         metadata,
         created_at,
         updated_at
@@ -28830,6 +28871,8 @@ app.get('/users/:userId/payout-requests/:requestId', async (request, reply) => {
         status,
         provider_payout_ref,
         failure_reason,
+        fee_amount_gbp,
+        fee_currency,
         metadata,
         created_at,
         updated_at
@@ -28876,6 +28919,11 @@ app.get('/users/:userId/payout-requests/:requestId', async (request, reply) => {
 //   - 200 { ok: true, status: 'acknowledged', payoutRequest }
 //   - 200 { ok: true, status: 'processing' } - no committed row is visible
 //     yet; the caller keeps polling with the same key and must not clear it.
+//
+// The acknowledged payoutRequest carries the fee statement persisted on the
+// row (migration 411) — null only for rows written before the statement
+// columns existed — so the unknown-outcome receipt path can restate the fee
+// the request was charged instead of silently omitting the fee line.
 app.get('/users/:userId/payout-requests/lookup-by-key/:idempotencyKey', async (request, reply) => {
   const paramsSchema = z.object({
     userId: z.string().min(2),
@@ -28909,6 +28957,8 @@ app.get('/users/:userId/payout-requests/lookup-by-key/:idempotencyKey', async (r
         status,
         provider_payout_ref,
         failure_reason,
+        fee_amount_gbp,
+        fee_currency,
         metadata,
         created_at,
         updated_at
@@ -29006,6 +29056,8 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
             status,
             provider_payout_ref,
             failure_reason,
+            fee_amount_gbp,
+            fee_currency,
             metadata,
             created_at,
             updated_at
@@ -29036,6 +29088,11 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
           ok: true,
           idempotent: true,
           payoutRequest: toPayoutRequestPayload(existing.rows[0]),
+          // The fee the stored row was written with (migration 411) — the
+          // replay restates the statement the original was charged. Null
+          // only when the row predates the statement columns; clients then
+          // render no fee line rather than a fabricated zero.
+          fee: payoutFeeStatementFromRow(existing.rows[0]),
         };
       }
     }
@@ -29275,9 +29332,11 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
           status,
           idempotency_key,
           request_hash,
+          fee_amount_gbp,
+          fee_currency,
           metadata
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'requested', $10, $11, $12::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'requested', $10, $11, $13, $14, $12::jsonb)
         RETURNING
           id,
           user_id,
@@ -29293,6 +29352,8 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
           status,
           provider_payout_ref,
           failure_reason,
+          fee_amount_gbp,
+          fee_currency,
           metadata,
           created_at,
           updated_at
@@ -29318,6 +29379,11 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
           ...payoutRequestMetadata,
           canonicalMoney: payoutMoney,
         }),
+        // $13/$14 — the fee statement is persisted in the SAME transaction
+        // as the row: every replay and lookup restates what the row stores,
+        // not a response-only value that dies with the original response.
+        PAYOUT_REQUEST_FEE_STATEMENT.amountGbp,
+        PAYOUT_REQUEST_FEE_STATEMENT.currency,
       ]
     );
 
@@ -29358,16 +29424,14 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
     return {
       ok: true,
       payoutRequest: toPayoutRequestPayload(result.rows[0]),
-      // The fee this request was charged, stated by the server (additive
-      // contract). The route charges no fee today; this field is the
-      // statement point — a fee introduced later is computed here and every
-      // client renders it, so no confirm surface ever carries a client-side
-      // fee constant that can silently drift from the server's truth. The
-      // idempotent-replay responses omit it: the fee is not persisted on the
-      // request row, so a replay cannot state what the original charged —
-      // omission is honest, a guessed zero would not be. Clients treat the
-      // field as optional and render no fee line when it is absent.
-      fee: { amountGbp: 0, currency: 'GBP' },
+      // The fee this request was charged, stated by the server — derived
+      // from the row just written (PAYOUT_REQUEST_FEE_STATEMENT, migration
+      // 411), so the response and the stored statement cannot diverge. The
+      // idempotent-replay responses and the lookup acknowledgement restate
+      // the same persisted statement through payoutFeeStatementFromRow;
+      // null (a row predating the statement columns) means clients render
+      // no fee line — never a fabricated zero.
+      fee: payoutFeeStatementFromRow(result.rows[0]),
       balance: {
         sellerPayableBeforeRequestGbp: sellerPayableBalanceBefore,
         sellerPayableAfterRequestGbp: roundTo(Math.max(0, sellerPayableBalanceBefore - amountGbp), 2),
@@ -29414,6 +29478,10 @@ app.post('/users/:userId/payout-requests', async (request, reply) => {
           ok: true,
           idempotent: true,
           payoutRequest: toPayoutRequestPayload(existingRow),
+          // Same statement the winner's row stores (migration 411) — the
+          // concurrent loser replays the fee too, null only for rows that
+          // predate the statement columns.
+          fee: payoutFeeStatementFromRow(existingRow),
         };
       }
     }

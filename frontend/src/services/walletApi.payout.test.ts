@@ -68,4 +68,31 @@ describe('lookupPayoutByIdempotencyKey', () => {
     await expect(lookupPayoutByIdempotencyKey('user_one', 'payout_key_1'))
       .resolves.toEqual({ status: 'acknowledged', value: payoutRequest });
   });
+
+  it('the acknowledged value carries the persisted fee statement through to the receipt path', async () => {
+    // The fee is persisted on the payout_requests row (backend migration
+    // 411) and the lookup reads the statement columns, so the reconciled
+    // receipt can restate the fee the request was charged. The mapper
+    // passes the stored row through exactly — a stated 0 survives as 0,
+    // a row without a statement stays null (no fee line, never a guess).
+    const payoutRequest = {
+      id: 'po_1',
+      amountGbp: 25,
+      amountCurrency: 'GBP',
+      fee: { amountGbp: 0, currency: 'GBP' },
+    };
+    fetchJson.mockResolvedValue({ ok: true, status: 'acknowledged', payoutRequest });
+
+    const result = await lookupPayoutByIdempotencyKey('user_one', 'payout_key_1');
+    expect(result.status).toBe('acknowledged');
+    if (result.status === 'acknowledged') {
+      expect(result.value.fee).toEqual({ amountGbp: 0, currency: 'GBP' });
+    }
+
+    fetchJson.mockResolvedValueOnce({ ok: true, status: 'acknowledged', payoutRequest: { ...payoutRequest, fee: null } });
+    const nullFee = await lookupPayoutByIdempotencyKey('user_one', 'payout_key_2');
+    if (nullFee.status === 'acknowledged') {
+      expect(nullFee.value.fee).toBeNull();
+    }
+  });
 });

@@ -106,3 +106,70 @@ describe('payout unknown-outcome lookup — absence is never proof', () => {
     expect(transport.fetchJson).toHaveBeenCalledTimes(9);
   });
 });
+
+describe('payout fee statement — restated on every acknowledged path', () => {
+  // The fee is persisted on the payout_requests row (backend migration
+  // 411): the 201, the idempotent replay and the reconciled lookup all
+  // restate the statement the row stores. The service normalizes it to
+  // feeGbp — a stated 0 survives as 0, a row without a statement stays
+  // null (no fee line on the receipt, never a guessed zero).
+
+  const storedRequest = (fee: { amountGbp: number; currency: string } | null) => ({
+    id: 'po_1',
+    amountGbp: 25,
+    amountCurrency: 'GBP',
+    fee,
+  });
+
+  it('the fresh 201 carries the server-stated fee', async () => {
+    // The 201 states the fee at the top level (derived from the row it
+    // just wrote) — the same statement the row stores.
+    transport.fetchJson.mockResolvedValueOnce({
+      ok: true,
+      payoutRequest: storedRequest({ amountGbp: 0, currency: 'GBP' }),
+      fee: { amountGbp: 0, currency: 'GBP' },
+    });
+
+    const res = await submitPayoutRequest('user_one', {
+      payoutAccountId: 1,
+      amountGbp: 25,
+      idempotencyKey: 'payout_key_1',
+    });
+    expect(res.feeGbp).toBe(0);
+  });
+
+  it('a lost response reconciled from the stored row restates the persisted fee', async () => {
+    // The unknown-outcome receipt path: POST response lost, the first
+    // lookup poll proves the commit — the fee comes back from the row.
+    transport.fetchJson
+      .mockRejectedValueOnce(new Error('Network request failed'))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 'acknowledged',
+        payoutRequest: storedRequest({ amountGbp: 0, currency: 'GBP' }),
+      });
+
+    const res = await submitPayoutRequest('user_one', {
+      payoutAccountId: 1,
+      amountGbp: 25,
+      idempotencyKey: 'payout_key_1',
+    });
+    expect(res.idempotent).toBe(true);
+    expect(res.feeGbp).toBe(0);
+  });
+
+  it('a row without a statement states no fee — null, never a guessed zero', async () => {
+    // Rows written before migration 411 carry no statement.
+    transport.fetchJson.mockResolvedValueOnce({
+      ok: true,
+      payoutRequest: storedRequest(null),
+    });
+
+    const res = await submitPayoutRequest('user_one', {
+      payoutAccountId: 1,
+      amountGbp: 25,
+      idempotencyKey: 'payout_key_1',
+    });
+    expect(res.feeGbp).toBeNull();
+  });
+});

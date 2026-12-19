@@ -60,6 +60,12 @@ export interface PayoutRequestPayload {
   status: PayoutRequestStatus;
   providerPayoutRef: string | null;
   failureReason: string | null;
+  /** The fee statement persisted on the request row (backend migration
+   *  411) — what the request was charged, restated on every acknowledged
+   *  replay and lookup. Null (or absent on a backend predating the
+   *  statement columns) when the row carries no statement: receipts render
+   *  no fee line for those — never a client-side fee. */
+  fee?: { amountGbp: number; currency: string } | null;
   metadata: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -95,10 +101,24 @@ interface CreatePayoutRequestResponse {
   ok: true;
   idempotent?: boolean;
   payoutRequest: PayoutRequestPayload;
+  /** The fee this request was charged, stated by the server — derived from
+   *  the row the server persisted, so the 201, an idempotent replay and
+   *  the key lookup all restate the same statement (currently zero: the
+   *  rail charges none). Null when the row carries no statement (a row
+   *  predating the statement columns) — callers then render no fee line,
+   *  never a client-side fee. */
+  fee?: { amountGbp: number; currency: string } | null;
   balance?: {
     sellerPayableBeforeRequestGbp: number;
     sellerPayableAfterRequestGbp: number;
   };
+}
+
+/** The server-stated fee for one submitted request, normalized: the stated
+ *  amount when the row carries a statement, null when it does not (never a
+ *  client-side fee constant). */
+function statedFeeGbp(fee: { amountGbp: number; currency: string } | null | undefined): number | null {
+  return typeof fee?.amountGbp === 'number' ? fee.amountGbp : null;
 }
 
 export interface PayoutRequestResult {
@@ -106,6 +126,10 @@ export interface PayoutRequestResult {
   /** Server-computed seller_payable balance after the debit — the source
    *  of truth for the wallet hero; absent when the ledger tables are off. */
   sellerPayableAfterRequestGbp?: number;
+  /** The fee the persisted row states, restated on the fresh 201, the
+   *  idempotent replay and the reconciled lookup alike. Null = the row
+   *  carries no statement — the receipt renders no fee line. */
+  feeGbp: number | null;
   /** True when the server replayed an earlier same-key request. */
   idempotent?: boolean;
 }
@@ -390,6 +414,7 @@ export async function submitPayoutRequest(
     return {
       payoutRequest: payload.payoutRequest,
       sellerPayableAfterRequestGbp: payload.balance?.sellerPayableAfterRequestGbp,
+      feeGbp: statedFeeGbp(payload.fee),
       idempotent: payload.idempotent,
     };
   } catch (error) {
@@ -401,8 +426,14 @@ export async function submitPayoutRequest(
     const outcome = await reconcilePayoutOutcome(userId, input.idempotencyKey);
     if (outcome.status === 'acknowledged') {
       // The write committed before the response was lost — success,
-      // replayed honestly from the recorded row.
-      return { payoutRequest: outcome.payoutRequest, idempotent: true };
+      // replayed honestly from the recorded row. The reconciled receipt
+      // restates the fee the row was written with (migration 411) instead
+      // of silently omitting the fee line.
+      return {
+        payoutRequest: outcome.payoutRequest,
+        feeGbp: statedFeeGbp(outcome.payoutRequest.fee),
+        idempotent: true,
+      };
     }
 
     // There is no "nothing was recorded" answer: the lookup can only prove

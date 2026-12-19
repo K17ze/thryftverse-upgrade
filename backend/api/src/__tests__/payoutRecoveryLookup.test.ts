@@ -60,6 +60,19 @@ test('the acknowledged branch still returns the committed payout row', () => {
   );
 });
 
+test('the acknowledged branch restates the persisted fee statement', () => {
+  // The unknown-outcome receipt re-states an acknowledged payout from the
+  // stored row — so the row's fee statement (migration 411) must be read
+  // and carried. A lookup that omits the statement columns leaves the
+  // receipt unable to restate the fee it charged (the wave-67 defect).
+  const section = lookupSection();
+  assert.match(
+    section,
+    /fee_amount_gbp,\s*fee_currency,/,
+    'the lookup SELECT must read the persisted fee statement columns',
+  );
+});
+
 test('the payout POST still claims its key on the money row with a unique-index replay', () => {
   // The lookup fix is only sound alongside the POST's own dedupe: the
   // (user_id, idempotency_key) unique index plus the 23505 replay keep a
