@@ -544,12 +544,19 @@ export default function LookDetailScreen() {
       />
 
       {/* Board picker — the look lands on the chosen board through the
-          canonical op path; the sheet owns its own honest outcomes. */}
+          canonical op path; the sheet owns its own honest outcomes. The
+          saved confirmation's "View board" action lands here: the board
+          editor at the saved board's id, so the confirmation is the entry
+          into the board. */}
       {look ? (
         <LookSaveToBoardSheet
           visible={saveToBoardVisible}
           onDismiss={() => setSaveToBoardVisible(false)}
           look={look}
+          onViewBoard={(board) => {
+            haptic.light();
+            navigation.navigate('MoodboardEditor', { moodboardId: board.id });
+          }}
         />
       ) : null}
 

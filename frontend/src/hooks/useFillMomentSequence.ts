@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useSharedValue, useAnimatedStyle, withSequence, withTiming, Easing } from 'react-native-reanimated';
 import { useReducedMotion } from './useReducedMotion';
-import { Motion } from '../theme/motionTokens';
+import { FillMoment, Motion } from '../theme/motionTokens';
 
 /**
  * The authored fill moment — the one scale grammar every like/save
@@ -11,10 +11,13 @@ import { Motion } from '../theme/motionTokens';
  * action significance, and the family is identical on every surface so a
  * like or a save reads as one grammar.
  *
- * Directional targets are the contract (pinned by
+ * Directional targets are the contract and live in ONE place —
+ * `FillMoment` in the motion tokens (pinned by
  * feedEngagementControls.test.tsx): pop on affirm `[1.3, 1]`, deflate on
- * cancel `[0.85, 1]`. Durations and easing come from the shared motion
- * tokens — do not re-tune them per surface.
+ * cancel `[0.85, 1]`. The double-tap heart burst peaks at the same affirm
+ * scale (wave 91's unification), so nothing re-declares a target locally.
+ * Durations and easing come from the shared motion tokens — do not re-tune
+ * them per surface.
  *
  * Reduced motion collapses the moment to nothing: the state change alone
  * carries the meaning (§17). Haptics are deliberately NOT owned here —
@@ -33,12 +36,12 @@ export function useFillMomentSequence() {
       scale.value = affirming
         // Filling — quick scale pop with ease-out, then settle.
         ? withSequence(
-            withTiming(1.3, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
+            withTiming(FillMoment.affirmScale, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
             withTiming(1, { duration: Motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
           )
         // Unfilling — quick deflate, no pop.
         : withSequence(
-            withTiming(0.85, { duration: Motion.duration.touch }),
+            withTiming(FillMoment.cancelScale, { duration: Motion.duration.touch }),
             withTiming(1, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
           );
     },

@@ -638,6 +638,35 @@ export const Motion = {
   },
 } as const;
 
+// ============================================================================
+// FILL MOMENT — the one authored scale grammar for the affirm/cancel moment
+// ============================================================================
+//
+// Pinterest ships ONE authored grammar for the like/save affirmation (wave 91,
+// Pinterest 14.43 cluster). This app had two competing code-driven signatures:
+// the shared `useFillMomentSequence` hook (1.3 pop / 0.85 deflate) and the
+// double-tap heart burst, which peaked at its own 1.2. The pair below is the
+// single scale contract for the moment; the hook fires them on every like/save
+// control and the double-tap burst peaks at the same affirm scale, so one
+// moment reads as one signature on every surface.
+//
+// This is the SCALE contract only — durations and easing stay in the ladders
+// above, and consumers keep their own envelopes (the burst's hold-and-fade is
+// an overlay reveal, the hook's pop-and-settle is a button grammar). Scale
+// targets are not springs or durations, so `useMotionConfig()`'s key-set
+// collapse does not reach them: consumers gate on `useReducedMotion()`
+// exactly as they already do for `transitions.peek.scaleFrom`.
+
+export const FillMoment = {
+  /** Affirm pop peak — the like/save fill, and the double-tap burst's peak.
+   *  Pinned by feedEngagementControls.test.tsx (`[1.3, 1]`) and the
+   *  double-tap-burst lock; do not re-tune per surface. */
+  affirmScale: 1.3,
+  /** Cancel deflate trough — the quiet reversal, no pop. Pinned as
+   *  `[0.85, 1]` by the same contract. */
+  cancelScale: 0.85,
+} as const;
+
 /**
  * Critically-damped spring — settles instantly with no visible travel.
  * Used for every spring config when reduced motion is enabled.

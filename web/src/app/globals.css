@@ -93,6 +93,12 @@
   --row: #141414;
   --row-pressed: #1A1A1A;
   --header: #0A0A0A;
+  --dataviz-1: #6FC9BC;
+  --dataviz-2: #7FB2E5;
+  --dataviz-3: #AC90DE;
+  --dataviz-4: #E08FA6;
+  --dataviz-5: #C68F6E;
+  --dataviz-6: #A9B464;
 
   --elev-subtle: 0 1px 6px rgba(0, 0, 0, 0.24);
   --elev-floating: 0 4px 14px rgba(0, 0, 0, 0.36);
@@ -162,6 +168,18 @@
   --row: #F5F5F5;
   --row-pressed: #EBEBEB;
   --header: #FFFFFF;
+  /* Categorical dataviz rung 1 of 6 (teal, hue 171°) — wave 91, Pinterest 14.43 dataviz cluster. Contrast-checked, not decorative: dark #6FC9BC measures 9.44:1 on surface #141414 / 7.95:1 on surfaceElevated #242424; light #1E7A6D measures 4.74:1 on surface #F5F5F5 / 4.50:1 on surface-alt #EFEFEF — every rung clears the 3:1 non-text floor (WCAG 1.4.11) in both themes with margin. Index order is series-assignment order, not rank; the hue name is the doc, the number is the grammar. */
+  --dataviz-1: #1E7A6D;
+  /* Categorical dataviz rung 2 of 6 (azure, hue 210°). Dark 8.25:1 on surface / 6.95:1 on elevated; light 5.04:1 on surface / 4.78:1 on surface-alt. 39° from dataviz-1 in dark — the palette's minimum pairwise hue separation there (the light theme's minimum is 37°, between dataviz-4 and dataviz-5). */
+  --dataviz-2: #2C6BAE;
+  /* Categorical dataviz rung 3 of 6 (violet, hue 262°). Dark 6.84:1 on surface / 5.76:1 on elevated; light 6.03:1 on surface / 5.71:1 on surface-alt. */
+  --dataviz-3: #6A4E9E;
+  /* Categorical dataviz rung 4 of 6 (rose, hue 343°). Dark 7.59:1 on surface / 6.39:1 on elevated; light 4.85:1 on surface / 4.60:1 on surface-alt. Sits 39° from dataviz-5 (the warm pair) and far from dangerText (hue 1°) — a rose chart mark never reads as a danger state. */
+  --dataviz-4: #AE4A66;
+  /* Categorical dataviz rung 5 of 6 (clay, hue 22°) — the palette's one warm earth tone. Dark 6.63:1 on surface / 5.58:1 on elevated; light 5.15:1 on surface / 4.89:1 on surface-alt. Doctrine check: this is NOT a deferred luxury accent (Design.md defers decorative champagne/gold SURFACES); it is a functional chart hue at 22°, drawn at a lower saturation than the semantic status inks (dark: s44 vs warningText s60 / dangerText s59) so a clay mark never reads as a caution state. */
+  --dataviz-5: #8F5B40;
+  /* Categorical dataviz rung 6 of 6 (olive, hue 68°). Dark 8.25:1 on surface / 6.95:1 on elevated; light 5.13:1 on surface / 4.86:1 on surface-alt. 46° from dataviz-5 and 97° from dataviz-1 — and 74° from coownUp's mint (hue 142°), so an olive series never reads as P&L movement on the co-own surfaces that reserve coownUp/coownDown. */
+  --dataviz-6: #5F6E2E;
 
   --elev-subtle: 0 1px 6px rgba(0, 0, 0, 0.04);
   --elev-floating: 0 4px 14px rgba(0, 0, 0, 0.10);
@@ -285,6 +303,12 @@
   --color-row: var(--row);
   --color-row-pressed: var(--row-pressed);
   --color-header: var(--header);
+  --color-dataviz-1: var(--dataviz-1);
+  --color-dataviz-2: var(--dataviz-2);
+  --color-dataviz-3: var(--dataviz-3);
+  --color-dataviz-4: var(--dataviz-4);
+  --color-dataviz-5: var(--dataviz-5);
+  --color-dataviz-6: var(--dataviz-6);
   /* @thryft-tokens:end color-aliases */
 
   /* NOTE: no named --spacing-* tokens — they shadow Tailwind's named

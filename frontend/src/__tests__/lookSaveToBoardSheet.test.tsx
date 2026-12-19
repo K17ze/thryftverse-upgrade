@@ -13,7 +13,10 @@
  *     SAME operation id — the endpoint's idempotency makes the retry safe
  *     whether the first attempt rolled back or committed;
  *   - forbidden and failure outcomes state themselves; the sheet stays open;
- *   - New board creates through the creation-key grammar, then saves.
+ *   - New board creates through the creation-key grammar, then saves;
+ *   - the saved confirmation carries a "View board" action that opens the
+ *     board that was saved (wave 91 — the confirmation is the entry into the
+ *     board; the action carries the board, the screen owns the navigation).
  *
  * FormSheet/CachedImage/AppIcon/AnimatedPressable are stubbed: the contract
  * is the op payload and the honest outcomes — not the sheet chrome.
@@ -117,14 +120,14 @@ function boardFixture(id: string, overrides: Partial<Moodboard> = {}): Moodboard
   };
 }
 
-function renderSheet(onDismiss = vi.fn()) {
+function renderSheet(onDismiss = vi.fn(), onViewBoard = vi.fn()) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <LookSaveToBoardSheet visible onDismiss={onDismiss} look={LOOK} />,
+      <LookSaveToBoardSheet visible onDismiss={onDismiss} look={LOOK} onViewBoard={onViewBoard} />,
     );
   });
-  return { tree, onDismiss };
+  return { tree, onDismiss, onViewBoard };
 }
 
 const isTextHost = (node: TestRenderer.ReactTestInstance) =>
@@ -180,8 +183,30 @@ describe('LookSaveToBoardSheet — the canonical op path (wave 87)', () => {
     // The look's source key rides the payload; the server re-resolves it.
     expect(operation.payload.lookId).toBe('look-1');
     expect(operation.payload.mediaType).toBe('video');
-    expect(mocks.toastShow).toHaveBeenCalledWith('Saved to Board b1', 'success');
+    // The saved confirmation carries the board as its one action (wave 91 —
+    // the confirmation is the entry into the board, not a passive toast).
+    expect(mocks.toastShow).toHaveBeenCalledWith('Saved to Board b1', 'success', {
+      action: { label: 'View board', onPress: expect.any(Function) },
+    });
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('the saved confirmation\'s View board action opens the board that was saved', async () => {
+    mocks.submitOp.mockResolvedValue({ outcome: 'applied', operationId: 'op-1', revision: 8, canonicalPatch: {} });
+    const { tree, onViewBoard } = renderSheet();
+    await act(async () => { await Promise.resolve(); });
+
+    const row = pressableFor(tree, 'Save to Board b1');
+    await act(async () => { row!.props.onPress(); await Promise.resolve(); });
+
+    const [, , options] = mocks.toastShow.mock.calls[0];
+    expect(options.action.label).toBe('View board');
+    options.action.onPress();
+    expect(onViewBoard).toHaveBeenCalledTimes(1);
+    // The action carries the saved board itself — the screen navigates to the
+    // board editor at its id; the sheet owns no router.
+    expect(onViewBoard.mock.calls[0][0].id).toBe('b1');
+    expect(onViewBoard.mock.calls[0][0].title).toBe('Board b1');
   });
 
   it('a conflict re-reads the revision and retries once with the SAME operation id', async () => {
@@ -201,7 +226,9 @@ describe('LookSaveToBoardSheet — the canonical op path (wave 87)', () => {
     expect(secondKey).toBe(firstKey);
     expect(mocks.submitOp.mock.calls[1][1].baseRevision).toBe(9);
     expect(mocks.fetchDetail).toHaveBeenCalledWith('b1');
-    expect(mocks.toastShow).toHaveBeenCalledWith('Saved to Board b1', 'success');
+    expect(mocks.toastShow).toHaveBeenCalledWith('Saved to Board b1', 'success', {
+      action: { label: 'View board', onPress: expect.any(Function) },
+    });
   });
 
   it('forbidden states itself and keeps the sheet open', async () => {

@@ -2,7 +2,7 @@
  * GENERATED FILE — DO NOT EDIT.
  * Compiled by packages/tokens/bin/compile.mjs from tokens/tokens.json (@thryft/tokens@0.1.0).
  * Regenerate: npm run tokens:compile (node packages/tokens/bin/compile.mjs) · drift gate: npm run tokens:check (CI: token-drift job).
- * source-content-sha256: e0b2553487ca5773
+ * source-content-sha256: 3703ba421932972b
  *
  * This is the machine-checkable mobile mirror of the compiled token source.
  * src/__tests__/tokenSourceParity.test.ts asserts the hand-authored mobile
@@ -10,7 +10,7 @@
  * density.ts) equal these values — edit the JSON source, not the mirrors.
  */
 
-export const TOKEN_CONTENT_HASH = 'e0b2553487ca5773';
+export const TOKEN_CONTENT_HASH = '3703ba421932972b';
 
 export const CORE_TOKENS = {
   color: {
@@ -63,6 +63,12 @@ export const CORE_TOKENS = {
       row: '#141414',
       rowPressed: '#1A1A1A',
       header: '#0A0A0A',
+      dataviz1: '#6FC9BC',
+      dataviz2: '#7FB2E5',
+      dataviz3: '#AC90DE',
+      dataviz4: '#E08FA6',
+      dataviz5: '#C68F6E',
+      dataviz6: '#A9B464',
     },
     light: {
       background: '#FFFFFF',
@@ -113,6 +119,12 @@ export const CORE_TOKENS = {
       row: '#F5F5F5',
       rowPressed: '#EBEBEB',
       header: '#FFFFFF',
+      dataviz1: '#1E7A6D',
+      dataviz2: '#2C6BAE',
+      dataviz3: '#6A4E9E',
+      dataviz4: '#AE4A66',
+      dataviz5: '#8F5B40',
+      dataviz6: '#5F6E2E',
     },
   },
   elevation: {

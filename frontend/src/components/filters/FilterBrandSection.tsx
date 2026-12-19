@@ -91,10 +91,9 @@ function FilterBrandSectionBase({ expanded, onToggle, brandOptions, selectedBran
           {isFiltering ? (
             <AppButton
               title={t('brands.clear')}
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               style={styles.brandSearchClear}
-              titleStyle={styles.seeAllText}
               onPress={() => setQuery('')}
               accessibilityLabel={t('brands.clearA11y')}
             />
@@ -126,10 +125,9 @@ function FilterBrandSectionBase({ expanded, onToggle, brandOptions, selectedBran
           <AppButton
             title={showAllBrands ? t('brands.showLess') : t('brands.seeAll', { count: brandOptions.length })}
             onPress={() => setShowAllBrands((current) => !current)}
-            variant="secondary"
+            variant="tertiary"
             size="sm"
             style={styles.seeAllBtn}
-            titleStyle={styles.seeAllText}
             accessibilityLabel={showAllBrands ? t('brands.showLessA11y') : t('brands.showAllA11y')}
           />
         </View>

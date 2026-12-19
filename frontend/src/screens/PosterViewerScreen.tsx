@@ -45,7 +45,7 @@ import { usePosterViewerGesture } from '../hooks/usePosterViewerGesture';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useAnalyticsEvent } from '../hooks/useAnalyticsEvent';
-import { Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Typography, ZIndex } from '../theme/designTokens';
+import { AvatarRing, Control, Elevation, HitSlop, LetterSpacing, Radius, Space, Typography, ZIndex } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { isVideoUrl, shadeColor } from '../utils/posterPhysics';
@@ -1183,11 +1183,14 @@ export default function PosterViewerScreen() {
               <CachedImage
                 uri={activeStory.creator.avatar}
                 style={styles.authorAvatar}
-                containerStyle={{ borderRadius: Radius.full, overflow: 'hidden' }}
+                // The ring rides containerStyle, not `style`: CachedImage
+                // applies `style` to the container AND the image, which would
+                // draw a second hairline inside the first.
+                containerStyle={[styles.authorAvatarRing, { borderRadius: Radius.full, overflow: 'hidden' }]}
                 contentFit="cover"
               />
             ) : (
-              <View style={[styles.authorAvatar, styles.authorAvatarPlaceholder]}>
+              <View style={[styles.authorAvatar, styles.authorAvatarPlaceholder, styles.authorAvatarRing]}>
                 <Text style={styles.authorAvatarText}>{creatorName[0]?.toUpperCase()}</Text>
               </View>
             )}
@@ -1771,6 +1774,14 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     borderRadius: Radius.full,
     justifyContent: 'center',
     alignItems: 'center' },
+  // The hairline that separates the author avatar from the poster media under
+  // the top scrim (wave 91 — Pinterest's 1dp theme-invariant avatar container
+  // border). Scrim-toned so it reads as an edge over arbitrary media in both
+  // themes; the placeholder's fill is the same tone, so the ring is a no-op
+  // there and the two branches render as one slot.
+  authorAvatarRing: {
+    borderWidth: AvatarRing.hairline,
+    borderColor: colors.scrimTextTertiary },
   authorAvatarPlaceholder: {
     backgroundColor: colors.scrimTextTertiary },
   authorAvatarText: {

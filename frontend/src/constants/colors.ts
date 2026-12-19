@@ -134,6 +134,24 @@ export const DARK_COLORS = {
   commerceTrust: '#6490D0', // 5.65:1 on surface, 4.76:1 on surfaceElevated
   commerceTrustSubtle: 'rgba(100,144,208,0.10)',
   discoverySubtle: 'rgba(204,112,128,0.12)',
+
+  // Categorical dataviz palette (wave 91, Pinterest 14.43 dataviz cluster) —
+  // 6 contrast-checked hues for multi-series charts, published as the grammar
+  // and UNWIRED until a chart needs categorical identity: today's charts are
+  // single-series (price/candle/depth/sparkline, analytics bar/line) or
+  // deliberately neutral-ordinal (the allocation donut's rank ramp, per
+  // Design.md "allocation segments stay neutral"). Every rung clears the 3:1
+  // non-text floor (WCAG 1.4.11) against surface AND surfaceElevated with
+  // margin; measured ratios live in packages/tokens/tokens.json. Semantic
+  // separation is deliberate: olive sits 74° from coownUp's mint (never reads
+  // as P&L), rose 38° from dangerText-family reds, and the warm rungs draw
+  // below the status inks' saturation (clay s44 vs warningText s60).
+  dataviz1: '#6FC9BC', // teal, hue 171° — 9.44:1 surface, 7.95:1 elevated
+  dataviz2: '#7FB2E5', // azure, hue 210° — 8.25:1 surface, 6.95:1 elevated
+  dataviz3: '#AC90DE', // violet, hue 262° — 6.84:1 surface, 5.76:1 elevated
+  dataviz4: '#E08FA6', // rose, hue 343° — 7.59:1 surface, 6.39:1 elevated
+  dataviz5: '#C68F6E', // clay, hue 22° — 6.63:1 surface, 5.58:1 elevated
+  dataviz6: '#A9B464', // olive, hue 68° — 8.25:1 surface, 6.95:1 elevated
   // Sealed legacy premium accent (GAP-STD-02, 2026-11-14). Design.md
   // target-premium-tokens: the accent programme is DEFERRED — "existing
   // deprecated antiqueGold/bronze consumers are legacy and must not be
@@ -313,6 +331,18 @@ export const LIGHT_COLORS = {
   commerceTrust: '#06489A',
   commerceTrustSubtle: 'rgba(6,72,154,0.08)',
   discoverySubtle: 'rgba(123,14,30,0.10)',
+
+  // Categorical dataviz palette — light renderings (same 6 hues as the dark
+  // table, darkened to hold the 3:1 non-text floor on light surfaces; the
+  // full rationale and measured ratios live in the dark table and in
+  // packages/tokens/tokens.json). Unconsumed until a multi-series chart needs
+  // categorical identity — see the dark table's note.
+  dataviz1: '#1E7A6D', // teal — 4.74:1 surface, 4.50:1 surface-alt
+  dataviz2: '#2C6BAE', // azure — 5.04:1 surface, 4.78:1 surface-alt
+  dataviz3: '#6A4E9E', // violet — 6.03:1 surface, 5.71:1 surface-alt
+  dataviz4: '#AE4A66', // rose — 4.85:1 surface, 4.60:1 surface-alt
+  dataviz5: '#8F5B40', // clay — 5.15:1 surface, 4.89:1 surface-alt
+  dataviz6: '#5F6E2E', // olive — 5.13:1 surface, 4.86:1 surface-alt
   // Sealed legacy premium accent — closed consumer set measured in
   // __tests__/paletteRoleContract.test.ts; the register may only shrink.
   bronzeSubtle: 'rgba(138,106,63,0.10)',

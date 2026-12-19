@@ -11,7 +11,11 @@
  *    add a second haptic (the home card used to — every like pulsed twice).
  *  - The heart burst plays on the affirm only; the cancel is
  *    feedback-light. Asymmetric grammar per §27.9 S1 — the same split
- *    LookLikeBadge ships for its fill moment.
+ *    LookLikeBadge ships for its fill moment. The burst's scale peak is the
+ *    shared `FillMoment.affirmScale` (wave 91): one authored scale signature
+ *    for the affirm moment across the app — the burst keeps its own
+ *    hold-and-fade envelope because it is an overlay reveal, not a button
+ *    settle, but it never re-declares the target locally.
  */
 import React, { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -29,7 +33,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { AppIcon } from './common/AppIcon';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Motion } from '../theme/motionTokens';
+import { FillMoment, Motion } from '../theme/motionTokens';
 import { ZIndex } from '../theme/designTokens';
 
 interface Props {
@@ -76,10 +80,14 @@ export function DoubleTapHeart({
     heartScale.value = 0;
     heartOpacity.value = 1;
 
-    // Clean scale-up with ease-out, hold, then fade out
+    // Clean scale-up to the shared affirm peak with ease-out, hold, then
+    // fade out. The peak is `FillMoment.affirmScale` — the one scale
+    // signature for the affirm moment (wave 91); the envelope below stays
+    // the burst's own (overlay reveal: grow, hold, fade), not the hook's
+    // pop-and-settle.
     heartScale.value = withSequence(
-      withTiming(1.2, { duration: Motion.duration.pressRelease, easing: Easing.out(Easing.quad) }),
-      withTiming(1.2, { duration: Motion.duration.slower }),
+      withTiming(FillMoment.affirmScale, { duration: Motion.duration.pressRelease, easing: Easing.out(Easing.quad) }),
+      withTiming(FillMoment.affirmScale, { duration: Motion.duration.slower }),
       withTiming(0, { duration: Motion.duration.normal, easing: Easing.in(Easing.quad) })
     );
     heartOpacity.value = withSequence(

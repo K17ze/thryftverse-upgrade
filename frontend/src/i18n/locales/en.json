@@ -16883,7 +16883,8 @@
       "forbidden": "You can't save to this board.",
       "createFailed": "Couldn't create the board.",
       "boardA11y": "Save to {{title}}",
-      "boardHint": "Adds this look to the board"
+      "boardHint": "Adds this look to the board",
+      "viewBoard": "View board"
     },
     "editor": {
 

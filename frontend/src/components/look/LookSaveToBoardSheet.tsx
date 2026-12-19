@@ -18,10 +18,13 @@
  * what was saved.
  *
  * Honest outcomes (§11, §37.7): applied/duplicate close the sheet with the
- * saved-to confirmation; a conflict re-reads the board's revision and retries
- * ONCE with the same operation id (the endpoint's idempotency makes the retry
- * safe whether the first attempt rolled back or committed); forbidden and
- * network failures state themselves and leave the sheet open.
+ * saved-to confirmation carrying a "View board" action — the confirmation is
+ * the entry into the board (Pinterest turns the saved acknowledgement into a
+ * navigable affordance, not a passive toast); a conflict re-reads the board's
+ * revision and retries ONCE with the same operation id (the endpoint's
+ * idempotency makes the retry safe whether the first attempt rolled back or
+ * committed); forbidden and network failures state themselves and leave the
+ * sheet open.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, ImageStyle } from 'react-native';
@@ -54,13 +57,17 @@ export interface LookSaveToBoardSheetProps {
   onDismiss: () => void;
   /** The look being saved. */
   look: LookApiItem;
+  /** Opens the board that was just saved — the saved confirmation's "View
+   *  board" action. The screen supplies the navigation (the board editor at
+   *  the saved board's id); the sheet stays a picker and owns no router. */
+  onViewBoard: (board: Moodboard) => void;
 }
 
 /** The theme a picker-created board starts on — the editor's default, so a
  *  board born here reads like one born in the editor. */
 const NEW_BOARD_THEME = 'theme-linen';
 
-export function LookSaveToBoardSheet({ visible, onDismiss, look }: LookSaveToBoardSheetProps) {
+export function LookSaveToBoardSheet({ visible, onDismiss, look, onViewBoard }: LookSaveToBoardSheetProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { show } = useToast();
@@ -171,7 +178,16 @@ export function LookSaveToBoardSheet({ visible, onDismiss, look }: LookSaveToBoa
         if (response.outcome === 'applied' || response.outcome === 'duplicate') {
           pendingOpKeyRef.current.delete(board.id);
           haptic.patterns.save();
-          show(t('saveToBoard.saved', { title: board.title }), 'success');
+          // The saved confirmation carries the board as its action — the
+          // toast's one-action grammar (ToastContext): tapping "View board"
+          // runs the navigation and dismisses the toast, so the
+          // acknowledgement is the entry into the board, not a dead end.
+          show(t('saveToBoard.saved', { title: board.title }), 'success', {
+            action: {
+              label: t('saveToBoard.viewBoard'),
+              onPress: () => onViewBoard(board),
+            },
+          });
           onDismiss();
           return true;
         }
@@ -193,7 +209,7 @@ export function LookSaveToBoardSheet({ visible, onDismiss, look }: LookSaveToBoa
         setBusyBoardId(null);
       }
     },
-    [look, show, haptic, onDismiss, t],
+    [look, show, haptic, onDismiss, onViewBoard, t],
   );
 
   // ── New board ──

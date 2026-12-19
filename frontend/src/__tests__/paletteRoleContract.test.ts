@@ -136,6 +136,11 @@ const FAMILY_REGISTRY: { family: string; reason: string; roles: string[] }[] = [
     roles: ['social', 'discovery', 'discoverySubtle', 'commerceTrust', 'commerceTrustSubtle', 'commerceTrustBorder'],
   },
   {
+    family: 'dataviz',
+    reason: 'the categorical chart palette (wave 91, Pinterest 14.43 dataviz cluster) — six contrast-checked hues for multi-series identity, entered as the published grammar ahead of any product consumer: today\'s charts are single-series (price/candle/depth/sparkline, analytics bar/line) or the allocation donut\'s deliberate neutral rank ramp (Design.md "allocation segments stay neutral"). Every rung is contrast-locked per theme by datavizPaletteContract.test.ts, and each sits in DEAD_THEME_ROLES below until a chart wires it — the dead register follows the wiring, and this family is where the rungs live when they do.',
+    roles: ['dataviz1', 'dataviz2', 'dataviz3', 'dataviz4', 'dataviz5', 'dataviz6'],
+  },
+  {
     family: 'legacyPremiumAccent',
     reason: 'sealed runtime legacy of the proposed-luxury section. Design.md target-premium-tokens decides: the accent programme is DEFERRED and existing consumers "are legacy and must not be extended". The roles stay (deleting them from the theme would restyle every measured consumer from a comment) but their use is closed: every consumer is named in LEGACY_ACCENT_CONSUMERS below with what the accent carries on that surface, the walk test rejects an unnamed consumer, and the register only shrinks as render-backed passes retire members one at a time. A new use is only representable as a swap.',
     roles: ['bronze', 'bronzeSubtle', 'antiqueGold'],
@@ -254,6 +259,35 @@ const DEAD_THEME_ROLES: { role: string; note: string }[] = [
   {
     role: 'bronzeSubtle',
     note: 'sealed legacyPremiumAccent member with zero consumers — dead inside a sealed family; its retirement belongs to the family decision, not a per-role swap.',
+  },
+  // The dataviz rungs are dead by intent, not by drift: the categorical
+  // grammar was published ahead of its first multi-series consumer (wave
+  // 91), contrast-locked by datavizPaletteContract.test.ts. Each entry
+  // leaves this register the day a chart draws it — the register follows
+  // the wiring in both directions.
+  {
+    role: 'dataviz1',
+    note: 'dataviz rung 1 (teal, hue 171°) — published categorical grammar awaiting a multi-series chart; the allocation donut stays on its neutral rank ramp per Design.md, so no product surface draws it yet.',
+  },
+  {
+    role: 'dataviz2',
+    note: 'dataviz rung 2 (azure, hue 210°) — published categorical grammar awaiting a multi-series chart; contrast-locked per theme, unconsumed by design until a chart needs series identity.',
+  },
+  {
+    role: 'dataviz3',
+    note: 'dataviz rung 3 (violet, hue 262°) — published categorical grammar awaiting a multi-series chart; unconsumed by design, the dead register follows the first wiring.',
+  },
+  {
+    role: 'dataviz4',
+    note: 'dataviz rung 4 (rose, hue 343°) — published categorical grammar awaiting a multi-series chart; sits clear of the danger reds by hue, unconsumed until a chart draws it.',
+  },
+  {
+    role: 'dataviz5',
+    note: 'dataviz rung 5 (clay, hue 22°) — the palette\'s one warm earth tone; published grammar awaiting a multi-series chart, drawn below the status inks\' saturation so it never reads as caution.',
+  },
+  {
+    role: 'dataviz6',
+    note: 'dataviz rung 6 (olive, hue 68°) — published categorical grammar awaiting a multi-series chart; sits 74° from coownUp\'s mint so an olive series never reads as P&L movement.',
   },
 ];
 

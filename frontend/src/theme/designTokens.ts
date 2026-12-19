@@ -1145,6 +1145,29 @@ export const AvatarSize = {
   xl: 104 } as const;
 
 // ============================================================================
+// AVATAR RING — the hairline that separates a single avatar from arbitrary
+// media behind it (wave 91, Pinterest 14.43 cluster)
+// ============================================================================
+//
+// Pinterest ships a 1dp theme-invariant container border on avatars drawn over
+// arbitrary backgrounds. This app had no name for that edge: the story
+// viewer's author avatar sat directly on poster media, and the profile hero
+// hand-rolls its own heavier 2×`Stroke.emphasis` background ring for its
+// cover overlap. The hairline below is the lighter, chrome-level job —
+// applied ONLY where a single avatar's background is arbitrary media (under
+// a scrim or directly), never on a flat surface, where a ring would be
+// decorative chrome (§4). Colour is chosen at the site from the scrim/surface
+// family (`scrimTextTertiary` over media scrims); the token owns the width.
+//
+// Distinct from the chat `AvatarRing` COMPONENT, whose ring is the unread
+// status signal at 2pt brand — a different job at a different weight.
+export const AvatarRing = {
+  /** 1px — one device pixel of edge. Theme-invariant by construction: the
+   *  width never changes with theme, only the site's scrim/surface colour. */
+  hairline: 1,
+} as const;
+
+// ============================================================================
 // ICON GRAMMAR — one icon family, one optical size band, stable outline/filled rule
 // Ionicons is the single icon family. Filled state = selected/active/saved.
 // ============================================================================

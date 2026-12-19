@@ -7,11 +7,11 @@ import { AnimatedPressable } from '../AnimatedPressable';
 
 // ============================================================================
 // SIMPLIFIED BUTTON COMPONENT (Phase 0 Cleanup)
-// 4 variants: primary | secondary | danger | ghost
+// 5 variants: primary | secondary | danger | ghost | tertiary
 // Uses 5-core color palette
 // ============================================================================
 
-export type AppButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type AppButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'tertiary';
 export type AppButtonSize = 'sm' | 'md' | 'lg';
 type AppButtonHapticFeedback = 'none' | 'light' | 'medium' | 'heavy' | 'selection';
 
@@ -62,6 +62,20 @@ function resolveVariantTokens(variant: AppButtonVariant, colors: ThemeColors): V
         borderColor: 'transparent',
         titleColor: colors.textPrimary,
         subtitleColor: colors.textSecondary };
+    // The quiet action role — no fill, no stroke, brand ink (wave 91,
+    // Pinterest GestaltButton's Tertiary color role). This names the grammar
+    // the filter family used to hand-roll per surface: `variant="secondary"`
+    // stripped of its fill and border through style overrides, re-inked
+    // through a titleStyle. The role owns the colour grammar; a surface keeps
+    // only genuinely local geometry (a compact rung beside a dense field).
+    // Label weight/size stays the rung's — a tertiary BUTTON wears the ladder,
+    // it is not a link.
+    case 'tertiary':
+      return {
+        backgroundColor: 'transparent',
+        borderColor: 'transparent',
+        titleColor: colors.brand,
+        subtitleColor: colors.brand };
     case 'danger':
       // The label sits on the danger FILL, so it is painted from the fill's own
       // foreground pair. `background`/`textInverse` invert against `brand`, not

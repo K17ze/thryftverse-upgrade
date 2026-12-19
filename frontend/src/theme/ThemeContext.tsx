@@ -120,6 +120,17 @@ export interface ThemeColors {
   /** Subtle accent tints — icon-badge fills, category backgrounds. Replaces hex-alpha. */
   commerceTrustSubtle: string;
   discoverySubtle: string;
+  /** Categorical dataviz palette (wave 91) — 6 contrast-checked hues for
+   *  multi-series charts, published as the grammar. Unconsumed until a chart
+   *  needs categorical identity (today's charts are single-series or the
+   *  allocation donut's deliberate neutral rank ramp); index order is
+   *  series-assignment order, not rank. Measured ratios: tokens.json. */
+  dataviz1: string;
+  dataviz2: string;
+  dataviz3: string;
+  dataviz4: string;
+  dataviz5: string;
+  dataviz6: string;
   /** Sealed legacy premium accents (GAP-STD-02): closed measured consumer sets,
    *  registered and named in __tests__/paletteRoleContract.test.ts. The set may
    *  only shrink; a new use is only representable as a swap. Canvas finishes

@@ -112,10 +112,9 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
           {isFiltering ? (
             <AppButton
               title={t('brands.clear')}
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               style={styles.brandSearchClear}
-              titleStyle={styles.seeAllText}
               onPress={() => setQuery('')}
               accessibilityLabel={t('sizes.clearA11y', {
                 defaultValue: t('brands.clearA11y', { defaultValue: t('brands.clear') }),

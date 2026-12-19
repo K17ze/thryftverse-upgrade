@@ -304,19 +304,18 @@ export function createFilterStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
+  // The quiet-action colour grammar (transparent fill, transparent stroke,
+  // brand ink) is owned by AppButton's `tertiary` variant (wave 91) — these
+  // two keep only the genuinely local geometry: the compact rung beside a
+  // dense field. The radius normalises to the sm rung's (12) for both, which
+  // is what `brandSearchClear` already drew; `seeAllBtn` used to hand-roll a
+  // 16 beside it — one role, one radius.
   brandSearchClear: {
     minHeight: Control.chromeCompact,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Space.sm,
-    borderWidth: 0,
-    backgroundColor: 'transparent' },
+    paddingHorizontal: Space.sm },
   seeAllBtn: {
     minHeight: Control.chromeCompact,
-    borderRadius: Radius.xl,
-    paddingHorizontal: Space.sm,
-    borderWidth: 0,
-    backgroundColor: 'transparent' },
-  seeAllText: { color: colors.brand, fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily },
+    paddingHorizontal: Space.sm },
 
   emptySectionText: {
     paddingHorizontal: Space.md,
