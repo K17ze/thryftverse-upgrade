@@ -4,7 +4,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, Control, AspectRatio, FeedLayout } from '../../theme/designTokens';
 import { AppIcon } from '../common/AppIcon';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, TABULAR_NUMERAL_FRAGMENT } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -180,15 +180,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: FontFamily.medium,
     color: colors.textPrimary,
     letterSpacing: TypographyV2.body.letterSpacing },
-  // One grid-price role: priceGrid (15/600) with tabular figures — the
-  // same price grammar the discovery tile ships.
+  // One grid-price role: priceGrid (15/600) with the shared tabular fragment —
+  // the same price grammar the discovery tile ships.
   priceText: {
     fontSize: TypographyV2.priceGrid.size,
     lineHeight: TypographyV2.priceGrid.lineHeight,
     fontFamily: TypographyV2.priceGrid.fontFamily,
     color: colors.textPrimary,
     letterSpacing: TypographyV2.priceGrid.letterSpacing,
-    fontVariant: ['tabular-nums'] },
+    ...TABULAR_NUMERAL_FRAGMENT },
   sellerText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

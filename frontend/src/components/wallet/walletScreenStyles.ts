@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { Control, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { TypographyV2, TABULAR_NUMERAL_FRAGMENT, numericPriceDisplayStyle } from '../../theme/typography.v2';
 
 // Wallet balance — large numeric display, not a typographic token.
 
@@ -59,10 +59,11 @@ export const walletScreenStyles = StyleSheet.create({
     // off the scale with looser lead than the documented 1.05–1.08 band.
     ...TypographyV2.priceDisplay,
     marginTop: Space.xs },
-  // Largest text on screen — tabular-nums, bold
+  // Largest text on screen — the priceDisplay role's ready-made tabular style,
+  // so the hero carries both tabular forms from the one token instead of a bare
+  // fontVariant, and the role's weight/tracking flow through (wave 90 money band).
   balanceValue: {
-    ...TypographyV2.priceDisplay,
-    fontVariant: ['tabular-nums'],
+    ...numericPriceDisplayStyle,
     marginTop: Space.xs },
   balanceUnit: {
     fontSize: TypographyV2.priceList.size,
@@ -90,7 +91,7 @@ export const walletScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: Typography.family.semibold,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    fontVariant: ['tabular-nums'] },
+    ...TABULAR_NUMERAL_FRAGMENT },
   localFiatRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -102,7 +103,7 @@ export const walletScreenStyles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    fontVariant: ['tabular-nums'] },
+    ...TABULAR_NUMERAL_FRAGMENT },
   localFiatSuffix: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -153,7 +154,7 @@ export const walletScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
     textAlign: 'right',
     letterSpacing: TypographyV2.body.letterSpacing },
   // ── Withdrawable (restrained — muted) ──
@@ -183,7 +184,7 @@ export const walletScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
     textAlign: 'right',
     letterSpacing: TypographyV2.body.letterSpacing },
 

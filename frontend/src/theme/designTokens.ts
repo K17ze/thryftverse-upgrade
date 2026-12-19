@@ -255,10 +255,11 @@ export const Type = {
   // ── Price / financial ──
   /** 20/28/700 — Prices in lists, totals (mirrors TypographyV2.priceList) */
   priceList: { size: 20, lineHeight: 28, weight: '700', letterSpacing: -0.12 },
-  /** 28/30/700 — Hero prices, checkout totals (mirrors TypographyV2.priceHero) */
-  priceLarge: { size: 28, lineHeight: 30, weight: '700', letterSpacing: -0.39 },
-  /** 28/30/700 — Semantic alias: PDP/checkout total (maps to priceLarge) */
-  priceHero: { size: 28, lineHeight: 30, weight: '700', letterSpacing: -0.39 },
+  /** 28/30/600 — Hero prices, checkout totals (mirrors TypographyV2.priceHero —
+   *  the money-display band dropped to SemiBold in wave 90; the mirror follows) */
+  priceLarge: { size: 28, lineHeight: 30, weight: '600', letterSpacing: -0.39 },
+  /** 28/30/600 — Semantic alias: PDP/checkout total (maps to priceLarge) */
+  priceHero: { size: 28, lineHeight: 30, weight: '600', letterSpacing: -0.39 },
 
   // ── Caption / metadata ──
   /** 12/16/400 — Captions, metadata, timestamps, hints (mirrors TypographyV2.caption) */
@@ -549,7 +550,8 @@ export const Numeric = {
   /** Grid-tile prices — TypographyV2.priceGrid (15/21/600 tabular), the dense
    *  card price. */
   priceGrid: numericRolePreset('priceGrid'),
-  /** Hero prices, checkout totals — TypographyV2.priceHero (28/30/700). */
+  /** Hero prices, checkout totals — TypographyV2.priceHero (28/30/600, the
+   *  money-display band's SemiBold rung since wave 90). */
   priceLarge: numericRolePreset('priceHero'),
   /** Hero portfolio / wallet value — TypographyV2.display (32/38/700). Same metrics it
    *  already had, now read from the role instead of a literal. The audit listed this

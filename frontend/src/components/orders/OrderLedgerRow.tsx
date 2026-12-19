@@ -2,7 +2,7 @@ import React, { memo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, HitSlop, Radius, Space, Stroke } from '../../theme/designTokens';
-import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2, TABULAR_NUMERAL_FRAGMENT } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
@@ -457,7 +457,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -488,7 +488,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.priceList.fontFamily,
     letterSpacing: TypographyV2.priceList.letterSpacing,
     color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   context: {
     flex: 1,
@@ -537,7 +537,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   // Deadline badge — urgent ship-by indicator for seller needs-action rows
   deadlineBadge: {

@@ -15,7 +15,7 @@ import {
  * - `money`  — a currency amount: `priceList` 20/28/700, tabular.
  * - `metric` — a non-currency fact (date, name, count, percentage): the dense
  *   `numericMeta` 13/16/600 the row has always used for metrics.
- * - `total`  — the dominant number of a breakdown: `priceHero` 28/30/700.
+ * - `total`  — the dominant number of a breakdown: `priceHero` 28/30/600.
  */
 export type CommerceDetailMetricValueRole = 'money' | 'metric' | 'total';
 
@@ -61,7 +61,7 @@ export interface CommerceDetailMetricRowProps {
   /** Which numeric role the value takes. Defaults by what the value is:
    * currency (`priceList` 20/28/700, tabular) unless `emphasis`/`large`
    * select otherwise, and `numericMeta` (13/16/600, tabular) for every
-   * non-currency metric. `total` uses `priceHero` (28/30/700). */
+   * non-currency metric. `total` uses `priceHero` (28/30/600). */
   valueRole?: CommerceDetailMetricValueRole;
   /** Optional trailing glyph (e.g. info icon). */
   trailing?: React.ReactNode;

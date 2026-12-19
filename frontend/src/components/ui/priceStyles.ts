@@ -69,7 +69,7 @@ export function createPriceStyles(colors: ThemeColors) {
     amountInput: {
       flex: 1,
       // EBAY-009 `best_offer_field_text_size` = 52sp has no counterpart on
-      // this ladder; `priceEntry` (46/56/700, tabular) is the published money
+      // this ladder; `priceEntry` (46/56/600, tabular) is the published money
       // role that takes eBay's own 46sp ceiling rung (EBAY-004 Giant3) as the
       // stand-in — the same role MakeOfferSheet's OFFER_AMOUNT_ROLE names,
       // so both offer composers paint one amount at one size.

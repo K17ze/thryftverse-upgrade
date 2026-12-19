@@ -4,7 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { auctionPricePrefixKey, type AuctionPriceStanding } from '../../../../packages/domain/auctionStatus';
 import { Space } from '../../theme/designTokens';
-import { MAX_FONT_SCALE, TypographyV2, TABULAR_FIGURE_FEATURES, type TabularTextStyle } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2, TABULAR_NUMERAL_FRAGMENT, type TabularTextStyle } from '../../theme/typography.v2';
 
 export type ValueState = 'current' | 'starting' | 'final';
 type ValueScale = 'featured' | 'supporting' | 'compact';
@@ -37,13 +37,11 @@ interface Props {
   tone?: 'surface' | 'onMedia';
 }
 
-// RN's TextStyle omits fontFeatureSettings; the declared TabularTextStyle
+// RN's TextStyle omits fontFeatureSettings; the shared TabularTextStyle fragment
 // carries both tabular forms and is spread at the call site, never inside
-// StyleSheet.create.
-const TABULAR_MONEY: TabularTextStyle = {
-  fontVariant: ['tabular-nums'],
-  fontFeatureSettings: TABULAR_FIGURE_FEATURES,
-};
+// StyleSheet.create. This lockup used to keep a private copy of the pair — it now
+// reads the one token (wave 90), so the feature string cannot drift here.
+const TABULAR_MONEY: TabularTextStyle = TABULAR_NUMERAL_FRAGMENT;
 
 export function AuctionValueLockup({
   primaryText,

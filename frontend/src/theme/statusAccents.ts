@@ -68,3 +68,75 @@ export const STATUS_ACCENT_KEYS = Object.freeze(Object.keys(STATUS_ACCENTS) as S
 export function resolveStatusAccent(colors: ThemeColors, accent: StatusAccent): string {
   return colors[STATUS_ACCENTS[accent]];
 }
+
+// ── Delta tone — the direction-hue / state-hue boundary (published wave 90) ──
+//
+// Before this rule existed the same signed value could wear three different treatments
+// inside one card: CoOwnPositionCard rendered its P&L rows at textPrimary, its premium
+// row at coownUp/coownDown, and its buy/sell controls at the same two hues for a third
+// reason again. The references are consistent about the boundary, and the audit
+// (Robinhood_2026.45.1.apk, four-app design-system audit) found the same split there:
+// direction hue belongs to a value that MOVED; state hue belongs to a thing that IS.
+//
+// The rule, one lane each:
+//
+//   • Direction hue (coownUp / coownDown) — signed value changes ONLY: P&L
+//     (unrealised, realised), deltas, premium/discount percentages. Sign > 0 wears up,
+//     sign < 0 wears down, exactly zero wears the neutral secondary ink. A value that
+//     did not move never wears direction hue.
+//   • State hue (the STATUS_ACCENTS vocabulary above) — status labels, settlement
+//     chips, badges. Colour says what happened to the thing, not which way a number
+//     went.
+//   • State overrides direction when a value is not final: pending money recedes and
+//     failed money alarms regardless of sign. The wallet ledger's settlement gate
+//     (resolveLedgerAmountTone) is this lane already in action — a chip saying
+//     "Pending" beside a direction-toned amount is the surface contradicting itself.
+//   • Static money — balances, prices, totals, order totals — wears neither. A price
+//     did not move; hue on it would assert a change that did not happen.
+//   • Side hue on trading controls (buy/sell) is the order-book family's bid/ask
+//     grammar, not delta tone. It is never reused on a value, and a value never
+//     borrows it.
+//
+// The sign grammar that travels with this rule lives in utils/currency:
+// `formatDelta(amount, renderer)` — sign glyph outside the digits, true minus, zero
+// unsigned. Tone and sign are separate decisions: this file owns tone, the money
+// module owns the string.
+
+/** The tone a signed delta resolves to. Closed set, like StatusAccent. */
+export type DeltaTone = 'up' | 'down' | 'flat';
+
+/**
+ * Delta tone → `ThemeColors` member. Identity on purpose, same shape as
+ * STATUS_ACCENTS: `coownUp`/`coownDown` are the direction hues the Co-Own book and
+ * the premium/discount fills already publish; `flat` is the neutral secondary ink —
+ * a stated zero is information, not chrome, so it does not recede to textMuted.
+ */
+export const DELTA_TONE_ACCENTS = {
+  up: 'coownUp',
+  down: 'coownDown',
+  flat: 'textSecondary',
+} as const satisfies Record<DeltaTone, keyof ThemeColors>;
+
+/** Every declared delta tone, for audit tooling and tests (the STATUS_ACCENT_KEYS pattern). */
+export const DELTA_TONE_KEYS = Object.freeze(Object.keys(DELTA_TONE_ACCENTS) as DeltaTone[]);
+
+/**
+ * The tone a signed delta wears. Fail-closed in both directions: a missing or
+ * non-finite value is `flat` (no direction is claimed for a number the caller does
+ * not have), and zero is `flat` — exactly zero did not move.
+ */
+export function resolveDeltaTone(delta: number | null | undefined): DeltaTone {
+  if (delta == null || !Number.isFinite(delta)) return 'flat';
+  if (delta > 0) return 'up';
+  if (delta < 0) return 'down';
+  return 'flat';
+}
+
+/**
+ * Resolve a delta tone to theme ink. Same closed-set contract as
+ * resolveStatusAccent: a tone the contract does not declare fails to compile rather
+ * than falling through to a default.
+ */
+export function resolveDeltaAccent(colors: ThemeColors, tone: DeltaTone): string {
+  return colors[DELTA_TONE_ACCENTS[tone]];
+}

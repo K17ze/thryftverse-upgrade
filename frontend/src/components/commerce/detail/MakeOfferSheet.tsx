@@ -16,7 +16,7 @@
  * The compose CTA opens a review state; the review keeps its primary +
  * secondary + legal footer fixed while the content above it scrolls. The
  * reference's 52sp amount has no counterpart in this type ladder —
- * `priceEntry` (46/56/700) publishes eBay's own 46sp ceiling rung as the
+ * `priceEntry` (46/56/600) publishes eBay's own 46sp ceiling rung as the
  * money-entry role and stands in for it. See `OFFER_AMOUNT_ROLE` below.
  *
  * Truthful UI (AGENTS.md):
@@ -147,9 +147,10 @@ const DEFAULT_EXPIRY_HOURS = 48;
 // `best_offer_label_value`).
 //
 // The reference paints the amount at 52sp above its own 46sp ceiling
-// (EBAY-004 Giant3 / EBAY-009). `priceEntry` (46/56/700, tabular figures)
+// (EBAY-004 Giant3 / EBAY-009). `priceEntry` (46/56/600, tabular figures)
 // publishes that ceiling rung as the money-entry role — the documented
-// stand-in for 52sp, not a claim that a 52sp role exists here.
+// stand-in for 52sp, not a claim that a 52sp role exists here. Weight follows
+// the money-display band (wave 90): SemiBold against the curve's tracking.
 const OFFER_AMOUNT_ROLE = TypographyV2.priceEntry;
 // `best_offer_field_currency_text_size` = 24sp. The mark is its own Text with
 // its own role, so it never scales with the amount beside it; 24 is this

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { FontFamily, Space, Radius, LetterSpacing, Typography } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
-import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE, TABULAR_NUMERAL_FRAGMENT } from '../../theme/typography.v2';
 import { HorizontalRail } from '../HorizontalRail';
 import { CachedImage } from '../CachedImage';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
@@ -148,5 +148,5 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FontFamily.semibold,
       letterSpacing: TypographyV2.priceGrid.letterSpacing,
       color: colors.textPrimary,
-      fontVariant: ['tabular-nums'] },
+      ...TABULAR_NUMERAL_FRAGMENT },
   });

@@ -4,7 +4,8 @@ import { Motion } from '../../theme/motionTokens';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, LetterSpacing, Radius, Space, State, Stroke, ThumbSize } from '../../theme/designTokens';
-import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE, TABULAR_NUMERAL_FRAGMENT } from '../../theme/typography.v2';
+import { resolveDeltaAccent, resolveDeltaTone } from '../../theme/statusAccents';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPositionState as CanonicalCoOwnPositionState } from '../../data/coOwnModels';
@@ -55,6 +56,14 @@ export interface CoOwnPositionCardProps {
   avgEntryLabel?: string;
   unrealizedLabel?: string;
   realizedLabel?: string;
+  /** Signed unrealised P&L behind `unrealizedLabel` — the tone source for the
+   *  row (the published delta rule in theme/statusAccents: direction hue belongs
+   *  to a value that moved). Absent → the row renders neutral: no number, no
+   *  direction claim. The label stays the caller's formatted string; this is only
+   *  the sign the tone resolves from. */
+  unrealizedPnl?: number | null;
+  /** Signed realised P&L behind `realizedLabel` — same contract. */
+  realizedPnl?: number | null;
   status: CoOwnPositionStatus;
   sellable: boolean;
   onPress?: () => void;
@@ -105,6 +114,8 @@ export function CoOwnPositionCard({
   avgEntryLabel,
   unrealizedLabel,
   realizedLabel,
+  unrealizedPnl,
+  realizedPnl,
   status,
   sellable,
   onPress,
@@ -132,6 +143,21 @@ export function CoOwnPositionCard({
 
   const statusLabel = t(POSITION_STATUS_KEYS[status]);
   const statusColor = status === 'open' ? colors.successText : status === 'paused' ? colors.textSecondary : colors.textMuted;
+
+  // Delta tone — the published direction-hue rule (theme/statusAccents): a P&L row
+  // or a premium percentage wears direction hue when its signed number exists, and
+  // the neutral secondary ink at exactly zero. An absent number renders neutral
+  // primary — no direction is claimed for a value the caller did not state. This is
+  // the one doctrine for every signed value on the card; the buy/sell controls
+  // below keep the order-book family's side grammar, which the rule names as a
+  // separate lane (it is not delta tone and is never reused on a value).
+  const unrealizedValueColor = unrealizedPnl != null
+    ? resolveDeltaAccent(colors, resolveDeltaTone(unrealizedPnl))
+    : colors.textPrimary;
+  const realizedValueColor = realizedPnl != null
+    ? resolveDeltaAccent(colors, resolveDeltaTone(realizedPnl))
+    : colors.textPrimary;
+  const premiumValueColor = resolveDeltaAccent(colors, resolveDeltaTone(premiumLastNavPct));
 
   // Mark source label + age
   // U38: 'reference' is a reference price, NOT a bid/ask midpoint.
@@ -319,13 +345,13 @@ export function CoOwnPositionCard({
             {unrealizedLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.contextLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.unrealised')}</Text>
-                <Text style={[styles.contextValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{unrealizedLabel}</Text>
+                <Text style={[styles.contextValue, { color: unrealizedValueColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{unrealizedLabel}</Text>
               </View>
             ) : null}
             {realizedLabel ? (
               <View style={[styles.contextRow, { borderBottomColor: colors.border }]}>
                 <Text style={[styles.contextLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('money.position.realised')}</Text>
-                <Text style={[styles.contextValue, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{realizedLabel}</Text>
+                <Text style={[styles.contextValue, { color: realizedValueColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{realizedLabel}</Text>
               </View>
             ) : null}
             {estimatedSaleProceedsLabel ? (
@@ -370,13 +396,7 @@ export function CoOwnPositionCard({
                   <Text
                     style={[
                       styles.premiumValue,
-                      {
-                        color: premiumLastNavPct > 0
-                          ? colors.coownUp
-                          : premiumLastNavPct < 0
-                            ? colors.coownDown
-                            : colors.textSecondary,
-                      },
+                      { color: premiumValueColor },
                     ]}
                     maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
                   >
@@ -427,7 +447,10 @@ export function CoOwnPositionCard({
                 onPress={(e) => { if (status !== 'open') return; e.stopPropagation(); onBuyMore(); }}
                 // Direction-tinted secondary action — subtle bid fill +
                 // direction border + direction label, the same quiet
-                // grammar as the book's depth rows.
+                // grammar as the book's depth rows. This is the order-book
+                // family's SIDE grammar (bid/ask), which the published delta
+                // rule in theme/statusAccents names as a separate lane: it is
+                // not delta tone, and a value never borrows it.
                 style={({ pressed }) => [styles.buyBtn, { backgroundColor: colors.coownUpSubtle, borderColor: colors.coownUpBorder, borderWidth: StyleSheet.hairlineWidth, opacity: status !== 'open' ? State.disabledOpacity : pressed ? 0.65 : 1 }]}
                 disabled={status !== 'open'}
                 accessibilityState={{ disabled: status !== 'open' }}
@@ -564,7 +587,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.priceList.lineHeight,
     fontFamily: TypographyV2.priceList.fontFamily,
     letterSpacing: TypographyV2.priceList.letterSpacing,
-    fontVariant: ['tabular-nums'] as ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   // U37: Concise cost/P&L context — compact hairline rows, not tiles
   contextRows: {
@@ -586,7 +609,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    fontVariant: ['tabular-nums'] as ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   // U39: Partial liquidity + quote age
   liquidityRow: {
@@ -761,7 +784,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   localFiat: {
     fontSize: TypographyV2.meta.size,
@@ -796,7 +819,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-    fontVariant: ['tabular-nums'],
+    ...TABULAR_NUMERAL_FRAGMENT,
   },
   // ── Phase 3: distribution row ──
   distributionRow: {

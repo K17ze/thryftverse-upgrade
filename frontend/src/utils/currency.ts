@@ -440,6 +440,61 @@ export function formatPrice({
  */
 export type BoundCurrencyRenderer = (amountInStoredCurrency: number) => string;
 
+// ── Signed deltas ─────────────────────────────────────────────────────────────
+// A delta is a signed amount, and its sign is a grammar, not a string operation.
+// Three money lists hand-rolled it before the rule existed and they disagreed:
+// the wallet ledger signed with '+'/'−' (U+2212) read off the minor-unit amount,
+// the portfolio position row signed with '+'/'-' (ASCII hyphen) read off the
+// major unit and gave zero a '+', and the Co-Own position card's premium row
+// deferred to the locale's own sign through formatRatePercent. Same class of
+// value — a signed change — three grammars. `formatDelta` is the one grammar;
+// the tone a delta wears is a separate decision owned by theme/statusAccents
+// (the direction-hue / state-hue rule published there in wave 90).
+
+export interface FormatDeltaOptions {
+  /** Glyph for a negative delta. Defaults to the true minus U+2212 — the ledger
+   *  and CoOwnNumericText already render U+2212; the portfolio row's ASCII
+   *  hyphen was the outlier, not a second convention. */
+  negativeSign?: string;
+  /** Glyph for a positive delta. Defaults to '+'. */
+  positiveSign?: string;
+}
+
+/**
+ * A signed delta in one grammar: the sign lives outside the digits, the renderer
+ * owns the magnitude.
+ *
+ *   • positive → `positiveSign` prefix (default '+')
+ *   • negative → `negativeSign` prefix (default the true minus U+2212)
+ *   • exactly zero → no sign. "+£0.00" claims a gain of nothing; "£0.00" is the
+ *     amount.
+ *   • the renderer receives the MAGNITUDE and owns precision, grouping and symbol
+ *     placement — this function never re-formats the number, it only signs it. A
+ *     renderer that also signs (formatFiatAmount on a negative, formatCoOwnIze on
+ *     a negative) would double the sign, so pass the magnitude.
+ *   • non-finite → '—', the module's unknown-value mark, like every other
+ *     formatter here.
+ *
+ * Null is the caller's unknown-value case (the '—' label a surface already draws),
+ * not this function's: pass the number you have, guard the null you don't.
+ *
+ * Not migrated here, named so the next pass can: the wallet month-rail nets
+ * (ledgerViewModels.formatLedgerNets) hand-roll the same '+'/'−' doctrine over
+ * multi-segment strings — a different job (segment building), same rule.
+ */
+export function formatDelta(
+  amount: number,
+  renderer: BoundCurrencyRenderer,
+  options: FormatDeltaOptions = {},
+): string {
+  if (!Number.isFinite(amount)) return '—';
+  const { negativeSign = '−', positiveSign = '+' } = options;
+  const magnitude = renderer(Math.abs(amount));
+  if (amount > 0) return `${positiveSign}${magnitude}`;
+  if (amount < 0) return `${negativeSign}${magnitude}`;
+  return magnitude;
+}
+
 /** True when a surface is about to show a value in a unit other than the currency it is stored in. */
 export function displayDiffersFromStoredCurrency(
   storedCurrency: SupportedCurrencyCode,

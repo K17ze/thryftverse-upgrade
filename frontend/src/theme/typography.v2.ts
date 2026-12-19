@@ -382,6 +382,21 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
     fontFamily: FontFamily.semibold,
     textTransform: 'uppercase',
   },
+  // ── The money-display band (wave 90, ROBINHOOD benchmark) ──
+  // priceDisplay / priceHero / priceEntry render at SemiBold, not Bold. The
+  // reference's confidence model is the reason: the audit (Robinhood_2026.45.1.apk)
+  // found RH's default ramp never exceeds SemiBold and offers Light at its
+  // 44–72sp rungs — at display sizes, hierarchy comes from size and spacing, not
+  // from weight. Bold at 28–46pt reads as the surface shouting the number;
+  // SemiBold at the same size against the existing tighter tracking reads as the
+  // number being confident. The band is deliberately scoped to these three
+  // money-display roles: `display`, `hero` and `screenTitle` keep 700 (campaign
+  // and identity type, not money), and `priceList` / `priceGrid` / `numericMeta`
+  // keep their weights (the list-price rung was not in the audit's band).
+  // Tracking is untouched — this is a weight-only retune against the curve's
+  // existing tighter tracking. Device-pending: art-direction change; the §31
+  // render pass is the judge, and no device exists in this environment.
+  //
   // The one number on a screen (portfolio total, checkout hero, wallet balance).
   // Tightest leading in the scale on purpose: the reference's display numerals run
   // 1.05–1.08 (finance.md CO-1). `priceEntry` alone may exceed this — money being
@@ -390,18 +405,18 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
     role: 'priceDisplay',
     size: 36,
     lineHeight: 38,
-    weight: '700',
+    weight: '600',
     letterSpacing: trackingPxForSize(36),
-    fontFamily: FontFamily.bold,
+    fontFamily: FontFamily.semibold,
     tabularFigures: true,
   },
   priceHero: {
     role: 'priceHero',
     size: 28,
     lineHeight: 30,
-    weight: '700',
+    weight: '600',
     letterSpacing: trackingPxForSize(28),
-    fontFamily: FontFamily.bold,
+    fontFamily: FontFamily.semibold,
     tabularFigures: true,
   },
   // The money being TYPED — offer/bid amount entry. The one role allowed to
@@ -409,14 +424,15 @@ export const TypographyV2: Record<TypographyV2RoleName, TypographyV2Role> = {
   // above its own 46sp Compose ceiling (EBAY-004/009, verified in the shipped
   // binary), because the entered amount is the transaction object of its
   // screen. We take the reference's ceiling rung, not its 52sp outlier:
-  // 46/56 is eBay's Giant3 pairing verbatim.
+  // 46/56 is eBay's Giant3 pairing verbatim. Weight follows the money-display
+  // band (wave 90): SemiBold, against the curve's existing tracking.
   priceEntry: {
     role: 'priceEntry',
     size: 46,
     lineHeight: 56,
-    weight: '700',
+    weight: '600',
     letterSpacing: trackingPxForSize(46),
-    fontFamily: FontFamily.bold,
+    fontFamily: FontFamily.semibold,
     tabularFigures: true,
   },
   // The dense grid price — the Depop `Body5` grammar (15sp bold; delta #2 in
@@ -520,8 +536,8 @@ export function typographyV2Style(role: TypographyV2RoleName): TabularTextStyle 
     letterSpacing: t.letterSpacing,
   };
   if (t.tabularFigures) {
-    style.fontVariant = ['tabular-nums'];
-    style.fontFeatureSettings = TABULAR_FIGURE_FEATURES;
+    // The pair is written once, in TABULAR_NUMERAL_FRAGMENT below.
+    Object.assign(style, TABULAR_NUMERAL_FRAGMENT);
   }
   if (t.textTransform) {
     style.textTransform = t.textTransform;
@@ -537,22 +553,58 @@ export function typographyV2Style(role: TypographyV2RoleName): TabularTextStyle 
  * hand-writes 512 `fontVariant` literals across 231 files and why `Numeric.price` was the
  * only preset that carried this string. It lives here once now.
  *
- * Not device-verified: whether RN's Android text manager forwards the string is exactly
- * the thing no non-device check can settle, and neither key is declared by RN's type for
- * Android. Both are carried so the platform has both forms to read.
+ * PENDING — DEVICE VERIFICATION (named, wave 90): whether RN's Android text manager
+ * forwards this string (or `fontVariant`) for Inter is exactly the thing no non-device
+ * check can settle, and no device exists in this environment. The audit's own framing
+ * (Robinhood_2026.45.1.apk, four-app design-system audit): RH ships two dedicated
+ * monospaced faces for numeric content — the capsule_sans_text_mono family in its assets
+ * — rather than trusting a runtime flag, because "if unproven, bind a dedicated mono
+ * numeric face". No mono face exists to bind: `fontFamily.ts` ships Inter 400–800 and
+ * Playfair Display, and the bundled @expo-google-fonts set (Anton, Bebas Neue, Caveat,
+ * Dancing Script, Inter, Lobster, Pacifico, Playfair Display, Press Start 2P) carries no
+ * monospaced numeric face — so binding one is a later wave with an asset addition, not
+ * this one. Until the device check settles it, the honest slice is: the intent is
+ * expressed once (`TABULAR_NUMERAL_FRAGMENT` below), applied consistently across the
+ * money columns and rows, and the verification is named here rather than assumed. Every
+ * money column's alignment currently depends on this flag silently.
  */
 export const TABULAR_FIGURE_FEATURES = '"tnum" 1, "lnum" 1';
 
 /**
+ * The tabular-numeral fragment — both forms, one object, the only place the pair is
+ * written.
+ *
+ * A hand-built money style (a style block that picks its own size rather than taking a
+ * whole role) needs the tabular intent without the role's other numbers. Before this
+ * fragment existed, every such site re-wrote `fontVariant: ['tabular-nums']` by hand and
+ * none carried the OpenType feature string — the pair lived in this file for role-derived
+ * styles and nowhere else, and AuctionValueLockup even kept a private copy of both forms.
+ * Spread this instead of re-writing the pair:
+ *
+ *   amount: {
+ *     fontSize: TypographyV2.priceList.size,
+ *     ...TABULAR_NUMERAL_FRAGMENT,
+ *     textAlign: 'right',
+ *   },
+ *
+ * The ready-made role styles (`numericPriceListStyle`, …) remain the right channel when
+ * the block IS the role; this is the channel when it is not. `typographyV2Style` and
+ * `tabularFigureStyle` build from this object, so there is one place the pair is written.
+ */
+export const TABULAR_NUMERAL_FRAGMENT: TabularTextStyle = {
+  fontVariant: ['tabular-nums'],
+  fontFeatureSettings: TABULAR_FIGURE_FEATURES,
+};
+
+/**
  * A ready-made tabular TextStyle for one money role, built from the role table rather
  * than written out by hand. Always carries both forms: the `fontVariant` flag and the
- * OpenType feature string.
+ * OpenType feature string — re-asserted through the shared fragment so this builder
+ * keeps its guarantee even if a role ever lost its `tabularFigures` flag.
  */
 export function tabularFigureStyle(role: TabularFigureRole): TabularTextStyle {
   const style = typographyV2Style(role);
-  style.fontVariant = ['tabular-nums'];
-  style.fontFeatureSettings = TABULAR_FIGURE_FEATURES;
-  return style;
+  return { ...style, ...TABULAR_NUMERAL_FRAGMENT };
 }
 
 /**
@@ -563,6 +615,10 @@ export function tabularFigureStyle(role: TabularFigureRole): TabularTextStyle {
  * property, which is why the flag reached 5 role-derived applications while 512
  * hand-written `fontVariant` literals compensate. Spread or extend these instead; they
  * are the same numbers the role publishes, so a role change flows through.
+ *
+ * Two channels, one intent: these are for a style block that IS a role; for a block
+ * that hand-picks its own size (a meta-row amount, a balance figure at a custom
+ * rung), spread `TABULAR_NUMERAL_FRAGMENT` instead of re-writing the pair.
  */
 export const numericPriceDisplayStyle: TabularTextStyle = tabularFigureStyle('priceDisplay');
 export const numericPriceEntryStyle: TabularTextStyle = tabularFigureStyle('priceEntry');

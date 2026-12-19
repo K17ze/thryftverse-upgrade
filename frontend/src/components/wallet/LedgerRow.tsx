@@ -3,11 +3,11 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Control, Space } from '../../theme/designTokens';
-import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { TypographyV2, MAX_FONT_SCALE, TABULAR_NUMERAL_FRAGMENT } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatRelativeTime } from '../../utils/dateFormat';
-import { formatCoOwnIze } from '../../utils/currency';
+import { formatCoOwnIze, formatDelta } from '../../utils/currency';
 import {
   formatLedgerBalanceText,
   getLedgerKindMeta,
@@ -42,15 +42,18 @@ export function LedgerRow({ item, onPress }: { item: WalletLedgerItem; onPress?:
     : null;
   const isPositive = item.amount > 0;
   // amountDisplay is already major-unit for FIAT — `amount` is minor units
-  // and must never reach a major-unit formatter. Sign is explicit: debits
-  // render "−£x" — Math.abs() on the value alone would hide the direction.
-  const sign = isPositive ? '+' : '−';
-  // 1ZE amounts go through the shared currency formatter — reader-locale
-  // grouping at the ledger's 3-decimal precision — not a bare toFixed,
-  // which writes dot-decimal ungrouped for every reader.
-  const amountText = item.asset === '1ZE'
-    ? `${sign}${formatCoOwnIze(Math.abs(item.amountDisplay), 3)}`
-    : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
+  // and must never reach a major-unit formatter. The signed delta goes through
+  // the shared grammar (utils/currency formatDelta): sign outside the digits,
+  // true minus, zero unsigned — the hand-rolled sign ternary this replaced drew
+  // "−£0.00" for a zero row. 1ZE amounts keep the shared currency formatter —
+  // reader-locale grouping at the ledger's 3-decimal precision — not a bare
+  // toFixed, which writes dot-decimal ungrouped for every reader.
+  const amountText = formatDelta(
+    item.amountDisplay,
+    (magnitude) => item.asset === '1ZE'
+      ? formatCoOwnIze(magnitude, 3)
+      : formatFromFiat(magnitude, isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' }),
+  );
   const balanceText = formatLedgerBalanceText(item, formatFromFiat);
 
   // Direction-aware icon color: inflows use success, outflows use
@@ -201,20 +204,20 @@ function createStyles(colors: ThemeColors) {
     amountColumn: {
       alignItems: 'flex-end',
       gap: Space.xxs },
-    // Amounts use priceList with tabular-nums — financial numerics
+    // Amounts use priceList with the shared tabular fragment — financial numerics
     amount: {
       fontSize: TypographyV2.priceList.size,
       lineHeight: TypographyV2.priceList.lineHeight,
       fontFamily: TypographyV2.priceList.fontFamily,
       letterSpacing: TypographyV2.priceList.letterSpacing,
-      fontVariant: ['tabular-nums'],
+      ...TABULAR_NUMERAL_FRAGMENT,
       textAlign: 'right' },
     balance: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      fontVariant: ['tabular-nums'],
+      ...TABULAR_NUMERAL_FRAGMENT,
       color: colors.textMuted,
       textAlign: 'right' },
     monthHeader: {
@@ -237,6 +240,6 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      fontVariant: ['tabular-nums'],
+      ...TABULAR_NUMERAL_FRAGMENT,
       color: colors.textSecondary } });
 }

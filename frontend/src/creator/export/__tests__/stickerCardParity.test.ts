@@ -783,8 +783,12 @@ describe('a price on a poster is the same money on every surface', () => {
     const browse = read('../../../components/browse/browseStyles.ts');
     const discovery = read('../../../components/discover/HomeDiscoveryCard.tsx');
     // The policy exists, is applied through one function, and is what the marketplace already does.
+    // Wave 90 moved the pair into the shared fragment: typographyV2Style's tabular
+    // branch now applies TABULAR_NUMERAL_FRAGMENT — the one place both forms are
+    // written — instead of hand-assigning the two keys. Same policy, one writer.
     expect(roles).toContain('TABULAR_FIGURE_ROLES');
-    expect(roles).toContain("style.fontVariant = ['tabular-nums']");
+    expect(roles).toContain('TABULAR_NUMERAL_FRAGMENT');
+    expect(roles).toMatch(/if \(t\.tabularFigures\) \{[\s\S]*?TABULAR_NUMERAL_FRAGMENT/);
     expect(tokens).toContain("fontVariant: ['tabular-nums']");
     // The block moved to multi-line form when browse styles were extracted into
     // their factory (2026-11-01) — the requirement is unchanged: the grid price
