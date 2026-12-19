@@ -63,7 +63,6 @@ function registerOffers(app: FastifyInstance, db: Pool, actorUserId = 'buyer_1')
     db,
     resolveAuthenticatedUserId: () => actorUserId,
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 }

@@ -53,6 +53,7 @@ import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
 import { config } from '../config.js';
 import {
   offerNotificationRoute,
+  resolveOfferAcceptedNotice,
   resolveOfferCancelledNotice,
 } from '../workers/handlers/outboxDrainHandler.js';
 import {
@@ -204,6 +205,59 @@ test('executeOfferAcceptance creates order + reservation + sibling declines + ev
   assert.ok(orderEvents, 'order_events insert missing');
   assert.ok(orderEvents.text.includes('order.created'));
   assert.ok(orderEvents.text.includes('payment.required'));
+});
+
+test("executeOfferAcceptance carries the accepted offer's authorship on the offer.accepted event", async () => {
+  const { calls, query } = fakeClient([
+    {
+      match: 'SELECT NOW()::timestamptz AS now',
+      result: { rows: [{ now: '2020-01-01 00:00:00.000+00' }] },
+    },
+    { match: 'INSERT INTO domain_outbox', result: { rows: [{ id: 'evt_x' }] } },
+  ]);
+
+  const client = { query } as unknown as Parameters<typeof executeOfferAcceptance>[0];
+  await executeOfferAcceptance(client, {
+    offerId: 'offer_1',
+    listingId: 'listing_1',
+    buyerId: 'buyer_1',
+    sellerId: 'seller_1',
+    offerPriceGbp: 45,
+    // The buyer accepted the seller's fan-out private offer — the accept
+    // route passes the row's authorship and the discriminator it read.
+    actorUserId: 'buyer_1',
+    offeredByUserId: 'seller_1',
+    source: 'offer_to_likers',
+    calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
+  });
+
+  const acceptedEvent = calls.find(
+    (c) => c.text.includes('INSERT INTO domain_outbox') && c.params?.[3] === 'offer.accepted',
+  );
+  assert.ok(acceptedEvent, 'offer.accepted event missing');
+  const payload = JSON.parse(acceptedEvent.params?.[5] as string) as {
+    subtotalGbp: number;
+    offeredByUserId?: string;
+    source?: string;
+  };
+  // The authorship rides on the terminal event — without it the drain can
+  // only fall back to the buyer-authored default and misattribute the copy.
+  assert.equal(payload.offeredByUserId, 'seller_1');
+  assert.equal(payload.source, 'offer_to_likers');
+
+  // Fed these fields, the copy resolver addresses the buyer as the ACCEPTING
+  // party and names the seller's private offer — never "your offer".
+  const notice = resolveOfferAcceptedNotice({
+    buyerId: 'buyer_1',
+    sellerId: 'seller_1',
+    subtotalGbp: payload.subtotalGbp,
+    offeredByUserId: payload.offeredByUserId,
+    source: payload.source,
+  });
+  assert.equal(
+    notice.buyerBody,
+    "You accepted the seller's £45.00 private offer. Complete checkout before the reservation expires.",
+  );
 });
 
 // ── mapRow computed status ──────────────────────────────────────────────────
@@ -809,7 +863,6 @@ async function buildMyOffersApp(rows: ListedOfferQueryRow[]) {
     resolveAuthenticatedUserId: (request) =>
       (request as { authUser?: { userId: string } }).authUser?.userId ?? 'buyer_1',
     calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
-    authorizeInternalServiceRequest: () => false,
     enqueueOutboxDrain: async () => {},
   });
   await app.ready();
@@ -1094,6 +1147,42 @@ test('smart sell counters toward the live price and anchors the deadline on the 
   }
 });
 
+test('smart sell evaluate rejects user authentication without the internal service identity', async () => {
+  // Re-homed from the retired POST /offers/sweep-expired route: the
+  // internal-worker endpoints must reject an ordinary user identity before
+  // touching the database, whatever module they live in.
+  let connected = false;
+  const db = {
+    async connect() {
+      connected = true;
+      throw new Error('database must not be reached');
+    },
+  } as unknown as Pool;
+  const app = Fastify();
+  registerSmartSellPolicyRoutes({
+    app,
+    db,
+    resolveAuthenticatedUserId: () => 'ordinary_user',
+    calculatePlatformChargeGbp: () => 0,
+    authorizeInternalServiceRequest: () => false,
+    enqueueOutboxDrain: async () => {},
+  });
+  await app.ready();
+  try {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/smart-sell/evaluate',
+      payload: { offerId: 'offer_1' },
+    });
+    assert.equal(res.statusCode, 401);
+    const body = res.json() as { code?: string };
+    assert.equal(body.code, 'INTERNAL_SERVICE_AUTH_REQUIRED');
+    assert.equal(connected, false);
+  } finally {
+    await app.close();
+  }
+});
+
 test('smart sell never authors a deadline from the host clock', () => {
   const smartSell = repoSrc('routes/smartSellPolicy.ts');
   // The one-clock standard: the counter window is an INTERVAL over NOW().
@@ -1328,7 +1417,6 @@ async function buildTargetedOfferApp(fixture: TargetedOfferFixture = {}, actorUs
     resolveAuthenticatedUserId: (request) =>
       (request as { authUser?: { userId: string } }).authUser?.userId ?? actorUserId,
     calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
-    authorizeInternalServiceRequest: () => false,
     enqueueOutboxDrain: async () => {},
   });
   await app.ready();
@@ -1878,5 +1966,105 @@ test('resolveOfferCancelledNotice attributes the copy to the actor across the ma
       cancelledByUserId: 'seller_1',
     }),
     { recipientUserId: 'buyer_1', body: "The seller withdrew their £52.00 private offer." },
+  );
+});
+
+test('resolveOfferAcceptedNotice claims the offer for the buyer only when the buyer authored it', () => {
+  const base = {
+    buyerId: 'buyer_1',
+    sellerId: 'seller_1',
+    subtotalGbp: 45,
+  };
+  const sellerBody = 'The item is reserved while the buyer completes checkout.';
+
+  // Buyer-authored offer accepted by the seller: the offer IS the buyer's —
+  // the original copy stays.
+  assert.deepEqual(
+    resolveOfferAcceptedNotice({ ...base, offeredByUserId: 'buyer_1' }),
+    {
+      buyerBody: 'Your offer was accepted. Complete checkout before the reservation expires.',
+      sellerBody,
+    },
+  );
+  // Pre-change events carry no author — every such row was buyer-authored,
+  // so the fallback keeps their copy.
+  assert.deepEqual(
+    resolveOfferAcceptedNotice(base),
+    {
+      buyerBody: 'Your offer was accepted. Complete checkout before the reservation expires.',
+      sellerBody,
+    },
+  );
+
+  // Seller-authored private offers (fan-out + conversation send) accepted
+  // by the buyer: the buyer is the ACCEPTING party and the offer keeps the
+  // private-offer noun — "your offer" is false agency on a money surface.
+  assert.equal(
+    resolveOfferAcceptedNotice({
+      ...base,
+      offeredByUserId: 'seller_1',
+      source: 'offer_to_likers',
+    }).buyerBody,
+    "You accepted the seller's £45.00 private offer. Complete checkout before the reservation expires.",
+  );
+  assert.equal(
+    resolveOfferAcceptedNotice({
+      ...base,
+      offeredByUserId: 'seller_1',
+      source: 'private_offer',
+    }).buyerBody,
+    "You accepted the seller's £45.00 private offer. Complete checkout before the reservation expires.",
+  );
+  // A seller-authored counter (no discriminator) keeps the counter-offer
+  // noun — same grammar the cancel family uses.
+  assert.equal(
+    resolveOfferAcceptedNotice({ ...base, offeredByUserId: 'seller_1' }).buyerBody,
+    "You accepted the seller's £45.00 counter-offer. Complete checkout before the reservation expires.",
+  );
+
+  // The seller's copy is agency-neutral in every direction — it names no
+  // offer owner and stays true for both authorship paths.
+  assert.equal(
+    resolveOfferAcceptedNotice({
+      ...base,
+      offeredByUserId: 'seller_1',
+      source: 'private_offer',
+    }).sellerBody,
+    sellerBody,
+  );
+});
+
+test('the accepted branch routes copy through the authorship resolver, never a hardcoded claim', () => {
+  const drain = repoSrc('workers/handlers/outboxDrainHandler.ts');
+  assert.ok(
+    drain.includes('resolveOfferAcceptedNotice({'),
+    'the accepted branch must resolve its copy via the authorship resolver',
+  );
+  // The branch's event schema carries the fields the resolver reads.
+  const acceptedBranch = drain.slice(
+    drain.indexOf("event.eventType === 'offer.accepted'"),
+    drain.indexOf("event.eventType === 'offer.countered'"),
+  );
+  assert.ok(
+    acceptedBranch.includes('offeredByUserId') && acceptedBranch.includes('source'),
+    'the accepted event schema must parse the authorship + discriminator fields',
+  );
+  // The accept route projects the discriminator and passes both fields, so
+  // the event is authored truthfully at the source of the transition.
+  const routes = repoSrc('routes/listingOffers.ts');
+  assert.ok(
+    routes.includes("offeredByUserId: offer.offered_by_user_id")
+      && routes.includes('source: offer.source'),
+    'the accept route must pass the offer authorship to the acceptance service',
+  );
+  assert.ok(
+    routes.includes("offered_by_user_id, metadata->>'source' AS source"),
+    "the accept route's locked read must project the source discriminator",
+  );
+  // The acceptance service rides them on the offer.accepted payload.
+  const acceptance = repoSrc('lib/offerAcceptance.ts');
+  assert.ok(
+    acceptance.includes('offeredByUserId: params.offeredByUserId ?? undefined'),
+    'the offer.accepted event must carry the authorship the accept route passed',
   );
 });

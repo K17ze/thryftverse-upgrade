@@ -1114,7 +1114,7 @@ async function appendSystemChatMessage(
   } catch (err) {
     logger.warn(
       { messageId, err: err instanceof Error ? err.message : String(err) },
-      'messageEncryption.encryptFailed â€” storing plaintext for backfill',
+      'messageEncryption.encryptFailed — storing plaintext for backfill',
     );
   }
   const result = await client.query<{ id: string; created_at: string }>(
@@ -3114,7 +3114,7 @@ app.post('/chat/conversations/:conversationId/messages', {
   } catch (err) {
     logger.warn(
       { messageId, err: err instanceof Error ? err.message : String(err) },
-      'messageEncryption.encryptFailed â€” storing plaintext for backfill',
+      'messageEncryption.encryptFailed — storing plaintext for backfill',
     );
   }
   const result = await db.query<{ id: string; created_at: string }>(
@@ -3264,7 +3264,7 @@ app.post('/chat/conversations/:conversationId/messages', {
     } else {
       request.log.warn(
         { mediaUri, conversationId, actorUserId },
-        'Chat message media URI does not match canonical media URL pattern â€” allowing without ownership check',
+        'Chat message media URI does not match canonical media URL pattern — allowing without ownership check',
       );
       const attachmentKind = isVoiceMessage
         ? 'audio'
@@ -3423,7 +3423,7 @@ app.post('/chat/conversations/:conversationId/messages', {
     // Fail open: treat as allow so the message is delivered.
     request.log.error(
       { err, conversationId, actorUserId, messageId: result.rows[0].id },
-      'evaluateRisk failed for chat message â€” failing open to allow',
+      'evaluateRisk failed for chat message — failing open to allow',
     );
   }
 
@@ -3469,7 +3469,7 @@ app.post('/chat/conversations/:conversationId/messages', {
         riskLevel: riskDecision?.riskLevel,
         reasonCodes: riskDecision?.ownerReasonCodes,
       },
-      'Chat message quarantined by risk decision â€” suppressing all fan-out',
+      'Chat message quarantined by risk decision — suppressing all fan-out',
     );
   } else if (ownerDecision === 'deny') {
     request.log.warn(
@@ -3481,7 +3481,7 @@ app.post('/chat/conversations/:conversationId/messages', {
         riskLevel: riskDecision?.riskLevel,
         reasonCodes: riskDecision?.ownerReasonCodes,
       },
-      'Chat message blocked by risk decision â€” suppressing all fan-out',
+      'Chat message blocked by risk decision — suppressing all fan-out',
     );
   }
 
@@ -3617,7 +3617,7 @@ app.post('/chat/conversations/:conversationId/messages', {
     if (fraudResult.evaluationStatus === 'unavailable') {
       request.log.warn(
         { userId: actorUserId, policyAction: fraudResult.policyAction, reasonCode: fraudResult.reasonCode },
-        'Message fraud check unavailable â€” continuing with failover policy'
+        'Message fraud check unavailable — continuing with failover policy'
       );
     }
   } catch {

@@ -118,7 +118,6 @@ test('an invisible offer answers 200 processing, not 404 safe_to_retry', async (
     db: emptyDb(),
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => false,
     enqueueOutboxDrain: async () => {},
   });
 

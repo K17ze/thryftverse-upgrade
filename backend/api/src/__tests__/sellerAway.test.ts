@@ -152,7 +152,6 @@ test('offer creation is rejected with SELLER_AWAY while the seller is away', asy
     db,
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 
@@ -191,7 +190,6 @@ test('offer creation proceeds when the seller away flag is off', async () => {
     db,
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 
@@ -221,7 +219,6 @@ test('a published return date in the past ends the away state — offers proceed
     db,
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 

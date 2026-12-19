@@ -742,7 +742,7 @@ app.addHook('onError', async (request, reply, error) => {
   if (config.sentryDsn) {
     Sentry.addBreadcrumb({
       category: 'request',
-      message: `${request.method} ${request.url} â†’ ${reply.statusCode}`,
+      message: `${request.method} ${request.url} → ${reply.statusCode}`,
       level: 'error',
       data: { reqId: request.id, error: error.message },
     });
@@ -1584,8 +1584,6 @@ function isPublicRoute(method: string, path: string) {
     'GET /compliance/privacy-policy',
     'GET /compliance/account-deletion',
     'GET /compliance/data-categories',
-    // Authenticated by the dedicated service-token check in the route module.
-    'POST /offers/sweep-expired',
     // Upload policy is configuration, not user data: the sell flow asks for it
     // before any listing exists, and a signed-out seller asking it must not be
     // sent back to the spec the app has to keep in its own bundle.
@@ -6629,7 +6627,7 @@ async function applyOrderParcelEvent(
               order.seller_id,
               order.id,
               Math.round(tierMetrics.salesCount24h),
-              `High-risk tier: ${tierMetrics.salesCount24h} sales / Â£${tierMetrics.salesGbp24h.toFixed(2)} in 24h (avg ${tierMetrics.avgSalesPerDay7d.toFixed(1)}/day)`,
+              `High-risk tier: ${tierMetrics.salesCount24h} sales / £${tierMetrics.salesGbp24h.toFixed(2)} in 24h (avg ${tierMetrics.avgSalesPerDay7d.toFixed(1)}/day)`,
             ]
           );
         }
@@ -6663,7 +6661,7 @@ async function applyOrderParcelEvent(
               order.seller_id,
               order.id,
               Math.round(tierMetrics.salesCount24h),
-              `High-risk tier: ${tierMetrics.salesCount24h} sales / Â£${tierMetrics.salesGbp24h.toFixed(2)} in 24h (avg ${tierMetrics.avgSalesPerDay7d.toFixed(1)}/day)`,
+              `High-risk tier: ${tierMetrics.salesCount24h} sales / £${tierMetrics.salesGbp24h.toFixed(2)} in 24h (avg ${tierMetrics.avgSalesPerDay7d.toFixed(1)}/day)`,
             ]
           );
         }
@@ -7965,7 +7963,7 @@ async function settlePaymentIntent(
         if (!onezeArchEnabled) {
           throw createApiError(
             'PAYMENT_PROVIDER_UNAVAILABLE',
-            '1ZE wallet architecture is not available â€” cannot settle oneze_internal payment',
+            '1ZE wallet architecture is not available — cannot settle oneze_internal payment',
             { gatewayId: updatedIntent.gateway_id, orderId: paidOrder.id }
           );
         }
@@ -7996,7 +7994,7 @@ async function settlePaymentIntent(
         if (!Number.isFinite(gbpToUsdRate) || gbpToUsdRate <= 0) {
           throw createApiError(
             'PAYMENT_PROVIDER_UNAVAILABLE',
-            'Unable to resolve GBPâ†’USD FX rate for 1ZE debit',
+            'Unable to resolve GBP→USD FX rate for 1ZE debit',
             { gatewayId: updatedIntent.gateway_id, orderId: paidOrder.id }
           );
         }
@@ -8051,7 +8049,7 @@ async function settlePaymentIntent(
             debitUnits,
             pricingSource: 'fixed_par:GBP:1ZE',
             quoteSource: presetQuote ? 'preflight_resolved' : 'settlement_resolved',
-            conversionTrace: 'GBPâ†’USD(at-par)â†’1ZE',
+            conversionTrace: 'GBP→USD(at-par)→1ZE',
           },
         });
       }
@@ -15652,7 +15650,7 @@ app.post('/compliance/kyc/webhooks/stripe', async (request, reply) => {
               // a migration is required to add them to kyc_cases.
               request.log.warn(
                 { err: redactionError, caseId, userId: redactedUserId },
-                'KYC redaction update failed (redaction_status/redacted_at columns may be missing â€” migration required)'
+                'KYC redaction update failed (redaction_status/redacted_at columns may be missing — migration required)'
               );
             }
 
@@ -18698,7 +18696,7 @@ app.post('/listings', {
       if (fraudResult.evaluationStatus === 'unavailable') {
         request.log.warn(
           { userId: actorUserId, policyAction: fraudResult.policyAction, reasonCode: fraudResult.reasonCode },
-          'Listing fraud check unavailable â€” continuing with failover policy'
+          'Listing fraud check unavailable — continuing with failover policy'
         );
       }
     } catch {
@@ -19897,7 +19895,7 @@ app.get('/listings/:listingId/recommendations', async (request, reply) => {
       sections.push({
         key: 'same_size_condition',
         title: 'Your size and condition',
-        subtitle: `Size ${source.size} Â· ${source.condition}`,
+        subtitle: `Size ${source.size} · ${source.condition}`,
         reason: 'Same size and condition',
         personalised: false,
         items,
@@ -29821,7 +29819,7 @@ app.post('/admin/reconciliation/three-way-run', async (request, reply) => {
       // ingestion failures). Payouts stay in their current pause state.
       request.log.warn(
         { runId: result.runId, runDate: payload.runDate, status: result.status },
-        'Three-way reconciliation incomplete â€” payouts pause state unchanged'
+        'Three-way reconciliation incomplete — payouts pause state unchanged'
       );
     } else {
       // Only unpause when the run is complete AND not critical.
@@ -30325,7 +30323,7 @@ app.post('/admin/payouts/:requestId/approve', async (request, reply) => {
       if (providerPayoutRef) {
         request.log.info(
           { requestId, providerPayoutRef },
-          'Payout already has a provider reference â€” skipping provider call (idempotent)'
+          'Payout already has a provider reference — skipping provider call (idempotent)'
         );
         providerExecutionMetadata = {
           provider: 'stripe_connect',
@@ -32074,7 +32072,7 @@ app.post('/payments/intents', async (request, reply) => {
       // worker will query the provider and reconcile.
       request.log.error(
         { err: settleError, intentId, providerIntentRef: gatewayIntent.providerIntentRef },
-        'Failed to persist provider result â€” intent left in provider_submission_pending for recovery'
+        'Failed to persist provider result — intent left in provider_submission_pending for recovery'
       );
       // Return the intent as-is (in pending state) so the client can poll.
       const pendingIntent = await db.query<PaymentIntentRow>(
@@ -38524,7 +38522,7 @@ app.get('/orders/:orderId/protection', async (request, reply) => {
 
   const feeGbpMinor = Math.round(Number(order.buyer_protection_fee_gbp) * 100);
   const totalGbpMinor = Math.round(Number(order.total_gbp) * 100);
-  const coverageAmountGbpMinor = Math.min(totalGbpMinor, 50000); // capped at Â£500
+  const coverageAmountGbpMinor = Math.min(totalGbpMinor, 50000); // capped at £500
   const eligibleUntil = order.delivered_at
     ? new Date(new Date(order.delivered_at).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
     : new Date(new Date(order.created_at).getTime() + 60 * 24 * 60 * 60 * 1000).toISOString();
@@ -45019,7 +45017,7 @@ const start = async () => {
         },
       });
     } else {
-      app.log.info('[api] background workers disabled â€” running in separate container');
+      app.log.info('[api] background workers disabled — running in separate container');
     }
 
     startAuctionSweepScheduler();
@@ -45137,7 +45135,7 @@ const start = async () => {
       if (readiness.blockingErrors.length > 0) {
         app.log.error(
           { blockingErrors: readiness.blockingErrors },
-          'AI deploy readiness: blocking errors â€” AI capability claim is false',
+          'AI deploy readiness: blocking errors — AI capability claim is false',
         );
       }
       if (readiness.warnings.length > 0) {
@@ -45301,7 +45299,6 @@ registerListingOfferRoutes({
   db,
   resolveAuthenticatedUserId,
   calculatePlatformChargeGbp: calculateCommercePlatformChargeGbp,
-  authorizeInternalServiceRequest,
   enqueueOutboxDrain: () => enqueueOutboxDrainJob('after_commit'),
   triggerSmartSellEvaluation: (offerId: string) => {
     // Fire-and-forget: check if the listing has an active Smart Sell policy
@@ -45481,7 +45478,7 @@ process.on('unhandledRejection', (reason) => {
     logger.warn({ err: reason.message }, '[unhandledRejection] Redis connection closed (suppressed)');
     return;
   }
-  logger.error({ reason }, '[unhandledRejection] Fatal â€” unhandled promise rejection');
+  logger.error({ reason }, '[unhandledRejection] Fatal — unhandled promise rejection');
   process.exit(1);
 });
 

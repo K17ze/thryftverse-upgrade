@@ -337,7 +337,6 @@ scanner cannot see).
 | POST | `/offers/:offerId/decline` | state-machine, locked-update | routes/listingOffers.ts:1599 |
 | POST | `/offers/:offerId/cancel` | idempotency-key, on-conflict, state-machine, locked-update | routes/listingOffers.ts:1708 |
 | POST | `/listings/:listingId/offers-to-likers` | idempotency-key, on-conflict, state-machine, locked-update | routes/listingOffers.ts:1842 |
-| POST | `/offers/sweep-expired` | state-machine | routes/listingOffers.ts:2117 |
 | POST | `/listings/:listingId/view` | idempotency-key, on-conflict | routes/listings.ts:48 |
 | POST | `/listings/:listingId/interact` | idempotency-key, on-conflict | routes/listings.ts:114 |
 | POST | `/listings/:listingId/report` | idempotency-key | routes/listings.ts:175 |

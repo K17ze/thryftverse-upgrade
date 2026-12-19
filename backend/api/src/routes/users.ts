@@ -458,7 +458,7 @@ app.patch('/users/me', async (request, reply) => {
            AND media_asset_id <> $2 AND removed_at IS NULL`,
         [request.authUser.userId, payload.avatarAssetId]
       );
-    } catch { /* non-fatal â€” binding is a projection */ }
+    } catch { /* non-fatal — binding is a projection */ }
   }
   if (payload.coverAssetId) {
     try {
@@ -475,7 +475,7 @@ app.patch('/users/me', async (request, reply) => {
            AND media_asset_id <> $2 AND removed_at IS NULL`,
         [request.authUser.userId, payload.coverAssetId]
       );
-    } catch { /* non-fatal â€” binding is a projection */ }
+    } catch { /* non-fatal — binding is a projection */ }
   }
 
   const result = await db.query<ProfileUserRow>(

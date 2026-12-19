@@ -770,7 +770,7 @@ export default function CheckoutScreen() {
     );
   }
 
-  // â”€â”€ Loading skeleton â”€â”€
+  // ── Loading skeleton ──
   // Show a skeleton that matches the final layout geometry when hydrating
   // with no cached data (first load). Per AGENTS.md §14: "Skeletons should
   // resemble the final layout. Do not use a generic centred spinner."

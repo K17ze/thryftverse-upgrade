@@ -118,7 +118,6 @@ async function buildOffersApp(listing: FakeListing | null) {
     resolveAuthenticatedUserId: (request) =>
       (request as { authUser?: { userId: string } }).authUser?.userId ?? BUYER,
     calculatePlatformChargeGbp: (s) => Math.round(s * 0.1 * 100) / 100,
-    authorizeInternalServiceRequest: () => false,
     enqueueOutboxDrain: async () => {},
   });
   await app.ready();

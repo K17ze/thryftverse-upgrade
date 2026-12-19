@@ -45,6 +45,16 @@ export async function executeOfferAcceptance(
     offerPriceGbp: number;
     actorUserId: string;
     correlationId?: string;
+    /** Who authored the accepted offer — buyer for ordinary offers and
+     *  buyer counters, seller for seller counters and the private-offer
+     *  family. Rides on the `offer.accepted` event so the drain's copy
+     *  addresses the right agency (the buyer did not author a seller's
+     *  private offer). Callers that guard buyer authorship (Smart Sell)
+     *  may omit it — the pre-change default was buyer-authored. */
+    offeredByUserId?: string | null;
+    /** The private-offer discriminator ('offer_to_likers' | 'private_offer')
+     *  so the accepted copy keeps the private-offer noun. */
+    source?: string | null;
     calculatePlatformChargeGbp: (subtotalGbp: number) => number;
   },
 ): Promise<OfferAcceptanceResult> {
@@ -182,6 +192,11 @@ export async function executeOfferAcceptance(
       platformChargeGbp,
       totalGbp,
       reservationExpiresAt,
+      // Additive authorship fields for the drain's accepted-copy branch —
+      // undefined on callers that guard buyer authorship, which keeps the
+      // pre-change (buyer-authored) copy for those events.
+      offeredByUserId: params.offeredByUserId ?? undefined,
+      source: params.source ?? undefined,
     },
   });
   // First-accept-wins: every sibling declined as a side effect gets its own

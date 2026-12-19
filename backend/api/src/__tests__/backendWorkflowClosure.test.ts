@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { registerCreatorDocumentRoutes } from '../routes/creatorDocuments.js';
-import { registerListingOfferRoutes } from '../routes/listingOffers.js';
+import {
+  appendOfferExpiredEvents,
+  expireOverdueOffers,
+  registerListingOfferRoutes,
+} from '../routes/listingOffers.js';
 import { registerChatComposerStateRoutes } from '../routes/chatComposerState.js';
 import { evaluatePriceAlertsForListing } from '../routes/priceAlerts.js';
 import { COOWN_POLICY, COMMERCE_POLICY_VERSION } from '../lib/commercePolicies.js';
@@ -102,7 +109,6 @@ test('accepted listing offers atomically create a protected checkout order and r
     db,
     resolveAuthenticatedUserId: () => 'seller_1',
     calculatePlatformChargeGbp: () => 4.7,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {
       outboxDrainQueued = true;
     },
@@ -197,7 +203,6 @@ test('a seller cannot accept their own counter-offer — it would bind the buyer
     db,
     resolveAuthenticatedUserId: () => 'seller_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 
@@ -226,7 +231,6 @@ test('a buyer cannot accept their own pending offer', async () => {
     db,
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 
@@ -249,7 +253,6 @@ test('a non-participant cannot accept an offer', async () => {
     db,
     resolveAuthenticatedUserId: () => 'intruder_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 
@@ -272,7 +275,6 @@ test('a buyer can accept a seller-authored counter-offer', async () => {
     db,
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 4.5,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {
       outboxDrainQueued = true;
     },
@@ -411,7 +413,6 @@ test('counter-offer derives the next round and participant roles from the locked
     db,
     resolveAuthenticatedUserId: () => 'seller_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {},
   });
 
@@ -509,7 +510,6 @@ test('creating a listing offer emits a durable offer.created domain event', asyn
     db,
     resolveAuthenticatedUserId: () => 'buyer_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {
       outboxDrainQueued = true;
     },
@@ -582,7 +582,6 @@ test('declining a listing offer emits a durable offer.declined domain event', as
     db,
     resolveAuthenticatedUserId: () => 'seller_1',
     calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
     enqueueOutboxDrain: async () => {
       outboxDrainQueued = true;
     },
@@ -607,10 +606,14 @@ test('declining a listing offer emits a durable offer.declined domain event', as
   assert.equal(outboxDrainQueued, true);
 });
 
-test('the offer expiry sweep emits one offer.expired event per expired offer', async () => {
-  const { app, handlers } = createRouteHarness();
+test('the offer expiry helpers emit one offer.expired event per expired offer', async () => {
+  // The HTTP sweep endpoint this test once drove was retired (zero callers —
+  // the periodic reservation sweep owns offer expiry in-process and is
+  // source-locked in offerLifecycleTransitions.test.ts). The behaviour worth
+  // pinning is the shared helper pair the sweep runs: expireOverdueOffers
+  // flips the overdue rows and appendOfferExpiredEvents emits exactly one
+  // deduped offer.expired event per row, so both parties hear the lapse.
   const domainEventParams: unknown[][] = [];
-  let outboxDrainQueued = false;
   const client = {
     async query(sql: string, params?: unknown[]) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
@@ -630,6 +633,8 @@ test('the offer expiry sweep emits one offer.expired event per expired offer', a
               offer_price_gbp: '80.00',
               conversation_id: null,
               expires_at: new Date(Date.now() - 60_000).toISOString(),
+              offered_by_user_id: 'buyer_1',
+              source: null,
             },
             {
               id: 'offer_exp_2',
@@ -639,6 +644,8 @@ test('the offer expiry sweep emits one offer.expired event per expired offer', a
               offer_price_gbp: '45.00',
               conversation_id: 'conversation_2',
               expires_at: new Date(Date.now() - 60_000).toISOString(),
+              offered_by_user_id: 'seller_2',
+              source: 'offer_to_likers',
             },
           ],
         };
@@ -647,36 +654,26 @@ test('the offer expiry sweep emits one offer.expired event per expired offer', a
     },
     release() {},
   };
-  const db = {
-    async connect() {
-      return client;
-    },
-  } as unknown as Pool;
 
-  registerListingOfferRoutes({
-    app,
-    db,
-    resolveAuthenticatedUserId: () => 'ordinary_user',
-    calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => true,
-    enqueueOutboxDrain: async () => {
-      outboxDrainQueued = true;
-    },
-  });
+  const queryable = client as unknown as Parameters<typeof expireOverdueOffers>[0];
+  const expired = await expireOverdueOffers(queryable);
+  assert.equal(expired.length, 2);
+  // Same correlation the reservation sweep passes (the sweep is the caller,
+  // not a request).
+  await appendOfferExpiredEvents(queryable, expired, null);
 
-  const handler = handlers.get('POST /offers/sweep-expired');
-  assert.ok(handler);
-  const result = await handler({ headers: {} }, createReply());
-
-  assert.equal(result.ok, true);
-  assert.equal(result.expiredCount, 2);
   const expiredEvents = domainEventParams.filter((params) => params[3] === 'offer.expired');
   assert.equal(expiredEvents.length, 2);
   assert.deepEqual(
     expiredEvents.map((params) => params[10]).sort(),
     ['offer.expired:offer_exp_1', 'offer.expired:offer_exp_2'],
   );
-  assert.equal(outboxDrainQueued, true);
+  // The event carries the authorship so the drain's copy addresses the
+  // right party for a seller-authored fan-out row.
+  const fanoutEvent = expiredEvents.find((params) => params[10] === 'offer.expired:offer_exp_2');
+  const fanoutPayload = JSON.parse(String(fanoutEvent?.[5]));
+  assert.equal(fanoutPayload.offeredByUserId, 'seller_2');
+  assert.equal(fanoutPayload.source, 'offer_to_likers');
 });
 
 test('Co-Own commerce policy exposes one versioned 20-unit boundary', () => {
@@ -686,34 +683,13 @@ test('Co-Own commerce policy exposes one versioned 20-unit boundary', () => {
   assert.equal(COOWN_POLICY.maxBuyoutUnits, 20);
 });
 
-test('offer expiry sweep rejects user authentication without the internal service identity', async () => {
-  const { app, handlers } = createRouteHarness();
-  let connected = false;
-  const db = {
-    async connect() {
-      connected = true;
-      throw new Error('database must not be reached');
-    },
-  } as unknown as Pool;
-
-  registerListingOfferRoutes({
-    app,
-    db,
-    resolveAuthenticatedUserId: () => 'ordinary_user',
-    calculatePlatformChargeGbp: () => 0,
-    authorizeInternalServiceRequest: () => false,
-    enqueueOutboxDrain: async () => {},
-  });
-
-  const handler = handlers.get('POST /offers/sweep-expired');
-  assert.ok(handler);
-  const reply = createReply();
-  const result = await handler({ headers: {} }, reply);
-
-  assert.equal(reply.statusCode, 401);
-  assert.equal(result.code, 'INTERNAL_SERVICE_AUTH_REQUIRED');
-  assert.equal(connected, false);
-});
+// The retired POST /offers/sweep-expired route's internal-service auth test
+// is not re-homed here: that route was the only internal endpoint in the
+// offers module and had zero callers (the periodic reservation sweep runs
+// the same expiry logic in-process). The internal-service gate pattern it
+// locked stays covered where a live route still uses it — the media worker
+// boundary test below, and the Smart Sell evaluate rejection test in
+// offerLifecycleTransitions.test.ts.
 
 test('creator publish replays an existing idempotency key without allocating another revision', async () => {
   const { app, handlers } = createRouteHarness();
@@ -1402,4 +1378,68 @@ test('AI quota reservation reports a daily-budget block distinctly from the rate
   assert.equal(result.dailySpendMicrousd, 999_000_000);
   // Rate-quota remainders still report truthfully (not zeroed by the budget block).
   assert.equal(result.userRemaining, 28);
+});
+
+test('backend source content carries no double-encoded currency or mojibake punctuation', () => {
+  // The validation sweep found UTF-8 copy read as cp1252 and re-encoded:
+  // double-encoded currency/symbols carry the U+00C2 (A-circumflex) prefix
+  // (£, §, ·), accented letters carry the U+00C3 prefix, and punctuation
+  // carries the U+00E2 prefix — the em-dash/quote family (U+00E2 U+20AC),
+  // arrows (U+00E2 U+2020) and the >=/<= family (U+00E2 U+2030). None of
+  // these sequences can be legitimate content, so a regression is
+  // corruption, full stop. The sequences are spelled as escapes so this
+  // lock never contains the corruption it forbids.
+  //
+  // Comment segments are excluded deliberately: the box-drawing section
+  // chrome (U+00E2 U+201D …) is a separate cosmetic class this lock does
+  // not gate, and a line-level comment cut keeps the lock
+  // false-positive-free while covering every string position — response
+  // copy, notification bodies, email bodies, persisted notes, and log
+  // lines alike.
+  const banned = ['\u00c2', '\u00c3', '\u00e2\u20ac', '\u00e2\u2020', '\u00e2\u2030'];
+  const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const offenders: string[] = [];
+
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir)) {
+      const entryPath = path.join(dir, entry);
+      if (statSync(entryPath).isDirectory()) {
+        walk(entryPath);
+        continue;
+      }
+      if (!entry.endsWith('.ts')) continue;
+      const lines = readFileSync(entryPath, 'utf8').split('\n');
+      lines.forEach((line, index) => {
+        const trimmed = line.replace(/^[ \t]+/, '');
+        if (
+          trimmed.startsWith('//')
+          || trimmed.startsWith('/*')
+          || trimmed.startsWith('*')
+        ) {
+          return;
+        }
+        // Scan only the code segment — anything from the first inline
+        // comment marker onward is comment chrome, not content.
+        const codeEnd = Math.min(
+          line.indexOf('//') === -1 ? line.length : line.indexOf('//'),
+          line.indexOf('/*') === -1 ? line.length : line.indexOf('/*'),
+        );
+        const code = line.slice(0, codeEnd);
+        for (const sequence of banned) {
+          if (code.includes(sequence)) {
+            offenders.push(
+              `${path.relative(srcRoot, entryPath)}:${index + 1} contains ${JSON.stringify(sequence)}`,
+            );
+          }
+        }
+      });
+    }
+  };
+  walk(srcRoot);
+
+  assert.deepEqual(
+    offenders,
+    [],
+    'double-encoded currency or mojibake punctuation reappeared in backend source content',
+  );
 });

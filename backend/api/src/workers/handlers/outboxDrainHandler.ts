@@ -118,6 +118,44 @@ export function resolveOfferCancelledNotice(payload: {
   return { recipientUserId: cancelledRecipient, body: cancelledBody };
 }
 
+/**
+ * Resolve the `offer.accepted` notification copy for both participants —
+ * the accepted-family counterpart to `resolveOfferCancelledNotice`, on the
+ * same authorship seam.
+ *
+ * The buyer's copy may only claim the offer as theirs when the buyer
+ * AUTHORED it. On a seller-authored row (private offer, offer-to-likers
+ * fan-out, or a seller counter) the buyer is the one who ACCEPTED — telling
+ * them "Your offer was accepted" attributes the proposal to the wrong party
+ * on a money-adjacent surface. The seller-authored copy names the seller's
+ * offer with the same noun grammar the cancel family uses ('private offer'
+ * vs 'counter-offer'); the pre-change fallback (`offeredByUserId` missing)
+ * keeps the original copy because every pre-change row was buyer-authored.
+ *
+ * The seller's copy is agency-neutral ("the buyer completes checkout") and
+ * stays true for both authorship directions — it names no offer owner.
+ */
+export function resolveOfferAcceptedNotice(input: {
+  buyerId: string;
+  sellerId: string;
+  /** The accepted offer's price — `subtotalGbp` on the event. */
+  subtotalGbp: number;
+  /** Who authored the accepted offer. Missing on pre-change events, all of
+   *  which were buyer-authored. */
+  offeredByUserId?: string;
+  /** The private-offer discriminator ('offer_to_likers' | 'private_offer'). */
+  source?: string;
+}): { buyerBody: string; sellerBody: string } {
+  const authorIsBuyer = (input.offeredByUserId ?? input.buyerId) === input.buyerId;
+  const buyerBody = authorIsBuyer
+    ? 'Your offer was accepted. Complete checkout before the reservation expires.'
+    : (isPrivateOfferSource(input.source)
+      ? `You accepted the seller's ${formatGbpAmount(input.subtotalGbp)} private offer. Complete checkout before the reservation expires.`
+      : `You accepted the seller's ${formatGbpAmount(input.subtotalGbp)} counter-offer. Complete checkout before the reservation expires.`);
+  const sellerBody = 'The item is reserved while the buyer completes checkout.';
+  return { buyerBody, sellerBody };
+}
+
 const offerLifecyclePayloadSchema = z.object({
   offerId: z.string().min(2),
   listingId: z.string().min(2),
@@ -304,12 +342,25 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
       platformChargeGbp: z.number().nonnegative(),
       totalGbp: z.number().positive(),
       reservationExpiresAt: z.string().datetime(),
+      // Authorship of the accepted offer (additive): buyer for ordinary
+      // offers and buyer counters, seller for seller counters and the
+      // private-offer family. Missing on pre-change events, which were all
+      // buyer-authored — the copy resolves accordingly.
+      offeredByUserId: z.string().min(2).optional(),
+      source: z.string().optional(),
     }).parse(event.payload);
 
+    const acceptedNotice = resolveOfferAcceptedNotice({
+      buyerId: payload.buyerId,
+      sellerId: payload.sellerId,
+      subtotalGbp: payload.subtotalGbp,
+      offeredByUserId: payload.offeredByUserId,
+      source: payload.source,
+    });
     await queueUserNotification({
       userId: payload.buyerId,
       title: 'Offer accepted',
-      body: 'Your offer was accepted. Complete checkout before the reservation expires.',
+      body: acceptedNotice.buyerBody,
       eventType: 'offer_accepted',
       payload: {
         event: 'offer_accepted',
@@ -326,7 +377,7 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
     await queueUserNotification({
       userId: payload.sellerId,
       title: 'Offer accepted',
-      body: 'The item is reserved while the buyer completes checkout.',
+      body: acceptedNotice.sellerBody,
       eventType: 'offer_accepted',
       payload: {
         event: 'offer_accepted',

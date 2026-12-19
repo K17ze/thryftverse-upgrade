@@ -6,16 +6,13 @@ import { appendDomainEvent } from '../lib/domainOutbox.js';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { fetchSellerAwayState } from '../lib/sellerAway.js';
 import { getSellerReach } from '../lib/sellerReach.js';
-import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
 import { executeOfferAcceptance } from '../lib/offerAcceptance.js';
-import { queueOrderCancelledNotification } from '../lib/orderLifecycleNotifications.js';
 
 type ListingOffersRouteDependencies = {
   app: FastifyInstance;
   db: Pool;
   resolveAuthenticatedUserId: (request: FastifyRequest) => string;
   calculatePlatformChargeGbp: (subtotalGbp: number) => number;
-  authorizeInternalServiceRequest: (request: FastifyRequest) => boolean;
   enqueueOutboxDrain: () => Promise<void>;
   /**
    * Fire-and-forget Smart Sell evaluation trigger. Called after an offer is
@@ -522,7 +519,6 @@ export const registerListingOfferRoutes = ({
   db,
   resolveAuthenticatedUserId,
   calculatePlatformChargeGbp,
-  authorizeInternalServiceRequest,
   enqueueOutboxDrain,
   triggerSmartSellEvaluation,
 }: ListingOffersRouteDependencies) => {
@@ -1732,11 +1728,14 @@ export const registerListingOfferRoutes = ({
         reservation_id: string | null;
         conversation_id: string | null;
         offered_by_user_id: string | null;
+        /** The private-offer discriminator — projected by this same locked
+         *  SELECT so the accept event carries it without a second read. */
+        source: string | null;
       }>(
         `SELECT seller_id, buyer_id, listing_id, offer_price_gbp::text,
                 status, expires_at::text, order_id, reservation_id, conversation_id,
                 ((status = 'pending' AND expires_at <= NOW()))::boolean AS expired_now,
-                offered_by_user_id
+                offered_by_user_id, metadata->>'source' AS source
          FROM listing_offers WHERE id = $1 FOR UPDATE`,
         [offerId],
       );
@@ -1943,6 +1942,12 @@ export const registerListingOfferRoutes = ({
         offerPriceGbp: Number(offer.offer_price_gbp),
         actorUserId,
         correlationId: request.id,
+        // Authorship + private-offer discriminator ride on the
+        // offer.accepted event so the drain's buyer copy addresses the
+        // real agency — a buyer who accepted a seller's private offer is
+        // not told "your offer was accepted".
+        offeredByUserId: offer.offered_by_user_id,
+        source: offer.source,
         calculatePlatformChargeGbp,
       });
       const {
@@ -2523,217 +2528,6 @@ export const registerListingOfferRoutes = ({
       app.log.error({ err: error, listingId }, 'Failed to create offers to likers');
       reply.code(500);
       return { ok: false, error: 'Failed to send offers to likers' };
-    } finally {
-      client.release();
-    }
-  });
-
-  /**
-   * Server-side sweep endpoint. Intended to be called by a scheduled worker
-   * (cron / BullMQ). Marks all pending offers past their expires_at as
-   * expired. Returns the count so the worker can decide whether to enqueue
-   * notifications.
-   */
-  app.post('/offers/sweep-expired', async (request, reply) => {
-    // Only allow authenticated callers — in practice this is invoked by an
-    // internal worker using a service token. Route-level rate limiting plus
-    // auth keeps it from being a public DoS vector.
-    if (!authorizeInternalServiceRequest(request)) {
-      reply.code(401);
-      return {
-        ok: false,
-        error: 'A valid internal service identity is required',
-        code: 'INTERNAL_SERVICE_AUTH_REQUIRED',
-      };
-    }
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
-      const expiredOffers = await expireOverdueOffers(client);
-      await appendOfferExpiredEvents(client, expiredOffers, request.id);
-      const count = expiredOffers.length;
-      // Pass 1 — cancel 'created' orders bound to expired reservations.
-      // Each cancel runs the shared airtight guard (row lock → post-lock
-      // in-flight check → guarded UPDATE): an order whose payment intent
-      // is still live is skipped, so a late provider 'succeeded' can still
-      // settle into a payable order instead of capturing money against a
-      // cancelled one. The reconcile_listing_checkout_from_order trigger
-      // flips each bound reservation to 'cancelled' and restores the
-      // listing only when the pause is reservation-owned (pause_source,
-      // migration 305).
-      const expiredOrderCandidates = await client.query<{
-        order_id: string;
-        listing_id: string;
-        offer_id: string | null;
-      }>(
-        `SELECT r.order_id, r.listing_id, r.offer_id
-         FROM listing_checkout_reservations r
-         JOIN orders o ON o.id = r.order_id
-         WHERE r.status = 'active'
-           AND r.expires_at <= NOW()
-           AND o.status = 'created'`,
-      );
-      let checkoutExpiredEventsAppended = 0;
-      const cancelledOrders: Array<{ order_id: string; listing_id: string; offer_id: string | null }> = [];
-      for (const candidate of expiredOrderCandidates.rows) {
-        const outcome = await cancelOrderOnReservationExpiry(client, candidate.order_id);
-        if (outcome === 'cancelled') {
-          cancelledOrders.push(candidate);
-          // The reconcile trigger flips the bound accepted offer to
-          // cancelled/expired silently — emit a domain event so the drain
-          // notifies both parties and flips the in-thread offer card.
-          if (candidate.offer_id) {
-            const offerRow = await client.query<{
-              id: string; buyer_id: string; seller_id: string;
-            }>(
-              `SELECT id, buyer_id, seller_id FROM listing_offers
-               WHERE id = $1 AND status IN ('cancelled', 'expired') LIMIT 1`,
-              [candidate.offer_id]
-            );
-            if (offerRow.rowCount) {
-              await appendDomainEvent(client, {
-                aggregateType: 'offer',
-                aggregateId: candidate.offer_id,
-                eventType: 'offer.checkout_expired',
-                actorId: null,
-                deduplicationKey: `offer.checkout_expired:${candidate.offer_id}`,
-                payload: {
-                  offerId: candidate.offer_id,
-                  listingId: candidate.listing_id,
-                  orderId: candidate.order_id,
-                  buyerId: offerRow.rows[0].buyer_id,
-                  sellerId: offerRow.rows[0].seller_id,
-                },
-              });
-              checkoutExpiredEventsAppended += 1;
-            }
-          }
-        }
-      }
-
-      // Pass 2 — drifted reservations: the bound order is already terminal
-      // or missing, so the trigger can no longer reach them. Expire the
-      // reservation row and restore the listing under the same provenance
-      // and exclusivity conditions the trigger enforces. Reservations whose
-      // 'created' order is shielded by an in-flight intent are skipped by
-      // the EXISTS clause and stay 'active' for the reconciler.
-      const expiredReservations = await client.query<{
-        listing_id: string;
-        order_id: string;
-        offer_id: string | null;
-      }>(
-        `UPDATE listing_checkout_reservations r
-         SET status = 'expired', updated_at = NOW()
-         WHERE r.status = 'active'
-           AND r.expires_at <= NOW()
-           AND NOT EXISTS (
-             SELECT 1
-             FROM orders o
-             WHERE o.id = r.order_id
-               AND o.status = 'created'
-           )
-         RETURNING r.listing_id, r.order_id, r.offer_id`,
-      );
-
-      if (expiredReservations.rowCount) {
-        // Drifted offer rows: the bound order is already terminal so the
-        // reconcile trigger can never reach them — flip 'accepted' offers
-        // here and emit the same event as the trigger-driven path.
-        for (const row of expiredReservations.rows) {
-          if (!row.offer_id) continue;
-          const flipped = await client.query<{
-            id: string; buyer_id: string; seller_id: string;
-          }>(
-            `UPDATE listing_offers
-             SET status = 'expired', expired_at = COALESCE(expired_at, NOW()),
-                 metadata = COALESCE(metadata, '{}'::jsonb)
-                   || '{"checkoutStatus":"reservation_expired"}'::jsonb,
-                 updated_at = NOW()
-             WHERE id = $1 AND status = 'accepted'
-             RETURNING id, buyer_id, seller_id`,
-            [row.offer_id]
-          );
-          if (flipped.rowCount) {
-            await appendDomainEvent(client, {
-              aggregateType: 'offer',
-              aggregateId: row.offer_id,
-              eventType: 'offer.checkout_expired',
-              actorId: null,
-              deduplicationKey: `offer.checkout_expired:${row.offer_id}`,
-              payload: {
-                offerId: row.offer_id,
-                listingId: row.listing_id,
-                orderId: row.order_id,
-                buyerId: flipped.rows[0].buyer_id,
-                sellerId: flipped.rows[0].seller_id,
-              },
-            });
-            checkoutExpiredEventsAppended += 1;
-          }
-        }
-        const listingIds = expiredReservations.rows.map((row) => row.listing_id);
-        await client.query(
-          `UPDATE listings l
-           SET status = 'active', pause_source = NULL, updated_at = NOW()
-           WHERE l.id = ANY($1::text[])
-             AND l.status = 'paused'
-             AND l.pause_source = 'checkout_reservation'
-             AND NOT EXISTS (
-               SELECT 1
-               FROM listing_checkout_reservations r
-               WHERE r.listing_id = l.id AND r.status = 'active'
-             )`,
-          [listingIds],
-        );
-      }
-      await client.query('COMMIT');
-      // In-thread commerce cards: each expired reservation cancelled its
-      // pending order. The emit re-verifies the persisted status, so a
-      // reservation whose order was never actually cancelled no-ops.
-      for (const cancelled of cancelledOrders) {
-        await emitOrderCommerceCard({
-          orderId: cancelled.order_id,
-          stateType: 'order_cancelled',
-          log: request.log,
-        });
-        // Feed row + push for the buyer: the sweep is a background job and
-        // the buyer is not on any screen. The seller is already covered by
-        // the offer family (offer.checkout_expired → outbox drain notifies
-        // them); the emitter's per-order key dedupes against the direct-
-        // checkout sweep that may have cancelled the same order first.
-        await queueOrderCancelledNotification(db, {
-          orderId: cancelled.order_id,
-          reason: 'checkout_expired',
-          source: 'offer_checkout_sweep',
-        });
-      }
-      for (const expired of expiredReservations.rows) {
-        await emitOrderCommerceCard({
-          orderId: expired.order_id,
-          stateType: 'order_cancelled',
-          log: request.log,
-        });
-      }
-      if (count > 0 || checkoutExpiredEventsAppended > 0) {
-        try {
-          await enqueueOutboxDrain();
-        } catch (error) {
-          // The events are already durable. The periodic drain will retry
-          // even when Redis is temporarily unavailable at commit time.
-          app.log.error({ err: error }, 'Failed to enqueue offer outbox drain');
-        }
-      }
-      return {
-        ok: true,
-        expiredCount: count,
-        expiredCheckoutReservations: expiredReservations.rowCount ?? 0,
-        expiredReservationOrdersCancelled: cancelledOrders.length,
-      };
-    } catch (error) {
-      await client.query('ROLLBACK');
-      app.log.error({ err: error }, 'Failed to sweep expired offers and checkout reservations');
-      reply.code(500);
-      return { ok: false, error: 'Failed to sweep expired offers' };
     } finally {
       client.release();
     }
