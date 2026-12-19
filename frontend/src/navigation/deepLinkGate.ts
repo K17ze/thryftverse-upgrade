@@ -32,7 +32,10 @@ import { useStore } from '../store/useStore';
  *    untouched — browse-first.
  *
  * This module is the single source of truth for both decisions; linking.ts,
- * useDeepLinkAuth, App.tsx and AppNavigator.tsx all read from it.
+ * useDeepLinkAuth, App.tsx and AppNavigator.tsx all read from it. It also
+ * records the delivered-link claim the navigation-state restore yields to
+ * (see the claim note below) — the ordering between a delivered cold link
+ * and the persisted-state restore is gate knowledge, not restore knowledge.
  */
 
 /**
@@ -254,4 +257,50 @@ export function releaseEntryGateHold(): void {
   void Linking.openURL(held).catch(() => {
     // Re-delivery failed — the user is in the app; the link is lost.
   });
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// The delivered-link claim on the launch's initial state
+// ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * Whether a deep link was DELIVERED through the linking pipeline this
+ * launch — the filter passed it (it was not held), so on a cold start it
+ * resolved into the container's initial state, or on a warm delivery it
+ * dispatched onto the live state. Recorded by linking.ts's filter on the
+ * pass path; a held link claims nothing, because its replay is dispatched
+ * after the restore runs and lands on top of whatever the restore leaves.
+ *
+ * Why the navigation-state restore must yield to a delivered link: the
+ * container blocks its children until linking resolves, so by the time
+ * AppNavigator's restore effect runs, a resolved cold link is ALREADY the
+ * container's state. The restore's `resetRoot(savedState)` — gated only on
+ * the saved root name matching the initial route — would then replace the
+ * deep-linked state with the saved tabs: for an authenticated user with
+ * persisted state, every cold link (root-level `product/:id` or tab-nested
+ * `category/:id`) silently died between the container mounting and the
+ * first 'ready'. The link is the user's intent for THIS launch; the saved
+ * state is a convenience from the LAST one. The link wins.
+ *
+ * Consumed once: the restore takes this decision exactly once per launch,
+ * the same released-once grammar the hold's release uses.
+ */
+let deepLinkDelivered = false;
+
+/**
+ * Record that the filter delivered a link (linking.ts's pass path).
+ */
+export function noteDeepLinkDelivered(): void {
+  deepLinkDelivered = true;
+}
+
+/**
+ * The restore-yield decision, taken once: true when the persisted
+ * navigation-state restore must NOT resetRoot because a delivered deep
+ * link owns this launch's initial state.
+ */
+export function consumeNavigationRestoreYield(): boolean {
+  const yieldToDeepLink = deepLinkDelivered;
+  deepLinkDelivered = false;
+  return yieldToDeepLink;
 }

@@ -1083,6 +1083,15 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
       //      email verification. Email verification is a contact /
       //      recovery assurance, not an access gate, and no comment or
       //      copy may imply otherwise.
+      //
+      // The login asymmetry recorded above is a STANDING DECISION, not
+      // drift: risk-gating /auth/login is product policy the campaign
+      // deliberately has not made. The 'suspected' value this path
+      // writes is overloaded (manual_review refuses a session here while
+      // the unavailable failover issues one), and contained members must
+      // keep access to reach recovery — so no value-tier floor exists
+      // here for login to match. What a real login gate would need is
+      // written in full at POST /auth/login.
       if (riskDecision.ownerDecision === 'deny') {
         await recordExecution(db, {
           decisionId: riskDecision.decisionId,
@@ -1299,6 +1308,50 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       const payload = bodySchema.parse(request.body ?? {});
 
+      // ── Risk-state posture (standing decision — deliberate, not drift;
+      // wave 19 flagged this asymmetry, wave 70 documented it at source) ──
+      //
+      // This SELECT deliberately does not read users.account_risk_state,
+      // and login deliberately does not gate on it — including for
+      // 'suspected' (the state signup's manual_review path writes) and
+      // 'closed_compromised' (documented in accountTakeoverService as a
+      // ban). The asymmetry with signup is real: signup refuses to issue
+      // a session on a manual_review decision, while login issues one
+      // regardless of the account's risk state.
+      //
+      // Risk-gating login is PRODUCT policy the campaign deliberately has
+      // not made, because no gate can be derived from what the codebase
+      // already establishes:
+      //
+      //   1. Signup sets no value-tier floor to match. Its refusal keys
+      //      on the risk DECISION for that signup request, not on
+      //      account_risk_state values — and the value it writes
+      //      ('suspected') is shared with the evaluation-unavailable
+      //      failover, which DOES issue a session (see the enforcement
+      //      posture note on POST /auth/signup). A login gate on
+      //      'suspected' would lock out members created during a
+      //      risk-system outage, with no self-service way out: only an
+      //      operator closeCase('genuine') clears the state.
+      //   2. The ATO containment contract points the other way:
+      //      containment freezes payouts/withdrawals, "NOT browsing,
+      //      evidence collection or support access"
+      //      (lib/accountTakeoverService.ts). A 'contained' member must
+      //      be able to authenticate to reach the recovery surface —
+      //      blocking login would lock the genuine user out of exactly
+      //      the flow containment exists to serve.
+      //   3. A login-only gate would be toothless: issueAuthSession,
+      //      refresh rotation and /auth/me are risk-blind, and
+      //      closeCase('compromised') revokes no sessions. Making the
+      //      terminal ban real means session revocation at closure,
+      //      refresh-path alignment, and a truthful user-facing
+      //      error/appeal contract per state — none of which exist, and
+      //      all of which are product policy, not consistency fixes.
+      //
+      // What a real gate would need before this comment becomes
+      // removable: a decided per-state policy (which states block new
+      // sessions), a truthful error + appeal route per blocked state
+      // (§11 — no fabricated "try later"), session revocation at
+      // closeCase('compromised'), and refresh-path alignment.
       const userResult = await db.query<AuthUserRow>(
         `
           SELECT id, username, email, role, password_hash, email_verified_at, two_factor_enabled

@@ -22,7 +22,11 @@ import {
   saveNavigationState,
   clearNavigationState,
 } from './navigationPersistence';
-import { isEntryGateHoldActive, releaseEntryGateHold } from './deepLinkGate';
+import {
+  consumeNavigationRestoreYield,
+  isEntryGateHoldActive,
+  releaseEntryGateHold,
+} from './deepLinkGate';
 import {
   ScreenBoundaryLayout,
   withScreenErrorBoundary,
@@ -184,7 +188,15 @@ export default function AppNavigator() {
         savedState.routes.length > 0
       ) {
         const savedRootName = savedState.routes[0]?.name;
-        if (savedRootName === initialRoute) {
+        // A deep link delivered through the linking pipeline owns this
+        // launch's initial state (deepLinkGate's claim): the container
+        // blocks its children until linking resolves, so a resolved cold
+        // link is already the state this effect would resetRoot over. The
+        // linked route is the user's intent for THIS launch — the restore
+        // yields to it instead of sending the user back to the saved tabs.
+        // A held link claims nothing: its replay is dispatched after this
+        // effect runs, so it lands on top of whatever the restore leaves.
+        if (savedRootName === initialRoute && !consumeNavigationRestoreYield()) {
           navigationContainerRef.resetRoot(savedState);
         }
       }

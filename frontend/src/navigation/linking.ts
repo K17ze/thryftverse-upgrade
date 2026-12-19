@@ -5,6 +5,7 @@ import {
   DEEP_LINK_PREFIXES,
   holdDeepLink,
   isEntryGateHoldActive,
+  noteDeepLinkDelivered,
   shouldGateAuthRequiredDeepLink,
 } from './deepLinkGate';
 
@@ -100,12 +101,19 @@ export const linking: LinkingOptions<RootStackParamList> = {
   // The entry-gate hold comes second: group invites own themselves even
   // while the gate chain is unresolved (App.tsx queues them independently),
   // so they must never be captured by the deep-link hold.
+  //
+  // The pass path also records the delivery (deepLinkGate's claim): a link
+  // the filter does not hold resolves into the container's initial state on
+  // a cold start, and the persisted navigation-state restore must yield to
+  // it instead of resetRoot-ing it back to the saved tabs. A held link
+  // claims nothing — its replay is dispatched after the restore runs.
   filter: (url: string) => {
     if (/group-invite/i.test(url)) return false;
     if (isEntryGateHoldActive()) {
       holdDeepLink(url);
       return false;
     }
+    noteDeepLinkDelivered();
     return true;
   },
 

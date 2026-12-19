@@ -34,6 +34,13 @@ import { join } from 'node:path';
  * observable without a renderer), and the wiring — who settles the hold, who
  * releases it, who reads the shared path set — is pinned by source reading,
  * matching linking/navigationStackTaxonomy/guestBrowseEntryContract.
+ *
+ * Wave 70 added a third lock family to the same mechanism: the container's
+ * initial state being deep-link-owned also means the navigation-state
+ * restore (AppNavigator) must not resetRoot over it. The filter's pass path
+ * records the delivery (deepLinkGate's claim) and the restore consumes the
+ * yield before resetRoot — locked behaviourally below and pinned in the
+ * wiring block.
  */
 
 // expo-linking resolves to the harness (vitest.config.ts alias): openURL is
@@ -41,6 +48,7 @@ import { join } from 'node:path';
 import { openURL } from 'expo-linking';
 import { linking } from '../navigation/linking';
 import {
+  consumeNavigationRestoreYield,
   isAppDeepLink,
   isAuthRequiredDeepLinkPath,
   isEntryGateHoldActive,
@@ -225,6 +233,63 @@ describe('the entry-gate hold on cold deep links', () => {
   });
 });
 
+describe('the navigation-state restore yields to a delivered deep link', () => {
+  // The claim is module state shared with the hold locks above: those tests
+  // pass links through the filter, which claims the yield. Drain the
+  // pending claim so each lock here starts from a clean gate (the module is
+  // a per-launch singleton across this file, and a boolean holds at most
+  // one pending claim).
+  beforeEach(() => {
+    consumeNavigationRestoreYield();
+  });
+
+  it('a resolved tab-nested cold link survives the restore for an authed user with saved state', () => {
+    // The authenticated returning member: the bootstrap settled the hold
+    // inactive (gates cleared) before the container mounted, so the cold
+    // tab-nested link resolves through the filter into the container's
+    // initial state instead of being held. The container blocks its
+    // children until linking resolves, so this state is already in place
+    // when AppNavigator's restore effect runs.
+    setEntryGateHold(false);
+    expect(linking.filter?.('thryftverse://category/category_1')).toBe(true);
+
+    // The restore's decision, in the shape AppNavigator takes it (the
+    // wiring is pinned by the source lock in the block below): a saved
+    // state exists whose root matches the initial route — the one
+    // condition under which resetRoot fires — and the gate's claim is what
+    // stands between it and the linked route.
+    const savedState = { routes: [{ name: 'MainTabs' }] };
+    const initialRoute = 'MainTabs';
+    const rootMatches = savedState.routes[0].name === initialRoute;
+    const resetsRoot = rootMatches && !consumeNavigationRestoreYield();
+    expect(resetsRoot).toBe(false);
+  });
+
+  it('a held link claims nothing — its replay is dispatched after the restore', () => {
+    // The held ordering is the opposite: the release effect runs after the
+    // restore effect in the same commit, and the OS re-delivery lands even
+    // later — the replay lands ON TOP of whatever the restore left, so a
+    // held link must not suppress the restore.
+    setEntryGateHold(true);
+    expect(linking.filter?.('thryftverse://category/category_1')).toBe(false);
+    expect(consumeNavigationRestoreYield()).toBe(false);
+    releaseEntryGateHold();
+  });
+
+  it('the yield is taken once — a second decision finds nothing to yield to', () => {
+    setEntryGateHold(false);
+    expect(linking.filter?.('thryftverse://product/item_1')).toBe(true);
+    expect(consumeNavigationRestoreYield()).toBe(true);
+    expect(consumeNavigationRestoreYield()).toBe(false);
+  });
+
+  it('group invites never claim the yield — App.tsx owns those', () => {
+    setEntryGateHold(false);
+    expect(linking.filter?.('thryftverse://group-invite/token123')).toBe(false);
+    expect(consumeNavigationRestoreYield()).toBe(false);
+  });
+});
+
 describe('the gate wiring stays pinned', () => {
   it('App.tsx settles the hold before the navigation container can mount', () => {
     const app = readFileSync(join(SRC, '..', 'App.tsx'), 'utf8');
@@ -281,5 +346,29 @@ describe('the gate wiring stays pinned', () => {
     // The replay re-enters the linking pipeline through the OS — the same
     // grammar useDeepLinkAuth uses after login.
     expect(gate).toContain('Linking.openURL(held)');
+  });
+
+  it('AppNavigator\'s restore consults the gate\'s claim before resetRoot', () => {
+    const navigator = read('navigation/AppNavigator.tsx');
+    // The ordering pin for the behavioural locks above: the consume guards
+    // the exact resetRoot call, inside the restore closure — a delivered
+    // cold link owns the initial state, and the persisted-state restore
+    // must yield instead of clobbering the linked route back to tabs.
+    const restoreIndex = navigator.indexOf('const restore = () =>');
+    const yieldIndex = navigator.indexOf('consumeNavigationRestoreYield()');
+    const resetIndex = navigator.indexOf('resetRoot(savedState)');
+    expect(restoreIndex).toBeGreaterThan(-1);
+    expect(yieldIndex).toBeGreaterThan(restoreIndex);
+    expect(resetIndex).toBeGreaterThan(yieldIndex);
+  });
+
+  it('linking.ts records the delivery on the filter pass path only', () => {
+    const config = read('navigation/linking.ts');
+    // The recording sits after the hold check — a held link claims nothing,
+    // because its replay is dispatched after the restore runs.
+    const holdIndex = config.indexOf('holdDeepLink(url)');
+    const noteIndex = config.indexOf('noteDeepLinkDelivered()');
+    expect(holdIndex).toBeGreaterThan(-1);
+    expect(noteIndex).toBeGreaterThan(holdIndex);
   });
 });
