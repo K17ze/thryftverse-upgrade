@@ -66,6 +66,7 @@ const {
   extractMediaReferences,
   validateMediaCoverage,
   posterStickerTypeForLayer,
+  posterTagRowsForPages,
 } = __testables;
 
 // ---------------------------------------------------------------------------
@@ -548,6 +549,85 @@ describe('posterStickerTypeForLayer', () => {
     'media', 'decorative', 'draw', 'gif', 'time', 'weather', 'adjustment', 'bogus',
   ])("returns null for decorative/unsupported type '%s'", (layerType) => {
     expect(posterStickerTypeForLayer(layerType)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// posterTagRowsForPages — product layers → shoppable poster_tags rows
+// ---------------------------------------------------------------------------
+
+function productLayer(
+  id: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id, type: 'product', x: 0.4, y: 0.6,
+    payload: { listingId: 'listing_1', snapshotTitle: 'YSL Sweater', snapshotPriceGbp: 120 },
+    ...overrides,
+  };
+}
+
+describe('posterTagRowsForPages', () => {
+  it('derives a tag row per bound product layer', () => {
+    const rows = posterTagRowsForPages([
+      { id: 'page_1', layers: [productLayer('prod_1')] },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      tagId: 'page_1_prod_1',
+      frameId: 'page_1',
+      listingId: 'listing_1',
+      label: 'YSL Sweater',
+      x: 0.4,
+      y: 0.6,
+    });
+  });
+
+  it('skips product layers with no listing binding — never invents a dead tag', () => {
+    const rows = posterTagRowsForPages([
+      { id: 'page_1', layers: [
+        productLayer('prod_bound'),
+        productLayer('prod_empty', { payload: { listingId: '', snapshotTitle: 'Unbound' } }),
+        productLayer('prod_missing', { payload: { snapshotTitle: 'No id' } }),
+        productLayer('prod_whitespace', { payload: { listingId: '   ' } }),
+      ] },
+    ]);
+    expect(rows.map((r) => r.tagId)).toEqual(['page_1_prod_bound']);
+  });
+
+  it('skips hidden layers — the canvas paints nothing there', () => {
+    const rows = posterTagRowsForPages([
+      { id: 'page_1', layers: [productLayer('prod_hidden', { hidden: true })] },
+    ]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('clamps out-of-canvas coordinates into [0,1] — the poster_tags CHECK', () => {
+    const rows = posterTagRowsForPages([
+      { id: 'page_1', layers: [productLayer('prod_clamped', { x: 1.4, y: -0.2 })] },
+    ]);
+    expect(rows[0]).toMatchObject({ x: 1, y: 0 });
+  });
+
+  it('ignores non-product layers and layers without ids', () => {
+    const rows = posterTagRowsForPages([
+      { id: 'page_1', layers: [
+        { id: 'media_1', type: 'media', payload: {} },
+        { type: 'product', payload: { listingId: 'listing_1' } },
+        productLayer('prod_ok'),
+      ] },
+    ]);
+    expect(rows.map((r) => r.tagId)).toEqual(['page_1_prod_ok']);
+  });
+
+  it('derives across pages with deterministic per-layer ids', () => {
+    const rows = posterTagRowsForPages([
+      { id: 'page_1', layers: [productLayer('prod_1'), productLayer('prod_2')] },
+      { id: 'page_2', layers: [productLayer('prod_1')] },
+    ]);
+    expect(rows.map((r) => r.tagId)).toEqual([
+      'page_1_prod_1', 'page_1_prod_2', 'page_2_prod_1',
+    ]);
   });
 });
 

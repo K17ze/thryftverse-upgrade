@@ -88,6 +88,12 @@ const addItemSchema = z.object({
   mediaType: z.enum(['image', 'video']).default('image'),
   title: z.string().trim().max(200).default(''),
   priceGbp: z.coerce.number().min(0).default(0),
+  // Create-time only: no op, route or UI updates an item's caption after
+  // add (the op vocabulary has item.transform for position, not content).
+  // The web canvas reads it as a third-priority title fallback; the mobile
+  // app does not render it. An item.update op is a deliberate deferral —
+  // a new op type + handler + realtime + client + editor affordance for a
+  // field with no mobile reader is disproportionate (wave 88 ruling).
   caption: z.string().trim().max(500).default(''),
   aspectRatio: z.coerce.number().min(0.2).max(5).default(1),
   positionX: z.coerce.number().min(0).max(1).default(0.5),

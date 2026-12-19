@@ -174,7 +174,8 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   // and replaying it goes through the same op-log sync path.
   const history = useMoodboardHistory({ board, selection, mutations });
   // Media-import job tray (Photos tab) — reconciles the board after each
-  // uploaded item lands; offline jobs queue and auto-resume.
+  // uploaded item lands; offline jobs queue and auto-resume while the
+  // editor is mounted (session-scoped — leaving the screen discards them).
   const importController = useMoodboardImport({
     moodboardId: board.moodboard?.id ?? '',
     enabled: board.canEdit,

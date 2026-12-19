@@ -1347,7 +1347,12 @@ export default function PosterViewerScreen() {
         )}
 
         {/* Shoppable product tag hotspots — only for the current frame.
-            Coordinates are normalized (0–1) relative to the frame media. */}
+            Coordinates are normalized (0–1) relative to the frame media.
+            Dot-only at rest: the frame's painted product card (composition
+            canvas, or the listing sticker on a legacy frame) already carries
+            the title and price — a persistent label under the dot would
+            restate it. Tap opens the product detail and records the click
+            demand signal. */}
         {posterTags.length > 0 && (
           <View style={styles.tagLayer} pointerEvents="box-none">
             {posterTags.map((tag) => (
@@ -1370,11 +1375,6 @@ export default function PosterViewerScreen() {
                 >
                   <View style={[styles.tagDotInner, { backgroundColor: colors.brand }]} />
                 </AnimatedPressable>
-                <View style={styles.tagLabelWrap}>
-                  <Text style={styles.tagLabelText} numberOfLines={1}>
-                    {tag.label}
-                  </Text>
-                </View>
               </View>
             ))}
           </View>
@@ -1918,7 +1918,11 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     borderRadius: Radius.lg },
   tagHotspot: {
     position: 'absolute',
-    alignItems: 'center' },
+    // Centre the dot on the tag's normalised anchor: a product layer's
+    // (x, y) is its centre, and a top-left-anchored dot would sit half a
+    // dot-size down-right of the product it marks.
+    marginLeft: -Space.lg / 2,
+    marginTop: -Space.lg / 2 },
   tagDot: {
     width: Space.lg,
     height: Space.lg,
@@ -1927,23 +1931,8 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     alignItems: 'center',
     justifyContent: 'center',
     ...Elevation.floating },
-  tagDotPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.9 }] },
   tagDotInner: {
     width: Space.sm,
     height: Space.sm,
-    borderRadius: Radius.full },
-  tagLabelWrap: {
-    marginTop: Space.xs,
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xxsXs,
-    borderRadius: Radius.full,
-    backgroundColor: colors.overlay,
-    maxWidth: 140 },
-  tagLabelText: {
-    color: colors.scrimTextPrimary,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: LetterSpacing.wide } });
+    borderRadius: Radius.full } });
 }

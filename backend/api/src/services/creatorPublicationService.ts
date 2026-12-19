@@ -1234,6 +1234,44 @@ function posterStickerTypeForLayer(layerType: string): string | null {
   }
 }
 
+/**
+ * Shoppable product-tag rows derived from the composition's product layers
+ * — the poster implementation of the look surface's tag pattern (the
+ * look_tags rows migration 100 mirrors; the legacy POST /looks path writes
+ * them from serialiseToLookPayload's tags). The viewer's tag-hotspot layer
+ * (GET /posters/:id/tags) and the click-demand counter read these rows;
+ * without the derivation the hotspot layer never fires for a real poster.
+ *
+ * Fail-closed on the binding: a product layer with no listingId publishes a
+ * dead sticker anyway (the composer's own validation rejects it), and a tag
+ * without a listing would be a hotspot that navigates nowhere — so it is
+ * skipped, never invented. Hidden layers are skipped too: the canvas paints
+ * nothing there, so a hotspot would float over empty media.
+ */
+function posterTagRowsForPages(
+  docPages: Array<{ id: string; layers: Array<Record<string, unknown>> }>,
+): Array<{ tagId: string; frameId: string; listingId: string; label: string; x: number; y: number }> {
+  const rows: Array<{ tagId: string; frameId: string; listingId: string; label: string; x: number; y: number }> = [];
+  for (const page of docPages) {
+    for (const layer of page.layers) {
+      if (layer['type'] !== 'product' || layer['hidden'] === true) continue;
+      const layerId = typeof layer['id'] === 'string' ? layer['id'] : null;
+      if (!layerId) continue;
+      const payload = (layer['payload'] ?? {}) as Record<string, unknown>;
+      const listingId = typeof payload['listingId'] === 'string' ? payload['listingId'].trim() : '';
+      if (!listingId) continue;
+      const label = typeof payload['snapshotTitle'] === 'string' ? payload['snapshotTitle'] : '';
+      // Same clamp grammar as the sticker rows: poster_tags CHECKs x/y ∈ [0,1].
+      const x = Math.min(1, Math.max(0, typeof layer['x'] === 'number' ? layer['x'] : 0.5));
+      const y = Math.min(1, Math.max(0, typeof layer['y'] === 'number' ? layer['y'] : 0.5));
+      // Deterministic id (frame + layer) — a replayed projection upserts the
+      // same row instead of minting a duplicate, mirroring POST /posters/:id/tags.
+      rows.push({ tagId: `${page.id}_${layerId}`, frameId: page.id, listingId, label, x, y });
+    }
+  }
+  return rows;
+}
+
 interface MoodboardProjectionInput {
   documentId: string;
   creatorId: string;
@@ -1392,6 +1430,29 @@ async function createPosterProjection(
       );
       sortOrder += 1;
     }
+  }
+
+  // Shoppable product tags — derived from the same product layers that
+  // produced the 'listing' sticker rows above (the look publish path's
+  // derivation, poster half). The viewer's tag-hotspot layer and the
+  // click-demand counter read these rows; without them the hotspot layer
+  // never fires for a real poster. Deterministic ids + upsert keep a
+  // replayed projection idempotent.
+  const frameIds = new Set(input.frames.map((f) => f.id));
+  for (const tag of posterTagRowsForPages(docPages)) {
+    // FK safety: poster_tags.poster_id references posters(id) — a page with
+    // no projected frame gets no tag row.
+    if (!frameIds.has(tag.frameId)) continue;
+    await client.query(
+      `INSERT INTO poster_tags (id, poster_id, listing_id, label, x, y)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE
+       SET listing_id = EXCLUDED.listing_id,
+           label = EXCLUDED.label,
+           x = EXCLUDED.x,
+           y = EXCLUDED.y`,
+      [tag.tagId, tag.frameId, tag.listingId, tag.label, tag.x, tag.y],
+    );
   }
 
   return storyId;
@@ -2120,4 +2181,4 @@ export async function publishCreatorDocumentTransaction(
 }
 
 /** Test seam — internal render helpers. Not part of the public API. */
-export const __testables = { renderCompositionMedia, renderPosterFrameCompositions, videoPageRenderPath, extractMediaReferences, validateMediaCoverage, posterStickerTypeForLayer };
+export const __testables = { renderCompositionMedia, renderPosterFrameCompositions, videoPageRenderPath, extractMediaReferences, validateMediaCoverage, posterStickerTypeForLayer, posterTagRowsForPages };

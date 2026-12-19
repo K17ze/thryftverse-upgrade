@@ -22,7 +22,10 @@ type ListingIntelligenceRouteDependencies = {
 // canonical taxonomy brand name, and an unavailable taxonomy fails closed
 // to abstention rather than proposing spellings the write path would have
 // to renormalise.
-const LISTING_INTELLIGENCE_VERSION = 'listing-intel-v2-2026-12-19.1';
+// v2.2 (wave 88): condition suggestions follow the same rule — the four
+// canonical conditions + their migration-414 synonyms are the only source,
+// so 'New' / 'Like new' / 'Fair' can never be proposed again.
+const LISTING_INTELLIGENCE_VERSION = 'listing-intel-v2-2026-12-19.2';
 
 const runSuggestionsSchema = z.object({
   listingId: z.string().min(2).max(120).optional(),
@@ -105,6 +108,69 @@ function brandTokenIndex(
     );
   }
   return index;
+}
+
+// ── Condition evidence over the taxonomy vocabulary (wave 88) ─────────────
+//
+// A condition is a material claim: the seller accepts a suggestion and it
+// lands in a listing row. So a condition proposal must be one of the four
+// canonical tiers (migration 171) — never a colloquial label ('New',
+// 'Like new', 'Fair') the canonical scale does not contain and the write
+// path cannot normalise. The evidence set is the vocabulary's own names +
+// migration-414 synonyms ('nwt' → New with tags, 'excellent' → Very good,
+// 'fair' → Satisfactory); an unavailable taxonomy fails closed to
+// abstention, exactly like the brand path above.
+
+/**
+ * The condition rows suggestions may propose — the canonical conditions in
+ * taxonomy sort order (best → worst), each carrying its name + synonyms.
+ * Empty when the taxonomy is unavailable: condition detection abstains
+ * rather than proposing a tier the vocabulary cannot confirm.
+ */
+function suggestionConditions(
+  vocabulary: readonly TaxonomyVocabularyNode[],
+): TaxonomyVocabularyNode[] {
+  return vocabulary
+    .filter((n) => n.type === 'condition')
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/**
+ * Word-boundary, case-insensitive containment of `token` in the note.
+ * Stricter than the brand grammar's folded-token containment: condition
+ * synonyms include bare common words ('fair', 'good', 'excellent'), where
+ * substring matching would false-positive on 'fairly' / 'goods'.
+ */
+function noteMentionsWord(notesLower: string, token: string): boolean {
+  const escaped = token
+    .trim()
+    .toLowerCase()
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!escaped) return false;
+  return new RegExp(`\\b${escaped}\\b`).test(notesLower);
+}
+
+/**
+ * First condition evidenced by the seller's notes — the vocabulary's own
+ * canonical names and 414 synonyms, matched on word boundaries, in
+ * taxonomy order (best tier first). The proposal is always the canonical
+ * name; a phrase with no canonical tier ('brand new', 'like new', 'worn')
+ * matches nothing and the field abstains — migration 414's anti-upgrade
+ * rule refuses to converge an ambiguous 'new' onto 'New with tags', and
+ * no colloquial label may be invented as a proposal.
+ */
+function findConditionInNotes(
+  notes: string,
+  conditions: readonly TaxonomyVocabularyNode[],
+): TaxonomyVocabularyNode | null {
+  const notesLower = notes.toLowerCase();
+  for (const condition of conditions) {
+    const tokens = [condition.name, ...condition.synonyms];
+    if (tokens.some((token) => noteMentionsWord(notesLower, token))) {
+      return condition;
+    }
+  }
+  return null;
 }
 
 /**
@@ -257,30 +323,26 @@ function parseFilename(
 function parseSellerNotes(
   notes: string,
   brands: readonly TaxonomyBrandNode[],
+  conditions: readonly TaxonomyVocabularyNode[],
 ): FieldCandidate[] {
   const candidates: FieldCandidate[] = [];
 
-  // Condition detection from seller notes.
-  const conditionPatterns: Array<{ pattern: RegExp; value: string }> = [
-    { pattern: /\bbrand new\b|\bnwt\b|\bnwot\b|\bnever worn\b/i, value: 'New' },
-    { pattern: /\blike new\b|\bbarely worn\b|\bonce\b|\bgently worn\b/i, value: 'Like new' },
-    { pattern: /\bvery good\b|\bgood condition\b|\bexcellent\b/i, value: 'Very good' },
-    { pattern: /\bgood\b(?! condition)/i, value: 'Good' },
-    { pattern: /\bfair\b|\bworn\b|\bsigns of wear\b/i, value: 'Fair' },
-  ];
-  for (const { pattern, value } of conditionPatterns) {
-    if (pattern.test(notes)) {
-      candidates.push({
-        field: 'condition',
-        value,
-        evidence: {
-          source: 'seller_notes',
-          detail: `Seller wrote: "${notes.slice(0, 100)}"`,
-        },
-        abstained: false,
-      });
-      break;
-    }
+  // Condition detection from seller notes — the taxonomy condition
+  // vocabulary (canonical names + migration-414 synonyms) is the only
+  // source: a proposal is always a canonical tier the write path can
+  // store, and an unevidenced phrase ('like new', 'brand new') abstains
+  // instead of inventing a tier.
+  const condition = findConditionInNotes(notes, conditions);
+  if (condition) {
+    candidates.push({
+      field: 'condition',
+      value: condition.name,
+      evidence: {
+        source: 'seller_notes',
+        detail: `Seller wrote: "${notes.slice(0, 100)}"`,
+      },
+      abstained: false,
+    });
   }
 
   // Brand mention in notes — taxonomy vocabulary only, canonical name out.
@@ -349,12 +411,14 @@ export const registerListingIntelligenceRoutes = ({
     const runId = `lir_${crypto.randomUUID()}`;
     const candidates: FieldCandidate[] = [];
 
-    // Brand evidence resolves against the live taxonomy vocabulary — the
-    // same rows the composer, import mapping and write-path normaliser
-    // converge on. An unavailable taxonomy yields no brand proposals: the
-    // brand field abstains rather than suggesting a spelling the vocabulary
-    // cannot confirm.
-    const brands = suggestionBrands(await loadListingTaxonomyVocabulary(db));
+    // Brand and condition evidence resolve against the live taxonomy
+    // vocabulary — the same rows the composer, import mapping and
+    // write-path normaliser converge on. An unavailable taxonomy yields no
+    // brand or condition proposals: those fields abstain rather than
+    // suggesting spellings the vocabulary cannot confirm.
+    const vocabulary = await loadListingTaxonomyVocabulary(db);
+    const brands = suggestionBrands(vocabulary);
+    const conditions = suggestionConditions(vocabulary);
 
     // Parse filename for evidence.
     if (payload.filename) {
@@ -363,7 +427,7 @@ export const registerListingIntelligenceRoutes = ({
 
     // Parse seller notes for evidence.
     if (payload.sellerNotes) {
-      candidates.push(...parseSellerNotes(payload.sellerNotes, brands));
+      candidates.push(...parseSellerNotes(payload.sellerNotes, brands, conditions));
     }
 
     // Deduplicate: if multiple sources suggest the same field, prefer the

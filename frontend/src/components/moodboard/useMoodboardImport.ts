@@ -8,6 +8,14 @@
  * refresh is kept decoupled via the `onItemAdded` callback so the hook
  * never reaches into board state directly.
  *
+ * Scope (AGENTS.md §11 — no implied durability): jobs live in this hook's
+ * component state, not a persisted outbox. Queued and failed jobs survive
+ * connectivity drops and app-backgrounding WHILE THE EDITOR IS MOUNTED,
+ * but leaving the editor (unmount) discards them silently — there is no
+ * cross-session resume. Durable offline queuing belongs to the sell-flow
+ * mediaUploadQueue (AsyncStorage-backed); this tray is the editor-session
+ * surface only.
+ *
  * Truthful UI (AGENTS.md §11): a job is marked 'added' only after the
  * server accepts the item; failures stay in the tray as 'failed' until
  * retried or dismissed.

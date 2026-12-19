@@ -499,20 +499,6 @@ export interface PosterSingleResponse {
   error?: string;
 }
 
-export interface PosterCreateBody {
-  id: string;
-  mediaUrl?: string;
-  mediaFinalizationId?: string;
-  caption?: string;
-  textOverlay?: Record<string, unknown>;
-  backgroundColor?: string;
-  layout?: string;
-  status?: 'draft' | 'published' | 'archived';
-  expiryHours?: number;
-  contentType?: 'media' | 'moodboard';
-  moodboardId?: string;
-}
-
 // ── API Functions: Stories ──────────────────────────────────────────
 
 export async function createPosterStory(body: PosterStoryCreateBody): Promise<{ ok: boolean; storyId: string }> {
@@ -598,12 +584,6 @@ export async function archivePosterStory(storyId: string): Promise<{ ok: boolean
   const result = await fetchJson<{ ok: boolean }>(`/poster-stories/${storyId}/archive`, { method: 'POST' });
   void invalidatePosterCache();
   return result;
-}
-
-// unwired: no management surface yet — the archive deletes whole stories,
-// and no screen offers per-frame management.
-export async function deletePosterFrame(frameId: string): Promise<{ ok: boolean }> {
-  return fetchJson<{ ok: boolean }>(`/poster-frames/${frameId}`, { method: 'DELETE' });
 }
 
 // ── API Functions: Views ────────────────────────────────────────────
@@ -827,14 +807,6 @@ export async function fetchPosterStoryArchive(options?: {
 // These wrap the new story-based endpoints for callers that haven't been
 // migrated yet. They preserve the old function signatures.
 
-export async function createPosterOnApi(body: PosterCreateBody): Promise<{ ok: boolean; posterId: string }> {
-  return fetchJson<{ ok: boolean; posterId: string }>('/posters', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
 export async function fetchPostersFromApi(options?: {
   creatorId?: string;
   status?: string;
@@ -949,20 +921,6 @@ export async function recordPosterTagClick(
 ): Promise<{ ok: boolean; recorded: boolean; reason?: string }> {
   return fetchJson<{ ok: boolean; recorded: boolean; reason?: string }>(`/posters/${posterId}/tags/${tagId}/click`, {
     method: 'POST',
-  });
-}
-
-// ── Creator Content Scheduling ──────────────────────────────────────
-
-export async function scheduleCreatorDocument(documentId: string, scheduledFor: string | null): Promise<{ ok: boolean }> {
-  // Send both casings so the server accepts the payload regardless of which
-  // field it reads. The casing mismatch was a P0 bug (research report 23):
-  // the frontend sent scheduledFor while the server expected scheduled_for.
-  // The server now accepts both; sending both is the safe bridge.
-  return fetchJson<{ ok: boolean }>(`/creator/documents/${documentId}/schedule`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ scheduledFor, scheduled_for: scheduledFor }),
   });
 }
 
