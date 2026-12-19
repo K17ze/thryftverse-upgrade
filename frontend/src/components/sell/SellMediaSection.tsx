@@ -8,6 +8,7 @@ import { ListingMediaStudio } from '../listing/ListingMediaStudio';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingMediaDraftItem, MediaEditResult } from '../../utils/mediaUploadAsset';
 import type { UploadQueueItem } from '../../services/mediaUploadQueue';
+import { countLowResolutionPhotos } from './photoQualityCoaching';
 import { sellFormStyles as styles } from './sellFormStyles';
 
 /** The "Min N photos recommended" threshold the photoTips copy states —
@@ -21,6 +22,11 @@ interface SellMediaSectionProps {
   items: ListingMediaDraftItem[];
   queueItems: UploadQueueItem[];
   maxCount: number;
+  /** Server-stated photo-quality coaching floor (short side, px) —
+   *  `ListingMediaSpec.coachingMinImageShortSide`. The verdict line renders
+   *  only from real measured dimensions against this floor; a non-positive
+   *  floor renders nothing (fail-closed). */
+  photoQualityFloor: number;
   errorText?: string;
   isOffline: boolean;
   onPickFromLibrary: () => void;
@@ -44,6 +50,7 @@ export function SellMediaSection({
   items,
   queueItems,
   maxCount,
+  photoQualityFloor,
   errorText,
   isOffline,
   onPickFromLibrary,
@@ -58,6 +65,12 @@ export function SellMediaSection({
   // photoTips lives in the namespaced catalogue (listing.create.*) — the
   // flat table never carried these keys, which is why they sat dead.
   const { t: tListing } = useAppTranslation('listing');
+
+  // Server-stated quality coaching — the count of photos whose REAL measured
+  // short side (server-confirmed geometry when present, picker-measured
+  // otherwise) falls under the floor. Fail-closed: unmeasured photos are
+  // never counted, so zero measured facts renders no line at all.
+  const lowResolutionCount = countLowResolutionPhotos(items, queueItems, photoQualityFloor);
   return (
     <View onLayout={onSectionLayout} collapsable={false}>
       {/* Draft-restored hint — confirms previous work is back without being
@@ -90,6 +103,22 @@ export function SellMediaSection({
               ].join(' · ')}
             </Text>
           </View>
+        </View>
+      ) : null}
+
+      {/* Low-resolution note — the quiet per-photo verdict. Rendered only
+          when real measured dimensions cross the server-stated floor: one
+          muted warning line in the existing hint grammar, never a score,
+          never blocking. Unmeasured photos produce no verdict (fail-closed). */}
+      {lowResolutionCount > 0 ? (
+        <View style={styles.draftHintRow} testID="sell-photo-low-resolution">
+          <AppIcon name="alert-circle" size={IconSize.sm} color="warningText" opticalCenter accessible={false} />
+          <Text style={[styles.draftHintText, { color: colors.warningText }]}>
+            {tListing('create.photoLowResolution', {
+              count: lowResolutionCount,
+              floor: photoQualityFloor,
+            })}
+          </Text>
         </View>
       ) : null}
 

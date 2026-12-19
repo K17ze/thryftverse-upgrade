@@ -97,7 +97,18 @@ describe('listingMediaPolicy - derived from what the server already enforces', (
     expect(policy.maxVideoDurationMs).toBe(LISTING_PRODUCT_CAPS.maxVideoDurationMs);
     expect(policy.minImageWidth).toBe(LISTING_PRODUCT_CAPS.minImageWidth);
     expect(policy.minImageHeight).toBe(LISTING_PRODUCT_CAPS.minImageHeight);
+    expect(policy.coachingMinImageShortSide).toBe(LISTING_PRODUCT_CAPS.coachingMinImageShortSide);
     expect(LISTING_PRODUCT_CAPS.maxCount).toBeLessThanOrEqual(40);
+  });
+
+  it('states the coaching floor above the hard usability floor', () => {
+    // The coaching floor is advisory (a composer note, never a rejection) and
+    // only meaningful above the floor that makes a photo inadmissible at all:
+    // a coaching threshold at or below minImageWidth would coach about photos
+    // the picker already refuses.
+    const policy = listingMediaPolicy('listing')!;
+    expect(policy.coachingMinImageShortSide).toBeGreaterThan(policy.minImageWidth);
+    expect(policy.coachingMinImageShortSide).toBeGreaterThan(policy.minImageHeight);
   });
 });
 
@@ -114,7 +125,7 @@ describe('GET /uploads/policy', () => {
     expect(body.policy.formats.map((format: { mimeType: string }) => format.mimeType))
       .toContain('image/jpeg');
     for (const key of ['maxCount', 'maxImageSizeBytes', 'maxVideoSizeBytes', 'maxVideoDurationMs',
-      'minImageWidth', 'minImageHeight']) {
+      'minImageWidth', 'minImageHeight', 'coachingMinImageShortSide']) {
       expect(body.policy[key]).toBeTypeOf('number');
       expect(body.policy[key]).toBeGreaterThan(0);
     }

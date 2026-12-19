@@ -636,6 +636,9 @@ describe('SellMediaSection photoTips', () => {
     showDraftHint: false,
     queueItems: [] as never[],
     maxCount: 10,
+    // A real floor — these items carry no measured dimensions, so the
+    // low-resolution line must stay absent regardless (fail-closed).
+    photoQualityFloor: 600,
     isOffline: false,
     onPickFromLibrary: () => {},
     onPickFromCamera: () => {},

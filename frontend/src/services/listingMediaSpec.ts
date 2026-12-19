@@ -48,6 +48,13 @@ export interface ListingMediaSpec {
   maxVideoDurationMs: number;
   minImageWidth: number;
   minImageHeight: number;
+  /**
+   * The SOFT photo-quality coaching floor (short side, px) — advisory copy the
+   * composer states back about a photo's real measured dimensions; uploads are
+   * never rejected at it. Mirrors `LISTING_PRODUCT_CAPS.coachingMinImageShortSide`
+   * server-side; unknown field on an older server → the pinned value below.
+   */
+  coachingMinImageShortSide: number;
 }
 
 // ── Fallback — pinned to the server's default policy ────────────────────
@@ -77,6 +84,9 @@ export const LISTING_MEDIA_SPEC_FALLBACK: ListingMediaSpec = {
   maxVideoDurationMs: 60 * 1000,
   minImageWidth: 200,
   minImageHeight: 200,
+  // Mirrors LISTING_PRODUCT_CAPS.coachingMinImageShortSide — pinned with the
+  // same "repeats the server's own defaults" rule as every other field above.
+  coachingMinImageShortSide: 600,
 };
 
 // The server's attachment-order manifest accepts at most 40 media ids —
@@ -93,6 +103,7 @@ interface ListingMediaSpecDto {
   maxVideoDurationMs?: number;
   minImageWidth?: number;
   minImageHeight?: number;
+  coachingMinImageShortSide?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -167,6 +178,8 @@ export function parseListingMediaSpec(payload: unknown): ListingMediaSpec | null
       finitePositiveInt(dto.minImageWidth) ?? LISTING_MEDIA_SPEC_FALLBACK.minImageWidth,
     minImageHeight:
       finitePositiveInt(dto.minImageHeight) ?? LISTING_MEDIA_SPEC_FALLBACK.minImageHeight,
+    coachingMinImageShortSide:
+      finitePositiveInt(dto.coachingMinImageShortSide) ?? LISTING_MEDIA_SPEC_FALLBACK.coachingMinImageShortSide,
   };
 }
 

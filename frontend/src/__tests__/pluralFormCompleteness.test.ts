@@ -62,6 +62,10 @@ const AWAITING_THEIR_SCREEN = [
   // argument into real plural forms when the sell surface moved onto the namespaced
   // catalogues. English has both forms; the other twelve await the sell pass.
   'listing.create.addMoreTags',
+  // The composer's low-resolution note counts photos under the server-stated
+  // coaching floor. English carries the pair because the component passes
+  // `count`; the other twelve await the same sell pass as addMoreTags above.
+  'listing.create.photoLowResolution',
   'moodboard.editor.canvasItems',
   'moodboard.editor.canvasSelected',
   'moodboard.home.itemCount',

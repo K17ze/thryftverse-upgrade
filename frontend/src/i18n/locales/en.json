@@ -2235,6 +2235,8 @@
       "photoTipLighting": "Good lighting",
       "photoTipAngles": "Show all angles",
       "photoTipBackground": "Natural background",
+      "photoLowResolution_one": "{{count}} photo below {{floor}}px — buyers may not see detail.",
+      "photoLowResolution_other": "{{count}} photos below {{floor}}px — buyers may not see detail.",
       "titlePlaceholder": "e.g. Vintage Levi's 501 Denim Jacket",
       "descriptionHelper": "Add more detail to help buyers find this item",
       "suggestedDetails": "Suggested details",

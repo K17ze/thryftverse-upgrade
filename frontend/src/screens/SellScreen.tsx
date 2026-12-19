@@ -430,6 +430,7 @@ export default function SellScreen() {
             items={mediaDraftItems}
             queueItems={queueState.items}
             maxCount={mediaSpec.maxCount}
+            photoQualityFloor={mediaSpec.coachingMinImageShortSide}
             errorText={errors.photos}
             isOffline={data.isOffline}
             onPickFromLibrary={handlePickFromLibrary}

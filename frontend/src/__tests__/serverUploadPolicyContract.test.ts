@@ -109,6 +109,11 @@ function serverStatedPolicy() {
     maxVideoDurationMs: numberAfter(serverPolicySource, 'maxVideoDurationMs', 'clip length'),
     minImageWidth: numberAfter(serverPolicySource, 'minImageWidth', 'minimum width'),
     minImageHeight: numberAfter(serverPolicySource, 'minImageHeight', 'minimum height'),
+    coachingMinImageShortSide: numberAfter(
+      serverPolicySource,
+      'coachingMinImageShortSide',
+      'photo-quality coaching floor',
+    ),
   };
 }
 
@@ -137,6 +142,7 @@ describe('the server emits the contract the client parser reads', () => {
     'maxVideoDurationMs',
     'minImageWidth',
     'minImageHeight',
+    'coachingMinImageShortSide',
   ];
 
   it.each(keys)('emits %s', (key) => {
@@ -182,6 +188,7 @@ describe('a server-stated spec reaches the picker through the real parser', () =
     expect(spec!.maxVideoDurationMs).toBe(stated.maxVideoDurationMs);
     expect(spec!.minImageWidth).toBe(stated.minImageWidth);
     expect(spec!.minImageHeight).toBe(stated.minImageHeight);
+    expect(spec!.coachingMinImageShortSide).toBe(stated.coachingMinImageShortSide);
     expect(spec!.formats.map((format) => format.mimeType).sort())
       .toEqual(stated.formats.map((format) => format.mimeType).sort());
   });
@@ -221,6 +228,13 @@ describe('shipping the route moves authority, not permissions', () => {
     expect(stated.maxVideoDurationMs).toBe(LISTING_MEDIA_SPEC_FALLBACK.maxVideoDurationMs);
     expect(stated.minImageWidth).toBe(LISTING_MEDIA_SPEC_FALLBACK.minImageWidth);
     expect(stated.minImageHeight).toBe(LISTING_MEDIA_SPEC_FALLBACK.minImageHeight);
+    expect(stated.coachingMinImageShortSide).toBe(LISTING_MEDIA_SPEC_FALLBACK.coachingMinImageShortSide);
+    // The coaching floor is advisory copy about a photo's real dimensions, and
+    // only meaningful above the floor that makes a photo inadmissible at all —
+    // a threshold at or below minImageWidth would coach about photos the
+    // picker already refuses.
+    expect(stated.coachingMinImageShortSide).toBeGreaterThan(stated.minImageWidth);
+    expect(stated.coachingMinImageShortSide).toBeGreaterThan(stated.minImageHeight);
   });
 
   it('offers the same media formats the fallback offers, so no picker gains or loses a kind', () => {

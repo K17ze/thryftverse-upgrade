@@ -55,6 +55,17 @@ export interface ListingMediaPolicy {
   /** Below this, a photo is not usable as a listing image at grid size. */
   minImageWidth: number;
   minImageHeight: number;
+  /**
+   * The SOFT photo-quality coaching floor — advisory only, never a rejection.
+   * Above it sits the product-detail surface: the cover renders at screen
+   * width, and the derivative ladder (`lib/media/sharpPipeline.ts`) never
+   * upscales, so a photo whose short side is under this value can only be
+   * shown upscaled — buyers see the object but not its detail. The composer
+   * states this number back to the seller as a quiet per-photo note when a
+   * real measured short side crosses it; uploads below it are still accepted
+   * (the hard floor above is the only gate the server enforces).
+   */
+  coachingMinImageShortSide: number;
 }
 
 /**
@@ -70,6 +81,12 @@ export const LISTING_PRODUCT_CAPS = {
   maxVideoDurationMs: 60 * 1000,
   minImageWidth: 200,
   minImageHeight: 200,
+  // The coaching floor, not a cap: 600 px short side is the point where a
+  // photo cannot fill a phone-width cover (≈390–430 pt at 2–3× DPR) without
+  // upscaling. Above the 200 px usability floor, below every derivative the
+  // detail surface ever serves at full width. Product policy, named here like
+  // the caps above — and advisory: crossing it coaxes, it never rejects.
+  coachingMinImageShortSide: 600,
 } as const;
 
 /**
@@ -108,5 +125,6 @@ export function listingMediaPolicy(scope: string): ListingMediaPolicy | null {
     maxVideoDurationMs: LISTING_PRODUCT_CAPS.maxVideoDurationMs,
     minImageWidth: LISTING_PRODUCT_CAPS.minImageWidth,
     minImageHeight: LISTING_PRODUCT_CAPS.minImageHeight,
+    coachingMinImageShortSide: LISTING_PRODUCT_CAPS.coachingMinImageShortSide,
   };
 }
