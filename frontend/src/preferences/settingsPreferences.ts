@@ -129,7 +129,6 @@ export interface FilterPreset {
 
 export interface SettingsPreferences {
   language: SupportedLanguageOption;
-  emailNotificationsEnabled: boolean;
   quietHours: QuietHoursSettings;
   mySizes: string[];
   filterPresets: FilterPreset[];
@@ -237,7 +236,6 @@ export function isQuietHoursActive(settings: QuietHoursSettings, now: Date = new
 
 export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   language: 'English (EN)',
-  emailNotificationsEnabled: true,
   quietHours: DEFAULT_QUIET_HOURS,
   mySizes: [],
   filterPresets: [],
@@ -283,8 +281,6 @@ function normalizeSettingsPreferences(
 ): SettingsPreferences {
   return {
     language: isSupportedLanguage(parsed.language) ? parsed.language : base.language,
-    emailNotificationsEnabled: typeof parsed.emailNotificationsEnabled === 'boolean'
-      ? parsed.emailNotificationsEnabled : base.emailNotificationsEnabled,
     quietHours: normalizeQuietHours(parsed.quietHours),
     mySizes: Array.isArray(parsed.mySizes)
       ? parsed.mySizes.filter((s): s is string => typeof s === 'string') : base.mySizes,
@@ -347,7 +343,6 @@ export async function setStoredSettingsPreferences(
     biometricLoginEnabled: preferences.biometricLoginEnabled,
   };
   const accountPreferences = {
-    emailNotificationsEnabled: preferences.emailNotificationsEnabled,
     quietHours: preferences.quietHours,
     mySizes: preferences.mySizes,
     filterPresets: preferences.filterPresets,

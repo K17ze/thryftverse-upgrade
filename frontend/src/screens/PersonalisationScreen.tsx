@@ -248,7 +248,11 @@ export default function PersonalisationScreen() {
           />
         </SettingsSection>
 
-        {/* Discovery preference rows — flat, hairline-separated */}
+        {/* Discovery preference rows — flat, hairline-separated. Disabled
+            while a write is in flight: the screen's contract is that controls
+            which cannot be honoured are visibly disabled, and a row that
+            opens a picker whose selection is then silently dropped by the
+            pending-write guard is a control that presses and does nothing. */}
         <SettingsSection title={t('discoveryTitle')}>
           <SettingsRow
             icon="grid"
@@ -256,6 +260,7 @@ export default function PersonalisationScreen() {
             subtitle={t('rows.categories.subtitle')}
             value={preferenceLabel('categories', categoriesAndSizesPref)}
             onPress={() => { haptic.light(); setPickerMode('categories'); }}
+            disabled={pendingWrite}
             isFirst
           />
           <SettingsRow
@@ -264,6 +269,7 @@ export default function PersonalisationScreen() {
             subtitle={t('rows.brands.subtitle')}
             value={preferenceLabel('brands', brandsPref)}
             onPress={() => { haptic.light(); setPickerMode('brands'); }}
+            disabled={pendingWrite}
           />
           <SettingsRow
             icon="people"
@@ -271,6 +277,7 @@ export default function PersonalisationScreen() {
             subtitle={t('rows.members.subtitle')}
             value={preferenceLabel('members', membersPref)}
             onPress={() => { haptic.light(); setPickerMode('members'); }}
+            disabled={pendingWrite}
             isLast
           />
         </SettingsSection>

@@ -9,7 +9,19 @@
  * the backend account-preferences endpoint does not yet support AI feature
  * toggles, so the honesty notice is always shown (not just in demo builds).
  * We never claim the toggles reconfigure a live backend — they record the
- * user's choice on this device, and surfaces read them where wired.
+ * user's choice on this device.
+ *
+ * Reader map (verified 2026-12-19, wave 86): on THIS client nothing reads
+ * '@thryftverse/ai_prefs' — this screen is its only writer and its only
+ * reader (hydration). The web port ('thryftverse.web.ai-prefs') wires three
+ * of the six flags to real consumers (the sell composer's auto-fill control,
+ * both search-autocomplete fields, the photo editor's Enhance tab); the
+ * remaining flags record the choice until their surfaces honour them. The
+ * native surfaces the flags name (the sell autofill card, the discovery
+ * typeahead, the chat agents) do not gate on the store yet — wiring them is
+ * a sell/discovery/chat-surface change with its own product questions, not
+ * a settings-layer fix. Until then the always-rendered notice below is the
+ * screen's honest contract: the toggles record; they do not reconfigure.
  *
  * Anti-AI art direction (audit §01): all labels are phrased around benefit,
  * not implementation technology. No "AI" prefix on feature names — the user

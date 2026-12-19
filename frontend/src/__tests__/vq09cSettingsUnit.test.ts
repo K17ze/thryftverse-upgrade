@@ -66,7 +66,7 @@ describe('PASS 21 — Settings rendered tests', () => {
     });
 
     it('returns parsed preferences when stored', async () => {
-      const stored = { language: 'Spanish (ES)' as const, emailNotificationsEnabled: false };
+      const stored = { language: 'Spanish (ES)' as const, thirdPartySharing: true };
       asyncStorageMock.getItem.mockResolvedValue(JSON.stringify(stored));
       const result = await getStoredSettingsPreferences();
       expect(result).toEqual({ ...DEFAULT_SETTINGS_PREFERENCES, ...stored });
@@ -83,7 +83,6 @@ describe('PASS 21 — Settings rendered tests', () => {
           biometricLoginEnabled: DEFAULT_SETTINGS_PREFERENCES.biometricLoginEnabled,
         })],
         ['thryftverse:settings-account-pref:v1:guest', JSON.stringify({
-          emailNotificationsEnabled: DEFAULT_SETTINGS_PREFERENCES.emailNotificationsEnabled,
           quietHours: DEFAULT_SETTINGS_PREFERENCES.quietHours,
           mySizes: DEFAULT_SETTINGS_PREFERENCES.mySizes,
           filterPresets: DEFAULT_SETTINGS_PREFERENCES.filterPresets,

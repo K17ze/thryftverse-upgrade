@@ -60,7 +60,7 @@ describe('settings preference persistence', () => {
     asyncStorageMock.getItem
       .mockResolvedValueOnce(JSON.stringify({ language: 'French (FR)' }))
       .mockResolvedValueOnce(JSON.stringify({ language: 'German (DE)', mySizes: ['legacy-private'] }))
-      .mockResolvedValueOnce(JSON.stringify({ emailNotificationsEnabled: false, analyticsOptOut: true }));
+      .mockResolvedValueOnce(JSON.stringify({ analyticsOptOut: true }));
 
     const preferences = await getStoredSettingsPreferences('account-a');
 
@@ -71,7 +71,6 @@ describe('settings preference persistence', () => {
     ]);
     expect(preferences).toEqual({
       language: 'French (FR)',
-      emailNotificationsEnabled: false,
       quietHours: DEFAULT_QUIET_HOURS,
       mySizes: [],
       filterPresets: [],
@@ -109,7 +108,6 @@ describe('settings preference persistence', () => {
 
     await setStoredSettingsPreferences({
       language: 'Spanish (ES)',
-      emailNotificationsEnabled: true,
       quietHours: DEFAULT_QUIET_HOURS,
       mySizes: [],
       filterPresets: [],
@@ -128,7 +126,7 @@ describe('settings preference persistence', () => {
         language: 'Spanish (ES)', developerMode: false, biometricEnabled: true, biometricLoginEnabled: false,
       })],
       ['thryftverse:settings-account-pref:v1:account-a', JSON.stringify({
-        emailNotificationsEnabled: true, quietHours: DEFAULT_QUIET_HOURS, mySizes: [], filterPresets: [],
+        quietHours: DEFAULT_QUIET_HOURS, mySizes: [], filterPresets: [],
         analyticsOptOut: true, personalizedAds: false, recommendationPersonalization: true,
         thirdPartySharing: false, autoTranslateMessages: false,
       })],

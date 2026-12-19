@@ -28,8 +28,8 @@ vi.mock('../store/useStore', async () => {
 vi.mock('../preferences/settingsPreferences', async () => {
   const real = await vi.importActual<typeof import('../preferences/settingsPreferences')>('../preferences/settingsPreferences');
   const privateByOwner = {
-    'user-a': { mySizes: ['A-size'], emailNotificationsEnabled: false },
-    'user-b': { mySizes: ['B-size'], emailNotificationsEnabled: true },
+    'user-a': { mySizes: ['A-size'], autoTranslateMessages: false },
+    'user-b': { mySizes: ['B-size'], autoTranslateMessages: true },
   } as Record<string, Record<string, unknown>>;
   const togglesByOwner = {
     'user-a': { messages: false },
@@ -141,7 +141,7 @@ describe('mounted settings preference account isolation', () => {
     await settleEffects();
 
     expect(current.mySizes).toEqual(['B-size']);
-    expect(current.emailNotificationsEnabled).toBe(true);
+    expect(current.autoTranslateMessages).toBe(true);
     expect(current.language).toBe('French (FR)');
     expect(current.developerMode).toBe(true);
     expect(current.biometricEnabled).toBe(false);

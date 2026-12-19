@@ -108,7 +108,14 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    // The tile sits inside the grouped SettingsSection card, which is itself
+    // `surface` (438ef1472). A `surface` tile on a `surface` card is the same
+    // colour on the same colour — the fill disappears and only the hairline
+    // reads. `background` restores the tile's contrast against whatever
+    // container it sits in, the relationship it was authored with on the flat
+    // canvas. Selection stays the only persistent fill (surfaceAlt + strong
+    // border + check).
+    backgroundColor: colors.background,
     minHeight: Control.row },
   tileSelected: {
     borderColor: colors.textPrimary,

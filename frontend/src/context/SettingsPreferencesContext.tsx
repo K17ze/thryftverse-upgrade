@@ -33,7 +33,6 @@ import { useToast } from './ToastContext';
 
 interface SettingsPreferencesContextValue {
   language: SupportedLanguageOption;
-  emailNotificationsEnabled: boolean;
   quietHours: QuietHoursSettings;
   mySizes: string[];
   pushNotificationToggles: PushNotificationToggles;
@@ -49,8 +48,6 @@ interface SettingsPreferencesContextValue {
   thirdPartySharing: boolean;
   autoTranslateMessages: boolean;
   setLanguage: (language: SupportedLanguageOption) => void;
-  setEmailNotificationsEnabled: (enabled: boolean) => void;
-  toggleEmailNotifications: () => void;
   setQuietHours: (settings: Partial<QuietHoursSettings>) => void;
   setMySizes: (sizes: string[]) => void;
   toggleMySize: (size: string) => void;
@@ -95,7 +92,6 @@ function SettingsPreferencesOwnerProvider({
   ownerId: string | null;
 }) {
   const [language, setLanguage] = React.useState<SupportedLanguageOption>(DEFAULT_LANGUAGE);
-  const [emailNotificationsEnabled, setEmailNotificationsEnabled] = React.useState(true);
   const [quietHours, setQuietHoursState] = React.useState<QuietHoursSettings>(DEFAULT_QUIET_HOURS);
   const [mySizes, setMySizesState] = React.useState<string[]>([]);
   const [filterPresets, setFilterPresets] = React.useState<FilterPreset[]>([]);
@@ -140,7 +136,6 @@ function SettingsPreferencesOwnerProvider({
     // Private settings belong to the active account. Clear them while the
     // next owner is loading so the mounted provider never renders A's state
     // under B's identity. Device preferences intentionally remain in place.
-    setEmailNotificationsEnabled(true);
     setQuietHoursState(DEFAULT_QUIET_HOURS);
     setMySizesState([]);
     setFilterPresets([]);
@@ -167,7 +162,6 @@ function SettingsPreferencesOwnerProvider({
         const localeToLanguage = mapLocaleToLanguageOption(persistedLocale) as SupportedLanguageOption;
         const isSupportedLanguageOption = LANGUAGE_OPTIONS.includes(localeToLanguage);
         setLanguage(isSupportedLanguageOption ? localeToLanguage : settingsPreferences.language);
-        setEmailNotificationsEnabled(settingsPreferences.emailNotificationsEnabled);
         setQuietHoursState(settingsPreferences.quietHours);
         setMySizesState(settingsPreferences.mySizes);
         setFilterPresets(settingsPreferences.filterPresets);
@@ -284,7 +278,6 @@ function SettingsPreferencesOwnerProvider({
     if (scope.ownerId !== currentUserId || !isAccountScopeCurrent(scope)) return;
     setStoredSettingsPreferences({
       language,
-      emailNotificationsEnabled,
       quietHours,
       mySizes,
       filterPresets,
@@ -299,7 +292,7 @@ function SettingsPreferencesOwnerProvider({
     }, currentUserId).catch(() => {
       // Best-effort persistence should not block preferences updates.
     });
-  }, [language, emailNotificationsEnabled, quietHours, mySizes, filterPresets, analyticsOptOut, developerMode, biometricEnabled, biometricLoginEnabled, personalizedAds, recommendationPersonalization, thirdPartySharing, autoTranslateMessages, currentUserId, isHydrated]);
+  }, [language, quietHours, mySizes, filterPresets, analyticsOptOut, developerMode, biometricEnabled, biometricLoginEnabled, personalizedAds, recommendationPersonalization, thirdPartySharing, autoTranslateMessages, currentUserId, isHydrated]);
 
   React.useEffect(() => {
     if (!isHydrated) {
@@ -312,10 +305,6 @@ function SettingsPreferencesOwnerProvider({
       // Best-effort persistence should not block preferences updates.
     });
   }, [pushNotificationToggles, currentUserId, isHydrated]);
-
-  const toggleEmailNotifications = React.useCallback(() => {
-    setEmailNotificationsEnabled((prev) => !prev);
-  }, []);
 
   const setQuietHours = React.useCallback((settings: Partial<QuietHoursSettings>) => {
     setQuietHoursState((prev) => ({ ...prev, ...settings }));
@@ -510,7 +499,6 @@ function SettingsPreferencesOwnerProvider({
   const value = React.useMemo<SettingsPreferencesContextValue>(
     () => ({
       language,
-      emailNotificationsEnabled,
       quietHours,
       mySizes,
       filterPresets,
@@ -527,8 +515,6 @@ function SettingsPreferencesOwnerProvider({
       thirdPartySharing,
       autoTranslateMessages,
       setLanguage,
-      setEmailNotificationsEnabled,
-      toggleEmailNotifications,
       setQuietHours,
       setMySizes,
       toggleMySize,
@@ -556,7 +542,6 @@ function SettingsPreferencesOwnerProvider({
       recommendationPersonalization,
       thirdPartySharing,
       autoTranslateMessages,
-      emailNotificationsEnabled,
       filterPresets,
       isHydrated,
       language,
@@ -580,7 +565,6 @@ function SettingsPreferencesOwnerProvider({
       setQuietHours,
       toggleAnalyticsOptOut,
       toggleDeveloperMode,
-      toggleEmailNotifications,
       toggleMySize,
     ]
   );
