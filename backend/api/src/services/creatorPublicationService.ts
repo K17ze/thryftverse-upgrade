@@ -1110,6 +1110,49 @@ interface LookProjectionInput {
   compositionDocument: unknown;
   visibility: string;
   payloadHash: string;
+  /** Composition pages (raw layers) — drives the derived look_tags rows. */
+  docPages?: Array<{ id: string; layers: Array<Record<string, unknown>> }>;
+}
+
+/**
+ * Shoppable product-tag rows derived from a look document's product
+ * layers — the look half of the tag pattern posterTagRowsForPages
+ * established for posters. Matches the legacy POST /looks grammar: the
+ * row id is `${lookId}_${layerId}` (the repost copy strips the
+ * `${lookId}_` prefix to rebuild ids), label is the product snapshot's
+ * title, x/y are the layer's normalised canvas coordinates.
+ *
+ * Fail-closed like the poster derivation: a product layer with no
+ * listing binding never becomes a tag row — LookDetail's tap resolver
+ * (tagToReference) returns null without a listing, so an unbound row
+ * would be a dead hotspot, and the composition validation already
+ * rejects unbound product layers at publish. Hidden layers are skipped:
+ * the canvas paints nothing there, so a hotspot would float over empty
+ * media.
+ */
+function lookTagRowsForPages(
+  lookId: string,
+  docPages: Array<{ id: string; layers: Array<Record<string, unknown>> }>,
+): Array<{ tagId: string; listingId: string; label: string; x: number; y: number }> {
+  const rows: Array<{ tagId: string; listingId: string; label: string; x: number; y: number }> = [];
+  for (const page of docPages) {
+    for (const layer of page.layers) {
+      if (layer['type'] !== 'product' || layer['hidden'] === true) continue;
+      const layerId = typeof layer['id'] === 'string' ? layer['id'] : null;
+      if (!layerId) continue;
+      const payload = (layer['payload'] ?? {}) as Record<string, unknown>;
+      const listingId = typeof payload['listingId'] === 'string' ? payload['listingId'].trim() : '';
+      if (!listingId) continue;
+      const label = typeof payload['snapshotTitle'] === 'string' ? payload['snapshotTitle'] : '';
+      // Same clamp grammar as the poster rows: look_tags CHECKs x/y ∈ [0,1].
+      const x = Math.min(1, Math.max(0, typeof layer['x'] === 'number' ? layer['x'] : 0.5));
+      const y = Math.min(1, Math.max(0, typeof layer['y'] === 'number' ? layer['y'] : 0.5));
+      // Deterministic id — a replayed projection upserts the same rows
+      // instead of minting duplicates, mirroring the legacy path.
+      rows.push({ tagId: `${lookId}_${layerId}`, listingId, label, x, y });
+    }
+  }
+  return rows;
 }
 
 /**
@@ -1164,6 +1207,27 @@ async function createLookProjection(
         media.posterUrl ?? null,
         media.downloadUrl ?? null,
       ],
+    );
+  }
+
+  // Shoppable product tags — derived from the composition's product
+  // layers, mirroring the legacy POST /looks path (which writes these
+  // rows from serialiseToLookPayload's tags) and createPosterProjection's
+  // poster_tags derivation. The LookDetail hotspot layer reads them via
+  // enrichLooks' look.tags; without the rows an orchestrated-published
+  // look paints its product cards but shows no hotspots. Deterministic
+  // ids + upsert keep a replayed projection idempotent.
+  for (const tag of lookTagRowsForPages(lookId, input.docPages ?? [])) {
+    await client.query(
+      `INSERT INTO look_tags (id, look_id, listing_id, label, x, y)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE
+       SET look_id = EXCLUDED.look_id,
+           listing_id = EXCLUDED.listing_id,
+           label = EXCLUDED.label,
+           x = EXCLUDED.x,
+           y = EXCLUDED.y`,
+      [tag.tagId, lookId, tag.listingId, tag.label, tag.x, tag.y],
     );
   }
   return lookId;
@@ -1948,6 +2012,14 @@ export async function publishCreatorDocumentTransaction(
         })
         .filter((media): media is NonNullable<typeof media> => media !== null);
       targetId = await createLookProjection(client, {
+        // The shoppable look_tags rows live in their own table — without
+        // the derivation LookDetail shows no hotspots for orchestrated
+        // looks even though the product cards render. Derived from the
+        // composition doc, the same source of truth the poster path uses.
+        docPages: (doc.pages ?? []).map((page) => ({
+          id: page.id,
+          layers: (page.layers ?? []) as Array<Record<string, unknown>>,
+        })),
         documentId,
         creatorId: actorUserId,
         title: doc.metadata?.title ?? '',
@@ -2181,4 +2253,4 @@ export async function publishCreatorDocumentTransaction(
 }
 
 /** Test seam — internal render helpers. Not part of the public API. */
-export const __testables = { renderCompositionMedia, renderPosterFrameCompositions, videoPageRenderPath, extractMediaReferences, validateMediaCoverage, posterStickerTypeForLayer, posterTagRowsForPages };
+export const __testables = { renderCompositionMedia, renderPosterFrameCompositions, videoPageRenderPath, extractMediaReferences, validateMediaCoverage, posterStickerTypeForLayer, posterTagRowsForPages, lookTagRowsForPages };

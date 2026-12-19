@@ -472,33 +472,6 @@ export interface QuizVoteResult {
   totalVotes: number;
 }
 
-// ── Legacy types (for backward compat with existing posters table) ──
-
-export interface PosterApiItem {
-  id: string;
-  creatorId: string;
-  mediaUrl: string;
-  caption: string;
-  textOverlay: Record<string, unknown> | null;
-  backgroundColor: string | null;
-  layout: string;
-  status: 'draft' | 'published' | 'archived';
-  expiryHours: number;
-  createdAt: string;
-  contentType: 'media' | 'moodboard';
-  moodboardId: string | null;
-}
-
-export interface PosterApiResponse {
-  items: PosterApiItem[];
-}
-
-export interface PosterSingleResponse {
-  ok: boolean;
-  poster?: PosterApiItem;
-  error?: string;
-}
-
 // ── API Functions: Stories ──────────────────────────────────────────
 
 export async function createPosterStory(body: PosterStoryCreateBody): Promise<{ ok: boolean; storyId: string }> {
@@ -801,67 +774,6 @@ export async function fetchPosterStoryArchive(options?: {
   if (options?.includeActive !== undefined) params.set('includeActive', String(options.includeActive));
   const qs = params.toString();
   return fetchJson<PosterStoryListResponse>(`/poster-stories/archive${qs ? `?${qs}` : ''}`);
-}
-
-// ── Legacy API Functions (backward compat wrappers) ─────────────────
-// These wrap the new story-based endpoints for callers that haven't been
-// migrated yet. They preserve the old function signatures.
-
-export async function fetchPostersFromApi(options?: {
-  creatorId?: string;
-  status?: string;
-  limit?: number;
-}): Promise<PosterApiResponse> {
-  const params = new URLSearchParams();
-  if (options?.creatorId) params.set('creatorId', options.creatorId);
-  if (options?.status) params.set('status', options.status);
-  if (options?.limit) params.set('limit', String(options.limit));
-  const qs = params.toString();
-  return fetchJson<PosterApiResponse>(`/posters${qs ? `?${qs}` : ''}`);
-}
-
-export async function fetchPosterByIdFromApi(posterId: string): Promise<PosterSingleResponse> {
-  return fetchJson<PosterSingleResponse>(`/posters/${posterId}`);
-}
-
-/** Moodboard content embedded in a moodboard-type poster. */
-export interface PosterMoodboardContent {
-  ok: boolean;
-  moodboard?: {
-    id: string;
-    creatorId: string;
-    title: string;
-    description: string;
-    theme: string;
-    visibility: string;
-    coverImage: string;
-    revision: number;
-    items: Array<{
-      id: string;
-      listingId: string | null;
-      /** Item media — EMPTY when the item's look source has since become invisible (sourceUnavailable); never a stale snapshot. */
-      mediaUrl: string;
-      title: string;
-      priceGbp: number;
-      positionX: number;
-      positionY: number;
-      rotation: number;
-      scale: number;
-      sortOrder: number;
-      /** True when the item's look source is gone or invisible to this viewer — render the honest unavailable state, never stale media. */
-      sourceUnavailable?: boolean;
-    }>;
-  };
-  error?: string;
-}
-
-/** Fetch the full moodboard data for a moodboard-type poster. */
-export async function fetchPosterMoodboardContent(posterId: string): Promise<PosterMoodboardContent> {
-  return fetchJson<PosterMoodboardContent>(`/posters/${posterId}/moodboard`);
-}
-
-export async function deletePosterOnApi(posterId: string): Promise<{ ok: boolean }> {
-  return fetchJson<{ ok: boolean }>(`/posters/${posterId}`, { method: 'DELETE' });
 }
 
 // ── Poster Product Tags (Shoppable Pins) ────────────────────────────

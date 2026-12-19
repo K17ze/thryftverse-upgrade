@@ -67,6 +67,7 @@ const {
   validateMediaCoverage,
   posterStickerTypeForLayer,
   posterTagRowsForPages,
+  lookTagRowsForPages,
 } = __testables;
 
 // ---------------------------------------------------------------------------
@@ -628,6 +629,76 @@ describe('posterTagRowsForPages', () => {
     expect(rows.map((r) => r.tagId)).toEqual([
       'page_1_prod_1', 'page_1_prod_2', 'page_2_prod_1',
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// lookTagRowsForPages — product layers → shoppable look_tags rows
+// (the look half of the posterTagRowsForPages grammar: the orchestrated
+// look projection writes these; without them LookDetail shows no
+// hotspots for orchestrated-published looks)
+// ---------------------------------------------------------------------------
+
+describe('lookTagRowsForPages', () => {
+  it('derives a tag row per bound product layer with the legacy ${lookId}_${layerId} grammar', () => {
+    const rows = lookTagRowsForPages('look_1', [
+      { id: 'page_1', layers: [productLayer('prod_1')] },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      tagId: 'look_1_prod_1',
+      listingId: 'listing_1',
+      label: 'YSL Sweater',
+      x: 0.4,
+      y: 0.6,
+    });
+  });
+
+  it('skips product layers with no listing binding — never invents a dead hotspot', () => {
+    const rows = lookTagRowsForPages('look_1', [
+      { id: 'page_1', layers: [
+        productLayer('prod_bound'),
+        productLayer('prod_empty', { payload: { listingId: '', snapshotTitle: 'Unbound' } }),
+        productLayer('prod_missing', { payload: { snapshotTitle: 'No id' } }),
+        productLayer('prod_whitespace', { payload: { listingId: '   ' } }),
+      ] },
+    ]);
+    expect(rows.map((r) => r.tagId)).toEqual(['look_1_prod_bound']);
+  });
+
+  it('skips hidden layers — the canvas paints nothing there', () => {
+    const rows = lookTagRowsForPages('look_1', [
+      { id: 'page_1', layers: [productLayer('prod_hidden', { hidden: true })] },
+    ]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('clamps out-of-canvas coordinates into [0,1] — the look_tags CHECK', () => {
+    const rows = lookTagRowsForPages('look_1', [
+      { id: 'page_1', layers: [productLayer('prod_clamped', { x: 1.4, y: -0.2 })] },
+    ]);
+    expect(rows[0]).toMatchObject({ x: 1, y: 0 });
+  });
+
+  it('ignores non-product layers and layers without ids', () => {
+    const rows = lookTagRowsForPages('look_1', [
+      { id: 'page_1', layers: [
+        { id: 'media_1', type: 'media', payload: {} },
+        { type: 'product', payload: { listingId: 'listing_1' } },
+        productLayer('prod_ok'),
+      ] },
+    ]);
+    expect(rows.map((r) => r.tagId)).toEqual(['look_1_prod_ok']);
+  });
+
+  it('is deterministic across replays — upserted ids, never duplicates', () => {
+    const docPages = [
+      { id: 'page_1', layers: [productLayer('prod_1'), productLayer('prod_2')] },
+    ];
+    const first = lookTagRowsForPages('look_1', docPages);
+    const replay = lookTagRowsForPages('look_1', docPages);
+    expect(replay).toEqual(first);
+    expect(first.map((r) => r.tagId)).toEqual(['look_1_prod_1', 'look_1_prod_2']);
   });
 });
 
