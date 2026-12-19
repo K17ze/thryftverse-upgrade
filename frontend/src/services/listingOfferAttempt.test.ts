@@ -46,6 +46,22 @@ describe('durable listing offer attempt', () => {
     expect(appStorage.getString(buyerKey)).toBeUndefined();
   });
 
+  it('treats an unconfirmed lookup as not-yet-visible, keeping the same-key resend available', async () => {
+    // The repaired lookup only proves existence: the keyed row commits
+    // behind the listing lock, so a still-processing read is not proof the
+    // offer is absent. The attempt keeps its key and the recovery UI's
+    // same-key resend — deduped server-side by the replay check and the
+    // (author, key) unique index — stays the offered action.
+    const scope = getAccountScope();
+    gateway.createListingOfferOnApi.mockRejectedValueOnce(new ApiRequestError('response lost'));
+    expect(await runOfferAttempt(scope, target, { kind: 'submit', terms })).toEqual({ status: 'unconfirmed' });
+    const key = gateway.createListingOfferOnApi.mock.calls[0][0].idempotencyKey;
+    gateway.lookupOfferByIdempotencyKey.mockResolvedValue({ status: 'processing' });
+    expect(await runOfferAttempt(scope, target, { kind: 'check', idempotencyKey: key })).toEqual({ status: 'missing' });
+    // The attempt still holds the original key — nothing spent it.
+    expect(decodeOfferAttempt(appStorage.getString(buyerKey), 'buyer-1', target)?.idempotencyKey).toBe(key);
+  });
+
   it('does not transfer an in-flight result to a different account', async () => {
     const scope = getAccountScope();
     let respond!: (result: unknown) => void;

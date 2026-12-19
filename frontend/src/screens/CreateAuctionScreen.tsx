@@ -660,7 +660,13 @@ export default function CreateAuctionScreen() {
         /* No answer came back. The key is unchanged for an unchanged draft, and the route
          * replays a same-key launch against `auctions.idempotency_key` under a partial
          * unique index, so a retry cannot create a second lot. That makes retrying safe —
-         * it does not make the answer known. Ask for the answer first. */
+         * it does not make the answer known. Ask for the answer first.
+         *
+         * The lookup can only prove existence: the launch commits its keyed row behind the
+         * listing lock, so an invisible row is not proof of absence. There is deliberately
+         * no "wasn't created" branch here — an unanswered reconciliation leaves the honest
+         * uncertain panel on screen (the lot may already be live), and launching the
+         * unchanged draft again replays the same key. */
         setLaunchUncertain(true);
         const outcome = await reconcile<AuctionLaunchLookupValue>({
           lookup: () => lookupAuctionLaunchByIdempotencyKey(idempotencyKey),
@@ -669,10 +675,6 @@ export default function CreateAuctionScreen() {
             // is uncertain.
             setLaunchUncertain(false);
             completeLaunch(auction.id);
-          },
-          onSafeToRetry: () => {
-            setLaunchUncertain(false);
-            show(t('auction.create.launchNotCreated'), 'error');
           },
           shouldContinue: () => mountedRef.current,
         });

@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The bid and co-own-order by-key mappers — absence is never proof
- * (web parity for the payout grammar shipped in 60e5096e and extended to
- * the bid / Buy Now / co-own-order paths).
+ * The bid, co-own-order and listing-offer by-key mappers — absence is never
+ * proof (web parity for the payout grammar shipped in 60e5096e and extended
+ * to the bid / Buy Now / co-own-order paths, then to the offer creations).
  *
- * The bid POST commits its row behind the auction FOR UPDATE lock and the
+ * The bid POST commits its row behind the auction FOR UPDATE lock, the
  * co-own order POST commits its command and its order in one transaction
- * behind the asset lock — both ahead of locks a concurrent writer can hold
- * past the client's timeout. A 404 mid-stall therefore proves nothing, and
- * the old mappers' 'safe_to_retry' answer cleared the caller's idempotency
- * key — a fresh-key retry could commit a second bid / order beside a
- * still-committing one. These tests fail against the old mappers.
+ * behind the asset lock, and every offer creation commits its keyed row
+ * behind the listing (or parent-offer) FOR UPDATE lock — all ahead of locks
+ * a concurrent writer can hold past the client's timeout. A 404 mid-stall
+ * therefore proves nothing, and the old mappers' conclusive answers
+ * ('safe_to_retry' / a null verdict) told clients the write did not happen
+ * while it could still commit. These tests fail against the old mappers.
  */
 const transport = vi.hoisted(() => ({ fetchJson: vi.fn() }));
 
@@ -28,10 +29,17 @@ vi.mock('@/lib/api/http', () => ({
       isNetworkError: status === undefined,
     };
   },
+  // commerce.ts imports the session reader and record guard from the same
+  // module — provided so the offers lookup below can be exercised against
+  // the real service (offersSegmentParity.test.ts uses the same set).
+  getAuthSession: vi.fn(),
+  isRecord: (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value),
 }));
 
 import { lookupAuctionBidByIdempotencyKey } from '@/lib/api/services/auctions';
 import { lookupCoOwnOrderByKey } from '@/lib/api/services/coown';
+import { lookupOfferByIdempotencyKey } from '@/lib/api/services/commerce';
 
 beforeEach(() => {
   transport.fetchJson.mockReset();
@@ -137,6 +145,60 @@ describe('co-own order lookup — absence is never proof', () => {
     if (result.status === 'acknowledged') {
       expect(result.order.id).toBe('42');
       expect(result.order.status).toBe('open');
+    }
+  });
+});
+
+describe('listing-offer lookup — absence is never proof', () => {
+  const offerRow = {
+    id: 'offer_1',
+    listingId: 'lst_1',
+    buyerId: 'buyer_1',
+    sellerId: 'seller_1',
+    offerPriceGbp: 72.5,
+    status: 'pending',
+    offeredByUserId: 'buyer_1',
+    createdAt: '2026-12-19T18:00:00.000Z',
+  };
+
+  it('treats a lookup 404 as processing — the create transaction may still commit', async () => {
+    // The old mapper read the 404 as the server's "nothing committed"
+    // verdict; the keyed row commits behind the listing (or parent-offer)
+    // FOR UPDATE lock, so a still-committing offer is invisible and
+    // absence proves nothing.
+    transport.fetchJson.mockRejectedValueOnce(
+      Object.assign(new Error('not found'), { status: 404 }),
+    );
+
+    await expect(lookupOfferByIdempotencyKey('offer_key_1'))
+      .resolves.toEqual({ status: 'processing' });
+  });
+
+  it('treats a 200 without an offer — the repaired processing body — as processing', async () => {
+    transport.fetchJson.mockResolvedValueOnce({ ok: true, status: 'processing' });
+
+    await expect(lookupOfferByIdempotencyKey('offer_key_1'))
+      .resolves.toEqual({ status: 'processing' });
+  });
+
+  it('treats a dropped connection or 5xx as processing, never a verdict', async () => {
+    transport.fetchJson.mockRejectedValueOnce(new Error('Network request failed'));
+    transport.fetchJson.mockRejectedValueOnce(
+      Object.assign(new Error('bad gateway'), { status: 502 }),
+    );
+
+    await expect(lookupOfferByIdempotencyKey('k1')).resolves.toEqual({ status: 'processing' });
+    await expect(lookupOfferByIdempotencyKey('k2')).resolves.toEqual({ status: 'processing' });
+  });
+
+  it('returns the stored offer only for a visible acknowledged row', async () => {
+    transport.fetchJson.mockResolvedValueOnce({ ok: true, status: 'acknowledged', offer: offerRow });
+
+    const result = await lookupOfferByIdempotencyKey('offer_key_1');
+    expect(result.status).toBe('acknowledged');
+    if (result.status === 'acknowledged') {
+      expect(result.offer.id).toBe('offer_1');
+      expect(result.offer.offerPriceGbp).toBe(72.5);
     }
   });
 });

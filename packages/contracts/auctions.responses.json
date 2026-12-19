@@ -757,6 +757,10 @@
     "ok": false,
     "status": "safe_to_retry"
   },
+  "validAuctionLaunchLookupProcessing": {
+    "ok": true,
+    "status": "processing"
+  },
   "validBuyNowLookup": {
     "ok": true,
     "status": "acknowledged",

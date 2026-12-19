@@ -292,16 +292,19 @@ export function useBuyPanelWorkflow(listing: Listing) {
   };
 
   /** 'Check status' on the unknown offer — the same lookup-by-key read
-   *  the write path reconciles with. The returned offer proves the send
-   *  committed and lands on the real success path; null is the server's
-   *  safe_to_retry verdict, so the sheet's resend replays the same key. */
+   *  the write path reconciles with. A returned offer proves the send
+   *  committed and lands on the real success path. An unconfirmed read
+   *  proves nothing — the send commits behind the listing lock and may
+   *  still be landing — so the sheet stays on its unknown state and the
+   *  resend keeps replaying the same key. */
   const checkOfferStatus = async () => {
     const key = offerKeyRef.current;
     if (checkingOfferStatus || !key) return;
     setCheckingOfferStatus(true);
     try {
-      const offer = await commerceService.lookupOfferByIdempotencyKey(key);
-      if (offer) {
+      const result = await commerceService.lookupOfferByIdempotencyKey(key);
+      if (result.status === 'acknowledged') {
+        const offer = result.offer;
         offerKeyRef.current = null;
         setOfferOutcome(null);
         setOfferOpen(false);
@@ -314,8 +317,9 @@ export function useBuyPanelWorkflow(listing: Listing) {
         }
         return;
       }
-      setOfferOutcome(null);
-      show('No offer was recorded — send it again when you’re ready.', 'info');
+      // Not confirmed yet — not absent. The sheet stays on the unknown
+      // outcome; sending again replays the same request safely.
+      show('Still no confirmation — your offer may still be landing. Sending again reuses the same request safely.', 'info');
     } catch {
       // Stay on unknown — the read itself dropped; nothing is claimed.
     } finally {

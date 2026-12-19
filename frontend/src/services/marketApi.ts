@@ -1342,9 +1342,11 @@ export async function lookupAuctionBidByIdempotencyKey(
 /** A launch whose response never arrived. `POST /auctions` replays a same-key
  *  launch against `auctions.idempotency_key`, so launching the unchanged draft
  *  again is already safe — but that only tells the seller the truth by making
- *  them launch again. This asks the same question without a write, and the
- *  answer is conclusive in both directions: the key is stored only on a lot that
- *  was created, so 404 proves nothing exists. */
+ *  them launch again. This asks the same question without a write. The keyed
+ *  lot row commits atomically with the listing pause, behind the listing FOR
+ *  UPDATE lock a concurrent writer can hold past the client's timeout — so a
+ *  missing row never proves the launch absent (the repaired grammar the bid
+ *  and Buy Now lookups above carry). */
 export type AuctionLaunchLookupValue = AuctionLaunchLookupAcknowledgedContract['auction'];
 
 export async function lookupAuctionLaunchByIdempotencyKey(
@@ -1354,15 +1356,20 @@ export async function lookupAuctionLaunchByIdempotencyKey(
     const payload = await fetchJson<AuctionLaunchLookupResponseContract>(
       `/users/me/auctions/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
-    if (payload.status === 'acknowledged') {
+    // Acknowledge only a VISIBLE lot. The repaired backend answers
+    // 200 {status:'processing'} for an invisible one (the launch commits its
+    // keyed row behind the listing lock); an older backend answers 404.
+    // Neither is proof the launch is absent.
+    if (payload.status === 'acknowledged' && payload.auction) {
       return { status: 'acknowledged', value: payload.auction };
     }
-    return { status: 'safe_to_retry' };
-  } catch (error: unknown) {
-    const status = (error as { status?: number }).status;
-    if (status === 404) {
-      return { status: 'safe_to_retry' };
-    }
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the launch POST's uncommitted transaction (its keyed row
+    // commits behind the listing FOR UPDATE lock that can outlive the
+    // client's timeout). Absence is never proof, so every failure — 404
+    // included — keeps the caller polling with its key. Never
+    // 'safe_to_retry'.
     return { status: 'processing' };
   }
 }

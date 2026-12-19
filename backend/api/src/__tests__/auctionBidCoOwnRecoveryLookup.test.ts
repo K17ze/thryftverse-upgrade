@@ -30,6 +30,11 @@ import type { Pool } from 'pg';
  * commit a second bid / second purchase / second order beside the first
  * (the (bidder|user|asset, key) dedupe cannot help a different key).
  *
+ * The seller launch lookup (GET /users/me/auctions/lookup-by-key) joined
+ * this family as the 90de5316b residual: POST /auctions inserts its keyed
+ * row and pauses the listing in one transaction that takes the listing
+ * FOR UPDATE first, so a stalled launch is invisible AND can still commit.
+ *
  * These assertions pin the repaired contract — the payout lookup grammar
  * (payoutRecoveryLookup.test.ts): an invisible row is 'processing'; the
  * routes never answer a safe-retry claim from a plain SELECT. The
@@ -54,9 +59,11 @@ function sectionBetween(source: string, startSignature: string, endSignature: st
 }
 
 const BID_LOOKUP_SIGNATURE = "app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey'";
-// End at the launch route's own comment block — that route (seller launch,
-// not a money mutation) is not part of this repair and still answers 404.
+// The bid section ends at the launch route's own comment block. The launch
+// lookup was the residual this family flagged in 90de5316b — it is pinned
+// below, between its comment block and the Buy Now lookup.
 const LAUNCH_COMMENT_SIGNATURE = '// ── Unknown-outcome reconciliation for auction launches';
+const LAUNCH_LOOKUP_SIGNATURE = "app.get('/users/me/auctions/lookup-by-key/:idempotencyKey'";
 const BUY_NOW_LOOKUP_SIGNATURE = "app.get('/users/me/auction-purchases/lookup-by-key/:idempotencyKey'";
 const CANCEL_SIGNATURE = "app.post('/auctions/:auctionId/cancel'";
 const CO_OWN_ORDER_LOOKUP_SIGNATURE = "app.get('/co-own/assets/:assetId/orders/lookup-by-key/:idempotencyKey'";
@@ -76,6 +83,27 @@ test('the auction bid lookup reports an invisible bid as processing, never a saf
   assert.ok(
     !/'safe_to_retry'/.test(section),
     'absence of the bid row is never proof that no bid was placed',
+  );
+});
+
+test('the auction launch lookup reports an invisible lot as processing, never a safe retry', () => {
+  // The 90de5316b residual: POST /auctions inserts its keyed row (and the
+  // listing pause) in a transaction that takes the listing FOR UPDATE first,
+  // so a stalled launch is invisible AND can still commit — the old 404
+  // answered mid-stall while the lot could still be created.
+  const section = sectionBetween(auctionsSource, LAUNCH_COMMENT_SIGNATURE, BUY_NOW_LOOKUP_SIGNATURE, 'launch by-key lookup');
+  assert.match(
+    section,
+    /status: 'processing' as const/,
+    'a missing lot row must keep the caller polling with its key',
+  );
+  assert.ok(
+    !/reply\.code\(404\)/.test(section),
+    'a 404 mid-stall tells the seller the launch did not happen while the launch transaction may still commit',
+  );
+  assert.ok(
+    !/'safe_to_retry'/.test(section),
+    'absence of the lot row is never proof that no lot was created',
   );
 });
 
@@ -114,11 +142,17 @@ test('the co-own order lookup reports an invisible order as processing, never a 
 });
 
 // ── Behavioral locks — the handlers' actual answers ─────────────────
+//
+// The route modules are imported INSIDE each test, not at module level:
+// a top-level await here suspends the file while the tests registered
+// after it are still unknown, and `--test-force-exit` (the repo's run
+// command) then kills the process before any behavioral lock runs —
+// measured at HEAD, where the whole behavioral section was silently
+// skipped. Registering every test synchronously keeps the standard
+// command honest; the env default still lands before the first import
+// because module-level statements run before any test callback.
 
 process.env.DATABASE_URL ??= 'postgres://test:test@127.0.0.1:5432/test';
-
-const { registerAuctionLifecycleRoutes } = await import('../routes/auctions.js');
-const { registerCoOwnRoutes } = await import('../routes/coOwn.js');
 
 type RouteHandler = (request: any, reply: any) => Promise<any>;
 
@@ -141,6 +175,7 @@ function emptyDb() {
 }
 
 test('an invisible auction bid answers 200 processing, not 404 safe_to_retry', async () => {
+  const { registerAuctionLifecycleRoutes } = await import('../routes/auctions.js');
   const handlers = new Map<string, RouteHandler>();
   const app = {
     get(path: string, handler: RouteHandler) { handlers.set(`GET ${path}`, handler); },
@@ -169,7 +204,38 @@ test('an invisible auction bid answers 200 processing, not 404 safe_to_retry', a
   assert.deepEqual(result, { ok: true, status: 'processing' });
 });
 
+test('an invisible auction launch answers 200 processing, not 404 safe_to_retry', async () => {
+  const { registerAuctionLifecycleRoutes } = await import('../routes/auctions.js');
+  const handlers = new Map<string, RouteHandler>();
+  const app = {
+    get(path: string, handler: RouteHandler) { handlers.set(`GET ${path}`, handler); },
+    post(path: string, _opts: unknown, handler?: RouteHandler) {
+      handlers.set(`POST ${path}`, (handler ?? _opts) as RouteHandler);
+    },
+    patch() {}, put() {}, delete() {},
+    log: { error() {}, warn() {} },
+  } as unknown as FastifyInstance;
+  registerAuctionLifecycleRoutes({
+    app,
+    db: emptyDb(),
+    queueUserNotification: async () => 'notification_test',
+  });
+
+  const lookup = handlers.get('GET /users/me/auctions/lookup-by-key/:idempotencyKey');
+  assert.ok(lookup, 'the launch by-key lookup route is not registered');
+
+  const response = reply();
+  const result = await lookup(
+    { authUser: { userId: 'seller_1' }, params: { idempotencyKey: 'launch-key-1234' } },
+    response,
+  );
+
+  assert.equal(response.statusCode, 200, 'a mid-stall lookup must not answer 404');
+  assert.deepEqual(result, { ok: true, status: 'processing' });
+});
+
 test('an invisible co-own order answers 200 processing, not 404 safe_to_retry', async () => {
+  const { registerCoOwnRoutes } = await import('../routes/coOwn.js');
   const handlers = new Map<string, RouteHandler>();
   const app = {
     get(path: string, handler: RouteHandler) { handlers.set(`GET ${path}`, handler); },

@@ -1060,14 +1060,14 @@ export async function respondToOffer(
       ) {
         throw error;
       }
-      try {
-        // The counter row carries the same (offered_by_user_id,
-        // idempotency_key) contract — an acknowledged lookup means the
-        // write landed even though the response never arrived.
-        if (await lookupOfferByIdempotencyKey(idempotencyKey)) return;
-      } catch {
-        // Reconciliation read failed too — same key stays safe to retry.
-      }
+      // The counter row carries the same (offered_by_user_id,
+      // idempotency_key) contract — an acknowledged lookup means the write
+      // landed even though the response never arrived. An unconfirmed read
+      // proves nothing: the counter commits behind the parent-offer lock
+      // and can still land, so the ambiguous original error stands and the
+      // caller must not read it as "nothing was sent".
+      const reconciled = await lookupOfferByIdempotencyKey(idempotencyKey);
+      if (reconciled.status === 'acknowledged') return;
       throw error;
     }
   }
@@ -1086,35 +1086,48 @@ export async function respondToOffer(
 /**
  * GET /users/me/offers/lookup-by-key/:key — unknown-outcome
  * reconciliation (listingOffers.ts). When a create response is lost the
- * outcome is ambiguous; this read answers it authoritatively for the
- * authed user's key:
+ * outcome is ambiguous; this read answers it for the authed user's key:
  *   200 { status: 'acknowledged', offer } → the offer committed
- *   404 { status: 'safe_to_retry' }       → nothing committed
- * Returns the offer, or null when the server says the key never landed.
+ *   everything else                       → 'processing'
+ * The keyed row IS the offer: it commits inside the create/counter
+ * transaction behind the listing (or parent-offer) FOR UPDATE lock a
+ * concurrent writer can hold past the client's timeout, so a still-
+ * committing offer is invisible AND can still land — a 404, a 200 without
+ * an offer, or a dropped connection says nothing conclusive. Absence is
+ * never proof (the co-own order lookup's grammar). The caller keeps its
+ * key; a resend under the SAME key is deduped server-side by the replay
+ * check and the (offered_by_user_id, idempotency_key) unique index.
  */
+export type OfferLookupResult =
+  | { status: 'acknowledged'; offer: ListingOffer }
+  | { status: 'processing' };
+
 export async function lookupOfferByIdempotencyKey(
   idempotencyKey: string,
   signal?: AbortSignal,
-): Promise<ListingOffer | null> {
+): Promise<OfferLookupResult> {
   try {
     const payload = await fetchJson<{
       ok: boolean;
-      status?: 'acknowledged' | 'safe_to_retry';
+      status?: string;
       offer?: OfferRow;
     }>(
       `/users/me/offers/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
       undefined,
       { signal },
     );
+    // Acknowledge only a VISIBLE offer — a 200 without one (the repaired
+    // backend's 'processing' body) proves nothing.
     if (payload.ok && payload.status === 'acknowledged' && payload.offer) {
-      return mapOffer(payload.offer);
+      return { status: 'acknowledged', offer: mapOffer(payload.offer) };
     }
-    return null;
-  } catch (error) {
-    // 404 { ok:false, status:'safe_to_retry' } — the server's explicit
-    // "nothing committed" verdict, not a failure.
-    if (error instanceof ApiRequestError && error.status === 404) return null;
-    throw error;
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the create transaction's uncommitted row; a 5xx or a
+    // dropped connection is no answer either. Every failure keeps the
+    // caller polling with its key — never a throw that reads as a refusal,
+    // never a verdict that reads as proof.
+    return { status: 'processing' };
   }
 }
 
@@ -1126,10 +1139,12 @@ export async function lookupOfferByIdempotencyKey(
  * (network drop, 5xx, lost body) is ambiguous — the offer may have
  * committed before the response died. We reconcile through
  * lookup-by-key with the SAME key before surfacing the failure:
- *   - lookup returns the offer  → the write landed; return it (no dup —
+ *   - lookup returns the offer → the write landed; return it (no dup —
  *     the create path already deduped on the key).
- *   - lookup says safe_to_retry → the failure is real; rethrow verbatim
- *     so the caller can offer an honest retry.
+ *   - lookup unconfirmed       → nothing is proven either way (the create
+ *     commits behind the listing lock and can still land); rethrow the
+ *     ambiguous original so the caller's unknown-outcome handling applies.
+ *     A resend under the SAME key is deduped server-side either way.
  * A definitive 4xx was received from the server — the offer was
  * declined, not ambiguous — so it propagates untouched.
  */
@@ -1181,13 +1196,12 @@ export async function makeOffer(
     ) {
       throw error;
     }
-    try {
-      const recovered = await lookupOfferByIdempotencyKey(idempotencyKey);
-      if (recovered) return recovered;
-    } catch {
-      // The reconciliation read failed too — the same key remains safe
-      // to retry (the unique constraint dedupes any committed write).
-    }
+    // Reconciliation only converts silence into success — it can never
+    // convert it into proof of failure. An unconfirmed read leaves the
+    // ambiguous original standing; the caller keeps its key and a resend
+    // under the same key is deduped server-side.
+    const recovered = await lookupOfferByIdempotencyKey(idempotencyKey);
+    if (recovered.status === 'acknowledged') return recovered.offer;
     throw error;
   }
 }

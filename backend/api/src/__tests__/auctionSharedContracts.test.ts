@@ -171,14 +171,19 @@ describe('shared auction contracts used by mobile, web, and API', () => {
     assert.equal(processing.ok, true);
     assert.equal(processing.status, 'processing');
 
-    // A seller's launch is reconciled the same way, and `safe_to_retry` is a
-    // complete answer there rather than a maybe: the key is only ever stored on a
-    // lot that was created.
+    // A seller's launch is reconciled the same way: an invisible lot is
+    // 'processing', not a safe-retry claim — the keyed lot row commits
+    // behind the listing FOR UPDATE lock a concurrent writer can hold past
+    // the client's timeout. The legacy `safe_to_retry` envelope is only
+    // tolerated for version skew.
     const launched = parseAuctionLaunchLookupResponse(responses.validAuctionLaunchLookup);
     assert.equal(launched.status, 'acknowledged');
     assert.equal(launched.auction.listingId, 'lst_detail_01');
     const launchRetry = parseAuctionLaunchLookupResponse(responses.validAuctionLaunchLookupRetry);
     assert.equal(launchRetry.status, 'safe_to_retry');
+    const launchProcessing = parseAuctionLaunchLookupResponse(responses.validAuctionLaunchLookupProcessing);
+    assert.equal(launchProcessing.ok, true);
+    assert.equal(launchProcessing.status, 'processing');
     assert.throws(
       () => parseAuctionLaunchLookupResponse({ ok: true, status: 'acknowledged', auction: { id: 'a', listingId: 'l', startsAt: 's', endsAt: 'e', status: 'live' } }),
       /createdAt/,

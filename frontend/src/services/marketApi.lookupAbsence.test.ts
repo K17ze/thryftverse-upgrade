@@ -1,5 +1,5 @@
 /**
- * The bid, Buy Now and co-own-order by-key mappers — absence is never proof.
+ * The bid, Buy Now, seller-launch and co-own-order by-key mappers — absence is never proof.
  *
  * All three POSTs write their claim/commit record inside a transaction AHEAD
  * of a FOR UPDATE lock (the auction row for bids and Buy Now, the co-own
@@ -31,6 +31,7 @@ vi.mock('../lib/apiClient', () => ({
 import {
   lookupAuctionBidByIdempotencyKey,
   lookupAuctionBuyNowByIdempotencyKey,
+  lookupAuctionLaunchByIdempotencyKey,
   lookupCoOwnOrderByIdempotencyKey,
 } from './marketApi';
 
@@ -128,6 +129,58 @@ describe('lookupAuctionBuyNowByIdempotencyKey', () => {
     expect(result.status).toBe('acknowledged');
     if (result.status === 'acknowledged') {
       expect(result.value.orderId).toBe('ord_1');
+    }
+  });
+});
+
+describe('lookupAuctionLaunchByIdempotencyKey', () => {
+  beforeEach(() => {
+    fetchJson.mockReset();
+    fetchWithAuth.mockReset();
+  });
+
+  it('treats a lookup 404 as processing — the launch transaction may still commit', async () => {
+    // The launch POST commits its keyed row (and the listing pause) behind
+    // the listing FOR UPDATE lock a concurrent writer can hold past the
+    // client's timeout — a still-committing launch is invisible and absence
+    // proves nothing.
+    fetchJson.mockRejectedValue({ status: 404 });
+
+    await expect(lookupAuctionLaunchByIdempotencyKey('launch_key_1'))
+      .resolves.toEqual({ status: 'processing' });
+    expect(fetchJson).toHaveBeenCalledWith(
+      '/users/me/auctions/lookup-by-key/launch_key_1',
+    );
+  });
+
+  it('treats the server processing answer as processing, never an acknowledgement', async () => {
+    // The repaired backend answers 200 { status: 'processing' } for an
+    // invisible row. The old mapper acknowledged any non-404 body as a
+    // safe-retry claim and acknowledged any 200 without checking for a lot.
+    fetchJson.mockResolvedValue({ ok: true, status: 'processing' });
+
+    await expect(lookupAuctionLaunchByIdempotencyKey('launch_key_1'))
+      .resolves.toEqual({ status: 'processing' });
+  });
+
+  it('never reports safe_to_retry — not for 404, not for a transient failure', async () => {
+    fetchJson.mockRejectedValueOnce({ status: 404 });
+    fetchJson.mockRejectedValueOnce({ status: 503 });
+    fetchJson.mockRejectedValueOnce(new Error('Network request failed'));
+
+    await expect(lookupAuctionLaunchByIdempotencyKey('k1')).resolves.toEqual({ status: 'processing' });
+    await expect(lookupAuctionLaunchByIdempotencyKey('k2')).resolves.toEqual({ status: 'processing' });
+    await expect(lookupAuctionLaunchByIdempotencyKey('k3')).resolves.toEqual({ status: 'processing' });
+  });
+
+  it('returns the created lot only for a visible acknowledged row', async () => {
+    const auction = { id: 'auc_1', listingId: 'lst_1', startsAt: '2026-12-01T18:00:00.000Z', endsAt: '2026-12-04T18:00:00.000Z', status: 'upcoming', createdAt: '2026-12-01T17:58:00.000Z' };
+    fetchJson.mockResolvedValue({ ok: true, status: 'acknowledged', auction });
+
+    const result = await lookupAuctionLaunchByIdempotencyKey('launch_key_1');
+    expect(result.status).toBe('acknowledged');
+    if (result.status === 'acknowledged') {
+      expect(result.value.id).toBe('auc_1');
     }
   });
 });

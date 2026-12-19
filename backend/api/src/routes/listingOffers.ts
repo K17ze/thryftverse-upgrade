@@ -1658,12 +1658,24 @@ export const registerListingOfferRoutes = ({
   //
   // GET /users/me/offers/lookup-by-key/:idempotencyKey
   //
-  // When a client sends a POST /listing-offers but the response is lost
-  // (network timeout), the outcome is ambiguous — the offer may or may not
-  // have been created. This endpoint lets the client resolve the ambiguity
-  // by looking up the offer by its idempotency key. Returns:
+  // When a client sends an offer creation — buyer offer, seller private
+  // offer, or counter — but the response is lost (network timeout), the
+  // outcome is ambiguous: the offer may or may not have been created. This
+  // endpoint resolves the ambiguity by reading the keyed row by its author's
+  // idempotency key. The keyed row IS the offer: it commits in the same
+  // transaction that inserts it, AHEAD of the listing (create) or parent-
+  // offer (counter) FOR UPDATE lock — and a concurrent offer, checkout or
+  // auction launch on the same listing can hold that lock past the client's
+  // request timeout, so a lookup that races the POST sees no row while the
+  // POST may still commit. Absence is never proof (the payout / bid / Buy
+  // Now lookups' repaired grammar):
   //   - 200 { ok: true, status: 'acknowledged', offer } — the offer exists
-  //   - 404 { ok: false, status: 'safe_to_retry' } — no offer with this key
+  //   - 200 { ok: true, status: 'processing' } — no committed offer is
+  //     visible yet; the caller keeps polling with the same key and must not
+  //     clear it. A same-key resend stays safe either way — the create and
+  //     counter replay checks plus the (offered_by_user_id, idempotency_key)
+  //     unique index dedupe a committed original — but a client told
+  //     "nothing was committed" has no reason to keep its key.
   app.get('/users/me/offers/lookup-by-key/:idempotencyKey', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     const { idempotencyKey } = z.object({
@@ -1685,8 +1697,12 @@ export const registerListingOfferRoutes = ({
     );
 
     if (!result.rowCount) {
-      reply.code(404);
-      return { ok: false, status: 'safe_to_retry' as const };
+      // The keyed row commits with the offer, behind the listing / parent
+      // FOR UPDATE lock a concurrent writer can hold past the client's
+      // timeout — an invisible row is not proof that no offer was created
+      // (route contract above). Answering 'processing' keeps the caller
+      // polling with its key.
+      return { ok: true as const, status: 'processing' as const };
     }
 
     return { ok: true as const, status: 'acknowledged' as const, offer: mapRow(result.rows[0]) };

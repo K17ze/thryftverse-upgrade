@@ -818,15 +818,26 @@ function parseAuctionBidLookupResponse(value) {
   return response;
 }
 
-/** A seller's launch reconciliation. `safe_to_retry` is a complete answer: the
- *  key exists in `auctions.idempotency_key` only on a row that was created, so
- *  its absence proves nothing was created — it is not a timeout in disguise. */
+/** A seller's launch reconciliation. An invisible lot is 'processing', never
+ *  a safe-retry claim: the keyed lot row commits atomically with the listing
+ *  pause, behind the listing FOR UPDATE lock a concurrent writer can hold
+ *  past the client's timeout — a still-committing launch is invisible AND can
+ *  still land. (The legacy `safe_to_retry` envelope is tolerated for version
+ *  skew; the repaired backend never emits it.) */
 function parseAuctionLaunchLookupResponse(value) {
   const response = record(value, 'auction launch lookup response');
   if (response.ok === false && response.status === 'safe_to_retry') {
+    // Legacy wire (pre-"absence is never proof"): tolerated for version
+    // skew, never emitted by the repaired backend.
     return response;
   }
   assertOkEnvelope(response, 'auction launch lookup response');
+  // An invisible launch is 'processing', not a safe-retry claim: the keyed
+  // row commits behind the listing FOR UPDATE lock a concurrent writer can
+  // hold past the client's timeout, so absence is not proof.
+  if (response.status === 'processing') {
+    return response;
+  }
   if (response.status !== 'acknowledged') {
     throw new TypeError('Invalid auction launch lookup response status');
   }

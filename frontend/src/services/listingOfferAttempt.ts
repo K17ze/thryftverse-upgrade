@@ -139,9 +139,14 @@ export async function runOfferAttempt(
       const result = await lookupOfferByIdempotencyKey(idempotencyKey, scope);
       if (!isAccountScopeCurrent(scope)) return { status: 'ignored' };
       if (result.status === 'acknowledged') return confirm(result.value);
-      // The first transaction may still be in flight. A missing row only
-      // enables replay of the identical request under the existing key.
-      return { status: result.status === 'safe_to_retry' ? 'missing' : 'unconfirmed' };
+      // The lookup can only prove existence: the keyed row commits behind
+      // the listing lock the create transaction holds, so an unconfirmed
+      // read is not proof the offer is absent. 'missing' here means "not
+      // confirmed yet" — and the same-key resend the recovery UI offers is
+      // sound either way: the create/counter replay check plus the
+      // (offered_by_user_id, idempotency_key) unique index dedupe a
+      // committed original, and a rolled-back one is simply created.
+      return { status: 'missing' };
     }
 
     try {

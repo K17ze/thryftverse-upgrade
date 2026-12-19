@@ -892,13 +892,17 @@ export type AuctionBidLookupResponseContract =
 
 /** GET /users/me/auctions/lookup-by-key/:key — the seller's unknown-outcome
  *  reconciler read for POST /auctions. A launch that created a lot but lost its
- *  response is the one money mutation in this app whose ambiguity had no way to
- *  be resolved: the route replays a same-key launch against
- *  `auctions.idempotency_key` (migration 045), which makes a retry safe, but a
- *  replay is only reached by launching again. This answers the question without
- *  launching again.
- *  200 → acknowledged (the lot exists — the same row the replay would return);
- *  404 → {ok:false, status:'safe_to_retry'} proves nothing was created. */
+ *  response is the one creation path in this app whose ambiguity had no way to
+ *  be resolved without launching again: the route replays a same-key launch
+ *  against `auctions.idempotency_key` (migration 045), which makes a retry
+ *  safe, but a replay is only reached by launching again. This answers the
+ *  question without launching again.
+ *  200 → acknowledged (the lot exists — the same row the replay would return)
+ *  or 200 → processing (no committed lot is visible yet — the launch commits
+ *  its keyed row atomically with the listing pause, behind the listing FOR
+ *  UPDATE lock a concurrent writer can hold past the client's timeout, so
+ *  absence is never proof; keep the key and keep polling). The legacy 404
+ *  safe_to_retry is dead wire, tolerated for version skew. */
 export interface AuctionLaunchLookupAcknowledgedContract {
   ok: true;
   status: 'acknowledged';
@@ -913,12 +917,23 @@ export interface AuctionLaunchLookupAcknowledgedContract {
 }
 
 export interface AuctionLaunchLookupSafeRetryContract {
+  /** Legacy wire (pre-"absence is never proof"). The repaired backend
+   *  never emits this; tolerated for version skew. */
   ok: false;
   status: 'safe_to_retry';
 }
 
+/** No committed lot is visible yet for this key — the launch POST may
+ *  still be committing behind the listing row lock. The caller keeps its
+ *  idempotency key and keeps polling. */
+export interface AuctionLaunchLookupProcessingContract {
+  ok: true;
+  status: 'processing';
+}
+
 export type AuctionLaunchLookupResponseContract =
   | AuctionLaunchLookupAcknowledgedContract
+  | AuctionLaunchLookupProcessingContract
   | AuctionLaunchLookupSafeRetryContract;
 
 /** GET /users/me/auction-purchases/lookup-by-key/:key — the buyer's

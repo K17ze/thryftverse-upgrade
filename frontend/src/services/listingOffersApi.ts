@@ -337,14 +337,22 @@ export async function declineListingOfferOnApi(offerId: string): Promise<{ statu
 
 // ── Unknown-outcome reconciliation ──────────────────────────────────
 //
-// When a POST /listings/:id/offers response is lost (network timeout),
-// the client cannot tell whether the offer was created. This lookup
-// resolves the ambiguity by querying the backend by idempotency key.
+// When an offer creation (buyer offer, seller private offer, counter)
+// response is lost (network timeout), the client cannot tell whether the
+// offer was created. This lookup resolves the ambiguity by querying the
+// backend by idempotency key.
 //
-// Returns one of three states:
-//   - 'acknowledged': the offer exists, body contains the offer
-//   - 'processing': the server returned a transient error (retry)
-//   - 'safe_to_retry': no offer with this key exists (may resubmit)
+// The keyed row IS the offer: it commits inside the create/counter
+// transaction, behind the listing (or parent-offer) FOR UPDATE lock a
+// concurrent writer can hold past the client's timeout — so a missing row
+// never proves the offer absent. Returns one of two states (the repaired
+// grammar the bid / Buy Now lookups carry):
+//   - 'acknowledged': a visible offer row exists; body contains the offer
+//   - 'processing': no committed offer is visible yet (the original POST
+//     may still be committing), or the lookup transiently failed. The
+//     caller must keep its idempotency key — a resend under the SAME key
+//     is deduped server-side, but clearing the key on absence would let an
+//     edited retry mint a second offer beside a still-committing one.
 
 import type { LookupResult } from '../hooks/useUnknownOutcomeReconciliation';
 
@@ -358,14 +366,18 @@ export async function lookupOfferByIdempotencyKey(
       undefined,
       { accountScope: scope, skipDedup: true },
     );
-    return { status: 'acknowledged', value: normalizeOffer(payload.offer) };
-  } catch (error: unknown) {
-    const status = (error as { status?: number }).status;
-    if (status === 404) {
-      return { status: 'safe_to_retry' };
+    // Acknowledge only a VISIBLE offer. The repaired backend answers
+    // 200 {status:'processing'} for an invisible one; an older backend
+    // answers 404. Neither is proof the offer is absent.
+    if (payload.status === 'acknowledged' && payload.offer) {
+      return { status: 'acknowledged', value: normalizeOffer(payload.offer) };
     }
-    // Network error or 5xx — the server may be transiently unavailable.
-    // Treat as 'processing' so the caller polls again rather than retrying.
+    return { status: 'processing' };
+  } catch {
+    // A 404 can race the create transaction's uncommitted row (it commits
+    // behind the listing FOR UPDATE lock that can outlive the client's
+    // timeout). Absence is never proof, so every failure — 404 included —
+    // keeps the caller polling with its key. Never 'safe_to_retry'.
     return { status: 'processing' };
   }
 }

@@ -4,13 +4,15 @@
  * `POST /auctions` is already idempotent: it looks the key up in
  * `auctions.idempotency_key` and replays the lot it created, under the partial
  * unique index migration 045 puts on (seller_id, idempotency_key). That makes a
- * retry safe. It does not make the outcome known — a seller who is told "it
- * failed" and retries a launch that already happened is one index away from a
- * duplicate lot, and a seller who is told "it succeeded" is being told something
- * nobody has evidence for.
+ * retry safe. It does not make the outcome known.
  *
- * So the behaviour worth holding still is the discrimination between three
- * endings, and the fact that the third one can be answered without another write.
+ * The lookup can only prove existence. The keyed lot row commits atomically
+ * with the listing pause, inside a transaction that takes the listing FOR
+ * UPDATE first — a concurrent launch, checkout or listing edit can hold that
+ * lock past the client's timeout, so a lookup that races the POST sees no row
+ * while the POST may still commit. Absence is never proof: an invisible row is
+ * 'processing' (the seller keeps the key and the honest uncertain state), and
+ * a lookup 404 is no more conclusive than a dropped connection.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -109,18 +111,38 @@ describe('asking for the answer without launching again', () => {
     expect(fetchJson).toHaveBeenCalledWith('/users/me/auctions/lookup-by-key/draft_key_1');
   });
 
-  it('treats a missing row as conclusive, not as a slower maybe', () => {
-    // The opposite of the wallet lookup, on purpose: a conversion may still commit
-    // after the lookup, so its 404 is `processing`. `auctions.idempotency_key` is
-    // written by the same INSERT that creates the lot, so the key's absence proves
-    // the lot does not exist. The same status code carries a different guarantee,
-    // and a lookup that copy-pastes the other one would keep a seller waiting for a
-    // launch that never happened.
+  it('treats a lookup 404 as processing — the launch transaction may still commit', () => {
+    // The launch POST inserts its keyed row (and the listing pause) in one
+    // transaction behind the listing FOR UPDATE lock a concurrent writer can
+    // hold past the client's timeout — a lookup that races it sees no row
+    // while the lot may still be created. Absence is never proof, so the
+    // 404 keeps the seller polling with its key instead of being told the
+    // launch did not happen.
     fetchJson.mockRejectedValue({ status: 404 });
 
     return expect(lookupAuctionLaunchByIdempotencyKey('draft_key_1')).resolves.toEqual({
-      status: 'safe_to_retry',
+      status: 'processing',
     });
+  });
+
+  it('treats the server processing answer as processing, never an acknowledgement', async () => {
+    // The repaired backend answers 200 { status: 'processing' } for an
+    // invisible row. The old mapper acknowledged ANY 200 body without a
+    // visible lot — a success out of a body with no auction in it.
+    fetchJson.mockResolvedValue({ ok: true, status: 'processing' });
+    await expect(lookupAuctionLaunchByIdempotencyKey('draft_key_1')).resolves.toEqual({
+      status: 'processing',
+    });
+  });
+
+  it('never reports safe_to_retry — not for 404, not for a transient failure', async () => {
+    fetchJson.mockRejectedValueOnce({ status: 404 });
+    fetchJson.mockRejectedValueOnce({ status: 503 });
+    fetchJson.mockRejectedValueOnce(new Error('Network request failed'));
+
+    await expect(lookupAuctionLaunchByIdempotencyKey('k1')).resolves.toEqual({ status: 'processing' });
+    await expect(lookupAuctionLaunchByIdempotencyKey('k2')).resolves.toEqual({ status: 'processing' });
+    await expect(lookupAuctionLaunchByIdempotencyKey('k3')).resolves.toEqual({ status: 'processing' });
   });
 
   it('keeps asking when the lookup itself did not answer', async () => {
@@ -131,7 +153,7 @@ describe('asking for the answer without launching again', () => {
   });
 });
 
-describe('the launch screen keeps the three endings apart', () => {
+describe('the launch screen keeps the provable endings apart', () => {
   const source = readFileSync(new URL('../screens/CreateAuctionScreen.tsx', import.meta.url), 'utf8');
 
   it('asks the shared question instead of guessing from one signal', () => {
@@ -147,5 +169,13 @@ describe('the launch screen keeps the three endings apart', () => {
     expect(source).toMatch(/lookupAuctionLaunchByIdempotencyKey\(idempotencyKey\)/);
     expect(source).toMatch(/completeLaunch\(auction\.id\)/);
     expect(source).toContain("navigation.navigate('SellerAuctionCentre')");
+  });
+
+  it('never tells the seller the launch was not created', () => {
+    // The lookup can only prove existence — an invisible lot may still be
+    // committing behind the listing lock. No branch of the screen may state
+    // the negative from a lookup answer: the honest unresolved state is the
+    // uncertain panel, and the same-draft retry replays the same key.
+    expect(source).not.toMatch(/launchNotCreated/);
   });
 });

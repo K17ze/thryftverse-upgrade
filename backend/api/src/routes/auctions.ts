@@ -692,17 +692,24 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
 // GET /users/me/auctions/lookup-by-key/:idempotencyKey
 //
 // POST /auctions already replays a same-key launch: it looks the key up in
-// `auctions.idempotency_key` (index.ts:40385) and returns the lot it created,
-// and migration 045 gives (seller_id, idempotency_key) a partial unique index.
-// So a seller who launches the same draft twice cannot get two lots — but that
-// safety is only reachable by launching again. The seller whose response never
-// arrived has no way to learn whether the lot exists without creating something.
-// This resolves the ambiguity the way the bid lookup does, without a write:
+// `auctions.idempotency_key` and returns the lot it created, and migration 045
+// gives (seller_id, idempotency_key) a partial unique index. So a seller who
+// launches the same draft twice cannot get two lots — but that safety is only
+// reachable by launching again. The seller whose response never arrived has no
+// way to learn whether the lot exists without creating something. This
+// resolves the ambiguity without a write, in the repaired "absence is never
+// proof" grammar the bid and Buy Now lookups carry:
 //   - 200 { ok: true, status: 'acknowledged', auction }
-//   - 404 { ok: false, status: 'safe_to_retry' }
-// The key is stored only on a row that was created, so a missing row is a
-// conclusive answer rather than a slower maybe. Scoped to the seller: another
-// seller's key is nothing this reader may learn about.
+//   - 200 { ok: true, status: 'processing' } — no committed lot is visible
+//     yet; the caller keeps polling with the same key and must not clear it.
+// The key exists only on the lot row, and that row commits atomically with
+// the listing pause — inside a transaction that takes the listing FOR UPDATE
+// first. A concurrent launch, checkout or listing edit can hold that lock
+// past the client's request timeout, so a lookup that races the POST sees no
+// row while the POST may still commit. Absence is never proof, and a
+// fresh-key retry beside a still-committing launch is not deduped by the key
+// either. Scoped to the seller: another seller's key is nothing this reader
+// may learn about.
 app.get('/users/me/auctions/lookup-by-key/:idempotencyKey', async (request, reply) => {
   if (!request.authUser) {
     reply.code(401);
@@ -730,8 +737,13 @@ app.get('/users/me/auctions/lookup-by-key/:idempotencyKey', async (request, repl
   );
 
   if (!found.rowCount) {
-    reply.code(404);
-    return { ok: false, status: 'safe_to_retry' as const };
+    // The lot row — and its key — commit together with the listing pause,
+    // behind the listing FOR UPDATE lock a concurrent launch or checkout can
+    // hold past the client's timeout. An invisible row is not proof that no
+    // lot was created (route contract above). Answering 'processing' keeps
+    // the caller polling with its key instead of telling a seller whose
+    // launch may still commit that it did not happen.
+    return { ok: true as const, status: 'processing' as const };
   }
 
   const row = found.rows[0];
