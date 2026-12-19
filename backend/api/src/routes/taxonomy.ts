@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { categoryAliasTerms } from '../lib/taxonomyValidation.js';
+import { searchBrands, type TaxonomyBrandNode } from '../lib/brandResolver.js';
 
 type TaxonomyRouteDependencies = {
   app: FastifyInstance;
@@ -16,6 +17,7 @@ interface TaxonomyNodeRow {
   parent_id: string | null;
   sort_order: number;
   synonyms: string[];
+  size_system: string | null;
 }
 
 interface TaxonomyNodeResponse {
@@ -26,7 +28,13 @@ interface TaxonomyNodeResponse {
   parentId: string | null;
   sortOrder: number;
   synonyms: string[];
+  /** Canonical size family (migration 413) — sizes only, null elsewhere.
+   *  The composer routes a listing's category to its system with this. */
+  sizeSystem: string | null;
 }
+
+const TAXONOMY_NODE_COLUMNS =
+  'id, name, display_key, type, parent_id, sort_order, synonyms, size_system';
 
 function mapRow(row: TaxonomyNodeRow): TaxonomyNodeResponse {
   return {
@@ -37,6 +45,7 @@ function mapRow(row: TaxonomyNodeRow): TaxonomyNodeResponse {
     parentId: row.parent_id,
     sortOrder: row.sort_order,
     synonyms: row.synonyms,
+    sizeSystem: row.size_system ?? null,
   };
 }
 
@@ -46,7 +55,7 @@ export const registerTaxonomyRoutes = ({ app, db }: TaxonomyRouteDependencies) =
 
     try {
       const result = await db.query<TaxonomyNodeRow>(
-        `SELECT id, name, display_key, type, parent_id, sort_order, synonyms
+        `SELECT ${TAXONOMY_NODE_COLUMNS}
          FROM taxonomy_nodes
          WHERE is_active = true
          ORDER BY type, sort_order, name`
@@ -88,7 +97,7 @@ export const registerTaxonomyRoutes = ({ app, db }: TaxonomyRouteDependencies) =
 
     try {
       const result = await db.query<TaxonomyNodeRow>(
-        `SELECT id, name, display_key, type, parent_id, sort_order, synonyms
+        `SELECT ${TAXONOMY_NODE_COLUMNS}
          FROM taxonomy_nodes
          WHERE is_active = true AND type = $1
          ORDER BY sort_order, name`,
@@ -110,6 +119,62 @@ export const registerTaxonomyRoutes = ({ app, db }: TaxonomyRouteDependencies) =
     };
   });
 
+  // GET /taxonomy/brand/search?q=&limit= — picker typeahead over the
+  // canonical brand vocabulary (composer, import, seller-notes evidence).
+  // Ranking lives in lib/brandResolver.ts (exact > prefix > contains, then
+  // taxonomy sort_order — there is no frequency column and none is
+  // invented). Public by the /taxonomy GET-prefix rule in isPublicRoute.
+  app.get('/taxonomy/brand/search', async (request: FastifyRequest, reply: FastifyReply) => {
+    const querySchema = z.object({
+      q: z.string().trim().min(1, 'q must not be empty'),
+      limit: z.coerce.number().int().min(1).max(50).default(10),
+    });
+
+    const parsed = querySchema.safeParse(request.query);
+    if (!parsed.success) {
+      const missingQuery = !('q' in (request.query as Record<string, unknown>))
+        || typeof (request.query as Record<string, unknown>).q !== 'string';
+      reply.code(400);
+      return {
+        ok: false,
+        error: missingQuery ? 'Query parameter q is required.' : parsed.error.issues[0].message,
+        code: missingQuery ? 'MISSING_QUERY' : 'INVALID_QUERY_PARAMS',
+      };
+    }
+
+    const { q, limit } = parsed.data;
+
+    let rows: TaxonomyNodeRow[] = [];
+    try {
+      const result = await db.query<TaxonomyNodeRow>(
+        `SELECT ${TAXONOMY_NODE_COLUMNS}
+         FROM taxonomy_nodes
+         WHERE is_active = true AND type = 'brand'
+         ORDER BY sort_order, name`,
+      );
+      rows = result.rows;
+    } catch {
+      reply.code(503);
+      return {
+        ok: false,
+        error: 'Taxonomy table not available. Run migrations first.',
+        code: 'TAXONOMY_UNAVAILABLE',
+      };
+    }
+
+    const brands: TaxonomyBrandNode[] = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      synonyms: row.synonyms,
+    }));
+
+    return {
+      ok: true,
+      query: q,
+      results: searchBrands(q, brands, limit),
+    };
+  });
+
   // GET /taxonomy/category-directory — the browse index the web /categories
   // page and department nav read: every top-level category with its live
   // listing count, a cover borrowed from its newest active listing, and
@@ -120,7 +185,7 @@ export const registerTaxonomyRoutes = ({ app, db }: TaxonomyRouteDependencies) =
     let nodes: TaxonomyNodeRow[] = [];
     try {
       const result = await db.query<TaxonomyNodeRow>(
-        `SELECT id, name, display_key, type, parent_id, sort_order, synonyms
+        `SELECT ${TAXONOMY_NODE_COLUMNS}
          FROM taxonomy_nodes
          WHERE is_active = true AND type = 'category'
          ORDER BY sort_order, name`,
