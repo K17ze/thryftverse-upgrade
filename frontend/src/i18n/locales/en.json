@@ -16925,6 +16925,7 @@
       "stageUploading": "Uploading",
       "stageFinalizing": "Finishing",
       "stageAdded": "Added",
+      "stagePendingSync": "Waiting to sync",
       "stageFailed": "Retry",
       "waitingOffline": "Waiting for connection",
       "media": "media"

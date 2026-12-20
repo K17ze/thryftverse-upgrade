@@ -173,15 +173,24 @@ export default function MoodboardEditorScreen({ route, navigation }: Partial<Pro
   // Undo/redo — wraps the mutation handlers; each edit records its inverse
   // and replaying it goes through the same op-log sync path.
   const history = useMoodboardHistory({ board, selection, mutations });
-  // Media-import job tray (Photos tab) — reconciles the board after each
-  // uploaded item lands; offline jobs queue and auto-resume while the
-  // editor is mounted (session-scoped — leaving the screen discards them).
+  // Media-import job tray (Photos tab) — the committed add goes through the
+  // SAME canonical op path as every canvas write (mutations.handleAddImportedMedia:
+  // op-log row, realtime event, offline outbox), never the legacy REST route.
+  // Offline jobs queue and auto-resume while the editor is mounted
+  // (session-scoped — leaving the screen discards the tray rows; a queued
+  // op itself is durable in the board's outbox).
   const importController = useMoodboardImport({
     moodboardId: board.moodboard?.id ?? '',
     enabled: board.canEdit,
-    onItemAdded: (item) => {
-      if (item) history.recordAddedItem(item);
-      return board.reconcileBoard();
+    commitImportedItem: mutations.handleAddImportedMedia,
+    onItemAdded: (item, outcome) => {
+      // The inverse is recorded on applied OR durably queued — the same
+      // rule as the picker/look adds.
+      history.recordAddedItem(item);
+      // Reconcile only on 'applied': a queued op's canonical re-fetch would
+      // drop the optimistic tile (the server does not have the item yet) —
+      // the reconnect drain lands it and re-fetches from there.
+      if (outcome === 'applied') return board.reconcileBoard();
     },
   });
 

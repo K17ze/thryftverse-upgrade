@@ -30,6 +30,9 @@ import {
   type MoodboardItem,
   type MoodboardItemPosition,
   type MoodboardOperationType } from '../../services/moodboardApi';
+import type {
+  MoodboardImportCommitResult,
+  MoodboardMediaCommitInput } from '../../services/moodboardImportService';
 import type { LookApiItem } from '../../services/looksApi';
 import { itemAddPayload, type MoodboardQueuedOp } from './moodboardHistory';
 import type { SubmitBoardOpsOutcome, useMoodboardBoard } from './useMoodboardBoard';
@@ -211,6 +214,75 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
       return placeItem(item);
     },
     [moodboard, canEdit, haptic, placeItem],
+  );
+
+  /** Commit one finalized device-media upload as an `item.add` op — the
+   *  import pipeline's add step (wave 95). Before this the Photos tab added
+   *  through the legacy REST route: no op-log row, no realtime event, no
+   *  offline queue. The op carries the finalized receipt id as its verified
+   *  source key (the endpoint re-verifies it through the same resolveItemSource
+   *  trust boundary the REST route used, and auto-sets a coverless board's
+   *  cover exactly like POST /items did); the display fields are hints, never
+   *  trusted values. Returns the placed item with its applied/queued outcome
+   *  so the tray can state queued intent honestly, or null when the add did
+   *  not persist (resolveCanvasWrite already reconciled the mirror). */
+  const handleAddImportedMedia = useCallback(
+    async (
+      input: MoodboardMediaCommitInput,
+    ): Promise<MoodboardImportCommitResult | null> => {
+      if (!moodboard || !canEdit) return null;
+      // Mint the item id HERE — the op payload and the optimistic tile carry
+      // the same id, so the canvas, the op log and the undo inverse all name
+      // the same item (the placeItem rule).
+      const id = createStableId('item');
+      const item: MoodboardItem = {
+        id,
+        sourceType: 'media',
+        listingId: '',
+        sourceLookId: null,
+        mediaAssetId: null,
+        // The finalized public URL — the same URL the server resolves from
+        // the receipt, so the optimistic tile and the reconciled row match.
+        imageUri: input.publicUrl,
+        videoUri: input.mediaType === 'video' ? input.publicUrl : '',
+        mediaType: input.mediaType,
+        title: input.title ?? '',
+        caption: '',
+        price: 0,
+        aspectRatio: input.aspectRatio ?? 1,
+        position: { x: 0.5, y: 0.5, scale: 1, rotation: 0 },
+        addedAt: new Date().toISOString(),
+        isDemo: false,
+        revision: 0,
+      };
+      setMoodboard((prev) =>
+        prev
+          ? { ...prev, items: [...prev.items, item], updatedAt: new Date().toISOString() }
+          : prev,
+      );
+      const outcome = await submitBoardOps([{
+        operationId: createStableId('add'),
+        operation: 'item.add',
+        payload: {
+          itemId: id,
+          mediaFinalizationId: input.finalizationId,
+          mediaUrl: input.publicUrl,
+          mediaType: input.mediaType,
+          title: input.title ?? '',
+          caption: '',
+          priceGbp: 0,
+          ...(input.aspectRatio != null ? { aspectRatio: input.aspectRatio } : {}),
+          positionX: 0.5,
+          positionY: 0.5,
+          rotation: 0,
+          scale: 1 } }]);
+      const resolved = await resolveCanvasWrite(outcome);
+      if (resolved === 'applied' || resolved === 'queued') {
+        return { item, outcome: resolved };
+      }
+      return null;
+    },
+    [moodboard, canEdit, setMoodboard, submitBoardOps, resolveCanvasWrite],
   );
 
   const handleDeleteItem = useCallback(
@@ -608,6 +680,7 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     handlePositionCommit,
     handleAddItem,
     handleAddLookItem,
+    handleAddImportedMedia,
     handleDeleteItem,
     handleReorder,
     handleDeleteSelected,

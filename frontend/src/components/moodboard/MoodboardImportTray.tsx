@@ -45,6 +45,10 @@ const STAGE_KEY: Record<MoodboardImportJobStage, string> = {
   uploading: 'import.stageUploading',
   finalizing: 'import.stageFinalizing',
   added: 'import.stageAdded',
+  // The add op is durably queued in the offline outbox — NOT applied. The
+  // caption states the pending sync; presenting this as 'Added' would be a
+  // fabricated success (AGENTS.md §11).
+  pendingSync: 'import.stagePendingSync',
   failed: 'import.stageFailed',
 };
 
@@ -67,6 +71,10 @@ function JobTile({
   const { t } = useAppTranslation('moodboard');
   const failed = job.stage === 'failed';
   const active = ACTIVE_STAGES.has(job.stage);
+  // "Busy" is stated only while real work is in flight or a job still waits
+  // to start — an applied job or an op queued in the outbox has no work for
+  // this client to do, and announcing busy there would be untruthful.
+  const inFlight = active || job.stage === 'queued';
   const fileLabel = job.asset.filename ?? t('import.media');
 
   return (
@@ -90,8 +98,8 @@ function JobTile({
             ? t('import.retryJob', { name: fileLabel })
             : t('import.importingJob', { name: fileLabel, stage: t(STAGE_KEY[job.stage]) })
         }
-        accessibilityHint={failed ? t('import.retryHint') : t('import.busyHint')}
-        accessibilityState={failed ? { disabled: false } : { busy: true }}
+        accessibilityHint={failed ? t('import.retryHint') : inFlight ? t('import.busyHint') : undefined}
+        accessibilityState={failed ? { disabled: false } : { busy: inFlight }}
       >
         <CachedImage
           uri={job.asset.uri}
@@ -119,9 +127,11 @@ function JobTile({
             )}
           </View>
         )}
-        {/* Dismiss affordance — only on jobs the user can act on (failed or
-            still queued); active and completed jobs leave on their own. */}
-        {(failed || job.stage === 'queued') && (
+        {/* Dismiss affordance — only on jobs the user can act on (failed,
+            still queued, or waiting on the outbox drain); active and applied
+            jobs leave on their own. Dismissing a pendingSync job only clears
+            the tray row — the queued op is durable and still lands. */}
+        {(failed || job.stage === 'queued' || job.stage === 'pendingSync') && (
           <AnimatedPressable
             style={[styles.jobDismiss, { backgroundColor: colors.mediaOverlayScrim }]}
             onPress={() => onDismiss(job.id)}
@@ -164,7 +174,10 @@ export const MoodboardImportTray = React.memo(function MoodboardImportTray({
   const { t } = useAppTranslation('moodboard');
   if (jobs.length === 0) return null;
 
-  const waiting = isOffline && jobs.some((job) => job.stage === 'queued');
+  // Jobs waiting on connectivity: not yet started, or committed while the
+  // connection dropped and sitting in the outbox until the next drain.
+  const waiting = isOffline && jobs.some(
+    (job) => job.stage === 'queued' || job.stage === 'pendingSync');
 
   return (
     <View style={styles.tray}>
