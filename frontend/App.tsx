@@ -55,7 +55,7 @@ import {
   subscribeThemePreferenceChange,
 } from './src/theme/themePreference';
 import { restoreAuthSession } from './src/services/authApi';
-import { shouldGateAppLaunchOnBiometrics } from './src/store/biometricLoginGate';
+import { reprobeBiometricGateOnForeground, shouldGateAppLaunchOnBiometrics } from './src/store/biometricLoginGate';
 import { resumeCreatorUploads } from './src/creator/core/upload';
 import { reconcilePublicationAttempts } from './src/creator/publish/publicationAttemptStore';
 import { getAuthStoreGeneration, useStore } from './src/store/useStore';
@@ -557,6 +557,20 @@ export default function App() {
         // backgrounded (safety outcomes, order updates) as in-app banners.
         if (useStore.getState().isAuthenticated) {
           surfacePersistedNotifications().catch(() => undefined);
+          // Re-probe the biometric launch gate: the boot decision goes stale
+          // while the app lives — an enrolment removed mid-session would
+          // leave an explicitly-gated posture unenforced. Re-arm the pending
+          // flag only on a DEFINITE absence; the gate helper fails open on
+          // indeterminate probes (see store/biometricLoginGate.ts).
+          void reprobeBiometricGateOnForeground({
+            isAuthenticated: useStore.getState().isAuthenticated,
+            biometricLoginPending: useStore.getState().biometricLoginPending,
+            ownerId: useStore.getState().currentUser?.id ?? null,
+          }).then((reGate) => {
+            if (reGate) {
+              useStore.getState().setBiometricLoginPending(true);
+            }
+          }).catch(() => undefined);
         }
       }
     });
