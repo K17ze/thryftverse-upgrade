@@ -2,103 +2,69 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
-// Mirrors BuyerProtectionScreen layout: coverage summary card (icon + title + subtitle + detail rows),
-// "What's covered" section card with checklist, claims history placeholder, claim CTA button.
+// Mirrors BuyerProtectionScreen's benefit-first layout: the coverage panel
+// (icon + status title + coverage figure + window line + fee row), the
+// server-stated policy line, and the claim CTA. Geometry follows the final
+// composition so loading → final carries no layout shift.
 export function BuyerProtectionSkeleton() {
   const { colors } = useAppTheme();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Coverage summary card */}
-      <View style={[styles.coverageCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={styles.coverageHeader}>
-          <SkeletonLoader width={48} height={48} borderRadius={Radius.full} />
-          <View style={styles.coverageHeaderText}>
-            <SkeletonLoader width={140} height={TypographyV2.itemTitle.size} borderRadius={Radius.sm} />
-            <SkeletonLoader width={180} height={13} borderRadius={Radius.sm} style={{ marginTop: Space.sm }} />
+      {/* Coverage panel — the dominant object */}
+      <View style={[styles.coveragePanel, { backgroundColor: colors.surfaceAlt }]}>
+        <View style={styles.coverageHead}>
+          <SkeletonLoader width={28} height={28} borderRadius={Radius.sm} />
+          <View style={styles.coverageHeadText}>
+            <SkeletonLoader width={150} height={TypographyV2.itemTitle.size} borderRadius={Radius.sm} />
+            <SkeletonLoader width={110} height={TypographyV2.priceList.size} borderRadius={Radius.sm} style={{ marginTop: Space.xs }} />
+            <SkeletonLoader width={190} height={13} borderRadius={Radius.sm} style={{ marginTop: Space.xxs }} />
           </View>
         </View>
-        {/* Detail rows */}
-        <View style={styles.coverageDetails}>
-          <View style={styles.detailRow}>
-            <SkeletonLoader width={140} height={13} borderRadius={Radius.sm} />
-            <SkeletonLoader width={70} height={13} borderRadius={Radius.sm} />
-          </View>
-          <View style={styles.detailRow}>
-            <SkeletonLoader width={130} height={13} borderRadius={Radius.sm} />
-            <SkeletonLoader width={70} height={13} borderRadius={Radius.sm} />
-          </View>
-          <View style={styles.detailRow}>
-            <SkeletonLoader width={100} height={13} borderRadius={Radius.sm} />
-            <SkeletonLoader width={90} height={13} borderRadius={Radius.sm} />
-          </View>
+        {/* Fee row */}
+        <View style={styles.feeRow}>
+          <SkeletonLoader width={130} height={13} borderRadius={Radius.sm} />
+          <SkeletonLoader width={60} height={13} borderRadius={Radius.sm} />
         </View>
       </View>
 
-      {/* What's covered section */}
-      <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <SkeletonLoader width={130} height={TypographyV2.sectionTitle.size} borderRadius={Radius.sm} />
-        <View style={styles.coverageList}>
-          {Array.from({ length: 4 }).map((_, i) => (
-            <View key={i} style={styles.coverageItem}>
-              <SkeletonLoader width={18} height={18} borderRadius={Radius.full} />
-              <SkeletonLoader width={180} height={TypographyV2.body.size} borderRadius={Radius.sm} />
-            </View>
-          ))}
-        </View>
-      </View>
+      {/* Server-stated policy line */}
+      <SkeletonLoader width="82%" height={13} borderRadius={Radius.sm} />
 
       {/* Claim CTA button */}
-      <SkeletonLoader width="100%" height={52} borderRadius={Radius.full} style={{ marginTop: Space.md }} />
+      <SkeletonLoader width="100%" height={52} borderRadius={Radius.full} style={{ marginTop: Space.xs }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The screen's panels carry marginHorizontal: Space.md; the skeleton
+  // carries the same inset as container padding so the geometry matches.
   container: {
     paddingHorizontal: Space.md,
     paddingTop: Space.md,
     gap: Space.md,
   },
-  coverageCard: {
-    borderRadius: Radius.xl,
+  coveragePanel: {
     padding: Space.md,
-    borderWidth: Stroke.standard,
-  },
-  coverageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    borderRadius: Radius.xl,
     gap: Space.md,
   },
-  coverageHeaderText: {
+  coverageHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Space.smMd,
+  },
+  coverageHeadText: {
     flex: 1,
-    gap: Space.xs,
+    gap: Space.xxs,
   },
-  coverageDetails: {
-    marginTop: Space.md,
-    gap: Space.sm,
-  },
-  detailRow: {
+  feeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  sectionCard: {
-    borderRadius: Radius.xl,
-    padding: Space.md,
-    borderWidth: Stroke.standard,
-    gap: Space.sm,
-  },
-  coverageList: {
-    gap: Space.sm,
-    marginTop: Space.xs,
-  },
-  coverageItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
   },
 });

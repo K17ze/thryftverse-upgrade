@@ -462,6 +462,31 @@ export default function KYCVerificationScreen({ navigation }: Props) {
           {t('kycScreen.entryBody')}
         </Text>
 
+        {/* Quiet primer ahead of the hosted capture — what the provider
+            contract actually requires, stated by the case row this screen
+            creates: required_checks ['document', 'liveness']
+            (kycSession.ts) with require_matching_selfie (kycProvider.ts).
+            Nothing here invents a requirement the provider config does not
+            state — no document types are enumerated because the config
+            does not enumerate them. */}
+        <View style={styles.prepBlock} testID="kyc-prep-block">
+          <Text style={styles.prepTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('kycScreen.prepTitle')}
+          </Text>
+          <View style={styles.prepRow}>
+            <AppIcon concept="document" size="sm" color="textSecondary" decorative />
+            <Text style={styles.prepText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {t('kycScreen.prepDocument')}
+            </Text>
+          </View>
+          <View style={styles.prepRow}>
+            <AppIcon concept="scan" size="sm" color="textSecondary" decorative />
+            <Text style={styles.prepText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              {t('kycScreen.prepLiveness')}
+            </Text>
+          </View>
+        </View>
+
         <View style={styles.fieldGroup}>
           <AppInput
             label={t('kyc.fullNameLabel')}
@@ -599,6 +624,28 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.body.lineHeight,
       color: colors.textSecondary,
       marginTop: Space.xs },
+    // The primer is quiet utility structure: flat rows, hairline-free, one
+    // small label. It informs before the fields — it never contains an
+    // action, so it carries no surface of its own.
+    prepBlock: {
+      marginTop: Space.md,
+      gap: Space.sm },
+    prepTitle: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      lineHeight: TypographyV2.meta.lineHeight,
+      color: colors.textMuted },
+    prepRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm },
+    prepText: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+      letterSpacing: TypographyV2.body.letterSpacing,
+      lineHeight: TypographyV2.body.lineHeight,
+      color: colors.textPrimary },
     fieldGroup: {
       gap: Space.md,
       marginTop: Space.lg },

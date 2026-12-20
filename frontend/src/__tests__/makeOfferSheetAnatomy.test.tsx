@@ -472,8 +472,13 @@ describe('review fee rows — 40/60 label:value split', () => {
 });
 
 describe('explainer row — offer terms before review', () => {
+  // The card now renders through FlagshipGuidanceCard (wave 93), so the
+  // testID prop lands on an intermediate composite as well as the root View.
+  // The locked contract is the root View's geometry — select the host node.
   const explainerNode = (renderer: Renderer) =>
-    renderer.root.findAll((node) => node.props.testID === 'offer-explainer-card')[0];
+    renderer.root.findAll(
+      (node) => typeof node.type === 'string' && node.props.testID === 'offer-explainer-card'
+    )[0];
   const hasText = (renderer: Renderer, text: string) =>
     textInstances(renderer).some((node) => node.props.children === text);
 

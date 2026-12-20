@@ -1,7 +1,16 @@
 /**
  * BuyerProtectionScreen — shows buyer protection status for an order.
  *
- * Displays coverage amount, eligibility window, and claim history.
+ * Composed benefit-first (Coinbase Account Protection grammar): the dominant
+ * object is the coverage state — what the buyer has, what it covers, until
+ * when — stated from the order's real facts (fee paid, coverage ceiling,
+ * claim window). The settings rows (claims history) are demoted below, and
+ * the policy statement is server-stated: the published `buyer_protection`
+ * policy row (GET /policies/buyer_protection, seeded by migration 405) says
+ * what coverage means. Fail-closed throughout (charter §37.5): no fee, no
+ * coverage claim; no published policy row, no policy block — the surface
+ * degrades honestly instead of asserting a generic benefit.
+ *
  * Allows initiating a new protection claim with reason + description + optional
  * photo evidence. The claim API has always accepted evidenceUrls; the form now
  * collects them with the same optional-attachment posture as the order-support
@@ -19,14 +28,13 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../theme/designTokens';
+import { Space, Radius, Stroke, Numeric, FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { haptics } from '../utils/haptics';
 import { useToast } from '../context/ToastContext';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
-import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
 import { BuyerProtectionSkeleton } from '../components/skeletons/BuyerProtectionSkeleton';
 import { AppButton } from '../components/ui/AppButton';
 import { AppIcon } from '../components/common/AppIcon';
@@ -35,7 +43,9 @@ import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import {
   fetchBuyerProtection,
   createBuyerProtectionClaim,
-  type BuyerProtectionInfo } from '../services/commerceApi';
+  fetchPolicyDocument,
+  type BuyerProtectionInfo,
+  type PolicyDocument } from '../services/commerceApi';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { formatFullDate } from '../utils/dateFormat';
 import { SupportEvidenceFileList } from '../components/support/SupportEvidenceFileList';
@@ -72,6 +82,11 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
   const { orderId } = route.params;
 
   const [protection, setProtection] = React.useState<BuyerProtectionInfo | null>(null);
+  // The published buyer_protection policy — the server-stated statement of
+  // what coverage means. Null when no published row exists (fail-closed) or
+  // the fetch failed; the policy block then renders nothing, never a
+  // hardcoded benefit claim.
+  const [policy, setPolicy] = React.useState<PolicyDocument | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -103,8 +118,17 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
   const loadProtection = React.useCallback(async () => {
     try {
       setError(null);
-      const data = await fetchBuyerProtection(orderId);
+      // The protection facts and the published policy load together. The
+      // policy is fail-closed and never fails the screen: a missing row or a
+      // failed fetch resolves to null and hides the policy block — the
+      // order's own protection facts must never be held hostage to the
+      // policy document.
+      const [data, policyDoc] = await Promise.all([
+        fetchBuyerProtection(orderId),
+        fetchPolicyDocument('buyer_protection').catch(() => null),
+      ]);
       setProtection(data);
+      setPolicy(policyDoc);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('buyerProtection.loadError'));
     } finally {
@@ -200,58 +224,52 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
         refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Coverage summary — status banner with circular icon */}
-          <SettingsInfoBanner
-            tone={isCovered ? 'success' : 'info'}
-            icon="checkmark-circle-outline"
-            title={isCovered ? t('buyerProtection.protected') : t('buyerProtection.pending')}
-            description={isCovered
-              ? t('buyerProtection.coverageUpTo', { amount: formatGbp(protection!.coverageAmountGbpMinor) })
-              : t('buyerProtection.noFeePaid')}
-          />
-
+        {/* Dominant object: the coverage state. One authored panel — what the
+            buyer has and what it means, stated from the order's real facts:
+            the fee actually paid, the coverage ceiling (min of order total,
+            the £500 cap), and the claim window. Fail-closed: status
+            'not_covered' renders the honest negative — no coverage figure,
+            no window, no benefit claim. */}
+        <View style={styles.coveragePanel} testID="protection-coverage-panel">
+          <View style={styles.coverageHead}>
+            <AppIcon concept="shield" size="lg" color={isCovered ? 'successText' : 'textMuted'} decorative />
+            <View style={styles.coverageHeadText}>
+              <Text style={styles.coverageTitle}>
+                {isCovered ? t('buyerProtection.protected') : t('buyerProtection.notCoveredTitle')}
+              </Text>
+              {isCovered ? (
+                <>
+                  <Text style={styles.coverageFigure}>
+                    {formatGbp(protection!.coverageAmountGbpMinor)}
+                  </Text>
+                  <Text style={styles.coverageMeta}>
+                    {t('buyerProtection.coveredUntil', { date: formatFullDate(protection!.eligibleUntil) })}
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.coverageMeta}>{t('buyerProtection.noFeePaid')}</Text>
+              )}
+            </View>
+          </View>
           {isCovered && (
-            <SettingsSection title={t('buyerProtection.coverageDetails')}>
-              <SettingsRow title={t('buyerProtection.feePaid')} value={formatGbp(protection!.feeGbpMinor)} isFirst />
-              <SettingsRow title={t('buyerProtection.coverageAmount')} value={formatGbp(protection!.coverageAmountGbpMinor)} />
-              <SettingsRow title={t('buyerProtection.eligibleUntil')} value={formatFullDate(protection!.eligibleUntil)} isLast />
-            </SettingsSection>
+            <View style={styles.feeRow}>
+              <Text style={styles.feeLabel}>{t('buyerProtection.feePaid')}</Text>
+              <Text style={styles.feeValue}>{formatGbp(protection!.feeGbpMinor)}</Text>
+            </View>
           )}
+        </View>
 
-        {/* What's covered */}
-          <SettingsSection title={t('buyerProtection.whatsCovered')}>
-            <SettingsRow title={t('buyerProtection.coveredNotAsDescribed')} icon="checkmark-circle-outline" iconColor={colors.successText} isFirst />
-            <SettingsRow title={t('buyerProtection.coveredNotReceived')} icon="checkmark-circle-outline" iconColor={colors.successText} />
-            <SettingsRow title={t('buyerProtection.coveredCounterfeit')} icon="checkmark-circle-outline" iconColor={colors.successText} />
-            <SettingsRow title={t('buyerProtection.coveredDamaged')} icon="checkmark-circle-outline" iconColor={colors.successText} isLast />
-          </SettingsSection>
-
-        {/* Claims history */}
-        {protection && protection.claims.length > 0 && (
-            <SettingsSection title={t('buyerProtection.claimsHistory')}>
-              {protection.claims.map((claim, idx) => {
-                const claimStatusKey = CLAIM_STATE_KEYS[claim.status];
-                const claimStatusLabel = claimStatusKey ? t(claimStatusKey) : claim.status.replace(/_/g, ' ');
-                return (
-                <SettingsRow
-                  key={claim.ticketId}
-                  title={claim.topicLabel}
-                  subtitle={t('buyerProtection.updatedOn', { date: formatFullDate(claim.createdAt) })}
-                  value={claimStatusLabel}
-                  icon={claim.status === 'open' ? 'hourglass-outline' : claim.status === 'resolved' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
-                  iconColor={claim.status === 'open' ? colors.warningText : claim.status === 'resolved' ? colors.successText : colors.textMuted}
-                  isFirst={idx === 0}
-                  isLast={idx === protection.claims.length - 1}
-                  // Each row is a real ticket — deep-link to its detail.
-                  onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: claim.ticketId })}
-                  accessibilityLabel={t('buyerProtection.claimA11y', { topic: claim.topicLabel, status: claimStatusLabel })}
-                />
-                );
-              })}
-            </SettingsSection>
+        {/* Server-stated policy — the published buyer_protection row says what
+            coverage means and how a claim is reviewed. Fail-closed: no
+            published row, no block; the screen never substitutes a
+            hardcoded benefit statement for the policy. */}
+        {isCovered && policy && (
+          <Text style={styles.policySummary} testID="protection-policy-summary">
+            {policy.summary}
+          </Text>
         )}
 
-        {/* Claim form */}
+        {/* Claim path — the real action, before the reference history. */}
         {isCovered && (
           <>
             {!showClaimForm ? (
@@ -335,6 +353,32 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
           </>
         )}
 
+        {/* Claims history — demoted below the benefit surface. Each row is a
+            real ticket; unknown statuses render verbatim, never a wrong label. */}
+        {protection && protection.claims.length > 0 && (
+            <SettingsSection title={t('buyerProtection.claimsHistory')}>
+              {protection.claims.map((claim, idx) => {
+                const claimStatusKey = CLAIM_STATE_KEYS[claim.status];
+                const claimStatusLabel = claimStatusKey ? t(claimStatusKey) : claim.status.replace(/_/g, ' ');
+                return (
+                <SettingsRow
+                  key={claim.ticketId}
+                  title={claim.topicLabel}
+                  subtitle={t('buyerProtection.updatedOn', { date: formatFullDate(claim.createdAt) })}
+                  value={claimStatusLabel}
+                  icon={claim.status === 'open' ? 'hourglass-outline' : claim.status === 'resolved' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
+                  iconColor={claim.status === 'open' ? colors.warningText : claim.status === 'resolved' ? colors.successText : colors.textMuted}
+                  isFirst={idx === 0}
+                  isLast={idx === protection.claims.length - 1}
+                  // Each row is a real ticket — deep-link to its detail.
+                  onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: claim.ticketId })}
+                  accessibilityLabel={t('buyerProtection.claimA11y', { topic: claim.topicLabel, status: claimStatusLabel })}
+                />
+                );
+              })}
+            </SettingsSection>
+        )}
+
         <View style={{ height: 40 }} />
       </KeyboardAwareScrollView>
 
@@ -356,6 +400,66 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     scrollContent: {
       paddingBottom: Space.xxl },
+    // The one dominant non-media panel above the fold: the coverage state.
+    // A persistent fill is earned here — it is the status surface the whole
+    // screen exists to state (AGENTS.md §4: containment for status).
+    coveragePanel: {
+      marginHorizontal: Space.md,
+      marginTop: Space.md,
+      padding: Space.md,
+      borderRadius: Radius.xl,
+      backgroundColor: colors.surfaceAlt,
+      gap: Space.md },
+    coverageHead: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: Space.smMd },
+    coverageHeadText: {
+      flex: 1,
+      gap: Space.xxs },
+    coverageTitle: {
+      fontSize: TypographyV2.itemTitle.size,
+      lineHeight: TypographyV2.itemTitle.lineHeight,
+      fontFamily: TypographyV2.itemTitle.fontFamily,
+      color: colors.textPrimary },
+    // The coverage figure is the panel's dominant fact — the money band's
+    // list rung, tabular (one numeric grammar, per the design tokens).
+    coverageFigure: {
+      ...Numeric.priceList,
+      fontFamily: FontFamily.bold,
+      fontSize: TypographyV2.priceList.size,
+      lineHeight: TypographyV2.priceList.lineHeight,
+      color: colors.textPrimary },
+    coverageMeta: {
+      fontSize: TypographyV2.metaCopy.size,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
+      fontFamily: TypographyV2.metaCopy.fontFamily,
+      color: colors.textSecondary },
+    feeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: Space.md },
+    feeLabel: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary },
+    feeValue: {
+      ...Numeric.numericMeta,
+      fontFamily: FontFamily.semibold,
+      fontSize: TypographyV2.numericMeta.size,
+      lineHeight: TypographyV2.numericMeta.lineHeight,
+      color: colors.textPrimary },
+    // Server-stated policy prose — the disclosure role is the quietest rung
+    // on the surface by design (legal text must not shout).
+    policySummary: {
+      marginHorizontal: Space.md,
+      marginTop: Space.md,
+      fontSize: TypographyV2.disclosure.size,
+      lineHeight: TypographyV2.disclosure.lineHeight,
+      fontFamily: TypographyV2.disclosure.fontFamily,
+      color: colors.textMuted },
     errorContainer: {
       flex: 1,
       alignItems: 'center',

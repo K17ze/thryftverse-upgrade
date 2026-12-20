@@ -1133,6 +1133,43 @@ export async function createBuyerProtectionClaim(
   return payload.claim;
 }
 
+/* ─── Policy documents — the server-stated disclosure channel ─── */
+
+export interface PolicyDocument {
+  policyKey: string;
+  version: number;
+  title: string;
+  /** Short server-authored statement of what the policy covers. */
+  summary: string;
+  body: string;
+  publishedAt: string | null;
+}
+
+/**
+ * GET /policies/:policyKey — the published policy document, or null when no
+ * published row exists (404 POLICY_NOT_FOUND).
+ *
+ * This is the client seam of the server-stated copy channel for the
+ * disclosure/trust family: protection terms and policy statements render
+ * from the published `policy_documents` row (seeded by migration 405 for
+ * buyer_protection), never from client copy. Fail-closed (charter §37.5,
+ * the same posture as the PDP's protectionPolicy projection): no published
+ * row means null, and the calling surface renders no claim — a missing
+ * policy never falls back to a hardcoded benefit statement.
+ */
+export async function fetchPolicyDocument(policyKey: string): Promise<PolicyDocument | null> {
+  try {
+    const payload = await fetchJson<{ ok: true; policy: PolicyDocument }>(
+      `/policies/${encodeURIComponent(policyKey)}`
+    );
+    return payload.policy;
+  } catch (err) {
+    const parsed = parseApiError(err, 'Could not load the policy');
+    if (parsed.status === 404) return null;
+    throw err;
+  }
+}
+
 /* ─── Seller Analytics ─── */
 
 /**

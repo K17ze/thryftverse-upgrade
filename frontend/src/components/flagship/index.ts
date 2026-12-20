@@ -23,6 +23,8 @@ export type {
   StateCopyContext,
 } from './stateCopyRegistry';
 export { FlagshipDangerZone } from './FlagshipDangerZone';
+export { FlagshipGuidanceCard } from './FlagshipGuidanceCard';
+export type { FlagshipGuidanceCardProps } from './FlagshipGuidanceCard';
 export { FlagshipFormSection } from './FlagshipFormSection';
 export type { FlagshipFormSectionVariant } from './FlagshipFormSection';
 export { FlagshipNavigationRow } from './FlagshipNavigationRow';

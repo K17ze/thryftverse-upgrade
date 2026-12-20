@@ -1,10 +1,6 @@
-import { View, Text, StyleSheet } from 'react-native';
-import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { FlagshipGuidanceCard } from '../flagship/FlagshipGuidanceCard';
 
 export interface MakeOfferExplainerCardProps {
   /** Seller-declared offer floor in GBP — null when the listing has none. */
@@ -22,55 +18,37 @@ export interface MakeOfferExplainerCardProps {
  * Explains the seller's options and the offer window before review.
  * The full-screen composer lets buyers pick the window. The listing
  * detail sheet uses a fixed window, so its copy states that duration.
+ *
+ * Rendered through the family's one guidance primitive
+ * (FlagshipGuidanceCard): the offer terms are step-once dismissible
+ * guidance, and the dismissal ledger is the repo's persisted-flags grammar
+ * (services/guidanceDismissal). The card grammar — surfaceAlt fill, hairline
+ * top rule, minHeight — lives in the primitive; this file owns only the
+ * offer copy and its facts.
  */
 export function MakeOfferExplainerCard({ offerFloorGbp, expiryHours, authorIsSeller = false }: MakeOfferExplainerCardProps) {
-  const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
 
+  const lines: string[] = [
+    expiryHours == null
+      ? t(authorIsSeller
+        ? 'offers:make.explainer.sellerHowItWorks'
+        : 'offers:make.explainer.howItWorks')
+      : t(authorIsSeller
+        ? 'offers:make.explainer.sellerFixedExpiry'
+        : 'offers:make.explainer.fixedExpiry', { hours: expiryHours }),
+  ];
+  if (offerFloorGbp != null) {
+    lines.push(t('offers:make.explainer.withFloor', { amount: formatFromFiat(offerFloorGbp, 'GBP') }));
+  }
+
   return (
-    <View
+    <FlagshipGuidanceCard
+      guideId="make-offer-explainer"
       testID="offer-explainer-card"
-      style={[styles.explainerCard, { backgroundColor: colors.surfaceAlt, borderTopColor: colors.borderSubtle }]}
-    >
-      <View style={styles.explainerLine}>
-        <AppIcon name="information-circle-outline" size="sm" color="textSecondary" accessible={false} />
-        <Text style={[styles.contextText, { color: colors.textSecondary }]}>
-          {expiryHours == null
-            ? t(authorIsSeller
-              ? 'offers:make.explainer.sellerHowItWorks'
-              : 'offers:make.explainer.howItWorks')
-            : t(authorIsSeller
-              ? 'offers:make.explainer.sellerFixedExpiry'
-              : 'offers:make.explainer.fixedExpiry', { hours: expiryHours })}
-        </Text>
-      </View>
-      {offerFloorGbp != null ? (
-        <View style={styles.explainerLine}>
-          <Text style={[styles.contextText, { color: colors.textSecondary }]}>
-            {t('offers:make.explainer.withFloor', { amount: formatFromFiat(offerFloorGbp, 'GBP') })}
-          </Text>
-        </View>
-      ) : null}
-    </View>
+      lines={lines}
+      dismissLabel={t('offers:make.explainer.dismiss')}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  explainerCard: {
-    minHeight: Control.explainerRow,
-    marginTop: Space.md,
-    paddingVertical: Space.smPlus,
-    paddingHorizontal: Space.md,
-    borderRadius: Radius.md,
-    borderTopWidth: Stroke.hairline,
-    gap: Space.sm },
-  explainerLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Space.xsSm },
-  contextText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily },
-});

@@ -3676,7 +3676,8 @@
         "fixedExpiry": "The seller can accept, decline or counter. Your offer expires after {{hours}} hours.",
         "sellerHowItWorks": "They can accept, decline or counter. Your offer stays valid for the time you choose below.",
         "sellerFixedExpiry": "They can accept, decline or counter. Your offer expires after {{hours}} hours.",
-        "withFloor": "This listing has a minimum offer of {{amount}}."
+        "withFloor": "This listing has a minimum offer of {{amount}}.",
+        "dismiss": "Got it"
       },
       "expiry": {
         "validFor": "Valid for",
@@ -16696,7 +16697,9 @@
     "buyerProtection": {
       "protected": "You're protected",
       "pending": "Protection pending",
+      "notCoveredTitle": "Not covered",
       "coverageUpTo": "Coverage up to {{amount}}",
+      "coveredUntil": "Covered until {{date}}",
       "noFeePaid": "No buyer protection fee was paid",
       "coverageDetails": "Coverage details",
       "feePaid": "Protection fee paid",
@@ -17220,6 +17223,9 @@
       "verifyAgain": "Verify again",
       "verifyAgainA11y": "Start verification again",
       "entryBody": "We need to confirm who you are before you can sell and trade on Thryftverse.",
+      "prepTitle": "What you'll need",
+      "prepDocument": "A photo ID",
+      "prepLiveness": "A live face scan",
       "legalNameRequired": "Legal full name is required",
       "dobRequired": "Date of birth is required",
       "dobFormat": "Use DD/MM/YYYY format",
