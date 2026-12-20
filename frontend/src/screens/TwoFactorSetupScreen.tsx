@@ -19,7 +19,8 @@ import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { parseApiError } from '../lib/apiClient';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { requestTwoFactorEnrollment, verifyTwoFactorEnrollment, disableTwoFactor } from '../services/authApi';
+import { requestTwoFactorEnrollment, verifyTwoFactorEnrollment, disableTwoFactor, regenerateTwoFactorRecoveryCodes } from '../services/authApi';
+import { shareTwoFactorRecoveryCodes } from '../services/twoFactorRecoveryExport';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { FlagshipStickyFooter } from '../components/flagship/FlagshipStickyFooter';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -31,7 +32,7 @@ import * as Clipboard from 'expo-clipboard';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TwoFactorSetup'>;
 
-type Phase = 'setup' | 'verify' | 'recovery' | 'disable' | 'disable-confirm';
+type Phase = 'setup' | 'verify' | 'recovery' | 'disable' | 'disable-confirm' | 'regenerate';
 
 const OTP_CELLS = 6;
 
@@ -59,12 +60,19 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const [disableCode, setDisableCode] = useState('');
   const [disableRecoveryCode, setDisableRecoveryCode] = useState('');
   const [isDisabling, setIsDisabling] = useState(false);
+  // Regeneration proof — the SAME input grammar as disable, kept separate so
+  // a failed regeneration never clears what the user typed for disabling.
+  const [regenCode, setRegenCode] = useState('');
+  const [regenRecoveryCode, setRegenRecoveryCode] = useState('');
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const otpRefs = useRef<(TextInput | null)[]>([]);
   const [otpDigits, setOtpDigits] = useState<string[]>(Array(OTP_CELLS).fill(''));
 
   const canVerify = otpDigits.join('').length === OTP_CELLS && !isLoadingEnrollment && !isVerifying;
   const canDisable = (disableCode.trim().length > 0 || disableRecoveryCode.trim().length > 0) && !isDisabling;
+  const canRegenerate = (regenCode.trim().length > 0 || regenRecoveryCode.trim().length > 0) && !isRegenerating;
 
   // ── Sensitive value cleanup on unmount ──
   useEffect(() => {
@@ -77,6 +85,8 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
       setRecoveryCodes([]);
       setDisableCode('');
       setDisableRecoveryCode('');
+      setRegenCode('');
+      setRegenRecoveryCode('');
     };
   }, []);
 
@@ -200,6 +210,19 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     setTimeout(() => setCodesCopied(false), 3000);
   };
 
+  const handleExportRecoveryCodes = async () => {
+    if (recoveryCodes.length === 0 || isExporting) return;
+    setIsExporting(true);
+    try {
+      await shareTwoFactorRecoveryCodes(recoveryCodes);
+    } catch (error) {
+      const parsed = parseApiError(error, t('twoFactor.setup.recovery.exportError'));
+      show(parsed.message, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleRecoveryDone = () => {
     // Clear sensitive recovery codes from state before leaving
     setRecoveryCodes([]);
@@ -208,6 +231,37 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     setQrDataUrl('');
     setOtpDigits(Array(OTP_CELLS).fill(''));
     navigation.goBack();
+  };
+
+  // Re-issue the backup code set WITHOUT disabling 2FA. The server requires
+  // proof of the current factor and invalidates the old set in the same
+  // transaction — on success the new codes land in the one-time 'recovery'
+  // display, exactly as at activation.
+  const handleRegenerate = async () => {
+    const normalizedCode = regenCode.replace(/\s+/g, '').trim();
+    const normalizedRecovery = regenRecoveryCode.trim().toUpperCase();
+    if (!normalizedCode && !normalizedRecovery) {
+      show(t('twoFactor.setup.regenerate.toast.needProof'), 'error');
+      return;
+    }
+    setIsRegenerating(true);
+    try {
+      const result = await regenerateTwoFactorRecoveryCodes({
+        code: normalizedCode || undefined,
+        recoveryCode: normalizedRecovery || undefined });
+      setRecoveryCodes(result.recoveryCodes);
+      setRegenCode('');
+      setRegenRecoveryCode('');
+      setPhase('recovery');
+      haptic.medium();
+      show(t('twoFactor.setup.regenerate.toast.done'), 'success');
+    } catch (error) {
+      const parsed = parseApiError(error, t('twoFactor.setup.regenerate.error'));
+      show(parsed.message, 'error');
+      haptic.light();
+    } finally {
+      setIsRegenerating(false);
+    }
   };
 
   const handleDisable2FA = async () => {
@@ -243,6 +297,10 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     } else if (phase === 'disable-confirm') {
       setDisableCode('');
       setDisableRecoveryCode('');
+      setPhase('disable');
+    } else if (phase === 'regenerate') {
+      setRegenCode('');
+      setRegenRecoveryCode('');
       setPhase('disable');
     } else {
       navigation.goBack();
@@ -293,6 +351,55 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
           onPress={() => { haptic.medium(); setPhase('disable-confirm'); }}
           variant="secondary"
           size="md"
+        />
+      </View>
+
+      {/* Lost or untrusted backup codes used to mean disabling 2FA
+          entirely. Regeneration re-issues the set (old codes die in the
+          same transaction) with 2FA staying on. */}
+      <View style={{ marginTop: Space.sm }}>
+        <AppButton
+          title={t('twoFactor.setup.regenerate.cta')}
+          onPress={() => { haptic.light(); setPhase('regenerate'); }}
+          variant="ghost"
+          size="md"
+        />
+      </View>
+    </>
+  );
+
+  // ── Phase: regenerate (proof of current factor, then one-time display) ──
+  const renderRegenerate = () => (
+    <>
+      <View style={styles.phaseIntro}>
+        <Text style={styles.phaseTitle}>{t('twoFactor.setup.regenerate.title')}</Text>
+        <Text style={[styles.phaseBody, { color: colors.textSecondary }]}>
+          {t('twoFactor.setup.regenerate.body')}
+        </Text>
+      </View>
+
+      <View style={styles.disableForm}>
+        <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{t('twoFactor.setup.confirm.authenticatorLabel')}</Text>
+        <TextInput
+          style={[styles.textInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
+          value={regenCode}
+          onChangeText={(v) => setRegenCode(v.replace(/\D/g, '').slice(0, 6))}
+          keyboardType="number-pad"
+          placeholder="123456"
+          placeholderTextColor={colors.textMuted}
+          maxLength={6}
+          editable={!isRegenerating}
+        />
+        <Text style={[styles.inputDivider, { color: colors.textMuted }]}>{t('twoFactor.setup.confirm.or')}</Text>
+        <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{t('twoFactor.setup.confirm.recoveryLabel')}</Text>
+        <TextInput
+          style={[styles.textInput, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surface }]}
+          value={regenRecoveryCode}
+          onChangeText={setRegenRecoveryCode}
+          placeholder="XXXX-XXXX-XXXX-XXXX"
+          placeholderTextColor={colors.textMuted}
+          autoCapitalize="characters"
+          editable={!isRegenerating}
         />
       </View>
     </>
@@ -524,6 +631,22 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
             {codesCopied ? t('twoFactor.setup.recovery.copied') : t('twoFactor.setup.recovery.copyAll')}
           </Text>
         </AnimatedPressable>
+        {/* Save-to-files — the established export grammar (cache dir → write
+            → share sheet). The clipboard is ephemeral; a file survives. */}
+        <AnimatedPressable
+          onPress={() => void handleExportRecoveryCodes()}
+          style={[styles.recoveryActionBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+          scaleValue={0.97}
+          hapticFeedback="light"
+          disabled={isExporting}
+          accessibilityRole="button"
+          accessibilityLabel={t('twoFactor.setup.recovery.exportA11y')}
+        >
+          <AppIcon name="share" size={IconSize.sm} color="textPrimary" opticalCenter accessible={false} />
+          <Text style={[styles.recoveryActionText, { color: colors.textPrimary }]}>
+            {t('twoFactor.setup.recovery.exportAll')}
+          </Text>
+        </AnimatedPressable>
       </View>
 
       <Text style={[styles.recoveryWarning, { color: colors.textMuted }]}>
@@ -532,7 +655,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     </>
   );
 
-  const showFooter = phase === 'verify' || phase === 'disable-confirm' || phase === 'recovery';
+  const showFooter = phase === 'verify' || phase === 'disable-confirm' || phase === 'recovery' || phase === 'regenerate';
 
   const footerActions = (() => {
     if (phase === 'verify') {
@@ -556,6 +679,14 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
         label: t('twoFactor.setup.footer.savedCodes'),
         onPress: handleRecoveryDone,
         variant: 'primary' as const }];
+    }
+    if (phase === 'regenerate') {
+      return [{
+        label: isRegenerating ? t('twoFactor.setup.regenerate.submitting') : t('twoFactor.setup.regenerate.submit'),
+        onPress: () => void handleRegenerate(),
+        variant: 'primary' as const,
+        disabled: !canRegenerate,
+        loading: isRegenerating }];
     }
     return [];
   })();
@@ -588,6 +719,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
             {phase === 'setup' && renderSetup()}
             {phase === 'verify' && renderVerify()}
             {phase === 'recovery' && renderRecovery()}
+            {phase === 'regenerate' && renderRegenerate()}
           </View>
       </KeyboardAwareScrollView>
     </FlagshipScreen>

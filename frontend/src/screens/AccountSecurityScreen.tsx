@@ -33,6 +33,7 @@ import {
   listUserPasskeys,
   removeUserPasskey,
   type PasskeyInfo } from '../services/passkeyApi';
+import { SettingsSection } from '../components/settings/SettingsSection';
 import { formatShortDate } from '../utils/dateFormat';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
@@ -359,11 +360,12 @@ export default function AccountSecurityScreen({ navigation }: Props) {
         </View>
       )}
 
-      {/* ── Sessions section ────────────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-          {activeSessions.length === 0 ? t('security.sessions.emptyTitle') : t('security.sessions.title')}
-        </Text>
+      {/* ── Sessions section — the locked settings grammar (grouped card +
+          compact uppercase header), inherited from SettingsSection rather
+          than hand-rolled here. ─────────────────────────────────────── */}
+      <SettingsSection
+        title={activeSessions.length === 0 ? t('security.sessions.emptyTitle') : t('security.sessions.title')}
+      >
         {otherSessions.length > 0 && (
           <FlagshipNavigationRow
             title={t('security.sessions.revokeOthers')}
@@ -393,13 +395,10 @@ export default function AccountSecurityScreen({ navigation }: Props) {
             {t('security.sessions.empty')}
           </Text>
         )}
-      </View>
+      </SettingsSection>
 
       {/* ── Recovery section (restrained, no decorative danger zone) ── */}
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-          {t('security.accountAccess')}
-        </Text>
+      <SettingsSection title={t('security.accountAccess')}>
         <FlagshipNavigationRow
           title={t('security.passkeys.add')}
           disabled={!isPasskeySupported() || registeringPasskey}
@@ -432,10 +431,10 @@ export default function AccountSecurityScreen({ navigation }: Props) {
           accessibilityLabel={t('security.recovery.rowA11y')}
           accessibilityHint={t('security.recovery.rowHint')}
         />
-      </View>
+      </SettingsSection>
 
       {/* ── Support (restrained secondary) ──────────────────────────── */}
-      <View style={styles.section}>
+      <SettingsSection title={t('security.support.sectionTitle')}>
         <FlagshipNavigationRow
           title={t('security.support.title')}
           icon="chatbubble-outline"
@@ -444,7 +443,7 @@ export default function AccountSecurityScreen({ navigation }: Props) {
           accessibilityLabel={t('security.support.a11y')}
           accessibilityHint={t('security.support.hint')}
         />
-      </View>
+      </SettingsSection>
       </ScrollView>
 
       <ConfirmationSheet
@@ -551,15 +550,9 @@ function createStyles(colors: ThemeColors) {
     interventionAction: {
       marginTop: Space.xs,
       alignSelf: 'flex-start' },
-    section: {
-      marginBottom: Space.lg },
-    sectionTitle: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      textTransform: 'uppercase',
-      marginBottom: Space.sm,
-      paddingHorizontal: Space.md },
+    // Section geometry now belongs to SettingsSection (the locked settings
+    // grammar) — the hand-rolled section/sectionTitle pair this screen used
+    // to carry is gone.
     sessionRow: {
       flexDirection: 'row',
       alignItems: 'center',

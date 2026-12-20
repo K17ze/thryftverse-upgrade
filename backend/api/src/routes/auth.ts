@@ -1877,6 +1877,138 @@ export const registerAuthRoutes = ({ app, db, redis, queueNotification, fraudSha
     }
   });
 
+  // ── POST /auth/2fa/recovery-codes/regenerate ────────────────────────
+  // Re-issue the TOTP backup code set for a user who has 2FA on but no
+  // longer holds (or no longer trusts) the codes shown once at activation.
+  // The backend has always generated a set on /auth/2fa/verify and validated
+  // codes on the login/disable paths — what was missing was any way to get a
+  // new set WITHOUT disabling 2FA entirely, so a lost-code user's only
+  // option was to tear down their factor.
+  //
+  // Security contract:
+  //   - Proof of the CURRENT factor is required (authenticator code or an
+  //     existing recovery code) — a stolen session alone must not be able to
+  //     mint codes an attacker keeps while the owner still has theirs.
+  //   - The old set is deleted in the SAME transaction, so regeneration
+  //     invalidates every previous code atomically.
+  //   - The new codes are returned exactly once (this response). Only hashes
+  //     are stored — the server can never re-display them, which is why the
+  //     UI must say so truthfully.
+  app.post(
+    '/auth/2fa/recovery-codes/regenerate',
+    {
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: '1 minute',
+        },
+      },
+    },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      if (!request.authUser) {
+        reply.code(401);
+        return {
+          ok: false,
+          error: 'Unauthorized',
+        };
+      }
+
+      if (await isProtectedChangeHoldActive(request.authUser.userId)) {
+        reply.code(423);
+        return {
+          ok: false,
+          error: 'Account recovery is in progress — security changes are temporarily locked',
+          code: 'PROTECTED_CHANGE_HELD',
+        };
+      }
+
+      const bodySchema = z.object({
+        code: z.string().trim().min(4).max(12).optional(),
+        recoveryCode: z.string().trim().min(6).max(32).optional(),
+      });
+
+      const payload = bodySchema.parse(request.body ?? {});
+      if (!payload.code && !payload.recoveryCode) {
+        reply.code(400);
+        return {
+          ok: false,
+          error: 'A current authenticator code or recovery code is required to regenerate recovery codes',
+          code: 'TWO_FACTOR_PROOF_REQUIRED',
+        };
+      }
+
+      const client = await db.connect();
+
+      try {
+        await client.query('BEGIN');
+
+        const user = await loadAuthUserById(client, request.authUser.userId, true);
+        if (!user) {
+          await client.query('ROLLBACK');
+          reply.code(404);
+          return {
+            ok: false,
+            error: 'User not found',
+          };
+        }
+
+        if (!user.two_factor_enabled) {
+          await client.query('ROLLBACK');
+          reply.code(409);
+          return {
+            ok: false,
+            error: 'Two-factor authentication is not enabled for this account',
+            code: 'TWO_FACTOR_NOT_ENABLED',
+          };
+        }
+
+        // Same proof grammar as /auth/2fa/disable: the current factor, not
+        // session possession, authorises this security change.
+        const validation = payload.recoveryCode
+          ? await validateRecoveryCodeForUser(client, user.id, payload.recoveryCode)
+          : await validateTwoFactorTokenForUser(client, user, payload.code ?? '', redis);
+
+        if (!validation.ok) {
+          await client.query('ROLLBACK');
+          reply.code(validation.status ?? 401);
+          return {
+            ok: false,
+            error: validation.error ?? 'Two-factor authentication failed',
+            code: validation.code,
+          };
+        }
+
+        const recoveryCodes = generateRecoveryCodes(8);
+
+        // Invalidate the old set in the same transaction the new one lands
+        // in — regeneration must never leave two live sets.
+        await client.query('DELETE FROM user_recovery_codes WHERE user_id = $1', [user.id]);
+        for (const code of recoveryCodes) {
+          await client.query(
+            `
+              INSERT INTO user_recovery_codes (user_id, code_hash)
+              VALUES ($1, $2)
+            `,
+            [user.id, hashOpaqueValue(code)]
+          );
+        }
+
+        await client.query('COMMIT');
+
+        return {
+          ok: true,
+          message: 'Recovery codes regenerated',
+          recoveryCodes,
+        };
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+  );
+
   // ── POST /auth/oauth/google ────────────────────────────────────────
   app.post(
     '/auth/oauth/google',

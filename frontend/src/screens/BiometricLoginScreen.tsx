@@ -13,6 +13,7 @@ import { Control, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { restoreAuthSession } from '../services/authApi';
 import { track } from '../analytics';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 /**
  * Biometric login gate for returning users.
@@ -33,34 +34,38 @@ import { track } from '../analytics';
  */
 
 /**
- * Maps an expo-local-authentication failure code to the sentence the screen
- * renders. Kept pure and exported so the mapping is testable without
- * mounting the screen. Every branch names the real outcome — a cancelled
- * prompt, a device lockout, a removed enrolment and a device without a
- * passcode are different situations and must not collapse into "failed".
+ * Maps an expo-local-authentication failure code to the locale key of the
+ * sentence the screen renders (resolved under
+ * `settings:security.biometricLogin.error.*`). Kept pure and exported so the
+ * mapping is testable without mounting the screen. Every branch names the
+ * real outcome — a cancelled prompt, a device lockout, a removed enrolment
+ * and a device without a passcode are different situations and must not
+ * collapse into "failed". The copy itself lives in the catalogue so the
+ * screen is not English-hardcoded.
  */
-export function localAuthErrorMessage(errorCode: string | undefined): string {
+export function localAuthErrorMessageKey(errorCode: string | undefined): string {
   switch (errorCode) {
     case 'user_cancel':
     case 'app_cancel':
     case 'system_cancel':
-      return 'Authentication cancelled';
+      return 'security.biometricLogin.error.cancelled';
     case 'user_fallback':
-      return 'Password fallback selected';
+      return 'security.biometricLogin.error.fallback';
     case 'lockout':
-      return 'Too many attempts — biometric sign-in is temporarily locked on this device.';
+      return 'security.biometricLogin.error.lockout';
     case 'not_enrolled':
     case 'not_available':
-      return 'Biometric sign-in is no longer set up on this device.';
+      return 'security.biometricLogin.error.notEnrolled';
     case 'passcode_not_set':
-      return 'Set a device passcode first — biometric sign-in needs it as a fallback.';
+      return 'security.biometricLogin.error.passcodeNotSet';
     default:
-      return 'Authentication failed';
+      return 'security.biometricLogin.error.failed';
   }
 }
 export default function BiometricLoginScreen() {
   const navigation = useNavigation<any>();
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('settings');
   const currentUser = useStore((state) => state.currentUser);
   const setBiometricLoginPending = useStore((state) => state.setBiometricLoginPending);
   const logout = useStore((state) => state.logout);
@@ -110,10 +115,12 @@ export default function BiometricLoginScreen() {
     track('biometric_login_attempted');
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: `Welcome back${currentUser?.username ? ', ' + currentUser.username : ''}`,
-        fallbackLabel: 'Use password',
+        promptMessage: currentUser?.username
+          ? t('security.biometricLogin.osPromptWithName', { name: currentUser.username })
+          : t('security.biometricLogin.osPrompt'),
+        fallbackLabel: t('security.biometricLogin.usePassword'),
         disableDeviceFallback: false,
-        cancelLabel: 'Cancel' });
+        cancelLabel: t('security.biometricLogin.cancel') });
       if (result.success) {
         // Refresh the live session in the background — the restored snapshot
         // is already in the store, so the user sees the app immediately.
@@ -123,13 +130,13 @@ export default function BiometricLoginScreen() {
         handleSuccess();
         return;
       }
-      setError(localAuthErrorMessage(result.error));
+      setError(t(localAuthErrorMessageKey(result.error)));
     } catch {
-      setError('Authentication failed');
+      setError(t('security.biometricLogin.error.failed'));
     } finally {
       setIsAuthenticating(false);
     }
-  }, [currentUser?.username, handleSuccess, isAuthenticating]);
+  }, [currentUser?.username, handleSuccess, isAuthenticating, t]);
 
   // Auto-prompt exactly once when hardware is confirmed available. Without
   // the one-shot guard, a cancelled/failed attempt flips isAuthenticating
@@ -177,12 +184,12 @@ export default function BiometricLoginScreen() {
         />
 
         <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityRole="header">
-          Welcome back
+          {t('security.biometricLogin.welcome')}
         </Text>
         <Text style={styles.subtitle} maxFontSizeMultiplier={1.4}>
           {currentUser?.username
-            ? `Authenticate to continue, ${currentUser.username}.`
-            : 'Authenticate to continue.'}
+            ? t('security.biometricLogin.promptWithName', { name: currentUser.username })
+            : t('security.biometricLogin.prompt')}
         </Text>
 
         {error ? (
@@ -196,15 +203,15 @@ export default function BiometricLoginScreen() {
         ) : null}
 
         <AppButton
-          title={isAuthenticating ? 'Authenticating...' : 'Authenticate'}
+          title={isAuthenticating ? t('security.biometricLogin.authenticating') : t('security.biometricLogin.authenticate')}
           onPress={authenticate}
           variant="primary"
           size="lg"
           loading={isAuthenticating}
           disabled={isAuthenticating}
           style={styles.authButton}
-          accessibilityLabel="Authenticate with biometrics"
-          accessibilityHint="Opens Face ID, Touch ID, or fingerprint prompt"
+          accessibilityLabel={t('security.biometricLogin.authA11y')}
+          accessibilityHint={t('security.biometricLogin.authHint')}
           hapticFeedback="medium"
         />
 
@@ -212,11 +219,11 @@ export default function BiometricLoginScreen() {
           style={styles.fallbackBtn}
           onPress={handleFallbackToSignIn}
           accessibilityRole="button"
-          accessibilityLabel="Sign in manually"
-          accessibilityHint="Skips biometric authentication and goes to the sign-in screen"
+          accessibilityLabel={t('security.biometricLogin.manualA11y')}
+          accessibilityHint={t('security.biometricLogin.manualHint')}
         >
           <Text style={styles.fallbackText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            Sign in manually
+            {t('security.biometricLogin.signInManually')}
           </Text>
         </AnimatedPressable>
       </View>

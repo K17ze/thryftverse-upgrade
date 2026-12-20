@@ -264,6 +264,12 @@ interface TwoFactorDisableResponse {
   message: string;
 }
 
+interface TwoFactorRecoveryCodesRegenerateResponse {
+  ok: true;
+  message: string;
+  recoveryCodes: string[];
+}
+
 export interface TwoFactorEnrollmentResult {
   issuer: string;
   accountName: string;
@@ -1044,6 +1050,44 @@ export async function verifyTwoFactorEnrollment(code: string): Promise<TwoFactor
     throw new Error(payload.error);
   } catch (error) {
     throw new Error(toFriendlyError(error, 'Unable to verify two-factor setup right now.'));
+  }
+}
+
+/**
+ * Re-issue the TOTP backup code set (the endpoint returns the new codes
+ * exactly once — the server stores hashes only and can never show them
+ * again). Proof of the CURRENT factor is required, mirroring disable:
+ * `DisableTwoFactorInput` is the same wire grammar. The old set is
+ * invalidated server-side in the same transaction the new one lands in.
+ */
+export async function regenerateTwoFactorRecoveryCodes(
+  input: DisableTwoFactorInput,
+): Promise<TwoFactorVerificationResult> {
+  if (!input.code && !input.recoveryCode) {
+    throw new Error('Two-factor code or recovery code is required.');
+  }
+
+  try {
+    const payload = await fetchJson<TwoFactorRecoveryCodesRegenerateResponse | AuthFailureResponse>(
+      '/auth/2fa/recovery-codes/regenerate',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+      AUTH_FAIL_FAST,
+    );
+
+    if ('ok' in payload && payload.ok === true) {
+      return {
+        message: payload.message,
+        recoveryCodes: payload.recoveryCodes,
+      };
+    }
+
+    throw new Error(payload.error);
+  } catch (error) {
+    throw new Error(toFriendlyError(error, 'Unable to regenerate recovery codes right now.'));
   }
 }
 

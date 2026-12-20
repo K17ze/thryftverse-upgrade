@@ -305,7 +305,16 @@ export default function AppNavigator() {
   return (
     <View style={{ flex: 1 }}>
     <Stack.Navigator
-      key={isAuthenticated ? 'authenticated' : 'anonymous'}
+      // The key includes the biometric gate state, not just auth: the boot
+      // path sets the pending flag before this navigator first mounts, so
+      // the gate reads as the initial route. A MID-SESSION flip (the
+      // foreground re-probe re-arming the gate when enrolment vanished —
+      // see store/biometricLoginGate.ts) cannot ride initialRouteName
+      // alone; changing the key remounts the stack onto the gate exactly
+      // like an auth transition does.
+      key={isAuthenticated
+        ? (biometricLoginPending ? 'biometric-pending' : 'authenticated')
+        : 'anonymous'}
       initialRouteName={initialRoute}
       screenOptions={pushScreenOptions}
       layout={ScreenBoundaryLayout}

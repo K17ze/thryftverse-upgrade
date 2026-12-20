@@ -24,6 +24,23 @@ vi.mock('../hooks/useBiometricGate', () => ({
   isBiometricAvailable: gate.isBiometricAvailable,
 }));
 
+// The foreground re-probe talks to the native module directly (the same
+// hasHardware + isEnrolled vocabulary the boot gate uses) and reads the
+// stored device-scoped preference — both mocked at their boundaries so the
+// decision logic under test is the helper's, not the platform's.
+const localAuth = vi.hoisted(() => ({
+  hasHardwareAsync: vi.fn(),
+  isEnrolledAsync: vi.fn(),
+}));
+vi.mock('expo-local-authentication', () => ({
+  hasHardwareAsync: localAuth.hasHardwareAsync,
+  isEnrolledAsync: localAuth.isEnrolledAsync,
+}));
+const settingsPrefs = vi.hoisted(() => ({ getStoredSettingsPreferences: vi.fn() }));
+vi.mock('../preferences/settingsPreferences', () => ({
+  getStoredSettingsPreferences: settingsPrefs.getStoredSettingsPreferences,
+}));
+
 // Store-level mocks follow profileHydrationGeneration.test.ts: the real
 // Zustand store runs, the external observers (analytics, profile API,
 // snapshot persistence) are mocked at their boundaries.
@@ -48,7 +65,8 @@ vi.mock('../analytics', () => ({
   track: vi.fn(),
 }));
 
-import { shouldGateAppLaunchOnBiometrics } from '../store/biometricLoginGate';
+import { Platform } from 'react-native';
+import { reprobeBiometricGateOnForeground, shouldGateAppLaunchOnBiometrics } from '../store/biometricLoginGate';
 import { useStore } from '../store/useStore';
 
 const restoredSnapshot = {
@@ -103,6 +121,83 @@ describe('biometric app-launch gate decision', () => {
       biometricLoginEnabled: true,
       snapshot: restoredSnapshot,
     })).resolves.toBe(false);
+  });
+});
+
+/**
+ * The foreground re-probe — the boot gate goes stale while the app lives.
+ * An enrolment removed mid-session must re-arm the gate (the caller sets
+ * `biometricLoginPending`, the navigator routes through BiometricLoginScreen,
+ * and that screen's existing unavailable-hardware fallback resolves it
+ * honestly). Only a DEFINITE absence re-gates; web and indeterminate probes
+ * refuse, exactly like the boot gate's fail-open rule.
+ */
+describe('biometric foreground re-probe', () => {
+  const input = { isAuthenticated: true, biometricLoginPending: false, ownerId: 'user-a' };
+
+  beforeEach(() => {
+    // The helper gates out on web; the tests exercise the native decision.
+    (Platform as { OS: string }).OS = 'ios';
+    gate.isBiometricAvailable.mockReset();
+    localAuth.hasHardwareAsync.mockReset();
+    localAuth.isEnrolledAsync.mockReset();
+    settingsPrefs.getStoredSettingsPreferences.mockReset();
+    settingsPrefs.getStoredSettingsPreferences.mockResolvedValue({ biometricLoginEnabled: true });
+    localAuth.hasHardwareAsync.mockResolvedValue(true);
+    localAuth.isEnrolledAsync.mockResolvedValue(true);
+  });
+
+  it('re-gates when the enrolment vanished while the app was alive', async () => {
+    localAuth.isEnrolledAsync.mockResolvedValue(false);
+
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(true);
+    expect(localAuth.hasHardwareAsync).toHaveBeenCalledOnce();
+    expect(localAuth.isEnrolledAsync).toHaveBeenCalledOnce();
+  });
+
+  it('re-gates when the hardware itself is gone (enrolment probe short-circuits)', async () => {
+    localAuth.hasHardwareAsync.mockResolvedValue(false);
+
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(true);
+    expect(localAuth.isEnrolledAsync).not.toHaveBeenCalled();
+  });
+
+  it('does not re-gate while the enrolment is intact', async () => {
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(false);
+  });
+
+  it('does not re-gate when the gate preference is off — no probe at all', async () => {
+    settingsPrefs.getStoredSettingsPreferences.mockResolvedValue({ biometricLoginEnabled: false });
+
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(false);
+    expect(localAuth.hasHardwareAsync).not.toHaveBeenCalled();
+  });
+
+  it('does not re-gate an unauthenticated or already-pending session', async () => {
+    await expect(reprobeBiometricGateOnForeground({ ...input, isAuthenticated: false })).resolves.toBe(false);
+    await expect(reprobeBiometricGateOnForeground({ ...input, biometricLoginPending: true })).resolves.toBe(false);
+    expect(settingsPrefs.getStoredSettingsPreferences).not.toHaveBeenCalled();
+    expect(localAuth.hasHardwareAsync).not.toHaveBeenCalled();
+  });
+
+  it('fails open when the probe is indeterminate — a misbehaving module never logs the user out', async () => {
+    localAuth.hasHardwareAsync.mockRejectedValue(new Error('native module unavailable'));
+
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(false);
+  });
+
+  it('fails open when the stored preference cannot be read', async () => {
+    settingsPrefs.getStoredSettingsPreferences.mockRejectedValue(new Error('storage unavailable'));
+
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(false);
+    expect(localAuth.hasHardwareAsync).not.toHaveBeenCalled();
+  });
+
+  it('never re-gates on web — there is no biometric surface there to lose', async () => {
+    (Platform as { OS: string }).OS = 'web';
+
+    await expect(reprobeBiometricGateOnForeground(input)).resolves.toBe(false);
+    expect(localAuth.hasHardwareAsync).not.toHaveBeenCalled();
   });
 });
 

@@ -4,18 +4,20 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  ScrollView,
-  Alert } from 'react-native';
+  ScrollView } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
+import { useStore } from '../store/useStore';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { parseApiError } from '../lib/apiClient';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AppButton } from '../components/ui/AppButton';
-import { LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
+import { AnimatedPressable } from '../components/AnimatedPressable';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
@@ -31,6 +33,40 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AccountSecurityRecovery
 
 type RecoveryPhase = 'overview' | 'verify' | 'verifying' | 'restoring' | 'done';
 
+/** The recovery factors the backend actually accepts
+ *  (POST /account-security/recovery/:id/challenges — factor enum).
+ *
+ *  `passkey` is deliberately absent from the native surface: the passkey
+ *  credential adapter in this app is browser WebAuthn
+ *  (services/passkeyApi — `isPasskeySupported()` is false on native), so a
+ *  native passkey challenge could never produce an assertion. Rendering the
+ *  row would be a control that cannot perform its action (§11). It stays a
+ *  website-only factor, like passkey registration on AccountSecurityScreen.
+ *
+ *  Availability is derived from the account's real state — the email/phone
+ *  on file and the 2FA flag from the profile — and the server stays the
+ *  authority: a stale local view surfaces the backend's honest
+ *  CHANNEL_UNAVAILABLE / TWO_FACTOR_NOT_CONFIGURED error rather than a
+ *  fabricated path. */
+type RecoveryFactor = 'email' | 'phone' | 'totp';
+
+/** Mask a contact down to its recognisable shape — enough to confirm the
+ *  right email/phone without re-exposing the full address on a screen that
+ *  may be read over a shoulder. */
+function maskEmail(email: string): string {
+  const at = email.indexOf('@');
+  if (at <= 0) return '•••';
+  const domain = email.slice(at);
+  const name = email.slice(0, at);
+  return `${name.slice(0, 1)}•••${domain}`;
+}
+
+function maskPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 3) return '•••';
+  return `••• ${digits.slice(-3)}`;
+}
+
 /**
  * AccountSecurityRecoveryScreen — the account-takeover recovery checklist.
  *
@@ -39,6 +75,9 @@ type RecoveryPhase = 'overview' | 'verify' | 'verifying' | 'restoring' | 'done';
  *   dashboard of cards.
  * - No card-on-card composition, no decorative warning gradient, no
  *   pulsing shields, no animated risk meters.
+ * - The user chooses the verification factor the backend actually supports
+ *   (email / phone / authenticator) — every factor offered has a real
+ *   verification flow behind it; unavailable ones are not rendered.
  * - One dominant next action; support is a restrained secondary row.
  * - The user sees plain-language state, what is protected, and what they
  *   need to do next — never internal risk scores or surveillance details.
@@ -49,20 +88,34 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
   const { show } = useToast();
   const haptic = useHaptic();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('settings');
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const currentUser = useStore((state) => state.currentUser);
+  const twoFactorEnabled = useStore((state) => state.twoFactorEnabled);
 
   const [incident, setIncident] = useState<CompromiseIncidentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<RecoveryPhase>('overview');
+  const [factor, setFactor] = useState<RecoveryFactor | null>(null);
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [proof, setProof] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
+  // The factors this account can actually answer — derived from the real
+  // account state, each backed by a real backend verification flow.
+  const availableFactors = useMemo(() => {
+    const factors: RecoveryFactor[] = [];
+    if (currentUser?.email) factors.push('email');
+    if (currentUser?.phone) factors.push('phone');
+    if (twoFactorEnabled) factors.push('totp');
+    return factors;
+  }, [currentUser?.email, currentUser?.phone, twoFactorEnabled]);
+
   const loadIncident = useCallback(async () => {
     if (!caseId) {
-      setError('No case ID provided.');
+      setError(t('security.recoveryScreen.noCase'));
       setLoading(false);
       return;
     }
@@ -74,13 +127,13 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
         setPhase('done');
       }
     } catch (err) {
-      const parsed = parseApiError(err, 'Unable to load recovery details.');
+      const parsed = parseApiError(err, t('security.recoveryScreen.loadError'));
       setError(parsed.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [caseId]);
+  }, [caseId, t]);
 
   useEffect(() => {
     void loadIncident();
@@ -92,21 +145,25 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
     void loadIncident();
   }, [loadIncident, haptic]);
 
-  const handleStartVerification = useCallback(async () => {
+  const handleStartVerification = useCallback(async (selected: RecoveryFactor) => {
     if (!caseId) return;
     setActionLoading(true);
     try {
-      const challenge = await createRecoveryChallenge(caseId, { factor: 'email' });
+      const challenge = await createRecoveryChallenge(caseId, { factor: selected });
       setChallengeId(challenge.challengeId);
+      setFactor(selected);
       setPhase('verify');
       haptic.medium();
     } catch (err) {
-      const parsed = parseApiError(err, 'Could not start verification.');
+      // The server is the authority on channel availability — a stale local
+      // view surfaces its honest error (CHANNEL_UNAVAILABLE, delivery
+      // failure) instead of a fabricated path.
+      const parsed = parseApiError(err, t('security.recoveryScreen.toasts.startError'));
       show(parsed.message, 'error');
     } finally {
       setActionLoading(false);
     }
-  }, [caseId, haptic, show]);
+  }, [caseId, haptic, show, t]);
 
   const handleVerify = useCallback(async () => {
     if (!caseId || !challengeId || !proof.trim()) return;
@@ -126,23 +183,47 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
             cooldownUntil: restoration.cooldownUntil,
             recoveryMethod: 'trusted_channel' } : prev);
           setPhase('done');
-          show('Account secured. Some actions are temporarily limited.', 'success');
+          show(t('security.recoveryScreen.toasts.restored'), 'success');
         } catch (restoreErr) {
-          const parsed = parseApiError(restoreErr, 'Verification succeeded but restoration failed.');
+          const parsed = parseApiError(restoreErr, t('security.recoveryScreen.toasts.restoreFailed'));
           show(parsed.message, 'error');
           setPhase('overview');
         }
       } else {
         haptic.medium();
-        show('That code did not match. Try again.', 'error');
+        show(t('security.recoveryScreen.toasts.codeMismatch'), 'error');
         setPhase('verify');
       }
     } catch (err) {
-      const parsed = parseApiError(err, 'Verification failed.');
+      const parsed = parseApiError(err, t('security.recoveryScreen.toasts.verifyFailed'));
       show(parsed.message, 'error');
       setPhase('verify');
     }
-  }, [caseId, challengeId, proof, haptic, show]);
+  }, [caseId, challengeId, proof, haptic, show, t]);
+
+  const verifyPrompt = factor === 'totp'
+    ? t('security.recoveryScreen.verify.enterTotp')
+    : factor === 'phone'
+      ? t('security.recoveryScreen.verify.enterPhone')
+      : t('security.recoveryScreen.verify.enterEmail');
+
+  const factorLabel = (selected: RecoveryFactor): string =>
+    selected === 'totp'
+      ? t('security.recoveryScreen.factors.totp.title')
+      : selected === 'phone'
+        ? t('security.recoveryScreen.factors.phone.title')
+        : t('security.recoveryScreen.factors.email.title');
+
+  const factorHint = (selected: RecoveryFactor): string => {
+    if (selected === 'totp') return t('security.recoveryScreen.factors.totp.hint');
+    if (selected === 'phone' && currentUser?.phone) {
+      return t('security.recoveryScreen.factors.phone.hint', { phone: maskPhone(currentUser.phone) });
+    }
+    if (currentUser?.email) {
+      return t('security.recoveryScreen.factors.email.hint', { email: maskEmail(currentUser.email) });
+    }
+    return t('security.recoveryScreen.factors.email.hintNoValue');
+  };
 
   // ── Loading state ──────────────────────────────────────────────────
   if (loading) {
@@ -150,12 +231,12 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Secure your account"
+            title={t('security.recoveryScreen.title')}
             onBack={() => navigation.goBack()}
           />
         }
       >
-        <FlagshipState variant="loading" title="Loading recovery details" />
+        <FlagshipState variant="loading" title={t('security.recoveryScreen.loading')} />
       </FlagshipScreen>
     );
   }
@@ -166,14 +247,14 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       <FlagshipScreen
         header={
           <FlagshipHeader
-            title="Secure your account"
+            title={t('security.recoveryScreen.title')}
             onBack={() => navigation.goBack()}
           />
         }
       >
         <FlagshipState
           variant="error"
-          actionLabel="Try again"
+          actionLabel={t('security.recoveryScreen.retry')}
           onAction={() => {
             setLoading(true);
             void loadIncident();
@@ -194,7 +275,7 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Secure your account"
+          title={t('security.recoveryScreen.title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -213,16 +294,16 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       {/* ── Status summary (plain-language, no scores) ──────────────── */}
       <View style={[styles.statusBlock, { borderLeftColor: isRestored || isClosed ? colors.success : colors.warning }]}>
         <Text style={[styles.statusText, { color: colors.textPrimary }]}>
-          {isRestored && 'Your account is secured'}
-          {isClosed && 'Recovery complete'}
-          {isContained && 'Your account is being kept safe'}
-          {isRecovering && 'Recovering your account'}
+          {isRestored && t('security.recoveryScreen.status.restored')}
+          {isClosed && t('security.recoveryScreen.status.closed')}
+          {isContained && t('security.recoveryScreen.status.contained')}
+          {isRecovering && t('security.recoveryScreen.status.recovering')}
         </Text>
         <Text style={[styles.statusSub, { color: colors.textSecondary }]}>
-          {isRestored && 'Some actions are temporarily limited while we monitor.'}
-          {isClosed && 'You can use your account normally.'}
-          {isContained && 'We have paused payouts and signed out other sessions.'}
-          {isRecovering && 'Follow the steps below to restore access.'}
+          {isRestored && t('security.recoveryScreen.status.restoredSub')}
+          {isClosed && t('security.recoveryScreen.status.closedSub')}
+          {isContained && t('security.recoveryScreen.status.containedSub')}
+          {isRecovering && t('security.recoveryScreen.status.recoveringSub')}
         </Text>
       </View>
 
@@ -230,28 +311,28 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       {(incident.payoutHoldActive || incident.withdrawalHoldActive || incident.protectedChangeHoldActive) && (
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-            What is protected
+            {t('security.recoveryScreen.protected.title')}
           </Text>
           {incident.payoutHoldActive && (
             <View style={styles.protectedRowWrap}>
               <AppIcon name="lock" size={IconSize.xs} color="textSecondary" opticalCenter accessible={false} />
-              <Text style={[styles.protectedRow, { color: colors.textPrimary }]}>Payout details changes</Text>
+              <Text style={[styles.protectedRow, { color: colors.textPrimary }]}>{t('security.recoveryScreen.protected.payouts')}</Text>
             </View>
           )}
           {incident.withdrawalHoldActive && (
             <View style={styles.protectedRowWrap}>
               <AppIcon name="lock" size={IconSize.xs} color="textSecondary" opticalCenter accessible={false} />
-              <Text style={[styles.protectedRow, { color: colors.textPrimary }]}>Withdrawals</Text>
+              <Text style={[styles.protectedRow, { color: colors.textPrimary }]}>{t('security.recoveryScreen.protected.withdrawals')}</Text>
             </View>
           )}
           {incident.protectedChangeHoldActive && (
             <View style={styles.protectedRowWrap}>
               <AppIcon name="lock" size={IconSize.xs} color="textSecondary" opticalCenter accessible={false} />
-              <Text style={[styles.protectedRow, { color: colors.textPrimary }]}>Email, phone and password changes</Text>
+              <Text style={[styles.protectedRow, { color: colors.textPrimary }]}>{t('security.recoveryScreen.protected.profileChanges')}</Text>
             </View>
           )}
           <Text style={[styles.protectedNote, { color: colors.textMuted }]}>
-            Your funds are safe. These actions are paused until you confirm access.
+            {t('security.recoveryScreen.protected.note')}
           </Text>
         </View>
       )}
@@ -260,73 +341,111 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       {!isRestored && !isClosed && (
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-            Steps to restore access
+            {t('security.recoveryScreen.steps.title')}
           </Text>
 
           {/* Step 1: Verify identity */}
           <ChecklistStep
             number={1}
-            title="Confirm it is you"
-            description="We will send a verification code to your original email."
+            title={t('security.recoveryScreen.steps.confirmTitle')}
+            description={t('security.recoveryScreen.steps.confirmDesc')}
             done={isRecovering || phase === 'verify' || phase === 'verifying'}
             colors={colors}
             styles={styles}
           />
 
           {phase === 'overview' && (
-            <AppButton
-              title="Start verification"
-              variant="primary"
-              size="md"
-              onPress={handleStartVerification}
-              disabled={actionLoading}
-              style={styles.stepAction}
-            />
+            <View style={styles.factorList}>
+              {availableFactors.map((selected) => (
+                <AnimatedPressable
+                  key={selected}
+                  onPress={() => void handleStartVerification(selected)}
+                  disabled={actionLoading}
+                  style={[styles.factorRow, { borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={factorLabel(selected)}
+                  accessibilityHint={factorHint(selected)}
+                >
+                  <View style={styles.factorText}>
+                    <Text style={[styles.factorTitle, { color: colors.textPrimary }]}>
+                      {factorLabel(selected)}
+                    </Text>
+                    <Text style={[styles.factorHint, { color: colors.textSecondary }]}>
+                      {factorHint(selected)}
+                    </Text>
+                  </View>
+                  <AppIcon name="chevron-forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
+                </AnimatedPressable>
+              ))}
+              {availableFactors.length === 0 && (
+                <Text style={[styles.factorEmpty, { color: colors.textMuted }]}>
+                  {t('security.recoveryScreen.factors.empty')}
+                </Text>
+              )}
+            </View>
           )}
 
-          {phase === 'verify' && (
+          {phase === 'verify' && factor && (
             <View style={styles.verifyBlock}>
               <Text style={[styles.verifyLabel, { color: colors.textSecondary }]}>
-                Enter the code sent to your email
+                {verifyPrompt}
               </Text>
               <TextInput
                 style={[styles.verifyInput, { color: colors.textPrimary, borderColor: colors.border }]}
                 value={proof}
                 onChangeText={setProof}
-                placeholder="Verification code"
+                placeholder={t('security.recoveryScreen.verify.placeholder')}
                 placeholderTextColor={colors.textMuted}
                 keyboardType="number-pad"
+                maxLength={6}
                 autoCapitalize="none"
                 autoFocus
               />
               <AppButton
-                title="Verify"
+                title={t('security.recoveryScreen.verify.verifyCta')}
                 variant="primary"
                 size="md"
                 onPress={handleVerify}
                 disabled={!proof.trim() || phase !== 'verify'}
                 style={styles.stepAction}
               />
+              {/* A factor that fails (delivery trouble, wrong app open) must
+                  not strand the user — the other enrolled factors stay one
+                  tap away. */}
+              <AnimatedPressable
+                onPress={() => {
+                  setPhase('overview');
+                  setProof('');
+                  setChallengeId(null);
+                  setFactor(null);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('security.recoveryScreen.verify.differentMethod')}
+              >
+                <Text style={[styles.differentMethod, { color: colors.brand }]}>
+                  {t('security.recoveryScreen.verify.differentMethod')}
+                </Text>
+              </AnimatedPressable>
             </View>
           )}
 
           {phase === 'verifying' && (
             <Text style={[styles.verifyingText, { color: colors.textMuted }]}>
-              Verifying…
+              {t('security.recoveryScreen.verify.verifying')}
             </Text>
           )}
 
           {phase === 'restoring' && (
             <Text style={[styles.verifyingText, { color: colors.textMuted }]}>
-              Restoring access…
+              {t('security.recoveryScreen.verify.restoring')}
             </Text>
           )}
 
           {/* Step 2: Restore (happens automatically after verification) */}
           <ChecklistStep
             number={2}
-            title="Restore access"
-            description="We will restore your access and start a short monitoring period."
+            title={t('security.recoveryScreen.steps.restoreTitle')}
+            description={t('security.recoveryScreen.steps.restoreDesc')}
             done={isRestored || isClosed}
             colors={colors}
             styles={styles}
@@ -335,10 +454,10 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
           {/* Step 3: Cooldown */}
           <ChecklistStep
             number={3}
-            title="Monitoring period"
+            title={t('security.recoveryScreen.steps.monitorTitle')}
             description={incident.cooldownUntil
-              ? `Some actions remain limited until ${formatShortDate(incident.cooldownUntil)}.`
-              : 'Some actions remain limited for a short period after recovery.'}
+              ? t('security.recoveryScreen.steps.monitorDescDate', { date: formatShortDate(incident.cooldownUntil) })
+              : t('security.recoveryScreen.steps.monitorDesc')}
             done={isClosed}
             colors={colors}
             styles={styles}
@@ -350,7 +469,7 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       {(isRestored || isClosed) && (
         <View style={styles.section}>
           <AppButton
-            title="Back to security"
+            title={t('security.recoveryScreen.done')}
             variant="primary"
             size="md"
             onPress={() => navigation.navigate('AccountSecurity')}
@@ -362,12 +481,12 @@ export default function AccountSecurityRecoveryScreen({ navigation, route }: Pro
       {/* ── Support (restrained secondary) ──────────────────────────── */}
       <View style={styles.section}>
         <Text style={[styles.supportText, { color: colors.textSecondary }]}>
-          Need help?{' '}
+          {t('security.recoveryScreen.needHelp')}{' '}
           <Text
             style={{ color: colors.brand }}
             onPress={() => navigation.navigate('HelpSupport')}
           >
-            Contact support
+            {t('security.recoveryScreen.contactSupport')}
           </Text>
         </Text>
       </View>
@@ -463,6 +582,41 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
       marginTop: Space.sm },
+    factorList: {
+      gap: Space.sm,
+      marginTop: Space.sm,
+      marginBottom: Space.sm },
+    factorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      borderRadius: Radius.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.smMd,
+      minHeight: Control.row },
+    factorText: {
+      flex: 1,
+      gap: Space.xxs },
+    factorTitle: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+      letterSpacing: TypographyV2.body.letterSpacing },
+    factorHint: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing },
+    factorEmpty: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+      letterSpacing: TypographyV2.body.letterSpacing,
+      paddingVertical: Space.sm },
+    differentMethod: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      paddingVertical: Space.xs,
+      alignSelf: 'center' },
     stepRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -510,7 +664,8 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.smMd,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
- },
+      letterSpacing: LetterSpacing.caps + 1.18,
+      maxWidth: 220 },
     verifyingText: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,

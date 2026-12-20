@@ -1590,7 +1590,102 @@
         "openError": "Could not open account recovery.",
         "startError": "Could not start account recovery."
       },
+      "recoveryScreen": {
+        "title": "Secure your account",
+        "loading": "Loading recovery details",
+        "retry": "Try again",
+        "loadError": "Unable to load recovery details right now.",
+        "noCase": "This recovery case could not be opened.",
+        "status": {
+          "restored": "Your account is secured",
+          "restoredSub": "Some actions are temporarily limited while we monitor.",
+          "closed": "Recovery complete",
+          "closedSub": "You can use your account normally.",
+          "contained": "Your account is being kept safe",
+          "containedSub": "We have paused payouts and signed out other sessions.",
+          "recovering": "Recovering your account",
+          "recoveringSub": "Follow the steps below to restore access."
+        },
+        "protected": {
+          "title": "What is protected",
+          "payouts": "Payout details changes",
+          "withdrawals": "Withdrawals",
+          "profileChanges": "Email, phone and password changes",
+          "note": "Your funds are safe. These actions are paused until you confirm access."
+        },
+        "steps": {
+          "title": "Steps to restore access",
+          "confirmTitle": "Confirm it is you",
+          "confirmDesc": "Verify with a method only you control.",
+          "restoreTitle": "Restore access",
+          "restoreDesc": "We will restore your access and start a short monitoring period.",
+          "monitorTitle": "Monitoring period",
+          "monitorDescDate": "Some actions remain limited until {{date}}.",
+          "monitorDesc": "Some actions remain limited for a short period after recovery."
+        },
+        "factors": {
+          "email": {
+            "title": "Email",
+            "hint": "Send a code to {{email}}",
+            "hintNoValue": "Send a code to the email on your account"
+          },
+          "phone": {
+            "title": "Phone",
+            "hint": "Text a code to {{phone}}"
+          },
+          "totp": {
+            "title": "Authenticator app",
+            "hint": "Enter a 6-digit code from your app"
+          },
+          "empty": "No verification methods are set up on this account. Contact support to restore access."
+        },
+        "verify": {
+          "enterEmail": "Enter the code we sent to your email",
+          "enterPhone": "Enter the code we texted to your phone",
+          "enterTotp": "Enter the 6-digit code from your authenticator app",
+          "placeholder": "Verification code",
+          "verifyCta": "Verify",
+          "verifying": "Verifying…",
+          "restoring": "Restoring access…",
+          "differentMethod": "Use a different method"
+        },
+        "done": "Back to security",
+        "needHelp": "Need help?",
+        "contactSupport": "Contact support",
+        "toasts": {
+          "startError": "Could not start verification.",
+          "verifyFailed": "Verification failed.",
+          "codeMismatch": "That code did not match. Try again.",
+          "restoreFailed": "Verification succeeded but restoration failed.",
+          "restored": "Account secured. Some actions are temporarily limited."
+        }
+      },
+      "biometricLogin": {
+        "welcome": "Welcome back",
+        "prompt": "Authenticate to continue.",
+        "promptWithName": "Authenticate to continue, {{name}}.",
+        "authenticating": "Authenticating...",
+        "authenticate": "Authenticate",
+        "authA11y": "Authenticate with biometrics",
+        "authHint": "Opens Face ID, Touch ID, or fingerprint prompt",
+        "signInManually": "Sign in manually",
+        "manualA11y": "Sign in manually",
+        "manualHint": "Skips biometric authentication and goes to the sign-in screen",
+        "osPrompt": "Welcome back",
+        "osPromptWithName": "Welcome back, {{name}}",
+        "usePassword": "Use password",
+        "cancel": "Cancel",
+        "error": {
+          "cancelled": "Authentication cancelled",
+          "fallback": "Password fallback selected",
+          "lockout": "Too many attempts — biometric sign-in is temporarily locked on this device.",
+          "notEnrolled": "Biometric sign-in is no longer set up on this device.",
+          "passcodeNotSet": "Set a device passcode first — biometric sign-in needs it as a fallback.",
+          "failed": "Authentication failed"
+        }
+      },
       "support": {
+        "sectionTitle": "Support",
         "title": "Contact support",
         "a11y": "Contact support",
         "hint": "Open help and support"
@@ -15523,7 +15618,22 @@
           "copyAllA11y": "Copy all recovery codes",
           "copied": "Copied",
           "copyAll": "Copy all",
+          "exportAll": "Save to files",
+          "exportA11y": "Save recovery codes to a file",
+          "exportError": "Could not save the recovery codes to a file.",
           "warning": "Each code can only be used once. You won't see these again."
+        },
+        "regenerate": {
+          "cta": "Regenerate recovery codes",
+          "title": "Regenerate recovery codes",
+          "body": "Enter your current authenticator code, or one of your existing recovery codes. Your old recovery codes stop working immediately — 2FA itself stays on.",
+          "submit": "Regenerate codes",
+          "submitting": "Regenerating…",
+          "error": "Could not regenerate recovery codes.",
+          "toast": {
+            "needProof": "Enter your authenticator code or a recovery code.",
+            "done": "New recovery codes created"
+          }
         },
         "footer": {
           "disabling": "Disabling…",
