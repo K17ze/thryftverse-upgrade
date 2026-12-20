@@ -1085,9 +1085,47 @@ export interface UserTransaction {
   description: string | null;
 }
 
-export async function listUserTransactions(userId: string, limit = 50, offset = 0) {
-  return fetchJson<{ ok: true; total: number; items: UserTransaction[] }>(
-    `/users/${encodeURIComponent(userId)}/transactions?limit=${limit}&offset=${offset}`
+/** The five named commerce-ledger categories the server filters by — the
+ *  same classifier the rendered row label uses (commerceLedgerViewModels),
+ *  with 'other' as the exact complement: entries no named category claims. */
+export type CommerceLedgerCategory = 'sale' | 'purchase' | 'refund' | 'withdrawal' | 'payout' | 'other';
+
+/** Optional range/category filters on the unified ledger read. Filtering is
+ *  SERVER-SIDE: `from`/`to` are date-only bounds (`to` exclusive) and
+ *  `category` narrows to one ledger category — a filtered screen reads the
+ *  filtered ledger, never a client-side slice of loaded pages that would
+ *  read as the whole history. */
+export interface UserTransactionFilters {
+  /** Inclusive lower bound, `YYYY-MM-DD`. */
+  from?: string;
+  /** Exclusive upper bound, `YYYY-MM-DD`. */
+  to?: string;
+  category?: CommerceLedgerCategory;
+}
+
+export interface UserTransactionPage {
+  ok: true;
+  /** Row count FOR THE ACTIVE FILTERS — what the pagination and the export's
+   *  coverage disclosure must read against, not a whole-ledger count. */
+  total: number;
+  /** The account's full date span, unfiltered — what the year selector is
+   *  built from. Null on an empty ledger. */
+  span: { oldest: string | null; newest: string | null };
+  items: UserTransaction[];
+}
+
+export async function listUserTransactions(
+  userId: string,
+  limit = 50,
+  offset = 0,
+  filters: UserTransactionFilters = {},
+): Promise<UserTransactionPage> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (filters.from) params.set('from', filters.from);
+  if (filters.to) params.set('to', filters.to);
+  if (filters.category) params.set('category', filters.category);
+  return fetchJson<UserTransactionPage>(
+    `/users/${encodeURIComponent(userId)}/transactions?${params.toString()}`
   );
 }
 

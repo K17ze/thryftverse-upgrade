@@ -1977,6 +1977,20 @@
         "filter1zeA11y": "1ZE 활동 표시",
         "filterFiatA11y": "법정화폐 활동 표시"
       },
+      "ordersLedger": {
+        "title": "자금 활동",
+        "subtitle": "구매, 환불, 출금, 정산",
+        "heroNet": "불러온 활동의 순액",
+        "allYears": "모든 연도",
+        "kindSale": "판매 수익",
+        "kindPurchase": "구매",
+        "kindRefund": "환불",
+        "kindWithdrawal": "출금",
+        "kindPayout": "정산",
+        "exportHint": "이 기간의 전체 내역을 내보냅니다",
+        "exportCoverage": "{{range}} 범위",
+        "exportCapped": "이 기간에 더 많은 내역이 있습니다 — 내보내기는 최근 내역만 포함합니다"
+      },
       "direction": {
         "credit": "입금",
         "debit": "출금"

@@ -2124,6 +2124,20 @@
         "filter1zeA11y": "Mostrar a atividade em 1ZE",
         "filterFiatA11y": "Mostrar a atividade em moeda fiduciária"
       },
+      "ordersLedger": {
+        "title": "Atividade financeira",
+        "subtitle": "Compras, reembolsos, saques e repasses",
+        "heroNet": "Líquido da atividade carregada",
+        "allYears": "Todos os anos",
+        "kindSale": "Receita de vendas",
+        "kindPurchase": "Compra",
+        "kindRefund": "Reembolso",
+        "kindWithdrawal": "Saque",
+        "kindPayout": "Repasse",
+        "exportHint": "Exporta o histórico completo deste período",
+        "exportCoverage": "Cobre {{range}}",
+        "exportCapped": "Este período tem mais entradas — a exportação cobre as mais recentes"
+      },
       "direction": {
         "credit": "crédito",
         "debit": "débito"

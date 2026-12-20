@@ -1994,6 +1994,20 @@
         "filter1zeA11y": "1ZE गतिविधि दिखाएँ",
         "filterFiatA11y": "फ़िएट गतिविधि दिखाएँ"
       },
+      "ordersLedger": {
+        "title": "पैसों की गतिविधि",
+        "subtitle": "खरीद, धनवापसी, निकासी और भुगतान",
+        "heroNet": "लोड की गई गतिविधि का निवल",
+        "allYears": "सभी वर्ष",
+        "kindSale": "बिक्री से आय",
+        "kindPurchase": "खरीद",
+        "kindRefund": "धनवापसी",
+        "kindWithdrawal": "निकासी",
+        "kindPayout": "भुगतान",
+        "exportHint": "इस सीमा का पूरा इतिहास निर्यात करता है",
+        "exportCoverage": "{{range}} को कवर करता है",
+        "exportCapped": "इस सीमा में और प्रविष्टियाँ हैं — निर्यात नवीनतम प्रविष्टियाँ कवर करता है"
+      },
       "direction": {
         "credit": "जमा",
         "debit": "निकासी"

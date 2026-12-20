@@ -1977,6 +1977,20 @@
         "filter1zeA11y": "Afficher l'activité en 1ZE",
         "filterFiatA11y": "Afficher l'activité en monnaie fiduciaire"
       },
+      "ordersLedger": {
+        "title": "Activité financière",
+        "subtitle": "Achats, remboursements, retraits et versements",
+        "heroNet": "Net de l'activité chargée",
+        "allYears": "Toutes les années",
+        "kindSale": "Produits des ventes",
+        "kindPurchase": "Achat",
+        "kindRefund": "Remboursement",
+        "kindWithdrawal": "Retrait",
+        "kindPayout": "Versement",
+        "exportHint": "Exporte tout l'historique de cette période",
+        "exportCoverage": "Couvre {{range}}",
+        "exportCapped": "Cette période contient plus d'opérations — l'export couvre les plus récentes"
+      },
       "direction": {
         "credit": "crédit",
         "debit": "débit"

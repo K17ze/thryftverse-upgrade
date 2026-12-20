@@ -39847,13 +39847,45 @@ app.post('/orders/:orderId/refund', async (request, reply) => {
 /* â”€â”€ Unified transaction history â”€â”€ */
 
 app.get('/users/:userId/transactions', async (request, reply) => {
+  /** A real calendar day, verified by round-trip: '2026-02-30' matches the
+   *  date shape and V8's Date rolls it over to March instead of rejecting it,
+   *  so the shape check alone would bind a day that does not exist. */
+  const isRealCalendarDay = (value: string): boolean => {
+    const [y, m, d] = value.split('-').map(Number);
+    const probe = new Date(Date.UTC(y, m - 1, d));
+    return probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
+  };
+
   const paramsSchema = z.object({ userId: z.string().min(2) });
   const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).default(50),
     offset: z.coerce.number().int().min(0).default(0),
+    // Range-filtered ledger read (wave 102 export leg): `from` is inclusive,
+    // `to` exclusive — a day-granular half-open interval [from, to) so a full
+    // year is 01-01 of year → 01-01 of year+1 with no edge double-count.
+    // Date-only strings, because a money ledger's day is the unit a reader
+    // quotes back.
+    // Format AND a real calendar day: '2026-02-30' matches the shape but is
+    // no day, and binding it as a timestamp would answer a 500 where the
+    // honest answer is a 400.
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealCalendarDay, {
+      message: 'from must be a real calendar day',
+    }).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealCalendarDay, {
+      message: 'to must be a real calendar day',
+    }).optional(),
+    // Category filter over the same classifier the commerce ledger surface
+    // renders rows with (frontend commerceLedgerViewModels.resolveCommerceLedgerKind
+    // mirrors these predicates exactly — one classification, both ends).
+    category: z.enum(['sale', 'purchase', 'refund', 'withdrawal', 'payout', 'other']).optional(),
   });
   const { userId } = paramsSchema.parse(request.params);
-  const { limit, offset } = querySchema.parse(request.query);
+  const parsedQuery = querySchema.safeParse(request.query);
+  if (!parsedQuery.success) {
+    reply.code(400);
+    return { ok: false, error: 'Invalid query' };
+  }
+  const { limit, offset, from, to, category } = parsedQuery.data;
   const callerId = (request as any).authUser?.userId as string | undefined;
 
   if (!callerId) {
@@ -39865,6 +39897,47 @@ app.get('/users/:userId/transactions', async (request, reply) => {
     reply.code(403);
     return { ok: false, error: 'Access denied' };
   }
+
+  if (from && to && from >= to) {
+    reply.code(400);
+    return { ok: false, error: '`from` must be before `to`' };
+  }
+
+  // ── Read conditions — built once, applied to BOTH the page query and the
+  // count. A range or category that filtered only the rows would make `total`
+  // describe the whole ledger while the pages describe the range: the export
+  // loop would then paginate against a count it could never reach. ──
+  const conditionSql: string[] = [];
+  const conditionParams: Array<string | number> = [];
+  const addCondition = (sql: string) => { conditionSql.push(sql); };
+  const addParam = (value: string | number) => {
+    conditionParams.push(value);
+    return `$${conditionParams.length + 1}`;
+  };
+
+  if (from) addCondition(`le.created_at >= ${addParam(from)}`);
+  if (to) addCondition(`le.created_at < ${addParam(to)}`);
+
+  // The five named categories mirror the surface's row classifier
+  // (line_type containment OR source_type equality, exactly as the rendered
+  // label decides). 'other' is the exact negation of the five — every entry
+  // the named categories do not claim, humanized on screen, never dropped.
+  const CATEGORY_PREDICATES: Record<'sale' | 'purchase' | 'refund' | 'withdrawal' | 'payout', string> = {
+    refund: `(le.line_type LIKE '%refund%' OR le.source_type = 'refund')`,
+    withdrawal: `(le.line_type LIKE '%withdrawal%' OR le.source_type = 'withdrawal')`,
+    sale: `(le.line_type LIKE '%seller_payable%' OR le.source_type = 'sale')`,
+    purchase: `(le.line_type LIKE '%buyer_spend%' OR le.source_type = 'purchase')`,
+    payout: `(le.line_type LIKE '%payout%' OR le.source_type = 'payout')`,
+  };
+  if (category && category !== 'other') {
+    addCondition(CATEGORY_PREDICATES[category]);
+  } else if (category === 'other') {
+    addCondition(`NOT (${Object.values(CATEGORY_PREDICATES).join(' OR ')})`);
+  }
+
+  const whereSql = conditionSql.length > 0
+    ? `WHERE la.owner_type = 'user' AND la.owner_id = $1 AND ${conditionSql.join(' AND ')}`
+    : `WHERE la.owner_type = 'user' AND la.owner_id = $1`;
 
   const entries = await db.query<{
     id: number;
@@ -39890,11 +39963,11 @@ app.get('/users/:userId/transactions', async (request, reply) => {
         la.currency AS account_currency
       FROM ledger_entries le
       INNER JOIN ledger_accounts la ON la.id = le.account_id
-      WHERE la.owner_type = 'user' AND la.owner_id = $1
+      ${whereSql}
       ORDER BY le.created_at DESC
-      LIMIT $2 OFFSET $3
+      LIMIT $${conditionParams.length + 2} OFFSET $${conditionParams.length + 3}
     `,
-    [userId, limit, offset]
+    [userId, ...conditionParams, limit, offset]
   );
 
   const totalResult = await db.query<{ count: number }>(
@@ -39902,14 +39975,33 @@ app.get('/users/:userId/transactions', async (request, reply) => {
       SELECT COUNT(*)::int AS count
       FROM ledger_entries le
       INNER JOIN ledger_accounts la ON la.id = le.account_id
+      ${whereSql}
+    `,
+    [userId, ...conditionParams]
+  );
+
+  // The account's full date span — computed WITHOUT the range/category
+  // conditions, because its one job is to let the surface enumerate the
+  // years the ledger actually holds (a year selector built from the filtered
+  // page would vanish the years the filter removed). Null when the ledger is
+  // empty; the surface then offers no year chips rather than invented ones.
+  const spanResult = await db.query<{ oldest: string | null; newest: string | null }>(
+    `
+      SELECT
+        MIN(le.created_at)::text AS oldest,
+        MAX(le.created_at)::text AS newest
+      FROM ledger_entries le
+      INNER JOIN ledger_accounts la ON la.id = le.account_id
       WHERE la.owner_type = 'user' AND la.owner_id = $1
     `,
     [userId]
   );
+  const span = spanResult.rows[0] ?? { oldest: null, newest: null };
 
   return {
     ok: true,
     total: totalResult.rows[0]?.count ?? 0,
+    span: { oldest: span.oldest, newest: span.newest },
     items: entries.rows.map((row) => ({
       id: String(row.id),
       type: row.source_type,

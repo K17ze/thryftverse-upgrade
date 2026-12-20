@@ -1983,6 +1983,20 @@
         "filter1zeA11y": "1ZE etkinliğini göster",
         "filterFiatA11y": "İtibari para etkinliğini göster"
       },
+      "ordersLedger": {
+        "title": "Para hareketleri",
+        "subtitle": "Satın almalar, iadeler, çekimler ve ödemeler",
+        "heroNet": "Yüklenen hareketlerin neti",
+        "allYears": "Tüm yıllar",
+        "kindSale": "Satış geliri",
+        "kindPurchase": "Satın alma",
+        "kindRefund": "İade",
+        "kindWithdrawal": "Çekim",
+        "kindPayout": "Ödeme",
+        "exportHint": "Bu aralığın tam geçmişini dışa aktarır",
+        "exportCoverage": "{{range}} kapsamını içerir",
+        "exportCapped": "Bu aralıkta daha çok kayıt var — dışa aktarma en yeni kayıtları kapsar"
+      },
       "direction": {
         "credit": "alacak",
         "debit": "borç"

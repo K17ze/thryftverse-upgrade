@@ -56,6 +56,18 @@ describe('the wallet money lists read the compact density posture', () => {
     expect(text).not.toMatch(/minHeight: Control\.row/);
   });
 
+  it('the commerce ledger list sources its geometry from the same posture', () => {
+    // Wave 102: the unified commerce money ledger joined the family — its
+    // rows read the one posture the wallet lists read, so one grammar rules
+    // every money list in the app.
+    const text = source('screens/BalanceHistoryScreen.tsx');
+    expect(text).toContain("from '../theme/density'");
+    expect(text).toContain('DENSITY_CONFIGS.compact');
+    expect(text).toContain('compact.rowHeight');
+    expect(text).toContain('compact.rowVerticalPadding');
+    expect(text).toContain('compact.sectionGap');
+  });
+
   it('the posture itself states the geometry both paths now read', () => {
     // 56pt rows — a named point inside the Design.md C2 52–64pt dense-value
     // band — 8pt row padding, and zero row gap: the hairline separator is

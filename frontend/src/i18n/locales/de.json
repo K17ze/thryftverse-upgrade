@@ -1990,6 +1990,20 @@
         "filter1zeA11y": "1ZE-Aktivitäten anzeigen",
         "filterFiatA11y": "Fiat-Aktivitäten anzeigen"
       },
+      "ordersLedger": {
+        "title": "Geldbewegungen",
+        "subtitle": "Käufe, Erstattungen, Abhebungen und Auszahlungen",
+        "heroNet": "Saldo der geladenen Bewegungen",
+        "allYears": "Alle Jahre",
+        "kindSale": "Verkaufserlöse",
+        "kindPurchase": "Kauf",
+        "kindRefund": "Erstattung",
+        "kindWithdrawal": "Abhebung",
+        "kindPayout": "Auszahlung",
+        "exportHint": "Exportiert den vollständigen Verlauf für diesen Zeitraum",
+        "exportCoverage": "Umfasst {{range}}",
+        "exportCapped": "Dieser Zeitraum enthält mehr Bewegungen — der Export umfasst die neuesten"
+      },
       "direction": {
         "credit": "Gutschrift",
         "debit": "Belastung"

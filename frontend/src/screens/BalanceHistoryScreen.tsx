@@ -1,395 +1,809 @@
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+/**
+ * BalanceHistoryScreen — the unified commerce money ledger.
+ *
+ * One list for every money movement the user's ledger accounts hold: sale
+ * proceeds, purchases, refunds, withdrawals and payouts, read from
+ * GET /users/:userId/transactions over `ledger_entries`.
+ *
+ * Wave 102 moved this surface onto the wallet ledger family's grammar — the
+ * things this screen used to author privately (an English-only label map, a
+ * private Ionicons table, Control.row geometry, a plain non-virtualized
+ * View) now read from the same sources the wallet lists read from:
+ *   - rows: StatusIconChip + the family icon grammar, the compact density
+ *     posture (theme/density.ts), formatDelta signed amounts, day bands via
+ *     groupLedgerByDay, relative time, FlashList virtualization;
+ *   - labels and states: the i18n catalogue in all thirteen locales (the
+ *     ordersLedger group + the stateCopy wallet family + the shared
+ *     wallet.history keys — one vocabulary across the money lists);
+ *   - filters: type and year chips that filter SERVER-SIDE (the same
+ *     predicate the rendered label uses), so a filtered view reads the
+ *     filtered ledger — never a client-side slice of loaded pages;
+ *   - export: the full-range leg (services/commerceLedgerExport) walks the
+ *     server for the complete history of the selected range, past the loaded
+ *     pages, with its coverage disclosed (filename range, meta line, and a
+ *     coverage row in the file when the disclosed cap truncates).
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { ListPrefetch } from '../constants/listPrefetch';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { listUserTransactions, UserTransaction } from '../services/commerceApi';
-import { FlagshipScreen, FlagshipHeader, FlagshipState, SkeletonBlock, SkeletonTextLine } from '../components/flagship';
-import { Control, Radius, Space } from '../theme/designTokens';
+import {
+  listUserTransactions,
+  type CommerceLedgerCategory,
+  type UserTransaction,
+} from '../services/commerceApi';
+import {
+  COMMERCE_LEDGER_EXPORT_CAP,
+  fetchCommerceLedgerExportRows,
+  shareCommerceLedgerCsv,
+} from '../services/commerceLedgerExport';
+import {
+  FlagshipScreen,
+  FlagshipHeader,
+  FlagshipState,
+  SkeletonBlock,
+  SkeletonTextLine,
+} from '../components/flagship';
+import { StatusIconChip } from '../components/common/StatusIconChip';
 import { AppIcon } from '../components/common/AppIcon';
+import { AppRefreshControl } from '../components/AppRefreshControl';
+import { ListPaginationFooter, type ListPaginationFooterState } from '../components/ListPaginationFooter';
+import { SyncRetryBanner } from '../components/SyncRetryBanner';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { Space, Stroke, Radius, Typography, Control } from '../theme/designTokens';
+import { DENSITY_CONFIGS } from '../theme/density';
 import { MAX_FONT_SCALE, TypographyV2 } from '../theme/typography.v2';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { readerLocale } from '../utils/readerLocale';
+import { formatDelta } from '../utils/currency';
+import { formatDateRange, formatRelativeTime } from '../utils/dateFormat';
+import { haptics } from '../utils/haptics';
+import { useToast } from '../context/ToastContext';
+import { parseApiError } from '../lib/apiClient';
+import { getCommerceLedgerKindMeta } from '../components/wallet/commerceLedgerViewModels';
+import { groupLedgerByDay, UNDATED_LEDGER_GROUP } from '../components/wallet/ledgerViewModels';
 
 const PAGE_SIZE = 50;
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BalanceHistory'>;
 
-function formatDateLabel(createdAt: string): string {
-  const d = new Date(createdAt);
-  return d.toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
-}
+/** The type filter — 'all' plus the five named categories. 'other' is not a
+ *  chip: it is the residual the classifier falls through to, and a chip for
+ *  "everything else" would ask the reader to care about a bucket defined by
+ *  what it is not. */
+type TypeFilter = 'all' | Exclude<CommerceLedgerCategory, 'other'>;
 
-function iconForType(type: string, lineType: string): React.ComponentProps<typeof Ionicons>['name'] {
-  if (lineType.includes('refund') || type === 'refund') return 'refresh-outline';
-  if (lineType.includes('withdrawal') || type === 'withdrawal') return 'arrow-up-circle-outline';
-  if (lineType.includes('seller_payable') || type === 'sale') return 'trending-up';
-  if (lineType.includes('buyer_spend') || type === 'purchase') return 'bag-handle-outline';
-  if (lineType.includes('payout') || type === 'payout') return 'cash-outline';
-  return 'receipt-outline';
-}
+const TYPE_FILTERS: Array<{ value: TypeFilter; labelKey: string }> = [
+  { value: 'all', labelKey: 'wallet.history.filterAll' },
+  { value: 'sale', labelKey: 'wallet.ordersLedger.kindSale' },
+  { value: 'purchase', labelKey: 'wallet.ordersLedger.kindPurchase' },
+  { value: 'refund', labelKey: 'wallet.ordersLedger.kindRefund' },
+  { value: 'withdrawal', labelKey: 'wallet.ordersLedger.kindWithdrawal' },
+  { value: 'payout', labelKey: 'wallet.ordersLedger.kindPayout' },
+];
 
-function colorForType(type: string, lineType: string, colors: ThemeColors) {
-  if (lineType.includes('refund') || type === 'refund') return colors.textSecondary;
-  if (lineType.includes('withdrawal') || type === 'withdrawal') return colors.dangerText;
-  if (lineType.includes('seller_payable') || type === 'sale') return colors.successText;
-  if (lineType.includes('buyer_spend') || type === 'purchase') return colors.textSecondary;
-  if (lineType.includes('payout') || type === 'payout') return colors.brand;
-  return colors.textMuted;
-}
+// Day-band flattening — the same shape WalletTransactionHistory feeds its
+// FlashList: a header entry per day group, then its rows. The header is keyed
+// by the day, not by the words the heading renders.
+// The discriminator is `entryType`, not `type`: a UserTransaction carries
+// its own `type` (the ledger's source_type), and a spread of it would
+// overwrite a `type` discriminator.
+type FlattenedListItem =
+  | { entryType: 'header'; dayKey: string; sectionTitle: string }
+  | { entryType: 'item' } & UserTransaction;
 
-function labelForType(type: string, lineType: string): string {
-  if (lineType.includes('refund') || type === 'refund') return 'Refund';
-  if (lineType.includes('withdrawal') || type === 'withdrawal') return 'Withdrawal';
-  if (lineType.includes('seller_payable') || type === 'sale') return 'Sale proceeds';
-  if (lineType.includes('buyer_spend') || type === 'purchase') return 'Purchase';
-  if (lineType.includes('payout') || type === 'payout') return 'Payout';
-  return lineType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+function flattenDayBands(
+  sections: Array<{ key: string; title: string; items: UserTransaction[] }>,
+): FlattenedListItem[] {
+  const result: FlattenedListItem[] = [];
+  for (const section of sections) {
+    if (section.key !== UNDATED_LEDGER_GROUP) {
+      result.push({ entryType: 'header', dayKey: section.key, sectionTitle: section.title });
+    }
+    for (const item of section.items) {
+      result.push({ entryType: 'item', ...item });
+    }
+  }
+  return result;
 }
 
 export default function BalanceHistoryScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
-  const { t } = useAppTranslation('stateCopy');
   const styles = useMemo(() => createStyles(colors), [colors]);
+  // The stateCopy hook keeps the name `t`: the wallet state family's keys
+  // are bare here (`wallet.error`, `wallet.empty`), and the shared retry
+  // button rides the always-loaded common namespace.
+  const { t, i18n } = useAppTranslation('stateCopy');
+  const { t: tc } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
   const currentUser = useStore((state) => state.currentUser);
   const { isOffline } = useConnectivity();
-  const [transactions, setTransactions] = useState<UserTransaction[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isError, setIsError] = useState(false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  // A failed page keeps `hasMore` and surfaces its own inline retry — the
-  // same recovery grammar as WalletTransactionHistory. Clearing `hasMore`
-  // here used to strand older pages behind a "Pull to retry" toast on a
-  // screen that has no pull-to-refresh: a failure with no recovery.
-  const [pageError, setPageError] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [offset, setOffset] = useState(0);
+  const { show } = useToast();
 
-  const hydrate = useCallback(async () => {
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  // 'all' or a `YYYY` the ledger's own span states — the year options come
+  // from the server's span, never from a guess about this account's age.
+  const [yearFilter, setYearFilter] = useState<string>('all');
+
+  const [items, setItems] = useState<UserTransaction[]>([]);
+  const [span, setSpan] = useState<{ oldest: string | null; newest: string | null }>({ oldest: null, newest: null });
+  const [total, setTotal] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  // The error-channel split WalletTransactionHistory established: `isError`
+  // is the LOAD channel (first read failed, nothing on screen);
+  // `refreshFailed` is the REFRESH channel (last-good rows on screen, a
+  // later read failed — the rows stay, the notice rides inline).
+  const [isError, setIsError] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState(false);
+  const requestEpoch = useRef(0);
+  const pageInFlight = useRef(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  // The filters travel to the SERVER — a filtered screen reads the filtered
+  // ledger, and `total` describes the same range the rows do.
+  const filters = useMemo(() => {
+    const next: { from?: string; to?: string; category?: CommerceLedgerCategory } = {};
+    if (typeFilter !== 'all') next.category = typeFilter;
+    if (yearFilter !== 'all') {
+      next.from = `${yearFilter}-01-01`;
+      next.to = `${Number(yearFilter) + 1}-01-01`;
+    }
+    return next;
+  }, [typeFilter, yearFilter]);
+
+  const fetchLedger = useCallback(async (showLoading: boolean) => {
     if (!currentUser?.id) {
       setIsLoading(false);
       return;
     }
-    setIsLoading(true);
+    const epoch = ++requestEpoch.current;
+    if (showLoading) {
+      setIsLoading(true);
+      // Non-silent = this scope's first read (mount / filter change) or an
+      // explicit retry: the rows in state belong to the previous scope, so a
+      // failed read here is a load failure, never a refresh failure over
+      // someone else's history.
+      hasLoadedRef.current = false;
+    }
     setIsError(false);
     setPageError(false);
-    setOffset(0);
-    setHasMore(true);
+    setRefreshFailed(false);
+
     try {
-      const result = await listUserTransactions(currentUser.id, PAGE_SIZE, 0);
-      setTransactions(result.items);
-      setHasMore(result.items.length >= PAGE_SIZE);
+      const page = await listUserTransactions(currentUser.id, PAGE_SIZE, 0, filters);
+      if (epoch !== requestEpoch.current) return;
+      hasLoadedRef.current = true;
+      setItems(page.items);
+      setSpan(page.span);
+      setTotal(page.total);
+      setOffset(page.items.length);
+      setHasMore(page.items.length >= PAGE_SIZE);
     } catch {
-      setIsError(true);
-      setTransactions([]);
+      if (epoch !== requestEpoch.current) return;
+      if (hasLoadedRef.current) {
+        setIsError(false);
+        setRefreshFailed(true);
+      } else {
+        setIsError(true);
+      }
     } finally {
-      setIsLoading(false);
+      if (epoch === requestEpoch.current) {
+        setIsLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [currentUser?.id]);
+  }, [currentUser?.id, filters]);
 
   useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      if (!currentUser?.id) {
-        setIsLoading(false);
-        return;
-      }
-      setIsLoading(true);
-      setIsError(false);
-      setPageError(false);
-      try {
-        const result = await listUserTransactions(currentUser.id, PAGE_SIZE, 0);
-        if (!cancelled) {
-          setTransactions(result.items);
-          setHasMore(result.items.length >= PAGE_SIZE);
-        }
-      } catch {
-        if (!cancelled) {
-          setIsError(true);
-          setTransactions([]);
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    void run();
-    return () => { cancelled = true; };
-  }, [currentUser?.id]);
+    void fetchLedger(true);
+    return () => { requestEpoch.current += 1; };
+  }, [fetchLedger]);
 
-  const handleLoadMore = useCallback(async () => {
-    if (isLoadingMore || !hasMore || !currentUser?.id) return;
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    void fetchLedger(false);
+  }, [fetchLedger]);
+
+  const loadMore = useCallback(async () => {
+    if (!currentUser?.id || !hasMore || isLoadingMore || isLoading || refreshing || pageInFlight.current) return;
+    const epoch = requestEpoch.current;
+    pageInFlight.current = true;
     setIsLoadingMore(true);
-    const nextOffset = offset + PAGE_SIZE;
     try {
-      const result = await listUserTransactions(currentUser.id, PAGE_SIZE, nextOffset);
-      setTransactions((prev) => [...prev, ...result.items]);
-      setOffset(nextOffset);
-      setHasMore(result.items.length >= PAGE_SIZE);
+      const page = await listUserTransactions(currentUser.id, PAGE_SIZE, offset, filters);
+      if (epoch !== requestEpoch.current) return;
+      // Dedupe by id — a page that landed while newer entries posted must
+      // not repeat a row.
+      setItems((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        const fresh = page.items.filter((item) => !seen.has(item.id));
+        return [...previous, ...fresh];
+      });
+      setTotal(page.total);
+      setOffset((previous) => previous + page.items.length);
+      // A page smaller than a full page is the ledger's end for this scope —
+      // the same exhaustion grammar the screen used before the rewrite.
+      setHasMore(page.items.length >= PAGE_SIZE);
     } catch {
-      // Keep `hasMore` and the loaded pages intact; surface an inline retry
-      // footer instead of stranding older activity behind a toast that tells
-      // the user to pull-to-refresh a screen that has no pull-to-refresh.
-      setPageError(true);
+      // Keep the loaded pages intact and surface the inline retry footer —
+      // a failed page is not the end of someone's money history.
+      if (epoch === requestEpoch.current) setPageError(true);
     } finally {
-      setIsLoadingMore(false);
+      pageInFlight.current = false;
+      if (epoch === requestEpoch.current) setIsLoadingMore(false);
     }
-  }, [isLoadingMore, hasMore, offset, currentUser?.id]);
+  }, [currentUser?.id, filters, hasMore, offset, isLoadingMore, isLoading, refreshing]);
 
-  // ── Net flow: total in minus total out across the loaded pages only.
-  // The hero must not read as a lifetime aggregate — older transactions
-  // may still be unpaginated (hasMore). ──
-  const netFlow = useMemo(() => {
-    return transactions.reduce((sum, tx) => {
-      return sum + (tx.direction === 'credit' ? Math.abs(tx.amount) : -Math.abs(tx.amount));
-    }, 0);
-  }, [transactions]);
+  // ── Net flow over the LOADED rows only — the hero must not read as a
+  // lifetime aggregate while older pages (or a longer range) remain unread. ──
+  const netFlow = useMemo(
+    () => items.reduce(
+      (sum, tx) => sum + (tx.direction === 'credit' ? Math.abs(tx.amount) : -Math.abs(tx.amount)),
+      0,
+    ),
+    [items],
+  );
 
-  return (
-    <FlagshipScreen
-      header={
-        <FlagshipHeader
-          title="Payout history"
-          subtitle="Order ledger"
-          onBack={() => navigation.goBack()}
-        />
-      }
-    >
-      {isLoading ? (
-        // EBAY-011: the loading state is a same-slot skeleton matching the
-        // ledger's final geometry (hero + ORDER LEDGER rows), not a spinner.
+  // The span the loaded rows cover — stated from comparison over the rows in
+  // hand, the same derivation the wallet export's coverage line makes. It is
+  // also the honest hero subtitle: what this view's numbers actually span.
+  const loadedRangeLabel = useMemo(() => {
+    if (items.length === 0) return '';
+    let oldest = items[0].createdAt;
+    let newest = items[0].createdAt;
+    for (const item of items) {
+      if (item.createdAt < oldest) oldest = item.createdAt;
+      if (item.createdAt > newest) newest = item.createdAt;
+    }
+    return formatDateRange(oldest, newest);
+  }, [items]);
+
+  // Year options — the years the ledger's own span states, newest first. A
+  // ledger inside one calendar year offers no year row at all: a filter that
+  // can only ever mean one thing is chrome.
+  const yearOptions = useMemo(() => {
+    if (!span.oldest || !span.newest) return [];
+    const newestYear = new Date(span.newest).getUTCFullYear();
+    const oldestYear = new Date(span.oldest).getUTCFullYear();
+    if (!Number.isFinite(newestYear) || !Number.isFinite(oldestYear) || newestYear === oldestYear) return [];
+    const years: string[] = [];
+    for (let year = newestYear; year >= oldestYear; year -= 1) years.push(String(year));
+    return years;
+  }, [span]);
+
+  // ── Export — the full-range leg. The coverage line states the range this
+  // action will export BEFORE the share sheet opens: the selected year, or
+  // the ledger's whole span; and when the range's own count passes the
+  // disclosed cap, that the file carries the most recent entries only. ──
+  const exportRangeLabel = useMemo(() => {
+    if (yearFilter !== 'all') return yearFilter;
+    if (span.oldest && span.newest) return formatDateRange(span.oldest, span.newest);
+    return '';
+  }, [yearFilter, span]);
+
+  const exportWillCap = total > COMMERCE_LEDGER_EXPORT_CAP;
+
+  const handleExport = useCallback(async () => {
+    if (isExporting || !currentUser?.id) return;
+    setIsExporting(true);
+    try {
+      // Walk the SERVER for the range's complete history — past the loaded
+      // pages — then hand the artifact to the share sheet. A cancelled share
+      // is not a failure (failOnCancel: false).
+      const result = await fetchCommerceLedgerExportRows(currentUser.id, filters);
+      await shareCommerceLedgerCsv(result);
+    } catch (cause) {
+      show(parseApiError(cause, tc('wallet.history.exportError')).message, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  }, [isExporting, currentUser?.id, filters, show, tc]);
+
+  const renderRow = useCallback(({ item }: { item: UserTransaction }) => {
+    const kind = getCommerceLedgerKindMeta(item.type, item.lineType);
+    const isCredit = item.direction === 'credit';
+    // The row's own direction drives the accent (LedgerRow's grammar):
+    // inflows wear success, outflows recede.
+    const accent = isCredit ? colors.successText : colors.textSecondary;
+    // The signed delta goes through the shared grammar — sign outside the
+    // digits, true minus, zero unsigned. Amounts are GBP major units (the
+    // endpoint's `amount_gbp`), so the formatter is always GBP here.
+    const signed = isCredit ? Math.abs(item.amount) : -Math.abs(item.amount);
+    const amountText = formatDelta(signed, (magnitude) => formatFromFiat(magnitude, 'GBP', { displayMode: 'fiat' }));
+    const timeText = formatRelativeTime(item.createdAt);
+    // The spoken grammar the wallet lists announce — direction in words,
+    // never the glyph alone (Depop evidence, shared key).
+    const directionWord = isCredit ? tc('wallet.direction.credit') : tc('wallet.direction.debit');
+    const rowA11y = tc('wallet.history.rowA11y', {
+      label: kind.label,
+      direction: directionWord,
+      amount: amountText,
+      time: timeText,
+    });
+
+    return (
+      <View style={styles.txRow} accessibilityRole="text" accessibilityLabel={rowA11y}>
+        {/* Direction/category status disc — the shared status-chip grammar
+            the skeleton below already silhouettes. */}
+        <StatusIconChip icon={kind.icon} accentColor={accent} size="sm" />
+        <View style={styles.txContent}>
+          <Text style={styles.txLabel} numberOfLines={1} ellipsizeMode="tail">{kind.label}</Text>
+          <Text style={styles.txTime}>{timeText}</Text>
+        </View>
+        <Text style={[styles.txAmount, { color: isCredit ? colors.successText : colors.textPrimary }]}>
+          {amountText}
+        </Text>
+      </View>
+    );
+  }, [colors, tc, formatFromFiat]);
+
+  const renderSectionHeader = useCallback(({ sectionTitle }: { sectionTitle: string }) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionHeaderText}>{sectionTitle}</Text>
+    </View>
+  ), [styles]);
+
+  const renderItem: ListRenderItem<FlattenedListItem> = useCallback(({ item }) => {
+    if (item.entryType === 'header') {
+      return renderSectionHeader({ sectionTitle: item.sectionTitle });
+    }
+    return renderRow({ item });
+  }, [renderSectionHeader, renderRow]);
+
+  const keyExtractor = useCallback((item: FlattenedListItem): string => {
+    if (item.entryType === 'header') return `header-${item.dayKey}`;
+    return String(item.id);
+  }, []);
+
+  const getItemType = useCallback((item: FlattenedListItem) => item.entryType, []);
+
+  // Day grouping walks the whole loaded range — derived once per rows change,
+  // not per render (the memo the wallet list carries), and re-derived on a
+  // language change because the band headings are display strings.
+  const flattenedData = useMemo<FlattenedListItem[]>(
+    () => flattenDayBands(groupLedgerByDay(items)),
+    [items, i18n.language],
+  );
+
+  // What the footer may truthfully say: a page that could not be read is not
+  // the end of someone's money history — only the ledger's own exhausted end
+  // earns the "end" line.
+  const paginationState: ListPaginationFooterState | null = pageError
+    ? 'error'
+    : isLoadingMore
+      ? 'loading'
+      : !hasMore && items.length > 0
+        ? 'end'
+        : null;
+
+  const isFiltered = typeFilter !== 'all' || yearFilter !== 'all';
+
+  const header = (
+    <FlagshipHeader
+      title={tc('wallet.ordersLedger.title')}
+      subtitle={tc('wallet.ordersLedger.subtitle')}
+      onBack={() => navigation.goBack()}
+    />
+  );
+
+  if (isLoading) {
+    return (
+      <FlagshipScreen scrollEnabled={false} header={header}>
+        {/* Same-slot skeleton: the export row's slot, then the day band and
+            compact ledger rows the loaded list renders — data landing
+            causes no reflow. */}
         <LedgerSkeleton />
-      ) : isError ? (
-        // The headline is the app-wide wording for a failed load or a lost connection, in the
-        // user's language. Only the sentence under it is specific to this object - a balance
-        // ledger - and that is in the catalogues too. This screen used to author its own English
-        // for both, and its empty state described an order history while the header above it
-        // names payouts.
+      </FlagshipScreen>
+    );
+  }
+
+  // Load channel only — a failed refresh over a populated ledger keeps the
+  // list mounted below and rides the inline notice instead.
+  if (isError) {
+    // The headline is the app-wide wording for a failed load or a lost
+    // connection, in the user's language (the stateCopy wallet family);
+    // the retry action is the shared one.
+    return (
+      <FlagshipScreen scrollEnabled={false} header={header}>
         <FlagshipState
           variant={isOffline ? 'offline' : 'error'}
           subtitle={isOffline ? undefined : t('wallet.error')}
           actionLabel={t('common:buttons.retry')}
-          onAction={hydrate}
+          onAction={() => void fetchLedger(true)}
         />
-      ) : transactions.length === 0 ? (
+      </FlagshipScreen>
+    );
+  }
+
+  return (
+    <FlagshipScreen scrollEnabled={false} header={header}>
+      {/* ── Type filter — the WalletHistoryScreen chip grammar (hairline
+          selected, brand when selected), filtered server-side. ── */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterRow}
+        contentContainerStyle={styles.filterRowContent}
+        accessibilityRole="tablist"
+      >
+        {TYPE_FILTERS.map((filter) => {
+          const selected = typeFilter === filter.value;
+          return (
+            <Pressable
+              key={filter.value}
+              style={({ pressed }) => [
+                styles.filterChip,
+                selected && { borderColor: colors.brand, backgroundColor: colors.brandSubtle },
+                pressed && { opacity: 0.7 },
+              ]}
+              onPress={() => {
+                if (selected) return;
+                haptics.tap();
+                setTypeFilter(filter.value);
+              }}
+              accessibilityRole="tab"
+              accessibilityLabel={filter.value === 'all'
+                ? tc('wallet.history.filterAllA11y')
+                : tc(filter.labelKey)}
+              accessibilityState={{ selected }}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  { color: selected ? colors.brand : colors.textSecondary },
+                  selected && { fontFamily: Typography.family.semibold },
+                ]}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+              >
+                {tc(filter.labelKey)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {/* ── Year filter — the ledger's own span states the options. Rendered
+          only when the ledger spans more than one calendar year. ── */}
+      {yearOptions.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterRow}
+          contentContainerStyle={styles.filterRowContent}
+          accessibilityRole="tablist"
+        >
+          <Pressable
+            style={({ pressed }) => [
+              styles.filterChip,
+              yearFilter === 'all' && { borderColor: colors.brand, backgroundColor: colors.brandSubtle },
+              pressed && { opacity: 0.7 },
+            ]}
+            onPress={() => {
+              if (yearFilter === 'all') return;
+              haptics.tap();
+              setYearFilter('all');
+            }}
+            accessibilityRole="tab"
+            accessibilityLabel={tc('wallet.ordersLedger.allYears')}
+            accessibilityState={{ selected: yearFilter === 'all' }}
+          >
+            <Text
+              style={[
+                styles.filterChipText,
+                { color: yearFilter === 'all' ? colors.brand : colors.textSecondary },
+                yearFilter === 'all' && { fontFamily: Typography.family.semibold },
+              ]}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+            >
+              {tc('wallet.ordersLedger.allYears')}
+            </Text>
+          </Pressable>
+          {yearOptions.map((year) => {
+            const selected = yearFilter === year;
+            return (
+              <Pressable
+                key={year}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  selected && { borderColor: colors.brand, backgroundColor: colors.brandSubtle },
+                  pressed && { opacity: 0.7 },
+                ]}
+                onPress={() => {
+                  if (selected) return;
+                  haptics.tap();
+                  setYearFilter(year);
+                }}
+                accessibilityRole="tab"
+                accessibilityLabel={year}
+                accessibilityState={{ selected }}
+              >
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    { color: selected ? colors.brand : colors.textSecondary },
+                    selected && { fontFamily: Typography.family.semibold },
+                  ]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+                >
+                  {year}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {items.length === 0 ? (
+        // Filtered-empty is its own honest state: the ledger holds entries,
+        // this view's filters match none (the stateCopy family's sentence —
+        // written for exactly this, in all thirteen locales).
         <FlagshipState
           variant="empty"
           icon="receipt-outline"
-          subtitle={t('wallet.empty')}
+          subtitle={isFiltered ? t('wallet.emptyFiltered') : t('wallet.empty')}
         />
       ) : (
-        <>
-          {/* ── Net flow hero — flat, no card (replaces redundant count) ── */}
+        <View style={styles.listWrap}>
+          {/* ── Net flow hero — flat, no card. The number is the loaded
+              pages' net; the subtitle says the span those rows cover, so a
+              paginated view never reads as a lifetime total. ── */}
           <View style={styles.heroSection}>
-            <Text style={[styles.heroLabel, { color: colors.textMuted }]}>Net — loaded activity</Text>
+            <Text style={[styles.heroLabel, { color: colors.textMuted }]}>
+              {tc('wallet.ordersLedger.heroNet')}
+            </Text>
             <Text
               style={[
                 styles.heroValue,
                 { color: netFlow >= 0 ? colors.successText : colors.dangerText },
               ]}
-              accessibilityLabel={`Net of loaded activity ${formatFromFiat(Math.abs(netFlow), 'GBP', { displayMode: 'fiat' })}`}
+              accessibilityLabel={`${tc('wallet.ordersLedger.heroNet')} ${formatFromFiat(Math.abs(netFlow), 'GBP', { displayMode: 'fiat' })}`}
             >
-              {netFlow >= 0 ? '+' : '-'}{formatFromFiat(Math.abs(netFlow), 'GBP', { displayMode: 'fiat' })}
+              {formatDelta(netFlow, (magnitude) => formatFromFiat(magnitude, 'GBP', { displayMode: 'fiat' }))}
             </Text>
-            <Text style={[styles.heroSubtitle, { color: colors.textMuted }]}>
-              {transactions.length} transaction{transactions.length === 1 ? '' : 's'}
-            </Text>
-          </View>
-
-          {/* ── Flat transaction list — hairline separators, no card ── */}
-          <View>
-            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>ORDER LEDGER</Text>
-            {transactions.map((tx, idx) => (
-              <View key={tx.id}>
-                <View style={styles.txRow}>
-                  <View style={styles.txIcon}>
-                    <AppIcon name={iconForType(tx.type, tx.lineType)} size="sm" color={colorForType(tx.type, tx.lineType, colors)} decorative />
-                  </View>
-                  <View style={styles.txInfo}>
-                    <Text style={styles.txLabel}>{labelForType(tx.type, tx.lineType)}</Text>
-                    <Text style={styles.txDate}>{formatDateLabel(tx.createdAt)}</Text>
-                  </View>
-                  <Text style={[styles.txAmount, { color: tx.direction === 'credit' ? colors.successText : colors.textPrimary }]}>
-                    {tx.direction === 'credit' ? '+' : '-'}{formatFromFiat(Math.abs(tx.amount), 'GBP', { displayMode: 'fiat' })}
-                  </Text>
-                </View>
-                {idx < transactions.length - 1 && <View style={styles.separator} />}
-              </View>
-            ))}
-            {hasMore && pageError ? (
-              // Recovery grammar mirrors WalletTransactionHistory: a failed
-              // page keeps `hasMore` and offers an inline retry in the same
-              // footer slot, never a dead-end toast.
-              <Pressable
-                style={({ pressed }) => [styles.loadMoreBtn, pressed && styles.loadMoreBtnPressed]}
-                onPress={() => { setPageError(false); void handleLoadMore(); }}
-                accessibilityRole="button"
-                accessibilityLabel={t('commerce:wallet.history.loadMoreRetryA11y')}
-              >
-                <Text style={[styles.loadMoreText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  {t('commerce:wallet.history.loadMoreRetry')}
-                </Text>
-              </Pressable>
-            ) : hasMore ? (
-              <Pressable
-                style={({ pressed }) => [styles.loadMoreBtn, pressed && styles.loadMoreBtnPressed]}
-                onPress={() => void handleLoadMore()}
-                disabled={isLoadingMore}
-                accessibilityRole="button"
-                accessibilityLabel={t('commerce:wallet.history.loadMoreA11y')}
-                accessibilityState={{ disabled: isLoadingMore, busy: isLoadingMore }}
-              >
-                {isLoadingMore ? (
-                  <Text style={[styles.loadMoreText, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                    {t('commerce:wallet.history.loadingMore')}
-                  </Text>
-                ) : (
-                  <Text style={styles.loadMoreText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                    {t('commerce:wallet.history.loadMore')}
-                  </Text>
-                )}
-              </Pressable>
+            {loadedRangeLabel ? (
+              <Text style={[styles.heroSubtitle, { color: colors.textMuted }]}>
+                {loadedRangeLabel}
+              </Text>
             ) : null}
           </View>
-        </>
+
+          {/* ── Status band — one notice at a time (WalletTransactionHistory's
+              grammar): a failed refresh keeps the retained rows and names the
+              failure; offline rides the compact banner. ── */}
+          {refreshFailed ? (
+            <SyncRetryBanner
+              message={isOffline ? t('wallet.offline') : tc('wallet.history.errorSubtitle')}
+              onRetry={() => void fetchLedger(false)}
+              retryLabel={tc('wallet.history.retry')}
+              telemetryContext="commerce_ledger_sync"
+              containerStyle={styles.refreshNotice}
+            />
+          ) : isOffline ? (
+            <OfflineBanner compact />
+          ) : null}
+
+          {/* ── Export — the full-range leg, above the list it exports. The
+              coverage line states the range BEFORE the sheet opens, and the
+              cap when the range's own count passes it. ── */}
+          <View style={styles.exportBlock}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.exportRow,
+                (pressed || isExporting) && styles.exportPressed,
+              ]}
+              onPress={() => void handleExport()}
+              disabled={isExporting}
+              accessibilityRole="button"
+              accessibilityLabel={tc('wallet.history.exportCsv')}
+              accessibilityHint={tc('wallet.ordersLedger.exportHint')}
+              accessibilityState={{ disabled: isExporting, busy: isExporting }}
+            >
+              <AppIcon concept="download" size="sm" color="brand" decorative />
+              <Text style={[styles.exportRowText, { color: colors.brand }]}>
+                {tc('wallet.history.exportCsv')}
+              </Text>
+            </Pressable>
+            {exportRangeLabel ? (
+              <Text style={[styles.exportMeta, { color: colors.textMuted }]}>
+                {exportWillCap
+                  ? tc('wallet.ordersLedger.exportCapped')
+                  : tc('wallet.ordersLedger.exportCoverage', { range: exportRangeLabel })}
+              </Text>
+            ) : null}
+          </View>
+
+          <FlashList
+            data={flattenedData}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
+            getItemType={getItemType}
+            drawDistance={2000}
+            overrideProps={{ initialDrawBatchSize: 6 }}
+            refreshControl={<AppRefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            onEndReached={() => { if (!pageError) void loadMore(); }}
+            onEndReachedThreshold={ListPrefetch.feed}
+            ListFooterComponent={paginationState ? (
+              <ListPaginationFooter
+                state={paginationState}
+                labels={{
+                  loading: tc('wallet.history.loadingMore'),
+                  failed: tc('wallet.history.loadMoreFailed'),
+                  retry: tc('wallet.history.retry'),
+                  end: tc('wallet.history.end'),
+                }}
+                onRetry={() => { setPageError(false); void loadMore(); }}
+              />
+            ) : null}
+          />
+        </View>
       )}
     </FlagshipScreen>
   );
 }
 
-/** Transaction-type circle leading each row. Not an avatar rung (24/32/40/48);
- *  it is this row's own geometry — and the row hairline's inset follows it, the
- *  same divider-inset grammar as OrderLedgerRow's THUMB_SIZE. */
-const TX_ICON_SIZE = 36;
-
 function createStyles(colors: ThemeColors) {
+  // The money lists' density posture (wave 94): this ledger's rows wear the
+  // same compact config the wallet lists read — 56pt rows, 8pt row padding,
+  // hairline separators doing the separating, the posture's section gap
+  // opening the day bands. One posture, one source.
+  const compact = DENSITY_CONFIGS.compact;
   return StyleSheet.create({
-  // ── Net flow hero — flat, no card ──
-  heroSection: {
-    paddingHorizontal: Space.md,
-    paddingTop: Space.md,
-    paddingBottom: Space.sm },
-  heroLabel: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing,
-    textTransform: 'uppercase' },
-  heroValue: {
-    fontSize: TypographyV2.priceHero.size,
-    lineHeight: TypographyV2.priceHero.lineHeight,
-    fontFamily: TypographyV2.priceHero.fontFamily,
-    letterSpacing: TypographyV2.priceHero.letterSpacing,
-    fontVariant: ['tabular-nums'],
-    marginTop: Space.xs },
-  heroSubtitle: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    marginTop: Space.xs },
-  sectionLabel: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing,
-    textTransform: 'uppercase',
-    paddingHorizontal: Space.md,
-    paddingTop: Space.lg,
-    paddingBottom: Space.sm },
-  // ── Flat transaction rows — no card wrapper ──
-  txRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.smPlus,
-    minHeight: Control.row,
-    gap: Space.smPlus },
-  txIcon: {
-    width: TX_ICON_SIZE,
-    height: TX_ICON_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center' },
-  txInfo: {
-    flex: 1,
-    gap: Space.xxs },
-  txLabel: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    color: colors.textPrimary },
-  txDate: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing,
-    color: colors.textMuted },
-  txAmount: {
-    fontSize: TypographyV2.priceList.size,
-    lineHeight: TypographyV2.priceList.lineHeight,
-    fontFamily: TypographyV2.priceList.fontFamily,
-    letterSpacing: TypographyV2.priceList.letterSpacing,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'right' },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderSubtle,
-    marginLeft: Space.md + TX_ICON_SIZE + Space.smPlus },
-  loadMoreBtn: {
-    alignItems: 'center',
-    paddingVertical: Space.md,
-    marginTop: Space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle },
-  loadMoreBtnPressed: {
-    opacity: 0.6 },
-  loadMoreText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.brand,
-    letterSpacing: TypographyV2.body.letterSpacing } });
+    filterRow: {
+      flexGrow: 0 },
+    filterRowContent: {
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
+      gap: Space.xs },
+    filterChip: {
+      paddingVertical: Space.xsSm,
+      paddingHorizontal: Space.md,
+      borderRadius: Radius.full,
+      borderWidth: Stroke.standard,
+      borderColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center' },
+    filterChipText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing },
+    listWrap: {
+      flex: 1 },
+    refreshNotice: {
+      marginHorizontal: Space.md,
+      marginTop: Space.sm },
+    // ── Net flow hero — flat, no card ──
+    heroSection: {
+      paddingHorizontal: Space.md,
+      paddingTop: Space.sm,
+      paddingBottom: Space.sm },
+    heroLabel: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.label.letterSpacing,
+      textTransform: 'uppercase' },
+    heroValue: {
+      fontSize: TypographyV2.priceHero.size,
+      lineHeight: TypographyV2.priceHero.lineHeight,
+      fontFamily: TypographyV2.priceHero.fontFamily,
+      letterSpacing: TypographyV2.priceHero.letterSpacing,
+      fontVariant: ['tabular-nums'],
+      marginTop: Space.xs },
+    heroSubtitle: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      marginTop: Space.xxs },
+    // ── Export row — the family's text-action grammar (the wallet ledger's
+    // export action): transparent 44pt target, brand text, no containment. ──
+    exportBlock: {
+      paddingHorizontal: Space.md,
+      paddingTop: Space.xs },
+    exportRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      minHeight: Control.row,
+      alignSelf: 'flex-start',
+      paddingRight: Space.md },
+    exportPressed: {
+      opacity: 0.6 },
+    exportRowText: {
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: TypographyV2.body.fontFamily,
+      letterSpacing: TypographyV2.body.letterSpacing },
+    exportMeta: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      marginTop: Space.xxs },
+    listContent: {
+      paddingHorizontal: Space.md },
+    txRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: compact.rowVerticalPadding,
+      gap: Space.smPlus,
+      minHeight: compact.rowHeight },
+    txContent: {
+      flex: 1,
+      gap: Space.xxs },
+    txLabel: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textPrimary },
+    txTime: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textMuted },
+    txAmount: {
+      fontSize: TypographyV2.priceList.size,
+      lineHeight: TypographyV2.priceList.lineHeight,
+      fontFamily: TypographyV2.priceList.fontFamily,
+      letterSpacing: TypographyV2.priceList.letterSpacing,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'right' },
+    sectionHeader: {
+      paddingTop: compact.sectionGap,
+      paddingBottom: Space.xsSm,
+      backgroundColor: colors.background },
+    sectionHeaderText: {
+      fontSize: TypographyV2.label.size,
+      lineHeight: TypographyV2.label.lineHeight,
+      fontFamily: TypographyV2.label.fontFamily,
+      color: colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: TypographyV2.label.letterSpacing },
+    separator: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.borderSubtle,
+      // Starts where the row's status disc ends — the same inset the wallet
+      // ledger's separator carries (row padding + the 40pt disc).
+      marginLeft: Space.md + Space.xlXxl },
+  });
 }
 
-// ── Ledger skeleton (EBAY-011 same-slot loading) ──
-// Reserves the payout ledger's final geometry: the net-flow hero
-// (label / priceHero value / meta subtitle), the ORDER LEDGER section label,
-// and Control.row transaction rows (36pt icon slot + two meta lines +
-// priceList amount) — the same paddings and line heights the live rows
-// declare, so data landing causes no reflow.
+// ── Ledger skeleton (same-slot loading) ──
+// Reserves the export row's slot and the ledger's final geometry: day-band
+// heading + compact rows (40pt status disc + two meta lines + priceList
+// amount) — the paddings and line heights the live rows declare.
 function LedgerSkeleton() {
   return (
     <View>
-      <View style={ledgerSkeletonStyles.hero}>
-        <SkeletonTextLine width="34%" height={TypographyV2.meta.lineHeight} />
-        <SkeletonTextLine
-          width="46%"
-          height={TypographyV2.priceHero.lineHeight}
-          style={{ marginTop: Space.xs }}
-        />
-        <SkeletonTextLine
-          width="26%"
-          height={TypographyV2.meta.lineHeight}
-          style={{ marginTop: Space.xs }}
-        />
+      <View style={skeletonStyles.exportSlot}>
+        <SkeletonTextLine width="38%" height={TypographyV2.body.lineHeight} />
       </View>
-      <View style={ledgerSkeletonStyles.sectionLabel}>
-        <SkeletonTextLine width={112} height={TypographyV2.meta.lineHeight} />
+      <View style={skeletonStyles.sectionLabel}>
+        <SkeletonTextLine width={96} height={TypographyV2.label.lineHeight} />
       </View>
       {Array.from({ length: 6 }).map((_, i) => (
-        <View key={i} style={ledgerSkeletonStyles.txRow}>
-          <SkeletonBlock
-            width={TX_ICON_SIZE}
-            height={TX_ICON_SIZE}
-            radius={Radius.sm}
-          />
-          <View style={ledgerSkeletonStyles.txInfo}>
+        <View key={i} style={skeletonStyles.txRow}>
+          <SkeletonBlock width={Space.xlXxl} height={Space.xlXxl} radius={Radius.full} />
+          <View style={skeletonStyles.txInfo}>
             <SkeletonTextLine width="58%" height={TypographyV2.meta.lineHeight} />
             <SkeletonTextLine width="38%" height={TypographyV2.meta.lineHeight} />
           </View>
@@ -400,22 +814,21 @@ function LedgerSkeleton() {
   );
 }
 
-const ledgerSkeletonStyles = StyleSheet.create({
-  hero: {
+const skeletonStyles = StyleSheet.create({
+  exportSlot: {
     paddingHorizontal: Space.md,
-    paddingTop: Space.md,
-    paddingBottom: Space.sm },
+    paddingTop: Space.xs },
   sectionLabel: {
     paddingHorizontal: Space.md,
-    paddingTop: Space.lg,
-    paddingBottom: Space.sm },
+    paddingTop: Space.sm,
+    paddingBottom: Space.xsSm },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Space.md,
-    paddingVertical: Space.smPlus,
-    minHeight: Control.row,
-    gap: Space.smPlus },
+    paddingVertical: DENSITY_CONFIGS.compact.rowVerticalPadding,
+    gap: Space.smPlus,
+    minHeight: DENSITY_CONFIGS.compact.rowHeight },
   txInfo: {
     flex: 1,
     gap: Space.xxs },

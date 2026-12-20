@@ -5061,6 +5061,20 @@
         "exportPartial": "Covers {{range}} — entries loaded so far",
         "exportPartialNoRange": "Covers the entries loaded so far"
       },
+      "ordersLedger": {
+        "title": "Money activity",
+        "subtitle": "Purchases, refunds, withdrawals and payouts",
+        "heroNet": "Net of loaded activity",
+        "allYears": "All years",
+        "kindSale": "Sale proceeds",
+        "kindPurchase": "Purchase",
+        "kindRefund": "Refund",
+        "kindWithdrawal": "Withdrawal",
+        "kindPayout": "Payout",
+        "exportHint": "Exports the full history for this range",
+        "exportCoverage": "Covers {{range}}",
+        "exportCapped": "This range holds more entries — the export covers the most recent ones"
+      },
       "direction": {
         "credit": "credit",
         "debit": "debit"

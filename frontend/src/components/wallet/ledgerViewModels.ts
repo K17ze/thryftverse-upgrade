@@ -237,11 +237,11 @@ export function groupLedgerByMonth(items: WalletLedgerItem[]): LedgerTimeGroup[]
  * read. Rows whose clock cannot be read are kept, in one final group with no
  * heading: no day can be honestly claimed for them.
  */
-export function groupLedgerByDay(
-  items: WalletLedgerItem[],
-): Array<{ key: string; title: string; items: WalletLedgerItem[] }> {
-  const groups = new Map<string, WalletLedgerItem[]>();
-  const undated: WalletLedgerItem[] = [];
+export function groupLedgerByDay<T extends { createdAt: string }>(
+  items: T[],
+): Array<{ key: string; title: string; items: T[] }> {
+  const groups = new Map<string, T[]>();
+  const undated: T[] = [];
   for (const item of items) {
     const key = localDayKey(item.createdAt);
     if (!key) {

@@ -1977,6 +1977,20 @@
         "filter1zeA11y": "显示 1ZE 动态",
         "filterFiatA11y": "显示法币动态"
       },
+      "ordersLedger": {
+        "title": "资金动态",
+        "subtitle": "购买、退款、提现和收款",
+        "heroNet": "已加载动态净额",
+        "allYears": "全部年份",
+        "kindSale": "销售收入",
+        "kindPurchase": "购买",
+        "kindRefund": "退款",
+        "kindWithdrawal": "提现",
+        "kindPayout": "收款",
+        "exportHint": "导出此范围的完整历史",
+        "exportCoverage": "涵盖 {{range}}",
+        "exportCapped": "此范围包含更多记录 — 导出仅涵盖最近的记录"
+      },
       "direction": {
         "credit": "存入",
         "debit": "支出"

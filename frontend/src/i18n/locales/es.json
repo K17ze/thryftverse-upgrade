@@ -2016,6 +2016,20 @@
         "filter1zeA11y": "Mostrar la actividad de 1ZE",
         "filterFiatA11y": "Mostrar la actividad en moneda fiduciaria"
       },
+      "ordersLedger": {
+        "title": "Actividad de dinero",
+        "subtitle": "Compras, reembolsos, retiros y pagos",
+        "heroNet": "Neto de la actividad cargada",
+        "allYears": "Todos los años",
+        "kindSale": "Ingresos por ventas",
+        "kindPurchase": "Compra",
+        "kindRefund": "Reembolso",
+        "kindWithdrawal": "Retiro",
+        "kindPayout": "Pago",
+        "exportHint": "Exporta el historial completo de este rango",
+        "exportCoverage": "Cubre {{range}}",
+        "exportCapped": "Este rango tiene más movimientos — la exportación cubre los más recientes"
+      },
       "direction": {
         "credit": "abono",
         "debit": "cargo"

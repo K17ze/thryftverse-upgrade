@@ -1948,6 +1948,20 @@
         "filter1zeA11y": "Tampilkan aktivitas 1ZE",
         "filterFiatA11y": "Tampilkan aktivitas fiat"
       },
+      "ordersLedger": {
+        "title": "Aktivitas uang",
+        "subtitle": "Pembelian, pengembalian dana, pencairan, dan dana masuk",
+        "heroNet": "Neto aktivitas yang dimuat",
+        "allYears": "Semua tahun",
+        "kindSale": "Hasil penjualan",
+        "kindPurchase": "Pembelian",
+        "kindRefund": "Pengembalian dana",
+        "kindWithdrawal": "Pencairan",
+        "kindPayout": "Dana masuk",
+        "exportHint": "Mengekspor riwayat lengkap untuk rentang ini",
+        "exportCoverage": "Mencakup {{range}}",
+        "exportCapped": "Rentang ini berisi lebih banyak catatan — ekspor mencakup yang terbaru"
+      },
       "direction": {
         "credit": "kredit"
       },

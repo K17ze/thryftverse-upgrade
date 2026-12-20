@@ -2049,6 +2049,20 @@
         "filter1zeA11y": "إظهار نشاط 1ZE",
         "filterFiatA11y": "إظهار نشاط العملات الورقية"
       },
+      "ordersLedger": {
+        "title": "حركة الأموال",
+        "subtitle": "المشتريات والاستردادات والسحب والمستحقات",
+        "heroNet": "صافي النشاط المحمَّل",
+        "allYears": "كل السنوات",
+        "kindSale": "إيرادات المبيعات",
+        "kindPurchase": "عملية شراء",
+        "kindRefund": "استرداد",
+        "kindWithdrawal": "سحب",
+        "kindPayout": "مستحقات",
+        "exportHint": "يصدّر السجل الكامل لهذه الفترة",
+        "exportCoverage": "يغطي {{range}}",
+        "exportCapped": "تحتوي هذه الفترة على مزيد من العمليات — يغطي التصدير أحدث العمليات"
+      },
       "direction": {
         "credit": "إيداع",
         "debit": "خصم"
