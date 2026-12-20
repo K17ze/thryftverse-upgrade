@@ -53,6 +53,7 @@ import { useFollowingFeed } from '../hooks/useFollowingFeed';
 import { useForYouFeed } from '../hooks/useForYouFeed';
 import { useHomeFeedScrollRestoration } from '../hooks/useHomeFeedScrollRestoration';
 import { useRecommendationImpressions } from '../hooks/useRecommendationImpressions';
+import { reportRapidSkip } from '../platform/product/engagementSignals';
 import { useFeatureFlag } from '../analytics';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals';
@@ -214,6 +215,18 @@ export default function HomeScreen() {
     React.useCallback(
       (entries) => void forYouFeed.confirmImpressions(entries),
       [forYouFeed.confirmImpressions],
+    ),
+    // A listing scrolled through without a second of attention is a real
+    // negative signal the ranking contract consumes — attributed to the serve
+    // that produced it. The verdict itself was measured by the visibility
+    // machinery above; this only persists it.
+    React.useCallback(
+      (listingId, dwellMs) => void reportRapidSkip(
+        listingId,
+        { surface: 'home', resolveRequestId: forYouFeed.resolveServeRequestId },
+        dwellMs,
+      ),
+      [forYouFeed.resolveServeRequestId],
     ),
   );
 

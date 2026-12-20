@@ -2,6 +2,7 @@ import React from 'react';
 import type { ViewToken } from 'react-native';
 import { fetchRecommendations } from '../../platform/product/recommendationService';
 import { confirmRecommendationImpressions } from '../../platform/product/recommendationImpressions';
+import { reportRapidSkip } from '../../platform/product/engagementSignals';
 import { useRecommendationImpressions } from '../useRecommendationImpressions';
 import type { ImpressionEntry } from '../../domain';
 import type {
@@ -187,6 +188,16 @@ export function useContinueExploringFeed(
         const requestId = serveByListingRef.current.get(listingId);
         return requestId ? { requestId } : null;
       });
+    }, []),
+    // Dwell verdicts leave through the same attribution grammar as the
+    // confirmations: the serve that produced the listing, or an honest
+    // unattributed write when no tracked serve emitted it.
+    React.useCallback((listingId: string, dwellMs: number) => {
+      void reportRapidSkip(
+        listingId,
+        { surface: 'pdp', resolveRequestId: (id) => serveByListingRef.current.get(id) ?? null },
+        dwellMs,
+      );
     }, []),
   ).onViewableItemsChanged;
 

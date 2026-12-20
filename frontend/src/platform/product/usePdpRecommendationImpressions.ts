@@ -25,6 +25,7 @@ import React from 'react';
 import type { ViewToken } from 'react-native';
 import { useRecommendationImpressions } from '../../hooks/useRecommendationImpressions';
 import { confirmRecommendationImpressions } from './recommendationImpressions';
+import { reportRapidSkip } from './engagementSignals';
 import type { RecommendationSectionKey } from './recommendationTypes';
 
 export interface PdpRecommendationServe {
@@ -102,7 +103,24 @@ export function usePdpRecommendationImpressions(
     [],
   );
 
-  const { onViewableItemsChanged, markRendered, reset } = useRecommendationImpressions(flush);
+  const { onViewableItemsChanged, markRendered, reset } = useRecommendationImpressions(
+    flush,
+    // A rail tile scrolled through without attention is a negative signal for
+    // the serve that produced it — same attribution grammar as the flush
+    // above, including the screen-serve fallback for a tile that left its
+    // section data before the verdict landed.
+    React.useCallback((listingId: string, dwellMs: number) => {
+      void reportRapidSkip(
+        listingId,
+        {
+          surface: 'pdp',
+          resolveRequestId: (id) =>
+            serveRef.current.serveByListing.get(id) ?? serveRef.current.requestId,
+        },
+        dwellMs,
+      );
+    }, []),
+  );
 
   return { onViewableItemsChanged, markRendered, reset };
 }

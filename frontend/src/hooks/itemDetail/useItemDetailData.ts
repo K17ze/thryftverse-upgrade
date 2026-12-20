@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import type {
   Listing,
   ListingCommerceServerContext,
@@ -23,7 +23,8 @@ import {
   setProductSessionId,
   ProductAnalytics,
 } from '../../platform/product';
-import { createListingViewIdempotencyKey, trackListingView, type ListingTrafficSource } from '../../services/listingsApi';
+import type { ListingTrafficSource } from '../../services/listingsApi';
+import { useQualifiedListingView } from './useQualifiedListingView';
 import { buildPdpRecommendationServe, type PdpRecommendationServe } from '../../platform/product/usePdpRecommendationImpressions';
 import { recordRecentlyViewed } from '../useRecentlyViewed';
 import { trackTelemetryEvent } from '../../lib/telemetry';
@@ -150,25 +151,13 @@ export function useItemDetailData(
   }, [itemId]);
 
   // ── Item view telemetry ──
-  // Fires the itemView analytics event + feeds the backend interactions
-  // table (the critical bridge for seller analytics). Fire-and-forget.
-  //
-  // The view key is stable for this mount + listing, following the like-path
-  // convention (`like_${id}` in useStore.setWishlisted): it collapses
-  // accidental double-fires within one session (StrictMode remounts,
-  // refetch-driven effect re-runs) via the server's interactions unique
-  // index. It is deliberately NOT a permanent per-listing key — a new seed
-  // per session keeps cross-session re-opens countable. The server-side
-  // 24h dedupe window (backend lib/analyticsDedupe.ts) is the actual
-  // anti-inflation guarantee; this key is only the session retry guard.
-  const viewKeyRef = useRef<{ listingId: string; key: string } | null>(null);
-  if (item && viewKeyRef.current?.listingId !== item.id) {
-    viewKeyRef.current = {
-      listingId: item.id,
-      key: createListingViewIdempotencyKey(item.id, Date.now().toString(36)),
-    };
-  }
-
+  // Fires the itemView analytics event at mount. The BACKEND view record is
+  // owned by useQualifiedListingView below: it writes exactly one
+  // /listings/:id/view per visit with an honest qualification — the open is
+  // a `view`, and only a visit that held the screen for the qualification
+  // dwell earns `qualified_detail_view`. Claiming qualification on every
+  // open made the ranker's dwell-quality signal (and the seller funnel's
+  // "Qualified detail views" stage) lie about behaviour that never happened.
   useEffect(() => {
     if (item) {
       ProductAnalytics.itemView(item.id, sectionKey, position, reasonCode, personalised);
@@ -177,17 +166,6 @@ export function useItemDetailData(
         seller_id: item.sellerId ?? item.seller?.id ?? '',
         price: item.price,
       });
-      trackListingView(item.id, {
-        qualified: true,
-        idempotencyKey: viewKeyRef.current?.key,
-        // Traffic source, honestly derived: an explicit route-param source
-        // wins; otherwise a sectionKey means the tap came from a
-        // recommendation rail (the nine section keys are all
-        // recommendation-served) — those items were surfaced by the
-        // recommendation API with logged impressions. Absent = origin
-        // unknown; the server records NULL rather than a guess.
-        source: trafficSource ?? (sectionKey ? 'recommendations' : undefined),
-      }).catch(() => {});
       // Feed the shared recently-viewed store so the PDP "Recently
       // viewed" rail (and Home's module) reflect real visits. Best-effort
       // — storage failures never break the screen. A listing without a
@@ -204,6 +182,16 @@ export function useItemDetailData(
       }
     }
   }, [item?.id, sectionKey, position, reasonCode, personalised, trafficSource]);
+
+  // The backend view record, with the qualification decision. Traffic source,
+  // honestly derived: an explicit route-param source wins; otherwise a
+  // sectionKey means the tap came from a recommendation rail (the nine
+  // section keys are all recommendation-served) — those items were surfaced
+  // by the recommendation API with logged impressions. Absent = origin
+  // unknown; the server records NULL rather than a guess.
+  useQualifiedListingView(item?.id ?? null, {
+    source: trafficSource ?? (sectionKey ? 'recommendations' : undefined),
+  });
 
   // Seller trust summary — prefer the backend-backed trust data, fall
   // back to a summary built from the listing's embedded seller.

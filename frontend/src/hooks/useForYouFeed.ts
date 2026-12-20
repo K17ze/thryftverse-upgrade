@@ -88,6 +88,11 @@ interface ForYouFeedState {
   /** Deliberate retry of the failed page, from the footer. */
   retryPage: () => Promise<void>;
   confirmImpressions: (entries: ImpressionEntry[]) => Promise<void>;
+  /** The serve that produced a listing, for signals that leave outside the
+   *  impression flush (e.g. the rapid-skip verdict) so they join the same
+   *  serve in recommendation_feedback. Null when no tracked serve emitted it
+   *  — the caller then writes honestly unattributed. */
+  resolveServeRequestId: (listingId: string) => string | null;
   /** Remove a listing from the currently served page (e.g. after the user
    *  marks it "not interested") so the suppression is visible immediately,
    *  ahead of the next server-side serve. */
@@ -406,26 +411,29 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
     [requestNextPage],
   );
 
+  // Attribution lives in the shared owner now (platform/product/
+  // recommendationImpressions). This surface supplies what only it knows:
+  // which serve emitted each listing, with the current page's serve as the
+  // fallback for a tile that left the data set before its confirmation landed.
+  const resolveServeRequestId = React.useCallback((listingId: string): string | null => {
+    for (const item of itemsRef.current) {
+      if (item.listing.id === listingId && item.serveRequestId) return item.serveRequestId;
+    }
+    return pageRef.current?.requestId ?? null;
+  }, []);
+
   const confirmImpressions = React.useCallback(
     async (entries: ImpressionEntry[]) => {
       if (entries.length === 0) return;
-      // Attribution lives in the shared owner now (platform/product/
-      // recommendationImpressions). This surface supplies what only it knows:
-      // which serve emitted each listing, with the current page's serve as the
-      // fallback for a tile that left the data set before its confirmation landed.
-      const serveByListing = new Map<string, string>();
-      for (const item of itemsRef.current) {
-        if (item.serveRequestId) serveByListing.set(item.listing.id, item.serveRequestId);
-      }
       await confirmRecommendationImpressions(
         entries,
         (listingId) => {
-          const requestId = serveByListing.get(listingId) ?? pageRef.current?.requestId ?? null;
+          const requestId = resolveServeRequestId(listingId);
           return requestId ? { requestId } : null;
         },
       );
     },
-    []
+    [resolveServeRequestId],
   );
 
   const dismissListing = React.useCallback((listingId: string) => {
@@ -459,6 +467,7 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
     loadNextPage,
     retryPage,
     confirmImpressions,
+    resolveServeRequestId,
     dismissListing,
   };
 }
