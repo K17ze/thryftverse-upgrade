@@ -3488,6 +3488,8 @@
       "statusCancelled": "Cancelado"
     },
     "statements": {
+      "yearsLabel": "Años con actividad",
+      "yearsTruncated": "Mostrando los años más recientes",
       "distributions": "Distribuciones"
     },
     "create": {
@@ -6633,5 +6635,33 @@
       "email": "Correo",
       "more": "Más"
     }
+  },
+  "taxStatement": {
+    "title": "Declaración fiscal",
+    "entry": "Declaración fiscal anual",
+    "yearsWithActivity": "Años con actividad",
+    "yearsTruncated": "Mostrando los años más recientes",
+    "yearOption": "Año fiscal {{year}}",
+    "taxYearLabel": "Año fiscal",
+    "taxYearPlaceholder": "p. ej. 2025-2026",
+    "taxYearInvalid": "Introduce un año fiscal del Reino Unido, como 2025-2026",
+    "load": "Cargar declaración",
+    "loading": "Cargando declaración…",
+    "loadErrorTitle": "No se pudo cargar la declaración",
+    "loadError": "No se pudo cargar la declaración",
+    "period": "{{start}} a {{end}} (fin exclusivo, {{timezone}})",
+    "grossSaleProceeds": "Ingresos brutos por ventas",
+    "refunds": "Reembolsos",
+    "platformFees": "Comisiones de la plataforma",
+    "shippingFeesCollected": "Gastos de envío cobrados",
+    "shippingFeesPaid": "Gastos de envío pagados",
+    "payoutFees": "Comisiones de pago",
+    "payoutsPaid": "Pagado al banco",
+    "netToWallet": "Ingresos netos del año",
+    "noActivity": "No se registró movimiento de dinero en este año fiscal.",
+    "downloadCsv": "Descargar / compartir CSV",
+    "generatedAt": "Generado el {{date}}",
+    "exportError": "No se pudo exportar la declaración",
+    "notTaxAdvice": "Cifras del libro contable de Thryftverse. No es asesoramiento fiscal."
   }
 }

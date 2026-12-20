@@ -3477,6 +3477,8 @@
       "runs_other": "{{count}} исполнений"
     },
     "statements": {
+      "yearsLabel": "Годы с активностью",
+      "yearsTruncated": "Показаны последние годы",
       "distributions": "Распределения"
     },
     "create": {
@@ -6658,5 +6660,33 @@
       "email": "Электронная почта",
       "more": "Ещё"
     }
+  },
+  "taxStatement": {
+    "title": "Налоговая отчётность",
+    "entry": "Годовая налоговая отчётность",
+    "yearsWithActivity": "Годы с активностью",
+    "yearsTruncated": "Показаны последние годы",
+    "yearOption": "Налоговый год {{year}}",
+    "taxYearLabel": "Налоговый год",
+    "taxYearPlaceholder": "напр. 2025-2026",
+    "taxYearInvalid": "Введите британский налоговый год, например 2025-2026",
+    "load": "Загрузить отчёт",
+    "loading": "Загрузка отчёта…",
+    "loadErrorTitle": "Не удалось загрузить отчёт",
+    "loadError": "Не удалось загрузить отчёт",
+    "period": "{{start}} — {{end}} (конец не включён, {{timezone}})",
+    "grossSaleProceeds": "Валовой доход от продаж",
+    "refunds": "Возвраты",
+    "platformFees": "Комиссии платформы",
+    "shippingFeesCollected": "Полученная стоимость доставки",
+    "shippingFeesPaid": "Уплаченная стоимость доставки",
+    "payoutFees": "Комиссии за выплаты",
+    "payoutsPaid": "Выплачено в банк",
+    "netToWallet": "Чистый торговый итог года",
+    "noActivity": "За этот налоговый год движение средств не зафиксировано.",
+    "downloadCsv": "Скачать / поделиться CSV",
+    "generatedAt": "Создано: {{date}}",
+    "exportError": "Не удалось экспортировать отчёт",
+    "notTaxAdvice": "Цифры из реестра Thryftverse. Это не налоговая консультация."
   }
 }

@@ -53,4 +53,28 @@ describe('Co-Own statement response contract', () => {
 
     await expect(fetchCoOwnTaxDocument()).rejects.toThrow('Co-Own statement response is invalid');
   });
+
+  it('accepts the years-with-activity leg and preserves it for the picker', async () => {
+    const withYears = { ...document, years: ['2025-2026', '2024-2025'], yearsTruncated: false };
+    fetchJson.mockResolvedValue({ ok: true, taxDocument: withYears });
+
+    await expect(fetchCoOwnTaxDocument('2025-2026')).resolves.toEqual(withYears);
+  });
+
+  it('still accepts a pre-years payload — the picker falls back to free text', async () => {
+    fetchJson.mockResolvedValue({ ok: true, taxDocument: document });
+
+    await expect(fetchCoOwnTaxDocument()).resolves.toEqual(document);
+    expect((document as { years?: string[] }).years).toBeUndefined();
+  });
+
+  it.each([
+    ['a malformed year label', { years: ['2025-26'] }],
+    ['a non-array years list', { years: '2025-2026' as unknown as string[] }],
+    ['a non-boolean truncation flag', { yearsTruncated: 'false' as unknown as boolean }],
+  ])('rejects %s rather than feeding the picker', async (_reason, override) => {
+    fetchJson.mockResolvedValue({ ok: true, taxDocument: { ...document, ...override } });
+
+    await expect(fetchCoOwnTaxDocument()).rejects.toThrow('Co-Own statement response is invalid');
+  });
 });

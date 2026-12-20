@@ -3361,6 +3361,8 @@
       "statusCancelled": "취소됨"
     },
     "statements": {
+      "yearsLabel": "활동이 있는 연도",
+      "yearsTruncated": "최근 연도만 표시합니다",
       "distributions": "분배금"
     },
     "create": {
@@ -6456,5 +6458,33 @@
       "email": "이메일",
       "more": "더 보기"
     }
+  },
+  "taxStatement": {
+    "title": "세무 보고서",
+    "entry": "연간 세무 보고서",
+    "yearsWithActivity": "활동이 있는 연도",
+    "yearsTruncated": "최근 연도만 표시합니다",
+    "yearOption": "과세 연도 {{year}}",
+    "taxYearLabel": "과세 연도",
+    "taxYearPlaceholder": "예: 2025-2026",
+    "taxYearInvalid": "영국 과세 연도(예: 2025-2026)를 입력하세요",
+    "load": "보고서 불러오기",
+    "loading": "보고서를 불러오는 중…",
+    "loadErrorTitle": "보고서를 불러올 수 없습니다",
+    "loadError": "보고서를 불러올 수 없습니다",
+    "period": "{{start}} ~ {{end}} (종료일 불포함, {{timezone}})",
+    "grossSaleProceeds": "총 매출액",
+    "refunds": "환불",
+    "platformFees": "플랫폼 수수료",
+    "shippingFeesCollected": "수취한 배송비",
+    "shippingFeesPaid": "지불한 배송비",
+    "payoutFees": "출금 수수료",
+    "payoutsPaid": "은행으로 출금됨",
+    "netToWallet": "연간 순거래액",
+    "noActivity": "해당 과세 연도에 기록된 자금 이동이 없습니다.",
+    "downloadCsv": "CSV 다운로드 / 공유",
+    "generatedAt": "생성일: {{date}}",
+    "exportError": "보고서를 내보낼 수 없습니다",
+    "notTaxAdvice": "Thryftverse 장부의 수치입니다. 세무 자문이 아닙니다."
   }
 }

@@ -3359,6 +3359,8 @@
       "statusCancelled": "キャンセル済み"
     },
     "statements": {
+      "yearsLabel": "取引のある年",
+      "yearsTruncated": "最新の年を表示しています",
       "distributions": "分配金"
     },
     "create": {
@@ -6453,5 +6455,33 @@
       "email": "メールアドレス",
       "more": "その他"
     }
+  },
+  "taxStatement": {
+    "title": "税務申告書",
+    "entry": "年間税務申告書",
+    "yearsWithActivity": "取引のある年",
+    "yearsTruncated": "最新の年を表示しています",
+    "yearOption": "税年度 {{year}}",
+    "taxYearLabel": "税年度",
+    "taxYearPlaceholder": "例：2025-2026",
+    "taxYearInvalid": "英国の税年度（例：2025-2026）を入力してください",
+    "load": "申告書を読み込む",
+    "loading": "申告書を読み込み中…",
+    "loadErrorTitle": "申告書を読み込めませんでした",
+    "loadError": "申告書を読み込めませんでした",
+    "period": "{{start}} 〜 {{end}}（終端は含まず、{{timezone}}）",
+    "grossSaleProceeds": "売上総収入",
+    "refunds": "返金",
+    "platformFees": "プラットフォーム手数料",
+    "shippingFeesCollected": "受け取った送料",
+    "shippingFeesPaid": "支払った送料",
+    "payoutFees": "出金手数料",
+    "payoutsPaid": "銀行へ出金済み",
+    "netToWallet": "年間純取引額",
+    "noActivity": "この税年度にお金の動きは記録されていません。",
+    "downloadCsv": "CSVをダウンロード／共有",
+    "generatedAt": "生成日：{{date}}",
+    "exportError": "申告書をエクスポートできませんでした",
+    "notTaxAdvice": "Thryftverseの帳簿の数値です。税務助言ではありません。"
   }
 }

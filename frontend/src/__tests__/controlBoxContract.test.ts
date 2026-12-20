@@ -394,6 +394,12 @@ const FLOOR_REGISTER = [
   // not borrowed, in the families above.
   'components/livestream/liveSellerStyles.ts pastShowsHit', // past-shows header action — transparent 44pt inline text target in the setup console header, the header owns the line height
   'components/livestream/liveSellerStyles.ts pastShowsRetry', // past-shows sheet retry — quiet inline text action in the state block, the sheet's canvas owns the row
+  // 2026-12-20 (tax-statement wave): the tax-year picker chips on the two
+  // annual-statement surfaces. The chip family's visible box (Control.chrome),
+  // the same grammar the filter-chip rail declares — a compact selection chip
+  // in a horizontal rail, not a row; the rail's own spacing owns the rhythm.
+  'screens/CoOwnStatementsScreen.tsx yearChip', // co-own statement year picker — compact selection chip in the years-with-activity rail
+  'screens/SellerTaxStatementScreen.tsx yearChip', // commerce tax statement year picker — same compact chip family, same rail grammar
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

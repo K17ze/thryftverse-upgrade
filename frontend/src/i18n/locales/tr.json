@@ -3384,6 +3384,8 @@
       "statusCancelled": "İptal edildi"
     },
     "statements": {
+      "yearsLabel": "Hareket olan yıllar",
+      "yearsTruncated": "En yeni yıllar gösteriliyor",
       "distributions": "Dağıtımlar"
     },
     "create": {
@@ -6507,5 +6509,33 @@
       "email": "E-posta",
       "more": "Daha fazla"
     }
+  },
+  "taxStatement": {
+    "title": "Vergi beyanı",
+    "entry": "Yıllık vergi beyanı",
+    "yearsWithActivity": "Hareket olan yıllar",
+    "yearsTruncated": "En yeni yıllar gösteriliyor",
+    "yearOption": "Vergi yılı {{year}}",
+    "taxYearLabel": "Vergi yılı",
+    "taxYearPlaceholder": "ör. 2025-2026",
+    "taxYearInvalid": "Bir Birleşik Krallık vergi yılı girin, ör. 2025-2026",
+    "load": "Beyanı yükle",
+    "loading": "Beyan yükleniyor…",
+    "loadErrorTitle": "Beyan yüklenemedi",
+    "loadError": "Beyan yüklenemedi",
+    "period": "{{start}} — {{end}} (son dahil değil, {{timezone}})",
+    "grossSaleProceeds": "Brüt satış geliri",
+    "refunds": "İadeler",
+    "platformFees": "Platform ücretleri",
+    "shippingFeesCollected": "Tahsil edilen kargo ücretleri",
+    "shippingFeesPaid": "Ödenen kargo ücretleri",
+    "payoutFees": "Ödeme ücretleri",
+    "payoutsPaid": "Bankaya ödenen",
+    "netToWallet": "Yıl net ticari sonucu",
+    "noActivity": "Bu vergi yılı için kaydedilmiş para hareketi yok.",
+    "downloadCsv": "CSV indir / paylaş",
+    "generatedAt": "Oluşturulma: {{date}}",
+    "exportError": "Beyan dışa aktarılamadı",
+    "notTaxAdvice": "Thryftverse kaydının rakamları. Vergi tavsiyesi değildir."
   }
 }

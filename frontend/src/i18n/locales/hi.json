@@ -3399,6 +3399,8 @@
       "statusCancelled": "रद्द"
     },
     "statements": {
+      "yearsLabel": "गतिविधि वाले वर्ष",
+      "yearsTruncated": "केवल नवीनतम वर्ष दिखाए जा रहे हैं",
       "distributions": "वितरण"
     },
     "create": {
@@ -6529,5 +6531,33 @@
       "email": "ईमेल",
       "more": "और"
     }
+  },
+  "taxStatement": {
+    "title": "कर विवरण",
+    "entry": "वार्षिक कर विवरण",
+    "yearsWithActivity": "गतिविधि वाले वर्ष",
+    "yearsTruncated": "केवल नवीनतम वर्ष दिखाए जा रहे हैं",
+    "yearOption": "कर वर्ष {{year}}",
+    "taxYearLabel": "कर वर्ष",
+    "taxYearPlaceholder": "उदा. 2025-2026",
+    "taxYearInvalid": "यूके कर वर्ष दर्ज करें, जैसे 2025-2026",
+    "load": "विवरण लोड करें",
+    "loading": "विवरण लोड हो रहा है…",
+    "loadErrorTitle": "विवरण लोड नहीं हो सका",
+    "loadError": "विवरण लोड नहीं हो सका",
+    "period": "{{start}} से {{end}} (समाप्ति शामिल नहीं, {{timezone}})",
+    "grossSaleProceeds": "कुल बिक्री आय",
+    "refunds": "धनवापसी",
+    "platformFees": "प्लेटफ़ॉर्म शुल्क",
+    "shippingFeesCollected": "प्राप्त शिपिंग शुल्क",
+    "shippingFeesPaid": "भुगतान किए शिपिंग शुल्क",
+    "payoutFees": "पेआउट शुल्क",
+    "payoutsPaid": "बैंक को भुगतान किया",
+    "netToWallet": "वर्ष का शुद्ध व्यापारिक आँकड़ा",
+    "noActivity": "इस कर वर्ष में कोई धन लेन-देन दर्ज नहीं है।",
+    "downloadCsv": "CSV डाउनलोड / साझा करें",
+    "generatedAt": "बनाया गया: {{date}}",
+    "exportError": "विवरण निर्यात नहीं हो सका",
+    "notTaxAdvice": "Thryftverse बही खाते के आँकड़े। यह कर सलाह नहीं है।"
   }
 }

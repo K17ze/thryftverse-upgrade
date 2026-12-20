@@ -16,7 +16,7 @@ import { parseApiError } from '../lib/apiClient';
 import { fetchCoOwnTaxDocument, shareCoOwnTaxDocument, type CoOwnTaxDocument } from '../services/coOwnStatements';
 import { formatCoOwnGbp } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
-import { ChromeGeometry, Space } from '../theme/designTokens';
+import { ChromeGeometry, Control, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -34,8 +34,11 @@ export default function CoOwnStatementsScreen() {
   const [loading, setLoading] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
-  const load = React.useCallback(async () => {
-    if (taxYear && !/^\d{4}-\d{4}$/.test(taxYear)) {
+  // An explicit year (the picker) supersedes the text field; the field
+  // remains for a year beyond the capped list.
+  const load = React.useCallback(async (year?: string) => {
+    const requested = year ?? taxYear;
+    if (requested && !/^\d{4}-\d{4}$/.test(requested)) {
       setFieldError(t('statements.taxYearInvalid'));
       setLoadError(null);
       return;
@@ -44,7 +47,7 @@ export default function CoOwnStatementsScreen() {
     setLoading(true);
     setLoadError(null);
     try {
-      setStatement(await fetchCoOwnTaxDocument(taxYear || undefined));
+      setStatement(await fetchCoOwnTaxDocument(requested || undefined));
     } catch (cause) {
       setStatement(null);
       setLoadError(parseApiError(cause, t('statements.loadError')).message);
@@ -73,6 +76,48 @@ export default function CoOwnStatementsScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { backgroundColor: colors.background }]}
       >
+        {/* Years with activity — the backend's real years, newest first.
+            The free-text field below remains for a year beyond the capped
+            list; the chips only ever name years the document would contain. */}
+        {statement && statement.years && statement.years.length > 0 ? (
+          <View style={styles.yearsBlock}>
+            <Text style={[styles.yearsLabel, { color: colors.textMuted }]}>
+              {t('statements.yearsLabel')}
+              {statement.yearsTruncated ? ` · ${t('statements.yearsTruncated')}` : ''}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.yearsRow}
+            >
+              {statement.years.map((year) => {
+                const selected = statement.taxYear === year;
+                return (
+                  <Text
+                    key={year}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[
+                      styles.yearChip,
+                      {
+                        color: selected ? colors.brand : colors.textSecondary,
+                        borderColor: selected ? colors.brand : colors.border,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderRadius: Radius.md,
+                      },
+                    ]}
+                    onPress={() => {
+                      setTaxYear(year);
+                      void load(year);
+                    }}
+                  >
+                    {year}
+                  </Text>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
         <AppInput
           label={t('statements.taxYearLabel')}
           value={taxYear}
@@ -158,6 +203,26 @@ function Summary({ label, minor, color, valueColor, borderColor }: { label: stri
 
 const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   content: { padding: Space.lg, paddingBottom: ChromeGeometry.screenBottomInset, gap: Space.md },
+  yearsBlock: { gap: Space.sm },
+  yearsLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+  },
+  yearsRow: { gap: Space.sm, paddingVertical: Space.xxs },
+  yearChip: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+    fontVariant: ['tabular-nums'],
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.sm,
+    // The chip family's visible box — the same grammar the filter-chip rail
+    // declares, not a number of this screen's own.
+    minHeight: Control.chrome,
+    textAlignVertical: 'center',
+  },
   statement: { marginTop: Space.md, gap: Space.sm },
   heading: {
     fontSize: TypographyV2.sectionTitle.size,

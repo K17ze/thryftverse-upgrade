@@ -17,6 +17,12 @@ export interface CoOwnTaxDocument {
   purchases: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number; feesGbpMinor?: number }>;
   sales: Array<{ assetId: string; totalGbpMinor: number; units: number; executionCount: number; feesGbpMinor?: number }>;
   distributions: Array<{ assetId: string; totalGbpMinor: number; count: number; reinvestFailedGbpMinor?: number; reinvestFailedCount?: number }>;
+  /** Tax years with real settled activity, newest first. Optional so a
+   *  pre-years backend payload still parses — the picker then falls back to
+   *  the free-text field, exactly as before. */
+  years?: string[];
+  /** True when the years list was capped to the most recent years. */
+  yearsTruncated?: boolean;
   generatedAt: string;
 }
 
@@ -76,6 +82,18 @@ function isValidTaxDocument(value: unknown): value is CoOwnTaxDocument {
     && Number.isSafeInteger(row.count) && Number(row.count) >= 0
     && (row.reinvestFailedGbpMinor === undefined || isSafeMinor(row.reinvestFailedGbpMinor))
     && (row.reinvestFailedCount === undefined || (Number.isSafeInteger(row.reinvestFailedCount) && Number(row.reinvestFailedCount) >= 0));
+
+  // Years-with-activity: optional (pre-years payloads parse), but when
+  // present every entry must be a real tax-year label and the cap flag a
+  // boolean — a malformed list must not reach the picker.
+  if (value.years !== undefined) {
+    if (!Array.isArray(value.years)) return false;
+    const isTaxYear = (entry: unknown): boolean => typeof entry === 'string'
+      && /^\d{4}-\d{4}$/.test(entry)
+      && Number(entry.slice(5)) === Number(entry.slice(0, 4)) + 1;
+    if (!value.years.every(isTaxYear)) return false;
+  }
+  if (value.yearsTruncated !== undefined && typeof value.yearsTruncated !== 'boolean') return false;
 
   return value.purchases.every(validTrade) && value.sales.every(validTrade) && value.distributions.every(validDistribution);
 }

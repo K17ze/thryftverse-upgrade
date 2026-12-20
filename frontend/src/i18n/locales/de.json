@@ -3455,6 +3455,8 @@
       "statusCancelled": "Storniert"
     },
     "statements": {
+      "yearsLabel": "Jahre mit Aktivität",
+      "yearsTruncated": "Die letzten Jahre werden angezeigt",
       "distributions": "Ausschüttungen"
     },
     "create": {
@@ -6583,5 +6585,33 @@
       "email": "E-Mail",
       "more": "Mehr"
     }
+  },
+  "taxStatement": {
+    "title": "Steuerbescheinigung",
+    "entry": "Jahressteuerbescheinigung",
+    "yearsWithActivity": "Jahre mit Aktivität",
+    "yearsTruncated": "Die letzten Jahre werden angezeigt",
+    "yearOption": "Steuerjahr {{year}}",
+    "taxYearLabel": "Steuerjahr",
+    "taxYearPlaceholder": "z. B. 2025-2026",
+    "taxYearInvalid": "Gib ein britisches Steuerjahr wie 2025-2026 ein",
+    "load": "Bescheinigung laden",
+    "loading": "Bescheinigung wird geladen…",
+    "loadErrorTitle": "Bescheinigung konnte nicht geladen werden",
+    "loadError": "Bescheinigung konnte nicht geladen werden",
+    "period": "{{start}} bis {{end}} (Ende nicht inclusive, {{timezone}})",
+    "grossSaleProceeds": "Brutto-Verkaufserlöse",
+    "refunds": "Rückerstattungen",
+    "platformFees": "Plattformgebühren",
+    "shippingFeesCollected": "Eingenommene Versandkosten",
+    "shippingFeesPaid": "Bezahlte Versandkosten",
+    "payoutFees": "Auszahlungsgebühren",
+    "payoutsPaid": "An die Bank ausgezahlt",
+    "netToWallet": "Handelsergebnis des Jahres",
+    "noActivity": "Für dieses Steuerjahr wurde keine Geldbewegung erfasst.",
+    "downloadCsv": "CSV herunterladen / teilen",
+    "generatedAt": "Erstellt am {{date}}",
+    "exportError": "Bescheinigung konnte nicht exportiert werden",
+    "notTaxAdvice": "Zahlen aus dem Thryftverse-Ledger. Keine Steuerberatung."
   }
 }

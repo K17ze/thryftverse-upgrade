@@ -3313,6 +3313,8 @@
       "statusCancelled": "Dibatalkan"
     },
     "statements": {
+      "yearsLabel": "Tahun dengan aktivitas",
+      "yearsTruncated": "Menampilkan tahun-tahun terbaru",
       "distributions": "Distribusi"
     },
     "create": {
@@ -6392,5 +6394,33 @@
     "share": {
       "more": "Lainnya"
     }
+  },
+  "taxStatement": {
+    "title": "Laporan pajak",
+    "entry": "Laporan pajak tahunan",
+    "yearsWithActivity": "Tahun dengan aktivitas",
+    "yearsTruncated": "Menampilkan tahun-tahun terbaru",
+    "yearOption": "Tahun pajak {{year}}",
+    "taxYearLabel": "Tahun pajak",
+    "taxYearPlaceholder": "mis. 2025-2026",
+    "taxYearInvalid": "Masukkan tahun pajak Inggris, mis. 2025-2026",
+    "load": "Muat laporan",
+    "loading": "Memuat laporan…",
+    "loadErrorTitle": "Tidak dapat memuat laporan",
+    "loadError": "Tidak dapat memuat laporan",
+    "period": "{{start}} hingga {{end}} (akhir tidak termasuk, {{timezone}})",
+    "grossSaleProceeds": "Pendapatan kotor penjualan",
+    "refunds": "Pengembalian dana",
+    "platformFees": "Biaya platform",
+    "shippingFeesCollected": "Biaya pengiriman diterima",
+    "shippingFeesPaid": "Biaya pengiriman dibayar",
+    "payoutFees": "Biaya pencairan",
+    "payoutsPaid": "Dibayarkan ke bank",
+    "netToWallet": "Neto perdagangan tahun ini",
+    "noActivity": "Tidak ada pergerakan uang yang tercatat untuk tahun pajak ini.",
+    "downloadCsv": "Unduh / bagikan CSV",
+    "generatedAt": "Dibuat pada {{date}}",
+    "exportError": "Tidak dapat mengekspor laporan",
+    "notTaxAdvice": "Angka dari buku besar Thryftverse. Bukan nasihat pajak."
   }
 }

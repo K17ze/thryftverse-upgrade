@@ -494,6 +494,7 @@ export default function AppNavigator() {
       <Stack.Screen name="Wallet" getComponent={withScreenErrorBoundary(() => require('../screens/WalletScreen').default, 'Wallet')} />
       {/* Wallet V3 — focused money-movement destinations */}
       <Stack.Screen name="SellerEarnings" getComponent={() => require('../screens/SellerEarningsScreen').default} />
+      <Stack.Screen name="SellerTaxStatement" getComponent={() => require('../screens/SellerTaxStatementScreen').default} />
       <Stack.Screen name="WalletConvert" getComponent={() => require('../screens/WalletConvertScreen').default} />
       <Stack.Screen name="WalletExchange" getComponent={() => require('../screens/WalletExchangeScreen').default} />
       <Stack.Screen name="WalletSend" getComponent={() => require('../screens/WalletSendScreen').default} options={formSheetScreenOptions} />

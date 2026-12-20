@@ -141,6 +141,10 @@ declare module 'i18next' {
       // Counts carry i18next plurals: "1 needs attention" and "12 need
       // attention" are different sentences, not one sentence plus an "s".
       catalogImport: (typeof flattenedResources)['catalogImport'];
+      // Seller annual tax statement — the commerce counterpart of the co-own
+      // statements surface: the years-with-activity picker, the ledger
+      // figures and the CSV export. UK-only framing; figures only, no advice.
+      taxStatement: (typeof flattenedResources)['taxStatement'];
     };
   }
 }

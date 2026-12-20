@@ -3517,6 +3517,8 @@
       "runs_many": "{{count}} تشغيلًا"
     },
     "statements": {
+      "yearsLabel": "سنوات فيها نشاط",
+      "yearsTruncated": "عرض أحدث السنوات",
       "distributions": "التوزيعات"
     },
     "create": {
@@ -6731,5 +6733,33 @@
       "email": "البريد الإلكتروني",
       "more": "المزيد"
     }
+  },
+  "taxStatement": {
+    "title": "البيان الضريبي",
+    "entry": "البيان الضريبي السنوي",
+    "yearsWithActivity": "سنوات فيها نشاط",
+    "yearsTruncated": "عرض أحدث السنوات",
+    "yearOption": "السنة الضريبية {{year}}",
+    "taxYearLabel": "السنة الضريبية",
+    "taxYearPlaceholder": "مثال 2025-2026",
+    "taxYearInvalid": "أدخل سنة ضريبية بريطانية مثل 2025-2026",
+    "load": "تحميل البيان",
+    "loading": "جارٍ تحميل البيان…",
+    "loadErrorTitle": "تعذّر تحميل البيان",
+    "loadError": "تعذّر تحميل البيان",
+    "period": "{{start}} إلى {{end}} (النهاية غير مشمولة، {{timezone}})",
+    "grossSaleProceeds": "إجمالي عائدات البيع",
+    "refunds": "المبالغ المستردة",
+    "platformFees": "رسوم المنصة",
+    "shippingFeesCollected": "رسوم الشحن المحصّلة",
+    "shippingFeesPaid": "رسوم الشحن المدفوعة",
+    "payoutFees": "رسوم السحب",
+    "payoutsPaid": "مدفوع إلى البنك",
+    "netToWallet": "صافي أرباح التداول",
+    "noActivity": "لا يوجد أي تحرك للأموال مسجّل في هذه السنة الضريبية.",
+    "downloadCsv": "تنزيل / مشاركة CSV",
+    "generatedAt": "أُنشئ في {{date}}",
+    "exportError": "تعذّر تصدير البيان",
+    "notTaxAdvice": "أرقام من سجل Thryftverse. ليست نصيحة ضريبية."
   }
 }

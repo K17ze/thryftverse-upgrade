@@ -253,6 +253,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       BalanceHistory: 'wallet/balance',
       Withdraw: 'wallet/withdraw',
       SellerEarnings: 'wallet/earnings',
+      SellerTaxStatement: 'wallet/tax-statement',
       WalletHistory: 'wallet/history',
       WalletConvert: 'wallet/convert',
       WalletExchange: 'wallet/exchange',

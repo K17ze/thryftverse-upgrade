@@ -3361,6 +3361,8 @@
       "statusCancelled": "已取消"
     },
     "statements": {
+      "yearsLabel": "有交易的年度",
+      "yearsTruncated": "显示最近的年度",
       "distributions": "分红"
     },
     "create": {
@@ -6456,5 +6458,33 @@
       "email": "电子邮件",
       "more": "更多"
     }
+  },
+  "taxStatement": {
+    "title": "税务报表",
+    "entry": "年度税务报表",
+    "yearsWithActivity": "有交易的年度",
+    "yearsTruncated": "显示最近的年度",
+    "yearOption": "税务年度 {{year}}",
+    "taxYearLabel": "税务年度",
+    "taxYearPlaceholder": "例如 2025-2026",
+    "taxYearInvalid": "请输入英国税务年度，例如 2025-2026",
+    "load": "加载报表",
+    "loading": "正在加载报表…",
+    "loadErrorTitle": "无法加载报表",
+    "loadError": "无法加载报表",
+    "period": "{{start}} 至 {{end}}（不含截止日，{{timezone}}）",
+    "grossSaleProceeds": "销售总收入",
+    "refunds": "退款",
+    "platformFees": "平台费用",
+    "shippingFeesCollected": "已收取的运费",
+    "shippingFeesPaid": "已支付的运费",
+    "payoutFees": "提现手续费",
+    "payoutsPaid": "已支付到银行",
+    "netToWallet": "年度净交易收益",
+    "noActivity": "该税务年度没有记录到任何资金变动。",
+    "downloadCsv": "下载／分享 CSV",
+    "generatedAt": "生成于 {{date}}",
+    "exportError": "无法导出报表",
+    "notTaxAdvice": "数据来自 Thryftverse 账本。不构成税务建议。"
   }
 }

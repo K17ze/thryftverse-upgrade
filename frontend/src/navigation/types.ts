@@ -237,6 +237,9 @@ export type RootStackParamList = {
   Wallet: undefined;
   // Wallet V3 — focused money-movement destinations (spec 17)
   SellerEarnings: undefined;
+  // The seller's annual tax-year money statement (commerce leg) — the
+  // co-own statements grammar applied to the seller's own ledger tape.
+  SellerTaxStatement: undefined;
   WalletConvert: undefined;
   // Fiat↔fiat currency exchange across wallet pockets (multi-currency FX)
   WalletExchange: undefined;
@@ -713,6 +716,7 @@ export const ROOT_STACK_ROUTES = [
   'SellerReviews',
   'Wallet',
   'SellerEarnings',
+  'SellerTaxStatement',
   'WalletConvert',
   'WalletExchange',
   'WalletSend',

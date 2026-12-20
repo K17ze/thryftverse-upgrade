@@ -73,6 +73,9 @@ export default function SellerEarningsScreen({ navigation }: Props) {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('stateCopy');
+  // The tax-statement entry is the one sentence of its own namespace this
+  // screen names; the statement surface itself owns the rest.
+  const { t: tTaxStatement } = useAppTranslation('taxStatement');
   const insets = useSafeAreaInsets();
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat } = useFormattedPrice();
@@ -190,6 +193,11 @@ export default function SellerEarningsScreen({ navigation }: Props) {
   const handleWithdraw = React.useCallback(() => {
     haptics.tap();
     navigation.navigate('Withdraw');
+  }, [navigation]);
+
+  const handleTaxStatement = React.useCallback(() => {
+    haptics.tap();
+    navigation.navigate('SellerTaxStatement');
   }, [navigation]);
 
   const scrollBottomPadding = Math.max(insets.bottom, Space.md) + DockConstants.dualActionHeight;
@@ -395,6 +403,29 @@ export default function SellerEarningsScreen({ navigation }: Props) {
               minimum the sweep enforces. Fail-closed: it renders nothing
               until the account read states a schedule. */}
           <PayoutScheduleSection userId={currentUser?.id} />
+
+          {/* ── Annual tax statement — the year's money tape, stated once ──
+              The commerce counterpart of the co-own statements surface:
+              figures from the seller's own ledger over the UK tax year,
+              CSV export, no advice and no thresholds. One flat row — the
+              statement is a destination, not a dashboard widget. */}
+          <View style={styles.taxStatementWrap}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.taxStatementRow,
+                { borderTopColor: colors.border },
+                pressed && { opacity: 0.6 },
+              ]}
+              onPress={handleTaxStatement}
+              accessibilityRole="button"
+              accessibilityLabel={tTaxStatement('entry')}
+            >
+              <Text style={[styles.taxStatementText, { color: colors.textPrimary }]}>
+                {tTaxStatement('entry')}
+              </Text>
+              <AppIcon concept="chevron-right" size="sm" color="brand" decorative />
+            </Pressable>
+          </View>
         </ScrollView>
       )}
     </FlagshipScreen>
@@ -515,5 +546,22 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
-    paddingTop: Space.sm } });
+    paddingTop: Space.sm },
+
+  // ── Tax statement entry — flat row, hairline top, 44pt target ──
+  taxStatementWrap: {
+    marginTop: Space.lg },
+  taxStatementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm,
+    minHeight: Control.row,
+    paddingVertical: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth },
+  taxStatementText: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily,
+    letterSpacing: TypographyV2.body.letterSpacing } });
 

@@ -1601,6 +1601,68 @@ app.put('/users/me/email-preferences', async (request, reply) => {
   return { ok: true };
 });
 
+/* â”€â”€ Annual tax statements: shared UK tax-year picker grammar â”€â”€ */
+
+// The years-with-activity leg caps the picker so a long history never
+// produces an unbounded list. The cap truncates to the MOST RECENT years and
+// the route states `yearsTruncated` beside the list — the picker may stop,
+// but it never silently claims to be the whole history.
+const TAX_STATEMENT_YEAR_CAP = 20;
+
+/** Candidate tax years spanning the earliest/latest posted instants, oldest
+ *  first; capped to the most recent TAX_STATEMENT_YEAR_CAP years. No rows →
+ *  no candidates: an honest empty picker, never a fabricated year. */
+function taxYearSpanForPicker(
+  earliest: string | Date | null,
+  latest: string | Date | null,
+): { startYears: number[]; truncated: boolean } {
+  if (!earliest || !latest) return { startYears: [], truncated: false };
+  const first = currentUkTaxYear(earliest instanceof Date ? earliest : new Date(earliest));
+  const last = currentUkTaxYear(latest instanceof Date ? latest : new Date(latest));
+  if (last < first) return { startYears: [], truncated: false };
+  const all: number[] = [];
+  for (let year = first; year <= last; year++) all.push(year);
+  const truncated = all.length > TAX_STATEMENT_YEAR_CAP;
+  return {
+    startYears: truncated ? all.slice(all.length - TAX_STATEMENT_YEAR_CAP) : all,
+    truncated,
+  };
+}
+
+/** One statement over the candidate bounds: which years actually hold a row.
+ *  `activityPredicate` is caller-owned SQL evaluated per candidate year with
+ *  `yb.start_inclusive` / `yb.end_exclusive` in scope — the SAME ukTaxYearPeriod
+ *  instants the statement itself binds, so a year is listed iff the document
+ *  for it would contain a row. Params bind [userId, then per candidate year
+ *  (startYear, startInclusive, endExclusive)]. Returns tax-year labels
+ *  (`"2025-2026"`), newest first. */
+async function pickYearsWithActivity(
+  db: Pool,
+  activityPredicate: string,
+  startYears: number[],
+  userId: string,
+): Promise<string[]> {
+  if (startYears.length === 0) return [];
+  const values: string[] = [];
+  const params: unknown[] = [userId];
+  startYears.forEach((startYear, index) => {
+    const base = 2 + index * 3;
+    values.push(`($${base}::int, $${base + 1}::timestamptz, $${base + 2}::timestamptz)`);
+    const period = ukTaxYearPeriod(startYear);
+    params.push(startYear, period.startInclusive, period.endExclusive);
+  });
+  const result = await db.query<{ start_year: string | number }>(
+    `SELECT yb.start_year::int AS start_year
+     FROM (VALUES ${values.join(', ')}) AS yb(start_year, start_inclusive, end_exclusive)
+     WHERE ${activityPredicate}`,
+    params,
+  );
+  return result.rows
+    .map((row) => Number(row.start_year))
+    .sort((a, b) => b - a)
+    .map((startYear) => `${startYear}-${startYear + 1}`);
+}
+
 /* â”€â”€ Co-Own Tax Documents â”€â”€ */
 
 // GET /users/me/co-own/tax-documents â€” generate annual tax statement
@@ -1750,6 +1812,43 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
   );
   const realizedPnl = Number(realizedResult.rows[0]?.realized_pnl_gbp_minor ?? 0);
 
+  // Years with activity: the statement's own picker lists real years instead
+  // of asking for free text. The span comes from the bearer's own settled
+  // co-own activity (trades as buyer or seller, distributions as recipient —
+  // the same statuses the document counts), bounded by the same
+  // ukTaxYearPeriod instants the statement binds and capped like the
+  // commerce leg's. Co-own legs stay inside this document; the commerce
+  // tax-summary route never reads them.
+  const coOwnActivityRange = await db.query<{ earliest: string | null; latest: string | null }>(
+    `SELECT MIN(legs.ts) AS earliest, MAX(legs.ts) AS latest
+     FROM (
+       SELECT created_at AS ts FROM coown_trades
+       WHERE (buyer_id = $1 OR seller_id = $1) AND settlement_status = 'settled'
+       UNION ALL
+       SELECT settled_at AS ts FROM coown_distributions
+       WHERE recipient_user_id = $1 AND status IN ('settled', 'reinvested', 'retained_cash', 'reinvest_failed')
+     ) legs`,
+    [request.authUser.userId],
+  );
+  const coOwnSpan = taxYearSpanForPicker(
+    coOwnActivityRange.rows[0]?.earliest ?? null,
+    coOwnActivityRange.rows[0]?.latest ?? null,
+  );
+  const coOwnYears = await pickYearsWithActivity(
+    db,
+    `(EXISTS (
+        SELECT 1 FROM coown_trades
+        WHERE (buyer_id = $1 OR seller_id = $1) AND settlement_status = 'settled'
+          AND created_at >= yb.start_inclusive AND created_at < yb.end_exclusive
+      ) OR EXISTS (
+        SELECT 1 FROM coown_distributions
+        WHERE recipient_user_id = $1 AND status IN ('settled', 'reinvested', 'retained_cash', 'reinvest_failed')
+          AND settled_at >= yb.start_inclusive AND settled_at < yb.end_exclusive
+      ))`,
+    coOwnSpan.startYears,
+    request.authUser.userId,
+  );
+
   return {
     ok: true,
     taxDocument: {
@@ -1758,6 +1857,8 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
       endDate,
       timezone:period.timezone,
       currency: 'GBP',
+      years: coOwnYears,
+      yearsTruncated: coOwnSpan.truncated,
       summary: {
         totalPurchasesGbpMinor: totalBuys,
         totalSalesGbpMinor: totalSells,
@@ -1791,6 +1892,211 @@ app.get('/users/me/co-own/tax-documents', async (request, reply) => {
         reinvestFailedGbpMinor: r.reinvestFailedGbpMinor,
         reinvestFailedCount: r.reinvestFailedCount,
       })),
+      generatedAt: new Date().toISOString(),
+    },
+  };
+});
+
+// GET /users/me/tax-summary â€” the seller's annual money statement (commerce leg).
+//
+// The co-own document above is the grammar model and stays a separate
+// document: co-own legs are NEVER folded in here — different asset class,
+// different statement, co-own has its own route. This route aggregates the
+// seller's commerce money tape: the same user-owned ledger accounts the
+// wallet balances, seller analytics and unified transaction history read,
+// over the ukTaxYearPeriod instants (6 April London boundaries, DST-correct),
+// in GBP minor units.
+//
+// Honesty rules (fail-closed, §37.5):
+//  - every figure is a SUM over persisted ledger rows; zero rows are an
+//    honest zero — the document is then an empty statement, never a
+//    fabricated number;
+//  - only the bearer's OWN accounts are read (owner_type = 'user',
+//    owner_id = bearer). Buyer-side legs (buyer_charge / buyer_refund on
+//    buyer_spend) and platform-owned legs (escrow, platform_revenue, the
+//    postage/commission credits) never enter this document;
+//  - reserve_hold legs are timing moves of money already counted as gross,
+//    not income or expense — every figure's filter excludes them;
+//  - payout fees come from the persisted statement columns (migration 411,
+//    PAYOUT_REQUEST_FEE_STATEMENT). A year whose payout requests all carry
+//    no fee statement reports null — unknown — never a fabricated zero;
+//  - the document states figures. It is not tax advice and states no
+//    thresholds. UK-only framing, matching the co-own document.
+app.get('/users/me/tax-summary', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const querySchema = z.object({
+    taxYear: z.string().regex(/^\d{4}-\d{4}$/).refine(value=>{const [start,end]=value.split('-').map(Number);return end===start+1;},'Tax year must span one calendar year').optional(),
+  });
+  const { taxYear } = querySchema.parse(request.query);
+
+  // The statement is labelled as a UK tax year, so the half-open interval is
+  // London civil time — the same binding the co-own document uses, never the
+  // DB/server clock's own calendar.
+  const startYear = taxYear ? Number(taxYear.slice(0, 4)) : currentUkTaxYear();
+  const period = ukTaxYearPeriod(startYear);
+  const { startDate, endDate } = period;
+  const userId = request.authUser.userId;
+
+  // The seller money tape, one statement over the user-owned seller accounts:
+  //   gross       — escrow releases credited to seller_payable
+  //                 (seller_payable_release, plus the legacy immediate
+  //                 seller_payable_credit path);
+  //   refunds     — refund debits on seller_payable (post-payout clawbacks
+  //                 and seller_payable_recovery), the same filter seller
+  //                 analytics nets its figures with;
+  //   platformFee — order_payment platform_fee debits on seller_payable;
+  //   shipping    — postage/shipping credits and debits on the user's own
+  //                 accounts, if and when a rail ever posts them
+  //                 seller-side (today the rail's postage legs are
+  //                 platform-owned and read as zero — honestly);
+  //   payoutsPaid — payout_paid debits on withdrawal_pending: money that
+  //                 actually left for the bank this year.
+  // amount_gbp is NULL on non-GBP rows, so the GBP framing filters currency.
+  const tapeResult = await db.query<{
+    gross_gbp_minor: string | number;
+    refunds_gbp_minor: string | number;
+    platform_fee_gbp_minor: string | number;
+    shipping_collected_gbp_minor: string | number;
+    shipping_paid_gbp_minor: string | number;
+    payouts_paid_gbp_minor: string | number;
+  }>(
+    `SELECT
+       (COALESCE(SUM(le.amount_gbp) FILTER (
+         WHERE le.direction = 'credit'
+           AND le.line_type IN ('seller_payable_release', 'seller_payable_credit')
+       ), 0) * 100)::bigint AS gross_gbp_minor,
+       (COALESCE(SUM(le.amount_gbp) FILTER (
+         WHERE le.direction = 'debit'
+           AND le.source_type = 'refund'
+       ), 0) * 100)::bigint AS refunds_gbp_minor,
+       (COALESCE(SUM(le.amount_gbp) FILTER (
+         WHERE le.direction = 'debit'
+           AND le.source_type = 'order_payment'
+           AND le.line_type = 'platform_fee'
+       ), 0) * 100)::bigint AS platform_fee_gbp_minor,
+       (COALESCE(SUM(le.amount_gbp) FILTER (
+         WHERE le.direction = 'credit'
+           AND le.line_type IN ('postage_fee_credit', 'shipping_fee_credit')
+       ), 0) * 100)::bigint AS shipping_collected_gbp_minor,
+       (COALESCE(SUM(le.amount_gbp) FILTER (
+         WHERE le.direction = 'debit'
+           AND le.line_type IN ('postage_fee_credit', 'shipping_fee_credit')
+       ), 0) * 100)::bigint AS shipping_paid_gbp_minor,
+       (COALESCE(SUM(le.amount_gbp) FILTER (
+         WHERE le.direction = 'debit'
+           AND le.line_type = 'payout_paid'
+       ), 0) * 100)::bigint AS payouts_paid_gbp_minor
+     FROM ledger_entries le
+     INNER JOIN ledger_accounts la ON la.id = le.account_id
+     WHERE la.owner_type = 'user' AND la.owner_id = $1
+       AND la.account_code IN ('seller_payable', 'withdrawal_pending')
+       AND le.currency = 'GBP'
+       AND le.created_at >= $2 AND le.created_at < $3`,
+    [userId, period.startInclusive, period.endExclusive],
+  );
+  const tape = tapeResult.rows[0];
+  const grossSaleProceedsGbpMinor = Number(tape?.gross_gbp_minor ?? 0);
+  const refundsNetGbpMinor = Number(tape?.refunds_gbp_minor ?? 0);
+  const platformFeesGbpMinor = Number(tape?.platform_fee_gbp_minor ?? 0);
+  const shippingFeesCollectedGbpMinor = Number(tape?.shipping_collected_gbp_minor ?? 0);
+  const shippingFeesPaidGbpMinor = Number(tape?.shipping_paid_gbp_minor ?? 0);
+  const payoutsPaidGbpMinor = Number(tape?.payouts_paid_gbp_minor ?? 0);
+
+  // The payout fee statement (migration 411): the fee is a persisted column,
+  // NULL on rows that predate it. A year whose payout requests ALL carry no
+  // statement reports null — unknown — so the document never renders a
+  // fabricated £0.00 fee it cannot evidence; a partially stated year sums
+  // the stated rows and discloses the missing count beside them. Cancelled
+  // requests never moved money, so their rows are not this year's tape.
+  const payoutResult = await db.query<{
+    payout_requests_count: string | number;
+    fee_missing_count: string | number;
+    fees_gbp_minor: string | number;
+  }>(
+    `SELECT
+       COUNT(*)::int AS payout_requests_count,
+       COUNT(*) FILTER (WHERE fee_amount_gbp IS NULL)::int AS fee_missing_count,
+       (COALESCE(SUM(fee_amount_gbp) FILTER (WHERE fee_currency = 'GBP'), 0) * 100)::bigint AS fees_gbp_minor
+     FROM payout_requests
+     WHERE user_id = $1
+       AND status <> 'cancelled'
+       AND created_at >= $2 AND created_at < $3`,
+    [userId, period.startInclusive, period.endExclusive],
+  );
+  const payoutRow = payoutResult.rows[0];
+  const payoutRequestsCount = Number(payoutRow?.payout_requests_count ?? 0);
+  const payoutFeeStatementsMissingCount = Number(payoutRow?.fee_missing_count ?? 0);
+  const payoutFeesGbpMinor =
+    payoutRequestsCount > 0 && payoutFeeStatementsMissingCount === payoutRequestsCount
+      ? null
+      : Number(payoutRow?.fees_gbp_minor ?? 0);
+
+  // Years with activity — the picker lists real years, not blind text. The
+  // span is the bearer's own posted money tape (the same accounts this
+  // document reads), the probe reuses the same ukTaxYearPeriod instants, and
+  // the cap truncates to the most recent years with the flag stated.
+  const activityRange = await db.query<{ earliest: string | null; latest: string | null }>(
+    `SELECT MIN(le.created_at) AS earliest, MAX(le.created_at) AS latest
+     FROM ledger_entries le
+     INNER JOIN ledger_accounts la ON la.id = le.account_id
+     WHERE la.owner_type = 'user' AND la.owner_id = $1
+       AND la.account_code IN ('seller_payable', 'withdrawal_pending')`,
+    [userId],
+  );
+  const span = taxYearSpanForPicker(
+    activityRange.rows[0]?.earliest ?? null,
+    activityRange.rows[0]?.latest ?? null,
+  );
+  const years = await pickYearsWithActivity(
+    db,
+    `EXISTS (
+       SELECT 1 FROM ledger_entries le
+       INNER JOIN ledger_accounts la ON la.id = le.account_id
+       WHERE la.owner_type = 'user' AND la.owner_id = $1
+         AND la.account_code IN ('seller_payable', 'withdrawal_pending')
+         AND le.created_at >= yb.start_inclusive AND le.created_at < yb.end_exclusive
+     )`,
+    span.startYears,
+    userId,
+  );
+
+  // The stated identity of the document: trading net, in GBP, from the
+  // figures above. Payout legs are deliberately NOT folded in — a payout is
+  // a movement of gross already counted, and a payout fee is a bank-rail
+  // charge stated on its own line; folding either in here would mislabel a
+  // movement or a rail cost as a trading figure.
+  const netToWalletGbpMinor =
+    grossSaleProceedsGbpMinor - refundsNetGbpMinor - platformFeesGbpMinor
+    + shippingFeesCollectedGbpMinor - shippingFeesPaidGbpMinor;
+
+  return {
+    ok: true,
+    taxSummary: {
+      taxYear: period.taxYear,
+      startDate,
+      endDate,
+      timezone: period.timezone,
+      currency: 'GBP',
+      summary: {
+        grossSaleProceedsGbpMinor,
+        refundsNetGbpMinor,
+        platformFeesGbpMinor,
+        shippingFeesCollectedGbpMinor,
+        shippingFeesPaidGbpMinor,
+        // null = no persisted fee statement for this year's payouts: unknown,
+        // never a fabricated zero (§37.5).
+        payoutFeesGbpMinor,
+        payoutFeeStatementsMissingCount,
+        payoutRequestsCount,
+        payoutsPaidGbpMinor,
+        netToWalletGbpMinor,
+      },
+      years,
+      yearsTruncated: span.truncated,
       generatedAt: new Date().toISOString(),
     },
   };

@@ -8402,6 +8402,8 @@
       "pickerRowA11y": "{{title}}, {{price}} per unit, {{available}} available"
     },
     "statements": {
+      "yearsLabel": "Years with activity",
+      "yearsTruncated": "Showing the most recent years",
       "title": "Co-Own statements",
       "intro": "UK tax years run from 6 April through 5 April. The statement includes settled trades and distributions.",
       "taxYearLabel": "Tax year",
@@ -20012,5 +20014,33 @@
         "noPersonalData": "The files contain no buyer or customer personal data"
       }
     }
+  },
+  "taxStatement": {
+    "title": "Tax statement",
+    "entry": "Annual tax statement",
+    "yearsWithActivity": "Years with activity",
+    "yearsTruncated": "Showing the most recent years",
+    "yearOption": "Tax year {{year}}",
+    "taxYearLabel": "Tax year",
+    "taxYearPlaceholder": "e.g. 2025-2026",
+    "taxYearInvalid": "Enter a UK tax year such as 2025-2026",
+    "load": "Load statement",
+    "loading": "Loading statement…",
+    "loadErrorTitle": "Couldn't load statement",
+    "loadError": "Could not load statement",
+    "period": "{{start}} to {{end}} (end exclusive, {{timezone}})",
+    "grossSaleProceeds": "Gross sale proceeds",
+    "refunds": "Refunds",
+    "platformFees": "Platform fees",
+    "shippingFeesCollected": "Shipping fees collected",
+    "shippingFeesPaid": "Shipping fees paid",
+    "payoutFees": "Payout fees",
+    "payoutsPaid": "Paid out to bank",
+    "netToWallet": "Net trading proceeds",
+    "noActivity": "No money movement recorded for this tax year.",
+    "downloadCsv": "Download / share CSV",
+    "generatedAt": "Generated {{date}}",
+    "exportError": "Could not export statement",
+    "notTaxAdvice": "Figures from the Thryftverse ledger. Not tax advice."
   }
 }

@@ -6542,5 +6542,33 @@
       "email": "E-mail",
       "more": "Plus"
     }
+  },
+  "taxStatement": {
+    "title": "Déclaration fiscale",
+    "entry": "Déclaration fiscale annuelle",
+    "yearsWithActivity": "Années avec activité",
+    "yearsTruncated": "Affichage des années les plus récentes",
+    "yearOption": "Année fiscale {{year}}",
+    "taxYearLabel": "Année fiscale",
+    "taxYearPlaceholder": "ex. 2025-2026",
+    "taxYearInvalid": "Saisissez une année fiscale britannique, par exemple 2025-2026",
+    "load": "Charger la déclaration",
+    "loading": "Chargement de la déclaration…",
+    "loadErrorTitle": "Impossible de charger la déclaration",
+    "loadError": "Impossible de charger la déclaration",
+    "period": "{{start}} au {{end}} (fin exclusive, {{timezone}})",
+    "grossSaleProceeds": "Recettes brutes des ventes",
+    "refunds": "Remboursements",
+    "platformFees": "Frais de plateforme",
+    "shippingFeesCollected": "Frais de port perçus",
+    "shippingFeesPaid": "Frais de port payés",
+    "payoutFees": "Frais de versement",
+    "payoutsPaid": "Versé à la banque",
+    "netToWallet": "Résultat net de l’année",
+    "noActivity": "Aucun mouvement d’argent enregistré pour cette année fiscale.",
+    "downloadCsv": "Télécharger / partager CSV",
+    "generatedAt": "Généré le {{date}}",
+    "exportError": "Impossible d’exporter la déclaration",
+    "notTaxAdvice": "Chiffres issus du grand livre Thryftverse. Ceci n’est pas un conseil fiscal."
   }
 }
