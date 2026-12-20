@@ -1517,6 +1517,69 @@
       "retry": "Try again",
       "loadError": "Unable to load security details right now.",
       "accountAccess": "Account access",
+      "check": {
+        "sectionTitle": "Security check",
+        "runAction": "Run a check",
+        "runHint": "Review your account protection",
+        "runA11y": "Run a security check",
+        "runHintA11y": "Checks two-factor authentication, backup codes, email, phone, passkeys and recent sign-in activity",
+        "title": "Security check",
+        "loading": "Checking your account",
+        "error": "We couldn't run the security check.",
+        "summaryFindings": "Some things need your attention.",
+        "summaryClean": "Everything we can check looks good.",
+        "rerun": "Run again",
+        "checks": {
+          "two_factor": {
+            "title": "Two-factor authentication",
+            "on": "On",
+            "finding": "Turn on two-factor authentication with an authenticator app.",
+            "fix": "Set up"
+          },
+          "backup_codes": {
+            "title": "Backup codes",
+            "remaining": "{{count}} remaining",
+            "finding": "You have no unused backup codes. If you lose your authenticator, you could be locked out.",
+            "fix": "Regenerate codes"
+          },
+          "email": {
+            "title": "Email",
+            "verified": "Verified",
+            "findingUnverified": "Your email address is not verified.",
+            "findingAbsent": "No email address on file.",
+            "fix": "Verify"
+          },
+          "phone": {
+            "title": "Phone",
+            "onFile": "On file",
+            "finding": "No phone number on file — recovery codes cannot be sent to you by text."
+          },
+          "passkeys": {
+            "title": "Passkey",
+            "registered": "{{count}} registered",
+            "finding": "No passkey is registered on this account.",
+            "fix": "Add passkey"
+          },
+          "biometric_login": {
+            "title": "Biometric sign-in",
+            "unknown": "This setting lives on your device — we can't check it from your account."
+          },
+          "sign_in_devices": {
+            "title": "Sign-in devices",
+            "allRecognised": "All recognised",
+            "finding": "Some active sessions are on devices we can't identify.",
+            "fix": "Review sessions"
+          },
+          "recent_security_events": {
+            "title": "Recent sign-in activity",
+            "noneDetected": "None detected",
+            "finding": "We detected a sign-in from a new device recently. Check that it was you.",
+            "fix": "Review sessions"
+          },
+          "unknownGeneric": "We couldn't verify this.",
+          "unknownNotApplicable": "Not applicable right now."
+        }
+      },
       "time": {
         "unknown": "Unknown",
         "activeNow": "Active now",

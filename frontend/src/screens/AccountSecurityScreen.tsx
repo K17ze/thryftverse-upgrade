@@ -360,6 +360,21 @@ export default function AccountSecurityScreen({ navigation }: Props) {
         </View>
       )}
 
+      {/* ── Security check — the run-on-demand action. One row, one
+          destination: the result surface evaluates the evidenced posture
+          and points at the screens that fix findings. ────────────────── */}
+      <SettingsSection title={t('security.check.sectionTitle')}>
+        <FlagshipNavigationRow
+          title={t('security.check.runAction')}
+          subtitle={t('security.check.runHint')}
+          icon="shield-outline"
+          onPress={() => navigation.navigate('AccountSecurityCheck')}
+          separator={false}
+          accessibilityLabel={t('security.check.runA11y')}
+          accessibilityHint={t('security.check.runHintA11y')}
+        />
+      </SettingsSection>
+
       {/* ── Sessions section — the locked settings grammar (grouped card +
           compact uppercase header), inherited from SettingsSection rather
           than hand-rolled here. ─────────────────────────────────────── */}

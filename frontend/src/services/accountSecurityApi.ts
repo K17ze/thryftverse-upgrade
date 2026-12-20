@@ -83,6 +83,50 @@ export async function revokeOtherSecuritySessions(): Promise<{ revokedCount: num
 }
 
 // ---------------------------------------------------------------------------
+// Guided security check (run on demand from the security screen)
+// ---------------------------------------------------------------------------
+
+/**
+ * The check vocabulary the backend evaluates (routes/accountSecurity.ts
+ * evaluateSecurityCheck). The server ships evidenced FACTS only — every
+ * sentence for an id × status lives in the settings catalogue, and a check
+ * the server cannot evidence arrives as 'unknown', never as a pass.
+ */
+export type SecurityCheckId =
+  | 'two_factor'
+  | 'backup_codes'
+  | 'email'
+  | 'phone'
+  | 'passkeys'
+  | 'biometric_login'
+  | 'sign_in_devices'
+  | 'recent_security_events';
+
+export type SecurityCheckStatus = 'pass' | 'finding' | 'unknown';
+
+export interface SecurityCheck {
+  id: SecurityCheckId;
+  status: SecurityCheckStatus;
+  /** The evidenced facts behind the verdict; null when nothing could be
+   *  evidenced — in which case the status is 'unknown'. */
+  evidence: Record<string, unknown> | null;
+  unknownReason?: 'not_applicable' | 'not_visible_to_server' | 'inconsistent_state';
+  /** The route path of the screen that fixes this finding. Null when
+   *  nothing in-app fixes it — the row then states the fact, no dead link. */
+  remediation: { route: string } | null;
+}
+
+export interface SecurityCheckResult {
+  checkedAt: string;
+  checks: SecurityCheck[];
+}
+
+export async function runSecurityCheck(): Promise<SecurityCheckResult> {
+  const payload = await fetchJson<{ ok: true } & SecurityCheckResult>('/account-security/check');
+  return { checkedAt: payload.checkedAt, checks: payload.checks };
+}
+
+// ---------------------------------------------------------------------------
 // Compromise declaration and recovery
 // ---------------------------------------------------------------------------
 

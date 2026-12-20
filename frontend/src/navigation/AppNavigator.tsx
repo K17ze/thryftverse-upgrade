@@ -460,6 +460,10 @@ export default function AppNavigator() {
       {/* ── Settings & Account ── (security) */}
       <Stack.Screen name="AccountSecurity" getComponent={() => require('../screens/AccountSecurityScreen').default} options={pushScreenOptions} />
       <Stack.Screen name="AccountSecurityRecovery" getComponent={() => require('../screens/AccountSecurityRecoveryScreen').default} options={pushScreenOptions} />
+      {/* The guided security check's result surface — a temporary task, so
+          modal presentation (§12). Its remediation links navigate to the
+          real fixing screens, which live in the root stack. */}
+      <Stack.Screen name="AccountSecurityCheck" getComponent={() => require('../screens/AccountSecurityCheckScreen').default} options={modalScreenOptions} />
 
       {/* ── Settings & Account ── (profile, preferences, privacy, verification) */}
       <Stack.Screen name="Settings" getComponent={withScreenErrorBoundary(() => require('../screens/SettingsScreen').default, 'Settings')} />

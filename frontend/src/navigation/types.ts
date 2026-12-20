@@ -276,6 +276,7 @@ export type RootStackParamList = {
   AccountControl: undefined;
   AccountSecurity: undefined;
   AccountSecurityRecovery: { caseId: string } | undefined;
+  AccountSecurityCheck: undefined;
   SavedAddresses: undefined;
   Payments: undefined;
 
@@ -732,6 +733,7 @@ export const ROOT_STACK_ROUTES = [
   'AccountControl',
   'AccountSecurity',
   'AccountSecurityRecovery',
+  'AccountSecurityCheck',
   'SavedAddresses',
   'Payments',
   'MakeOffer',

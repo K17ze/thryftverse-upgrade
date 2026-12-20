@@ -15,6 +15,7 @@
  * - POST /account-security/recovery/:id/challenges — create a recovery challenge
  * - POST /account-security/recovery/:id/challenges/:challengeId/verify — verify
  * - POST /account-security/incidents/:id/restore — restore access (never auto-releases money)
+ * - GET  /account-security/check — run the guided account security check
  *
  * Design (AGENTS.md §4 — Anti-AI design policy):
  * - User-facing endpoints return user-safe state, not internal scores/signals.
@@ -148,6 +149,343 @@ const toUserSafeSession = (entry: SessionInventoryEntry) => ({
   deviceName: deriveDeviceName(entry.userAgent),
   platform: deriveSessionPlatform(entry.userAgent),
 });
+
+// ── Guided security check (the ACCOUNT_SAFETY_CHECK equivalent) ─────────
+//
+// A user-run evaluation of the account's real security posture. Design:
+//
+//   - EVIDENCED ROWS ONLY (AGENTS.md §37.5 fail-closed). Every verdict is
+//     derived from a persisted row and the fact is returned with it. A fact
+//     that cannot be evidenced is 'unknown' — never a pass.
+//   - The backend ships facts, not UI copy. Each check has a stable id;
+//     the frontend owns the sentence for every id × status.
+//   - Remediation is a POINTER, never an action: the check itself changes
+//     nothing, and every remediation route names a real screen that already
+//     performs the fix. When nothing in the app can fix a finding, the
+//     remediation is null — the surface states the fact honestly instead of
+//     offering a dead path.
+//   - No score, no streak, no gamification (§27.9 — a security check reports
+//     findings; it does not grade the user).
+
+/** Stable check ids — a contract the frontend renders copy against. */
+export type SecurityCheckId =
+  | 'two_factor'
+  | 'backup_codes'
+  | 'email'
+  | 'phone'
+  | 'passkeys'
+  | 'biometric_login'
+  | 'sign_in_devices'
+  | 'recent_security_events';
+
+export type SecurityCheckStatus = 'pass' | 'finding' | 'unknown';
+
+/** Why a check could not be evaluated — honest reasons, never a silent pass. */
+export type SecurityCheckUnknownReason =
+  /** The check is meaningless without another fact (backup codes with 2FA off). */
+  | 'not_applicable'
+  /** The fact lives off-server (biometric sign-in is a device-local setting). */
+  | 'not_visible_to_server'
+  /** The rows disagree (2FA flag on with no enrolled factor row). */
+  | 'inconsistent_state';
+
+export interface SecurityCheck {
+  id: SecurityCheckId;
+  status: SecurityCheckStatus;
+  /** The evidenced facts behind the verdict — null when nothing could be
+   *  evidenced, in which case the status must be 'unknown'. */
+  evidence: Record<string, unknown> | null;
+  /** Present only when status === 'unknown'. */
+  unknownReason?: SecurityCheckUnknownReason;
+  /** The real screen that fixes this finding, as a route path the frontend
+   *  maps to a registered screen. Null when nothing in-app fixes it. */
+  remediation: { route: string } | null;
+}
+
+/** Route paths for remediation targets — each maps to a screen that exists
+ *  and performs the fix (frontend: TwoFactorSetup, Verification,
+ *  AccountSecurity). Kept as constants so the vocabulary cannot drift. */
+const REMEDIATION_TWO_FACTOR = '/security/two-factor';
+const REMEDIATION_EMAIL = '/verification';
+const REMEDIATION_ACCOUNT_SECURITY = '/account-security';
+
+/** How far back the recent-sign-in-activity check looks. The wave-96
+ *  detection substrate is the notification_events ledger — these events are
+ *  only written by the real detection (new-platform sign-in, password
+ *  change), so the window bounds the query and the claim together. */
+const SECURITY_EVENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The co-own recurring worker mints system sessions with a placeholder agent
+ * (lib/coOwnRecurringScheduler.ts) — they are not user sign-ins, and the
+ * derived platform is 'Unknown' by construction. Flagging them would cry
+ * wolf on the product's own machinery.
+ */
+const SYSTEM_SESSION_AGENTS = new Set(['co-own-recurring-worker']);
+
+/**
+ * Evaluate the account's security posture from evidenced rows only.
+ * Returns null when the user row itself is gone (erasure raced the session)
+ * — the endpoint then fails honestly instead of inventing verdicts.
+ *
+ * The check is READ-ONLY: it never remediates, revokes, enrolls or sends.
+ */
+export async function evaluateSecurityCheck(
+  db: Pool,
+  userId: string,
+): Promise<SecurityCheck[] | null> {
+  const [usersResult, totpResult, backupResult, passkeyResult, sessionsResult, eventsResult] =
+    await Promise.all([
+      db.query<{
+        email: string | null;
+        phone: string | null;
+        email_verified_at: Date | string | null;
+        two_factor_enabled: boolean;
+      }>(
+        `SELECT email, phone, email_verified_at, two_factor_enabled
+         FROM users WHERE id = $1 LIMIT 1`,
+        [userId],
+      ),
+      db.query<{ enabled: boolean; created_at: Date | string }>(
+        `SELECT enabled, created_at FROM user_totp_factors WHERE user_id = $1 LIMIT 1`,
+        [userId],
+      ),
+      db.query<{ unused: number }>(
+        `SELECT COUNT(*)::int AS unused
+         FROM user_recovery_codes
+         WHERE user_id = $1 AND consumed_at IS NULL`,
+        [userId],
+      ),
+      db.query<{ enrolled: number }>(
+        `SELECT COUNT(*)::int AS enrolled FROM user_passkeys WHERE user_id = $1`,
+        [userId],
+      ),
+      db.query<{ user_agent: string | null }>(
+        `SELECT user_agent FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL`,
+        [userId],
+      ),
+      // Bounded: the wave-96 emitters are windowed (one new-device notice
+      // per platform per 24h, one password notice per 6h), so 50 rows is
+      // far beyond any real 30-day history.
+      db.query<{ event_type: string; created_at: Date | string }>(
+        `SELECT event_type, created_at
+         FROM notification_events
+         WHERE user_id = $1
+           AND event_type IN ('security_new_device_login', 'security_password_changed')
+         ORDER BY created_at DESC
+         LIMIT 50`,
+        [userId],
+      ),
+    ]);
+
+  const user = usersResult.rows[0];
+  if (!user) return null;
+
+  const checks: SecurityCheck[] = [];
+
+  // ── 1. two_factor — users.two_factor_enabled + the user_totp_factors row ──
+  const totpRow = totpResult.rows[0];
+  if (user.two_factor_enabled && totpRow?.enabled === true) {
+    // The authenticator app is the only enrolled-2FA method that exists;
+    // the factor row is what evidences it (never the flag alone).
+    checks.push({
+      id: 'two_factor',
+      status: 'pass',
+      evidence: { methods: ['totp'], enrolledAt: totpRow.created_at },
+      remediation: null,
+    });
+  } else if (!user.two_factor_enabled) {
+    checks.push({
+      id: 'two_factor',
+      status: 'finding',
+      evidence: { enabled: false },
+      remediation: { route: REMEDIATION_TWO_FACTOR },
+    });
+  } else {
+    // Flag says on, factor row does not back it — the rows disagree, and an
+    // unevidenced posture is unknown, never a pass (§37.5).
+    checks.push({
+      id: 'two_factor',
+      status: 'unknown',
+      evidence: null,
+      unknownReason: 'inconsistent_state',
+      remediation: null,
+    });
+  }
+
+  // ── 2. backup_codes — the unconsumed user_recovery_codes set ──────────
+  const unusedCodes = backupResult.rows[0]?.unused ?? 0;
+  if (!user.two_factor_enabled) {
+    // Without 2FA the codes are meaningless — neither a pass nor a finding;
+    // the two_factor check above already carries the actionable fact.
+    checks.push({
+      id: 'backup_codes',
+      status: 'unknown',
+      evidence: null,
+      unknownReason: 'not_applicable',
+      remediation: null,
+    });
+  } else if (unusedCodes > 0) {
+    checks.push({
+      id: 'backup_codes',
+      status: 'pass',
+      evidence: { unusedCodes },
+      remediation: null,
+    });
+  } else {
+    // 2FA is on with a depleted set — a locked-out owner with no codes.
+    // The regeneration phase of the 2FA screen is the real fix.
+    checks.push({
+      id: 'backup_codes',
+      status: 'finding',
+      evidence: { unusedCodes: 0 },
+      remediation: { route: REMEDIATION_TWO_FACTOR },
+    });
+  }
+
+  // ── 3. email — users.email + users.email_verified_at ──────────────────
+  const email = user.email?.trim() ?? '';
+  if (!email) {
+    // No address on file. Nothing in the app adds one (the profile email row
+    // is display-only), so the remediation stays null — honest fact, no
+    // dead path (§11).
+    checks.push({
+      id: 'email',
+      status: 'finding',
+      evidence: { present: false },
+      remediation: null,
+    });
+  } else if (user.email_verified_at) {
+    checks.push({
+      id: 'email',
+      status: 'pass',
+      evidence: { present: true, verifiedAt: user.email_verified_at },
+      remediation: null,
+    });
+  } else {
+    // The Verification screen owns the send-verification-link action.
+    checks.push({
+      id: 'email',
+      status: 'finding',
+      evidence: { present: true, verified: false },
+      remediation: { route: REMEDIATION_EMAIL },
+    });
+  }
+
+  // ── 4. phone — users.phone as a recovery channel ──────────────────────
+  const phone = user.phone?.trim() ?? '';
+  if (phone) {
+    checks.push({
+      id: 'phone',
+      status: 'pass',
+      evidence: { present: true },
+      remediation: null,
+    });
+  } else {
+    // Recovery codes can only reach an account with a phone on file. No
+    // native screen sets one (the field is web-only), so: honest finding,
+    // no remediation link.
+    checks.push({
+      id: 'phone',
+      status: 'finding',
+      evidence: { present: false },
+      remediation: null,
+    });
+  }
+
+  // ── 5. passkeys — the user_passkeys rows, not the possibly-stale flag ──
+  const enrolledPasskeys = passkeyResult.rows[0]?.enrolled ?? 0;
+  if (enrolledPasskeys > 0) {
+    checks.push({
+      id: 'passkeys',
+      status: 'pass',
+      evidence: { enrolled: enrolledPasskeys },
+      remediation: null,
+    });
+  } else {
+    // The passkey row lives on the account security screen itself.
+    checks.push({
+      id: 'passkeys',
+      status: 'finding',
+      evidence: { enrolled: 0 },
+      remediation: { route: REMEDIATION_ACCOUNT_SECURITY },
+    });
+  }
+
+  // ── 6. biometric_login — deliberately never a pass ─────────────────────
+  // Biometric sign-in is a device-local preference (the app's settings
+  // store); no backend row records it. Fail-closed (§37.5) means the check
+  // can never evidence it — the surface states that honestly instead of
+  // borrowing a client assertion.
+  checks.push({
+    id: 'biometric_login',
+    status: 'unknown',
+    evidence: null,
+    unknownReason: 'not_visible_to_server',
+    remediation: null,
+  });
+
+  // ── 7. sign_in_devices — active sessions on unrecognised platforms ─────
+  // deriveSessionPlatform is the single source the sessions inventory and
+  // the new-device notice share, so the check and the sessions section can
+  // never disagree about what a session's platform is.
+  const activeAgents = sessionsResult.rows.map((row) => row.user_agent);
+  const unrecognisedCount = activeAgents.filter(
+    (ua) => !SYSTEM_SESSION_AGENTS.has(ua ?? '') && deriveSessionPlatform(ua) === 'Unknown',
+  ).length;
+  if (unrecognisedCount > 0) {
+    checks.push({
+      id: 'sign_in_devices',
+      status: 'finding',
+      evidence: { activeSessions: activeAgents.length, unrecognised: unrecognisedCount },
+      remediation: { route: REMEDIATION_ACCOUNT_SECURITY },
+    });
+  } else {
+    checks.push({
+      id: 'sign_in_devices',
+      status: 'pass',
+      evidence: { activeSessions: activeAgents.length, unrecognised: 0 },
+      remediation: null,
+    });
+  }
+
+  // ── 8. recent_security_events — the wave-96 detection ledger ───────────
+  const cutoff = Date.now() - SECURITY_EVENT_WINDOW_MS;
+  const recent = eventsResult.rows.filter(
+    (row) => new Date(row.created_at).getTime() >= cutoff,
+  );
+  const recentNewDeviceLogins = recent.filter(
+    (row) => row.event_type === 'security_new_device_login',
+  );
+  const lastPasswordChange = eventsResult.rows.find(
+    (row) => row.event_type === 'security_password_changed',
+  );
+  if (recentNewDeviceLogins.length > 0) {
+    checks.push({
+      id: 'recent_security_events',
+      status: 'finding',
+      evidence: {
+        newDeviceLogins: recentNewDeviceLogins.length,
+        lastNewDeviceLoginAt: recentNewDeviceLogins[0]?.created_at ?? null,
+        passwordChangedAt: lastPasswordChange?.created_at ?? null,
+      },
+      remediation: { route: REMEDIATION_ACCOUNT_SECURITY },
+    });
+  } else {
+    checks.push({
+      id: 'recent_security_events',
+      status: 'pass',
+      evidence: {
+        newDeviceLogins: 0,
+        lastNewDeviceLoginAt: null,
+        passwordChangedAt: lastPasswordChange?.created_at ?? null,
+      },
+      remediation: null,
+    });
+  }
+
+  return checks;
+}
 
 export const registerAccountSecurityRoutes = ({
   app,
@@ -715,6 +1053,31 @@ export const registerAccountSecurityRoutes = ({
       request.log.error({ err, caseId }, 'Failed to restore access');
       reply.code(500);
       return { ok: false, error: 'Could not restore access', code: 'INTERNAL_ERROR' };
+    }
+  });
+
+  // ── GET /account-security/check ───────────────────────────────────────
+  // The guided security check. Read-only: it evaluates the evidenced
+  // posture and points at the screens that fix findings — it never
+  // remediates anything itself. Re-running simply re-evaluates.
+  app.get('/account-security/check', async (request: FastifyRequest, reply: FastifyReply) => {
+    const authUser = request.authUser;
+    if (!authUser) return unauthorized(reply);
+
+    try {
+      const checks = await evaluateSecurityCheck(db, authUser.userId);
+      if (!checks) {
+        // The user row is gone (erasure raced the session) — fail honestly
+        // rather than returning verdicts about an account that no longer
+        // has rows to evaluate.
+        reply.code(404);
+        return { ok: false, error: 'Account not found', code: 'ACCOUNT_NOT_FOUND' };
+      }
+      return { ok: true, checkedAt: new Date().toISOString(), checks };
+    } catch (err) {
+      request.log.error({ err, userId: authUser.userId }, 'Failed to run security check');
+      reply.code(500);
+      return { ok: false, error: 'Could not run the security check', code: 'INTERNAL_ERROR' };
     }
   });
 };

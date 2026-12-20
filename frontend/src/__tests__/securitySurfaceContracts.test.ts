@@ -49,6 +49,7 @@ const recoveryScreen = read(SCREEN('AccountSecurityRecoveryScreen.tsx'));
 const biometricScreen = read(SCREEN('BiometricLoginScreen.tsx'));
 const twoFactorScreen = read(SCREEN('TwoFactorSetupScreen.tsx'));
 const securityScreen = read(SCREEN('AccountSecurityScreen.tsx'));
+const checkScreen = read(SCREEN('AccountSecurityCheckScreen.tsx'));
 const appRoot = read(path.resolve(__dirname, '../../App.tsx'));
 
 /** Every t('…') literal a source asks for. */
@@ -93,16 +94,68 @@ describe('security surfaces resolve their copy through the locale system', () =>
       expect(biometricScreen.includes(`'${literal}'`)).toBe(false);
     }
   });
+
+  it('every key the check surface asks for exists in the English base', () => {
+    const keys = askedKeys(checkScreen);
+    expect(keys.length).toBeGreaterThanOrEqual(12); // a fully translated surface, not a stub
+    const missing = keys.filter((key) => typeof resolveCatalogueKey(key) !== 'string');
+    expect(missing).toEqual([]);
+  });
+
+  it('every template-assembled check key exists in the English base', () => {
+    // toCheckRow builds `security.check.checks.<id>.<slot>` from template
+    // strings — invisible to the literal-key scan above, and a missing one
+    // would render "MISSING:…" on a security surface. The exact key sets
+    // mirror the screen's resolver (pass slot, finding slot, fix slot).
+    const base = 'security.check.checks';
+    const required: Record<string, string[]> = {
+      two_factor: ['title', 'on', 'finding', 'fix'],
+      backup_codes: ['title', 'remaining', 'finding', 'fix'],
+      email: ['title', 'verified', 'findingUnverified', 'findingAbsent', 'fix'],
+      phone: ['title', 'onFile', 'finding'],
+      passkeys: ['title', 'registered', 'finding', 'fix'],
+      biometric_login: ['title', 'unknown'],
+      sign_in_devices: ['title', 'allRecognised', 'finding', 'fix'],
+      recent_security_events: ['title', 'noneDetected', 'finding', 'fix'],
+    };
+    const missing: string[] = [];
+    for (const [id, slots] of Object.entries(required)) {
+      for (const slot of slots) {
+        if (typeof resolveCatalogueKey(`${base}.${id}.${slot}`) !== 'string') {
+          missing.push(`${base}.${id}.${slot}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+    // The shared unknown sentences and the summary pair too.
+    for (const key of [`${base}.unknownGeneric`, `${base}.unknownNotApplicable`]) {
+      expect(typeof resolveCatalogueKey(key)).toBe('string');
+    }
+  });
 });
 
 describe('AccountSecurityScreen inherits the locked settings grammar', () => {
   it('renders its sections through SettingsSection, not hand-rolled section Views', () => {
     expect(securityScreen).toContain("import { SettingsSection } from '../components/settings/SettingsSection';");
     const sections = securityScreen.match(/<SettingsSection\b/g) ?? [];
-    expect(sections.length).toBe(3); // sessions · account access · support
+    expect(sections.length).toBe(4); // security check · sessions · account access · support
     // The hand-rolled pair is gone from the style table.
     expect(securityScreen).not.toMatch(/sectionTitle:\s*\{/);
     expect(securityScreen).not.toMatch(/styles\.sectionTitle/);
+  });
+
+  it('opens the guided check from a real navigation row to a registered screen', () => {
+    // The action navigates to the result surface, and the result surface is
+    // registered in the navigator — a remediation or run row pointing at an
+    // unregistered route is a dead control (§12).
+    expect(securityScreen).toContain("navigation.navigate('AccountSecurityCheck')");
+    const navigator = read(path.resolve(__dirname, '../navigation/AppNavigator.tsx'));
+    expect(navigator).toContain('name="AccountSecurityCheck"');
+    // Every remediation target the check surface can offer is a registered screen.
+    expect(checkScreen).toContain("navigation.navigate('TwoFactorSetup')");
+    expect(navigator).toContain('name="TwoFactorSetup"');
+    expect(checkScreen).toContain("navigation.navigate('Verification')");
+    expect(navigator).toContain('name="Verification"');
   });
 });
 
