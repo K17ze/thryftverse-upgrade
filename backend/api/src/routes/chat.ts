@@ -16,6 +16,7 @@ import { publishChatRealtimeEvent } from '../lib/realtime.js';
 import {
   buildChatPushPreview,
   resolveChatPushSender,
+  CHAT_PUSH_NEUTRAL_BODY,
 } from '../lib/chatPushIdentity.js';
 import { isUserOnline } from '../lib/presenceRegistry.js';
 import { config } from '../config.js';
@@ -31,6 +32,21 @@ import {
   type ListingSellerStanding,
   type ListingShareFacts,
 } from '../lib/listingChatCardFacts.js';
+import { messageMatchesMutedWords } from '../lib/chatMutedWords.js';
+
+// ── Forward anti-spam cap (wave 98) ──
+//
+// TikTok gates forwarding with a server-side limit; ours is the same shape
+// on this repo's send-path grammar. The send route's 60/min rate limit is a
+// per-minute message ceiling — a forward cap is a slower, forwarding-only
+// burst gate: 10 forwards per rolling 10-minute window per user. Sharing a
+// listing to two or three conversations — the normal commerce flow — sits
+// far under it; spam bursts (dozens of re-shares per minute across threads)
+// hit it. Counted on stored rows (metadata ? 'forwardedFromMessageId',
+// partial index from migration 417), so the window survives restarts and
+// applies across every device the user forwards from.
+const FORWARD_CAP = 10;
+const FORWARD_WINDOW_MINUTES = 10;
 
 // ── Local types ──
 
@@ -2663,8 +2679,12 @@ app.post('/chat/conversations/:conversationId/messages', {
       metadata: z.record(z.unknown()).optional(),
       clientMessageId: z.string().trim().min(1).max(120).optional(),
       replyToMessageId: z.string().trim().min(2).max(120).optional(),
-      // Forwarding someone else's attachment: names the source message so
-      // the ownership check can accept an asset the sender can already see.
+      // Forward marker: names the source message being re-shared. Two jobs:
+      // (1) the media ownership check accepts an attachment the sender can
+      // already see in the named source thread; (2) wave 98 — every forward
+      // (text, media, voice, listing share) names its source, which the
+      // server validates and stamps as the server-owned
+      // `forwardedFromMessageId` metadata key the forward cap counts.
       forwardOfMessageId: z.string().trim().min(2).max(120).optional(),
     })
     .superRefine((val, ctx) => {
@@ -2853,6 +2873,10 @@ app.post('/chat/conversations/:conversationId/messages', {
     'commerceState', 'offerPayload', 'offerCard', 'commerceCard', 'listingShare',
     'event', 'scamWarning', 'scamPatterns', 'moderationState',
     'mediaUri', 'mediaType', 'posterUri', 'documentUri', 'voiceMessage',
+    // Server-stamped forward marker — a client must not be able to write it
+    // (or erase its meaning) through the metadata object; only the validated
+    // top-level `forwardOfMessageId` below produces it.
+    'forwardedFromMessageId',
   ]);
   const clientMetadata: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(payload.metadata ?? {})) {
@@ -3051,6 +3075,34 @@ app.post('/chat/conversations/:conversationId/messages', {
     }
   }
 
+  // Wave 98 — forward source validation. A forward names the message it
+  // re-shares; the name is only honest if the source exists, is live, and
+  // sits in a conversation the sender belongs to (the sender can already
+  // see it there, so the re-share reveals nothing new — the same rationale
+  // the media ownership check applies to attachments). A forged or stale
+  // source name is a definite refusal, not a silently accepted forward.
+  if (payload.forwardOfMessageId) {
+    const forwardSource = await db.query<{ id: string }>(
+      `SELECT src.id
+       FROM chat_messages src
+       JOIN chat_members cm
+         ON cm.conversation_id = src.conversation_id AND cm.user_id = $2
+       WHERE src.id = $1
+         AND src.deleted_for_everyone_at IS NULL
+         AND src.moderation_state <> 'denied'
+       LIMIT 1`,
+      [payload.forwardOfMessageId, actorUserId]
+    );
+    if (!forwardSource.rowCount) {
+      reply.code(400);
+      return {
+        ok: false,
+        error: 'That message can no longer be forwarded',
+        code: 'FORWARD_SOURCE_UNAVAILABLE',
+      };
+    }
+  }
+
   // P0-MSG-2: Idempotent replay. If the client retried a send after a dropped
   // response, the same clientMessageId will be presented. Return the original
   // message instead of creating a duplicate. The partial unique index on
@@ -3098,6 +3150,36 @@ app.post('/chat/conversations/:conversationId/messages', {
         },
       };
     }
+  }
+
+  // Wave 98 — forward anti-spam cap. Counted on stored rows, so the window
+  // survives restarts and covers every device the user forwards from.
+  // Placed AFTER the idempotent replay lookup on purpose: a retry of a
+  // forward the server already accepted returns the original row above and
+  // never reaches the cap — retrying a dropped response stays safe.
+  if (payload.forwardOfMessageId) {
+    const forwardCount = await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n
+       FROM chat_messages
+       WHERE sender_user_id = $1
+         AND created_at > NOW() - make_interval(mins => $2)
+         AND metadata ? 'forwardedFromMessageId'`,
+      [actorUserId, FORWARD_WINDOW_MINUTES]
+    );
+    if ((forwardCount.rows[0]?.n ?? 0) >= FORWARD_CAP) {
+      // Definite denial (429 + code), never an ambiguous 403 — the client
+      // shows the localized limit copy keyed off FORWARD_LIMIT_REACHED.
+      reply.code(429);
+      return {
+        ok: false,
+        error: 'You are forwarding messages too quickly — try again in a few minutes',
+        code: 'FORWARD_LIMIT_REACHED',
+      };
+    }
+    // The server-owned stamp the window count reads. The client cannot
+    // write this key itself (denylist above); only a validated
+    // forwardOfMessageId produces it.
+    mergedMetadata.forwardedFromMessageId = payload.forwardOfMessageId;
   }
 
   const messageId = createRuntimeId('chatmsg');
@@ -3517,13 +3599,46 @@ app.post('/chat/conversations/:conversationId/messages', {
       pollQuestion: createdPoll?.question ?? null,
     });
 
+    // Wave 98 — muted-word preview suppression. Each receiver's own word
+    // list decides what their lock screen shows: a receiver whose muted
+    // words the message body hits gets the neutral line instead of the
+    // content preview. The notification still fires and the title still
+    // carries the sender — muting hides CONTENT, never the sender's
+    // existence. Only text-bearing bodies are suppressible; a media
+    // message's preview names the message kind, not content.
+    const recipientMutedWords = new Map<string, string[]>();
+    if (bodyText && notifiableRecipientIds.length > 0) {
+      try {
+        const mutedResult = await db.query<{ id: string; muted_words: string[] | null }>(
+          `SELECT id, muted_words FROM users WHERE id = ANY($1::text[])`,
+          [notifiableRecipientIds],
+        );
+        for (const row of mutedResult.rows) {
+          recipientMutedWords.set(row.id, row.muted_words ?? []);
+        }
+      } catch (err) {
+        // Fail toward the existing behavior (full preview — the default
+        // 'full' policy shows content anyway) rather than silently
+        // suppressing everyone's previews on a lookup failure.
+        request.log.warn(
+          { err, conversationId },
+          'muted-words preview lookup failed — previews left unsuppressed',
+        );
+      }
+    }
+
     await Promise.all(
       notifiableRecipientIds.map(async (memberId) => {
+        const mutedForRecipient = recipientMutedWords.get(memberId);
+        const previewBody =
+          mutedForRecipient && messageMatchesMutedWords(bodyText, mutedForRecipient)
+            ? CHAT_PUSH_NEUTRAL_BODY
+            : pushPreview;
         try {
           await queueUserNotification({
             userId: memberId,
             title: sender.label,
-            body: pushPreview,
+            body: previewBody,
             eventType: 'chat_message',
             actorUserId,
             imageUrl: sender.avatar ?? undefined,

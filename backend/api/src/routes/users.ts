@@ -1146,6 +1146,101 @@ app.patch('/users/me/chat-privacy', async (request, reply) => {
   };
 });
 
+/* ── Chat Muted Words (wave 98) ── */
+
+// The viewer's own word list (users.muted_words, migration 417). Receiver-
+// side only: a message containing one of these words is never blocked,
+// deleted or altered at send — the sender's message is real. The list
+// decides what THIS viewer sees: the thread collapses the message behind a
+// reveal, the inbox row and the push preview show the neutral line.
+// Bounded at the API so the array column can never grow unbounded.
+const MUTED_WORDS_LIMIT = 100;
+const MUTED_WORD_MAX_LENGTH = 50;
+
+// GET /users/me/muted-words — retrieve the viewer's muted words
+app.get('/users/me/muted-words', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const result = await db.query<{ muted_words: string[] | null }>(
+    `SELECT muted_words FROM users WHERE id = $1 LIMIT 1`,
+    [request.authUser.userId]
+  );
+
+  if (result.rows.length === 0) {
+    reply.code(404);
+    return { ok: false, error: 'User not found' };
+  }
+
+  return {
+    ok: true,
+    mutedWords: result.rows[0].muted_words ?? [],
+  };
+});
+
+// PUT /users/me/muted-words — replace the viewer's muted words.
+// Replace-wholesale, not add/remove: the list is small and bounded, the
+// client owns the pending edit optimistically, and a whole-list write has
+// no per-word idempotency or ordering edge cases. Last write wins across
+// devices — the same posture the personalisation filters take.
+app.put('/users/me/muted-words', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Unauthorized' };
+  }
+
+  const bodySchema = z.object({
+    words: z.array(z.string().trim().min(1).max(MUTED_WORD_MAX_LENGTH)),
+  });
+
+  // Limit checked before the array schema so an over-limit list gets the
+  // definite denial code (the client's limit state keys off it) instead of
+  // a generic invalid-payload 400.
+  const raw = (request.body as { words?: unknown } | null | undefined)?.words;
+  if (Array.isArray(raw) && raw.length > MUTED_WORDS_LIMIT) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: `You can mute up to ${MUTED_WORDS_LIMIT} words`,
+      code: 'MUTED_WORDS_LIMIT',
+    };
+  }
+
+  const payload = bodySchema.parse(request.body ?? {});
+
+  // Normalise before storing: trim, drop empties, de-duplicate
+  // case-insensitively (keeping the first spelling seen), preserve order —
+  // the stored list is what the fan-out preview check and the client fold
+  // both read, so one canonical shape keeps the two in agreement.
+  const seen = new Set<string>();
+  const words: string[] = [];
+  for (const word of payload.words) {
+    const fold = word.toLowerCase();
+    if (seen.has(fold)) continue;
+    seen.add(fold);
+    words.push(word);
+  }
+
+  const result = await db.query<{ muted_words: string[] }>(
+    `UPDATE users SET muted_words = $2::text[], updated_at = NOW()
+     WHERE id = $1
+     RETURNING muted_words`,
+    [request.authUser.userId, words]
+  );
+
+  if (result.rows.length === 0) {
+    reply.code(404);
+    return { ok: false, error: 'User not found' };
+  }
+
+  return {
+    ok: true,
+    mutedWords: result.rows[0].muted_words ?? [],
+  };
+});
+
 /* â”€â”€ Activity Status â”€â”€ */
 
 // PATCH /users/me/activity-status â€” toggle online status visibility

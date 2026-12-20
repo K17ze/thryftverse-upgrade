@@ -146,6 +146,18 @@ function fakeDb(options: FakeDbOptions = {}) {
         return ok(visible ? [{ "?column?": 1 }] : []);
       }
 
+      // ── Forward source validation (wave 98): the named source message is
+      // live and sits in a conversation the sender belongs to. The same
+      // forwardableAttachments set models visibility — an entry for this
+      // message+user means the sender can see the source. ──
+      if (/FROM chat_messages src/i.test(text)) {
+        const [messageId, userId] = params as [string, string];
+        const visible = [...(options.forwardableAttachments ?? [])].some(
+          (entry) => entry.startsWith(`${messageId}|`) && entry.endsWith(`|${userId}`),
+        );
+        return ok(visible ? [{ id: messageId }] : []);
+      }
+
       // ── Conversation access: chat_conversations ⋈ chat_members ──
       if (/INNER JOIN chat_members/.test(text)) {
         const [conversationId, userId] = params as [string, string];

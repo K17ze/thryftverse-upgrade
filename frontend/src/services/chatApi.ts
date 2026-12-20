@@ -548,6 +548,11 @@ export async function sendListingShareMessage(
   conversationId: string,
   listing: { id: string; title: string },
   currentUserId?: string,
+  /** When this share re-shares a chat message (a forward from the context
+   *  menu), the source message id — the server validates it and counts the
+   *  forward against the anti-spam cap. Item-detail shares pass nothing:
+   *  they originate here, not from a received message. */
+  forwardOfMessageId?: string,
 ): Promise<Message> {
   return sendConversationMessageOnApi(
     conversationId,
@@ -556,7 +561,7 @@ export async function sendListingShareMessage(
       listingShare: { listingId: listing.id },
     },
     undefined,
-    undefined,
+    forwardOfMessageId ? { forwardOfMessageId } : undefined,
     currentUserId,
   );
 }

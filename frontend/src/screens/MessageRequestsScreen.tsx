@@ -27,6 +27,7 @@ import { ConversationListSkeleton } from '../components/skeletons/ConversationLi
 import { useBackendData } from '../context/BackendDataContext';
 import { blockUser } from '../services/profileApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { messageHitsMutedWords } from '../utils/mutedWords';
 import { formatInboxTimestamp } from '../components/inbox/inboxViewModels';
 import { CURRENCIES, type SupportedCurrencyCode } from '../constants/currencies';
 
@@ -46,6 +47,7 @@ export default function MessageRequestsScreen() {
   const conversations = useStore((state) => state.conversations);
   const conversationsLoaded = useStore((state) => state.conversationsLoaded);
   const messageRequests = useStore((state) => state.messageRequests);
+  const mutedWords = useStore((state) => state.mutedWords);
   const acceptMessageRequest = useStore((state) => state.acceptMessageRequest);
   const declineMessageRequest = useStore((state) => state.declineMessageRequest);
   const profileMediaOverrides = useStore((state) => state.profileMediaOverrides);
@@ -236,7 +238,11 @@ export default function MessageRequestsScreen() {
                 </Caption>
               ) : null}
               <Caption color={colors.textSecondary} numberOfLines={1} style={styles.requestPreview}>
-                {item.lastMessage ?? t('requests.wantsToMessage')}
+                {/* Wave 98 — the request preview is inbox content too: a hit
+                    on the viewer's muted words shows the neutral line. */}
+                {messageHitsMutedWords(item.lastMessage, mutedWords)
+                  ? t('mutedWords.previewHidden')
+                  : item.lastMessage ?? t('requests.wantsToMessage')}
               </Caption>
             </View>
           </View>

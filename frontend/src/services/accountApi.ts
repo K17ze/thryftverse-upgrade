@@ -472,6 +472,31 @@ export async function updateChatPrivacy(updates: Partial<ChatPrivacySettings>): 
   return payload.chatPrivacy;
 }
 
+/* ─── Chat Muted Words (wave 98) ─── */
+
+// The viewer's own word list (users.muted_words). Receiver-side only:
+// messages hitting a muted word are never deleted or altered — the thread
+// collapses them behind a reveal, the inbox row and push preview show the
+// neutral line. Replace-wholesale: the list is bounded (100 words, 50
+// chars each, enforced server-side with the MUTED_WORDS_LIMIT code).
+
+export const MUTED_WORDS_LIMIT = 100;
+export const MUTED_WORD_MAX_LENGTH = 50;
+
+export async function fetchMutedWords(): Promise<string[]> {
+  const payload = await fetchJson<{ ok: true; mutedWords: string[] }>('/users/me/muted-words');
+  return payload.mutedWords ?? [];
+}
+
+export async function updateMutedWords(words: string[]): Promise<string[]> {
+  const payload = await fetchJson<{ ok: true; mutedWords: string[] }>('/users/me/muted-words', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ words }),
+  });
+  return payload.mutedWords ?? [];
+}
+
 /* ─── Privacy Preferences ─── */
 
 export interface PrivacyPreferences {

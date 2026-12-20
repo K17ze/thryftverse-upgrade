@@ -72,6 +72,14 @@ export async function resolveChatPushSender(
  * have no previewable body — the honest fallback names the message type
  * instead of pretending content exists.
  */
+/**
+ * The honest preview when a message has no previewable content — and, since
+ * wave 98, the preview a RECEIVER whose muted words the message hits gets
+ * instead of the content: the notification still says who wrote (the title
+ * carries it), but the lock screen never previews muted content.
+ */
+export const CHAT_PUSH_NEUTRAL_BODY = 'New message';
+
 export function buildChatPushPreview(input: {
   bodyText: string;
   messageType: 'text' | 'image' | 'video' | 'voice' | 'document' | 'poll';
@@ -99,6 +107,6 @@ export function buildChatPushPreview(input: {
       return question ? `Poll: ${question}` : 'Sent a poll';
     }
     default:
-      return 'New message';
+      return CHAT_PUSH_NEUTRAL_BODY;
   }
 }

@@ -459,6 +459,7 @@ export type RootStackParamList = {
   PrivacySettings: undefined;
   About: undefined;
   MutedConversations: undefined;
+  MutedWords: undefined;
   ArchivedConversations: undefined;
   ManageQuickReplies: { role: 'seller' | 'buyer' };
 
@@ -777,6 +778,7 @@ export const ROOT_STACK_ROUTES = [
   'PrivacySettings',
   'About',
   'MutedConversations',
+  'MutedWords',
   'ArchivedConversations',
   'ManageQuickReplies',
   'ConversationInfo',

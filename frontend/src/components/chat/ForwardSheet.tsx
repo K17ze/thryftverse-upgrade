@@ -15,6 +15,7 @@ import { Caption, BodyEmphasis } from '../ui/Text';
 import { CachedImage } from '../CachedImage';
 import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { useStore } from '../../store/useStore';
+import { messageHitsMutedWords } from '../../utils/mutedWords';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { Conversation } from '../../domain';
 import { BottomSheet } from '../BottomSheet';
@@ -49,6 +50,9 @@ export function ForwardSheet({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
   const currentUserId = useStore((s) => s.currentUser?.id);
+  // Wave 98 — the fold covers every preview surface, including this picker's
+  // destination rows: a muted-word hit previews the neutral line.
+  const mutedWords = useStore((s) => s.mutedWords);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState('');
 
@@ -138,7 +142,9 @@ export function ForwardSheet({
                       {title}
                     </BodyEmphasis>
                     <Caption color={colors.textMuted} numberOfLines={1}>
-                      {item.lastMessage ?? ''}
+                      {messageHitsMutedWords(item.lastMessage, mutedWords)
+                        ? t('mutedWords.previewHidden')
+                        : item.lastMessage ?? ''}
                     </Caption>
                   </View>
                 </Pressable>

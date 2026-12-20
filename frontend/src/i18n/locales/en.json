@@ -2818,6 +2818,9 @@
       "toA11y": "Forward to {{name}}",
       "searchPlaceholder": "Search conversations"
     },
+    "forward": {
+      "limitReached": "You're forwarding too quickly — give it a few minutes, then try again."
+    },
     "inbox": {
       "primary": "Primary",
       "buying": "Buying",
@@ -2980,6 +2983,23 @@
       "loadError": "Couldn't load muted conversations",
       "loadErrorSubtitle": "Check your connection and try again."
     },
+    "mutedWords": {
+      "title": "Muted words",
+      "subtitle": "Messages containing these words stay hidden until you choose to show them",
+      "inputPlaceholder": "Add a word or phrase",
+      "add": "Add",
+      "limitReached": "You can mute up to 100 words.",
+      "emptyTitle": "No muted words",
+      "emptyBody": "Mute a word to hide messages containing it. Senders are never told.",
+      "messageHidden": "Message hidden",
+      "previewHidden": "Message hidden",
+      "show": "Show",
+      "collapseA11y": "Message hidden by your muted words. Activate to show it.",
+      "removeA11y": "Unmute {{word}}",
+      "saveError": "Couldn't update your muted words. Check your connection and try again.",
+      "loadError": "Couldn't load your muted words",
+      "loadErrorSubtitle": "Check your connection and try again."
+    },
     "chatSettings": {
       "title": "Chat settings",
       "none": "None",
@@ -2997,6 +3017,8 @@
         "readReceipts": "Read receipts",
         "readReceiptsSub": "Let others know when you've seen their messages",
         "muted": "Muted",
+        "mutedWords": "Muted words",
+        "mutedWordsSub": "Hide messages that contain certain words",
         "archived": "Archived",
         "restricted": "Restricted accounts",
         "blocked": "Blocked",

@@ -16,6 +16,7 @@ import {
   forwardMessageToConversation,
   isForwardableMessage } from "./forwardMessage";
 import { reportConversationOnApi } from "../../services/chatApi";
+import { parseApiError } from "../../lib/apiClient";
 import type { ChatReportReason } from "../../utils/reportLogic";
 import { type Message } from "../../hooks/chat";
 import type { ConversationConfirmationRequest } from "../../hooks/chat/useConversationMessages";
@@ -357,7 +358,17 @@ export function ChatSheets({
           }
           forwardMessageToConversation(targetConversationId, msg, currentUserId)
             .then(() => show("Message forwarded", "success"))
-            .catch(() => show("Failed to forward message", "error"));
+            .catch((error) => {
+              // The server's forward cap answers with a definite code
+              // (FORWARD_LIMIT_REACHED, 429) — surface that refusal as
+              // itself instead of collapsing it into the generic failure.
+              const parsed = parseApiError(error);
+              if (parsed.code === "FORWARD_LIMIT_REACHED") {
+                show(t("messaging:forward.limitReached"), "error");
+                return;
+              }
+              show("Failed to forward message", "error");
+            });
         }}
         onClose={() => {
           setForwardSheetVisible(false);

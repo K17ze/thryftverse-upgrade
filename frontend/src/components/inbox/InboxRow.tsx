@@ -14,6 +14,8 @@ import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { deriveInboxCommerceBadge } from '../../utils/conversationClassification';
 import { useConversationTyping } from '../../services/realtimeClient';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useStore } from '../../store/useStore';
+import { messageHitsMutedWords } from '../../utils/mutedWords';
 import { formatInboxTimestamp, deriveInboxDeliveryStatus } from './inboxViewModels';
 
 function ListingContextThumbnail({ uri }: { uri?: string | null }) {
@@ -103,6 +105,16 @@ function InboxRowBase({
     : (counterpartyId ? participantNameLookup.get(counterpartyId) ?? tr('common.thryftUser') : tr('common.thryftUser'));
   const safeDisplayTitle = String(displayTitle ?? tr('common.thryftUser'));
 
+  // Wave 98 — receiver-side muted-word preview suppression. The inbox row
+  // previews the newest message; when that preview hits one of the viewer's
+  // muted words, the row shows the neutral line instead of the content. The
+  // conversation is untouched — this is what the RECEIVER sees, and opening
+  // the thread still works exactly as before.
+  const mutedWords = useStore((s) => s.mutedWords);
+  const previewText = messageHitsMutedWords(item.lastMessage, mutedWords)
+    ? tr('mutedWords.previewHidden')
+    : item.lastMessage ?? '';
+
   // Typing state — fed by useInboxTypingEvents (the inbox already subscribes
   // to every conversation topic; this reads the shared map, no per-row
   // subscription).
@@ -161,7 +173,7 @@ function InboxRowBase({
               {formatInboxTimestamp(item.lastMessageTime)}
             </Text>
           </View>
-          <Text style={[styles.snippet, t.snippet]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{item.lastMessage}</Text>
+          <Text style={[styles.snippet, t.snippet]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{previewText}</Text>
           {(item.context?.listing || item.itemId) && (
             <View style={styles.requestListingContext}>
               <ListingContextThumbnail uri={contextThumbUri ?? itemThumbUri} />
@@ -215,7 +227,7 @@ function InboxRowBase({
   const conversationRow = (
     <InboxConversationRow
       displayTitle={safeDisplayTitle}
-      lastMessage={item.lastMessage ?? ''}
+      lastMessage={previewText}
       lastMessageTime={formatInboxTimestamp(item.lastMessageTime)}
       unread={!!item.unread}
       // Authoritative server count — honors read cursor, moderation, and

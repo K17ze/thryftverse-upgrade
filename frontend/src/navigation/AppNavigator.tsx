@@ -470,6 +470,7 @@ export default function AppNavigator() {
       <Stack.Screen name="PrivacySettings" getComponent={() => require('../screens/PrivacySettingsScreen').default} />
       <Stack.Screen name="About" getComponent={() => require('../screens/AboutScreen').default} />
       <Stack.Screen name="MutedConversations" getComponent={() => require('../screens/MutedConversationsScreen').default} />
+      <Stack.Screen name="MutedWords" getComponent={() => require('../screens/MutedWordsScreen').default} />
       <Stack.Screen name="ArchivedConversations" getComponent={() => require('../screens/ArchivedConversationsScreen').default} />
       <Stack.Screen name="ManageQuickReplies" getComponent={() => require('../screens/ManageQuickRepliesScreen').default} />
       <Stack.Screen name="ConnectedAccounts" getComponent={() => require('../screens/ConnectedAccountsScreen').default} />

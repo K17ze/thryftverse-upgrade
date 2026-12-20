@@ -11,6 +11,8 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { formatActivityTimestamp } from '../../utils/dateFormat';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useStore } from '../../store/useStore';
+import { messageHitsMutedWords } from '../../utils/mutedWords';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
 
@@ -109,6 +111,12 @@ export function ConversationManagementRow({
   const { t } = useAppTranslation('messaging');
   const identity = resolveIdentity(conversation, currentUserId, t);
   const actionColor = destructive ? 'dangerText' : 'textPrimary';
+  // Wave 98 — the muted-word fold covers every preview surface: a hit shows
+  // the neutral line instead of the content.
+  const mutedWords = useStore((s) => s.mutedWords);
+  const previewText = messageHitsMutedWords(conversation.lastMessage, mutedWords)
+    ? t('mutedWords.previewHidden')
+    : conversation.lastMessage?.trim() || t('common.noMessages');
 
   return (
     <View style={[styles.row, !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle }]}>
@@ -149,7 +157,7 @@ export function ConversationManagementRow({
             </Text>
           </View>
           <Text style={[styles.preview, { color: colors.textMuted }]} numberOfLines={1}>
-            {conversation.lastMessage?.trim() || t('common.noMessages')}
+            {previewText}
           </Text>
         </View>
       </AnimatedPressable>

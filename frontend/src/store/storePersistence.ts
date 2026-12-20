@@ -28,6 +28,7 @@ export const ACCOUNT_PRIVATE_STATE_FIELDS = [
   'blockedUsers', 'mutedUsers', 'restrictedUsers', 'coOwnWatchlist', 'mutedConversationIds',
   'readReceiptsEnabled', 'allowMessagesFrom', 'archivedConversationIds', 'messageRequests',
   'offersInChatEnabled', 'orderUpdatesInChatEnabled', 'sellerQuickReplies', 'buyerQuickReplies',
+  'mutedWords',
   'enabledBotIds', 'customBots', 'supportTickets', 'outfits',
   'userLooks', '__likedLooks',
   'personalisationPendingSync',
@@ -64,6 +65,7 @@ export const EMPTY_ACCOUNT_PRIVATE_STATE: AccountPrivateState = {
   blockedUsers: [], mutedUsers: [], restrictedUsers: [], coOwnWatchlist: [], mutedConversationIds: [],
   readReceiptsEnabled: true, allowMessagesFrom: 'everyone', archivedConversationIds: [], messageRequests: [],
   offersInChatEnabled: true, orderUpdatesInChatEnabled: true, sellerQuickReplies: [], buyerQuickReplies: [],
+  mutedWords: [],
   enabledBotIds: [], customBots: [], supportTickets: [], outfits: [], userLooks: [], __likedLooks: [],
   personalisationPendingSync: false,
 };

@@ -104,6 +104,12 @@ export default function ChatSettingsScreen({ navigation }: Props) {
           onPress={() => navigation.navigate('MutedConversations')}
         />
         <SettingsRow
+          icon="chatbox-outline"
+          title={t('chatSettings.rows.mutedWords')}
+          subtitle={t('chatSettings.rows.mutedWordsSub')}
+          onPress={() => navigation.navigate('MutedWords')}
+        />
+        <SettingsRow
           icon="archive-outline"
           title={t('chatSettings.rows.archived')}
           value={countLabel(archivedCount)}

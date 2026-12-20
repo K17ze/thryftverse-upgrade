@@ -83,6 +83,10 @@ export async function forwardMessageToConversation(
       targetConversationId,
       { id: msg.listing.id, title: msg.listing.title },
       currentUserId,
+      // Wave 98 — every forward names its source message: the server
+      // validates the sender can see it and counts it against the forward
+      // cap. A forward that hides its origin would dodge both.
+      msg.id,
     );
     return;
   }
@@ -92,7 +96,7 @@ export async function forwardMessageToConversation(
     text,
     undefined,
     undefined,
-    undefined,
+    { forwardOfMessageId: msg.id },
     currentUserId,
   );
 }

@@ -18,7 +18,7 @@ import { savedSearchFilterSignature, savedSearchIdentityKey, savedSearchQueryKey
 import { setSentryUser } from '../platform/monitoring/sentry';
 import { identifyUser, resetIdentity, track } from '../analytics';
 import { appStorage } from '../storage/mmkv';
-import { updateUserAccountPreferences, fetchAccountPreferences, updateUserPostagePreferences, fetchPostagePreferences, updateUserPersonalisation, fetchUserPersonalisation, updateChatPrivacy, fetchChatPrivacy } from '../services/accountApi';
+import { updateUserAccountPreferences, fetchAccountPreferences, updateUserPostagePreferences, fetchPostagePreferences, updateUserPersonalisation, fetchUserPersonalisation, updateChatPrivacy, fetchChatPrivacy, fetchMutedWords, updateMutedWords } from '../services/accountApi';
 import { addToCoOwnWatchlist, removeFromCoOwnWatchlist, fetchCoOwnWatchlist } from '../services/marketApi';
 import {
   listSavedSearches as listSavedSearchesFromApi,
@@ -963,6 +963,18 @@ interface StoreState {
    *  allowMessagesFrom, offers/order updates in chat) into local state.
    *  Without this the toggles render defaults, not the persisted truth. */
   hydrateChatPrivacy: () => Promise<void>;
+  // Receiver-side muted words (wave 98). Server-authoritative per-account
+  // list; the thread fold, the inbox preview suppression and the push
+  // preview check all read this one list.
+  mutedWords: string[];
+  /** Pull the server list. Best-effort on login; the management screen
+   *  surfaces a failure honestly. */
+  loadMutedWords: () => Promise<void>;
+  /** Optimistic add + server persist + rollback. Rejects after rollback so
+   *  callers can toast. */
+  addMutedWord: (word: string) => Promise<void>;
+  /** Optimistic remove + server persist + rollback. */
+  removeMutedWord: (word: string) => Promise<void>;
   // Quick replies (persisted to API, locally editable)
   sellerQuickReplies: QuickReply[];
   addSellerQuickReply: (reply: QuickReply) => void;
@@ -1272,6 +1284,9 @@ export const useStore = create<StoreState>()(
     // Chat privacy toggles persist server-side; hydrate so settings renders
     // the saved values rather than defaults on a new device.
     get().hydrateChatPrivacy().catch(() => undefined);
+    // Muted words hydrate with it: the inbox preview suppression and the
+    // thread fold read the server list, not a default.
+    get().loadMutedWords().catch(() => undefined);
     // U05: Reconcile watchlist with server on login so cross-device
     // changes and account-isolated state are reflected.
     get().hydrateCoOwnWatchlist().catch(() => undefined);
@@ -3378,6 +3393,59 @@ export const useStore = create<StoreState>()(
     } catch {
       // Best-effort — leave persisted/defaults in place when offline.
     }
+  },
+  mutedWords: [],
+  loadMutedWords: async () => {
+    const scope = getAccountScope();
+    const words = await fetchMutedWords();
+    if (!isAccountScopeCurrent(scope)) return;
+    // Server is the source of truth — replace wholesale so a stale local
+    // edit can't outvote what is actually saved. Failures propagate: the
+    // login bootstrap swallows (best-effort), the management screen surfaces
+    // them as its load-error state.
+    set({ mutedWords: words });
+  },
+  addMutedWord: (word) => {
+    const scope = getAccountScope();
+    const trimmed = word.trim();
+    if (!trimmed) return Promise.resolve();
+    const previous = get().mutedWords;
+    // Case-insensitive duplicate guard — the server de-duplicates too, but
+    // the UI must not offer an add that silently no-ops.
+    if (previous.some((w) => w.toLowerCase() === trimmed.toLowerCase())) {
+      return Promise.resolve();
+    }
+    const next = [...previous, trimmed];
+    set({ mutedWords: next });
+    return updateMutedWords(next)
+      .then((saved) => {
+        assertAccountScopeCurrent(scope);
+        // Store the server's canonical list (trimmed + de-duplicated).
+        set({ mutedWords: saved });
+      })
+      .catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
+        // Rollback so the UI tells the truth (§11): the word did not persist.
+        set({ mutedWords: previous });
+        throw error;
+      });
+  },
+  removeMutedWord: (word) => {
+    const scope = getAccountScope();
+    const previous = get().mutedWords;
+    const next = previous.filter((w) => w.toLowerCase() !== word.toLowerCase());
+    if (next.length === previous.length) return Promise.resolve();
+    set({ mutedWords: next });
+    return updateMutedWords(next)
+      .then((saved) => {
+        assertAccountScopeCurrent(scope);
+        set({ mutedWords: saved });
+      })
+      .catch((error) => {
+        if (!isAccountScopeCurrent(scope)) throw error;
+        set({ mutedWords: previous });
+        throw error;
+      });
   },
   sellerQuickReplies: [],
   addSellerQuickReply: (reply) => set((state) => ({

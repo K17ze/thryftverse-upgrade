@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { HitSlop, LetterSpacing } from '../../theme/designTokens';
 import {
   View,
@@ -28,6 +28,8 @@ import {
   voteInPollOnApi,
   unvoteInPollOnApi } from "../../services/chatApi";
 import { useStore } from "../../store/useStore";
+import { MutedMessageCollapse } from "./MutedMessageCollapse";
+import { messageHitsMutedWords } from "../../utils/mutedWords";
 import {
   type Message,
   formatDateSeparator,
@@ -140,6 +142,13 @@ export function ChatMessageItem({
   // Accept/decline/counter remain fully available on the Offers screen.
   const offersInChat = useStore((s) => s.offersInChatEnabled);
   const orderUpdatesInChat = useStore((s) => s.orderUpdatesInChatEnabled);
+
+  // Receiver-side muted words (wave 98). The viewer's own server-persisted
+  // list; a hit on an incoming TEXT message collapses the bubble behind a
+  // tap-to-show row. The reveal is session-local state on this row —
+  // nothing persists, nothing about the stored message changes.
+  const mutedWords = useStore((s) => s.mutedWords);
+  const [mutedRevealed, setMutedRevealed] = useState(false);
 
   const handleLongPress = (m: Message) => {
     if (selectionMode) {
@@ -419,6 +428,39 @@ export function ChatMessageItem({
   const isDocument = msg.type === "document" && Boolean(msg.documentUri ?? msg.mediaUri);
   if (!msg.text && !isMedia && !isVoice && !isPoll && !isDocument) return null;
 
+  // Wave 98 — receiver-side muted-word fold. An incoming TEXT message that
+  // hits one of the viewer's muted words renders as the tombstone-grammar
+  // collapse row instead of the bubble: content hidden behind an honest
+  // reveal, sender's existence untouched, stored message untouched. Scoped
+  // to pure text — hiding half of a media bubble (caption hidden, photo
+  // shown) is worse grammar than not folding it, and the sender's own
+  // messages are never the viewer's to mute.
+  const isPlainText =
+    Boolean(msg.text) && !isMedia && !isVoice && !isPoll && !isDocument;
+  if (
+    isPlainText &&
+    !isMe &&
+    !mutedRevealed &&
+    messageHitsMutedWords(msg.text, mutedWords)
+  ) {
+    const collapsed = (
+      <MutedMessageCollapse
+        key={msg.id}
+        spacingTop={spacingTop}
+        marginBottom={marginBottom}
+        onReveal={() => setMutedRevealed(true)}
+      />
+    );
+    return separatorBlock ? (
+      <View key={msg.id + "_group"}>
+        {separatorBlock}
+        {collapsed}
+      </View>
+    ) : (
+      collapsed
+    );
+  }
+
   // A poll-only message has no bubble chrome — the poll card IS the
   // content. Rendering MessageBubble would draw an empty pill above it.
   const hasBubbleContent = Boolean(msg.text) || isMedia || isVoice || isDocument;
@@ -544,10 +586,15 @@ export function ChatMessageItem({
                           isSystem: parent.type === "system" || parent.isSystem,
                         }),
                         // A deleted parent must not render an empty preview —
-                        // show the tombstone label instead.
+                        // show the tombstone label instead. A parent that hits
+                        // a muted word must not leak its content through the
+                        // quote either — the fold covers every place the text
+                        // renders for this viewer.
                         text: parent.isDeleted
                           ? t('messaging:conversation.messageDeleted')
-                          : parent.text ?? "" }
+                          : messageHitsMutedWords(parent.text, mutedWords)
+                            ? t('mutedWords.messageHidden')
+                            : parent.text ?? "" }
                     // Keep a truthful, tappable quote when the original is
                     // outside this page. These navigation labels do not
                     // claim the missing message's sender or contents.
