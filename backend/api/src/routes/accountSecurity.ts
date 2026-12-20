@@ -51,6 +51,7 @@ import {
 } from '../lib/totpGuard.js';
 import { decryptJsonPayload } from '../lib/keyService.js';
 import { verifyPasskeyStepUp } from '../lib/passkeyService.js';
+import { deriveSessionPlatform } from '../lib/securityNotifications.js';
 
 export interface AccountSecurityRouteDependencies {
   app: FastifyInstance;
@@ -107,27 +108,16 @@ const mapFactorToRecoveryMethod = (factor: 'passkey' | 'totp' | 'email' | 'phone
 };
 
 /**
- * Derive a coarse platform label from a raw User-Agent string. Used only for
- * the redacted session inventory shown to the user — never for risk scoring.
- */
-const derivePlatform = (userAgent: string | null): string => {
-  if (!userAgent) return 'Unknown';
-  const ua = userAgent.toLowerCase();
-  if (ua.includes('iphone') || ua.includes('ipad')) return 'iOS';
-  if (ua.includes('android')) return 'Android';
-  if (ua.includes('mac os') || ua.includes('macintosh')) return 'macOS';
-  if (ua.includes('windows')) return 'Windows';
-  if (ua.includes('linux')) return 'Linux';
-  return 'Unknown';
-};
-
-/**
  * Derive a simplified device name from a raw User-Agent string. The session
  * inventory is redacted — we surface a human-readable label, not the raw UA.
+ * The platform label itself comes from lib/securityNotifications
+ * (deriveSessionPlatform) — the same derivation the new-device sign-in
+ * notice uses, so the inventory and the security notice can never disagree
+ * about what platform a session is on.
  */
 const deriveDeviceName = (userAgent: string | null): string => {
   if (!userAgent) return 'Unknown device';
-  const platform = derivePlatform(userAgent);
+  const platform = deriveSessionPlatform(userAgent);
   const ua = userAgent.toLowerCase();
   if (ua.includes('iphone')) return 'iPhone';
   if (ua.includes('ipad')) return 'iPad';
@@ -156,7 +146,7 @@ const toUserSafeSession = (entry: SessionInventoryEntry) => ({
   isCurrent: entry.isCurrent,
   isRevoked: entry.isRevoked,
   deviceName: deriveDeviceName(entry.userAgent),
-  platform: derivePlatform(entry.userAgent),
+  platform: deriveSessionPlatform(entry.userAgent),
 });
 
 export const registerAccountSecurityRoutes = ({

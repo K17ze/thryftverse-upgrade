@@ -111,6 +111,18 @@ export function resolveSystemVisual(eventType: NotificationEventV2['eventType'],
     case 'safety_outcome':
       // Trust & Safety reached a decision — the house protection mark.
       return { icon: 'protection', accentKey: 'brand', statusLabel: label('safetyOutcome') };
+    case 'security_new_device_login':
+      // A sign-in on a platform family this account has never had — the
+      // account's protection state is what changed, so the house protection
+      // mark carries it with an unresolved-check accent (the same amber the
+      // AccountSecurity screen uses for "unresolved checks"). The platform
+      // and the remedy live in the copy, not a second glyph.
+      return { icon: 'protection', accentKey: 'warningText', statusLabel: label('newDeviceLogin') };
+    case 'security_password_changed':
+      // The credential rotated and other sessions were signed out — the
+      // same protection mark, confirmation accent: the user (or someone
+      // holding their credential) completed a deliberate change.
+      return { icon: 'protection', accentKey: 'brand', statusLabel: label('passwordChanged') };
     case 'listing_scheduled_activated':
       // The scheduled listing launched — the play disc, completing the
       // held=pause / blocked=stop / activated=play state trio this family

@@ -107,6 +107,11 @@ export function normalizeOnezeCountryTag(country: string | null | undefined): st
 
 export const NOTIFICATION_PUSH_CATEGORIES = [
   'messages', 'offers', 'wishlist', 'followers', 'orderUpdates', 'priceDrops', 'auctionAlerts', 'news',
+  // Account security (security_new_device_login, security_password_changed).
+  // No user-facing toggle by design — the non-optional posture mirrors the
+  // locked securityAlerts row on the email preferences screen; the master
+  // pause is the only user-controlled gate.
+  'security',
 ] as const;
 export type NotificationPushCategory = typeof NOTIFICATION_PUSH_CATEGORIES[number];
 
@@ -190,6 +195,13 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
   // controllable system traffic — gated by news.
   if (eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 'news';
   if (eventType === 'ops_alert') return 'news';
+
+  // Account security — the security_* family (new-device sign-in, password
+  // changed). Its own category: these are not orders, messages or news, and
+  // the notification contract fails a registered type that maps nowhere.
+  // Prefix match mirrors order_/auction_ so a future security_* type cannot
+  // silently fail closed into in-app-only delivery.
+  if (eventType.startsWith('security_')) return 'security';
 
   // Generic and safety map to news (controllable, non-critical)
   if (eventType === 'generic') return 'news';
@@ -291,13 +303,14 @@ export function quietWindowDecision(
 /**
  * Map a notification event type to an Android notification channel ID.
  * The channel IDs match the client-side channel definitions in pushPermission.ts:
- *   orders, auctions, messages, social, news, default
+ *   orders, auctions, security, messages, social, news, default
  *
  * This ensures Android users see notifications in the correct channel with
- * the correct importance level (HIGH for orders/auctions, DEFAULT for
+ * the correct importance level (HIGH for orders/auctions/security, DEFAULT for
  * messages/social, LOW for news).
  */
 export function mapEventTypeToChannelId(eventType: string): string {
+  if (eventType.startsWith('security_')) return 'security';
   if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed' || eventType === 'support_case_opened') return 'orders';
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 'orders';
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
@@ -385,6 +398,9 @@ export function mapEventTypeToRelevanceScore(eventType: string): number {
   if (eventType === 'auction_won') return 1.0;
   if (eventType === 'auction_ending_soon' || eventType === 'auction_outbid' || eventType === 'live_outbid') return 0.9;
   if (eventType === 'ops_alert') return 0.9;
+  // Account security — an owed notice about the account itself, ranked with
+  // the order/transactional band; rare enough never to crowd the summary.
+  if (eventType.startsWith('security_')) return 0.8;
   if (eventType.startsWith('order_') || eventType === 'payout_processed' || eventType === 'refund_completed') return 0.8;
   if (eventType === 'resolution_opened' || eventType === 'safety_outcome') return 0.8;
   if (eventType === 'payment_failed' || eventType.startsWith('dispatch_extension_') || eventType.startsWith('coown_')) return 0.8;

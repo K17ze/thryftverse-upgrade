@@ -1092,6 +1092,26 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: (payload) => payloadString(payload, 'caseId') ?? null,
     objectExtractor: () => undefined,
   },
+  // Account security — emitted by backend lib/securityNotifications.ts at
+  // the session-issue and password-change sites. System role (the account is
+  // the subject), important attention (an unrecognized sign-in or a
+  // credential rotation is never background traffic), no action owed — the
+  // AccountSecurity surface carries any action. No aggregation, no object
+  // ref: each event stands alone. Mirrors the backend registry.
+  security_new_device_login: {
+    semanticRole: 'system',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
+  },
+  security_password_changed: {
+    semanticRole: 'system',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
+  },
 };
 
 const VALID_SEMANTIC_ROLES: ReadonlySet<string> = new Set<NotificationSemanticRole>([

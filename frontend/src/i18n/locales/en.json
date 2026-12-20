@@ -15991,7 +15991,9 @@
         "infoRequested": "Support needs information",
         "caseResolved": "Case resolved",
         "opsAlert": "Service alert",
-        "safetyOutcome": "Safety review completed"
+        "safetyOutcome": "Safety review completed",
+        "newDeviceLogin": "New device sign-in",
+        "passwordChanged": "Password changed"
       },
       "social": {
         "someone": "Someone",
@@ -16157,8 +16159,7 @@
         "corporateActionNotices": "Corporate actions",
         "marketing": "Promotions"
       },
-      "unavailableTitle": "Email notifications are not available yet",
-      "unavailableBody": "These choices are saved, but no notification emails are sent today. We will let you know when email delivery launches."
+      "notAvailableYet": "Not available yet"
     }
   },
   "liveSeller": {

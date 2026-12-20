@@ -1026,6 +1026,28 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     },
     objectExtractor: () => undefined,
   },
+
+  // Account security — emitted by lib/securityNotifications.ts at the
+  // session-issue and password-change sites. 'system' role (the account is
+  // the subject, not a marketplace object), 'important' attention (the owner
+  // is owed the notice — an unrecognized sign-in or a credential rotation is
+  // never background traffic), requiresAction false: the notice informs, the
+  // AccountSecurity surface carries any action. No aggregation and no object
+  // ref: each event stands alone and names no entity.
+  security_new_device_login: {
+    semanticRole: "system",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: () => null,
+    objectExtractor: () => undefined,
+  },
+  security_password_changed: {
+    semanticRole: "system",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: () => null,
+    objectExtractor: () => undefined,
+  },
 };
 
 const DEFAULT_METADATA = NOTIFICATION_EVENT_REGISTRY.generic;
@@ -1147,8 +1169,8 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
   // so it is deliberately absent here and from the client bucket.
   social: ["new_follower", "look_commented", "look_comment_replyed"],
   // Platform/account events — creator publication lifecycle, internal ops
-  // alerts, safety outcomes, and the 'generic' catch-all (test pushes and
-  // any future type emitted without a narrower bucket).
+  // alerts, safety outcomes, account security, and the 'generic' catch-all
+  // (test pushes and any future type emitted without a narrower bucket).
   system: [
     "scheduled_publication_success",
     "scheduled_publication_blocked",
@@ -1159,6 +1181,11 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "listing_scheduled_blocked",
     "ops_alert",
     "safety_outcome",
+    // Account security — lib/securityNotifications.ts. Platform/account
+    // events, so they ride the system bucket exactly like the publication
+    // lifecycle above (badge/list parity with the client mirror).
+    "security_new_device_login",
+    "security_password_changed",
     "generic",
   ],
 };

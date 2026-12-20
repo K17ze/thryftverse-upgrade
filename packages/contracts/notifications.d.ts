@@ -119,6 +119,12 @@ export type NotificationEventType =
   | 'coown_buyout_settled'
   | 'ops_alert'
   | 'safety_outcome'
+  // Account security — emitted by backend lib/securityNotifications.ts at
+  // the session-issue and password-change sites. Informational (the owner is
+  // owed the notice; nothing demands action), system role, routed to the
+  // AccountSecurity surface.
+  | 'security_new_device_login'
+  | 'security_password_changed'
   | 'generic';
 
 /**

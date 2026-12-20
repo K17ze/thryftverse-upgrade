@@ -49,6 +49,10 @@ import { isProtectedChangeHoldActive } from '../lib/accountTakeoverService.js';
 import { recordUserSignup } from '../lib/metrics.js';
 import { attributeSignupToReferralCode } from '../lib/referrals.js';
 import {
+  queuePasswordChangedNotification,
+  type SecurityNotificationQueueFn,
+} from '../lib/securityNotifications.js';
+import {
   evaluateRisk,
   recordEntityLink,
   recordExecution,
@@ -699,7 +703,8 @@ async function issueSessionForAuthUser(
   creation?: {
     accountCreated?: boolean;
     providerDisplayName?: string | null;
-  }
+  },
+  queueNotification?: SecurityNotificationQueueFn
 ) {
   const authSession = await issueAuthSession(
     {
@@ -709,6 +714,7 @@ async function issueSessionForAuthUser(
     {
       userAgent: resolveRequestUserAgent(request) ?? undefined,
       ipAddress: request.ip,
+      queueNotification,
     }
   );
 
@@ -904,6 +910,11 @@ type AuthRouteDependencies = {
   app: FastifyInstance;
   db: Pool;
   redis: Redis;
+  /** Canonical notification queue (index.ts injects queueUserNotification —
+   *  the looks.ts DI pattern). Optional so route-module unit tests stay free
+   *  of the workerRuntime import graph; security emissions are skipped when
+   *  absent. */
+  queueNotification?: SecurityNotificationQueueFn;
   fraudShadowService?: {
     scoreShadow(input: unknown): Promise<unknown>;
     logScoreComparison(
@@ -918,7 +929,7 @@ type AuthRouteDependencies = {
   ipReputationProvider?: import('../lib/riskDecision.js').IpReputationProvider;
 };
 
-export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReputationProvider }: AuthRouteDependencies) => {
+export const registerAuthRoutes = ({ app, db, redis, queueNotification, fraudShadowService, ipReputationProvider }: AuthRouteDependencies) => {
   // ── POST /auth/signup ──────────────────────────────────────────────
   app.post(
     '/auth/signup',
@@ -1444,6 +1455,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         {
           userAgent: request.headers['user-agent'],
           ipAddress: request.ip,
+          queueNotification,
         }
       );
 
@@ -1974,7 +1986,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       return issueSessionForAuthUser(user, request, created
         ? { accountCreated: true, providerDisplayName: identity.displayName }
-        : undefined);
+        : undefined, queueNotification);
     }
   );
 
@@ -2108,7 +2120,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       return issueSessionForAuthUser(user, request, created
         ? { accountCreated: true, providerDisplayName: identity.displayName }
-        : undefined);
+        : undefined, queueNotification);
     }
   );
 
@@ -2410,7 +2422,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       return issueSessionForAuthUser(user, request, accountCreated
         ? { accountCreated: true }
-        : undefined);
+        : undefined, queueNotification);
     }
   );
 
@@ -2749,7 +2761,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       return issueSessionForAuthUser(user, request, accountCreated
         ? { accountCreated: true }
-        : undefined);
+        : undefined, queueNotification);
     }
   );
 
@@ -3259,6 +3271,18 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
 
       await revokeOtherUserSessions(user.id, request.authUser.sessionId);
 
+      // Post-commit, best-effort: the credential rotated and every other
+      // session was revoked — the account owner is owed the notice (in-app +
+      // security email). Fire-and-forget; the emitter never rejects, and the
+      // response never waits on notification I/O.
+      if (queueNotification) {
+        void queuePasswordChangedNotification(
+          db,
+          { userId: user.id, source: 'password_change' },
+          queueNotification,
+        );
+      }
+
       return {
         ok: true,
         message: 'Password updated. Other devices have been signed out.',
@@ -3716,6 +3740,7 @@ export const registerAuthRoutes = ({ app, db, redis, fraudShadowService, ipReput
         {
           ipAddress: request.ip,
           userAgent: request.headers['user-agent'] ?? '',
+          queueNotification,
         },
       );
 

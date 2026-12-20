@@ -6,6 +6,10 @@ import { db } from '../db/pool.js';
 import { config } from '../config.js';
 import { appendComplianceAuditEvent } from './compliance.js';
 import { logger } from './logger.js';
+import {
+  queueNewDeviceLoginNotification,
+  type SecurityNotificationQueueFn,
+} from './securityNotifications.js';
 
 export type AuthRole = 'user' | 'seller' | 'moderator' | 'admin';
 
@@ -217,6 +221,15 @@ export async function issueAuthSession(
   context: {
     ipAddress?: string;
     userAgent?: string;
+    /**
+     * Optional security-notice sink injected by the route layer (the
+     * looks.ts dependency-injection pattern — keeps lib/auth.ts free of the
+     * workerRuntime import graph in unit tests, where the fake db never
+     * returns prior sessions and the emission would otherwise fire against
+     * a real Redis). When present, a first-session-on-a-new-platform sign-in
+     * emits the account-security notice post-commit.
+     */
+    queueNotification?: SecurityNotificationQueueFn;
   }
 ) {
   const client = await db.connect();
@@ -255,6 +268,24 @@ export async function issueAuthSession(
     );
 
     await client.query('COMMIT');
+
+    // Post-commit, best-effort: a sign-in on a platform family this account
+    // has never had a session on notifies the owner (in-app + security
+    // email). Fire-and-forget — the login response never waits on
+    // notification I/O, and the emitter never rejects (detection gates the
+    // whole path; a first-ever session is account creation, not an event).
+    if (context.queueNotification) {
+      void queueNewDeviceLoginNotification(
+        db,
+        {
+          userId: input.userId,
+          sessionId,
+          userAgent: context.userAgent ?? null,
+          source: 'login',
+        },
+        context.queueNotification,
+      );
+    }
 
     return {
       accessToken: await signAccessToken(input.userId, input.role, sessionId),

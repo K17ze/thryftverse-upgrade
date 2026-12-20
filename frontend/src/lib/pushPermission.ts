@@ -32,13 +32,15 @@ const ASKED_FLAG_KEY = 'pushPermissionAskedContexts';
  *
  * Importance levels map the notification's urgency to the OS interruption
  * hierarchy (flagship research §2 "Interruption hierarchy"):
- *   - orders / auctions → HIGH (time-critical, user wants these promptly)
+ *   - orders / auctions / security → HIGH (time-critical or owed, user wants
+ *     these promptly)
  *   - messages / social → DEFAULT (engagement, not urgent)
  *   - news              → LOW   (promotional, never interrupts)
  */
 export const ANDROID_PUSH_CHANNELS = [
   { id: 'orders', name: 'Orders & Shipping', importance: Notifications.AndroidImportance.HIGH },
   { id: 'auctions', name: 'Auction Alerts', importance: Notifications.AndroidImportance.HIGH },
+  { id: 'security', name: 'Account security', importance: Notifications.AndroidImportance.HIGH },
   { id: 'messages', name: 'Messages', importance: Notifications.AndroidImportance.DEFAULT },
   { id: 'social', name: 'Social', importance: Notifications.AndroidImportance.DEFAULT },
   { id: 'news', name: 'News & Promotions', importance: Notifications.AndroidImportance.LOW },

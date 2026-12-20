@@ -385,10 +385,10 @@ async function enrichPosterStory(
 
 // â”€â”€ Poster Stories API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// POST /poster-stories/moodboard â€” publish a moodboard as a poster story
+// POST /poster-stories/moodboard — publish a moodboard as a poster story
 //
 // Idempotent creation (wave 87). A retry that lands after the original
-// commit â€” dropped response, relaunch, offline replay â€” carries the same
+// commit — dropped response, relaunch, offline replay — carries the same
 // `publishKey` and derives the SAME story/poster ids, so the insert skips
 // and the original story replays instead of minting a duplicate poster.
 // The key is the client's intent identity: one publish intent, one key,
@@ -396,7 +396,7 @@ async function enrichPosterStory(
 //
 // Private boards are refused (fail-closed). The story would be publicly
 // distributed while its frame renders the LIVE board, and the board's own
-// read gate 404s the content for every non-member â€” a public story whose
+// read gate 404s the content for every non-member — a public story whose
 // body is an error frame for everyone but the owner. The board's content
 // never leaks (the detail read gates it), but the public shell is a broken
 // artifact, so the publish is rejected with an actionable reason.
@@ -429,7 +429,7 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
     return {
       ok: false,
       code: 'BOARD_PRIVATE',
-      error: 'This board is private â€” only you and your collaborators can open it. Make the board public to publish it as a story.',
+      error: 'This board is private — only you and your collaborators can open it. Make the board public to publish it as a story.',
     };
   }
 
@@ -452,7 +452,7 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
   // same key always derives the same ids, so ON CONFLICT resolves a retry
   // to the original row instead of a duplicate story. Without a key the
   // legacy timestamp ids stand (shipped clients keep working; they keep
-  // their duplicate-on-retry exposure â€” honest, not hidden).
+  // their duplicate-on-retry exposure — honest, not hidden).
   const keySuffix = payload.publishKey
     ? crypto.createHash('sha256').update(payload.publishKey).digest('hex').slice(0, 24)
     : null;
@@ -469,7 +469,7 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
     await client.query('BEGIN');
 
     // Replay path: the story row for this key already exists. Verify it is
-    // the actor's and return the original result â€” never a second story.
+    // the actor's and return the original result — never a second story.
     if (keySuffix) {
       const existing = await client.query<{ creator_id: string }>(
         `SELECT creator_id FROM poster_stories WHERE id = $1 LIMIT 1`,
@@ -489,7 +489,7 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
     // First-publish checkpoint (wave 87): the state that goes live is
     // preserved as an 'auto' version so the board can be restored to what
     // was published. Skips silently when a version already stands at this
-    // revision or the snapshot cannot be read â€” a checkpoint never fails a
+    // revision or the snapshot cannot be read — a checkpoint never fails a
     // publish.
     if (!board.published_poster_id) {
       const snapshot = await buildMoodboardSnapshot(client, payload.moodboardId);
@@ -560,7 +560,7 @@ app.post('/poster-stories/moodboard', async (request, reply) => {
   }
 });
 
-// POST /poster-stories â€” create story with frames and stickers in one transaction
+// POST /poster-stories — create story with frames and stickers in one transaction
 app.post('/poster-stories', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
 
@@ -1001,7 +1001,7 @@ app.post('/poster-stories', async (request, reply) => {
   return { ok: true, storyId: payload.id };
 });
 
-// GET /poster-stories â€” active story feed
+// GET /poster-stories — active story feed
 app.get('/poster-stories', async (request) => {
   const querySchema = z.object({
     creatorId: z.string().optional(),
@@ -1079,7 +1079,7 @@ app.get('/poster-stories', async (request) => {
   return { items: stories };
 });
 
-// GET /poster-stories/:storyId â€” story detail
+// GET /poster-stories/:storyId — story detail
 app.get('/poster-stories/:storyId', async (request, reply) => {
   const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
   const { storyId } = paramsSchema.parse(request.params);
@@ -1127,7 +1127,7 @@ app.get('/poster-stories/:storyId', async (request, reply) => {
   return enriched;
 });
 
-// POST /poster-frames/:frameId/view â€” record view
+// POST /poster-frames/:frameId/view — record view
 app.post('/poster-frames/:frameId/view', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
@@ -1163,7 +1163,7 @@ app.post('/poster-frames/:frameId/view', async (request, reply) => {
   };
 });
 
-// POST /poster-frames/:frameId/reaction â€” react
+// POST /poster-frames/:frameId/reaction — react
 app.post('/poster-frames/:frameId/reaction', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
@@ -1219,7 +1219,7 @@ app.post('/poster-frames/:frameId/reaction', async (request, reply) => {
   return { ok: true, reactionCounts, viewerReaction: reaction };
 });
 
-// DELETE /poster-frames/:frameId/reaction â€” remove reaction
+// DELETE /poster-frames/:frameId/reaction — remove reaction
 app.delete('/poster-frames/:frameId/reaction', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
@@ -1239,7 +1239,7 @@ app.delete('/poster-frames/:frameId/reaction', async (request, reply) => {
   return { ok: true };
 });
 
-// POST /poster-frames/:frameId/replies â€” private reply
+// POST /poster-frames/:frameId/replies — private reply
 app.post('/poster-frames/:frameId/replies', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
@@ -1281,7 +1281,7 @@ app.post('/poster-frames/:frameId/replies', async (request, reply) => {
   return { ok: true, replyId: payload.id };
 });
 
-// GET /poster-stories/:storyId/replies â€” creator sees all replies
+// GET /poster-stories/:storyId/replies — creator sees all replies
 app.get('/poster-stories/:storyId/replies', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
@@ -1329,7 +1329,7 @@ app.get('/poster-stories/:storyId/replies', async (request, reply) => {
   };
 });
 
-// POST /poster-stickers/:stickerId/vote â€” style vote
+// POST /poster-stickers/:stickerId/vote — style vote
 app.post('/poster-stickers/:stickerId/vote', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
@@ -1401,7 +1401,7 @@ app.post('/poster-stickers/:stickerId/vote', async (request, reply) => {
   };
 });
 
-// POST /poster-stickers/:stickerId/poll-vote â€” poll option vote
+// POST /poster-stickers/:stickerId/poll-vote — poll option vote
 app.post('/poster-stickers/:stickerId/poll-vote', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
@@ -1475,7 +1475,7 @@ app.post('/poster-stickers/:stickerId/poll-vote', async (request, reply) => {
   };
 });
 
-// POST /poster-stickers/:stickerId/quiz-vote â€” quiz answer vote + reveal
+// POST /poster-stickers/:stickerId/quiz-vote — quiz answer vote + reveal
 app.post('/poster-stickers/:stickerId/quiz-vote', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
@@ -1556,7 +1556,7 @@ app.post('/poster-stickers/:stickerId/quiz-vote', async (request, reply) => {
   };
 });
 
-// POST /poster-stickers/:stickerId/answer â€” question-sticker answer
+// POST /poster-stickers/:stickerId/answer — question-sticker answer
 app.post('/poster-stickers/:stickerId/answer', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
@@ -1600,7 +1600,7 @@ app.post('/poster-stickers/:stickerId/answer', async (request, reply) => {
   return { ok: true };
 });
 
-// GET /poster-stories/:storyId/activity â€” creator activity
+// GET /poster-stories/:storyId/activity — creator activity
 app.get('/poster-stories/:storyId/activity', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
@@ -1724,7 +1724,7 @@ app.get('/poster-stories/:storyId/activity', async (request, reply) => {
   };
 });
 
-// GET /poster-stories/archive â€” owner archive
+// GET /poster-stories/archive — owner archive
 app.get('/poster-stories/archive', async (request) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const querySchema = z.object({
@@ -1772,7 +1772,7 @@ app.get('/poster-stories/archive', async (request) => {
   return { items: stories };
 });
 
-// POST /poster-stories/:storyId/archive â€” manual archive
+// POST /poster-stories/:storyId/archive — manual archive
 app.post('/poster-stories/:storyId/archive', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
@@ -1799,7 +1799,7 @@ app.post('/poster-stories/:storyId/archive', async (request, reply) => {
   return { ok: true };
 });
 
-// DELETE /poster-stories/:storyId â€” delete story
+// DELETE /poster-stories/:storyId — delete story
 app.delete('/poster-stories/:storyId', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ storyId: z.string().min(2).max(120) });
@@ -1832,7 +1832,7 @@ app.delete('/poster-stories/:storyId', async (request, reply) => {
   return { ok: true };
 });
 
-// DELETE /poster-frames/:frameId â€” delete single frame
+// DELETE /poster-frames/:frameId — delete single frame
 app.delete('/poster-frames/:frameId', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ frameId: z.string().min(2).max(120) });
@@ -1887,7 +1887,7 @@ app.delete('/poster-frames/:frameId', async (request, reply) => {
 
 // â”€â”€ Poster Highlights API â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-// GET /users/:userId/poster-highlights â€” public
+// GET /users/:userId/poster-highlights — public
 app.get('/users/:userId/poster-highlights', async (request) => {
   const paramsSchema = z.object({ userId: z.string().min(2).max(120) });
   const { userId } = paramsSchema.parse(request.params);
@@ -2038,7 +2038,7 @@ app.get('/poster-highlights/:highlightId', async (request, reply) => {
   };
 });
 
-// POST /poster-highlights â€” create highlight
+// POST /poster-highlights — create highlight
 app.post('/poster-highlights', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const bodySchema = z.object({
@@ -2090,7 +2090,7 @@ app.post('/poster-highlights', async (request, reply) => {
   return { ok: true, highlightId: payload.id };
 });
 
-// PATCH /poster-highlights/:highlightId â€” update
+// PATCH /poster-highlights/:highlightId — update
 app.patch('/poster-highlights/:highlightId', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
@@ -2133,7 +2133,7 @@ app.patch('/poster-highlights/:highlightId', async (request, reply) => {
   return { ok: true };
 });
 
-// DELETE /poster-highlights/:highlightId â€” delete
+// DELETE /poster-highlights/:highlightId — delete
 app.delete('/poster-highlights/:highlightId', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
@@ -2156,7 +2156,7 @@ app.delete('/poster-highlights/:highlightId', async (request, reply) => {
   return { ok: true };
 });
 
-// POST /poster-highlights/:highlightId/frames â€” add frame
+// POST /poster-highlights/:highlightId/frames — add frame
 app.post('/poster-highlights/:highlightId/frames', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({ highlightId: z.string().min(2).max(120) });
@@ -2204,7 +2204,7 @@ app.post('/poster-highlights/:highlightId/frames', async (request, reply) => {
   return { ok: true };
 });
 
-// DELETE /poster-highlights/:highlightId/frames/:frameId â€” remove frame
+// DELETE /poster-highlights/:highlightId/frames/:frameId — remove frame
 app.delete('/poster-highlights/:highlightId/frames/:frameId', async (request, reply) => {
   const actorUserId = resolveAuthenticatedUserId(request);
   const paramsSchema = z.object({

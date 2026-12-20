@@ -247,6 +247,11 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   coown_buyout_settled: 'order',
   ops_alert: 'generic',
   safety_outcome: 'generic',
+  // Account security — the account is the subject, not a marketplace
+  // object; the generic row family carries it with the protection mark and
+  // the state in the accent and copy (SystemNotificationRow).
+  security_new_device_login: 'generic',
+  security_password_changed: 'generic',
   generic: 'generic', // resolved further by objectRef below
 };
 
@@ -663,7 +668,8 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
   // 'new_follower'), so it stays out of the bucket.
   social: ['new_follower', 'look_commented', 'look_comment_replyed'],
   // Platform/account events — publication lifecycle, ops alerts, safety
-  // outcomes, and the 'generic' catch-all.
+  // outcomes, account security, and the 'generic' catch-all. Mirrors the
+  // server NOTIFICATION_FILTER_EVENT_TYPES.system.
   system: [
     'scheduled_publication_success',
     'scheduled_publication_blocked',
@@ -674,6 +680,11 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'listing_scheduled_blocked',
     'ops_alert',
     'safety_outcome',
+    // Account security — lib/securityNotifications.ts (new-platform sign-in,
+    // password rotation). Platform/account events, so they ride the system
+    // bucket exactly like the publication lifecycle above.
+    'security_new_device_login',
+    'security_password_changed',
     'generic',
   ],
 };

@@ -5,19 +5,26 @@
  * categories of events trigger email notifications. All categories default
  * to sensible values (security alerts on, marketing off).
  *
+ * Delivery truth (wave 96): the ESSENTIAL group is wired — security alerts
+ * (lib/securityNotifications.ts, non-optional) and order updates
+ * (lib/orderEmailNotifications.ts: shipped, delivered, payout sent) send
+ * through the category gate in lib/emailNotifications.ts and are recorded in
+ * email_deliveries. The remaining categories keep their persisted choices
+ * (the PUT contract is unchanged) but have no emitter, so their rows state
+ * "Not available yet" instead of rendering an inert switch — a control that
+ * cannot perform its action is removed, not disabled (AGENTS.md §11).
+ *
  * Categories are grouped into sections (Essential, Shopping, Co-Own, Marketing).
  * Flat composition per AGENTS.md §4: hairline separators, no decorative icon
  * chrome, one-line rows.
  */
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { AppRefreshControl } from '../components/AppRefreshControl';
 import type { IoniconsGlyphName } from '../theme/iconTokens';
-import { AppIcon } from '../components/common/AppIcon';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { ChromeGeometry, Radius, Space } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
+import { ChromeGeometry, Space } from '../theme/designTokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
@@ -39,6 +46,14 @@ interface CategoryConfig {
   /** i18n key under email.categories — same name as `key`. */
   icon: IoniconsGlyphName;
   defaultEnabled: boolean;
+  /** True when a backend emitter reads this category (the wired essential
+   *  group). Unwired categories render an honest "Not available yet" row
+   *  with no switch — their persisted choice is kept by the API contract
+   *  but nothing delivers on it today. */
+  wired: boolean;
+  /** Security alerts are non-optional by product policy — the row states
+   *  "Always on" and offers no toggle; the emitter reads the stored column
+   *  (default true) fail-closed. */
   locked?: boolean;
 }
 
@@ -56,17 +71,20 @@ const GROUPS: CategoryGroup[] = [
         key: 'securityAlerts',
         icon: 'lock-closed-outline',
         defaultEnabled: true,
+        wired: true,
         locked: true,
       },
       {
         key: 'orderUpdates',
         icon: 'bag',
         defaultEnabled: true,
+        wired: true,
       },
       {
         key: 'messageNotifications',
         icon: 'mail',
         defaultEnabled: true,
+        wired: false,
       },
     ],
   },
@@ -77,16 +95,19 @@ const GROUPS: CategoryGroup[] = [
         key: 'priceDropAlerts',
         icon: 'trending-down',
         defaultEnabled: true,
+        wired: false,
       },
       {
         key: 'newListingsFromFollowing',
         icon: 'person-add',
         defaultEnabled: true,
+        wired: false,
       },
       {
         key: 'auctionAlerts',
         icon: 'trophy-outline',
         defaultEnabled: true,
+        wired: false,
       },
     ],
   },
@@ -97,11 +118,13 @@ const GROUPS: CategoryGroup[] = [
         key: 'distributionNotices',
         icon: 'cash',
         defaultEnabled: true,
+        wired: false,
       },
       {
         key: 'corporateActionNotices',
         icon: 'briefcase',
         defaultEnabled: true,
+        wired: false,
       },
     ],
   },
@@ -112,6 +135,7 @@ const GROUPS: CategoryGroup[] = [
         key: 'marketing',
         icon: 'megaphone-outline',
         defaultEnabled: false,
+        wired: false,
       },
     ],
   },
@@ -146,9 +170,9 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
     void load();
   }, [load]);
 
-  // Currently unreachable — every row is disabled while email delivery does
-  // not exist (G1). Kept wired so re-enabling is a one-line change once a
-  // real sender gate reads user_email_preferences.
+  // Reachable for the wired, unlocked categories (order updates). The
+  // persisted choice gates the backend emitter — turning it off stops the
+  // category's emails at the source (lib/emailNotifications.ts).
   const handleToggle = async (category: CategoryConfig, value: boolean) => {
     if (!preferences) return;
     haptic.selection();
@@ -205,20 +229,11 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
           />
         ) : (
           <>
-            {/* RN-report G1: user_email_preferences is a dead store — no
-                notification producer reads it and no email sender exists for
-                notification mail (only authEmail for auth flows). The toggles
-                stay visible so users can see their saved choices, but they
-                are disabled and the banner says plainly that nothing is
-                delivered. When a real sender gate ships, remove the banner
-                and re-enable the rows. */}
-            <View style={styles.unavailableNotice} accessibilityLiveRegion="polite">
-              <AppIcon concept="mail" size="sm" color="textSecondary" decorative />
-              <View style={styles.unavailableNoticeText}>
-                <Text style={styles.unavailableTitle}>{t('email.unavailableTitle')}</Text>
-                <Text style={styles.unavailableBody}>{t('email.unavailableBody')}</Text>
-              </View>
-            </View>
+            {/* Wave 96: the essential group is wired (security alerts, order
+                updates — see lib/emailNotifications.ts). The unwired
+                categories state their truth per row: a saved preference with
+                no emitter behind it renders no switch, because a control that
+                cannot perform its action must not be shown as one (§11). */}
             {GROUPS.map((group) => (
               <SettingsSection key={group.titleKey} title={t(`email.groups.${group.titleKey}`)} noCard>
                 {group.categories.map((category, idx) => (
@@ -226,14 +241,23 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
                     key={category.key}
                     icon={category.icon}
                     title={t(`email.categories.${category.key}`)}
-                    value={category.locked ? t('email.alwaysOn') : undefined}
-                    toggleValue={preferences?.[category.key] ?? category.defaultEnabled}
-                    onToggle={(v) => handleToggle(category, v)}
-                    // Email delivery does not exist — every toggle is inert
-                    // until a real sender gate reads these preferences.
-                    disabled
                     isFirst={idx === 0}
                     isLast={idx === group.categories.length - 1}
+                    {...(category.wired
+                      ? {
+                          // Wired: a real control. Locked categories state
+                          // "Always on" with an inert switch (non-optional by
+                          // policy); unlocked categories toggle the gate the
+                          // emitter reads.
+                          value: category.locked ? t('email.alwaysOn') : undefined,
+                          toggleValue: preferences?.[category.key] ?? category.defaultEnabled,
+                          onToggle: (v: boolean) => handleToggle(category, v),
+                          disabled: category.locked,
+                        }
+                      : {
+                          // Unwired: no switch, no press — the honest state.
+                          value: t('email.notAvailableYet'),
+                        })}
                   />
                 ))}
               </SettingsSection>
@@ -252,27 +276,5 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: colors.background },
     loadingBody: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     scrollContent: { paddingHorizontal: Space.md, paddingBottom: ChromeGeometry.screenBottomInset },
-    unavailableNotice: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: Space.sm,
-      paddingVertical: Space.sm,
-      paddingHorizontal: Space.md,
-      marginBottom: Space.md,
-      borderRadius: Radius.lg,
-      backgroundColor: colors.surfaceAlt ?? colors.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border },
-    unavailableNoticeText: { flex: 1 },
-    unavailableTitle: {
-      // Service-unavailable notice: title/body pair on the body +
-      // captionElevated rungs they already rendered at.
-      fontSize: TypographyV2.body.size,
-      fontWeight: '600',
-      color: colors.textPrimary },
-    unavailableBody: {
-      fontSize: TypographyV2.captionElevated.size,
-      color: colors.textSecondary,
-      marginTop: Space.xxs },
   });
 }

@@ -413,6 +413,11 @@ export async function performUserErasure(
   await client.query(`DELETE FROM user_privacy_consents WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM user_email_preferences WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM notification_preferences WHERE user_id = $1`, [userId]);
+  // The category-gated email delivery ledger (migration 415) — delivery
+  // records are user-attributable event metadata (which security/order
+  // emails were decided for this account, when), so they must not outlive
+  // erasure either. No content is stored, but the record is about the user.
+  await client.query(`DELETE FROM email_deliveries WHERE user_id = $1`, [userId]);
 
   // Social graph — both directions are attributable to the user.
   await client.query(

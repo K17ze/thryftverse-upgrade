@@ -154,7 +154,7 @@ import {
 // Avoids IEEE 754 representation error in the JSON wire format by emitting
 // decimal string variants (e.g. "49.2500") alongside legacy number fields.
 import { formatGbp } from './lib/moneyFormat.js';
-import { quietWindowDecision } from './lib/workerHelpers.js';
+import { quietWindowDecision, NOTIFICATION_PUSH_CATEGORIES } from './lib/workerHelpers.js';
 import { getSloTracker } from './lib/sloTracker.js';
 import { fetchVitalsReport } from './lib/vitalsReport.js';
 import { queueUserNotification as queueCanonicalUserNotification } from './lib/workerRuntime.js';
@@ -163,6 +163,11 @@ import {
   queueOrderRefundedNotifications,
   queueOrderTransitNotification,
 } from './lib/orderLifecycleNotifications.js';
+import {
+  queueOrderDeliveredEmail,
+  queueOrderShippedEmail,
+  queuePayoutSentEmail,
+} from './lib/orderEmailNotifications.js';
 import { notifyFollowersOfNewListing } from './lib/followedSellerNotifications.js';
 import { listingPatchSchema, listingAttributesSchema, type ListingPatchBody } from './lib/listingPatch.js';
 import { attachListingMedia, listingAttachmentSchema } from './lib/media/attachListingMedia.js';
@@ -10834,13 +10839,14 @@ const NOTIFICATION_EVENT_TYPES = [
   'coown_buyout_opened', 'coown_buyout_expired', 'coown_buyout_settled',
   'ops_alert',
   'safety_outcome',
+  // Account security — emitted by lib/securityNotifications.ts at the
+  // session-issue and password-change sites (new-platform sign-in detection
+  // via the session inventory; credential rotation). No quoted literals in
+  // this comment — the contract test scans the whole array source.
+  'security_new_device_login', 'security_password_changed',
   'generic',
 ] as const;
 type NotificationEventType = typeof NOTIFICATION_EVENT_TYPES[number];
-
-const NOTIFICATION_PUSH_CATEGORIES = [
-  'messages', 'offers', 'wishlist', 'followers', 'orderUpdates', 'priceDrops', 'auctionAlerts', 'news',
-] as const;
 
 // The local copies of mapEventToPushCategory / mapEventTypeToChannelId /
 // mapEventTypeToInterruptionLevel / mapEventTypeToRelevanceScore that used to
@@ -10848,6 +10854,9 @@ const NOTIFICATION_PUSH_CATEGORIES = [
 // the notification contract tests) imports the canonical implementations from
 // lib/workerHelpers.ts, and the local copies had already drifted from them.
 // Deleted; workerHelpers.ts is the single source. Do not re-add local copies.
+// NOTIFICATION_PUSH_CATEGORIES is imported from workerHelpers for the same
+// reason — the route registration below and the push mapper must never
+// disagree about the category list.
 
 // Notification queueing delegates to the canonical implementation in
 // lib/workerRuntime.ts — the previous local copy had drifted (missing the
@@ -10975,6 +10984,12 @@ async function queueCommercePaymentNotifications(input: {
     } catch (error) {
       app.log.error({ err: error, orderId: order.id }, 'Failed to queue buyer shipment-created notification');
     }
+
+    // Essential email group (wave 96): the shipment moment is where email is
+    // the honest channel for the buyer — fire-and-forget so the 8s provider
+    // timeout never sits on the payment path; the emitter records the
+    // outcome (or the skip) in email_deliveries and never rejects.
+    void queueOrderShippedEmail(db, { orderId: order.id, source: input.source });
   }
 }
 
@@ -11010,6 +11025,10 @@ async function queueCommerceParcelSettlementNotifications(input: {
     } catch (error) {
       app.log.error({ err: error, orderId: input.orderId }, 'Failed to queue buyer delivered notification');
     }
+
+    // Essential email group (wave 96): delivery is the second honest email
+    // moment — fire-and-forget, outcome recorded in email_deliveries.
+    void queueOrderDeliveredEmail(db, { orderId: input.orderId, source: input.source });
   }
 
   // Carrier failure truth: a parcel reported failed/lost/damaged must reach
@@ -11167,6 +11186,17 @@ async function queuePayoutProcessedNotification(input: {
       'Failed to queue payout-processed notification'
     );
   }
+
+  // Essential email group (wave 96): money actually sent to the bank is the
+  // payout moment worth an email — fire-and-forget, outcome recorded in
+  // email_deliveries. Escrow release deliberately stays in-app (a per-
+  // delivery balance credit would train sellers to ignore the channel).
+  void queuePayoutSentEmail(db, {
+    userId: input.payoutRequest.userId,
+    payoutRequestId: input.payoutRequest.id,
+    amountGbp: input.payoutRequest.amountGbp,
+    source: input.source,
+  });
 }
 
 async function queueRefundCompletedNotification(input: {
@@ -14801,7 +14831,7 @@ type ProfileUserRow = {
 };
 
 // â”€â”€ Auth routes (extracted to routes/auth.ts) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-registerAuthRoutes({ app, db, redis, fraudShadowService, ipReputationProvider });
+registerAuthRoutes({ app, db, redis, queueNotification: queueUserNotification, fraudShadowService, ipReputationProvider });
 // The FX wallet routes share the 1ze reconciliation halt kill switch;
 // assertOnezeMintBurnNotHalted reads the flag from Redis, so it needs no
 // client despite the dep's (client) => Promise<void> shape.
