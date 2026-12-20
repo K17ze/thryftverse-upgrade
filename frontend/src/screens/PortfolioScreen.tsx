@@ -19,7 +19,7 @@ import {
   usePortfolioHistory,
   type PortfolioTab,
 } from '../hooks/portfolio';
-import { derivePortfolioTodayChange } from '../services/coOwnPortfolioHistory';
+import { derivePortfolioSparklineValues, derivePortfolioTodayChange } from '../services/coOwnPortfolioHistory';
 import { readerLocale } from '../utils/readerLocale';
 import { portfolioScreenStyles as styles } from '../components/portfolio/portfolioScreenStyles';
 import { PortfolioHeader } from '../components/portfolio/PortfolioHeader';
@@ -74,6 +74,14 @@ export default function PortfolioScreen() {
    * does not persist. */
   const todayChange = React.useMemo(
     () => derivePortfolioTodayChange(portfolioHistory?.points ?? []),
+    [portfolioHistory],
+  );
+  /* The trailing trend for the summary's sparkline — the same real snapshot
+   * series, windowed and null-gapped by the derivation (never interpolated,
+   * never a per-position fake: the snapshot table is portfolio-level). Null
+   * when the data cannot honestly draw a trend; the card renders nothing. */
+  const sparklineValues = React.useMemo(
+    () => derivePortfolioSparklineValues(portfolioHistory?.points ?? []),
     [portfolioHistory],
   );
   const summaryForCard = React.useMemo(() => {
@@ -242,6 +250,7 @@ export default function PortfolioScreen() {
               summary={summaryForCard}
               formatAmount={formatAmount}
               currencyNote={currencyNote}
+              trendValues={sparklineValues}
             />
 
             <PortfolioTabBar activeTab={activePortfolioTab} onSelect={setActivePortfolioTab} />

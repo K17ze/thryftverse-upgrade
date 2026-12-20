@@ -2,7 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { StatusIconChip } from '../common/StatusIconChip';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Control, Space } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
+import { DENSITY_CONFIGS } from '../../theme/density';
 import { TypographyV2, MAX_FONT_SCALE, TABULAR_NUMERAL_FRAGMENT } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -161,13 +162,20 @@ export function LedgerMonthHeader({ title, netText }: { title: string; netText: 
 }
 
 function createStyles(colors: ThemeColors) {
+  // The money lists' density posture (wave 94): the row geometry comes from
+  // the same compact config the Activity list reads, so one ledger has one
+  // row grammar. This row read Control.row (48) — a control height, not a
+  // dense-value row height — which sat below the Design.md C2 52–64pt band
+  // the Activity list's rows already honor; the posture's rowHeight (56)
+  // puts both list paths in the band, at one height.
+  const compact = DENSITY_CONFIGS.compact;
   return StyleSheet.create({
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.smPlus,
+      paddingVertical: compact.rowVerticalPadding,
       gap: Space.smPlus,
-      minHeight: Control.row },
+      minHeight: compact.rowHeight },
     content: {
       flex: 1,
       gap: Space.xxs },
@@ -225,7 +233,9 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'baseline',
       justifyContent: 'space-between',
       gap: Space.md,
-      paddingTop: Space.lg,
+      // The month band opens at the posture's section gap — the same
+      // compact tightening the Activity list's day bands take.
+      paddingTop: compact.sectionGap,
       paddingBottom: Space.xsSm,
       backgroundColor: colors.background },
     monthTitle: {

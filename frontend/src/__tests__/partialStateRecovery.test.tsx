@@ -136,6 +136,11 @@ vi.mock('../components/portfolio/PortfolioPositionRow', () => ({
   PortfolioPositionRow: (props: { item: { assetId: string; title: string } }) =>
     React.createElement('Text', { testID: `position-${props.item.assetId}` }, props.item.title),
 }));
+// The summary card's trend sparkline draws on Skia, whose native module the
+// node test surface does not define (the same reason the chart suites mock
+// it). The summary card itself still renders real — only the canvas is
+// stubbed, as coownCurrencyTruth and sellerSurfaceRefreshResilience stub it.
+vi.mock('../components/charts/Sparkline', () => ({ Sparkline: () => null }));
 vi.mock('../components/ui/CoOwnNumericText', () => ({
   CoOwnNumericText: ({ value }: { value: number }) => React.createElement('Text', null, String(value)),
 }));

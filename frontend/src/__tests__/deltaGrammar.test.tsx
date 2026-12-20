@@ -273,3 +273,30 @@ describe('the migrated money lists read the shared grammar', () => {
     expect(text).not.toMatch(/const sign = isPositive/);
   });
 });
+
+// ── Wave 94: the server-tone-hint ruling, locked ──
+//
+// The audit proposed backend money payloads carrying semantic tone hints
+// (delta direction, pending/settled). Evaluated at source and ruled out —
+// statusAccents.ts carries the ruling. These locks hold the two facts the
+// ruling rests on: the payload contract carries data (signed amounts + the
+// server's stated settlement state) and never a tone field, and every tone
+// on the money surfaces is derived through the published rule from that data.
+describe('server tone hints — the wave 94 ruling', () => {
+  const source = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8');
+
+  it('the ledger payload carries data, not tone — no second authority for a row colour', () => {
+    const text = source('services/walletApi.ts');
+    // The DTO the money lists render from: the server's stated settlement
+    // state (the pending/settled fact itself — not a hint about it) and
+    // signed amounts (the direction fact itself). No tone field to disagree.
+    expect(text).toContain('settlementStatus');
+    expect(text).not.toMatch(/toneHint|toneKey|deltaTone|amountTone/);
+  });
+
+  it('the summary trend derives its tone from the drawn values, not a payload field', () => {
+    const text = source('components/portfolio/PortfolioSummaryCard.tsx');
+    expect(text).toContain('resolveDeltaTone');
+    expect(text).not.toMatch(/toneHint|serverTone/);
+  });
+});

@@ -17,6 +17,7 @@ import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi
 import { shareWalletLedgerCsv } from '../../services/walletLedgerExport';
 import { formatRelativeTime, formatDateRange } from '../../utils/dateFormat';
 import { formatCoOwnIze } from '../../utils/currency';
+import { DENSITY_CONFIGS } from '../../theme/density';
 import { AppIcon } from '../common/AppIcon';
 import { useToast } from '../../context/ToastContext';
 import { parseApiError } from '../../lib/apiClient';
@@ -30,7 +31,6 @@ import {
   UNDATED_LEDGER_GROUP,
   type LedgerTimeGroup,
 } from './ledgerViewModels';
-import { WALLET_TRANSACTION_ROW_HEIGHT } from './walletViewModels';
 import { useStore } from '../../store/useStore';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { EmptyState } from '../EmptyState';
@@ -509,6 +509,15 @@ export function WalletTransactionHistory({
 }
 
 function createStyles(colors: ThemeColors) {
+  // The money lists' density posture (wave 94): the compact config in
+  // theme/density.ts IS the row grammar — 56pt rows (the Design.md C2
+  // dense-value band, 52–64pt; the local row-height constant this read
+  // replaces was the same named point, now sourced from the one posture the
+  // Activity list, the History destination and the month-rail ledger all
+  // share), 8pt row padding, hairline separators do the separating work, and
+  // the posture's section gap opens the day bands. One posture, one source —
+  // the two ledger list paths cannot disagree about a row's height again.
+  const compact = DENSITY_CONFIGS.compact;
   return StyleSheet.create({
     container: {
       flex: 1 },
@@ -557,10 +566,11 @@ function createStyles(colors: ThemeColors) {
     txRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.smPlus,
+      paddingVertical: compact.rowVerticalPadding,
       gap: Space.smPlus,
-      // DenseValueRow (Design.md C2) puts a flat row in the 52–64pt band.
-      minHeight: WALLET_TRANSACTION_ROW_HEIGHT },
+      // DenseValueRow (Design.md C2) puts a flat row in the 52–64pt band;
+      // the compact posture's rowHeight is that band's named point.
+      minHeight: compact.rowHeight },
     txContent: {
       flex: 1,
       gap: Space.xxs },
@@ -618,7 +628,9 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       textAlign: 'right' },
     sectionHeader: {
-      paddingTop: Space.lg,
+      // The day band opens at the posture's section gap — the compact
+      // tightening that makes the ledger table-dense.
+      paddingTop: compact.sectionGap,
       paddingBottom: Space.xsSm,
       backgroundColor: colors.background },
     sectionHeaderText: {
@@ -640,7 +652,11 @@ function createStyles(colors: ThemeColors) {
     skeletonRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: Space.smPlus,
+      // The skeleton keeps the final silhouette — it reads the same posture
+      // the loaded row reads (padding AND row height), so no geometry shift
+      // lands on resolve.
+      paddingVertical: compact.rowVerticalPadding,
+      minHeight: compact.rowHeight,
       gap: Space.smPlus },
     skeletonIcon: {
       // Matches the StatusIconChip disc (Space.xlXxl = 40pt Radius.full) the

@@ -8985,6 +8985,9 @@
       "watchlistA11y_other": "Open watchlist with {{count}} watched assets",
       "rightsTitle": "Rights depend on the instrument",
       "rightsBody": "Open a position to review.",
+      "summary": {
+        "trendA11y": "Portfolio value trend, {{direction}} over the last {{window}}."
+      },
       "history": {
         "title": "Performance history",
         "rangeA11y": "Portfolio history range: {{range}}",
@@ -14999,7 +15002,6 @@
       "a11yLabel": "Look by {{handle}}{{verified}}",
       "a11yWithCaption": "{{caption}} by @{{handle}}",
       "verifiedSuffix": ", verified",
-      "a11yHint": "Opens the look",
       "verified": "Verified",
       "openHint": "Opens this look"
     },
@@ -16696,20 +16698,10 @@
     },
     "buyerProtection": {
       "protected": "You're protected",
-      "pending": "Protection pending",
       "notCoveredTitle": "Not covered",
-      "coverageUpTo": "Coverage up to {{amount}}",
       "coveredUntil": "Covered until {{date}}",
       "noFeePaid": "No buyer protection fee was paid",
-      "coverageDetails": "Coverage details",
       "feePaid": "Protection fee paid",
-      "coverageAmount": "Coverage amount",
-      "eligibleUntil": "Eligible until",
-      "whatsCovered": "What's covered",
-      "coveredNotAsDescribed": "Item not as described",
-      "coveredNotReceived": "Item not received",
-      "coveredCounterfeit": "Counterfeit or fake items",
-      "coveredDamaged": "Damaged in transit",
       "claimsHistory": "Claims history",
       "updatedOn": "Updated {{date}}",
       "claimA11y": "View claim: {{topic}}, {{status}}",
@@ -17011,8 +17003,6 @@
       "tapToSelectState": "Tap to select.",
       "tapToSelectAndPlayState": "Tap to select and play.",
       "multiSelectModeState": "Multi-select mode.",
-      "itemA11yMulti": "Canvas {{kind}}: {{title}}, {{price}}. {{state}} Multi-select mode.",
-      "itemA11y": "Canvas {{kind}}: {{title}}, {{price}}. {{state}} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.",
       "dragHint": "Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.",
       "playVideo": "Play video",
       "playVideoHint": "Plays the video muted on a loop",

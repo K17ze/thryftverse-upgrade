@@ -9,15 +9,11 @@ export function formatWalletBalance(value: number): string {
   return groupedNumber(value, 2);
 }
 
-/**
- * The canonical height of a dense Wallet transaction row.
- *
- * `Design.md` C2 and the DenseValueRow component-quality rule put this row in
- * the 52–64pt band; the shared `Control.row` floor (48pt) is a control height,
- * not a dense-value row height, and reading it here made the ledger sit below
- * the contract. 56 is a named point inside the stated band, not a magic number.
- */
-export const WALLET_TRANSACTION_ROW_HEIGHT = 56;
+// The dense wallet transaction row's height used to be named here
+// (WALLET_TRANSACTION_ROW_HEIGHT = 56). Wave 94 moved the row geometry onto
+// the compact density posture (theme/density.ts) — the money lists now read
+// their row height from the one posture they opted into, and the Design.md C2
+// 52–64pt band evidence travels with that read in WalletTransactionHistory.
 
 /** The lower breakdown covers committed funds. Incoming positions appear by the hero. */
 export function hasWalletCommittedHolds(balance: CoOwn1ZeBalance): boolean {

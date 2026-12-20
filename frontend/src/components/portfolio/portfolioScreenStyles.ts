@@ -65,6 +65,11 @@ export const portfolioScreenStyles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.meta.letterSpacing,
   },
+  // The trailing trend's breathing room under the total block. The sparkline
+  // itself carries no chrome — shape only, coloured by the drawn move.
+  trendWrap: {
+    paddingTop: Space.xsSm,
+  },
   // ── 4-tile summary stats — total return / unrealised / realised / distrib.
   // Per Design.md: 12-16pt between data rows. Each stat has Space.sm (8px)
   // horizontal padding for breathing room. Labels use metaElevated (11/14/600)

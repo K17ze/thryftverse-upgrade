@@ -2,6 +2,9 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CoOwnPortfolioSummary } from '../../services/coOwnPortfolio';
+import { Sparkline } from '../charts/Sparkline';
+import { resolveDeltaAccent, resolveDeltaTone } from '../../theme/statusAccents';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
 import { formatRatePercent, type BoundCurrencyRenderer } from '../../utils/currency';
 
@@ -17,6 +20,15 @@ export interface PortfolioSummaryCardProps {
   /** Names the currency the amounts are held in when that is not the unit being
    *  drawn; null when the reader is already looking at the stored currency. */
   currencyNote: string | null;
+  /**
+   * The trailing trend values for the inline sparkline — real daily marked
+   * valuations, oldest first, null-marked days already skipped by
+   * derivePortfolioSparklineValues (the portfolio-level series is the honest
+   * feed: the snapshot table holds one row per user per day, so there is no
+   * per-position history to draw here). Null when the data cannot honestly
+   * draw a trend — the card renders nothing, never a fabricated shape.
+   */
+  trendValues?: number[] | null;
 }
 
 /**
@@ -37,8 +49,27 @@ export function PortfolioSummaryCard({
   summary,
   formatAmount,
   currencyNote,
+  trendValues,
 }: PortfolioSummaryCardProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
+
+  // The trailing trend — drawn only from the real values the derivation
+  // handed over (null marks skipped upstream, never interpolated). Its
+  // direction tone comes from the published wave-90 rule applied to the
+  // drawn move itself: last vs first of the values on screen. One rule, one
+  // source — the sparkline never wears a colour the data does not state.
+  const hasTrend = trendValues != null && trendValues.length >= 2;
+  const trendTone = hasTrend
+    ? resolveDeltaTone(trendValues![trendValues!.length - 1] - trendValues![0])
+    : null;
+  const trendColor = trendTone != null ? resolveDeltaAccent(colors, trendTone) : colors.textSecondary;
+  const trendLabel = hasTrend
+    ? t('portfolio.summary.trendA11y', {
+        direction: t(`chart.summary.direction.${trendTone === 'up' ? 'up' : trendTone === 'down' ? 'down' : 'unchanged'}`),
+        window: t('chart.range.1M'),
+      })
+    : null;
 
   // Phase 3: derived summary values with defaults (fields are optional from the service)
   const todayChangeGbp = summary.todayChangeGbp;
@@ -68,6 +99,15 @@ export function PortfolioSummaryCard({
         <Text style={[styles.currencyNote, { color: colors.textSecondary }]}>
           {currencyNote}
         </Text>
+      ) : null}
+
+      {/* The trailing trend — quiet shape under the total it describes: no
+          axis, no labels, no chrome. The figures above are the truth; this
+          is their recent shape, from the portfolio's real daily snapshots. */}
+      {hasTrend && trendLabel ? (
+        <View style={styles.trendWrap} accessibilityRole="image" accessibilityLabel={trendLabel}>
+          <Sparkline values={trendValues!} width={96} height={30} color={trendColor} />
+        </View>
       ) : null}
 
       {hasTodayChange ? (

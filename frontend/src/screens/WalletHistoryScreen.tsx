@@ -94,6 +94,12 @@ export default function WalletHistoryScreen({ navigation }: Props) {
         })}
       </View>
 
+      {/* Density posture (wave 94): this destination's rows are text-only
+          money rows, so they wear the compact posture — sourced from
+          theme/density.ts inside WalletTransactionHistory, which both this
+          screen and the wallet home's activity section render. The screen's
+          own chrome is the filter strip above; the list owns the row
+          grammar, so the posture is applied where the rows are. */}
       <View style={styles.listWrap}>
         {/* exportable: the canonical Activity destination carries the one
             CSV export action. It covers the loaded pages — the row states

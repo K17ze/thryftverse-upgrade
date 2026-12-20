@@ -139,6 +139,43 @@ export interface PortfolioTodayChange {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The trailing window the summary sparkline draws — the family's 1M range. */
+const SPARKLINE_WINDOW_DAYS = 30;
+
+/**
+ * The real marked values the portfolio summary's sparkline may draw: the
+ * last `windowDays` calendar days of the daily valuation series, oldest
+ * first.
+ *
+ * Honesty contract — the same rules the history chart holds, lifted to the
+ * summary's inline trend:
+ *  - only real snapshot points contribute. A missed worker tick leaves the
+ *    day absent; nothing here interpolates a value across it;
+ *  - a day whose mark is null is UNKNOWN and is skipped, never drawn as £0 —
+ *    the series never turns an unpriced day into a zero;
+ *  - fewer than two real values is no trend: null, never a one-point line.
+ *
+ * The series is PORTFOLIO-level because that is what the snapshot table
+ * holds (one row per user per day — there is no per-position history to
+ * feed). A per-position sparkline would be fabricated; this one is not.
+ */
+export function derivePortfolioSparklineValues(
+  points: CoOwnPortfolioHistoryPoint[],
+  windowDays: number = SPARKLINE_WINDOW_DAYS,
+): number[] | null {
+  const now = Date.now();
+  const windowFrom = now - windowDays * DAY_MS;
+  const values = points
+    .map((point) => ({ point, ts: Date.parse(`${point.date}T00:00:00Z`) }))
+    .filter(({ ts }) => Number.isFinite(ts) && ts >= windowFrom && ts <= now)
+    // A null mark is not a zero: the day is skipped, exactly like an absent
+    // snapshot. The series never draws an unknown as £0.
+    .filter(({ point }) => point.markedGbp != null)
+    .sort((a, b) => a.ts - b.ts)
+    .map(({ point }) => point.markedGbp as number);
+  return values.length >= 2 ? values : null;
+}
+
 /** 'YYYY-MM-DD' parsed as a UTC midnight instant, or null when malformed. */
 function parseSnapshotDate(date: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);

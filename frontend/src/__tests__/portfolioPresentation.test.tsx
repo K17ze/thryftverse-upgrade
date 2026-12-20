@@ -9,6 +9,13 @@ vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
 vi.mock('../components/ui/CoOwnNumericText', () => ({
   CoOwnNumericText: ({ value }: { value: number }) => React.createElement('Text', null, String(value)),
 }));
+// The Skia canvas the real Sparkline draws on does not load in the node test
+// surface (the chart suites mock the module the same way); the stub surfaces
+// the values and colour the card hands it, which is what these locks read.
+vi.mock('../components/charts/Sparkline', () => ({
+  Sparkline: (props: { values: number[]; color?: string }) =>
+    React.createElement('SparklineStub', { values: props.values, color: props.color }),
+}));
 import { CoOwnPositionCard } from '../components/coown/CoOwnPositionCard';
 import { CoOwnPortfolioPerformanceChart } from '../components/coown/CoOwnPortfolioPerformanceChart';
 import { PortfolioSummaryCard } from '../components/portfolio/PortfolioSummaryCard';
@@ -191,5 +198,68 @@ describe('portfolio money names the currency it is drawn in', () => {
     // the colour that carries direction for a sighted reader is not available here.
     expect(spoken).toContain('unrealised up 33.3 percent');
     act(() => tree.unmount());
+  });
+});
+
+describe('the summary trend — the real series or nothing (wave 94)', () => {
+  it('draws the sparkline from exactly the values it was handed', () => {
+    const tree = render(
+      <PortfolioSummaryCard
+        summary={summary}
+        formatAmount={formatAmount}
+        currencyNote={null}
+        trendValues={[100, 110, 105]}
+      />,
+    );
+    // Host-type comparison goes through one cast — the liveSellerLotConfig
+    // idiom ElementType widens the comparison otherwise.
+    const sparks = tree.root.findAll((n) => (n.type as unknown) === 'SparklineStub');
+    expect(sparks).toHaveLength(1);
+    // The card draws the series it was given — the derivation upstream is
+    // the only source of these values (null marks skipped, never £0).
+    expect(sparks[0].props.values).toEqual([100, 110, 105]);
+    // A resolved colour travels with the line — which colour the rule picks
+    // is locked where the rule lives (deltaGrammar / statusAccents).
+    expect(typeof sparks[0].props.color).toBe('string');
+    act(() => { tree.unmount(); });
+  });
+
+  it('names the trend for a screen reader from the published vocabulary', () => {
+    const tree = render(
+      <PortfolioSummaryCard
+        summary={summary}
+        formatAmount={formatAmount}
+        currencyNote={null}
+        trendValues={[120, 100]}
+      />,
+    );
+    // Host nodes only: react-test-renderer surfaces the composite component
+    // instance beside its host element, and both carry the role.
+    const labeled = tree.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'image',
+    );
+    expect(labeled).toHaveLength(1);
+    const label = String(labeled[0].props.accessibilityLabel);
+    // The spoken trend names the direction the drawn move states — a down
+    // move is said "down", composed from the family's direction vocabulary.
+    expect(label).toContain('Portfolio value trend');
+    expect(label).toContain('down');
+    act(() => { tree.unmount(); });
+  });
+
+  it('renders nothing when the data cannot honestly draw a trend', () => {
+    const tree = render(
+      <PortfolioSummaryCard
+        summary={summary}
+        formatAmount={formatAmount}
+        currencyNote={null}
+        trendValues={null}
+      />,
+    );
+    expect(tree.root.findAll((n) => (n.type as unknown) === 'SparklineStub')).toHaveLength(0);
+    expect(
+      tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'image'),
+    ).toHaveLength(0);
+    act(() => { tree.unmount(); });
   });
 });

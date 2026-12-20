@@ -7,6 +7,11 @@
  *    summary's todayChange* fields. Every gate exists so a change is
  *    never labelled "today" unless it is: the latest point must be dated
  *    today, both points must carry marks, and the days must be consecutive.
+ *  - derivePortfolioSparklineValues — the ONLY source of the summary
+ *    sparkline's values (wave 94). Null-marked days are skipped, never
+ *    drawn as £0; nothing interpolates across a gap; fewer than two real
+ *    values is no trend. The series is portfolio-level because the snapshot
+ *    table is — a per-position sparkline would be fabricated.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +20,7 @@ vi.mock('../lib/apiClient', () => ({ fetchJson }));
 
 import {
   fetchCoOwnPortfolioHistory,
+  derivePortfolioSparklineValues,
   derivePortfolioTodayChange,
   type CoOwnPortfolioHistoryPoint,
 } from './coOwnPortfolioHistory';
@@ -152,6 +158,70 @@ describe('derivePortfolioTodayChange — real points only', () => {
     expect(derivePortfolioTodayChange([
       point(utcDate(-1), 100),
       point(utcDate(0), null, { pricedPositions: 0 }),
+    ])).toBeNull();
+  });
+});
+
+describe('derivePortfolioSparklineValues — real values only', () => {
+  it('returns the real marked values in the trailing window, oldest first', () => {
+    const values = derivePortfolioSparklineValues([
+      point(utcDate(-2), 100),
+      point(utcDate(-1), 110),
+      point(utcDate(0), 105),
+    ]);
+    expect(values).toEqual([100, 110, 105]);
+  });
+
+  it('skips a null-marked day — unknown, never £0', () => {
+    const values = derivePortfolioSparklineValues([
+      point(utcDate(-2), 100),
+      point(utcDate(-1), null, { pricedPositions: 0 }),
+      point(utcDate(0), 105),
+    ]);
+    // The unpriced day is absent from the series — not drawn as 0, not
+    // bridged with an invented value.
+    expect(values).toEqual([100, 105]);
+    expect(values).not.toContain(0);
+  });
+
+  it('never interpolates — every returned value is a real marked figure', () => {
+    const points = [
+      point(utcDate(-5), 100),
+      point(utcDate(-3), 130),
+      point(utcDate(0), 90),
+    ];
+    const values = derivePortfolioSparklineValues(points)!;
+    // The series holds exactly the real marks in date order — no value the
+    // snapshots do not carry appears between them.
+    expect(values).toEqual([100, 130, 90]);
+    expect(values).toHaveLength(points.filter((p) => p.markedGbp != null).length);
+  });
+
+  it('drops days outside the trailing window', () => {
+    const values = derivePortfolioSparklineValues([
+      point(utcDate(-40), 50),
+      point(utcDate(-20), 100),
+      point(utcDate(-1), 110),
+    ]);
+    expect(values).toEqual([100, 110]);
+  });
+
+  it('drops future-dated points — a snapshot cannot be valued before it exists', () => {
+    const values = derivePortfolioSparklineValues([
+      point(utcDate(2), 999),
+      point(utcDate(-1), 90),
+      point(utcDate(0), 100),
+    ]);
+    expect(values).toEqual([90, 100]);
+  });
+
+  it('returns null when fewer than two real values — never a one-point line', () => {
+    expect(derivePortfolioSparklineValues([])).toBeNull();
+    expect(derivePortfolioSparklineValues([point(utcDate(0), 100)])).toBeNull();
+    // One real value plus one unknown day is still no trend.
+    expect(derivePortfolioSparklineValues([
+      point(utcDate(-1), null, { pricedPositions: 0 }),
+      point(utcDate(0), 100),
     ])).toBeNull();
   });
 });

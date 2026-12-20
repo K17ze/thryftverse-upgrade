@@ -101,6 +101,32 @@ export function resolveStatusAccent(colors: ThemeColors, accent: StatusAccent): 
 // `formatDelta(amount, renderer)` — sign glyph outside the digits, true minus, zero
 // unsigned. Tone and sign are separate decisions: this file owns tone, the money
 // module owns the string.
+//
+// ── Wave 94 (2026-12-20): server tone hints — evaluated, RULED OUT ──
+//
+// The design audit proposed that backend money payloads carry semantic tone
+// hints (delta direction, pending/settled) alongside the data. Both halves
+// were checked at source, and neither adds a fact the client does not hold:
+//
+//  - Direction tone is a pure function of the signed value the server already
+//    sends. resolveDeltaTone below derives it from the sign — fail-closed on
+//    missing/non-finite — and every money surface reads the rule (the
+//    deltaGrammar lock). A `toneHint` field beside a signed amount would be
+//    a second authority for one fact: when hint and sign disagreed, the
+//    client would have to pick, and the signed value IS the data.
+//  - Pending/settled is already server-STATED data, not an inference. The
+//    ledger DTO carries `settlementStatus` ('pending' | 'complete' |
+//    'failed' | 'canceled' | null); resolveLedgerSettlement gates it
+//    fail-closed and resolveLedgerAmountTone is the state-overrides-direction
+//    lane above, already in action on both ledger list paths. A tone hint
+//    would restate settlementStatus in a second field.
+//
+// The reference evidence says the same: Robinhood and Coinbase state the
+// lifecycle per row and apply their own published tone mapping (the REA note
+// in ledgerViewModels.ts) — no tone field ships in either. Building a hint
+// field would create the one thing this file exists to prevent: two sources
+// for what a row's colour means. Ruled out — no hint field is built; the
+// rule above stays the single authority, derived from data the server sends.
 
 /** The tone a signed delta resolves to. Closed set, like StatusAccent. */
 export type DeltaTone = 'up' | 'down' | 'flat';

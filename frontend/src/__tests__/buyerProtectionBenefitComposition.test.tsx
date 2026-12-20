@@ -18,7 +18,10 @@
  *     server-stated disclosure channel (wave 93, item 3).
  *  4. The unevidenced marketing rows (the old hardcoded "What's covered"
  *     checklist — counterfeit / damaged scenarios the published policy does
- *     not state) are gone.
+ *     not state) are gone. Their catalogue keys — and the other re-authored
+ *     leftovers (coverageUpTo, coverageDetails, coverageAmount,
+ *     eligibleUntil, pending) — are retired from en.json (wave 94); the
+ *     assertions below name the copy itself, not the retired keys.
  *
  * Harness: the supportTrustContract pattern — theme, i18n (real English
  * strings from en.json), commerce API and the support-evidence boundary are
@@ -254,8 +257,10 @@ describe('coverage state — the dominant object renders from real facts', () =>
     expect(text).toContain(t('buyerProtection.fileClaim'));
 
     // The coverage panel is the one dominant non-media panel — the old
-    // settings-row composition (coverage details section) is gone.
-    expect(text).not.toContain(t('buyerProtection.coverageDetails'));
+    // settings-row composition (coverage details section) is gone. The key
+    // is retired from the catalogue (wave 94 dead-key hygiene), so the
+    // assertion names the copy itself — the lock survives the key's removal.
+    expect(text).not.toContain('Coverage details');
     act(() => { tree.unmount(); });
   });
 
@@ -283,10 +288,12 @@ describe('coverage state — the dominant object renders from real facts', () =>
     const text = textOf(tree);
     // The published policy states "doesn't arrive or doesn't match the
     // description" — the old hardcoded rows asserted counterfeit and damaged
-    // coverage the policy does not state. They render nowhere.
-    expect(text).not.toContain(t('buyerProtection.whatsCovered'));
-    expect(text).not.toContain(t('buyerProtection.coveredCounterfeit'));
-    expect(text).not.toContain(t('buyerProtection.coveredDamaged'));
+    // coverage the policy does not state. They render nowhere. Their
+    // catalogue keys are retired (wave 94 dead-key hygiene), so the
+    // assertions name the copy itself — the lock survives the keys' removal.
+    expect(text).not.toContain("What's covered");
+    expect(text).not.toContain('Counterfeit or fake items');
+    expect(text).not.toContain('Damaged in transit');
     act(() => { tree.unmount(); });
   });
 });
