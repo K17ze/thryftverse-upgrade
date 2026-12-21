@@ -6,10 +6,12 @@ const optionSchema = z.object({ value: z.string().min(1), label: z.string().min(
 const groupSchema = z.object({ options: z.array(optionSchema), matchLeg: z.enum(['primary', 'fallback', 'browse']), truncated: z.boolean() });
 const resultSchema = z.object({
   ok: z.literal(true), scope: z.literal('filtered_catalogue'), countMeaning: z.literal('all_other_supported_filters'),
-  // All five server-backed groups. Migration 418 added colours/materials;
-  // conditions has been emitted since the facet engine's first wave — the
-  // schema parses what the server states so no group is silently dropped.
+  // All six server-backed groups. Migration 418 added colours/materials;
+  // the category wave added the alias-merged department group; conditions
+  // has been emitted since the facet engine's first wave — the schema
+  // parses what the server states so no group is silently dropped.
   groups: z.object({
+    category: groupSchema,
     brands: groupSchema,
     sizes: groupSchema,
     conditions: groupSchema,

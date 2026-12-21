@@ -103,6 +103,12 @@ export function FilterSheet({
   const catalogueCountsKnown = !!catalogueFacets && !catalogueFacets.pending && !catalogueFacets.failed;
   const brandOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.brands, filters.brands, 'brand', catalogueCountsKnown) : localBrandOptions;
   const sizeOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.sizes, filters.sizes, 'size', catalogueCountsKnown) : localSizeOptions;
+  // Server-backed since the category wave — the alias-merged department
+  // group with catalogue-wide counts under the current scope; the local
+  // derivation stays the fixture/degraded fallback. Selected=[] so the
+  // sheet's chips render exactly the server's department options (the
+  // 'All' chip beside them clears the dimension).
+  const categoryChipOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.category, [], 'category', catalogueCountsKnown) : categoryOptions;
   // Server-backed since migration 418 — the declared colour/material facets
   // with catalogue-wide counts; the held-set derivation stays the
   // fixture/degraded fallback.
@@ -136,7 +142,7 @@ export function FilterSheet({
                 >
                   All
                 </Chip>
-                {categoryOptions.map((o) => (
+                {categoryChipOptions.map((o) => (
                   <Chip
                     key={o.value}
                     selected={filters.categories.some(
@@ -146,8 +152,9 @@ export function FilterSheet({
                   >
                     {o.label}
                     {/* Counter appended as "(12)" — eBay chip grammar:
-                        the numeral rides the label, never "12 selected". */}
-                    <span className="tnum opacity-60" aria-label={countsKnown ? undefined : 'Count unavailable'}>({countsKnown ? o.count : '—'})</span>
+                        the numeral rides the label, never "12 selected".
+                        Server-backed groups gate on the facet fetch state. */}
+                    <span className="tnum opacity-60" aria-label={(catalogueFacets ? catalogueCountsKnown : countsKnown) ? undefined : 'Count unavailable'}>({(catalogueFacets ? catalogueCountsKnown : countsKnown) ? o.count : '—'})</span>
                   </Chip>
                 ))}
               </div>

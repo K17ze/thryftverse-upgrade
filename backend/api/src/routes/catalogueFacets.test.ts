@@ -46,6 +46,7 @@ test('facets self-relax only their dimension, retain route scope and raw values'
   const brand = aggregates.find(({ sql }) => sql.includes('l.brand AS') || sql.includes('GROUP BY l.brand'))!;
   const size = aggregates.find(({ sql }) => (sql.includes('GROUP BY l.size') || sql.includes('l.size AS value')))!;
   const conditions = aggregates.find(({ sql }) => (sql.includes('GROUP BY l.condition') || sql.includes('l.condition AS value')))!;
+  const category = aggregates.find(({ sql }) => sql.includes('GROUP BY l.category'))!;
   assert.ok(!brand.sql.includes('l.brand = ANY'));
   assert.match(brand.sql, /l\.size = \$\d+.*AND l\.size = ANY/s);
   assert.ok(brand.args.includes('S'));
@@ -57,7 +58,16 @@ test('facets self-relax only their dimension, retain route scope and raw values'
   assert.ok(!conditions.args.includes('good'));
   assert.match(conditions.sql, /l\.brand = ANY/);
   assert.match(conditions.sql, /l\.size = ANY/);
-  for (const { sql, args } of aggregates.filter(({ sql }) => sql !== conditions.sql)) {
+  // The category group self-relaxes its own dimension too — the alias
+  // clause never rides its aggregate — while every OTHER scope leg still
+  // does (price bounds, reach, query).
+  assert.ok(!category.sql.includes('LOWER(l.category) = ANY'));
+  assert.ok(!category.args.some((value) => Array.isArray(value) && value.includes('shoes')));
+  assert.match(category.sql, /l\.price_gbp >=/);
+  assert.match(category.sql, /l\.price_gbp <=/);
+  assert.match(category.sql, /reach_state.*<> 'suspended'/);
+  assert.ok(category.args.includes('coat'));
+  for (const { sql, args } of aggregates.filter(({ sql }) => sql !== conditions.sql && sql !== category.sql)) {
     assert.match(sql, /LOWER\(l\.category\) = ANY/);
     assert.match(sql, /l\.condition = ANY/);
     assert.match(sql, /l\.price_gbp >=/);
@@ -66,6 +76,9 @@ test('facets self-relax only their dimension, retain route scope and raw values'
     assert.ok(args.includes('coat'));
     assert.ok(args.some((value) => Array.isArray(value) && value.includes('shoes')));
   }
+  // The fixture's taxonomy query yields no nodes — a degraded vocabulary
+  // maps nothing, so the category group honestly reports zero options.
+  assert.deepEqual(body.groups.category.options, []);
   for (const { sql, args } of [conditions]) {
     assert.match(sql, /LOWER\(l\.category\) = ANY/);
     assert.match(sql, /l\.price_gbp >=/);
@@ -159,11 +172,51 @@ test('two-character search fallback omits trigrams and zero sets disclose their 
   const response = await app.inject('/search/facets?q=zz');
   const body = response.json<CatalogueFacets>();
   assert.deepEqual(body.groups.sizes, { options: [], matchLeg: 'fallback', truncated: false });
-  // Five groups × two legs — brands, sizes, conditions, colours and
-  // materials each escalate (migration 418 added the declared dimensions
-  // to the facet engine; every group keeps the same self-relaxation rule).
-  assert.equal(calls.length, 10);
+  // Six groups × two legs — category, brands, sizes, conditions, colours
+  // and materials each escalate (migration 418 added the declared
+  // dimensions; the category wave added the alias-merged department
+  // group). A zero set never reaches the aggregate or the vocabulary
+  // query, so each group costs exactly its two leg counts.
+  assert.equal(calls.length, 12);
   assert.ok(calls.every(({ sql }) => !sql.includes('similarity(')));
+});
+
+test('the category group merges stored spellings into one canonical department option', async (t) => {
+  const { app } = await fixture(({ sql }) => {
+    if (sql.includes('FROM taxonomy_nodes')) {
+      // The engine's vocabulary query asks for ROOT nodes only
+      // (parent_id IS NULL) — the fixture honours that contract, so the
+      // child row below never enters the map and 'Dresses' stays unmapped.
+      return sql.includes('parent_id IS NULL')
+        ? [{ id: 'women-clothing', display_key: 'women-clothing', name: 'Women', synonyms: ['womens', 'ladies'] }]
+        : [
+            { id: 'women-clothing', display_key: 'women-clothing', name: 'Women', synonyms: ['womens', 'ladies'] },
+            { id: 'women-dresses', display_key: 'dresses', name: 'Dresses', synonyms: [] },
+          ];
+    }
+    if (isAggregate(sql)) {
+      return [
+        { value: 'women-clothing', count: 10 },
+        { value: 'Women', count: 5 },
+        { value: 'ladies', count: 2 },
+        { value: 'Dresses', count: 7 },      // child spelling — not a department
+        { value: 'vintage-coats', count: 3 }, // unmapped legacy free-text
+      ];
+    }
+    return [{ total: 27 }];
+  });
+  t.after(() => app.close());
+  const response = await app.inject('/search/facets?q=coat');
+  assert.equal(response.statusCode, 200);
+  const body = response.json<CatalogueFacets>();
+  // One option per department: the id-stored, display-name and synonym
+  // rows all merge onto 'women-clothing' (10 + 5 + 2 = 17). The child
+  // spelling and the unmapped legacy value stay out — the rail has always
+  // shown department-level options only.
+  assert.deepEqual(body.groups.category.options, [
+    { value: 'women-clothing', label: 'Women', count: 17 },
+  ]);
+  assert.equal(body.groups.category.matchLeg, 'primary');
 });
 
 test('one-character and blank queries use browse scope and preserve substring option counting', async (t) => {
@@ -241,8 +294,13 @@ test('wire true and one widen sold scope and apply sustainable grades', async (t
     calls.splice(0);
     const response = await app.inject(`/search/facets?includeSold=${value}&sustainableOnly=${value}`);
     assert.equal(response.statusCode, 200);
-    assert.ok(calls.every(({ sql }) => sql.includes("l.status IN ('active', 'sold')")));
-    assert.ok(calls.every(({ sql }) => sql.includes("sustainability_grade IN ('A', 'B')")));
+    // The sold/sustainable assertions are about the LISTINGS queries — the
+    // category group's taxonomy-vocabulary read is not a listings query
+    // (same filter discipline as the wire-false sibling above).
+    const matching = calls.filter(({ sql }) => sql.includes('FROM listings l'));
+    assert.ok(matching.length > 0);
+    assert.ok(matching.every(({ sql }) => sql.includes("l.status IN ('active', 'sold')")));
+    assert.ok(matching.every(({ sql }) => sql.includes("sustainability_grade IN ('A', 'B')")));
   }
 });
 

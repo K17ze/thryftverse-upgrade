@@ -9,7 +9,7 @@ export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
 export type ListingQueryMode = 'search' | 'browse';
 /** The dimensions a facet group can self-relax — the group's own dimension is
  *  omitted from the predicate so its counts never count itself out. */
-export type ListingFacetDimension = 'brand' | 'size' | 'condition' | 'colour' | 'material';
+export type ListingFacetDimension = 'brand' | 'size' | 'condition' | 'colour' | 'material' | 'category';
 
 /** Dimensions whose stored values are a normalised single-word-or-phrase
  *  vocabulary (colour/material: lowercased trimmed projections of
@@ -178,10 +178,16 @@ export async function buildListingPredicate(
     }
   }
 
-  if (filters.categories?.length) {
-    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTermsMany(db, filters.categories))})`);
-  } else if (filters.category) {
-    conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTerms(db, filters.category))})`);
+  // The category clause carries the same self-relaxation gate as every
+  // other facet dimension: the category GROUP omits it so its counts never
+  // count itself out. The alias resolution is unchanged — the gate only
+  // decides whether the clause rides at all.
+  if (omitDimension !== 'category') {
+    if (filters.categories?.length) {
+      conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTermsMany(db, filters.categories))})`);
+    } else if (filters.category) {
+      conditions.push(`LOWER(l.category) = ANY(${bind(await categoryAliasTerms(db, filters.category))})`);
+    }
   }
   if (mode === 'search') {
     // Self-relaxation gate: the conditions facet group omits its own

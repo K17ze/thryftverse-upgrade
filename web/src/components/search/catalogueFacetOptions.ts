@@ -24,7 +24,7 @@ export const toggleCatalogueValue = (selected: string[], value: string) => selec
 export function catalogueFacetOptions(
   group: CatalogueFacetGroup | undefined,
   selected: string[],
-  dimension: 'brand' | 'size' | 'colour' | 'material',
+  dimension: 'brand' | 'size' | 'colour' | 'material' | 'category',
   countsKnown: boolean,
 ): FacetOption[] {
   const decorate = (option: { value: string; label: string; count: number }): FacetOption => {

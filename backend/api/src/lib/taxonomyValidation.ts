@@ -497,3 +497,72 @@ export async function categoryAliasTermsMany(db: Pool, terms: string[]): Promise
   }
   return [...out];
 }
+
+// ── Facet-side category vocabulary ────────────────────────────────────────
+//
+// The category facet group (lib/catalogueFacets.ts) aggregates the raw
+// spellings stored in l.category and merges them into one option per
+// canonical node. That merge needs the INVERSE of categoryAliasTerms:
+// every lowercase spelling a stored column may carry → the node it
+// belongs to. Deliberately UN cached: the alias cache above serves
+// per-clause resolution (many calls per request); the facet vocabulary is
+// read once per facet request, and a cache here would make the facet
+// engine's query shape depend on call order across tests and requests —
+// one small taxonomy SELECT per request is the honest, order-independent
+// cost. Degrades to an empty map on query failure: the group then returns
+// zero options (honest "no counts"), never a fabricated merge.
+
+export interface CategoryFacetOption {
+  /** Canonical node id — the value the filter wire carries. */
+  value: string;
+  /** Display name for the refinement rail. */
+  label: string;
+}
+
+/**
+ * Every lowercase storable spelling of a TOP-LEVEL category → its node.
+ *
+ * Roots only, deliberately: the refinement rail's category group is the
+ * department tree — top-level entries — and that is the grammar this
+ * vocabulary serves (the web's directory-aware client facet always showed
+ * directory slugs, which are root node ids). A child display name stored
+ * in l.category ('Dresses' under four parents) is ambiguous without a
+ * category context and is NOT mapped — attributing its count to whichever
+ * parent sorted first would corrupt the facet; the row stays out of the
+ * options exactly as the client facet left it out.
+ *
+ * Spellings per root: id / display_key / name / synonyms — the same
+ * storable set categoryAliasTerms resolves, so a stored value merges onto
+ * exactly the node its own filter selection would resolve to. First claim
+ * wins per spelling (sort_order-stable via the query order).
+ *
+ * Rows without a usable id/name are skipped — a malformed vocabulary row
+ * degrades to "not mapped", never a crash that fails the whole facet
+ * response.
+ */
+export async function categoryFacetVocabulary(
+  db: Pool,
+): Promise<Map<string, CategoryFacetOption>> {
+  const result = await db.query<{
+    id: string;
+    display_key: string;
+    name: string;
+    synonyms: string[] | null;
+  }>(
+    `SELECT id, display_key, name, synonyms
+     FROM taxonomy_nodes
+     WHERE is_active = true AND type = 'category' AND parent_id IS NULL
+     ORDER BY sort_order, id`,
+  );
+  const map = new Map<string, CategoryFacetOption>();
+  for (const row of result.rows) {
+    if (!row.id || !row.name) continue;
+    const option: CategoryFacetOption = { value: row.id, label: row.name };
+    const spellings = [row.id, row.display_key, row.name, ...(Array.isArray(row.synonyms) ? row.synonyms : [])];
+    for (const spelling of spellings) {
+      const lower = spelling?.toLowerCase();
+      if (lower && !map.has(lower)) map.set(lower, option);
+    }
+  }
+  return map;
+}

@@ -7,6 +7,7 @@ import {
   type ListingFilterInput,
   type ListingMatchLeg,
 } from './listingPredicates.js';
+import { categoryFacetVocabulary } from './taxonomyValidation.js';
 
 const MAX_FACET_OPTIONS = 200;
 
@@ -21,6 +22,10 @@ export interface CatalogueFacets {
   scope: 'filtered_catalogue';
   countMeaning: 'all_other_supported_filters';
   groups: {
+    /** Department options with self-relaxed counts — the alias-merged
+     *  category group (see computeCategoryGroup). Values are canonical
+     *  node ids; labels are the taxonomy display names. */
+    category: CatalogueFacetGroup;
     brands: CatalogueFacetGroup;
     sizes: CatalogueFacetGroup;
     conditions: CatalogueFacetGroup;
@@ -100,6 +105,84 @@ async function computeGroup(
   throw new Error('Catalogue facet retrieval has no match leg');
 }
 
+/**
+ * The category group is not a plain column facet. l.category is a
+ * mixed-vocabulary column — node ids from the web composer, display names
+ * from native, legacy free-text — and the result route resolves a
+ * selection through the alias map (categoryAliasTerms). This group
+ * aggregates the RAW stored spellings under the self-relaxed predicate
+ * (the category clause is omitted — a selected category never counts
+ * itself out), then merges the spellings into one option per canonical
+ * node via categoryFacetVocabulary — the facet-side inverse of the alias
+ * map, with the same root-first tiers as the write-path resolver. An
+ * id-stored row and a display-name-stored row therefore land on ONE
+ * count, exactly as the web's directory-aware client facet always did —
+ * now over the whole catalogue instead of the loaded page.
+ *
+ * Unmapped raw values (legacy free-text resolving to no node) are
+ * excluded: they are not browsable departments, and the rail has always
+ * shown only directory-known options. The raw-value aggregate is capped
+ * well above the realistic spelling population (nodes × their storable
+ * spellings) so the merge never sees a truncated input in practice.
+ */
+async function computeCategoryGroup(
+  db: Pool,
+  filters: ListingFilterInput,
+): Promise<CatalogueFacetGroup> {
+  const mode = listingQueryMode(filters.q);
+  const legs: ListingMatchLeg[] = mode === 'search' ? ['primary', 'fallback'] : ['browse'];
+  for (const leg of legs) {
+    const { conditions, args } = await buildListingPredicate(db, mode, leg, filters, 'category');
+    const total = await db.query<{ total: number }>(
+      `SELECT COUNT(DISTINCT l.id)::int AS total
+       FROM listings l
+       LEFT JOIN users u ON u.id = l.seller_id
+       WHERE ${conditions.join(' AND ')}`,
+      args,
+    );
+    const matched = total.rows[0]?.total;
+    if (matched === undefined) throw new Error('Catalogue facet aggregate returned no total');
+    // Same leg-escalation discipline as the plain groups: a zero primary
+    // set escalates to the fallback leg; a zero final set discloses its leg.
+    if (matched === 0 && leg !== legs[legs.length - 1]) continue;
+    if (matched === 0) return { options: [], matchLeg: leg, truncated: false };
+
+    const result = await db.query<{ value: string | null; count: number }>(
+      `SELECT l.category AS value, COUNT(DISTINCT l.id)::int AS count
+       FROM listings l
+       LEFT JOIN users u ON u.id = l.seller_id
+       WHERE ${conditions.join(' AND ')}
+         AND l.category IS NOT NULL AND BTRIM(l.category) <> ''
+       GROUP BY l.category
+       ORDER BY count DESC, l.category COLLATE "C" ASC
+       LIMIT $${args.length + 1}`,
+      [...args, MAX_FACET_OPTIONS * 4],
+    );
+
+    const vocabulary = await categoryFacetVocabulary(db);
+    const merged = new Map<string, { label: string; count: number }>();
+    for (const row of result.rows) {
+      const raw = row.value?.trim();
+      if (!raw) continue;
+      const entry = vocabulary.get(raw.toLowerCase());
+      if (!entry) continue; // unmapped legacy spelling — not a department
+      const existing = merged.get(entry.value);
+      if (existing) existing.count += row.count;
+      else merged.set(entry.value, { label: entry.label, count: row.count });
+    }
+    const options = [...merged.entries()]
+      .map(([value, { label, count }]) => ({ value, label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+      .slice(0, MAX_FACET_OPTIONS);
+    return {
+      options,
+      matchLeg: leg,
+      truncated: merged.size > MAX_FACET_OPTIONS,
+    };
+  }
+  throw new Error('Catalogue facet retrieval has no match leg');
+}
+
 /** Counts are contributions under each self-relaxed group's disclosed leg,
  * not prospective OR-selection totals. Browse candidates use the result
  * route's substring grammar (Nike includes Nike Golf, S includes XS — and
@@ -115,7 +198,8 @@ export async function computeCatalogueFacets(
   filters: ListingFilterInput,
 ): Promise<CatalogueFacets> {
   const normalized = { ...filters, q: filters.q?.trim() || undefined };
-  const [brands, sizes, conditions, colours, materials] = await Promise.all([
+  const [category, brands, sizes, conditions, colours, materials] = await Promise.all([
+    computeCategoryGroup(db, normalized),
     computeGroup(db, normalized, 'brand'),
     computeGroup(db, normalized, 'size'),
     computeGroup(db, normalized, 'condition'),
@@ -126,6 +210,6 @@ export async function computeCatalogueFacets(
     ok: true,
     scope: 'filtered_catalogue',
     countMeaning: 'all_other_supported_filters',
-    groups: { brands, sizes, conditions, colours, materials },
+    groups: { category, brands, sizes, conditions, colours, materials },
   };
 }

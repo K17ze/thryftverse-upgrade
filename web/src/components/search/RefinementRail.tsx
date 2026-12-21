@@ -171,7 +171,15 @@ export function RefinementRail({
     if (!hideCategory) {
       // Selected slugs that aren't present in the result set stay visible
       // so they can be unchecked here. Unconfirmed counts render as unknown.
-      const catOptions = categoryFacets(listings, filters, categoryNames, categoryCanonical, matchMode);
+      // Server-backed since the category wave: the facet engine aggregates
+      // the raw stored spellings and merges them into canonical departments
+      // over the WHOLE catalogue under the current scope — the held-set
+      // derivation below stays the fixture/degraded fallback. Selected=[]
+      // hands the selected-but-missing append to the directory-labelled
+      // loop beneath, so a capped-away selection keeps its display name.
+      const catOptions = catalogueFacets
+        ? catalogueFacetOptions(catalogueFacets.data?.groups.category, [], 'category', !catalogueFacets.pending && !catalogueFacets.failed)
+        : categoryFacets(listings, filters, categoryNames, categoryCanonical, matchMode);
       for (const slug of filters.categories) {
         const canonical = categoryCanonical.get(slug.toLowerCase()) ?? slug.toLowerCase();
         if (!catOptions.some((o) => o.value === canonical)) {
@@ -338,7 +346,7 @@ export function RefinementRail({
   // ("On sale", "Sold items") remain discoverable.
   const activeGroups = groups.filter(
     (g) =>
-      (g.options.length > 0 || g.key in optionSearch || (!!catalogueFacets && (g.key === 'brand' || g.key === 'size' || g.key === 'colour' || g.key === 'material'))) &&
+      (g.options.length > 0 || g.key in optionSearch || (!!catalogueFacets && (g.key === 'brand' || g.key === 'size' || g.key === 'colour' || g.key === 'material' || g.key === 'category'))) &&
       (g.key !== 'sold' ||
         g.options.some((o) => (o.count ?? 0) > 0 || g.isSelected(o))),
   );
@@ -513,7 +521,7 @@ export function RefinementRail({
                       <FacetOptionRow
                         key={o.value}
                         option={o}
-                        countsKnown={catalogueFacets && (group.key === 'brand' || group.key === 'size' || group.key === 'colour' || group.key === 'material') ? !catalogueFacets.pending && !catalogueFacets.failed : countsKnown}
+                        countsKnown={catalogueFacets && (group.key === 'brand' || group.key === 'size' || group.key === 'colour' || group.key === 'material' || group.key === 'category') ? !catalogueFacets.pending && !catalogueFacets.failed : countsKnown}
                         selected={group.isSelected(o)}
                         onToggle={() => group.toggle(o)}
                         radio={group.key === 'rating'}
@@ -521,7 +529,7 @@ export function RefinementRail({
                       />
                     ))}
                   </ul>
-                  {catalogueFacets && group.options.length === 0 && (group.key === 'brand' || group.key === 'size' || group.key === 'colour' || group.key === 'material') ? <p className="py-2 text-caption text-text-muted">{catalogueFacets.pending ? 'Loading options…' : catalogueFacets.failed ? 'Options unavailable' : 'No options available'}</p> : null}
+                  {catalogueFacets && group.options.length === 0 && (group.key === 'brand' || group.key === 'size' || group.key === 'colour' || group.key === 'material' || group.key === 'category') ? <p className="py-2 text-caption text-text-muted">{catalogueFacets.pending ? 'Loading options…' : catalogueFacets.failed ? 'Options unavailable' : 'No options available'}</p> : null}
                   {!searching && group.options.length > MAX_VISIBLE ? (
                     <button
                       type="button"
