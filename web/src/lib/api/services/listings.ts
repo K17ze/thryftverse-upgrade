@@ -672,6 +672,11 @@ export interface ListingPatchInput {
   /** Seller offer opt-out (migration 378) — false declares "no offers". */
   acceptsOffers?: boolean;
   sustainabilityTags?: string[];
+  /** Seller-declared per-category specifics (listings.attributes JSONB) —
+   *  the composer's colour/material fields fold into this map; the write
+   *  path validates it against the category registry and converges the
+   *  vocabulary keys (migration 419). */
+  attributes?: Record<string, string | number | boolean>;
   expectedUpdatedAt?: string;
 }
 

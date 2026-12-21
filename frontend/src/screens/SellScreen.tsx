@@ -246,6 +246,18 @@ export default function SellScreen() {
     () => resolveCategoryAttributeSchema(category, subcategory),
     [category, subcategory],
   );
+  // The taxonomy vocabulary the registry's colour/material string constraints
+  // point at (migration 419/413 rows). Resolved from the loaded taxonomy
+  // once per render — the section's rows turn picker-backed only for keys
+  // whose constraint declares a vocabulary AND whose options loaded; an
+  // absent option list keeps the plain free-text input (degraded path).
+  const specificsVocabularyOptions = useMemo(
+    () => ({
+      colour: taxonomy.colours.map((node) => node.name),
+      material: taxonomy.materials.map((node) => node.name),
+    }),
+    [taxonomy.colours, taxonomy.materials],
+  );
   const handleAttributeChange = useCallback(
     (key: string, value: ListingAttributeValue | undefined) => {
       setAttributes((prev) => {
@@ -523,6 +535,7 @@ export default function SellScreen() {
             onChangeAttribute={handleAttributeChange}
             onOpenSheet={openSheetPicker}
             onSectionLayout={trackSectionY('specifics')}
+            vocabularyOptions={specificsVocabularyOptions}
           />
 
           {/* -- 5. PRICE & CONDITION (deal terms — the selling-format

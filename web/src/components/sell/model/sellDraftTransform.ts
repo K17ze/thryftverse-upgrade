@@ -103,6 +103,13 @@ export function draftFromListing(listing: Listing): SellDraft {
     // (accepting), never a synthesized "off".
     acceptsOffers: listing.openToOffers !== false,
     minOfferPct: listing.minOfferPct != null ? String(listing.minOfferPct) : '',
+    // Declared colour/material — the attributes map's vocabulary keys, the
+    // same facts mobile's specifics section owns. String values only; a
+    // legacy non-scalar value reads as undeclared rather than coerced.
+    colour:
+      typeof listing.attributes?.colour === 'string' ? listing.attributes.colour : '',
+    material:
+      typeof listing.attributes?.material === 'string' ? listing.attributes.material : '',
   };
 }
 

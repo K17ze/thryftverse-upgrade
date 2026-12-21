@@ -210,6 +210,18 @@ export function useSellPublish({
             shippingPayer: draft.shippingPayer || undefined,
             minOfferPct: floorPct.ok ? floorPct.value : null,
             acceptsOffers: draft.acceptsOffers,
+            // Declared colour/material (migration 419/413 vocabulary) — the
+            // attributes map the write path validates and the facet engine
+            // counts. Only declared values ride; an empty field declares
+            // nothing (never a fabricated empty string).
+            ...(draft.colour.trim() || draft.material.trim()
+              ? {
+                  attributes: {
+                    ...(draft.colour.trim() ? { colour: draft.colour.trim() } : {}),
+                    ...(draft.material.trim() ? { material: draft.material.trim() } : {}),
+                  },
+                }
+              : {}),
           };
 
           const attachMedia = async (listingId: string) => {

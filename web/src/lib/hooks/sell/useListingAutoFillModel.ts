@@ -207,14 +207,37 @@ export function processRunCandidates(
       }
       case 'color': {
         suggested++;
-        suggestions.push({
-          key: 'color',
-          label: 'Colour',
-          value,
-          evidence: c.evidence.detail,
-          status: 'pending',
-        });
-        basisSources.add(c.evidence.source);
+        // Appliable since the composer grew the colour field — the draft
+        // field carries the declaration into the attributes payload, so the
+        // suggestion lands on accept exactly like title/brand/size.
+        if (!draft.colour.trim()) {
+          const v = value.slice(0, 40);
+          suggestions.push({
+            key: 'color',
+            label: 'Colour',
+            value: v,
+            evidence: c.evidence.detail,
+            patch: { colour: v },
+            status: 'pending',
+          });
+          basisSources.add(c.evidence.source);
+        }
+        break;
+      }
+      case 'material': {
+        suggested++;
+        if (!draft.material.trim()) {
+          const v = value.slice(0, 80);
+          suggestions.push({
+            key: 'material',
+            label: 'Material',
+            value: v,
+            evidence: c.evidence.detail,
+            patch: { material: v },
+            status: 'pending',
+          });
+          basisSources.add(c.evidence.source);
+        }
         break;
       }
       default:

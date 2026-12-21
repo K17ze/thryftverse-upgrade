@@ -51,6 +51,15 @@ interface SellItemSpecificsSectionProps {
    *  it to the section's bounds) — picker requests bubble to the screen. */
   onOpenSheet: (request: SellSheetPickerRequest) => void;
   onSectionLayout?: (e: LayoutChangeEvent) => void;
+  /**
+   * Vocabulary options for the registry's vocabulary-backed string keys
+   * (colour/material — migration 419/413 rows), keyed by attribute key.
+   * The screen resolves them from the taxonomy once and passes them down;
+   * absent/empty = the row keeps its plain free-text input (the degraded
+   * path never blocks a seller). The vocabulary STEERS the picker — a
+   * value outside it stays storable (lenient by contract).
+   */
+  vocabularyOptions?: Record<string, readonly string[]>;
 }
 
 /**
@@ -70,6 +79,7 @@ export function SellItemSpecificsSection({
   onChangeAttribute,
   onOpenSheet,
   onSectionLayout,
+  vocabularyOptions,
 }: SellItemSpecificsSectionProps) {
   const { colors } = useAppTheme();
   const themed = useSellFormThemedStyles();
@@ -120,6 +130,48 @@ export function SellItemSpecificsSection({
                   }
                   const raw = rawOptions[options.indexOf(picked) - (required ? 0 : 1)];
                   if (raw !== undefined) onChangeAttribute(key, raw as ListingAttributeValue);
+                },
+              })
+            }
+            accessibilityLabel={`${tSell('specifics.selectValue', { name: label })}`}
+          />
+        </View>
+      );
+    }
+
+    // ── Vocabulary-backed string rows: picker over the taxonomy options ──
+    // (colour/material, migration 419/413). The sheet is searchable — the
+    // option lists are long — and carries the same "Not specified" escape
+    // as the enum rows. A value the vocabulary doesn't contain still
+    // displays and stays storable (lenient by contract); the vocabulary
+    // steers, it never rejects.
+    const vocabulary =
+      constraint?.type === 'string' && constraint.vocabulary
+        ? vocabularyOptions?.[key]
+        : undefined;
+    if (constraint?.type === 'string' && constraint.vocabulary && vocabulary && vocabulary.length > 0) {
+      const options = [...vocabulary];
+      if (!required) options.unshift(tSell('specifics.notSpecified'));
+      const display = filled ? String(current) : '';
+      return (
+        <View key={key} testID={`sell-attr-${key}`}>
+          <SellPickerRow
+            label={label}
+            value={display}
+            placeholder={tSell('specifics.notSpecified')}
+            status={status}
+            onPress={() =>
+              onOpenSheet({
+                title: label,
+                options,
+                selectedValue: display || undefined,
+                searchable: true,
+                onSelect: (picked) => {
+                  if (picked === tSell('specifics.notSpecified')) {
+                    onChangeAttribute(key, undefined);
+                    return;
+                  }
+                  onChangeAttribute(key, picked);
                 },
               })
             }

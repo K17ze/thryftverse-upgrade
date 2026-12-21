@@ -46,7 +46,21 @@ export type ListingAttributeValue = string | number | boolean;
 export type ListingAttributes = Record<string, ListingAttributeValue>;
 
 export type AttributeValueConstraint =
-  | { type: 'string'; maxLength: number }
+  | {
+      type: 'string';
+      maxLength: number;
+      /**
+       * A taxonomy vocabulary the value converges onto (migration 419's
+       * colour rows, 413's material rows). The registry stays a pure leaf
+       * module — no DB access — so only the vocabulary TYPE is declared
+       * here; the vocabulary-aware callers (the composer contract endpoint
+       * and the composer pickers) resolve the options from the live
+       * taxonomy. A constraint with a vocabulary still validates as a plain
+       * string: the vocabulary steers the picker, it never rejects a value
+       * (lenient by contract — migration 328's rule, unchanged).
+       */
+      vocabulary?: { type: 'colour' | 'material' };
+    }
   | { type: 'number'; min?: number; max?: number }
   | { type: 'boolean' }
   | { type: 'enum'; values: readonly string[] };
@@ -68,8 +82,8 @@ export interface CategoryAttributeSchema {
 
 // ── Shared constraint fragments ──────────────────────────────────────────
 
-const MATERIAL_CONSTRAINT: AttributeValueConstraint = { type: 'string', maxLength: 80 };
-const COLOUR_CONSTRAINT: AttributeValueConstraint = { type: 'string', maxLength: 40 };
+const MATERIAL_CONSTRAINT: AttributeValueConstraint = { type: 'string', maxLength: 80, vocabulary: { type: 'material' } };
+const COLOUR_CONSTRAINT: AttributeValueConstraint = { type: 'string', maxLength: 40, vocabulary: { type: 'colour' } };
 const YEAR_CONSTRAINT: AttributeValueConstraint = { type: 'number', min: 1886, max: 2100 };
 
 const ALL_CONDITIONS: readonly string[] = CANONICAL_CONDITIONS;

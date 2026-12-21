@@ -89,6 +89,19 @@ export interface SellDraft {
    *  listings.min_offer_pct (migration 362). Only meaningful while
    *  acceptsOffers is on. */
   minOfferPct: string;
+  /**
+   * Seller-declared colour — the listings.attributes 'colour' key, carried
+   * as its own draft field (mobile's SellItemSpecificsSection owns the same
+   * fact inside its attributes map). The value is the canonical vocabulary
+   * name from the taxonomy (migration 419); '' = not declared. The publish
+   * path folds it into the attributes payload, and the auto-fill review
+   * lands its colour candidate here — the field that used to make the
+   * suggestion dismiss-only.
+   */
+  colour: string;
+  /** Seller-declared material — same pattern as `colour` (listings.attributes
+   *  'material', migration 413 vocabulary). '' = not declared. */
+  material: string;
 }
 
 export const EMPTY_DRAFT: SellDraft = {
@@ -109,6 +122,8 @@ export const EMPTY_DRAFT: SellDraft = {
   shippingPayer: '',
   acceptsOffers: true,
   minOfferPct: '',
+  colour: '',
+  material: '',
 };
 
 export type SellErrors = Partial<

@@ -374,24 +374,33 @@ export const LUXURY_BRAND_NAMES: readonly string[] = brandNodes
   .map((node) => node.name);
 
 const colourNodes: TaxonomyNode[] = [
-  { id: 'colour-black', name: 'Black', displayKey: 'black', type: 'colour', parentId: null, sortOrder: 0 },
-  { id: 'colour-white', name: 'White', displayKey: 'white', type: 'colour', parentId: null, sortOrder: 1 },
-  { id: 'colour-navy', name: 'Navy', displayKey: 'navy', type: 'colour', parentId: null, sortOrder: 2 },
-  { id: 'colour-blue', name: 'Blue', displayKey: 'blue', type: 'colour', parentId: null, sortOrder: 3 },
-  { id: 'colour-red', name: 'Red', displayKey: 'red', type: 'colour', parentId: null, sortOrder: 4 },
-  { id: 'colour-green', name: 'Green', displayKey: 'green', type: 'colour', parentId: null, sortOrder: 5 },
-  { id: 'colour-brown', name: 'Brown', displayKey: 'brown', type: 'colour', parentId: null, sortOrder: 6 },
-  { id: 'colour-beige', name: 'Beige', displayKey: 'beige', type: 'colour', parentId: null, sortOrder: 7 },
-  { id: 'colour-grey', name: 'Grey', displayKey: 'grey', type: 'colour', parentId: null, sortOrder: 8, synonyms: ['gray'] },
-  { id: 'colour-cream', name: 'Cream', displayKey: 'cream', type: 'colour', parentId: null, sortOrder: 9 },
-  { id: 'colour-olive', name: 'Olive', displayKey: 'olive', type: 'colour', parentId: null, sortOrder: 10 },
-  { id: 'colour-burgundy', name: 'Burgundy', displayKey: 'burgundy', type: 'colour', parentId: null, sortOrder: 11, synonyms: ['maroon'] },
-  { id: 'colour-pink', name: 'Pink', displayKey: 'pink', type: 'colour', parentId: null, sortOrder: 12 },
-  { id: 'colour-yellow', name: 'Yellow', displayKey: 'yellow', type: 'colour', parentId: null, sortOrder: 13 },
-  { id: 'colour-orange', name: 'Orange', displayKey: 'orange', type: 'colour', parentId: null, sortOrder: 14 },
-  { id: 'colour-purple', name: 'Purple', displayKey: 'purple', type: 'colour', parentId: null, sortOrder: 15 },
+  // Synonyms mirror migration 419's DB rows 1:1 — the fold set the
+  // write-path normaliser and the suggestion layer converge on. Mirrored
+  // in frontend/src/contracts/taxonomy.ts; the parity lock is
+  // web/src/parity-tests/catalogueTaxonomyConvergence.test.ts.
+  { id: 'colour-black', name: 'Black', displayKey: 'black', type: 'colour', parentId: null, sortOrder: 0, synonyms: ['jet black', 'true black'] },
+  { id: 'colour-white', name: 'White', displayKey: 'white', type: 'colour', parentId: null, sortOrder: 1, synonyms: ['off-white', 'off white'] },
+  { id: 'colour-navy', name: 'Navy', displayKey: 'navy', type: 'colour', parentId: null, sortOrder: 2, synonyms: ['navy blue', 'dark blue'] },
+  { id: 'colour-blue', name: 'Blue', displayKey: 'blue', type: 'colour', parentId: null, sortOrder: 3, synonyms: ['royal blue', 'light blue', 'sky blue'] },
+  { id: 'colour-red', name: 'Red', displayKey: 'red', type: 'colour', parentId: null, sortOrder: 4, synonyms: ['scarlet', 'fire red'] },
+  { id: 'colour-green', name: 'Green', displayKey: 'green', type: 'colour', parentId: null, sortOrder: 5, synonyms: ['bottle green', 'forest green'] },
+  { id: 'colour-brown', name: 'Brown', displayKey: 'brown', type: 'colour', parentId: null, sortOrder: 6, synonyms: ['chocolate'] },
+  { id: 'colour-beige', name: 'Beige', displayKey: 'beige', type: 'colour', parentId: null, sortOrder: 7, synonyms: ['nude', 'sand'] },
+  { id: 'colour-grey', name: 'Grey', displayKey: 'grey', type: 'colour', parentId: null, sortOrder: 8, synonyms: ['gray', 'charcoal', 'heather grey'] },
+  { id: 'colour-cream', name: 'Cream', displayKey: 'cream', type: 'colour', parentId: null, sortOrder: 9, synonyms: ['ivory'] },
+  { id: 'colour-olive', name: 'Olive', displayKey: 'olive', type: 'colour', parentId: null, sortOrder: 10, synonyms: ['khaki', 'army green'] },
+  { id: 'colour-burgundy', name: 'Burgundy', displayKey: 'burgundy', type: 'colour', parentId: null, sortOrder: 11, synonyms: ['maroon', 'wine', 'oxblood'] },
+  { id: 'colour-pink', name: 'Pink', displayKey: 'pink', type: 'colour', parentId: null, sortOrder: 12, synonyms: ['blush', 'hot pink'] },
+  { id: 'colour-yellow', name: 'Yellow', displayKey: 'yellow', type: 'colour', parentId: null, sortOrder: 13, synonyms: ['mustard'] },
+  { id: 'colour-orange', name: 'Orange', displayKey: 'orange', type: 'colour', parentId: null, sortOrder: 14, synonyms: ['rust', 'terracotta'] },
+  { id: 'colour-purple', name: 'Purple', displayKey: 'purple', type: 'colour', parentId: null, sortOrder: 15, synonyms: ['lilac', 'lavender', 'violet'] },
   { id: 'colour-khaki', name: 'Khaki', displayKey: 'khaki', type: 'colour', parentId: null, sortOrder: 16 },
-  { id: 'colour-tan', name: 'Tan', displayKey: 'tan', type: 'colour', parentId: null, sortOrder: 17 },
+  { id: 'colour-tan', name: 'Tan', displayKey: 'tan', type: 'colour', parentId: null, sortOrder: 17, synonyms: ['camel'] },
+  // The facet wave's three additions (migration 419 seeds the DB 1:1 with
+  // this list): Teal, Gold and the multicolour catch-all.
+  { id: 'colour-teal', name: 'Teal', displayKey: 'teal', type: 'colour', parentId: null, sortOrder: 18, synonyms: ['turquoise'] },
+  { id: 'colour-gold', name: 'Gold', displayKey: 'gold', type: 'colour', parentId: null, sortOrder: 19, synonyms: ['metallic gold'] },
+  { id: 'colour-multicolour', name: 'Multicolour', displayKey: 'multicolour', type: 'colour', parentId: null, sortOrder: 20, synonyms: ['multi', 'multicolor', 'colourful', 'colorful'] },
 ];
 
 // Modest secondhand-market material vocabulary (migration 413). The

@@ -20,6 +20,7 @@ import { CategoryFields } from './details/CategoryFields';
 import { ConditionField } from './details/ConditionField';
 import { SizeField } from './details/SizeField';
 import { SustainabilityField } from './details/SustainabilityField';
+import { DeclaredSpecificsField } from './details/DeclaredSpecificsField';
 
 interface DetailsSectionProps {
   draft: SellDraft;
@@ -121,6 +122,34 @@ export function DetailsSection({
           update={update}
           clearError={clearError}
         />
+
+        {/* Declared colour/material (migration 418/419) — the two attributes
+            the facet engine counts. Vocabulary chips steer; the free-text
+            input keeps the marketplace open for values the vocabulary
+            doesn't carry. Optional — an undeclared declaration is honest. */}
+        <SellField id="sell-field-colour" label="Colour" optional>
+          <DeclaredSpecificsField
+            value={draft.colour}
+            onChange={(colour) => update({ colour })}
+            dimension="colour"
+            label="Colour"
+            maxLength={40}
+            placeholder="Or type your own — e.g. 'washed indigo'"
+            fieldId="sell-field-colour"
+          />
+        </SellField>
+
+        <SellField id="sell-field-material" label="Material" optional>
+          <DeclaredSpecificsField
+            value={draft.material}
+            onChange={(material) => update({ material })}
+            dimension="material"
+            label="Material"
+            maxLength={80}
+            placeholder="Or type your own — e.g. 'merino wool blend'"
+            fieldId="sell-field-material"
+          />
+        </SellField>
 
         <SellField
           id="sell-field-description"

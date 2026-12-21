@@ -177,7 +177,7 @@ import {
 } from './lib/listingRevision.js';
 import { canListingTransition, executeListingCommand, isListingOnCheckoutHold } from './lib/listingCommandService.js';
 import { validateListingAttributes, type ListingAttributes } from './lib/categoryAttributes.js';
-import { normaliseListingWriteFields } from './lib/taxonomyValidation.js';
+import { normaliseListingWriteFields, normaliseListingAttributeValues, loadListingTaxonomyVocabulary } from './lib/taxonomyValidation.js';
 import { fetchSellerAwayState, isEffectivelyAway } from './lib/sellerAway.js';
 import {
   getSellerReach,
@@ -18223,6 +18223,20 @@ app.post('/listings', {
     condition: payload.condition,
   }));
 
+  // Wave 419: the attributes map's vocabulary keys (colour/material) converge
+  // against the live taxonomy BEFORE the attribute gate and the INSERT — the
+  // same lenient contract as the field normaliser above. Without it, 'Navy' /
+  // 'navy' / 'navy blue' store verbatim and split the migration-418 colour
+  // facet into near-duplicate options; the generated columns re-project on
+  // every write, so converging here covers the row for good.
+  if (payload.attributes !== undefined && payload.attributes !== null) {
+    payload.attributes =
+      normaliseListingAttributeValues(
+        payload.attributes,
+        await loadListingTaxonomyVocabulary(db),
+      ) ?? payload.attributes;
+  }
+
   // Category-aware activation validation â€” only for active listings.
   // Drafts bypass validation so sellers can save incomplete work.
   const targetStatus = payload.status ?? 'active';
@@ -20250,6 +20264,16 @@ async function applyListingPatch(request: FastifyRequest, reply: FastifyReply, u
     size: payload.size,
     condition: payload.condition,
   }));
+
+  // Wave 419: same attributes convergence as POST /listings — PATCH and the
+  // revision receipt path store the canonical colour/material vocabulary too.
+  if (payload.attributes !== undefined && payload.attributes !== null) {
+    payload.attributes =
+      normaliseListingAttributeValues(
+        payload.attributes,
+        await loadListingTaxonomyVocabulary(db),
+      ) ?? payload.attributes;
+  }
 
   const sets: string[] = [];
   const values: unknown[] = [];

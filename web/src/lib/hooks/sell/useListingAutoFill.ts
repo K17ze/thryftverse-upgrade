@@ -7,8 +7,10 @@
  * (mobile parity with AIPoweredListingScreen's SuggestionRow): each candidate
  * carries its display value and the wire evidence detail, and nothing reaches
  * the draft until the seller explicitly accepts that row — or accepts all.
- * Dismissed rows are dropped; informational candidates (colour — the draft
- * has no colour field) render dismiss-only.
+ * Dismissed rows are dropped; every composer-carried field (title, brand,
+ * category, size, condition, colour, material) lands its patch on accept —
+ * the colour/material rows became appliable with the composer's declared
+ * specifics fields (migration 419 wave).
  *
  * Decomposed into:
  * - useListingAutoFillModel.ts: Candidate parsing, evidence aggregation, condition mapping

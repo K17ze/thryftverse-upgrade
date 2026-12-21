@@ -69,7 +69,11 @@ export interface TaxonomyVocabularyNode {
   id: string;
   name: string;
   displayKey: string;
-  type: 'category' | 'condition' | 'size' | 'brand';
+  /** The registry types the normaliser converges. 'colour'/'material' join
+   *  with migration 419's vocabulary wave — the attributes map's two
+   *  vocabulary keys (normaliseListingAttributeValues) read the same rows
+   *  the field normaliser does. */
+  type: 'category' | 'condition' | 'size' | 'brand' | 'colour' | 'material';
   parentId: string | null;
   sortOrder: number;
   synonyms: readonly string[];
@@ -82,6 +86,58 @@ export interface ListingTaxonomyFieldValues {
   brand?: string | null;
   size?: string | null;
   condition?: string | null;
+}
+
+/** The attributes-map keys the read-path normaliser converges. Colour and
+ *  material are the two the facet engine counts (migration 418's generated
+ *  columns); converging them here keeps 'Navy' / 'navy' / 'navy blue' from
+ *  splitting the listings.colour facet into near-duplicate options. */
+const ATTRIBUTE_VOCABULARY_KEYS = ['colour', 'material'] as const;
+
+/**
+ * Converge the attributes map's vocabulary keys against the live taxonomy
+ * (type='colour' / type='material' rows — migrations 419 / 413). PURE and
+ * LENIENT by the same contract as the field normaliser: a value that
+ * matches a node's name / display_key / synonym (case-insensitive, trimmed)
+ * collapses to the canonical NAME; anything else passes through verbatim —
+ * the marketplace is open, and rejection is a product decision, not a
+ * normaliser's. Non-string values (fit-style enums, numbers) are untouched;
+ * a missing key is not invented.
+ *
+ * Wiring: the read side of every attributes write that carries these keys
+ * (the composer publish path today) — the generated columns re-project on
+ * every write, so one convergence point covers all six mutation paths for
+ * rows that carry the keys.
+ */
+export function normaliseListingAttributeValues(
+  attributes: Record<string, string | number | boolean> | null | undefined,
+  nodes: readonly TaxonomyVocabularyNode[],
+): Record<string, string | number | boolean> | null | undefined {
+  if (attributes == null) return attributes;
+  const out: Record<string, string | number | boolean> = { ...attributes };
+  for (const attrKey of ATTRIBUTE_VOCABULARY_KEYS) {
+    const value = out[attrKey];
+    if (typeof value !== 'string') continue;
+    const raw = value.trim();
+    if (!raw) continue;
+    const lower = key(raw);
+    const vocabulary = nodes.filter((n) => n.type === attrKey);
+    // Name tier first: a canonical name always beats another row's synonym.
+    let resolved: string | null = null;
+    for (const node of vocabulary) {
+      if (key(node.name) === lower) { resolved = node.name; break; }
+    }
+    if (!resolved) {
+      for (const node of vocabulary) {
+        if (
+          key(node.displayKey) === lower ||
+          node.synonyms.some((synonym) => key(synonym) === lower)
+        ) { resolved = node.name; break; }
+      }
+    }
+    if (resolved) out[attrKey] = resolved;
+  }
+  return out;
 }
 
 const key = (value: string): string => value.trim().toLowerCase();
@@ -340,7 +396,7 @@ export function normaliseListingTaxonomyValues(
 
 // ── DB-backed loader + wiring helper ──────────────────────────────────────
 
-const VOCABULARY_TYPES = ['category', 'condition', 'size', 'brand'] as const;
+const VOCABULARY_TYPES = ['category', 'condition', 'size', 'brand', 'colour', 'material'] as const;
 
 let vocabCache: {
   nodes: TaxonomyVocabularyNode[];
@@ -371,10 +427,10 @@ export async function loadListingTaxonomyVocabulary(
       sort_order: number;
       synonyms: string[] | null;
     }>(
-      `SELECT id, name, display_key, type, parent_id, sort_order, synonyms
-       FROM taxonomy_nodes
-       WHERE is_active = true
-         AND type IN ('category', 'condition', 'size', 'brand')`,
+    `SELECT id, name, display_key, type, parent_id, sort_order, synonyms
+     FROM taxonomy_nodes
+     WHERE is_active = true
+       AND type IN ('category', 'condition', 'size', 'brand', 'colour', 'material')`,
     );
 
     const nodes: TaxonomyVocabularyNode[] = result.rows.map((row) => ({

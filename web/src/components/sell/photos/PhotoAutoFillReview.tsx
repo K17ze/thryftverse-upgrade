@@ -7,8 +7,9 @@ import type { SellDraft, SellErrors } from '../constants';
  * One reviewable suggestion row — mirrors the mobile AIPoweredListingScreen
  * SuggestionRow. `value` is what the seller reads (display name, mapped
  * condition); `patch` is the concrete draft write an accept performs —
- * absent for informational rows (colour: the draft has no colour field,
- * so the row renders dismiss-only, the same call mobile makes).
+ * every field the composer carries (title, brand, category, size,
+ * condition, colour, material) has a patch; a row without one renders
+ * dismiss-only.
  */
 export interface AutoFillSuggestion {
   /** Stable key — the draft field it targets ('title', 'brand', …). */

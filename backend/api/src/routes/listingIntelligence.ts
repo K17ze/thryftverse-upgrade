@@ -25,7 +25,7 @@ type ListingIntelligenceRouteDependencies = {
 // v2.2 (wave 88): condition suggestions follow the same rule — the four
 // canonical conditions + their migration-414 synonyms are the only source,
 // so 'New' / 'Like new' / 'Fair' can never be proposed again.
-const LISTING_INTELLIGENCE_VERSION = 'listing-intel-v2-2026-12-19.2';
+const LISTING_INTELLIGENCE_VERSION = 'listing-intel-v2-2026-12-21.3';
 
 const runSuggestionsSchema = z.object({
   listingId: z.string().min(2).max(120).optional(),
@@ -135,6 +135,82 @@ function suggestionConditions(
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
+// ── Colour / material evidence over the taxonomy vocabulary (wave 419) ─────
+//
+// The same rule the brand (v2) and condition (v2.2) waves established: a
+// proposal the seller accepts lands in a listing row, so it must be a
+// canonical taxonomy name — never a hand-copied spelling the write path
+// would have to renormalise afterwards, and never a value from a hardcoded
+// list the vocabulary cannot confirm. The colour rows are migration 419's;
+// the material rows are migration 413's. An unavailable taxonomy fails
+// closed to abstention for BOTH fields, exactly like the brand/condition
+// paths — the old hardcoded knownColors list is gone with this wave.
+
+function suggestionColours(
+  vocabulary: readonly TaxonomyVocabularyNode[],
+): TaxonomyVocabularyNode[] {
+  return vocabulary
+    .filter((n) => n.type === 'colour')
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+function suggestionMaterials(
+  vocabulary: readonly TaxonomyVocabularyNode[],
+): TaxonomyVocabularyNode[] {
+  return vocabulary
+    .filter((n) => n.type === 'material')
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/**
+ * First vocabulary node evidenced by the text — names and synonyms matched
+ * on word boundaries, in taxonomy sort order (the condition grammar, reused:
+ * colour synonyms like 'navy blue' and material synonyms like '18kt gold'
+ * are multi-word phrases where substring matching would false-positive).
+ * The proposal is always the canonical name.
+ */
+function findVocabularyNodeInText(
+  text: string,
+  nodes: readonly TaxonomyVocabularyNode[],
+): TaxonomyVocabularyNode | null {
+  const lower = text.toLowerCase();
+  for (const node of nodes) {
+    const tokens = [node.name, ...node.synonyms];
+    if (tokens.some((token) => noteMentionsWord(lower, token))) {
+      return node;
+    }
+  }
+  return null;
+}
+
+/**
+ * First colour evidenced by the filename's parts. Filename tokens are
+ * hyphen/underscore/space-split, so a multi-word synonym ('navy blue')
+ * arrives as two adjacent parts — the match folds the parts back into a
+ * word-boundary text and reuses the condition grammar. Single-token
+ * matches are exact part equality, so 'blueprint' never evidences Blue.
+ */
+function findColourInParts(
+  parts: readonly string[],
+  colours: readonly TaxonomyVocabularyNode[],
+): (TaxonomyVocabularyNode & { evidenced: string }) | null {
+  const joined = parts.join(' ');
+  for (const colour of colours) {
+    const tokens = [colour.name, ...colour.synonyms];
+    for (const token of tokens) {
+      const escaped = token
+        .trim()
+        .toLowerCase()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (!escaped) continue;
+      if (new RegExp(`\\b${escaped}\\b`).test(joined.toLowerCase())) {
+        return { ...colour, evidenced: token };
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Word-boundary, case-insensitive containment of `token` in the note.
  * Stricter than the brand grammar's folded-token containment: condition
@@ -226,6 +302,8 @@ function findBrandInNotes(
 function parseFilename(
   filename: string,
   brands: readonly TaxonomyBrandNode[],
+  colours: readonly TaxonomyVocabularyNode[],
+  materials: readonly TaxonomyVocabularyNode[],
 ): FieldCandidate[] {
   const candidates: FieldCandidate[] = [];
   const baseName = filename.replace(/\.[^.]+$/, ''); // strip extension
@@ -278,20 +356,32 @@ function parseFilename(
     });
   }
 
-  // Color detection: look for common color words.
-  const knownColors = [
-    'black', 'white', 'grey', 'gray', 'navy', 'blue', 'red', 'green',
-    'brown', 'beige', 'cream', 'pink', 'yellow', 'orange', 'purple',
-    'burgundy', 'olive', 'khaki', 'charcoal', 'ivory', 'tan',
-  ];
-  const colorMatch = lowerParts.find((p) => knownColors.includes(p));
-  if (colorMatch) {
+  // Colour detection: the migration-419 vocabulary is the only source —
+  // filename parts are matched against the nodes' names + synonyms on word
+  // boundaries (a part equals a token, or a multi-word synonym like
+  // 'navy blue' spans adjacent parts). The proposal is the canonical name.
+  const colourEvidence = findColourInParts(lowerParts, colours);
+  if (colourEvidence) {
     candidates.push({
       field: 'color',
-      value: capitalizeFirst(colorMatch),
+      value: colourEvidence.name,
       evidence: {
         source: 'filename',
-        detail: `Found color "${colorMatch}" in filename`,
+        detail: `Found "${colourEvidence.evidenced}" in filename`,
+      },
+      abstained: false,
+    });
+  }
+
+  // Material detection: the migration-413 vocabulary, same grammar.
+  const materialEvidence = findVocabularyNodeInText(baseName, materials);
+  if (materialEvidence) {
+    candidates.push({
+      field: 'material',
+      value: materialEvidence.name,
+      evidence: {
+        source: 'filename',
+        detail: `Found material "${materialEvidence.name}" in filename`,
       },
       abstained: false,
     });
@@ -324,6 +414,8 @@ function parseSellerNotes(
   notes: string,
   brands: readonly TaxonomyBrandNode[],
   conditions: readonly TaxonomyVocabularyNode[],
+  colours: readonly TaxonomyVocabularyNode[],
+  materials: readonly TaxonomyVocabularyNode[],
 ): FieldCandidate[] {
   const candidates: FieldCandidate[] = [];
 
@@ -359,6 +451,35 @@ function parseSellerNotes(
     });
   }
 
+  // Colour / material mentions in notes — the same vocabulary-only grammar
+  // as the condition path: word-boundary matches against names + synonyms,
+  // canonical name out, abstention when nothing is evidenced.
+  const colourMention = findVocabularyNodeInText(notes, colours);
+  if (colourMention) {
+    candidates.push({
+      field: 'color',
+      value: colourMention.name,
+      evidence: {
+        source: 'seller_notes',
+        detail: `Seller wrote "${colourMention.name}" in notes`,
+      },
+      abstained: false,
+    });
+  }
+
+  const materialMention = findVocabularyNodeInText(notes, materials);
+  if (materialMention) {
+    candidates.push({
+      field: 'material',
+      value: materialMention.name,
+      evidence: {
+        source: 'seller_notes',
+        detail: `Seller wrote "${materialMention.name}" in notes`,
+      },
+      abstained: false,
+    });
+  }
+
   return candidates;
 }
 
@@ -368,7 +489,7 @@ function parseSellerNotes(
  * says "I don't know" for fields it cannot evidence.
  */
 function generateAbstentions(presentFields: Set<string>): FieldCandidate[] {
-  const allFields = ['title', 'brand', 'size', 'color', 'condition', 'category'];
+  const allFields = ['title', 'brand', 'size', 'color', 'material', 'condition', 'category'];
   const abstentions: FieldCandidate[] = [];
   for (const field of allFields) {
     if (!presentFields.has(field)) {
@@ -414,20 +535,22 @@ export const registerListingIntelligenceRoutes = ({
     // Brand and condition evidence resolve against the live taxonomy
     // vocabulary — the same rows the composer, import mapping and
     // write-path normaliser converge on. An unavailable taxonomy yields no
-    // brand or condition proposals: those fields abstain rather than
+    // brand, condition, colour or material proposals: those fields abstain rather than
     // suggesting spellings the vocabulary cannot confirm.
     const vocabulary = await loadListingTaxonomyVocabulary(db);
     const brands = suggestionBrands(vocabulary);
     const conditions = suggestionConditions(vocabulary);
+    const colours = suggestionColours(vocabulary);
+    const materials = suggestionMaterials(vocabulary);
 
     // Parse filename for evidence.
     if (payload.filename) {
-      candidates.push(...parseFilename(payload.filename, brands));
+      candidates.push(...parseFilename(payload.filename, brands, colours, materials));
     }
 
     // Parse seller notes for evidence.
     if (payload.sellerNotes) {
-      candidates.push(...parseSellerNotes(payload.sellerNotes, brands, conditions));
+      candidates.push(...parseSellerNotes(payload.sellerNotes, brands, conditions, colours, materials));
     }
 
     // Deduplicate: if multiple sources suggest the same field, prefer the
