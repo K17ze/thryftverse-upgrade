@@ -160,9 +160,17 @@ const nextConfig: NextConfig = {
     //     embedding this app. No other iframe exists in src/.
     //   • worker-src blob: covers Stripe.js's blob workers; connect-src
     //     and img-src https: already cover api.stripe.com / q.stripe.com.
+    // Dev-only relaxation: Next.js's development server (fast refresh +
+    // the React development build) evaluates strings at runtime; without
+    // 'unsafe-eval' the browser blocks hydration and every page renders
+    // as inert skeletons forever (verified headlessly 2026-12-21 — the
+    // CSP pageerror left the home feed skeleton-only while the API served
+    // data). Production keeps the strict policy below.
+    const devScriptEval =
+      process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : "";
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://appleid.cdn-apple.com https://js.stripe.com https://*.js.stripe.com",
+      `script-src 'self' 'unsafe-inline'${devScriptEval} https://accounts.google.com https://appleid.cdn-apple.com https://js.stripe.com https://*.js.stripe.com`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "media-src 'self' blob: https:",
