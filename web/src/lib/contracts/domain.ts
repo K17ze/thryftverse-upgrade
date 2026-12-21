@@ -187,6 +187,19 @@ export interface Listing {
    *  migration 328) — scalar values only; the PDP evidence ledger resolves
    *  keys like colour/measurements/provenance from this map. */
   attributes?: Record<string, string | number | boolean> | null;
+  /** Seller-declared colour — the listings.attributes 'colour' value the
+   *  backend projects into listings.colour (migration 418, lowercased).
+   *  Null/absent means the row declares no colour; the colour facet and
+   *  any tile chrome read only what the row states, never a text guess. */
+  colour?: string | null;
+  /** Seller-declared material — same projection, listings.material. */
+  material?: string | null;
+  /** Platform buyer-protection fee at the row's price — server-computed by
+   *  lib/orderPricing.ts on the list wires (the same formula the PDP
+   *  commerce block and checkout quote use). The tile's "incl. protection"
+   *  figure reads this (or the commerce block's verifiable sum), never a
+   *  client-side rate. Absent when the wire didn't project it. */
+  buyerProtectionFeeGbp?: number | null;
   /** Real authentication pipeline state (commerce block) — 'verified'
    *  carries the badge label; 'in_progress' means a request is live;
    *  'eligible'/'not_offered' make no public claim. */
@@ -294,7 +307,15 @@ export function mapListingToDiscoverySummary(source: Listing): DiscoveryListingS
     condition: source.condition ?? null,
     price: source.price ?? null,
     originalPrice: source.originalPrice,
-    priceWithProtection: source.priceWithProtection,
+    // The commerce block's verifiable sum wins; the list wires' server-
+    // computed fee (migration-418 wave) derives the same figure when the
+    // summary was built from a list row. Both are server truth — the tile
+    // never re-derives a rate.
+    priceWithProtection:
+      source.priceWithProtection ??
+      (typeof source.buyerProtectionFeeGbp === 'number' && source.price != null
+        ? source.price + source.buyerProtectionFeeGbp
+        : undefined),
     images: source.images,
     media: source.media,
     mediaAspectRatio: source.mediaAspectRatio ?? null,

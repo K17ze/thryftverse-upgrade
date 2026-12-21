@@ -213,15 +213,15 @@ export function RefinedResults({
   }, [listings, filters, sort, relevanceScores, serverOrdered]);
   const activeCount = countActiveFilters(filters);
   // The toolbar count — the backend's catalogue total when it reports
-  // one, otherwise the loaded set's length. Exception: colour, on-sale,
-  // open-to-offers and free-delivery are client-only facets (no backend
-  // params exist), so over a server-ordered set the honest count is the
-  // filtered subset the grid actually shows, not the catalogue total.
+  // one, otherwise the loaded set's length. Exception: on-sale and
+  // free-delivery are client-only facets (no backend params exist), so
+  // over a server-ordered set the honest count is the filtered subset the
+  // grid actually shows, not the catalogue total. Colour and material
+  // joined the wire with migration 418 — their filtered total IS the
+  // catalogue total, so they no longer force the subset exception.
   const displayCount =
     serverOrdered &&
-    (filters.colours.length > 0 ||
-      filters.onSale ||
-      filters.openToOffers ||
+    (filters.onSale ||
       filters.freeDelivery)
       ? filtered.length
       : (totalCount ?? filtered.length);

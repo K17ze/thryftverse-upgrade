@@ -85,7 +85,9 @@
       "backHint": "Önceki ekrana döner"
     },
     "filters": {
-      "removeSellerRating": "Satıcı puanı filtresini kaldır"
+      "removeSellerRating": "Satıcı puanı filtresini kaldır",
+      "removeColour": "Rengi kaldır {{value}}",
+      "removeMaterial": "Malzemeyi kaldır {{value}}"
     }
   },
   "home": {
@@ -139,7 +141,8 @@
     "grid": {
       "endOfList": "Sona ulaştınız",
       "emptyTitle": "Burada henüz bir şey yok"
-    }
+    },
+    "inclProtection": "{{price}} koruma dahil"
   },
   "browse": {
     "results": {
@@ -168,7 +171,9 @@
       "condition": "Durum",
       "priceRange": "Fiyat",
       "sellerRating": "Satıcı puanı",
-      "advanced": "Gelişmiş"
+      "advanced": "Gelişmiş",
+      "colour": "Renk",
+      "material": "Malzeme"
     },
     "brands": {
       "clear": "Temizle"
@@ -199,6 +204,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ ve üzeri",
       "clearAll": "Tümünü temizle"
+    },
+    "declared": {
+      "empty": "Bu kapsamda henüz bildirilmiş bir şey yok",
+      "seeAll": "Tümünü gör ({{count}})",
+      "showLess": "Daha az göster",
+      "toggleA11y": "{{section}} {{value}} değiştir"
     }
   },
   "search": {

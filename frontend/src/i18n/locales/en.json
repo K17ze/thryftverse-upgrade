@@ -121,7 +121,9 @@
       "openToOffers": "Open to offers",
       "removeOffers": "Remove the offers filter",
       "removeSellerRating": "Remove the seller rating filter",
-      "clearAllA11y": "Clear all filters"
+      "clearAllA11y": "Clear all filters",
+      "removeColour": "Remove colour {{value}}",
+      "removeMaterial": "Remove material {{value}}"
     },
     "errors": {
       "sessionChangedRetry": "Your session changed. Please try again.",
@@ -256,6 +258,7 @@
     "tileOpenHint": "Opens item details. Long press to preview this listing",
     "photoUnavailable": "Photo unavailable",
     "wasPrice": "was {{price}}",
+    "inclProtection": "{{price}} incl. protection",
     "savedState": "Saved",
     "saveItem": "Save item",
     "removeSaved": "Remove from saved",
@@ -426,7 +429,9 @@
       "sellerRating": "Seller rating",
       "advanced": "Advanced",
       "expand": "Expand {{section}}",
-      "collapse": "Collapse {{section}}"
+      "collapse": "Collapse {{section}}",
+      "colour": "Colour",
+      "material": "Material"
     },
     "sortOptions": {
       "recommended": "Best Match",
@@ -517,6 +522,12 @@
       "sellerRating": "{{rating}}★ & up",
       "clearAll": "Clear all",
       "clearAllA11y": "Clear all filters"
+    },
+    "declared": {
+      "empty": "Nothing declared in this scope yet",
+      "seeAll": "See all ({{count}})",
+      "showLess": "Show less",
+      "toggleA11y": "Toggle {{section}} {{value}}"
     }
   },
   "search": {

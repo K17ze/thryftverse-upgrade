@@ -99,6 +99,8 @@ export function useBrowseBackendListings({
       browseFilters.query.trim().length > 0 ||
       browseFilters.brands.length > 0 ||
       browseFilters.sizes.length > 0 ||
+      browseFilters.colours.length > 0 ||
+      browseFilters.materials.length > 0 ||
       browseFilters.condition !== 'Any' ||
       browseFilters.priceMin != null ||
       browseFilters.priceMax != null ||
@@ -130,6 +132,11 @@ export function useBrowseBackendListings({
       subcategory: subcategoryToken || undefined,
       brands: browseFilters.brands.length > 0 ? browseFilters.brands : undefined,
       sizes: browseFilters.sizes.length > 0 ? browseFilters.sizes : undefined,
+      // Declared colour/material (migration 418) — CSV against the generated
+      // columns; the server applies them before pagination like every other
+      // sent dimension, so nothing here is re-narrowed on the client.
+      colours: browseFilters.colours.length > 0 ? browseFilters.colours : undefined,
+      materials: browseFilters.materials.length > 0 ? browseFilters.materials : undefined,
       condition: browseFilters.condition !== 'Any' ? browseFilters.condition : undefined,
       minPrice: browseFilters.priceMin ?? undefined,
       maxPrice: browseFilters.priceMax ?? undefined,

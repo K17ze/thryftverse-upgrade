@@ -14,6 +14,10 @@
 export interface SavedSearchFilterLike {
   brands?: readonly string[] | null;
   sizes?: readonly string[] | null;
+  /** Declared colour/material (migration 418) — part of the saved identity
+   *  so two searches differing only in a declared facet stay distinct. */
+  colours?: readonly string[] | null;
+  materials?: readonly string[] | null;
   condition?: string | null;
   conditions?: readonly string[] | null;
   sort?: string | null;
@@ -34,6 +38,8 @@ export interface SavedSearchFilterLike {
 export interface BrowseFilterLike {
   brands?: readonly string[] | null;
   sizes?: readonly string[] | null;
+  colours?: readonly string[] | null;
+  materials?: readonly string[] | null;
   condition?: string | null;
   sort?: string | null;
   priceMin?: number | null;
@@ -73,11 +79,13 @@ function canonicalExtra(value: unknown): unknown {
  * null/false so a missing key and an explicit default compare equal.
  */
 export function savedSearchFilterSignature(filters: SavedSearchFilterLike): string {
-  const { brands, sizes, condition, conditions, sort, minPrice, maxPrice, priceMin, priceMax,
+  const { brands, sizes, colours, materials, condition, conditions, sort, minPrice, maxPrice, priceMin, priceMax,
     category, categories, includeSold, openToOffers, minSellerRating, ...extra } = filters;
   return JSON.stringify({
     b: sortedCopy(brands),
     s: sortedCopy(sizes),
+    col: sortedCopy(colours),
+    mat: sortedCopy(materials),
     c: condition ?? null,
     cs: sortedCopy(conditions),
     so: sort ?? null,
@@ -97,6 +105,8 @@ export function browseFilterSignature(filters: BrowseFilterLike): string {
   return savedSearchFilterSignature({
     brands: filters.brands,
     sizes: filters.sizes,
+    colours: filters.colours,
+    materials: filters.materials,
     condition: filters.condition,
     sort: filters.sort,
     minPrice: filters.priceMin,
@@ -117,7 +127,10 @@ export function savedSearchIdentityKey(query: string, filters: SavedSearchFilter
  *  filter contract. Never silently widen a search saved by another client. */
 export function hasUnsupportedNativeSavedSearchFilters(filters: SavedSearchFilterLike): boolean {
   if ((filters.conditions?.length ?? 0) > 0 || (filters.categories?.length ?? 0) > 0 || filters.includeSold === true) return true;
-  const known = new Set(['brands', 'sizes', 'condition', 'conditions', 'sort', 'minPrice', 'maxPrice',
+  // colours/materials joined the known set with migration 418 — native
+  // browse replays them on the wire now, so a saved search carrying them
+  // is no longer "unsupported" and must not be refused replay.
+  const known = new Set(['brands', 'sizes', 'colours', 'materials', 'condition', 'conditions', 'sort', 'minPrice', 'maxPrice',
     'priceMin', 'priceMax', 'category', 'categories', 'includeSold', 'openToOffers', 'minSellerRating']);
   return Object.entries(filters).some(([key, value]) => {
     if (known.has(key) || value == null || value === false || value === '') return false;

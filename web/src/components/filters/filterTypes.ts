@@ -91,6 +91,13 @@ export const CONDITION_OPTIONS: ListingCondition[] = [
   'Satisfactory',
 ];
 
+/** eBay "Seller rating" refinement floors — one-decimal rungs shared by the
+ *  rail and the sheet. The server compares the UNROUNDED published-review
+ *  average, and an unrated seller never passes any floor (no rating is not
+ *  a good rating), so the options state floors, not stars. No counts ride
+ *  these rows: the facet engine tallies option values, not floors. */
+export const SELLER_RATING_FLOORS = [4.5, 4, 3, 2, 1] as const;
+
 export interface ListingFilters {
   conditions: ListingCondition[];
   priceMin: number | null;
@@ -101,8 +108,14 @@ export interface ListingFilters {
   sizes: string[];
   /** Brand names — multi-select, OR'd substring match. */
   brands: string[];
-  /** Canonical COLOR_VOCAB names — multi-select, OR'd. */
+  /** Selected colours — multi-select, OR'd. Vocabulary names when the value
+   *  matches COLOR_VOCAB; otherwise the seller-declared value verbatim
+   *  (migration 418 made the server's declared-colour vocabulary the
+   *  authority — the URL must carry what the rail offered). */
   colours: string[];
+  /** Selected declared materials — multi-select, OR'd. The server owns the
+   *  vocabulary (listings.material, migration 418); values ride verbatim. */
+  materials: string[];
   /** Sold listings are excluded unless this is on — eBay "Sold items". */
   includeSold: boolean;
   /** Depop "On sale" — keep only marked-down listings (originalPrice
@@ -117,6 +130,10 @@ export interface ListingFilters {
    *  (hasFreeDelivery). Client-only: /listings and /search/listings don't
    *  emit a postage filter param today. */
   freeDelivery: boolean;
+  /** eBay "Seller rating" floor — keep only listings whose seller's
+   *  published-review average is at or above this (0–5). Server-backed on
+   *  all three result routes (unrated sellers never pass, even at 0). */
+  minSellerRating: number | null;
 }
 
 export const EMPTY_FILTERS: ListingFilters = {
@@ -127,10 +144,12 @@ export const EMPTY_FILTERS: ListingFilters = {
   sizes: [],
   brands: [],
   colours: [],
+  materials: [],
   includeSold: false,
   onSale: false,
   openToOffers: false,
   freeDelivery: false,
+  minSellerRating: null,
 };
 
 /** Badge count on the filter entry point — one per selected value. */
@@ -142,10 +161,12 @@ export function countActiveFilters(f: ListingFilters): number {
     f.sizes.length +
     f.brands.length +
     f.colours.length +
+    f.materials.length +
     (f.includeSold ? 1 : 0) +
     (f.onSale ? 1 : 0) +
     (f.openToOffers ? 1 : 0) +
-    (f.freeDelivery ? 1 : 0)
+    (f.freeDelivery ? 1 : 0) +
+    (f.minSellerRating != null ? 1 : 0)
   );
 }
 
@@ -189,6 +210,38 @@ export function listingColourNames(l: Listing): string[] {
   return COLOR_VOCAB.filter((c) =>
     c.aliases.some((a) => mentionsWord(text, a)),
   ).map((c) => c.name);
+}
+
+/** The colour names a listing PROVES — the declared attribute first (the
+ *  seller's own statement, migration 418's projection), the text heuristic
+ *  only as the fallback for rows that declare nothing. Facet counting,
+ *  client-side narrowing and the tile's colour chrome all read this one
+ *  resolver, so no surface can claim a colour the row doesn't state. */
+export function listingProvenColourNames(l: Listing): string[] {
+  const declared = typeof l.colour === 'string' ? l.colour.trim() : '';
+  if (declared) return [declared];
+  return listingColourNames(l);
+}
+
+/** The material a listing declares — the column projection first, the
+ *  attributes map as the detail payload's spelling of the same fact.
+ *  Null when the row declares nothing (never guessed from text). */
+export function listingDeclaredMaterial(l: Listing): string | null {
+  if (typeof l.material === 'string' && l.material.trim()) {
+    return l.material.trim().toLowerCase();
+  }
+  const fromAttributes = l.attributes?.material;
+  if (typeof fromAttributes === 'string' && fromAttributes.trim()) {
+    return fromAttributes.trim().toLowerCase();
+  }
+  return null;
+}
+
+/** Display formatting for server facet values — the generated columns store
+ *  lowercased values; a rail option reads better title-cased. Pure display:
+ *  the selected VALUE stays the stored lowercase string the server binds. */
+export function titleCaseFacetLabel(value: string): string {
+  return value.replace(/(^|\s|\/|-)\S/g, (match) => match.toUpperCase());
 }
 
 /** On-sale predicate — a real compare-at baseline above the current
@@ -250,10 +303,21 @@ export function applyListingFilters(
     ) {
       return false;
     }
-    if (f.colours.length > 0) {
-      const named = listingColourNames(l);
-      if (!f.colours.some((c) => named.includes(c))) return false;
+  if (f.colours.length > 0) {
+    // Declared-first proof (listingProvenColourNames) — a row that states
+    // its colour is matched on the statement; the text heuristic only
+    // qualifies rows that declare nothing.
+    const named = listingProvenColourNames(l).map((n) => n.toLowerCase());
+    if (!f.colours.some((c) => named.includes(c.trim().toLowerCase()))) return false;
+  }
+  if (f.materials.length > 0) {
+    // Declared material only — a row that declares no material never
+    // qualifies for a material selection (exact match, like the server).
+    const declared = listingDeclaredMaterial(l);
+    if (!declared || !f.materials.some((m) => m.trim().toLowerCase() === declared)) {
+      return false;
     }
+  }
     // On sale = a real markdown — the listing carries a was-price that
     // exceeds its current price. No baseline, no discount claim.
     if (f.onSale && !isOnSale(l)) return false;
@@ -263,6 +327,17 @@ export function applyListingFilters(
     // Free delivery — seller-covered postage or a declared £0 fixture
     // (hasFreeDelivery); buyer-paid and undeclared postage don't qualify.
     if (f.freeDelivery && !hasFreeDelivery(l)) return false;
+    // Seller-rating floor — the same "no rating is not a good rating"
+    // rule the server applies (unrated sellers never pass, even at 0).
+    // The card's rating is the one-decimal display value; comparing it
+    // here can only be as strict as the server's unrounded comparison
+    // (round-half-up of an average at or above a one-decimal floor is
+    // never below that floor), so this narrowing never drops a row the
+    // server kept — it makes fixture mode honest about the same rule.
+    if (f.minSellerRating != null) {
+      const rating = l.seller?.rating;
+      if (rating == null || rating < f.minSellerRating) return false;
+    }
     return true;
   });
 }
@@ -389,12 +464,14 @@ export const FILTER_PARAM_KEYS = [
   'brand',
   'size',
   'colour',
+  'material',
   'min',
   'max',
   'sold',
   'sale',
   'offers',
   'freeship',
+  'rating',
 ] as const;
 
 /** ','-joined list where each item was encodeURIComponent'd — a literal
@@ -417,8 +494,6 @@ function joinList(values: string[]): string {
   return values.map((v) => encodeURIComponent(v)).join(',');
 }
 
-const COLOUR_NAMES = new Set(COLOR_VOCAB.map((c) => c.name.toLowerCase()));
-
 /**
  * Parse facet params into a full filter set. Unknown values are dropped
  * rather than guessed — a misspelled condition or colour names nothing,
@@ -433,15 +508,28 @@ export function filtersFromParams(
   );
   const min = params.get('min');
   const max = params.get('max');
-  const rawColours = splitList(params.get('colour'));
+  // Colour values: vocabulary names canonicalise to the vocab spelling;
+  // anything else passes through verbatim — since migration 418 the
+  // SERVER's declared-colour vocabulary is the authority, and dropping a
+  // declared value the rail offered would make the URL unshareable.
+  const rawColours = splitList(params.get('colour')).map((c) => {
+    const vocab = COLOR_VOCAB.find(
+      (v) => v.name.toLowerCase() === c.trim().toLowerCase(),
+    );
+    return vocab ? vocab.name : c.trim();
+  }).filter(Boolean);
+  const materials = splitList(params.get('material')).map((m) => m.trim()).filter(Boolean);
+  const rawRating = params.get('rating');
+  const ratingNum = rawRating != null && rawRating.trim() !== '' ? Number(rawRating) : NaN;
+  const minSellerRating =
+    Number.isFinite(ratingNum) && ratingNum >= 0 && ratingNum <= 5 ? ratingNum : null;
   return {
     conditions,
     categories: splitList(params.get('category')),
     brands: splitList(params.get('brand')),
     sizes: splitList(params.get('size')),
-    colours: rawColours.filter((c) => COLOUR_NAMES.has(c.toLowerCase())).map(
-      (c) => COLOR_VOCAB.find((v) => v.name.toLowerCase() === c.toLowerCase())!.name,
-    ),
+    colours: rawColours,
+    materials,
     priceMin: min != null && !Number.isNaN(Number(min)) ? Number(min) : null,
     priceMax: max != null && !Number.isNaN(Number(max)) ? Number(max) : null,
     includeSold: params.get('sold') === '1' || params.get('sold') === 'true',
@@ -450,6 +538,7 @@ export function filtersFromParams(
       params.get('offers') === '1' || params.get('offers') === 'true',
     freeDelivery:
       params.get('freeship') === '1' || params.get('freeship') === 'true',
+    minSellerRating,
   };
 }
 
@@ -470,12 +559,14 @@ export function writeFilterParams(
   if (f.brands.length > 0) sp.set('brand', joinList(f.brands));
   if (f.sizes.length > 0) sp.set('size', joinList(f.sizes));
   if (f.colours.length > 0) sp.set('colour', joinList(f.colours));
+  if (f.materials.length > 0) sp.set('material', joinList(f.materials));
   if (f.priceMin != null) sp.set('min', String(f.priceMin));
   if (f.priceMax != null) sp.set('max', String(f.priceMax));
   if (f.includeSold) sp.set('sold', '1');
   if (f.onSale) sp.set('sale', '1');
   if (f.openToOffers) sp.set('offers', '1');
   if (f.freeDelivery) sp.set('freeship', '1');
+  if (f.minSellerRating != null) sp.set('rating', String(f.minSellerRating));
 }
 
 /**
@@ -510,11 +601,19 @@ export function coerceFilters(raw: unknown): ListingFilters {
     sizes: strArr(r.sizes ?? r.size),
     brands: strArr(r.brands ?? r.brand),
     colours: strArr(r.colours),
+    materials: strArr(r.materials ?? r.material),
     includeSold: r.includeSold === true,
     onSale: r.onSale === true,
     // Wire spellings a saved search could carry — offers/freeDelivery on
     // web saves, plus the native-style snake_case if one lands.
     openToOffers: r.openToOffers === true || r.acceptsOffers === true,
     freeDelivery: r.freeDelivery === true || r.freeShipping === true,
+    minSellerRating:
+      typeof r.minSellerRating === 'number' &&
+      Number.isFinite(r.minSellerRating) &&
+      r.minSellerRating >= 0 &&
+      r.minSellerRating <= 5
+        ? r.minSellerRating
+        : null,
   };
 }

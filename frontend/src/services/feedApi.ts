@@ -219,6 +219,14 @@ export interface SearchApiResult {
     /** Promotion id on promoted units — posted to /promotions/:id/click on
      *  tap-through. Absent on organic rows. */
     promotionId?: string | null;
+    /** Declared colour/material (migration 418) — the search route projects
+     *  the generated columns; a row that declares neither stays null. */
+    colour?: string | null;
+    material?: string | null;
+    /** Platform buyer-protection fee at the row's price — server-computed
+     *  (lib/orderPricing.ts). The card's inclusive figure reads this, never
+     *  a client-side rate. */
+    buyerProtectionFeeGbp?: number | null;
   }>;
   /** Authoritative count of matching catalogue items before paging. */
   total?: number;
@@ -340,6 +348,10 @@ export interface ListingSearchFilters {
   /** Multi-select filters — serialized as comma-separated lists. */
   brands?: string[];
   sizes?: string[];
+  /** Multi-select declared colour/material (migration 418) — CSV against
+   *  the generated columns; exact match, union semantics like brands. */
+  colours?: string[];
+  materials?: string[];
   priceMin?: number;
   priceMax?: number;
   /** "Open to offers" facet — true filters to listings whose seller

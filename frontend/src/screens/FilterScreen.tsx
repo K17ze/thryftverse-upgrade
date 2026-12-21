@@ -38,6 +38,7 @@ import { FilterSortSection } from '../components/filters/FilterSortSection';
 import { FilterBrandSection, type BrandOption } from '../components/filters/FilterBrandSection';
 import { FilterSizeSection } from '../components/filters/FilterSizeSection';
 import { FilterConditionSection } from '../components/filters/FilterConditionSection';
+import { FilterDeclaredSection, type DeclaredOption } from '../components/filters/FilterDeclaredSection';
 import { FilterPriceRange } from '../components/filters/FilterPriceRange';
 import { FilterOptionRow } from '../components/filters/FilterOptionRow';
 import { FilterSection } from '../components/filters/FilterSection';
@@ -191,6 +192,10 @@ export default function FilterScreen() {
     toggleBrand,
     selectedSizes,
     toggleSize,
+    selectedColours,
+    toggleColour,
+    selectedMaterials,
+    toggleMaterial,
     selectedCondition,
     setSelectedCondition,
     priceMin,
@@ -226,12 +231,16 @@ export default function FilterScreen() {
     query: searchQuery,
     brands: [...selectedBrands].sort(),
     sizes: [...selectedSizes].sort(),
+    // Declared colour/material (migration 418) — the facet counts must
+    // respect the same scope the result surface filters.
+    colours: [...selectedColours].sort(),
+    materials: [...selectedMaterials].sort(),
     condition: selectedCondition === 'Any' ? undefined : selectedCondition,
     priceMin: parsedMin ?? undefined,
     priceMax: parsedMax ?? undefined,
     acceptsOffers: openToOffers || undefined,
     minSellerRating: sellerRating ?? undefined,
-  }), [searchQuery, selectedBrands, selectedSizes, selectedCondition, parsedMin, parsedMax, openToOffers, sellerRating]);
+  }), [searchQuery, selectedBrands, selectedSizes, selectedColours, selectedMaterials, selectedCondition, parsedMin, parsedMax, openToOffers, sellerRating]);
   // The price histogram rides the same live scope as the catalogue facets —
   // MINUS the price bounds (the web's facet-scope rule: the histogram IS
   // the domain, so it describes the set under the non-price facets and a
@@ -241,10 +250,12 @@ export default function FilterScreen() {
     query: searchQuery,
     brands: [...selectedBrands].sort(),
     sizes: [...selectedSizes].sort(),
+    colours: [...selectedColours].sort(),
+    materials: [...selectedMaterials].sort(),
     condition: selectedCondition === 'Any' ? undefined : selectedCondition,
     acceptsOffers: openToOffers || undefined,
     minSellerRating: sellerRating ?? undefined,
-  }), [searchQuery, selectedBrands, selectedSizes, selectedCondition, openToOffers, sellerRating]);
+  }), [searchQuery, selectedBrands, selectedSizes, selectedColours, selectedMaterials, selectedCondition, openToOffers, sellerRating]);
   const priceHistogram = usePriceHistogram(priceHistogramRequest, useLiveCatalogue);
   const catalogue = useCatalogueFilterFacets(catalogueRequest, useLiveCatalogue && !priceInvalid);
   const brandMatches = catalogue.groups?.brands;
@@ -415,11 +426,73 @@ export default function FilterScreen() {
     query: browseFilters.query,
     selectedBrands,
     selectedSizes,
+    selectedColours,
+    selectedMaterials,
     selectedCondition,
     priceMin,
     priceMax,
     openToOffers,
     minSellerRating: sellerRating });
+
+  // Declared colour/material options (migration 418). Live search mode reads
+  // the server facet (catalogue-wide counts under the current scope); browse
+  // mode derives from the loaded snapshot with local self-relaxed counts —
+  // the same two-source rule the brand/size sections follow. Selected values
+  // missing from the option list stay visible so they can be deselected.
+  // These memos read facetCounts, so they sit AFTER its declaration — a
+  // dependency array evaluated before the declaration would be a TDZ error.
+  const liveColourMatches = catalogue.data?.groups.colours;
+  const liveMaterialMatches = catalogue.data?.groups.materials;
+  const colourOptions = React.useMemo<DeclaredOption[]>(() => {
+    const fromServer = useLiveCatalogue ? liveColourMatches?.options : undefined;
+    const seen = new Map<string, DeclaredOption>();
+    if (fromServer) {
+      for (const option of fromServer) {
+        seen.set(option.value.toLowerCase(), { value: option.value, label: option.label, count: option.count });
+      }
+    } else {
+      for (const listing of listings) {
+        const declared = listing.colour?.trim();
+        if (!declared) continue;
+        const key = declared.toLowerCase();
+        if (!seen.has(key)) {
+          seen.set(key, { value: declared, label: declared, count: facetCounts.colourCounts[key] ?? 0 });
+        }
+      }
+    }
+    for (const selected of selectedColours) {
+      const key = selected.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.set(key, { value: selected.trim(), label: selected.trim(), count: null });
+      }
+    }
+    return [...seen.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label));
+  }, [useLiveCatalogue, liveColourMatches, listings, facetCounts.colourCounts, selectedColours]);
+  const materialOptions = React.useMemo<DeclaredOption[]>(() => {
+    const fromServer = useLiveCatalogue ? liveMaterialMatches?.options : undefined;
+    const seen = new Map<string, DeclaredOption>();
+    if (fromServer) {
+      for (const option of fromServer) {
+        seen.set(option.value.toLowerCase(), { value: option.value, label: option.label, count: option.count });
+      }
+    } else {
+      for (const listing of listings) {
+        const declared = listing.material?.trim();
+        if (!declared) continue;
+        const key = declared.toLowerCase();
+        if (!seen.has(key)) {
+          seen.set(key, { value: declared, label: declared, count: facetCounts.materialCounts[key] ?? 0 });
+        }
+      }
+    }
+    for (const selected of selectedMaterials) {
+      const key = selected.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.set(key, { value: selected.trim(), label: selected.trim(), count: null });
+      }
+    }
+    return [...seen.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label));
+  }, [useLiveCatalogue, liveMaterialMatches, listings, facetCounts.materialCounts, selectedMaterials]);
 
   const handleApply = () => {
     if (priceInvalid) return;
@@ -427,6 +500,8 @@ export default function FilterScreen() {
       sort: activeSort,
       brands: selectedBrands,
       sizes: selectedSizes,
+      colours: selectedColours,
+      materials: selectedMaterials,
       condition: selectedCondition as typeof browseFilters.condition,
       priceMin: parsedMin,
       priceMax: parsedMax,
@@ -440,6 +515,12 @@ export default function FilterScreen() {
     }
     for (const size of selectedSizes) {
       track('filter_applied', { filter_name: 'size', filter_value: size });
+    }
+    for (const colour of selectedColours) {
+      track('filter_applied', { filter_name: 'colour', filter_value: colour });
+    }
+    for (const material of selectedMaterials) {
+      track('filter_applied', { filter_name: 'material', filter_value: material });
     }
     if (selectedCondition !== 'Any') {
       track('filter_applied', { filter_name: 'condition', filter_value: selectedCondition });
@@ -489,6 +570,20 @@ export default function FilterScreen() {
         a11yRemoveLabel: t('applied.removeA11y', { value: size }),
         onRemove: () => toggleSize(size) });
     }
+    for (const colour of selectedColours) {
+      chips.push({
+        key: `colour:${colour.toLowerCase()}`,
+        label: colour,
+        a11yRemoveLabel: t('applied.removeA11y', { value: colour }),
+        onRemove: () => toggleColour(colour) });
+    }
+    for (const material of selectedMaterials) {
+      chips.push({
+        key: `material:${material.toLowerCase()}`,
+        label: material,
+        a11yRemoveLabel: t('applied.removeA11y', { value: material }),
+        onRemove: () => toggleMaterial(material) });
+    }
     if (selectedCondition !== 'Any') {
       chips.push({
         key: 'condition',
@@ -535,6 +630,8 @@ export default function FilterScreen() {
     sortLabel,
     selectedBrands,
     selectedSizes,
+    selectedColours,
+    selectedMaterials,
     selectedCondition,
     sellerRating,
     priceMin,
@@ -545,6 +642,8 @@ export default function FilterScreen() {
     setActiveSort,
     toggleBrand,
     toggleSize,
+    toggleColour,
+    toggleMaterial,
     setSelectedCondition,
     setSellerRating,
     setPriceMin,
@@ -687,6 +786,32 @@ export default function FilterScreen() {
                   onToggleSize={toggleSize}
                   counts={useLiveCatalogue ? undefined : facetCounts.sizeCounts}
                   catalogueCounts={catalogueSizeCounts}
+                />
+
+                {/* Declared colour/material (migration 418) — Vinted's
+                    standing facets. Live mode counts come from the server
+                    facet under the current scope; browse mode from the
+                    loaded snapshot. A row that declares nothing never
+                    appears as an option. */}
+                <FilterDeclaredSection
+                  sectionKey="colour"
+                  expanded={expandedSections.has('colour')}
+                  onToggle={() => toggleSection('colour')}
+                  options={colourOptions}
+                  selected={selectedColours}
+                  onToggleValue={toggleColour}
+                  counts={useLiveCatalogue ? undefined : facetCounts.colourCounts}
+                  countsKnown={!useLiveCatalogue || (!catalogue.loading && !catalogue.failed)}
+                />
+                <FilterDeclaredSection
+                  sectionKey="material"
+                  expanded={expandedSections.has('material')}
+                  onToggle={() => toggleSection('material')}
+                  options={materialOptions}
+                  selected={selectedMaterials}
+                  onToggleValue={toggleMaterial}
+                  counts={useLiveCatalogue ? undefined : facetCounts.materialCounts}
+                  countsKnown={!useLiveCatalogue || (!catalogue.loading && !catalogue.failed)}
                 />
 
                 <FilterConditionSection

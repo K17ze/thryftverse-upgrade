@@ -83,6 +83,21 @@ export function createOnMediaPriceStyles(colors: ThemeColors) {
       textShadowColor: colors.overlay,
       textShadowOffset: PRICE_GLYPH_SHADOW_OFFSET,
       textShadowRadius: 3 } as TextStyle,
+    // Fee-inclusive total (migration-418 wave) — the Vinted tile grammar:
+    // the base price stays the financial ceiling; the "incl. protection"
+    // figure rides beside it in the SAME meta role and ink as the struck
+    // original, WITHOUT the line-through (it is a total, not a former
+    // price). One row, one glance — no new metadata line.
+    priceInclOnMedia: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.scrimTextSecondary,
+      fontVariant: ['tabular-nums'],
+      textShadowColor: colors.overlay,
+      textShadowOffset: PRICE_GLYPH_SHADOW_OFFSET,
+      textShadowRadius: 3 } as TextStyle,
   });
 }
 

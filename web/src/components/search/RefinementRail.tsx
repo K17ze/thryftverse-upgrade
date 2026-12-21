@@ -16,12 +16,13 @@ import { Icon } from '@/components/ui/Icon';
 import { RadioMark } from '@/components/ui/CheckMark';
 import { useCategoryDirectory } from './useCategoryDirectory';
 import type { Listing, ListingCondition } from '@/lib/contracts/domain';
-import type { ListingFilters } from '@/components/filters/filterTypes';
+import { SELLER_RATING_FLOORS, type ListingFilters } from '@/components/filters/filterTypes';
 import {
   categoryFacets,
   colourFacets,
   conditionFacets,
   freeDeliveryFacetCount,
+  materialFacets,
   offersFacetCount,
   optionsWithSelected,
   saleFacetCount,
@@ -228,11 +229,25 @@ export function RefinementRail({
       {
         key: 'colour',
         title: 'Colour',
-        options: colourFacets(listings, filters, matchMode),
+        // Server-backed since migration 418: the declared-colour facet
+        // (listings.colour) with catalogue-wide self-relaxed counts. The
+        // held-set text heuristic remains the fixture/degraded fallback.
+        options: catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.colours, filters.colours, 'colour', !catalogueFacets.pending && !catalogueFacets.failed) : colourFacets(listings, filters, matchMode),
         isSelected: (o) =>
           filters.colours.some((c) => c.toLowerCase() === o.value.toLowerCase()),
         toggle: (o) =>
           onChange({ ...filters, colours: toggleValue(filters.colours, o.value) }),
+      },
+      {
+        key: 'material',
+        title: 'Material',
+        // Declared material (listings.material, migration 418) — the
+        // secondhand-market trust dimension Vinted keeps standing.
+        options: catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.materials, filters.materials, 'material', !catalogueFacets.pending && !catalogueFacets.failed) : materialFacets(listings, filters, matchMode),
+        isSelected: (o) =>
+          filters.materials.some((m) => m.toLowerCase() === o.value.toLowerCase()),
+        toggle: (o) =>
+          onChange({ ...filters, materials: toggleValue(filters.materials, o.value) }),
       },
       {
         key: 'condition',
@@ -248,6 +263,24 @@ export function RefinementRail({
               : [...filters.conditions, c],
           });
         },
+      },
+      {
+        // eBay "Seller rating" — single-select floor, radio semantics.
+        // Selecting a rung replaces the floor; re-selecting clears it.
+        key: 'rating',
+        title: 'Seller rating',
+        options: SELLER_RATING_FLOORS.map((floor) => ({
+          value: String(floor),
+          label: `${floor} & up`,
+          count: null,
+        })),
+        isSelected: (o) => filters.minSellerRating === Number(o.value),
+        toggle: (o) =>
+          onChange({
+            ...filters,
+            minSellerRating:
+              filters.minSellerRating === Number(o.value) ? null : Number(o.value),
+          }),
       },
       {
         // eBay "Show only" grammar — marked-down, offerable, free-
@@ -305,7 +338,7 @@ export function RefinementRail({
   // ("On sale", "Sold items") remain discoverable.
   const activeGroups = groups.filter(
     (g) =>
-      (g.options.length > 0 || g.key in optionSearch || (!!catalogueFacets && (g.key === 'brand' || g.key === 'size'))) &&
+      (g.options.length > 0 || g.key in optionSearch || (!!catalogueFacets && (g.key === 'brand' || g.key === 'size' || g.key === 'colour' || g.key === 'material'))) &&
       (g.key !== 'sold' ||
         g.options.some((o) => (o.count ?? 0) > 0 || g.isSelected(o))),
   );
@@ -480,13 +513,15 @@ export function RefinementRail({
                       <FacetOptionRow
                         key={o.value}
                         option={o}
-                        countsKnown={catalogueFacets && (group.key === 'brand' || group.key === 'size') ? !catalogueFacets.pending && !catalogueFacets.failed : countsKnown}
+                        countsKnown={catalogueFacets && (group.key === 'brand' || group.key === 'size' || group.key === 'colour' || group.key === 'material') ? !catalogueFacets.pending && !catalogueFacets.failed : countsKnown}
                         selected={group.isSelected(o)}
                         onToggle={() => group.toggle(o)}
+                        radio={group.key === 'rating'}
+                        showCount={group.key !== 'rating'}
                       />
                     ))}
                   </ul>
-                  {catalogueFacets && group.options.length === 0 && (group.key === 'brand' || group.key === 'size') ? <p className="py-2 text-caption text-text-muted">{catalogueFacets.pending ? 'Loading options…' : catalogueFacets.failed ? 'Options unavailable' : 'No options available'}</p> : null}
+                  {catalogueFacets && group.options.length === 0 && (group.key === 'brand' || group.key === 'size' || group.key === 'colour' || group.key === 'material') ? <p className="py-2 text-caption text-text-muted">{catalogueFacets.pending ? 'Loading options…' : catalogueFacets.failed ? 'Options unavailable' : 'No options available'}</p> : null}
                   {!searching && group.options.length > MAX_VISIBLE ? (
                     <button
                       type="button"

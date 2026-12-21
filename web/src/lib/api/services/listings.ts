@@ -64,12 +64,18 @@ interface ListingsQueryParams {
   sizes?: string[];
   condition?: string;
   conditions?: string[];
+  /** Multi-select declared colour/material — CSV against the migration-418
+   *  generated columns (exact match, union semantics like brands/sizes). */
+  colours?: string[];
+  materials?: string[];
   includeSold?: boolean;
   minPrice?: number;
   maxPrice?: number;
   sustainableOnly?: boolean;
   /** eBay "Accepts offers" — listings.accepts_offers (migration 378). */
   acceptsOffers?: boolean;
+  /** eBay "Seller rating" floor (0-5) — unrated sellers never pass. */
+  minSellerRating?: number;
   sort?: string;
   cursor?: string;
   /** Bookmarkable page anchor (`?page=N` deep links) — the server reads
@@ -87,7 +93,7 @@ export async function fetchListings(
   params: ListingsQueryParams = {},
   signal?: AbortSignal,
 ): Promise<ListingPage> {
-  const { categories, brands, sizes, conditions, includeSold, sustainableOnly, acceptsOffers, page, ...rest } = params;
+  const { categories, brands, sizes, conditions, colours, materials, includeSold, sustainableOnly, acceptsOffers, minSellerRating, page, ...rest } = params;
   const payload = await fetchJson<ListResponse & { total?: number | null }>(
     `/listings${toQuery({
       facetEncoding: 'uri',
@@ -97,9 +103,12 @@ export async function fetchListings(
       brands: encodeFacetCsv(brands),
       sizes: encodeFacetCsv(sizes),
       conditions: encodeFacetCsv(conditions),
+      colours: encodeFacetCsv(colours),
+      materials: encodeFacetCsv(materials),
       includeSold: includeSold || undefined,
       sustainableOnly: sustainableOnly || undefined,
       acceptsOffers: acceptsOffers || undefined,
+      minSellerRating,
     })}`,
     undefined,
     { signal },
@@ -123,11 +132,14 @@ export async function searchListings(
     conditions?: string[];
     brands?: string[];
     sizes?: string[];
+    colours?: string[];
+    materials?: string[];
     priceMin?: number;
     priceMax?: number;
     includeSold?: boolean;
     sustainableOnly?: boolean;
     acceptsOffers?: boolean;
+    minSellerRating?: number;
     sort?: string;
     cursor?: string;
     limit?: number;
@@ -145,11 +157,14 @@ export async function searchListings(
       conditions: encodeFacetCsv(params.conditions),
       brands: encodeFacetCsv(params.brands),
       sizes: encodeFacetCsv(params.sizes),
+      colours: encodeFacetCsv(params.colours),
+      materials: encodeFacetCsv(params.materials),
       priceMin: params.priceMin,
       priceMax: params.priceMax,
       includeSold: params.includeSold || undefined,
       sustainableOnly: params.sustainableOnly || undefined,
       acceptsOffers: params.acceptsOffers || undefined,
+      minSellerRating: params.minSellerRating,
       sort: params.sort,
       page,
       limit,
@@ -199,11 +214,14 @@ export async function fetchPriceHistogram(
     brands?: string[];
     sizes?: string[];
     conditions?: string[];
+    colours?: string[];
+    materials?: string[];
     minPrice?: number;
     maxPrice?: number;
     includeSold?: boolean;
     sustainableOnly?: boolean;
     acceptsOffers?: boolean;
+    minSellerRating?: number;
     buckets?: number;
   } = {},
   signal?: AbortSignal,
@@ -225,11 +243,14 @@ export async function fetchPriceHistogram(
       brands: encodeFacetCsv(params.brands),
       sizes: encodeFacetCsv(params.sizes),
       conditions: encodeFacetCsv(params.conditions),
+      colours: encodeFacetCsv(params.colours),
+      materials: encodeFacetCsv(params.materials),
       minPrice: params.minPrice,
       maxPrice: params.maxPrice,
       includeSold: params.includeSold || undefined,
       sustainableOnly: params.sustainableOnly || undefined,
       acceptsOffers: params.acceptsOffers || undefined,
+      minSellerRating: params.minSellerRating,
       buckets: params.buckets,
     })}`,
     undefined,

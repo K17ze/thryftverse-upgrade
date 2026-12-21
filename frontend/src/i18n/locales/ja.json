@@ -85,7 +85,9 @@
       "backHint": "前の画面に戻ります"
     },
     "filters": {
-      "removeSellerRating": "出品者評価のフィルターを解除"
+      "removeSellerRating": "出品者評価のフィルターを解除",
+      "removeColour": "カラーを削除 {{value}}",
+      "removeMaterial": "素材を削除 {{value}}"
     }
   },
   "home": {
@@ -142,7 +144,8 @@
     "grid": {
       "endOfList": "最後まで表示しました",
       "emptyTitle": "まだここには何もありません"
-    }
+    },
+    "inclProtection": "{{price}} 保護込み"
   },
   "browse": {
     "results": {
@@ -171,7 +174,9 @@
       "condition": "状態",
       "priceRange": "価格",
       "sellerRating": "出品者の評価",
-      "advanced": "詳細設定"
+      "advanced": "詳細設定",
+      "colour": "カラー",
+      "material": "素材"
     },
     "brands": {
       "clear": "クリア"
@@ -202,6 +207,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ 以上",
       "clearAll": "すべて消去"
+    },
+    "declared": {
+      "empty": "この範囲ではまだ宣言された項目はありません",
+      "seeAll": "すべて表示 ({{count}})",
+      "showLess": "少なく表示",
+      "toggleA11y": "{{section}} {{value}} を切り替え"
     }
   },
   "search": {

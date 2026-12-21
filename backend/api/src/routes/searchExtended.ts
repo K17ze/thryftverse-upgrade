@@ -1,4 +1,4 @@
-﻿import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -36,6 +36,7 @@ import {
   type ListingSellerStanding,
 } from '../lib/listingChatCardFacts.js';
 import { computeCatalogueFacets } from '../lib/catalogueFacets.js';
+import { calculatePlatformChargeGbp } from '../lib/orderPricing.js';
 import {
   hashViewerExclusionSet,
   resolveViewerExcludedListingIds,
@@ -73,6 +74,10 @@ export const searchListingsQuerySchema = z.object({
   conditions: z.string().min(1).optional(),
   brands: z.string().min(1).optional(),
   sizes: z.string().min(1).optional(),
+  /** Multi-select declared colour/material — CSV against the migration-418
+   *  generated columns (exact match, union semantics like brands/sizes). */
+  colours: z.string().min(1).optional(),
+  materials: z.string().min(1).optional(),
   priceMin: z.coerce.number().min(0).optional(),
   priceMax: z.coerce.number().min(0).optional(),
   /** Optional floor on the seller's published review average (0-5) â€” the
@@ -172,11 +177,17 @@ export async function computeSearchResults(
   /** Viewer hard-exclusion set (lib/viewerExclusions.ts) — hidden listings
    *  leave the page, the match count and the trgm fallback together. */
   excludeListingIds: string[] | undefined = undefined,
+  /** Declared colour/material multi-select (migration 418 columns) — exact
+   *  match, union semantics. Rides the shared predicate builder so the
+   *  page, the match count and the trgm fallback all describe them. */
+  colours: string[] | undefined = undefined,
+  materials: string[] | undefined = undefined,
 ): Promise<Omit<CachedSearchResult, 'cachedAt' | 'fromCache' | 'stale'>> {
   const offset = (page - 1) * limit;
 
   const filterInput: ListingFilterInput = {
     q, category, categories, condition, conditions, size, brands, sizes,
+    colours, materials,
     priceMin, priceMax, sustainableOnly, includeSold, acceptsOffers,
     excludeListingIds,
   };
@@ -271,6 +282,8 @@ export async function computeSearchResults(
     size: string | null;
     condition: string | null;
     category: string | null;
+    colour: string | null;
+    material: string | null;
     shipping_method?: string | null;
     shipping_payer?: string | null;
     accepts_offers?: boolean | null;
@@ -297,6 +310,8 @@ export async function computeSearchResults(
         l.size,
         l.condition,
         l.category,
+        l.colour,
+        l.material,
         l.shipping_method,
         l.shipping_payer,
         l.accepts_offers,
@@ -379,6 +394,15 @@ export async function computeSearchResults(
           size: row.size,
           condition: row.condition,
           category: row.category,
+          // Declared colour/material (migration 418) — passed through as-is;
+          // a row that declares neither stays null, never guessed from text.
+          colour: row.colour,
+          material: row.material,
+          // The platform buyer-protection fee the checkout will charge on
+          // this row's price — the SAME formula lib/orderPricing.ts owns, so
+          // the tile's "incl. protection" figure can never disagree with the
+          // PDP's commerce block. Server-computed: clients never re-derive.
+          buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
           // Reputation rides the card itself (top-level contract), and the
           // existing seller block's nullable rating/reviewCount slots are
           // filled from the SAME standing so the two can never disagree.
@@ -455,6 +479,8 @@ export async function computeSearchResults(
     size: string | null;
     condition: string | null;
     category: string | null;
+    colour: string | null;
+    material: string | null;
     shipping_method?: string | null;
     shipping_payer?: string | null;
     accepts_offers?: boolean | null;
@@ -468,6 +494,7 @@ export async function computeSearchResults(
         seller_reviews.avg_rating AS seller_rating,
         seller_reviews.review_count AS seller_feedback_count,
         l.brand, l.size, l.condition, l.category,
+        l.colour, l.material,
         l.shipping_method, l.shipping_payer, l.accepts_offers,
         live_a.ends_at AS auction_ends_at,
         live_a.bid_count AS auction_bid_count,
@@ -548,6 +575,9 @@ export async function computeSearchResults(
         size: row.size,
         condition: row.condition,
         category: row.category,
+        colour: row.colour,
+        material: row.material,
+        buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
         sellerRating: standing.sellerRating,
         sellerFeedbackCount: standing.sellerFeedbackCount,
         // Same live-auction + postage projection as the primary leg.
@@ -602,6 +632,11 @@ const priceHistogramQuerySchema = z.object({
   sizes: z.string().min(1).optional(),
   condition: z.string().min(1).optional(),
   conditions: z.string().min(1).optional(),
+  /** Declared colour/material CSV — the facet and histogram statements must
+   *  narrow to the SAME set the result routes filter, or the counts would
+   *  describe a catalogue the buyer is not looking at. */
+  colours: z.string().min(1).optional(),
+  materials: z.string().min(1).optional(),
   /** Both bound spellings ride the wire: /listings uses min/maxPrice,
    *  /search/listings uses priceMin/priceMax â€” either resolves here. */
   minPrice: z.coerce.number().min(0).optional(),
@@ -760,6 +795,14 @@ type SearchListingItem = {
   size: string | null;
   condition: string | null;
   category: string | null;
+  /** Declared colour/material (migration 418) — null when the row declares
+   *  neither. Tiles render only what the row states. */
+  colour: string | null;
+  material: string | null;
+  /** Platform buyer-protection fee at this row's price — lib/orderPricing.ts
+   *  owns the formula; the tile's inclusive figure reads this, never a
+   *  client-side rate. */
+  buyerProtectionFeeGbp: number;
   /** Live-auction + declared-postage projection â€” NULL when the row
    *  carries no live auction or declaration (never fabricated). */
   auctionEndsAt: string | null;
@@ -806,6 +849,9 @@ function toPromotedSearchItem(
     size: row.size,
     condition: row.condition,
     category: row.category,
+    colour: row.colour ?? null,
+    material: row.material ?? null,
+    buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
     // Sponsored units carry the same market/postage projection as organic
     // rows â€” a promoted listing under a live auction must not render
     // less truthfully than its neighbours. The standing comes from the same
@@ -862,6 +908,8 @@ export const registerSearchExtendedRoutes = ({
       size?: string;
       brands?: string[];
       sizes?: string[];
+      colours?: string[];
+      materials?: string[];
       priceMin?: number;
       priceMax?: number;
       sustainableOnly?: boolean;
@@ -891,6 +939,8 @@ export const registerSearchExtendedRoutes = ({
           size: filters.size ?? null,
           brands: filters.brands ?? null,
           sizes: filters.sizes ?? null,
+          colours: filters.colours ?? null,
+          materials: filters.materials ?? null,
           priceMin: filters.priceMin ?? null,
           priceMax: filters.priceMax ?? null,
           sustainableOnly: filters.sustainableOnly ?? null,
@@ -983,7 +1033,7 @@ export const registerSearchExtendedRoutes = ({
   };
 
   app.get('/search/listings', async (request) => {
-    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, minSellerRating, sort, page, facetEncoding } =
+    const { q, limit, category, condition, size, categories, conditions, brands, sizes, colours, materials, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, minSellerRating, sort, page, facetEncoding } =
       searchListingsQuerySchema.parse(request.query);
     const searchPolicyVersion = 'listing-search-postgres-v3.2';
     const startTime = Date.now();
@@ -994,6 +1044,8 @@ export const registerSearchExtendedRoutes = ({
     const sizeList = listingCsvValues(sizes, facetEncoding)?.sort();
     const categoryList = listingCsvValues(categories, facetEncoding)?.sort();
     const conditionList = listingCsvValues(conditions, facetEncoding)?.sort();
+    const colourList = listingCsvValues(colours, facetEncoding)?.sort();
+    const materialList = listingCsvValues(materials, facetEncoding)?.sort();
 
     // ── Viewer hard exclusion (search-department closure) ────────────────
     // The not_interested control previously bound only the personalised
@@ -1056,6 +1108,8 @@ export const registerSearchExtendedRoutes = ({
       size,
       brands: brandList,
       sizes: sizeList,
+      colours: colourList,
+      materials: materialList,
       priceMin,
       priceMax,
       sustainableOnly,
@@ -1086,7 +1140,7 @@ export const registerSearchExtendedRoutes = ({
         viewerExclusionHash?: string;
       };
     };
-    const cacheParams: SearchListingsCacheParams = {
+      const cacheParams: SearchListingsCacheParams = {
       q,
       filters: {
         category,
@@ -1096,6 +1150,8 @@ export const registerSearchExtendedRoutes = ({
         size,
         brands: brandList,
         sizes: sizeList,
+        colours: colourList,
+        materials: materialList,
         priceMin,
         priceMax,
         sustainableOnly,
@@ -1114,7 +1170,7 @@ export const registerSearchExtendedRoutes = ({
       const freshResult = await computeSearchResults(
         readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
         searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
-        minSellerRating, excludedListingIds,
+        minSellerRating, excludedListingIds, colourList, materialList,
       );
       await setCachedSearchResult(redis, cacheParams, freshResult);
     };
@@ -1155,7 +1211,7 @@ export const registerSearchExtendedRoutes = ({
     const computed = await computeSearchResults(
       readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
       searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
-      minSellerRating, excludedListingIds,
+      minSellerRating, excludedListingIds, colourList, materialList,
     );
 
     const responseTimeMs = Date.now() - startTime;
@@ -1208,6 +1264,8 @@ export const registerSearchExtendedRoutes = ({
         sizes: listingCsvValues(p.sizes, p.facetEncoding),
         condition: p.condition,
         conditions: listingCsvValues(p.conditions, p.facetEncoding),
+        colours: listingCsvValues(p.colours, p.facetEncoding),
+        materials: listingCsvValues(p.materials, p.facetEncoding),
         priceMin,
         priceMax,
         includeSold: p.includeSold,
@@ -1261,6 +1319,8 @@ export const registerSearchExtendedRoutes = ({
       sizes: csvList(p.sizes),
       condition: p.condition,
       conditions: csvList(p.conditions),
+      colours: csvList(p.colours),
+      materials: csvList(p.materials),
       priceMin,
       priceMax,
       includeSold: p.includeSold,
@@ -1283,6 +1343,8 @@ export const registerSearchExtendedRoutes = ({
         sizes: filterInput.sizes,
         condition: p.condition,
         conditions: filterInput.conditions,
+        colours: filterInput.colours,
+        materials: filterInput.materials,
         priceMin,
         priceMax,
         includeSold: p.includeSold,

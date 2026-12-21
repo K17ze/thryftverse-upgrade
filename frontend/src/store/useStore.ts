@@ -403,6 +403,12 @@ export interface BrowseFilterState {
   sort: BrowseSortOption;
   brands: string[];
   sizes: string[];
+  /** Declared colour (migration 418) — serializes to `colours` CSV on
+   *  GET /listings and /search/listings (exact match against the
+   *  listings.colour projection). Empty = no constraint. */
+  colours: string[];
+  /** Declared material — serializes to `materials` CSV, same grammar. */
+  materials: string[];
   condition: BrowseConditionOption;
   /** Price range filter in GBP. null means no constraint on that bound. */
   priceMin: number | null;
@@ -435,6 +441,11 @@ interface SavedSearch {
     categories?: string[];
     conditions?: string[];
     includeSold?: boolean;
+    /** Declared colour/material (migration 418) — persisted so a replay
+     *  (and the server alert matcher) applies the same constraint the
+     *  buyer saved. Absent on rows saved before the wave. */
+    colours?: string[];
+    materials?: string[];
     /** "Open to offers" facet — persisted so a replay (and the server alert
      *  matcher) applies the same constraint the buyer saved. */
     openToOffers?: boolean;
@@ -2394,6 +2405,15 @@ export const useStore = create<StoreState>()(
             ? r.filters.maxPrice
             : typeof r.filters?.priceMax === 'number' ? r.filters.priceMax : undefined,
           category: typeof r.filters?.category === 'string' ? r.filters.category : undefined,
+          // The declared facets must survive the round-trip like the rest —
+          // a replayed search silently losing a colour constraint would
+          // hand the buyer a wider set than they saved.
+          colours: Array.isArray(r.filters?.colours)
+            ? (r.filters.colours as unknown[]).filter((v): v is string => typeof v === 'string')
+            : undefined,
+          materials: Array.isArray(r.filters?.materials)
+            ? (r.filters.materials as unknown[]).filter((v): v is string => typeof v === 'string')
+            : undefined,
           // The two newest facets must survive the round-trip or a replayed
           // search silently loses the constraint the buyer saved (and the alert
           // matcher would have been the only surface honouring it).

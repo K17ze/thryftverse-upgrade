@@ -69,6 +69,11 @@ export interface HomeDiscoveryItemVM {
   price: {
     currentMinor: number;
     originalMinor?: number;
+    /** Fee-inclusive total in minor units — the server-stated figure
+     *  (commerce block sum or the list wire's buyerProtectionFeeGbp
+     *  derivation). Present only when the row states one; the tile's
+     *  "incl. protection" caption reads it, never a client-side rate. */
+    protectionIncludedMinor?: number;
     currency: string;
   };
   context?:
@@ -367,6 +372,11 @@ export function toHomeDiscoveryItemVM(
       originalMinor:
         typeof listing.originalPrice === 'number'
           ? Math.round(listing.originalPrice * 100)
+          : undefined,
+      protectionIncludedMinor:
+        typeof listing.priceWithProtection === 'number' &&
+        listing.priceWithProtection > listing.price
+          ? Math.round(listing.priceWithProtection * 100)
           : undefined,
       currency: opts.currency,
     },

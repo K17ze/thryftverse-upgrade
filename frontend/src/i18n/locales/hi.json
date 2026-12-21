@@ -86,7 +86,9 @@
       "backHint": "पिछली स्क्रीन पर वापस जाता है"
     },
     "filters": {
-      "removeSellerRating": "विक्रेता रेटिंग फ़िल्टर हटाएँ"
+      "removeSellerRating": "विक्रेता रेटिंग फ़िल्टर हटाएँ",
+      "removeColour": "रंग हटाएं {{value}}",
+      "removeMaterial": "सामग्री हटाएं {{value}}"
     }
   },
   "home": {
@@ -143,7 +145,8 @@
     "grid": {
       "endOfList": "आप अंत तक पहुँच गए हैं",
       "emptyTitle": "अभी यहां कुछ नहीं है"
-    }
+    },
+    "inclProtection": "{{price}} सुरक्षा सहित"
   },
   "browse": {
     "results": {
@@ -172,7 +175,9 @@
       "condition": "स्थिति",
       "priceRange": "मूल्य",
       "sellerRating": "विक्रेता रेटिंग",
-      "advanced": "उन्नत"
+      "advanced": "उन्नत",
+      "colour": "रंग",
+      "material": "सामग्री"
     },
     "brands": {
       "clear": "हटाएं"
@@ -203,6 +208,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ और ऊपर",
       "clearAll": "सभी साफ़ करें"
+    },
+    "declared": {
+      "empty": "इस दायरे में अभी कुछ भी घोषित नहीं है",
+      "seeAll": "सभी देखें ({{count}})",
+      "showLess": "कम दिखाएं",
+      "toggleA11y": "{{section}} {{value}} टॉगल करें"
     }
   },
   "search": {

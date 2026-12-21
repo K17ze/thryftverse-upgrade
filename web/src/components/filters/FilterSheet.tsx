@@ -29,12 +29,14 @@ import {
   CONDITION_OPTIONS,
   countActiveFilters,
   EMPTY_FILTERS,
+  SELLER_RATING_FLOORS,
   type ListingFilters,
 } from './filterTypes';
 import {
   SectionLabel,
   FacetChips,
   CheckRow,
+  RadioRow,
   toggleValue,
 } from './FilterPrimitives';
 import { PriceRangeField } from './PriceRangeField';
@@ -90,6 +92,7 @@ export function FilterSheet({
     brandOptions: localBrandOptions,
     sizeOptions: localSizeOptions,
     colourOptions,
+    materialOptions,
     conditionCounts,
     soldCount,
     saleCount,
@@ -100,6 +103,11 @@ export function FilterSheet({
   const catalogueCountsKnown = !!catalogueFacets && !catalogueFacets.pending && !catalogueFacets.failed;
   const brandOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.brands, filters.brands, 'brand', catalogueCountsKnown) : localBrandOptions;
   const sizeOptions = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.sizes, filters.sizes, 'size', catalogueCountsKnown) : localSizeOptions;
+  // Server-backed since migration 418 — the declared colour/material facets
+  // with catalogue-wide counts; the held-set derivation stays the
+  // fixture/degraded fallback.
+  const colourOptionsFinal = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.colours, filters.colours, 'colour', catalogueCountsKnown) : colourOptions;
+  const materialOptionsFinal = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.materials, filters.materials, 'material', catalogueCountsKnown) : materialOptions;
 
   return (
     <Sheet open={open} onClose={onClose} title="Filters" maxWidth={480}>
@@ -117,7 +125,7 @@ export function FilterSheet({
             </button>
           ) : null}
 
-          {/* Section order: Category → Brand → Size → Colour → Condition → Show → Price */}
+          {/* Section order: Category → Brand → Size → Colour → Material → Condition → Seller rating → Show → Price */}
           {hideCategory ? null : (
             <section>
               <SectionLabel>Category</SectionLabel>
@@ -186,12 +194,13 @@ export function FilterSheet({
             </section>
           ) : null}
 
-          {colourOptions.length > 0 ? (
+          {colourOptionsFinal.length > 0 || catalogueFacets ? (
             <section>
               <SectionLabel>Colour</SectionLabel>
               <FacetChips
-                options={colourOptions}
-                countsKnown={countsKnown}
+                options={colourOptionsFinal}
+                countsKnown={catalogueFacets ? catalogueCountsKnown : countsKnown}
+                preserveValueCase={!!catalogueFacets}
                 selected={filters.colours}
                 onToggle={(o) =>
                   onChange({
@@ -200,6 +209,26 @@ export function FilterSheet({
                   })
                 }
               />
+              {colourOptionsFinal.length === 0 ? <p className="mt-2 text-caption text-text-muted">{catalogueFacets?.pending ? 'Loading options…' : catalogueFacets?.failed ? 'Options unavailable' : 'No options available'}</p> : null}
+            </section>
+          ) : null}
+
+          {materialOptionsFinal.length > 0 || catalogueFacets ? (
+            <section>
+              <SectionLabel>Material</SectionLabel>
+              <FacetChips
+                options={materialOptionsFinal}
+                countsKnown={catalogueFacets ? catalogueCountsKnown : countsKnown}
+                preserveValueCase={!!catalogueFacets}
+                selected={filters.materials}
+                onToggle={(o) =>
+                  onChange({
+                    ...filters,
+                    materials: toggleValue(filters.materials, o.value),
+                  })
+                }
+              />
+              {materialOptionsFinal.length === 0 ? <p className="mt-2 text-caption text-text-muted">{catalogueFacets?.pending ? 'Loading options…' : catalogueFacets?.failed ? 'Options unavailable' : 'No options available'}</p> : null}
             </section>
           ) : null}
 
@@ -213,6 +242,28 @@ export function FilterSheet({
                   checked={filters.conditions.includes(c)}
                   count={countsKnown ? conditionCounts.get(c) ?? 0 : null}
                   onToggle={() => toggleCondition(c)}
+                />
+              ))}
+            </div>
+          </section>
+
+          {/* eBay "Seller rating" — single-select floor. Radio semantics:
+              picking a rung replaces the floor, re-picking clears it. No
+              counts: the facet engine tallies option values, not floors. */}
+          <section>
+            <SectionLabel>Seller rating</SectionLabel>
+            <div className="mt-1" role="radiogroup" aria-label="Seller rating">
+              {SELLER_RATING_FLOORS.map((floor) => (
+                <RadioRow
+                  key={floor}
+                  label={`${floor} & up`}
+                  checked={filters.minSellerRating === floor}
+                  onToggle={() =>
+                    onChange({
+                      ...filters,
+                      minSellerRating: filters.minSellerRating === floor ? null : floor,
+                    })
+                  }
                 />
               ))}
             </div>

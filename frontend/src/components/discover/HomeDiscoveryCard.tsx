@@ -136,6 +136,18 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     ? formatPrice(item.price.originalMinor / 100, item.price.currency, {
         displayMode: 'fiat' })
     : null;
+  // Fee-inclusive total (migration-418 wave) — Vinted's tile grammar: the
+  // base price stays the financial ceiling; the "incl. protection" figure
+  // rides in the SAME price row as a quiet meta caption. Server-stated
+  // figure only (commerce block sum or the list wire's fee derivation);
+  // a zero/absent fee renders nothing.
+  const formattedInclusivePrice =
+    item.price.protectionIncludedMinor != null &&
+    item.price.protectionIncludedMinor > item.price.currentMinor
+      ? formatPrice(item.price.protectionIncludedMinor / 100, item.price.currency, {
+          displayMode: 'fiat',
+        })
+      : null;
 
   // Social proof: show likes count only for items with significant
   // engagement (> 10 likes) to avoid noise on low-engagement tiles.
@@ -155,6 +167,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     item.identity.primary,
     formattedPrice,
     item.price.originalMinor ? t('wasPrice', { price: formattedOriginalPrice }) : '',
+    formattedInclusivePrice ? t('inclProtection', { price: formattedInclusivePrice }) : '',
     item.context?.text ?? '',
     likesLabel ?? '',
     saved ? t('savedState') : '',
@@ -249,6 +262,15 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                     {formattedOriginalPrice}
                   </Text>
                 )}
+                {formattedInclusivePrice ? (
+                  <Text
+                    style={priceStyles.priceInclOnMedia}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
+                  >
+                    {t('inclProtection', { price: formattedInclusivePrice })}
+                  </Text>
+                ) : null}
               </View>
             </View>
           </>

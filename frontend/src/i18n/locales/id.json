@@ -83,7 +83,9 @@
       "backHint": "Kembali ke layar sebelumnya"
     },
     "filters": {
-      "removeSellerRating": "Hapus filter penilaian penjual"
+      "removeSellerRating": "Hapus filter penilaian penjual",
+      "removeColour": "Hapus warna {{value}}",
+      "removeMaterial": "Hapus bahan {{value}}"
     }
   },
   "home": {
@@ -137,7 +139,8 @@
     "grid": {
       "endOfList": "Anda telah mencapai bagian akhir",
       "emptyTitle": "Belum ada apa pun di sini"
-    }
+    },
+    "inclProtection": "{{price}} termasuk perlindungan"
   },
   "browse": {
     "results": {
@@ -166,7 +169,9 @@
       "condition": "Kondisi",
       "priceRange": "Harga",
       "sellerRating": "Penilaian penjual",
-      "advanced": "Lanjutan"
+      "advanced": "Lanjutan",
+      "colour": "Warna",
+      "material": "Bahan"
     },
     "brands": {
       "clear": "Hapus"
@@ -197,6 +202,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ ke atas",
       "clearAll": "Hapus semua"
+    },
+    "declared": {
+      "empty": "Belum ada yang dinyatakan dalam cakupan ini",
+      "seeAll": "Lihat semua ({{count}})",
+      "showLess": "Tampilkan lebih sedikit",
+      "toggleA11y": "Alihkan {{section}} {{value}}"
     }
   },
   "search": {

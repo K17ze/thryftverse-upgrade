@@ -92,6 +92,10 @@ export function useDiscoverySearch(initialQuery?: string) {
     limit: SEARCH_PAGE_SIZE,
     brands: browseFilters.brands.length > 0 ? browseFilters.brands : undefined,
     sizes: browseFilters.sizes.length > 0 ? browseFilters.sizes : undefined,
+    // Declared colour/material (migration 418) — server-backed on
+    // /search/listings since the generated-column wave.
+    colours: browseFilters.colours.length > 0 ? browseFilters.colours : undefined,
+    materials: browseFilters.materials.length > 0 ? browseFilters.materials : undefined,
     condition: browseFilters.condition !== 'Any' ? browseFilters.condition : undefined,
     priceMin: browseFilters.priceMin ?? undefined,
     priceMax: browseFilters.priceMax ?? undefined,
@@ -106,6 +110,8 @@ export function useDiscoverySearch(initialQuery?: string) {
   const activeSearchFilterCount =
     browseFilters.brands.length +
     browseFilters.sizes.length +
+    browseFilters.colours.length +
+    browseFilters.materials.length +
     (browseFilters.condition !== 'Any' ? 1 : 0) +
     (browseFilters.priceMin != null || browseFilters.priceMax != null ? 1 : 0) +
     (browseFilters.openToOffers ? 1 : 0) +
@@ -115,6 +121,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     updateBrowseFilters({
       brands: [],
       sizes: [],
+      colours: [],
+      materials: [],
       condition: 'Any',
       priceMin: null,
       priceMax: null,
@@ -130,6 +138,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     () => ({
       brands: browseFilters.brands,
       sizes: browseFilters.sizes,
+      colours: browseFilters.colours,
+      materials: browseFilters.materials,
       condition: browseFilters.condition,
       priceMin: browseFilters.priceMin,
       priceMax: browseFilters.priceMax,
@@ -141,12 +151,16 @@ export function useDiscoverySearch(initialQuery?: string) {
 
   /** Removes exactly one applied dimension — the chip contract. */
   const removeSearchFilter = useCallback(
-    (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers' | 'rating', value?: string) => {
+    (kind: 'brand' | 'size' | 'colour' | 'material' | 'condition' | 'price' | 'offers' | 'rating', value?: string) => {
       const update: Partial<BrowseFilterState> = {};
       if (kind === 'brand' && value != null) {
         update.brands = browseFilters.brands.filter((b) => b !== value);
       } else if (kind === 'size' && value != null) {
         update.sizes = browseFilters.sizes.filter((s) => s !== value);
+      } else if (kind === 'colour' && value != null) {
+        update.colours = browseFilters.colours.filter((c) => c.toLowerCase() !== value.toLowerCase());
+      } else if (kind === 'material' && value != null) {
+        update.materials = browseFilters.materials.filter((m) => m.toLowerCase() !== value.toLowerCase());
       } else if (kind === 'condition') {
         update.condition = 'Any';
       } else if (kind === 'price') {
@@ -410,7 +424,16 @@ export function useDiscoverySearch(initialQuery?: string) {
                 // seller-covered case — platform/product/listingPurchaseTerms.ts
                 // owns what a card is allowed to say about postage.
                 shippingPayer: item.shippingPayer ?? null,
-                createdAt: item.createdAt },
+                createdAt: item.createdAt,
+                // Declared colour/material + the server-computed protection
+                // fee — the tile's inclusive figure reads the fee, never a
+                // client-side rate (migration-418 wave).
+                colour: item.colour ?? null,
+                material: item.material ?? null,
+                buyerProtectionFeeGbp:
+                  typeof item.buyerProtectionFeeGbp === 'number'
+                    ? item.buyerProtectionFeeGbp
+                    : null },
               item.imageUrl ?? item.images?.[0] ?? '',
               // The Search API does not currently return media dimensions or
               // an aspect ratio. Most fashion marketplace imagery is portrait,
@@ -503,7 +526,13 @@ export function useDiscoverySearch(initialQuery?: string) {
                 // seller-covered case — platform/product/listingPurchaseTerms.ts
                 // owns what a card is allowed to say about postage.
                 shippingPayer: item.shippingPayer ?? null,
-                createdAt: item.createdAt },
+                createdAt: item.createdAt,
+                colour: item.colour ?? null,
+                material: item.material ?? null,
+                buyerProtectionFeeGbp:
+                  typeof item.buyerProtectionFeeGbp === 'number'
+                    ? item.buyerProtectionFeeGbp
+                    : null },
               item.imageUrl ?? item.images?.[0] ?? '',
               item.aspectRatio ??
                 (item.mediaWidth && item.mediaHeight

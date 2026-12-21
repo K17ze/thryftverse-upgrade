@@ -159,8 +159,10 @@ test('two-character search fallback omits trigrams and zero sets disclose their 
   const response = await app.inject('/search/facets?q=zz');
   const body = response.json<CatalogueFacets>();
   assert.deepEqual(body.groups.sizes, { options: [], matchLeg: 'fallback', truncated: false });
-  // Three groups × two legs — brands, sizes and conditions each escalate.
-  assert.equal(calls.length, 6);
+  // Five groups × two legs — brands, sizes, conditions, colours and
+  // materials each escalate (migration 418 added the declared dimensions
+  // to the facet engine; every group keeps the same self-relaxation rule).
+  assert.equal(calls.length, 10);
   assert.ok(calls.every(({ sql }) => !sql.includes('similarity(')));
 });
 

@@ -99,6 +99,19 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
     typeof item.originalPrice === 'number' &&
     item.price != null &&
     item.originalPrice > item.price;
+  // Vinted's price anatomy at compare-time: the base price stays dominant,
+  // the fee-inclusive total rides beside it as a quiet caption ("£3.00
+  // £3.85 incl. protection"). The figure is the server's (commerce block
+  // sum or the list wire's buyerProtectionFeeGbp derivation) — never a
+  // client-guessed rate — and a zero/absent fee renders nothing.
+  const inclusiveTotal =
+    !item.isSold &&
+    item.status !== 'sold' &&
+    item.price != null &&
+    typeof item.priceWithProtection === 'number' &&
+    item.priceWithProtection > item.price
+      ? item.priceWithProtection
+      : null;
   // Display-currency pref — converts the price row + struck original +
   // auction bid post-hydration; GBP renders until a real rate exists.
   const { formatPrice: formatDisplayPrice, target: displayTarget } =
@@ -210,6 +223,14 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
                   <span className="sr-only">Was </span>
                   {formatDisplayPrice(item.originalPrice!)}
                 </s>
+              ) : null}
+              {inclusiveTotal != null ? (
+                <span
+                  className="tnum text-caption text-text-muted"
+                  title="Item price plus the platform buyer-protection fee"
+                >
+                  {formatDisplayPrice(inclusiveTotal)} incl. protection
+                </span>
               ) : null}
             </span>
           ) : null}

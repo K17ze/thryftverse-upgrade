@@ -86,7 +86,9 @@
       "backHint": "Возвращает к предыдущему экрану"
     },
     "filters": {
-      "removeSellerRating": "Удалить фильтр по рейтингу продавца"
+      "removeSellerRating": "Удалить фильтр по рейтингу продавца",
+      "removeColour": "Убрать цвет {{value}}",
+      "removeMaterial": "Убрать материал {{value}}"
     }
   },
   "home": {
@@ -143,7 +145,8 @@
     "grid": {
       "endOfList": "Вы дошли до конца",
       "emptyTitle": "Здесь пока пусто"
-    }
+    },
+    "inclProtection": "{{price}} с защитой покупателя"
   },
   "browse": {
     "results": {
@@ -172,7 +175,9 @@
       "condition": "Состояние",
       "priceRange": "Цена",
       "sellerRating": "Рейтинг продавца",
-      "advanced": "Дополнительно"
+      "advanced": "Дополнительно",
+      "colour": "Цвет",
+      "material": "Материал"
     },
     "brands": {
       "clear": "Очистить"
@@ -203,6 +208,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ и выше",
       "clearAll": "Очистить всё"
+    },
+    "declared": {
+      "empty": "В этой области пока ничего не заявлено",
+      "seeAll": "Показать все ({{count}})",
+      "showLess": "Показать меньше",
+      "toggleA11y": "Переключить {{section}} {{value}}"
     }
   },
   "search": {

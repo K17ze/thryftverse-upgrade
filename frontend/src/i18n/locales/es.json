@@ -86,7 +86,9 @@
       "backHint": "Vuelve a la pantalla anterior"
     },
     "filters": {
-      "removeSellerRating": "Quitar el filtro de valoración del vendedor"
+      "removeSellerRating": "Quitar el filtro de valoración del vendedor",
+      "removeColour": "Quitar color {{value}}",
+      "removeMaterial": "Quitar material {{value}}"
     }
   },
   "home": {
@@ -147,7 +149,8 @@
     "grid": {
       "endOfList": "Has llegado al final",
       "emptyTitle": "Aún no hay nada aquí"
-    }
+    },
+    "inclProtection": "{{price}} incl. protección"
   },
   "browse": {
     "results": {
@@ -176,7 +179,9 @@
       "condition": "Condición",
       "priceRange": "Precio",
       "sellerRating": "Valoración del vendedor",
-      "advanced": "Avanzado"
+      "advanced": "Avanzado",
+      "colour": "Color",
+      "material": "Material"
     },
     "brands": {
       "clear": "Borrar"
@@ -207,6 +212,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ o más",
       "clearAll": "Borrar todo"
+    },
+    "declared": {
+      "empty": "Nada declarado en este ámbito todavía",
+      "seeAll": "Ver todos ({{count}})",
+      "showLess": "Mostrar menos",
+      "toggleA11y": "Alternar {{section}} {{value}}"
     }
   },
   "search": {

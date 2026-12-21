@@ -23,6 +23,7 @@ type TileAltFields = Pick<
   | 'size'
   | 'price'
   | 'originalPrice'
+  | 'priceWithProtection'
   | 'isSold'
   | 'status'
 >;
@@ -53,6 +54,18 @@ export function listingTileAlt(item: TileAltFields): string {
   if (item.size) parts.push(`size: ${item.size}`);
   const price = formatPrice(item.price);
   if (price) parts.push(price);
+  // Vinted's measured card name carries the fee-inclusive total beside the
+  // base price ("£3.00, £3.85") — price honesty at compare-time, so the
+  // PDP never feels like a price ambush. Server-computed figure only.
+  if (
+    typeof item.priceWithProtection === 'number' &&
+    item.price != null &&
+    item.priceWithProtection > item.price &&
+    !item.isSold &&
+    item.status !== 'sold'
+  ) {
+    parts.push(`${formatPrice(item.priceWithProtection)} incl. protection`);
+  }
   // Markdown rows keep the struck reference price in the name — the same
   // "was" grammar the tile's metadata and the old hand-built label used.
   if (

@@ -11,9 +11,11 @@ import type { ListingFilters } from '@/components/filters/filterTypes';
 import { COLOR_VOCAB } from '@/components/visualsearch/visualSearchTypes';
 import type { ResultsChip } from './ActiveFilterChips';
 
-/** Swatch lookup for colour chips — kept off the render path. */
+/** Swatch lookup for colour chips — keyed lowercase so a declared value
+ *  ("black") and a vocabulary name ("Black") resolve to the same swatch.
+ *  Kept off the render path. */
 const COLOUR_SWATCHES = new Map(
-  COLOR_VOCAB.map((c) => [c.name, `rgb(${c.rgb[0]}, ${c.rgb[1]}, ${c.rgb[2]})`]),
+  COLOR_VOCAB.map((c) => [c.name.toLowerCase(), `rgb(${c.rgb[0]}, ${c.rgb[1]}, ${c.rgb[2]})`]),
 );
 
 interface UseResultsChipsOptions {
@@ -95,9 +97,19 @@ export function useResultsChips({
       out.push({
         key: `colour:${c.toLowerCase()}`,
         label: c,
-        swatch: COLOUR_SWATCHES.get(c) ?? undefined,
+        swatch: COLOUR_SWATCHES.get(c.trim().toLowerCase()) ?? undefined,
         context: 'colour filter',
         onRemove: () => set({ colours: dropValue(filters.colours, c) }),
+      });
+    }
+
+    for (const m of filters.materials) {
+      if (!m.trim()) continue;
+      out.push({
+        key: `material:${m.toLowerCase()}`,
+        label: m.trim(),
+        context: 'material filter',
+        onRemove: () => set({ materials: dropValue(filters.materials, m) }),
       });
     }
 
@@ -134,6 +146,15 @@ export function useResultsChips({
         label: 'Free delivery',
         context: 'delivery filter',
         onRemove: () => set({ freeDelivery: false }),
+      });
+    }
+
+    if (filters.minSellerRating != null) {
+      out.push({
+        key: 'rating',
+        label: `${filters.minSellerRating} & up`,
+        context: 'seller rating filter',
+        onRemove: () => set({ minSellerRating: null }),
       });
     }
 

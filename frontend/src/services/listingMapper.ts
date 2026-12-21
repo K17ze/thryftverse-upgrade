@@ -94,6 +94,13 @@ export interface BackendListingRow {
   /** Detail endpoints may project the capability under the domain name —
    *  read tolerantly so either wire shape lands. */
   openToOffers?: boolean | null;
+  /** Declared colour/material (migration 418) — the list wires project the
+   *  generated columns; the detail payload carries them inside `attributes`. */
+  colour?: string | null;
+  material?: string | null;
+  /** Server-computed platform buyer-protection fee at the row's price —
+   *  lib/orderPricing.ts owns the formula; the tile never re-derives it. */
+  buyerProtectionFeeGbp?: number | string | null;
 }
 
 /**
@@ -353,6 +360,17 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
         : typeof row.openToOffers === 'boolean'
           ? row.openToOffers
           : null,
+    // Declared colour/material — the column projection wins; a detail
+    // payload that carries only the attributes map still states the fact.
+    colour:
+      (typeof row.colour === 'string' && row.colour.trim()) ||
+      (typeof row.attributes?.colour === 'string' && row.attributes.colour.trim()) ||
+      null,
+    material:
+      (typeof row.material === 'string' && row.material.trim()) ||
+      (typeof row.attributes?.material === 'string' && row.attributes.material.trim()) ||
+      null,
+    buyerProtectionFeeGbp: toFinitePrice(row.buyerProtectionFeeGbp),
   };
 }
 

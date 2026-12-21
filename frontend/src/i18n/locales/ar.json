@@ -86,7 +86,9 @@
       "backHint": "يعود إلى الشاشة السابقة"
     },
     "filters": {
-      "removeSellerRating": "إزالة عامل التصفية الخاص بتقييم البائع"
+      "removeSellerRating": "إزالة عامل التصفية الخاص بتقييم البائع",
+      "removeColour": "إزالة اللون {{value}}",
+      "removeMaterial": "إزالة الخامة {{value}}"
     }
   },
   "home": {
@@ -143,7 +145,8 @@
     "grid": {
       "endOfList": "لقد وصلت إلى النهاية",
       "emptyTitle": "لا شيء هنا بعد"
-    }
+    },
+    "inclProtection": "{{price}} شامل الحماية"
   },
   "browse": {
     "results": {
@@ -172,7 +175,9 @@
       "condition": "الحالة",
       "priceRange": "السعر",
       "sellerRating": "تقييم البائع",
-      "advanced": "متقدّم"
+      "advanced": "متقدّم",
+      "colour": "اللون",
+      "material": "الخامة"
     },
     "brands": {
       "clear": "مسح"
@@ -203,6 +208,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ فأكثر",
       "clearAll": "مسح الكل"
+    },
+    "declared": {
+      "empty": "لا يوجد ما تم التصريح به في هذه النطاق بعد",
+      "seeAll": "عرض الكل ({{count}})",
+      "showLess": "عرض أقل",
+      "toggleA11y": "تبديل {{section}} {{value}}"
     }
   },
   "search": {

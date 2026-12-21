@@ -69,6 +69,12 @@ export interface PromotionContextFilters {
   brands?: string[] | null;
   /** Multi-select size filter — listing size must be in the set. */
   sizes?: string[] | null;
+  /** Multi-select declared colour filter (migration 418) — exact match,
+   *  same grammar the organic predicate applies. A Sponsored unit never
+   *  bypasses a buyer-set colour filter. */
+  colours?: string[] | null;
+  /** Multi-select declared material filter — same exact-match grammar. */
+  materials?: string[] | null;
   /** GBP major-unit price bounds, same semantics as the search filters. */
   priceMin?: number | null;
   priceMax?: number | null;
@@ -119,6 +125,10 @@ export interface PromotedListingRow {
   /** Seller offer opt-out column (migration 378) — carried so Sponsored
    *  units emit the same openToOffers truth organic rows do. */
   accepts_offers: boolean | null;
+  /** Declared colour/material (migration 418) — NULL when the row declares
+   *  neither; Sponsored units carry the same projection organic rows do. */
+  colour: string | null;
+  material: string | null;
   created_at: string;
 }
 
@@ -707,6 +717,19 @@ export async function fetchPromotedListingsForQuery(
     params.push(sizes);
     clauses.push(`l.size = ANY($${params.length})`);
   }
+  // Declared colour/material (migration 418) — the generated columns store
+  // lowercased values, so the set binds lowercased here exactly like the
+  // organic predicate builder does.
+  const colours = filters?.colours?.map((c) => c.trim().toLowerCase()).filter(Boolean);
+  if (colours && colours.length > 0) {
+    params.push(colours);
+    clauses.push(`l.colour = ANY($${params.length})`);
+  }
+  const materials = filters?.materials?.map((m) => m.trim().toLowerCase()).filter(Boolean);
+  if (materials && materials.length > 0) {
+    params.push(materials);
+    clauses.push(`l.material = ANY($${params.length})`);
+  }
   if (filters?.priceMin != null) {
     params.push(filters.priceMin);
     clauses.push(`l.price_gbp >= $${params.length}`);
@@ -732,6 +755,7 @@ export async function fetchPromotedListingsForQuery(
             l.image_url, l.status, l.category, l.brand, l.size,
             l.condition, l.original_price_gbp, l.shipping_method, l.shipping_payer,
             l.accepts_offers,
+            l.colour, l.material,
             live_a.ends_at AS auction_ends_at,
             live_a.bid_count AS auction_bid_count,
             live_a.current_bid_gbp AS auction_current_bid_gbp,
@@ -765,6 +789,8 @@ export async function fetchPromotedListingsForQuery(
       shipping_method: row.shipping_method,
       shipping_payer: row.shipping_payer,
       accepts_offers: row.accepts_offers,
+      colour: row.colour ?? null,
+      material: row.material ?? null,
       auction_ends_at: row.auction_ends_at,
       auction_bid_count: row.auction_bid_count,
       auction_current_bid_gbp: row.auction_current_bid_gbp,

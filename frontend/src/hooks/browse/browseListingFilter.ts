@@ -67,6 +67,21 @@ export function passesBrowseFilters(listing: Listing, browseFilters: BrowseFilte
     if (!selected.has(listing.size?.toLowerCase() ?? '')) return false;
   }
 
+  // Declared colour/material (migration 418) — the server filters these as
+  // exact matches on the generated columns; the client chain mirrors that
+  // grammar so a fixture/degraded path never diverges from the wire. A row
+  // that declares nothing fails closed against a selection, exactly like
+  // the SQL `l.colour = ANY(...)` predicate.
+  if (browseFilters.colours.length > 0) {
+    const selected = new Set(browseFilters.colours.map((colour) => colour.trim().toLowerCase()));
+    if (!selected.has(listing.colour?.trim().toLowerCase() ?? '')) return false;
+  }
+
+  if (browseFilters.materials.length > 0) {
+    const selected = new Set(browseFilters.materials.map((material) => material.trim().toLowerCase()));
+    if (!selected.has(listing.material?.trim().toLowerCase() ?? '')) return false;
+  }
+
   if (browseFilters.condition !== 'Any' && listing.condition !== browseFilters.condition) return false;
 
   if (browseFilters.priceMin != null && listing.price < browseFilters.priceMin) return false;

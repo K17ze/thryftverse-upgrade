@@ -17822,6 +17822,10 @@ app.get('/listings', async (request, reply) => {
     condition: z.string().optional(),
     // Multi-select conditions — CSV; takes precedence over `condition`.
     conditions: z.string().optional(),
+    // Multi-select declared colour/material — CSV against the migration-418
+    // generated columns (exact match, union semantics like brands/sizes).
+    colours: z.string().optional(),
+    materials: z.string().optional(),
     // The filter sheet's "Sold items" toggle — widens status beyond active.
     includeSold: listingWireBoolean,
     minPrice: z.coerce.number().nonnegative().optional(),
@@ -17868,6 +17872,8 @@ app.get('/listings', async (request, reply) => {
     sizes: listingCsvValues(params.sizes, params.facetEncoding),
     condition: params.condition,
     conditions: listingCsvValues(params.conditions, params.facetEncoding),
+    colours: listingCsvValues(params.colours, params.facetEncoding),
+    materials: listingCsvValues(params.materials, params.facetEncoding),
     priceMin: params.minPrice,
     priceMax: params.maxPrice,
     includeSold: params.includeSold,
@@ -17929,6 +17935,8 @@ app.get('/listings', async (request, reply) => {
     created_at: string;
     seller_username: string | null;
     like_count: number;
+    colour: string | null;
+    material: string | null;
     auction_ends_at: string | null;
     auction_bid_count: number | null;
     auction_current_bid_gbp: number | string | null;
@@ -17940,6 +17948,7 @@ app.get('/listings', async (request, reply) => {
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
         l.shipping_method, l.shipping_payer, l.accepts_offers, l.quantity_available,
+        l.colour, l.material,
         u.username AS seller_username,
         COALESCE(li.like_count, 0) AS like_count,
         a.ends_at AS auction_ends_at,
@@ -18051,6 +18060,15 @@ app.get('/listings', async (request, reply) => {
         // not an absent claim.
         openToOffers: row.accepts_offers,
         quantityAvailable: row.quantity_available,
+        // Declared colour/material (migration 418) — passed through as-is;
+        // a row that declares neither stays null, never guessed from text.
+        colour: row.colour,
+        material: row.material,
+        // The platform buyer-protection fee at this row's price — the SAME
+        // formula lib/orderPricing.ts owns and the PDP commerce block uses,
+        // so a tile's "incl. protection" figure can never disagree with the
+        // checkout quote. Server-computed: clients never re-derive a rate.
+        buyerProtectionFeeGbp: calculateCommercePlatformChargeGbp(Number(row.price_gbp)),
         seller: row.seller_username
           ? {
               id: row.seller_id,

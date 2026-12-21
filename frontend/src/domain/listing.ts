@@ -113,4 +113,15 @@ export interface Listing {
    *  default (accepting); never a bare-truthy check — read
    *  `=== false`. */
   acceptsOffers?: boolean | null;
+  /** Seller-declared colour — the listings.attributes 'colour' value the
+   *  backend projects into listings.colour (migration 418, lowercased).
+   *  Null/absent = the row declares no colour; never guessed from text. */
+  colour?: string | null;
+  /** Seller-declared material — same projection, listings.material. */
+  material?: string | null;
+  /** Platform buyer-protection fee at the row's price — server-computed by
+   *  lib/orderPricing.ts on the list wires. The tile's "incl. protection"
+   *  figure reads this (or `priceWithProtection` when the commerce block
+   *  stated the verifiable sum), never a client-side rate. */
+  buyerProtectionFeeGbp?: number | null;
 }

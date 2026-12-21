@@ -9,7 +9,22 @@ export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
 export type ListingQueryMode = 'search' | 'browse';
 /** The dimensions a facet group can self-relax — the group's own dimension is
  *  omitted from the predicate so its counts never count itself out. */
-export type ListingFacetDimension = 'brand' | 'size' | 'condition';
+export type ListingFacetDimension = 'brand' | 'size' | 'condition' | 'colour' | 'material';
+
+/** Dimensions whose stored values are a normalised single-word-or-phrase
+ *  vocabulary (colour/material: lowercased trimmed projections of
+ *  listings.attributes, migration 418). They match EXACTLY in both query
+ *  modes — a substring match would let "black" claim "blackout denim" rows
+ *  the buyer never asked for. Brand/size/condition keep their historical
+ *  per-mode grammar (search exact, browse ILIKE substring). */
+const EXACT_MATCH_DIMENSIONS: ReadonlySet<ListingFacetDimension> = new Set(['colour', 'material']);
+
+/** Normalise a caller-supplied facet value set: trim, drop blanks,
+ *  lowercase (the generated columns store lowercased values). */
+const normaliseFacetValues = (values: string[] | undefined): string[] =>
+  (values ?? [])
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
 
 export interface ListingFilterInput {
   q?: string;
@@ -22,6 +37,14 @@ export interface ListingFilterInput {
   sizes?: string[];
   condition?: string;
   conditions?: string[];
+  /** Declared colour (listings.attributes 'colour', projected to
+   *  listings.colour by migration 418). Exact match, multi-select OR. */
+  colour?: string;
+  colours?: string[];
+  /** Declared material (same projection, listings.material). Exact match,
+   *  multi-select OR. */
+  material?: string;
+  materials?: string[];
   priceMin?: number;
   priceMax?: number;
   includeSold?: boolean;
@@ -79,11 +102,16 @@ const categoricalWordMatch = (columnSql: string, queryParam: string): string =>
 /** The existing result contracts intentionally differ: search is exact,
  * browse uses ILIKE with unescaped substring patterns. Keep those semantics
  * here so aggregates and results cannot silently acquire different scopes. */
+/** The value-side grammar for one dimension. Exact-match dimensions ignore
+ *  the mode (see EXACT_MATCH_DIMENSIONS): colour/material facet counts must
+ *  describe the same set the result route filters, or the count and the page
+ *  would disagree. Brand/size/condition keep the historical search-exact /
+ *  browse-substring split. */
 export const listingFacetValuePredicate = (
   mode: ListingQueryMode,
   dimension: ListingFacetDimension,
   valueSql: string,
-): string => mode === 'search'
+): string => EXACT_MATCH_DIMENSIONS.has(dimension) || mode === 'search'
   ? `l.${dimension} = ${valueSql}`
   : `l.${dimension} ILIKE ('%' || ${valueSql} || '%')`;
 
@@ -200,6 +228,27 @@ export async function buildListingPredicate(
       } else if (filters.condition) {
         conditions.push(`l.condition ILIKE ${bind(`%${filters.condition}%`)}`);
       }
+    }
+  }
+  // Colour/material (migration 418's generated columns) — EXACT match in
+  // both modes, so this block sits outside the mode branch. The same
+  // self-relaxation gates brand/size/condition use: a selected colour never
+  // counts itself out of the colour facet's counts. Values bind
+  // lowercased because the columns store lowercased projections.
+  if (omitDimension !== 'colour') {
+    const colours = normaliseFacetValues(filters.colours);
+    if (colours.length > 0) {
+      conditions.push(`l.colour = ANY(${bind(colours)})`);
+    } else if (filters.colour) {
+      conditions.push(`l.colour = ${bind(filters.colour.trim().toLowerCase())}`);
+    }
+  }
+  if (omitDimension !== 'material') {
+    const materials = normaliseFacetValues(filters.materials);
+    if (materials.length > 0) {
+      conditions.push(`l.material = ANY(${bind(materials)})`);
+    } else if (filters.material) {
+      conditions.push(`l.material = ${bind(filters.material.trim().toLowerCase())}`);
     }
   }
   if (filters.priceMin !== undefined) conditions.push(`l.price_gbp >= ${bind(filters.priceMin)}`);

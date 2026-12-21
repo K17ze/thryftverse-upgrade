@@ -82,7 +82,9 @@
       "backHint": "Revient à l'écran précédent"
     },
     "filters": {
-      "removeSellerRating": "Supprimer le filtre de note du vendeur"
+      "removeSellerRating": "Supprimer le filtre de note du vendeur",
+      "removeColour": "Retirer la couleur {{value}}",
+      "removeMaterial": "Retirer la matière {{value}}"
     }
   },
   "home": {
@@ -140,7 +142,8 @@
     "grid": {
       "endOfList": "Vous avez atteint la fin",
       "emptyTitle": "Rien ici pour le moment"
-    }
+    },
+    "inclProtection": "{{price}} protection incluse"
   },
   "browse": {
     "results": {
@@ -168,7 +171,9 @@
       "condition": "État",
       "priceRange": "Prix",
       "sellerRating": "Note du vendeur",
-      "advanced": "Avancé"
+      "advanced": "Avancé",
+      "colour": "Couleur",
+      "material": "Matière"
     },
     "brands": {
       "clear": "Effacer"
@@ -199,6 +204,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ et plus",
       "clearAll": "Tout effacer"
+    },
+    "declared": {
+      "empty": "Rien de déclaré dans ce périmètre pour l’instant",
+      "seeAll": "Voir tout ({{count}})",
+      "showLess": "Voir moins",
+      "toggleA11y": "Basculer {{section}} {{value}}"
     }
   },
   "search": {

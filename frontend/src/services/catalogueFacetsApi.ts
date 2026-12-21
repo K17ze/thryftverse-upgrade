@@ -15,7 +15,15 @@ const facetsSchema = z.object({
   ok: z.literal(true),
   scope: z.literal('filtered_catalogue'),
   countMeaning: z.literal('all_other_supported_filters'),
-  groups: z.object({ brands: groupSchema, sizes: groupSchema, conditions: groupSchema }),
+  // All five server-backed groups — migration 418 added colours/materials;
+  // the schema parses what the server states so no group is dropped.
+  groups: z.object({
+    brands: groupSchema,
+    sizes: groupSchema,
+    conditions: groupSchema,
+    colours: groupSchema,
+    materials: groupSchema,
+  }),
 });
 
 export type CatalogueFacets = z.infer<typeof facetsSchema>;
@@ -26,6 +34,11 @@ export interface CatalogueFacetRequest {
   subcategory?: string;
   brands?: readonly string[];
   sizes?: readonly string[];
+  /** Declared colour/material (migration 418) — the counts must respect the
+   *  same scope the result surface filters, or they would describe a
+   *  catalogue the buyer is not looking at. */
+  colours?: readonly string[];
+  materials?: readonly string[];
   condition?: string;
   priceMin?: number;
   priceMax?: number;

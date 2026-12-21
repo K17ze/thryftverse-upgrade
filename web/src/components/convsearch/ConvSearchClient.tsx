@@ -91,6 +91,10 @@ async function resolveIntentResults(
     // explicit so the wire shape stays a complete ListingFilters.
     openToOffers: false,
     freeDelivery: false,
+    // Declared material + seller-rating floor — intents never name these;
+    // the fields exist so the wire shape stays complete.
+    materials: [],
+    minSellerRating: null,
   };
   const terms = [
     ...intent.itemTerms,

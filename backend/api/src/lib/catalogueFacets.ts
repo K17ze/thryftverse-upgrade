@@ -20,7 +20,18 @@ export interface CatalogueFacets {
   ok: true;
   scope: 'filtered_catalogue';
   countMeaning: 'all_other_supported_filters';
-  groups: { brands: CatalogueFacetGroup; sizes: CatalogueFacetGroup; conditions: CatalogueFacetGroup };
+  groups: {
+    brands: CatalogueFacetGroup;
+    sizes: CatalogueFacetGroup;
+    conditions: CatalogueFacetGroup;
+    /** Declared-colour options with self-relaxed counts (migration 418).
+     *  Exact-match grammar — the counts describe the same set the result
+     *  route filters, so a selected colour never shrinks its own options. */
+    colours: CatalogueFacetGroup;
+    /** Declared-material options with self-relaxed counts (migration 413's
+     *  vocabulary landing in listings.material). */
+    materials: CatalogueFacetGroup;
+  };
 }
 
 async function computeGroup(
@@ -104,15 +115,17 @@ export async function computeCatalogueFacets(
   filters: ListingFilterInput,
 ): Promise<CatalogueFacets> {
   const normalized = { ...filters, q: filters.q?.trim() || undefined };
-  const [brands, sizes, conditions] = await Promise.all([
+  const [brands, sizes, conditions, colours, materials] = await Promise.all([
     computeGroup(db, normalized, 'brand'),
     computeGroup(db, normalized, 'size'),
     computeGroup(db, normalized, 'condition'),
+    computeGroup(db, normalized, 'colour'),
+    computeGroup(db, normalized, 'material'),
   ]);
   return {
     ok: true,
     scope: 'filtered_catalogue',
     countMeaning: 'all_other_supported_filters',
-    groups: { brands, sizes, conditions },
+    groups: { brands, sizes, conditions, colours, materials },
   };
 }

@@ -86,7 +86,9 @@
       "backHint": "返回上一个屏幕"
     },
     "filters": {
-      "removeSellerRating": "移除卖家评分筛选条件"
+      "removeSellerRating": "移除卖家评分筛选条件",
+      "removeColour": "移除颜色 {{value}}",
+      "removeMaterial": "移除材质 {{value}}"
     }
   },
   "home": {
@@ -143,7 +145,8 @@
     "grid": {
       "endOfList": "已到底部",
       "emptyTitle": "这里还没有内容"
-    }
+    },
+    "inclProtection": "{{price}} 含保障"
   },
   "browse": {
     "results": {
@@ -172,7 +175,9 @@
       "condition": "成色",
       "priceRange": "价格",
       "sellerRating": "卖家评分",
-      "advanced": "高级"
+      "advanced": "高级",
+      "colour": "颜色",
+      "material": "材质"
     },
     "brands": {
       "clear": "清除"
@@ -203,6 +208,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ 及以上",
       "clearAll": "全部清除"
+    },
+    "declared": {
+      "empty": "此范围内还没有声明的选项",
+      "seeAll": "查看全部 ({{count}})",
+      "showLess": "收起",
+      "toggleA11y": "切换{{section}} {{value}}"
     }
   },
   "search": {

@@ -198,6 +198,18 @@ export interface Listing {
   offerFloorGbp?: number | null;
   /** Seller offer opt-out — false = the Make-offer path is closed. */
   acceptsOffers?: boolean | null;
+  /** Seller-declared colour — the listings.attributes 'colour' value the
+   *  backend projects into listings.colour (migration 418, lowercased).
+   *  Null/absent = the row declares no colour; never guessed from text. */
+  colour?: string | null;
+  /** Seller-declared material — same projection, listings.material. */
+  material?: string | null;
+  /** Platform buyer-protection fee at the row's price — server-computed by
+   *  lib/orderPricing.ts on the list wires (the same formula the PDP
+   *  commerce block and checkout quote use). The tile's "incl. protection"
+   *  figure reads this (or the commerce block's verifiable sum), never a
+   *  client-side rate. Absent when the wire didn't project it. */
+  buyerProtectionFeeGbp?: number | null;
 }
 
 interface ApiListingRow {
@@ -243,6 +255,12 @@ interface ApiListingRow {
   offerFloorGbp?: number | null;
   /** Seller offer opt-out — false = the Make-offer path is closed. */
   acceptsOffers?: boolean | null;
+  /** Declared colour/material (migration 418) — the list wires project the
+   *  generated columns. */
+  colour?: string | null;
+  material?: string | null;
+  /** Server-computed platform buyer-protection fee at the row's price. */
+  buyerProtectionFeeGbp?: number | null;
 }
 
 interface ApiListingsResponse {
@@ -338,6 +356,10 @@ export async function fetchFilteredListings(options?: {
    *  predicate as /search/listings: unrated sellers are excluded even at 0
    *  ("no rating" is not a good rating). */
   minSellerRating?: number;
+  /** Multi-select declared colour/material (migration 418) — CSV against
+   *  the generated columns; exact match, union semantics like brands. */
+  colours?: string[];
+  materials?: string[];
   /** Mirrors the sort enum in backend/api/src/lib/listingSort.ts — 'recommended'
    *  ranks by like_count DESC (same ordering the client-side Recommended
    *  fallback applies). */

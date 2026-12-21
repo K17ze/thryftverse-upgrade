@@ -476,6 +476,10 @@ const BROWSE_FILTERS = {
   sort: 'Recommended' as const,
   brands: [] as string[],
   sizes: [] as string[],
+  // Declared colour/material (migration 418) — part of the complete
+  // BrowseFilterState shape; empty = no constraint.
+  colours: [] as string[],
+  materials: [] as string[],
   condition: 'Any' as const,
   priceMin: null,
   priceMax: null,

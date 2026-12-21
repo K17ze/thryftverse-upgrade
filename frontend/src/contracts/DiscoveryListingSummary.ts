@@ -174,6 +174,13 @@ export interface ListingLike {
   price: number | null;
   originalPrice?: number;
   priceWithProtection?: number;
+  /** Declared colour/material (migration 418) — pass through verbatim;
+   *  null/absent means the row declares nothing. */
+  colour?: string | null;
+  material?: string | null;
+  /** Server-computed platform buyer-protection fee at the row's price —
+   *  the tile's inclusive figure derives from this, never a client rate. */
+  buyerProtectionFeeGbp?: number | null;
   images: string[];
   /** Canonical media records, when the source listing carries them. */
   media?: ListingMediaRecord[];
@@ -226,7 +233,15 @@ export function mapListingToDiscoverySummary(
     condition: source.condition ?? null,
     price: source.price ?? null,
     originalPrice: source.originalPrice,
-    priceWithProtection: source.priceWithProtection,
+    // The commerce block's verifiable sum wins; the list wires' server-
+    // computed fee (migration-418 wave) derives the same figure when the
+    // summary was built from a list row. Both are server truth — the tile
+    // never re-derives a rate.
+    priceWithProtection:
+      source.priceWithProtection ??
+      (typeof source.buyerProtectionFeeGbp === 'number' && source.price != null
+        ? source.price + source.buyerProtectionFeeGbp
+        : undefined),
     images: source.images,
     media: source.media,
     mediaAspectRatio: source.mediaAspectRatio ?? null,

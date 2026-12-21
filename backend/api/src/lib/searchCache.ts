@@ -53,6 +53,11 @@ export interface SearchQueryParams {
     size?: string;
     brands?: string[];
     sizes?: string[];
+    /** Declared colour/material multi-select (migration 418). Part of the
+     *  cache identity: a page computed under a colour filter must never be
+     *  served for a request without it. */
+    colours?: string[];
+    materials?: string[];
     priceMin?: number;
     priceMax?: number;
     location?: string;
@@ -137,6 +142,10 @@ export interface PriceHistogramQueryParams {
     sizes?: string[];
     condition?: string;
     conditions?: string[];
+    /** Declared colour/material identity (migration 418) — the histogram's
+     *  domain must describe the same filtered set the results do. */
+    colours?: string[];
+    materials?: string[];
     priceMin?: number;
     priceMax?: number;
     sustainableOnly?: boolean;

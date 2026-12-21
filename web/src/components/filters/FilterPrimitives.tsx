@@ -2,7 +2,7 @@
 
 import React, { useId, useState } from 'react';
 import { Chip } from '@/components/ui/Chip';
-import { CheckMark } from '@/components/ui/CheckMark';
+import { CheckMark, RadioMark } from '@/components/ui/CheckMark';
 import { Icon } from '@/components/ui/Icon';
 import type { FacetOption } from '@/components/search/facetCounts';
 import { ScopedSearchField } from '@/components/ui/ScopedSearchField';
@@ -136,6 +136,34 @@ export function CheckRow({
           {count ?? '—'}
         </span>
       ) : null}
+    </button>
+  );
+}
+
+/** Single-select row grammar (the Seller-rating floors) — radio semantics:
+ *  selecting a row replaces the floor, re-selecting clears it. The facet
+ *  engine cannot tally floors, so no count column exists here. */
+export function RadioRow({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      onClick={onToggle}
+      className="pressable flex h-11 w-full items-center gap-3 text-left"
+    >
+      <RadioMark checked={checked} />
+      <span className="min-w-0 flex-1 text-body text-text-primary">
+        {label}
+      </span>
     </button>
   );
 }

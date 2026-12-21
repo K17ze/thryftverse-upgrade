@@ -90,6 +90,25 @@ export function BrowseActiveFilterBadges({
       onRemove: () => updateBrowseFilters({ sizes: browseFilters.sizes.filter((s) => s !== size) }) });
   }
 
+  // Declared colour/material badges (migration 418) — same grammar as the
+  // brand/size badges: one removable chip per applied value, case-insensitive
+  // removal so a differently-cased seed still clears.
+  for (const colour of browseFilters.colours) {
+    badges.push({
+      key: `colour-${colour.toLowerCase()}`,
+      label: colour,
+      accessibilityLabel: t('common:filters.removeColour', { value: colour }),
+      onRemove: () => updateBrowseFilters({ colours: browseFilters.colours.filter((c) => c.toLowerCase() !== colour.toLowerCase()) }) });
+  }
+
+  for (const material of browseFilters.materials) {
+    badges.push({
+      key: `material-${material.toLowerCase()}`,
+      label: material,
+      accessibilityLabel: t('common:filters.removeMaterial', { value: material }),
+      onRemove: () => updateBrowseFilters({ materials: browseFilters.materials.filter((m) => m.toLowerCase() !== material.toLowerCase()) }) });
+  }
+
   if (browseFilters.condition !== 'Any') {
     badges.push({
       key: 'condition',

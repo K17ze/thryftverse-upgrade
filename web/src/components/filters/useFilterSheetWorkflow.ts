@@ -8,6 +8,7 @@ import {
   colourFacets,
   conditionFacets,
   freeDeliveryFacetCount,
+  materialFacets,
   offersFacetCount,
   optionsWithSelected,
   saleFacetCount,
@@ -95,6 +96,12 @@ export function useFilterSheetWorkflow(
     () => colourFacets(listings, filters, matchMode),
     [listings, filters, matchMode],
   );
+  // Declared material (migration 418) — the held-set counterpart; the
+  // server facet is the catalogue-wide authority in live mode.
+  const materialOptions = useMemo(
+    () => materialFacets(listings, filters, matchMode),
+    [listings, filters, matchMode],
+  );
   const soldCount = useMemo(
     () => soldFacetCount(listings, filters, matchMode),
     [listings, filters, matchMode],
@@ -129,6 +136,7 @@ export function useFilterSheetWorkflow(
     brandOptions,
     sizeOptions,
     colourOptions,
+    materialOptions,
     conditionCounts,
     soldCount,
     saleCount,

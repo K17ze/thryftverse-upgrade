@@ -170,6 +170,13 @@ export interface BackendListingRow {
   weightKg?: number | null;
   /** Migration-328 per-category specifics map — detail payloads only. */
   attributes?: Record<string, unknown> | null;
+  /** Declared colour/material (migration 418) — the list wires project the
+   *  generated columns; the detail payload carries them inside `attributes`. */
+  colour?: string | null;
+  material?: string | null;
+  /** Server-computed platform buyer-protection fee at the row's price —
+   *  lib/orderPricing.ts owns the formula; the tile never re-derives it. */
+  buyerProtectionFeeGbp?: number | string | null;
   featured?: boolean | null;
   promoted?: boolean | null;
   disclosure?: string | null;
@@ -445,6 +452,15 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     sustainabilityGrade: row.sustainabilityGrade ?? null,
     sustainabilityTags: filterSellerSustainabilityTags(row.sustainabilityTags),
     attributes: normalizeAttributes(row.attributes),
+    // Declared colour/material — the column projection wins; a detail
+    // payload that carries only the attributes map still states the fact.
+    colour:
+      nonBlank(row.colour) ??
+      (typeof row.attributes?.colour === 'string' ? nonBlank(row.attributes.colour) : null),
+    material:
+      nonBlank(row.material) ??
+      (typeof row.attributes?.material === 'string' ? nonBlank(row.attributes.material) : null),
+    buyerProtectionFeeGbp: toFinitePrice(row.buyerProtectionFeeGbp),
     minOfferPct: toFinitePrice(row.minOfferPct),
     offerFloorGbp: toFinitePrice(row.offerFloorGbp),
   };

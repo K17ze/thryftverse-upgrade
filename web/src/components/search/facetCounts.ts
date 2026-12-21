@@ -16,7 +16,9 @@ import {
   CONDITION_OPTIONS,
   hasFreeDelivery,
   isOnSale,
-  listingColourNames,
+  listingDeclaredMaterial,
+  listingProvenColourNames,
+  titleCaseFacetLabel,
   type ListingFilters,
 } from '@/components/filters/filterTypes';
 import { listingOpenToOffers } from '@/lib/contracts/domain';
@@ -33,6 +35,7 @@ export type FacetGroupKey =
   | 'size'
   | 'condition'
   | 'colour'
+  | 'material'
   | 'sold'
   | 'sale'
   | 'offers'
@@ -92,8 +95,19 @@ function baseExcept(
       return false;
     }
     if (group !== 'colour' && filters.colours.length > 0) {
-      const named = listingColourNames(l);
-      if (!filters.colours.some((c) => named.includes(c))) return false;
+      // Declared-first proof — the same resolver applyListingFilters uses,
+      // so a facet count and the result narrowing can never disagree about
+      // which rows a colour selection keeps.
+      const named = listingProvenColourNames(l).map((n) => n.toLowerCase());
+      if (!filters.colours.some((c) => named.includes(c.trim().toLowerCase()))) return false;
+    }
+    if (group !== 'material' && filters.materials.length > 0) {
+      // Declared material only — exact match, mirroring the server's
+      // listings.material predicate (migration 418).
+      const declared = listingDeclaredMaterial(l);
+      if (!declared || !filters.materials.some((m) => m.trim().toLowerCase() === declared)) {
+        return false;
+      }
     }
     if (group !== 'sale' && filters.onSale && !isOnSale(l)) return false;
     if (
@@ -231,10 +245,16 @@ export function conditionFacets(
 }
 
 /**
- * Colour options — the shared COLOR_VOCAB names actually present in the
- * relaxed result set (a listing qualifies only if its own text names the
- * colour — the strict facet rule applyListingFilters applies), with the
- * vocabulary swatch so the option renders as a swatch-dot row.
+ * Colour options — one entry per colour the relaxed set PROVES, merged
+ * case-insensitively: the declared projection stores lowercase, the shared
+ * vocabulary is title-case, and one colour must never render as two
+ * options. Declared-first (listingProvenColourNames): the seller's own
+ * colour statement counts; the text heuristic only qualifies rows that
+ * declare nothing. Vocabulary colours keep their canonical label + swatch
+ * and lead the list in vocabulary order; declared values outside the
+ * vocabulary (migration 418 lets sellers state free text) follow, busiest
+ * first. Counts describe the held set — the server facet is the
+ * catalogue-wide authority in live mode.
  */
 export function colourFacets(
   listings: Listing[],
@@ -242,18 +262,70 @@ export function colourFacets(
   matchMode: FacetMatchMode = 'substring',
 ): FacetOption[] {
   const base = baseExcept(listings, filters, 'colour', matchMode);
+  // lowercase key → merged count / display label.
   const counts = new Map<string, number>();
+  const labels = new Map<string, string>();
   for (const l of base) {
-    for (const name of listingColourNames(l)) {
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+    for (const name of listingProvenColourNames(l)) {
+      const key = name.trim().toLowerCase();
+      if (!key) continue;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      if (!labels.has(key)) labels.set(key, name.trim());
     }
   }
-  return COLOR_VOCAB.filter((c) => (counts.get(c.name) ?? 0) > 0).map((c) => ({
-    value: c.name,
-    label: c.name,
-    count: counts.get(c.name) ?? 0,
-    swatch: `rgb(${c.rgb[0]}, ${c.rgb[1]}, ${c.rgb[2]})`,
-  }));
+  // The vocabulary spelling wins the label wherever the value is a
+  // vocabulary colour, so declared "black" and vocab "Black" merge into
+  // one "Black" option carrying the swatch.
+  const vocabByKey = new Map(COLOR_VOCAB.map((c) => [c.name.toLowerCase(), c]));
+  for (const c of COLOR_VOCAB) labels.set(c.name.toLowerCase(), c.name);
+  const options: FacetOption[] = [];
+  for (const [key, count] of counts) {
+    if (count <= 0) continue;
+    const vocab = vocabByKey.get(key);
+    const label = labels.get(key) ?? key;
+    options.push({
+      value: vocab ? vocab.name : label,
+      label,
+      count,
+      swatch: vocab ? `rgb(${vocab.rgb[0]}, ${vocab.rgb[1]}, ${vocab.rgb[2]})` : undefined,
+    });
+  }
+  return options.sort((a, b) => {
+    const ai = COLOR_VOCAB.findIndex((c) => c.name === a.value);
+    const bi = COLOR_VOCAB.findIndex((c) => c.name === b.value);
+    if (ai !== -1 || bi !== -1) {
+      if (ai === -1) return 1;
+      if (bi === -1) return -1;
+      return ai - bi;
+    }
+    return (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label);
+  });
+}
+
+/**
+ * Material options — the declared materials actually present in the relaxed
+ * set (listingDeclaredMaterial — the column projection or the attributes
+ * map; a row that declares nothing never qualifies), busiest first. The
+ * label is title-cased for display; the VALUE stays the stored lowercase
+ * string the server binds. The server facet (migration 418) is the
+ * catalogue-wide authority in live mode; this is the held-set counterpart
+ * the fixture/degraded path reads.
+ */
+export function materialFacets(
+  listings: Listing[],
+  filters: ListingFilters,
+  matchMode: FacetMatchMode = 'substring',
+): FacetOption[] {
+  const base = baseExcept(listings, filters, 'material', matchMode);
+  const counts = new Map<string, number>();
+  for (const l of base) {
+    const declared = listingDeclaredMaterial(l);
+    if (!declared) continue;
+    counts.set(declared, (counts.get(declared) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, label: titleCaseFacetLabel(value), count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 
 /**

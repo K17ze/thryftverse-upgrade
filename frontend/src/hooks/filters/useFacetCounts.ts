@@ -12,6 +12,11 @@ interface Params {
   query: string;
   selectedBrands: string[];
   selectedSizes: string[];
+  /** Draft declared-colour selection (migration 418) — participates in the
+   *  shared context predicate; the colour facet's own counts relax it. */
+  selectedColours?: string[];
+  /** Draft declared-material selection — same self-relaxation rule. */
+  selectedMaterials?: string[];
   selectedCondition: ConditionOption;
   priceMin: string;
   priceMax: string;
@@ -30,6 +35,12 @@ export interface FacetCounts {
   brandCounts: Record<string, number>;
   sizeCounts: Record<string, number>;
   conditionCounts: Record<string, number>;
+  /** Declared colour counts (migration 418) — keyed by the row's declared
+   *  value, lowercased. Declared-only: a row that states no colour counts
+   *  nowhere, mirroring the server's exact-match column predicate. */
+  colourCounts: Record<string, number>;
+  /** Declared material counts — same declared-only rule. */
+  materialCounts: Record<string, number>;
 }
 
 const toKey = (value: string) => value.trim().toLowerCase();
@@ -52,6 +63,8 @@ export function useFacetCounts({
   query,
   selectedBrands,
   selectedSizes,
+  selectedColours,
+  selectedMaterials,
   selectedCondition,
   priceMin,
   priceMax,
@@ -64,12 +77,16 @@ export function useFacetCounts({
     const normalizedQuery = query.trim().toLowerCase();
     const selectedBrandKeys = new Set(selectedBrands.map((brand) => brand.toLowerCase()));
     const selectedSizeKeys = new Set(selectedSizes.map((size) => size.toLowerCase()));
+    const selectedColourKeys = new Set((selectedColours ?? []).map((colour) => colour.trim().toLowerCase()).filter(Boolean));
+    const selectedMaterialKeys = new Set((selectedMaterials ?? []).map((material) => material.trim().toLowerCase()).filter(Boolean));
     const minVal = priceMin.trim() ? Number(priceMin.trim()) : null;
     const maxVal = priceMax.trim() ? Number(priceMax.trim()) : null;
 
     const brandCounts: Record<string, number> = {};
     const sizeCounts: Record<string, number> = {};
     const conditionCounts: Record<string, number> = {};
+    const colourCounts: Record<string, number> = {};
+    const materialCounts: Record<string, number> = {};
 
     const matchesContext = (listing: Listing): boolean => {
       // 'search' and 'all' are both unscoped contexts — 'all' is the
@@ -144,9 +161,34 @@ export function useFacetCounts({
         const key = listing.condition.toLowerCase();
         conditionCounts[key] = (conditionCounts[key] ?? 0) + 1;
       }
+
+      // Declared colour facet (migration 418) — counts apply brand + size +
+      // condition predicates, not the colour selection itself. The key is
+      // the row's OWN declared value (the mapper's column-or-attributes
+      // resolution); a row that declares no colour counts nowhere.
+      const colourKey = listing.colour?.trim().toLowerCase() ?? '';
+      if (
+        colourKey &&
+        (selectedBrandKeys.size === 0 || selectedBrandKeys.has(brandKey)) &&
+        (selectedSizeKeys.size === 0 || selectedSizeKeys.has(sizeKey)) &&
+        (selectedCondition === 'Any' || listing.condition === selectedCondition)
+      ) {
+        colourCounts[colourKey] = (colourCounts[colourKey] ?? 0) + 1;
+      }
+
+      // Declared material facet — same self-relaxation rule.
+      const materialKey = listing.material?.trim().toLowerCase() ?? '';
+      if (
+        materialKey &&
+        (selectedBrandKeys.size === 0 || selectedBrandKeys.has(brandKey)) &&
+        (selectedSizeKeys.size === 0 || selectedSizeKeys.has(sizeKey)) &&
+        (selectedCondition === 'Any' || listing.condition === selectedCondition)
+      ) {
+        materialCounts[materialKey] = (materialCounts[materialKey] ?? 0) + 1;
+      }
     }
 
-    return { brandCounts, sizeCounts, conditionCounts };
+    return { brandCounts, sizeCounts, conditionCounts, colourCounts, materialCounts };
   }, [
     listings,
     categoryId,
@@ -155,6 +197,8 @@ export function useFacetCounts({
     query,
     selectedBrands,
     selectedSizes,
+    selectedColours,
+    selectedMaterials,
     selectedCondition,
     priceMin,
     priceMax,

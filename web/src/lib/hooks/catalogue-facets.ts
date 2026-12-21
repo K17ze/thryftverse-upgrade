@@ -9,9 +9,14 @@ type Scope = { query?: string; category?: string; subcategory?: string };
 export function catalogueFacetRequest(scope: Scope, filters: ListingFilters): CatalogueFacetRequest {
   return { query: scope.query?.trim() || undefined, category: scope.category && scope.category !== 'All' ? scope.category : undefined,
     subcategory: scope.subcategory, categories: [...filters.categories].sort(), conditions: [...filters.conditions].sort(),
-    brands: [...filters.brands].sort(), sizes: [...filters.sizes].sort(), priceMin: filters.priceMin ?? undefined,
+    brands: [...filters.brands].sort(), sizes: [...filters.sizes].sort(),
+    // Declared colour/material (migration 418) + the seller-rating floor —
+    // the counts must respect the same scope the result page runs.
+    colours: [...filters.colours].sort(), materials: [...filters.materials].sort(),
+    priceMin: filters.priceMin ?? undefined,
     priceMax: filters.priceMax ?? undefined, includeSold: filters.includeSold,
-    acceptsOffers: filters.openToOffers || undefined };
+    acceptsOffers: filters.openToOffers || undefined,
+    minSellerRating: filters.minSellerRating ?? undefined };
 }
 
 /** Consume the results owner's deferred snapshot; never capture a newer filter

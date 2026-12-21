@@ -7,6 +7,10 @@ export const DEFAULT_BROWSE_FILTERS: BrowseFilterState = {
   sort: 'Recommended',
   brands: [],
   sizes: [],
+  // Declared colour/material (migration 418) — server-backed facets; the
+  // defaults stay empty so an untouched browse never narrows on them.
+  colours: [],
+  materials: [],
   condition: 'Any',
   priceMin: null,
   priceMax: null,

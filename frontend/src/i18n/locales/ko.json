@@ -86,7 +86,9 @@
       "backHint": "이전 화면으로 돌아갑니다"
     },
     "filters": {
-      "removeSellerRating": "판매자 평점 필터 제거"
+      "removeSellerRating": "판매자 평점 필터 제거",
+      "removeColour": "색상 제거 {{value}}",
+      "removeMaterial": "소재 제거 {{value}}"
     }
   },
   "home": {
@@ -143,7 +145,8 @@
     "grid": {
       "endOfList": "끝에 도달했습니다",
       "emptyTitle": "아직 여기에 아무것도 없습니다"
-    }
+    },
+    "inclProtection": "{{price}} 보호 포함"
   },
   "browse": {
     "results": {
@@ -172,7 +175,9 @@
       "condition": "상태",
       "priceRange": "가격",
       "sellerRating": "판매자 평점",
-      "advanced": "고급"
+      "advanced": "고급",
+      "colour": "색상",
+      "material": "소재"
     },
     "brands": {
       "clear": "지우기"
@@ -203,6 +208,12 @@
     "applied": {
       "sellerRating": "{{rating}}★ 이상",
       "clearAll": "모두 지우기"
+    },
+    "declared": {
+      "empty": "이 범위에는 아직 선언된 항목이 없습니다",
+      "seeAll": "모두 보기 ({{count}})",
+      "showLess": "적게 보기",
+      "toggleA11y": "{{section}} {{value}} 토글"
     }
   },
   "search": {
