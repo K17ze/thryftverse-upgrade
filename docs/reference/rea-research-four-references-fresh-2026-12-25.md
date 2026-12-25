@@ -173,13 +173,16 @@ The AI selling agent is not one button — it is four flow variants bound to whe
 | E2 | eBay SellerTodoTask | SellerHub without task model | **Gap — backend** |
 | E3 | eBay Room drafts | store draft + server drafts + AsyncStorage (bulk) | **Partial** (architectural difference, not user-visible) |
 | E4 | eBay SellingAgentFlow (4 contextual entries) | single AIPoweredListing entry | **Partial** — post-list agent entry is a product+backend decision |
-| P1 | Pinterest save-draft-and-exit menu item | poster draft-save + dismissal guard (`DraftSaveFailure`, `usePosterDismissalKeys`) | **Parity** (verify explicit menu copy on device) |
+| P1 | Pinterest save-draft-and-exit menu item | PosterTopBar quick-save draft (haptic + toast) + truthful back offering save when dirty (`usePosterDismissalKeys`) | **Parity** (round-2 code-level confirmation; visual check on device still pending) |
 | P2 | Pinterest undo-failure toasts | history-based undo (cannot fail locally) | **N/A — parity by architecture** |
 | P3 | Pinterest recently-used stickers (search empty state) | none existed | **Gap → IMPLEMENTED this campaign** (see §6) |
 | P4 | Pinterest comp_* state-complete colour tokens | designTokens + RadiusRole/StrokeRole contracts | **Parity** (system exists; token surface equivalent) |
-| R1 | Robinhood estimated settlement ETA | `settlementEtaHours` (diligence), `settlementState` (auction) | **Partial** — wallet/withdraw surfaces could surface ETA where the backend states it |
+| R1 | Robinhood estimated settlement ETA | No settlement/arrival field exists in the wallet contract (`fxWallet.ts`, WithdrawScreen, SellerEarningsScreen: zero hits); `settlementEtaHours` is the co-own asset domain | **Gap — backend** (round-2 verdict corrected from Partial: nothing to surface without fabrication) |
 | R2 | Robinhood payout tx hash | none | **Gap — backend/provider** |
 | R3 | Robinhood prev_order_state transitions | none | **Gap — backend** (state audit trail) |
+| D8 | Depop seller-setup gate inside the listing form (`SellerSetupState` 4-variant sealed, `showSellerSetupCta`, `SellerSetupForm` 7 fields + consents) | Backend `POST /listings` (index.ts:18227) has NO verification/reach gating — gating lives at checkout (31665) and search demotion (20136) only; sell flow fetches `sellerTrust` but renders only the new-seller nudge | **Gap — backend product policy**: a frontend gate would fabricate policy the server does not enforce |
+| E5 | eBay `prelistSearchSuggestionsDebounce` | `useTagAutocomplete`: 300 ms debounce + in-flight cancellation + <2-char floor + failure degradation + once-per-session monitoring | **Parity** (round-2 probe) |
+| P5 | Pinterest draft-preview no-cover message | PosterArchive: text stories render caption/`archive.textStory` on the frame's own background; highlights render a labelled placeholder; video covers rejected (`isVideoUrl`) | **Parity** (round-2 probe) |
 
 ---
 
@@ -205,6 +208,22 @@ The AI selling agent is not one button — it is four flow variants bound to whe
   'Analysis failed. Try again.') moved to `aiListing.error.*` (13 locales); the `analyze`
   callback deps now carry `t` (stale-closure guard on locale change).
 - Keys: `aiListing.suggestion.empty`, `aiListing.error.noPhotos`, `aiListing.error.analysisFailed`.
+
+**Round 2 (goal-driven continuation) — probes returned verdicts, not code:**
+
+- **D8 (new row) — Depop seller-setup gate:** `SellerSetupState` is a 4-variant sealed class;
+  `SellerSetupForm` carries 7 strings + Address + 5 consent booleans; `ViewState.showSellerSetupCta`
+  gates the form. ThryftVerse's `POST /listings` (backend/api/src/index.ts:18227) has NO
+  verification/reach gating — suspension blocks checkout (index.ts:31665) and 'limited' reach
+  demotes search (index.ts:20136), but listing creation is ungated. A frontend setup gate would
+  fabricate policy the server does not enforce → backend-blocked, no honest frontend slice.
+- **E5 (new row) — eBay suggestion debounce:** `useTagAutocomplete` already ships the same grammar
+  (300 ms debounce, cancellation of stale reads, <2-char floor, failure → empty + once-per-session
+  Sentry report) → parity.
+- **P5 (new row) — Pinterest no-cover draft previews:** PosterArchive renders text-story captions on
+  the frame's own background, labelled highlight placeholders, and rejects video covers → parity.
+- **R1 corrected:** no settlement/arrival field exists anywhere in the wallet contract — the earlier
+  "Partial" was too generous; it is a backend gap.
 
 **Not implemented (honest blockers):** D4, D5, E1, E2, R2, R3 need backend capability; implementing a
 frontend-only shadow of them would violate the truthful-UI rule (§11) — no fabricated signals.
