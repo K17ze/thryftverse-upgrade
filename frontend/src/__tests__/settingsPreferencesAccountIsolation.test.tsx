@@ -76,7 +76,16 @@ vi.mock('../services/consentApi', () => ({
   patchPrivacyConsent: (...args: unknown[]) => patchConsentMock(...args),
 }));
 vi.mock('../services/profileApi', () => ({ fetchMyProfile: async () => ({ locale: null }) }));
-vi.mock('../services/accountApi', () => ({ updateLocalePreferences: vi.fn(async () => undefined) }));
+// The context now syncs account sizes on user change (fetchMyAccountSizes).
+// The whole-module mock must offer it — an empty list is the handled
+// "empty account: keep the device list" path and stays out of the way of
+// the locale/consent isolation these cases assert.
+vi.mock('../services/accountApi', () => ({
+  updateLocalePreferences: vi.fn(async () => undefined),
+  fetchMyAccountSizes: vi.fn(async () => []),
+  addMyAccountSize: vi.fn(async () => undefined),
+  removeMyAccountSize: vi.fn(async () => undefined),
+}));
 vi.mock('../utils/createStableId', () => ({ makeStableId: () => 'stable-id' }));
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ show: showMock }) }));
 import { SettingsPreferencesProvider, useSettingsPreferences } from '../context/SettingsPreferencesContext';
