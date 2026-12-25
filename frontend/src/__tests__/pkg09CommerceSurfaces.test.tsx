@@ -733,7 +733,10 @@ describe('FRESH-04 — footer tender mapping + device gate', () => {
     // defect this case exists to catch.
     const en = JSON.parse(readSource('i18n/locales/en.json'));
     // The catalogues are nested JSON; the dotted form is i18next's path
-    // syntax, so the lookup has to walk it the way the runtime does.
+    // syntax, so the lookup has to walk it the way the runtime does. The
+    // control's a11y copy key (see the label match above) lives under the
+    // commerce namespace's checkout.footer block.
+    const walletKey = 'checkout.footer.payApplePayA11y';
     const catalogueValue = ['commerce', ...walletKey.split('.')].reduce<unknown>(
       (node, segment) => (node && typeof node === 'object')
         ? (node as Record<string, unknown>)[segment]

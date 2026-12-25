@@ -400,6 +400,26 @@ const FLOOR_REGISTER = [
   // in a horizontal rail, not a row; the rail's own spacing owns the rhythm.
   'screens/CoOwnStatementsScreen.tsx yearChip', // co-own statement year picker — compact selection chip in the years-with-activity rail
   'screens/SellerTaxStatementScreen.tsx yearChip', // commerce tax statement year picker — same compact chip family, same rail grammar
+  // 2026-12-25 (visual-grammar round — coupon sections + timeline furniture):
+  // read in context before being named. The two removeTargets are 44×44 square
+  // icon controls (minWidth==minHeight) tucked into a coupon row — the square
+  // family keeps the floor (ItemDetailPriceMarket alertRetry grammar). The
+  // rowAction is a compact inline text verb inside the coupon row — the
+  // NotificationRowBase actionButton / ListingSellerRow messageBtn closure.
+  // The discountPill is a compact pill on the chrome rung — the chip family.
+  // The actionsRow is a container whose buttons own their targets; the
+  // sellerRow is a text-slot reservation; the two timelineLines/connectors are
+  // hairline vertical connectors, not interactive targets (OrderTrackingTimeline
+  // connector grammar). None draws a row box; the floor is declared, not borrowed.
+  'components/checkout/CheckoutCouponSection.tsx removeTarget', // 44×44 square remove icon in the applied-coupon row — square-icon family keeps the floor
+  'components/promotions/SellerCouponsSection.tsx removeTarget', // 44×44 square remove icon in the coupon row — same square-icon family
+  'components/promotions/SellerCouponsSection.tsx rowAction', // compact inline text action inside the coupon row — the actionButton/messageBtn closure, the row owns the line height
+  'components/promotions/SellerCouponsSection.tsx discountPill', // compact discount pill on the chrome rung — the chip family's visible box
+  'components/promotions/SellerPromotionsPanel.tsx actionsRow', // container row — the actions inside own their targets, the row owns no box
+  'components/sell/ListingPreviewCard.tsx sellerRow', // text-slot reservation for the avatar+name row — not a control box; minHeight must stay
+  'screens/SupportCaseDetailScreen.tsx timelineLine', // hairline vertical timeline connector — not an interactive target
+  'screens/SupportTicketDetailScreen.tsx timelineConnector', // hairline vertical timeline connector — same furniture grammar
+  'screens/VerificationStatusScreen.tsx timelineConnector', // hairline vertical timeline connector — same furniture grammar
  ].map((entry) => {
   const [file, styleKey] = entry.split(' ');
   return { file: file.replace(/^components\/screens\//, 'screens/'), styleKey };

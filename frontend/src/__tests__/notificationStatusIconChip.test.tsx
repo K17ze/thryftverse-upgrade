@@ -80,7 +80,11 @@ describe('NotificationStatusIcon row mark', () => {
     const tree = render(
       <NotificationStatusIcon icon="trophy-outline" accentColor={LIGHT_COLORS.warningText} />,
     );
-    const glyph = rootOf(tree).findByType('Ionicons');
+    // `trophy-outline` routes through UTILITY_GLYPHS to the house `trophy`
+    // mark — the chip renders AppGlyph's MaterialCommunityIcons leaf, never a
+    // borrowed Ionicons node. The leaf carries the decorative a11y pair;
+    // the row's own label carries the meaning.
+    const glyph = rootOf(tree).findByType('MaterialCommunityIcons');
     expect(glyph.props.accessibilityElementsHidden).toBe(true);
     expect(glyph.props.importantForAccessibility).toBe('no-hide-descendants');
   });
