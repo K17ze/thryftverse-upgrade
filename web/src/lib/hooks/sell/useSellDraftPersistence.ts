@@ -91,6 +91,16 @@ export interface PersistedSellDraft {
   minOfferPct?: string;
   shippingMethod: string;
   shippingPayer: string;
+  /** Declared postage in pounds (migration 424) — was missing from the
+   *  record, so a resumed draft silently lost the figure. '' = undeclared. */
+  shippingCostText?: string;
+  /** Declared colour/material (taxonomy vocabulary keys) — same resume-loss
+   *  fix; '' = undeclared. */
+  colour?: string;
+  material?: string;
+  /** Declared local pickup (mobile sell-sheet parity) — persists through
+   *  the wire's shipping_options.localPickup. */
+  localPickup?: boolean;
 }
 
 export function toPersistedDraft(
@@ -127,6 +137,13 @@ export function toPersistedDraft(
     minOfferPct: draft.minOfferPct,
     shippingMethod: draft.shippingMethod,
     shippingPayer: draft.shippingPayer,
+    // These four fields were authored but never persisted — a resumed
+    // draft silently lost them. The record now carries every field the
+    // composer owns.
+    shippingCostText: draft.shippingCostText,
+    colour: draft.colour,
+    material: draft.material,
+    localPickup: draft.localPickup === true,
   };
 }
 
@@ -159,6 +176,12 @@ export function draftFromPersisted(record: PersistedSellDraft): SellDraft {
     minOfferPct: record.minOfferPct ?? '',
     shippingMethod: (record.shippingMethod || '') as SellDraft['shippingMethod'],
     shippingPayer: (record.shippingPayer || '') as SellDraft['shippingPayer'],
+    // Pre-fix records carry none of these — absent reads as undeclared,
+    // never as a synthesized value.
+    shippingCostText: record.shippingCostText ?? '',
+    colour: record.colour ?? '',
+    material: record.material ?? '',
+    localPickup: record.localPickup === true,
   };
 }
 
@@ -181,6 +204,10 @@ export function hasDraftContent(record: PersistedSellDraft | null): record is Pe
       (record.sustainabilityTags?.length ?? 0) ||
       (record.minOfferPct ?? '').trim() ||
       record.acceptsOffers === false ||
+      (record.shippingCostText ?? '').trim() !== '' ||
+      (record.colour ?? '').trim() !== '' ||
+      (record.material ?? '').trim() !== '' ||
+      record.localPickup === true ||
       (record.listingMode != null && record.listingMode !== 'sell_now') ||
       // An interrupted publish leaves a real server draft — resumable
       // content even if the seller's local fields were thin.

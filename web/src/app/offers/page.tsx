@@ -20,6 +20,7 @@ import { OfferConfirmSheet } from '@/components/offers/OfferConfirmSheet';
 import { OffersScopeBanner } from '@/components/offers/OffersScopeBanner';
 import { OffersListContent } from '@/components/offers/OffersListContent';
 import { useOffersWorkflow, type OfferStatusFilter } from '@/components/offers/useOffersWorkflow';
+import { DECLINE_REASON_LABEL } from '@/lib/commerce/offerLabels';
 
 // The sheet mounts only behind counterTarget — lazy keeps it off the
 // offers route's initial bundle (same grammar as the PDP consumers).
@@ -36,6 +37,12 @@ const STATUS_FILTERS: readonly { key: OfferStatusFilter; label: string }[] = [
   { key: 'pending', label: 'Pending' },
   { key: 'closed', label: 'Closed' },
 ];
+
+/** Decline-reason options — derived from the canonical label map so the
+ *  picker and the row that shows the reason under "Declined" can never
+ *  drift. */
+const DECLINE_REASON_OPTIONS: readonly { value: string; label: string }[] =
+  Object.entries(DECLINE_REASON_LABEL).map(([value, label]) => ({ value, label }));
 
 function OffersView() {
   const {
@@ -64,6 +71,8 @@ function OffersView() {
     confirmBusy,
     confirmListing,
     setConfirm,
+    declineReason,
+    setDeclineReason,
     runConfirmed,
     counterTarget,
     counterListing,
@@ -166,8 +175,15 @@ function OffersView() {
         viewerId={viewerId}
         listingTitle={confirmListing?.title}
         busy={confirmBusy}
+        reasons={DECLINE_REASON_OPTIONS as Array<{ value: string; label: string }>}
+        selectedReason={declineReason}
+        onSelectReason={setDeclineReason}
+        reasonsLabel="Decline reason"
         onConfirm={runConfirmed}
-        onClose={() => setConfirm(null)}
+        onClose={() => {
+          setDeclineReason(null);
+          setConfirm(null);
+        }}
       />
 
       {/* Counter sheet — reuses the PDP offer grammar */}

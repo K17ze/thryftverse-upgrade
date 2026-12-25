@@ -76,6 +76,11 @@ export const es: DeepPartial<Messages> = {
     "off": "Desactivado",
     "none": "Ninguno",
     "mediaUpload": {
+      "openDraft": "Abrir borrador",
+      "audio": "audio",
+      "failed": "Error al subir",
+      "paused": "En pausa",
+      "cancelling": "Cancelando…",
       "processing": "Procesando",
       "uploadComplete": "Subida completada",
       "photo": "foto",
@@ -91,7 +96,11 @@ export const es: DeepPartial<Messages> = {
       "backHint": "Vuelve a la pantalla anterior"
     },
     "filters": {
-      "removeSellerRating": "Quitar el filtro de valoración del vendedor"
+      "removeSellerRating": "Quitar el filtro de valoración del vendedor",
+      "removeColour": "Quitar color {{value}}",
+      "removeMaterial": "Quitar material {{value}}",
+      "freeDelivery": "Envío gratuito",
+      "removeFreeDelivery": "Quitar el filtro de envío gratuito"
     }
   },
   "chrome": {
@@ -289,6 +298,81 @@ export const es: DeepPartial<Messages> = {
     "sort": {
       "newest": "Más reciente",
       "mostLiked": "Más gustados"
+    }
+  },
+  "wantedItems": {
+    "title": "En búsqueda de",
+    "subtitle": "Cuéntanos qué estás buscando.",
+    "guestNote": "Inicia sesión para publicar lo que buscas.",
+    "composer": {
+      "label": "¿Qué estás buscando?",
+      "placeholder": "p. ej. Doc Martens talla 10, chaqueta Carhartt de los 90",
+      "addDetails": "Añadir detalles (marca, talla, presupuesto)",
+      "hideDetails": "Ocultar detalles",
+      "brand": "Marca",
+      "category": "Categoría",
+      "size": "Talla",
+      "maxPrice": "Precio máx. (£)",
+      "maxPriceA11y": "Precio máximo en libras",
+      "post": "Publicar solicitud",
+      "posting": "Publicando…",
+      "tooShort": "Describe lo que buscas (mínimo 2 caracteres).",
+      "postError": "No se pudo publicar tu solicitud. Inténtalo de nuevo."
+    },
+    "board": {
+      "heading": "Lo que busca la comunidad",
+      "loading": "Cargando…",
+      "error": "No se pudieron cargar las solicitudes ahora.",
+      "retry": "Reintentar",
+      "empty": "Aún no hay solicitudes abiertas. Sé la primera persona en publicar lo que busca.",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando…"
+    },
+    "mine": {
+      "heading": "Mis solicitudes",
+      "empty": "Aún no has publicado una solicitud.",
+      "open": "Abierta",
+      "fulfilled": "Completada",
+      "withdrawn": "Retirada",
+      "offerCount_one": "{{count}} oferta",
+      "offerCount_other": "{{count}} ofertas",
+      "offers": "Ofertas",
+      "hideOffers": "Ocultar ofertas",
+      "offersLoading": "Cargando ofertas…",
+      "offersError": "No se pudieron cargar las ofertas.",
+      "offersEmpty": "Aún no hay ofertas.",
+      "markFulfilled": "Marcar como completada",
+      "saving": "Guardando…",
+      "reopen": "Reabrir",
+      "withdraw": "Retirar",
+      "removing": "Retirando…",
+      "foundWhatYouWereLookingFor": "¿Encontraste lo que buscabas?"
+    },
+    "matches": {
+      "heading": "La gente busca lo que tú tienes",
+      "empty": "Aún no hay solicitudes abiertas que coincidan con tus anuncios activos. Las solicitudes con marca, categoría o talla que tengas aparecerán aquí.",
+      "matchedOne": "Coincide con tu anuncio",
+      "matchedOther": "Coincide con {{count}} de tus anuncios",
+      "reply": "Responder",
+      "sending": "Enviando…",
+      "sent": "Enviada",
+      "replyError": "No se pudo enviar tu respuesta.",
+      "fromNotification": "De tu notificación",
+      "noLongerMatch": "La solicitud de tu notificación ya no es una coincidencia abierta — puede que se haya completado o retirado."
+    },
+    "replies": {
+      "heading": "Mis respuestas",
+      "empty": "Aún no has respondido a una solicitud. Cuando alguien busque lo que tú tienes, responde desde las coincidencias de arriba.",
+      "offered": "Ofreciste {{title}}",
+      "aListing": "un anuncio"
+    },
+    "a11y": {
+      "viewOffers": "Ver ofertas para {{query}}",
+      "hideOffers": "Ocultar ofertas para {{query}}",
+      "withdraw": "Retirar solicitud: {{query}}",
+      "reopen": "Reabrir solicitud: {{query}}",
+      "markFulfilled": "Marcar solicitud como completada: {{query}}",
+      "viewOffer": "Ver {{title}} de @{{username}}, £{{price}}"
     }
   }
 };

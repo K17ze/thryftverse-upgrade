@@ -75,6 +75,11 @@ export const pt: DeepPartial<Messages> = {
     "off": "Desativado",
     "none": "Nenhum",
     "mediaUpload": {
+      "openDraft": "Abrir rascunho",
+      "audio": "áudio",
+      "failed": "Falha no envio",
+      "paused": "Em pausa",
+      "cancelling": "A cancelar…",
       "processing": "Processando",
       "uploadComplete": "Envio concluído",
       "photo": "foto",
@@ -90,7 +95,11 @@ export const pt: DeepPartial<Messages> = {
       "backHint": "Retorna à tela anterior"
     },
     "filters": {
-      "removeSellerRating": "Remover o filtro de avaliação do vendedor"
+      "removeSellerRating": "Remover o filtro de avaliação do vendedor",
+      "removeColour": "Remover cor {{value}}",
+      "removeMaterial": "Remover material {{value}}",
+      "freeDelivery": "Entrega grátis",
+      "removeFreeDelivery": "Remover o filtro de entrega grátis"
     }
   },
   "chrome": {
@@ -288,6 +297,81 @@ export const pt: DeepPartial<Messages> = {
     "sort": {
       "newest": "Mais recentes",
       "mostLiked": "Mais curtidos"
+    }
+  },
+  "wantedItems": {
+    "title": "À procura de",
+    "subtitle": "Diz-nos o que estás à procura.",
+    "guestNote": "Inicia sessão para publicar o que procuras.",
+    "composer": {
+      "label": "O que estás à procura?",
+      "placeholder": "ex.: Doc Martens tamanho 10, casaco Carhartt dos anos 90",
+      "addDetails": "Adicionar detalhes (marca, tamanho, orçamento)",
+      "hideDetails": "Ocultar detalhes",
+      "brand": "Marca",
+      "category": "Categoria",
+      "size": "Tamanho",
+      "maxPrice": "Preço máx. (£)",
+      "maxPriceA11y": "Preço máximo em libras",
+      "post": "Publicar pedido",
+      "posting": "A publicar…",
+      "tooShort": "Descreve o que procuras (mínimo 2 caracteres).",
+      "postError": "Não foi possível publicar o teu pedido. Tenta novamente."
+    },
+    "board": {
+      "heading": "O que a comunidade procura",
+      "loading": "A carregar…",
+      "error": "Não foi possível carregar os pedidos de momento.",
+      "retry": "Tentar novamente",
+      "empty": "Ainda não há pedidos abertos. Sê a primeira pessoa a publicar o que procura.",
+      "loadMore": "Carregar mais",
+      "loadingMore": "A carregar…"
+    },
+    "mine": {
+      "heading": "Os meus pedidos",
+      "empty": "Ainda não publicaste um pedido.",
+      "open": "Aberto",
+      "fulfilled": "Concluído",
+      "withdrawn": "Retirado",
+      "offerCount_one": "{{count}} proposta",
+      "offerCount_other": "{{count}} propostas",
+      "offers": "Propostas",
+      "hideOffers": "Ocultar propostas",
+      "offersLoading": "A carregar propostas…",
+      "offersError": "Não foi possível carregar as propostas.",
+      "offersEmpty": "Ainda não há propostas.",
+      "markFulfilled": "Marcar como concluído",
+      "saving": "A guardar…",
+      "reopen": "Reabrir",
+      "withdraw": "Retirar",
+      "removing": "A retirar…",
+      "foundWhatYouWereLookingFor": "Encontraste o que procuravas?"
+    },
+    "matches": {
+      "heading": "Há quem procure o que tu tens",
+      "empty": "Ainda não há pedidos abertos que correspondam aos teus anúncios ativos. Pedidos com marca, categoria ou tamanho que tenhas aparecerão aqui.",
+      "matchedOne": "Corresponde ao teu anúncio",
+      "matchedOther": "Corresponde a {{count}} dos teus anúncios",
+      "reply": "Responder",
+      "sending": "A enviar…",
+      "sent": "Enviada",
+      "replyError": "Não foi possível enviar a tua resposta.",
+      "fromNotification": "Da tua notificação",
+      "noLongerMatch": "O pedido da tua notificação já não é uma correspondência aberta — pode ter sido concluído ou retirado."
+    },
+    "replies": {
+      "heading": "As minhas respostas",
+      "empty": "Ainda não respondeste a um pedido. Quando alguém procurares o que tu tens, responde a partir das correspondências acima.",
+      "offered": "Propuseste {{title}}",
+      "aListing": "um anúncio"
+    },
+    "a11y": {
+      "viewOffers": "Ver propostas para {{query}}",
+      "hideOffers": "Ocultar propostas para {{query}}",
+      "withdraw": "Retirar pedido: {{query}}",
+      "reopen": "Reabrir pedido: {{query}}",
+      "markFulfilled": "Marcar pedido como concluído: {{query}}",
+      "viewOffer": "Ver {{title}} de @{{username}}, £{{price}}"
     }
   }
 };

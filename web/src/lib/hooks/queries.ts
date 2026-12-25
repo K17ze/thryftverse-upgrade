@@ -86,6 +86,9 @@ export function useListings(
       items: d.pages.flatMap((p) => p.items),
       total: d.pages[0]?.total ?? null,
       pageCount: d.pages.length,
+      // The correction is a property of the query's first page — the server
+      // emits it once, alongside the fallback-leg results it corrects.
+      correction: d.pages[0]?.correction ?? null,
     }),
   });
 }
@@ -220,6 +223,32 @@ export function useReviewSummary(userId: string) {
     queryFn: ({ signal }) => data.reviews(userId, signal),
     enabled: Boolean(userId),
     select: (d) => d.summary,
+  });
+}
+
+/**
+ * PDP reviews — cursor-paginated over the seller's whole set.
+ *
+ * The audit's PDP finding: the web PDP capped reviews at the backend's
+ * default first page (20) and windowed locally, so a seller with 300
+ * reviews showed 20 on every product page no matter how far the reader
+ * scrolled. This hook walks the endpoint's own created_at cursor instead —
+ * "show older" fetches the next page rather than re-slicing the first.
+ *
+ * The summary rides page 0: the server aggregate spans every eligible
+ * review, so the distribution histogram never depends on how many pages
+ * have loaded. Kept on its own query key — the profile surfaces keep the
+ * simple first-page shape (useReviews/useReviewSummary) and the two can
+ * never collide in the cache.
+ */
+export function usePdpReviews(userId: string) {
+  return useInfiniteQuery({
+    queryKey: ['pdp-reviews', userId],
+    queryFn: ({ pageParam, signal }) =>
+      data.reviews(userId, signal, { limit: 20, cursor: pageParam as string | undefined }),
+    enabled: Boolean(userId),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
 

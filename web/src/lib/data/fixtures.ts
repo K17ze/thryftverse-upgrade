@@ -174,6 +174,25 @@ export const CURRENT_USER = USERS[USERS.length - 1];
 // LISTINGS
 // ============================================================================
 
+/**
+ * The lifecycle column every real API payload carries: `listings.status`, the
+ * seven-value vocabulary `packages/domain/listingStatus` owns. The shared
+ * capability resolver fail-closes a row whose status it cannot read to
+ * `status_unknown`, which the buy panel then honestly reports as "availability
+ * could not be verified" — the right answer for a live row the vocabulary
+ * cannot read, and the wrong one for a bundled fixture row that never declared
+ * the column at all. The seller-side fixture arrays always carried it; the
+ * public catalogue never did, so every fixture product page rendered
+ * unpurchasable. Stamped once here, at the fixture boundary, so no row in this
+ * array can omit it: an explicit status always wins, a sold row is `sold`,
+ * everything else is live.
+ */
+function stampLifecycleStatus(rows: Listing[]): void {
+  for (const row of rows) {
+    if (row.status === undefined) row.status = row.isSold ? 'sold' : 'active';
+  }
+}
+
 export const LISTINGS: Listing[] = [
   {
     id: 'l1',
@@ -775,6 +794,7 @@ export const LISTINGS: Listing[] = [
     createdAt: '2026-09-19T10:00:00Z',
   },
 ];
+stampLifecycleStatus(LISTINGS);
 
 // ============================================================================
 // CATEGORIES

@@ -42,13 +42,15 @@ export function HeaderSearchForm() {
   // shortcuts live in the suggestion layer and on the /search landing.
   const searchPlaceholder = t('chrome.header.searchPlaceholder');
 
-  // Device AI preference (/settings/recommendations) — off keeps the
-  // field a plain search box: no suggestion layer, no autocomplete reads.
+  // Device AI preference (/settings/recommendations) — off drops the wire
+  // autocomplete reads (useSuggestionOptions gates them internally), but the
+  // panel's recents + trending tiers are basic search UX, not AI: they stay
+  // visible and keyboard-navigable so an empty focus is never a dead field.
   const autocompleteOn = useAIPrefs((s) =>
     aiFeatureOn(s, 'searchAutocomplete'),
   );
   const suggestions = useSuggestionOptions(q, recent, autocompleteOn);
-  const suggestionsVisible = searchOpen && autocompleteOn;
+  const suggestionsVisible = searchOpen;
 
   const closeSuggestions = () => {
     setSearchOpen(false);
@@ -107,9 +109,9 @@ export function HeaderSearchForm() {
   }, [searchOpen]);
 
   const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // Suggestion layer disabled — let every key keep its native field
-    // behaviour; Enter still submits the form as usual.
-    if (!autocompleteOn) return;
+    // The suggestion layer always carries recents + trending, so arrow/Enter
+    // navigation works regardless of the AI preference; the preference only
+    // suppresses the wire-assist rows inside useSuggestionOptions.
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!searchOpen) setSearchOpen(true);

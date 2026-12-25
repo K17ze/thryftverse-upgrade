@@ -87,6 +87,11 @@ export const en = {
     "searchPlaceholder": "Search...",
     "noResults": "No results found",
     "mediaUpload": {
+      "openDraft": "Open draft",
+      "audio": "audio",
+      "failed": "Upload failed",
+      "paused": "Paused",
+      "cancelling": "Cancelling…",
       "preparing": "Preparing file",
       "processing": "Processing",
       "queued": "Queued for upload",
@@ -102,6 +107,7 @@ export const en = {
       "photoCount": "{{count}} of {{max}}",
       "photoCountA11y": "{{count}} of {{max}} photos added",
       "coverTag": "Cover",
+      "setCoverA11y": "Set photo {{position}} as cover",
       "limitReached": "Photo limit reached — remove one to add more"
     },
     "accessibility": {
@@ -123,7 +129,11 @@ export const en = {
       "openToOffers": "Open to offers",
       "removeOffers": "Remove the offers filter",
       "removeSellerRating": "Remove the seller rating filter",
-      "clearAllA11y": "Clear all filters"
+      "clearAllA11y": "Clear all filters",
+      "removeColour": "Remove colour {{value}}",
+      "removeMaterial": "Remove material {{value}}",
+      "freeDelivery": "Free delivery",
+      "removeFreeDelivery": "Remove the free delivery filter"
     },
     "errors": {
       "sessionChangedRetry": "Your session changed. Please try again.",
@@ -178,6 +188,7 @@ export const en = {
       "collections": "Collections",
       "outfits": "Outfits",
       "searchByPhoto": "Search by photo",
+      "inSearchOf": "In Search Of",
       "browseEverything": "Browse everything",
       "browseAssets": "Browse assets",
       "yourPortfolio": "Your portfolio",
@@ -379,7 +390,8 @@ export const en = {
       "error": "Couldn't load your dashboard. Check your connection and try again.",
       "errorRecovery": "Check your connection and try again.",
       "offline": "You're offline. Your dashboard will sync when you reconnect.",
-      "stale": "Your dashboard may be outdated. Refresh to see the latest."
+      "stale": "Your dashboard may be outdated. Refresh to see the latest.",
+      "caseGone": "This return is no longer open. It may have been settled, withdrawn or escalated."
     },
     "profile": {
       "loading": "Loading profile",
@@ -777,24 +789,24 @@ export const en = {
     "status": {
       "reserved": {
         "label": "Reserved",
-        "explanation": "This item is held while another buyer completes checkout. It is available again if that checkout doesn't finish."
+        "explanation": "A checkout is holding this item until it completes or expires."
       },
       "inAuction": {
-        "label": "In an auction",
-        "explanation": "This item is being sold through an auction. It isn't available to buy directly while the auction is running."
+        "label": "In auction",
+        "explanation": "This item is being sold through a live auction."
       },
       "scheduled": {
         "label": "Scheduled",
-        "explanation": "This listing will go live at the time you set. It isn't visible to buyers before then.",
-        "actionLabel": "Unschedule listing",
-        "outcome": "Taken out of the schedule. It stays a draft until you publish it."
+        "explanation": "This listing is queued and will go live soon.",
+        "actionLabel": "Unschedule",
+        "outcome": "Listing removed from the schedule."
       },
       "risk_pending": {
         "label": "Under review",
-        "explanation": "This listing is held while it's reviewed. Its status can't be changed right now."
+        "explanation": "This listing is being reviewed and is not available to buy right now."
       },
       "active": {
-        "label": "Active"
+        "label": "On sale"
       },
       "draft": {
         "label": "Draft"
@@ -806,10 +818,10 @@ export const en = {
         "label": "Sold"
       },
       "deleted": {
-        "label": "Deleted"
+        "label": "Removed"
       },
       "unknown": {
-        "label": "Unknown"
+        "label": "Unavailable"
       }
     },
     "manage": {
@@ -818,13 +830,6 @@ export const en = {
         "success": "Listing relisted",
         "notEligible": "This listing can't be relisted",
         "failed": "Could not relist this listing"
-      },
-      "reschedule": "Reschedule",
-      "rescheduled": "Listing rescheduled",
-      "goesLive": "Goes live {{date}}",
-      "schedule": {
-        "tonight": "Tonight",
-        "tomorrow": "Tomorrow"
       }
     },
     "detail": {
@@ -849,7 +854,9 @@ export const en = {
       "browseSimilar": "Browse similar",
       "messageSeller": "Message",
       "buyNow": "Buy now",
-      "makeOffer": "Make offer"
+      "makeOffer": "Make offer",
+      "placeBid": "Place bid",
+      "viewAuction": "View auction"
     }
   },
   "inventory": {
@@ -872,6 +879,81 @@ export const en = {
     "sort": {
       "newest": "Newest",
       "mostLiked": "Most liked"
+    }
+  },
+  "wantedItems": {
+    "title": "In Search Of",
+    "subtitle": "Tell us what you're hunting for.",
+    "guestNote": "Sign in to post what you're looking for.",
+    "composer": {
+      "label": "What are you looking for?",
+      "placeholder": "e.g. size 10 doc marten, 90s Carhartt jacket",
+      "addDetails": "Add details (brand, size, budget)",
+      "hideDetails": "Hide details",
+      "brand": "Brand",
+      "category": "Category",
+      "size": "Size",
+      "maxPrice": "Max price (£)",
+      "maxPriceA11y": "Max price in pounds",
+      "post": "Post request",
+      "posting": "Posting…",
+      "tooShort": "Describe what you are looking for (at least 2 characters).",
+      "postError": "Could not post your request. Try again."
+    },
+    "board": {
+      "heading": "What the community is looking for",
+      "loading": "Loading…",
+      "error": "Couldn't load requests right now.",
+      "retry": "Retry",
+      "empty": "No open requests yet. Be the first to post what you're looking for.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…"
+    },
+    "mine": {
+      "heading": "Your requests",
+      "empty": "You haven't posted a request yet.",
+      "open": "Open",
+      "fulfilled": "Fulfilled",
+      "withdrawn": "Withdrawn",
+      "offerCount_one": "{{count}} offer",
+      "offerCount_other": "{{count}} offers",
+      "offers": "Offers",
+      "hideOffers": "Hide offers",
+      "offersLoading": "Loading offers…",
+      "offersError": "Could not load offers.",
+      "offersEmpty": "No offers yet.",
+      "markFulfilled": "Mark fulfilled",
+      "saving": "Saving…",
+      "reopen": "Reopen",
+      "withdraw": "Withdraw",
+      "removing": "Removing…",
+      "foundWhatYouWereLookingFor": "Found what you were looking for?"
+    },
+    "matches": {
+      "heading": "People are looking for what you have",
+      "empty": "No open requests match your active listings yet. Requests with a brand, category or size you stock will show up here.",
+      "matchedOne": "Matches your listing",
+      "matchedOther": "Matches {{count}} of your listings",
+      "reply": "Reply",
+      "sending": "Sending…",
+      "sent": "Sent",
+      "replyError": "Could not send your reply.",
+      "fromNotification": "From your notification",
+      "noLongerMatch": "The request from your notification is no longer an open match — it may have been fulfilled or withdrawn."
+    },
+    "replies": {
+      "heading": "My replies",
+      "empty": "You haven't answered a request yet. When someone is looking for what you have, reply from the matches above.",
+      "offered": "You offered {{title}}",
+      "aListing": "a listing"
+    },
+    "a11y": {
+      "viewOffers": "View offers for {{query}}",
+      "hideOffers": "Hide offers for {{query}}",
+      "withdraw": "Withdraw request: {{query}}",
+      "reopen": "Reopen request: {{query}}",
+      "markFulfilled": "Mark request fulfilled: {{query}}",
+      "viewOffer": "View {{title}} by @{{username}}, £{{price}}"
     }
   }
 };

@@ -29,6 +29,11 @@ interface SearchResultsContainerProps {
   isRelaxed: boolean;
   suggestion: string | null;
   weakSuggestion: string | null;
+  /** The server's live-index correction term — present when the trigram
+   *  fallback leg served the results above the server's confidence floor.
+   *  The surfaced results ARE this correction, so the notice states what is
+   *  shown instead of asking a question the server already answered. */
+  serverCorrectedTerm?: string | null;
   /** Zero-result recovery surface — rendered inside the results column
    *  (rail, toolbar and applied-filter chips stay in place around it). */
   recovery?: React.ReactNode;
@@ -64,6 +69,7 @@ export function SearchResultsContainer({
   isRelaxed,
   suggestion,
   weakSuggestion,
+  serverCorrectedTerm,
   recovery,
   hasNextPage,
   isFetchingNextPage,
@@ -140,6 +146,14 @@ export function SearchResultsContainer({
                 >
                   {suggestion}
                 </Link>
+              </p>
+            ) : serverCorrectedTerm ? (
+              // The server corrected the query and served the corrected set
+              // — state what is shown. No "did you mean" link: a literal
+              // re-search of the raw query rides the same fallback and would
+              // show this same set, so a link would promise nothing new.
+              <p className="text-caption text-text-muted">
+                Showing results for “{serverCorrectedTerm}”
               </p>
             ) : weakSuggestion ? (
               <p className="text-caption text-text-muted">

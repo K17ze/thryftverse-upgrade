@@ -88,9 +88,15 @@ export function PdpPriceBlock({
 
   return (
     <div>
-      {/* Identity seam */}
-      {listing.promoted ? (
-        <span className="text-meta text-text-muted">{listing.disclosure ?? 'Sponsored'}</span>
+      {/* Identity seam — the placement/state facts above the title, one quiet
+          meta grammar. Both are server-stamped and fail-closed: the bump
+          marker renders only while an active bump row exists (migration
+          423), the disclosure only on a promoted unit. */}
+      {listing.isBumped || listing.promoted ? (
+        <span className="flex items-center gap-2 text-meta text-text-muted">
+          {listing.isBumped ? <span>Bumped</span> : null}
+          {listing.promoted ? <span>{listing.disclosure ?? 'Sponsored'}</span> : null}
+        </span>
       ) : null}
       <h1 className="mt-0.5 text-screen-title font-semibold text-text-primary">
         {listingIdentity(listing.title, listing.brand ?? null)}

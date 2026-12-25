@@ -19,6 +19,7 @@
 
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
+import { chipClass } from '@/components/ui/Chip';
 import { DATA_MODE } from '@/lib/api/client';
 import type { CommerceOffer } from '@/lib/data/fixtures-commerce';
 import type { OfferRowAction } from '@/components/orders/OfferRow';
@@ -42,6 +43,17 @@ interface OfferConfirmSheetProps {
   listingTitle?: string;
   /** True while the confirmed write is in flight. */
   busy?: boolean;
+  /**
+   * Optional selectable decline reasons — rendered as the web's canonical
+   * chip grammar ONLY on the decline confirmation, so the accept/cancel
+   * ceremony is byte-identical to before. Selection is optional; the
+   * confirmed write fires with or without one.
+   */
+  reasons?: Array<{ value: string; label: string }>;
+  selectedReason?: string | null;
+  onSelectReason?: (value: string) => void;
+  /** Accessible name for the reason group. */
+  reasonsLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -106,6 +118,10 @@ export function OfferConfirmSheet({
   viewerId,
   listingTitle,
   busy = false,
+  reasons,
+  selectedReason,
+  onSelectReason,
+  reasonsLabel,
   onConfirm,
   onClose,
 }: OfferConfirmSheetProps) {
@@ -133,6 +149,30 @@ export function OfferConfirmSheet({
               </div>
             ) : null}
             <p className="mt-2 text-body text-text-secondary">{copy.body}</p>
+            {/* The optional decline reason — the web's chip grammar, the same
+                system every other filter/chip surface draws. Decline only;
+                the buyer who did not set it is the one it serves. */}
+            {confirm.action === 'decline' && reasons && reasons.length > 0 ? (
+              <div className="mt-4" role="group" aria-label={reasonsLabel}>
+                <div className="flex flex-wrap gap-2">
+                  {reasons.map((reason) => {
+                    const selected = selectedReason === reason.value;
+                    return (
+                      <button
+                        key={reason.value}
+                        type="button"
+                        onClick={() => onSelectReason?.(reason.value)}
+                        aria-pressed={selected}
+                        disabled={busy}
+                        className={chipClass(selected, 'disabled:opacity-60')}
+                      >
+                        {reason.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             {/* Busy state is a state change a non-sighted reader needs —
                 the sheet also refuses to close while the write flies. */}
             <p className="sr-only" role="status">

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import * as usersService from '@/lib/api/services/users';
 import { useRouter } from 'next/navigation';
 import { useMasonryColumns } from '@/components/feed/MasonryGrid';
 import {
@@ -25,7 +27,7 @@ import { useListingIds } from '@/lib/hooks/listing-resolution';
 import { useFeedPrefs } from '@/lib/feedPrefs';
 import { useHydrated, useStore } from '@/lib/store/useStore';
 import { useFollows } from '@/lib/store/follows';
-import { useRecentlyViewed } from '@/lib/store/recentlyViewed';
+import { useRecentlyViewed, useRecentlyViewedServerSync } from '@/lib/store/recentlyViewed';
 import type { DiscoveryFeedUnit } from '@/lib/contracts/domain';
 import type { FeedMode } from './HomeControlBar';
 
@@ -34,6 +36,9 @@ export function useHomeFeedWorkflow() {
   const columns = useMasonryColumns();
   const feed = useHomeFeed();
   const { user } = useSession();
+  // Cross-device history seeds the recently-viewed rail once per session
+  // (the store reacts; the rail re-renders from the seeded ids).
+  useRecentlyViewedServerSync();
   const { data: intentTopics } = useIntentTopics();
   const [mode, setMode] = useState<FeedMode>('foryou');
   const [signal, setSignal] = useState<HomeSignal>({ label: 'All', key: 'all' });
@@ -49,6 +54,20 @@ export function useHomeFeedWorkflow() {
   const downweightedSizes = useFeedPrefs((s) => s.downweightedSizes);
   const priceCeilings = useFeedPrefs((s) => s.priceCeilings);
   const viewedListingIds = useRecentlyViewed((s) => s.listingIds);
+
+  // Declared My Sizes (/me/sizes) as a positive feed-relevance signal — the
+  // buyer's explicit size profile. Guests and fixture mode have no profile;
+  // a failed read degrades to no size boost, exactly as before this existed.
+  const { data: mySizes } = useQuery({
+    queryKey: ['me', 'sizes'],
+    queryFn: ({ signal }) => usersService.fetchMySizes(signal),
+    enabled: DATA_MODE === 'live' && !!user,
+    staleTime: 60_000,
+  });
+  const mySizeLabels = useMemo(
+    () => (mySizes ?? []).map((s) => s.sizeLabel),
+    [mySizes],
+  );
 
   const likedIds = useMemo(() => (hydrated ? wishlist : []), [hydrated, wishlist]);
   const followingIds = useMemo(() => (hydrated ? followedIds : []), [hydrated, followedIds]);
@@ -269,6 +288,7 @@ export function useHomeFeedWorkflow() {
       likedIds: localRank ? likedIds : [],
       followingIds: localRank ? followingIds : [],
       viewedIds: localRank ? viewedIds : [],
+      mySizes: localRank ? mySizeLabels : [],
       downweightedKeys: downKeys,
       downweightedSizes: downSizes,
       priceCeilings: ceilings,
@@ -278,6 +298,7 @@ export function useHomeFeedWorkflow() {
       signals.likedIds.length +
         signals.followingIds.length +
         (signals.viewedIds?.length ?? 0) +
+        signals.mySizes.length +
         downKeys.length +
         downSizes.length +
         ceilings.length >
@@ -294,6 +315,7 @@ export function useHomeFeedWorkflow() {
     likedIds,
     followingIds,
     viewedIds,
+    mySizeLabels,
     downKeys,
     downSizes,
     ceilings,

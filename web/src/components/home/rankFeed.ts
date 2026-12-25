@@ -42,6 +42,13 @@ export interface FeedRankSignals {
   downweightedSizes?: readonly SizeDownweight[];
   /** Category price ceilings from "Too expensive" feedback. */
   priceCeilings?: readonly PriceCeiling[];
+  /** The buyer's declared size profile (/me/sizes — "UK 9", "M", "42").
+   *  Listings whose size matches one of these get a positive relevance
+   *  boost: the buyer told us their sizes, so the feed should surface more
+   *  of what fits. Conservative normalized exact match — a size the buyer
+   *  did not declare never boosts. Absent (guests, no profile, a failed
+   *  read) is a no-op, exactly as before this signal existed. */
+  mySizes?: readonly string[];
   /** id → listing resolver for like/view affinity. Live mode passes the
    *  batch-settled useListingIds map (fixture ids never resolve live ids);
    *  absent = fixture `listingById`. */
@@ -51,6 +58,13 @@ export interface FeedRankSignals {
 /** A boosted listing lands in every Nth listing slot — interleaved, not clustered. */
 const BOOST_STRIDE = 4;
 
+/** Normalized size label for the conservative My Sizes match — case- and
+ *  whitespace-insensitive, so "uk  9" and "UK 9" are one size. Deliberately
+ *  exact: a size the buyer did not declare never boosts. */
+function normalizeSize(size: string): string {
+  return size.toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
 interface Affinity {
   brands: ReadonlySet<string>;
   categories: ReadonlySet<string>;
@@ -59,6 +73,8 @@ interface Affinity {
   /** Weaker implicit tier — categories/subcategories from PDP views. */
   viewedCategories: ReadonlySet<string>;
   viewedSubcategories: ReadonlySet<string>;
+  /** Normalized declared size labels (My Sizes) — positive relevance. */
+  sizes: ReadonlySet<string>;
 }
 
 function buildAffinity(signals: FeedRankSignals): Affinity | null {
@@ -82,18 +98,24 @@ function buildAffinity(signals: FeedRankSignals): Affinity | null {
     if (viewed.subcategory) viewedSubcategories.add(viewed.subcategory.toLowerCase());
   }
   const sellers = new Set(signals.followingIds);
+  const sizes = new Set<string>();
+  for (const declared of signals.mySizes ?? []) {
+    const norm = normalizeSize(declared);
+    if (norm) sizes.add(norm);
+  }
   if (
     brands.size +
       categories.size +
       subcategories.size +
       sellers.size +
       viewedCategories.size +
-      viewedSubcategories.size ===
+      viewedSubcategories.size +
+      sizes.size ===
     0
   ) {
     return null;
   }
-  return { brands, categories, subcategories, sellers, viewedCategories, viewedSubcategories };
+  return { brands, categories, subcategories, sellers, viewedCategories, viewedSubcategories, sizes };
 }
 
 /** Modest additive weighting — a followed seller or a liked brand outweighs
@@ -117,6 +139,11 @@ function listingScore(
     // half-weight, a matching subcategory view one full step.
     if (affinity.viewedCategories.has(category)) score += 0.5;
     if (subcategory && affinity.viewedSubcategories.has(subcategory)) score += 1;
+    // Declared My Sizes — the buyer's explicit size profile is a strong,
+    // honest relevance signal. Conservative normalized exact match: only a
+    // size the buyer actually declared can boost, so this never narrows the
+    // feed toward a size they did not ask for.
+    if (listing.size && affinity.sizes.has(normalizeSize(listing.size))) score += 1.5;
   }
   if (
     downweighted.has(category) ||

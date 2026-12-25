@@ -37,7 +37,9 @@ export function ReviewSection({ draft, editing, onPreview }: ReviewSectionProps)
   // Draft carries canonical taxonomy ids — resolve display names here.
   const categoryName = categoryNodeName(taxonomy.categories, draft.category);
   const subcategoryName = categoryNodeName(taxonomy.categories, draft.subcategory);
-  const postage = postageSummary(draft.shippingMethod, draft.shippingPayer);
+  // The declared pickup line rides the same summary the review states —
+  // the review must show exactly what publish carries.
+  const postage = postageSummary(draft.shippingMethod, draft.shippingPayer, draft.localPickup);
   const missing = missingPublishFields(draft);
 
   const specs: [string, string][] = [];

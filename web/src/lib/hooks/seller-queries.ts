@@ -1142,6 +1142,53 @@ export function useCreatePromotion() {
   });
 }
 
+/** One listing's bump state + the server fee table (migration 423). Live
+ *  reads /listings/:id/bump (owner-gated, fail-closed: null active means no
+ *  marker and no boost). Fixture mode returns null — a bump is a paid live
+ *  action and the sheet disables honestly rather than faking a demo charge. */
+export function useListingBump(listingId: string | null) {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ['seller', 'listing-bump', DATA_MODE, user?.id, listingId],
+    queryFn: async (): Promise<sellerHubService.ListingBumpStateResult | null> => {
+      if (DATA_MODE === 'live' && user?.id && listingId) {
+        return sellerHubService.fetchListingBumpState(listingId);
+      }
+      return null;
+    },
+    enabled: DATA_MODE !== 'live' || Boolean(user?.id),
+  });
+}
+
+/** Create a bump — live POSTs /listings/:id/bump (transactional charge +
+ *  idempotent create). Failures surface as thrown ApiRequestErrors whose
+ *  `details` carry the server code (INSUFFICIENT_BALANCE, BUMP_ALREADY_
+ *  ACTIVE) so the sheet can render the honest reason. */
+export function useCreateListingBump() {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  return useMutation({
+    mutationFn: async (input: {
+      listingId: string;
+      durationDays: 1 | 3 | 7;
+    }) => {
+      if (DATA_MODE === 'live' && user?.id) {
+        return sellerHubService.createListingBump(input);
+      }
+      throw new Error('Bumping is a live-account action');
+    },
+    onSettled: (_data, _err, input) => {
+      void qc.invalidateQueries({
+        queryKey: ['seller', 'listing-bump', DATA_MODE, user?.id, input.listingId],
+      });
+      // A bump re-serves the listing at the feed top — the discovery
+      // serve reflects it on the next read.
+      void qc.invalidateQueries({ queryKey: ['listings'] });
+      void qc.invalidateQueries({ queryKey: ['my-listings'] });
+    },
+  });
+}
+
 /**
  * Boost shop — the whole-shop toggle. Live mode reads /seller/shop-boost
  * (the endpoint runs the enrolment settle first, so counts are real);

@@ -36,6 +36,11 @@ interface PdpActionsProps {
   effectiveStateCopy: { key: string; label: string; subtitle?: string } | null;
   canMessage: boolean;
   sellerBlocked: boolean;
+  /** The listing's open auction run, when one exists. A lot under the hammer
+   *  is bought by bidding: the fixed-price lane below is never truthful for
+   *  it — buy-now is withdrawn once any bid row ever existed, and a bag cannot
+   *  hold a hammer price. `lifecycle` is the board's own vocabulary. */
+  auction?: { id: string; lifecycle: string } | null;
   activeOffer?: { id: string; amount: number; status: string; expiresAt?: string } | null;
   inBag: boolean;
   onBuyNow: () => void;
@@ -54,6 +59,7 @@ export function PdpActions({
   effectiveStateCopy,
   canMessage,
   sellerBlocked,
+  auction,
   activeOffer,
   inBag,
   onBuyNow,
@@ -174,6 +180,35 @@ export function PdpActions({
             {t('listing.detail.messageSeller')}
           </Button>
         ) : null}
+      </div>
+    );
+  }
+
+  // A lot under the hammer is bought by bidding. The lane states what the
+  // buyer can actually take part in — the run itself — while the gallery chip
+  // and the market block above carry its clock and totals. The fixed-price
+  // lane is untruthful here: buy-now is withdrawn once any bid row ever
+  // existed, a make-offer competes with a hammer, and a bag cannot hold a
+  // winning bid.
+  const openAuction = auction && auction.lifecycle !== 'ended' ? auction : null;
+  if (openAuction) {
+    return (
+      <div className="mt-5 flex flex-col gap-2">
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          onClick={() => router.push(`/auctions/${openAuction.id}`)}
+        >
+          {openAuction.lifecycle === 'live'
+            ? t('listing.detail.placeBid')
+            : t('listing.detail.viewAuction')}
+        </Button>
+        <div className="flex items-center justify-center">
+          <Button variant="quiet" size="sm" icon="chat" className="min-h-11" onClick={onMessage}>
+            {t('listing.detail.messageSeller')}
+          </Button>
+        </div>
       </div>
     );
   }

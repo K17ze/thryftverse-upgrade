@@ -138,6 +138,9 @@ export interface BackendListingRow {
   offerFloorGbp?: number | string | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
+  /** Declared shipping-options blob (mode/options/dispatchDays/localPickup,
+   *  validated server-side by lib/listingCommerceFields). */
+  shippingOptions?: unknown;
   /** Flat delivery/returns fields — present when a payload projects the
    *  commerce block onto the row; the /listings/:id detail path also merges
    *  the nested `commerce` block in services/listings.ts. */
@@ -181,6 +184,13 @@ export interface BackendListingRow {
   promoted?: boolean | null;
   disclosure?: string | null;
   promotionId?: string | null;
+  /** Active paid bump (migration 423) — server-stamped on feed units whose
+   *  listing carries a live bump row. No row ⇒ absent ⇒ no marker. */
+  bumped?: boolean | null;
+  bumpedUntil?: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  Absent/NULL = undeclared: the tile states posture only. */
+  shippingCostMinor?: number | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
   sustainabilityTags?: string[] | null;
 }
@@ -440,6 +450,16 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     status,
     shippingMethod: row.shippingMethod ?? null,
     shippingPayer: row.shippingPayer ?? null,
+    // Declared in-person collection (shipping_options.localPickup) — only a
+    // literal `true` carries the pickup line; anything else stays undefined.
+    localPickup:
+      (row.shippingOptions as { localPickup?: unknown } | null | undefined)
+        ?.localPickup === true
+        ? true
+        : undefined,
+    // The raw declared contract rides along for the edit flow's
+    // stale-contract guard (a null column maps to absent, never {}).
+    shippingOptions: row.shippingOptions ?? undefined,
     shippingPrice: toFinitePrice(row.shippingPrice ?? row.shippingPriceGbp),
     estimatedDeliveryStart: toIsoDate(row.estimatedDeliveryStart ?? row.estimated_delivery_start),
     estimatedDeliveryEnd: toIsoDate(row.estimatedDeliveryEnd ?? row.estimated_delivery_end),
@@ -449,6 +469,20 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     promoted: row.promoted === true ? true : undefined,
     disclosure: row.promoted === true ? nonBlank(row.disclosure) : undefined,
     promotionId: row.promoted === true ? nonBlank(row.promotionId) : undefined,
+    // Bump marker — fail-closed: only a server-stamped `bumped: true`
+    // carries the marker and its expiry; anything else stays undefined.
+    isBumped: row.bumped === true ? true : undefined,
+    bumpedUntil:
+      row.bumped === true ? (nonBlank(row.bumpedUntil) ?? null) : undefined,
+    // Declared postage cost — a finite non-negative number only; anything
+    // else (absent, null, NaN) stays null so no tile ever paints a figure
+    // the seller did not declare.
+    shippingCostMinor:
+      typeof row.shippingCostMinor === 'number' &&
+      Number.isFinite(row.shippingCostMinor) &&
+      row.shippingCostMinor >= 0
+        ? row.shippingCostMinor
+        : null,
     sustainabilityGrade: row.sustainabilityGrade ?? null,
     sustainabilityTags: filterSellerSustainabilityTags(row.sustainabilityTags),
     attributes: normalizeAttributes(row.attributes),
@@ -1173,6 +1207,11 @@ const EVENT_KIND_MAP: Record<string, NotificationKind> = {
   payment_failed: 'order',
   smart_sell_decision: 'order',
   saved_search_match: 'saved_search_match',
+  // "In Search Of" events are item/demand news — the same filter bucket
+  // (new_item) the backend registry files them in. Without these, both fell
+  // through to 'system' and read as generic notifications.
+  wanted_item_response: 'new_item',
+  wanted_item_match: 'new_item',
   // Live-lot outbid files under Auctions in the native filter tabs —
   // the 'live_' prefix would otherwise fall through to 'system'.
   live_outbid: 'auction',
@@ -1237,6 +1276,10 @@ function screenHref(
       return actorUsername ? `/u/${actorUsername}` : undefined;
     case 'Offers':
       return '/offers';
+    case 'WantedItems':
+      // "In Search Of" demand board — wanted_item_match pushes route the
+      // matching seller here to review the request and reply.
+      return '/wanted-items';
     case 'SellerFulfilment':
       return '/seller-hub/fulfilment';
     case 'SupportCaseDetail':
@@ -1474,6 +1517,9 @@ export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
     buyerProtectionFeeGbp: o.buyerProtectionFeeGbp ?? o.platformChargeGbp,
     bundleDiscountGbp: o.bundleDiscountGbp,
     bundleDiscountPct: o.bundleDiscountPct,
+    // Coupon money line (migrations 428/429).
+    couponDiscountGbp: o.couponDiscountGbp ?? 0,
+    couponCode: o.couponCode ?? null,
     listSubtotalGbp: o.listSubtotalGbp,
     postageModel: o.postageModel ?? 'per_item',
     postage: o.postage ?? null,

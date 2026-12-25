@@ -58,6 +58,11 @@ export interface SavedSearch {
    *  the durable "last match" signal (web counterpart of native
    *  lastCheckedAt/lastMatchCount). */
   lastNotifiedAt?: string | null;
+  /** Server-computed count of active listings matching this search created
+   *  since it was last touched (last alert / edit / save) — the persisted
+   *  "N new" signal for rows without unread alert events. GET
+   *  /users/me/saved-searches only; 0 when the server could not compute. */
+  newItemCount?: number;
 }
 
 export async function fetchSavedSearches(signal?: AbortSignal): Promise<SavedSearch[]> {

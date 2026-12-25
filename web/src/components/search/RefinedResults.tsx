@@ -294,7 +294,11 @@ export function RefinedResults({
     paused: catalogueQuery.fetchStatus === 'paused',
     retry: () => void catalogueQuery.refetch(),
   } : undefined;
-  const limitedCatalogueScope = filters.colours.length > 0 || filters.onSale || filters.openToOffers || filters.freeDelivery;
+  // freeDelivery left this list when the shipping facet went server-backed —
+  // the facet endpoint and the result route now narrow on the same
+  // `shipping_payer = 'seller'` predicate, so the counts are no longer
+  // "before" a client-only preference. onSale remains client-only.
+  const limitedCatalogueScope = filters.colours.length > 0 || filters.onSale || filters.openToOffers;
 
   const rail = (
     <RefinementRail

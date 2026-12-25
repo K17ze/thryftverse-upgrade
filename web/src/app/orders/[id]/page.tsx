@@ -39,6 +39,7 @@ import { OrderCounterpartyCard } from '@/components/orders/OrderCounterpartyCard
 import { OrderBannersRail } from '@/components/orders/OrderBannersRail';
 import { OrderMiddleSections } from '@/components/orders/OrderMiddleSections';
 import { OrderSheetsGroup } from '@/components/orders/OrderSheetsGroup';
+import { OrderPickupHandoverCard } from '@/components/orders/OrderPickupHandoverCard';
 import {
   ACTION_LABEL,
   useOrderDetailWorkflow,
@@ -185,6 +186,15 @@ export default function OrderDetailPage() {
             role={role}
             shipByDate={caps.shipByDate}
             statusKey={key}
+          />
+
+          {/* Local-pickup handover — self-hides unless the listing declared
+              in-person collection (backend 409 NOT_A_PICKUP_ORDER → null). */}
+          <OrderPickupHandoverCard
+            orderId={order.id}
+            isBuyer={isBuyer}
+            hidden={isCompleted || isCancelledStatus(order.status)}
+            onConfirmed={() => void refetch()}
           />
 
           <OrderPurchaseSummaryCard

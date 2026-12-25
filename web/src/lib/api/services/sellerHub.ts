@@ -4,7 +4,7 @@
  * directly rather than deriving from fixtures.
  */
 
-import { fetchJson } from '../http';
+import { ApiRequestError, fetchJson } from '../http';
 
 export interface SellerHubTaskApi {
   id: string;
@@ -597,6 +597,223 @@ export async function fetchSellerPromotions(
     { signal },
   );
   return payload.promotions ?? [];
+}
+
+// ── Seller coupons (migration 428) ────────────────────────────────────────
+// The eBay seller-marketing coupon family (CreateCouponActivity grammar,
+// OBSERVED via REA). Redeem is the buyer-side validation the bag reads;
+// use counting happens at order creation, never here.
+
+export type SellerCouponState = 'active' | 'disabled' | 'expired' | 'exhausted';
+
+export interface SellerCoupon {
+  id: string;
+  code: string;
+  discountPct: number;
+  minSubtotalGbp: number | null;
+  maxUses: number | null;
+  usesCount: number;
+  expiresAt: string | null;
+  active: boolean;
+  state: SellerCouponState;
+  createdAt: string;
+}
+
+export async function fetchSellerCoupons(
+  signal?: AbortSignal,
+): Promise<SellerCoupon[]> {
+  const payload = await fetchJson<{ ok: boolean; coupons?: SellerCoupon[] }>(
+    '/seller/coupons',
+    undefined,
+    { signal },
+  );
+  return payload.coupons ?? [];
+}
+
+export async function createSellerCoupon(input: {
+  code?: string;
+  discountPct: number;
+  minSubtotalGbp?: number;
+  maxUses?: number;
+  expiresAt?: string;
+}): Promise<SellerCoupon> {
+  const payload = await fetchJson<{ ok: boolean; coupon?: SellerCoupon; error?: string }>(
+    '/seller/coupons',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!payload.ok || !payload.coupon) {
+    throw new ApiRequestError(payload.error ?? 'The coupon could not be created', undefined, payload);
+  }
+  return payload.coupon;
+}
+
+export async function setSellerCouponActive(id: string, active: boolean): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/seller/coupons/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active }),
+  });
+}
+
+export async function removeSellerCoupon(id: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/seller/coupons/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** eBay SendCouponActivity grammar (OBSERVED via REA): share one of the
+ *  seller's own coupons with a listing's likers. The response states the
+ *  real reach — delivered likers and skipped remainder — never a claim the
+ *  fan-out didn't make. */
+export async function blastCouponToListing(
+  listingId: string,
+  couponId: string,
+): Promise<{ delivered: number; skipped: number; code: string; discountPct: number }> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    delivered?: number;
+    skipped?: number;
+    code?: string;
+    discountPct?: number;
+    error?: string;
+  }>(`/listings/${encodeURIComponent(listingId)}/coupon-blast`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ couponId }),
+  });
+  if (!payload.ok) {
+    throw new ApiRequestError(payload.error ?? 'The coupon could not be sent', undefined, payload);
+  }
+  return {
+    delivered: payload.delivered ?? 0,
+    skipped: payload.skipped ?? 0,
+    code: payload.code ?? '',
+    discountPct: payload.discountPct ?? 0,
+  };
+}
+
+/** Buyer-side validation (the checkout's seam). The server answers its own
+ *  fail-closed code (COUPON_NOT_FOUND / INACTIVE / EXPIRED / EXHAUSTED /
+ *  BELOW_MINIMUM) as a thrown ApiRequestError whose message IS the copy —
+ *  never re-worded. Validation never consumes a use; the order-creation
+ *  transaction counts it. */
+export interface CouponRedemption {
+  code: string;
+  discountPct: number;
+  discountGbp: number;
+  minSubtotalGbp: number | null;
+}
+
+export async function redeemCoupon(
+  code: string,
+  subtotalGbp: number,
+): Promise<CouponRedemption> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    code?: string;
+    discountPct?: number;
+    discountGbp?: number;
+    minSubtotalGbp?: number | null;
+    error?: string;
+  }>('/coupons/redeem', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, subtotalGbp }),
+  });
+  if (!payload.ok) {
+    throw new ApiRequestError(payload.error ?? 'That code is not valid', undefined, payload);
+  }
+  return {
+    code: payload.code ?? code.toUpperCase(),
+    discountPct: payload.discountPct ?? 0,
+    discountGbp: payload.discountGbp ?? 0,
+    minSubtotalGbp: payload.minSubtotalGbp ?? null,
+  };
+}
+
+// ── Listing Bump (migration 423) ─────────────────────────────────────────
+// The one-off paid re-surfacing action — the counterpart of the daily-fee
+// promotion. The fee table is server-owned (GET /seller/bump-pricing); the
+// UI never hardcodes a price. Failures (402 insufficient balance, 409
+// already active) surface as thrown ApiRequestErrors whose `details` carry
+// the server's code — the sheet renders them verbatim, never swallows them.
+
+export interface BumpPricingRow {
+  durationDays: 1 | 3 | 7;
+  priceMinor: number;
+  priceGbp: string;
+}
+
+export interface ListingBumpState {
+  id: string;
+  listingId: string;
+  sellerId: string;
+  priceMinor: number;
+  durationDays: number;
+  chargedAt: string;
+  expiresAt: string;
+  status: 'active' | 'expired';
+}
+
+export interface ListingBumpStateResult {
+  ok: boolean;
+  active: ListingBumpState | null;
+  latest: ListingBumpState | null;
+  pricing: BumpPricingRow[];
+}
+
+export interface CreateListingBumpResult {
+  ok: boolean;
+  bump?: ListingBumpState;
+  replayed?: boolean;
+}
+
+export async function fetchBumpPricing(
+  signal?: AbortSignal,
+): Promise<BumpPricingRow[]> {
+  const payload = await fetchJson<{ ok: boolean; pricing: BumpPricingRow[] }>(
+    '/seller/bump-pricing',
+    undefined,
+    { signal },
+  );
+  return payload.pricing ?? [];
+}
+
+export async function fetchListingBumpState(
+  listingId: string,
+  signal?: AbortSignal,
+): Promise<ListingBumpStateResult> {
+  return fetchJson<ListingBumpStateResult>(
+    `/listings/${encodeURIComponent(listingId)}/bump`,
+    undefined,
+    { signal },
+  );
+}
+
+export async function createListingBump(input: {
+  listingId: string;
+  durationDays: 1 | 3 | 7;
+  idempotencyKey?: string;
+}): Promise<CreateListingBumpResult> {
+  return fetchJson<CreateListingBumpResult>(
+    `/listings/${encodeURIComponent(input.listingId)}/bump`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        durationDays: input.durationDays,
+        idempotencyKey:
+          input.idempotencyKey ??
+          (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `bump-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`),
+      }),
+    },
+  );
 }
 
 export interface PromotionActionResult {

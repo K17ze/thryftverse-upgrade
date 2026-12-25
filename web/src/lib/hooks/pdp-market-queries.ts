@@ -476,6 +476,10 @@ export function useListingMarketBook(
 export interface PdpSimilarListings {
   items: Listing[];
   isLoading: boolean;
+  /** Server-computed market position for the comparable set — null in
+   *  fixture mode (the bundled dataset is not a market) and whenever the
+   *  server refuses to quote a median from fewer than three comparables. */
+  market: import('@/lib/api/services/listings').RelatedMarketContext | null;
 }
 
 /**
@@ -491,7 +495,7 @@ export function usePdpSimilarListings(
   const live = DATA_MODE === 'live';
   const listingId = listing?.id ?? null;
 
-  const query = useQuery<Listing[]>({
+  const query = useQuery<{ items: Listing[]; market: import('@/lib/api/services/listings').RelatedMarketContext | null }>({
     queryKey: ['related-listings', listingId ?? ''],
     enabled: live && !!listingId,
     staleTime: 60_000,
@@ -504,9 +508,10 @@ export function usePdpSimilarListings(
     [listing, live, limit],
   );
 
-  if (!live) return { items: fixtureItems, isLoading: false };
+  if (!live) return { items: fixtureItems, isLoading: false, market: null };
   return {
-    items: query.data ?? [],
+    items: query.data?.items ?? [],
     isLoading: !!listingId && query.isLoading,
+    market: query.data?.market ?? null,
   };
 }

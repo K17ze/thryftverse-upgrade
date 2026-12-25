@@ -75,6 +75,11 @@ export const ja: DeepPartial<Messages> = {
     "off": "オフ",
     "none": "なし",
     "mediaUpload": {
+      "openDraft": "下書きを開く",
+      "audio": "音声",
+      "failed": "アップロード失敗",
+      "paused": "一時停止中",
+      "cancelling": "キャンセル中…",
       "processing": "処理中",
       "uploadComplete": "アップロード完了",
       "photo": "写真",
@@ -90,7 +95,11 @@ export const ja: DeepPartial<Messages> = {
       "backHint": "前の画面に戻ります"
     },
     "filters": {
-      "removeSellerRating": "出品者評価のフィルターを解除"
+      "removeSellerRating": "出品者評価のフィルターを解除",
+      "removeColour": "カラーを削除 {{value}}",
+      "removeMaterial": "素材を削除 {{value}}",
+      "freeDelivery": "送料無料",
+      "removeFreeDelivery": "送料無料フィルターを削除"
     }
   },
   "chrome": {
@@ -288,6 +297,80 @@ export const ja: DeepPartial<Messages> = {
     "sort": {
       "newest": "新着順",
       "mostLiked": "いいねが多い順"
+    }
+  },
+  "wantedItems": {
+    "title": "探している",
+    "subtitle": "何を探しているか教えてください。",
+    "guestNote": "サインインして探している物を投稿しましょう。",
+    "composer": {
+      "label": "何を探していますか？",
+      "placeholder": "例：サイズ10のドクターマーチン、90年代のカーハートジャケット",
+      "addDetails": "詳細を追加（ブランド、サイズ、予算）",
+      "hideDetails": "詳細を非表示",
+      "brand": "ブランド",
+      "category": "カテゴリ",
+      "size": "サイズ",
+      "maxPrice": "上限価格（£）",
+      "maxPriceA11y": "ポンド換算の上限価格",
+      "post": "リクエストを投稿",
+      "posting": "投稿中…",
+      "tooShort": "探している物を説明してください（2文字以上）。",
+      "postError": "リクエストを投稿できませんでした。もう一度お試しください。"
+    },
+    "board": {
+      "heading": "コミュニティが探しているもの",
+      "loading": "読み込み中…",
+      "error": "現在リクエストを読み込めません。",
+      "retry": "再試行",
+      "empty": "まだ公開リクエストはありません。最初に探している物を投稿してみましょう。",
+      "loadMore": "もっと読み込む",
+      "loadingMore": "読み込み中…"
+    },
+    "mine": {
+      "heading": "マイリクエスト",
+      "empty": "まだリクエストを投稿していません。",
+      "open": "公開中",
+      "fulfilled": "成立",
+      "withdrawn": "取り下げ済み",
+      "offerCount_other": "{{count}}件のオファー",
+      "offers": "オファー",
+      "hideOffers": "オファーを非表示",
+      "offersLoading": "オファーを読み込み中…",
+      "offersError": "オファーを読み込めませんでした。",
+      "offersEmpty": "まだオファーはありません。",
+      "markFulfilled": "成立としてマーク",
+      "saving": "保存中…",
+      "reopen": "再公開",
+      "withdraw": "取り下げる",
+      "removing": "取り下げ中…",
+      "foundWhatYouWereLookingFor": "探していたものが見つかりましたか？"
+    },
+    "matches": {
+      "heading": "あなたの持っている物を探している人がいます",
+      "empty": "まだ公開中のリクエストがあなたの出品と一致しません。お持ちのブランド・カテゴリ・サイズのリクエストがここに表示されます。",
+      "matchedOne": "あなたの出品と一致",
+      "matchedOther": "あなたの出品{{count}}件と一致",
+      "reply": "返信",
+      "sending": "送信中…",
+      "sent": "送信済み",
+      "replyError": "返信を送れませんでした。",
+      "fromNotification": "通知から",
+      "noLongerMatch": "通知のリクエストはもはや開いた一致ではありません。成立済みか取り下げられた可能性があります。"
+    },
+    "replies": {
+      "heading": "マイ返信",
+      "empty": "まだリクエストに返信していません。誰かがあなたの持っている物を探したら、上の一致から返信しましょう。",
+      "offered": "{{title}}を提案しました",
+      "aListing": "出品"
+    },
+    "a11y": {
+      "viewOffers": "{{query}}のオファーを見る",
+      "hideOffers": "{{query}}のオファーを非表示",
+      "withdraw": "リクエストを取り下げる：{{query}}",
+      "reopen": "リクエストを再公開：{{query}}",
+      "markFulfilled": "リクエストを成立としてマーク：{{query}}",
+      "viewOffer": "@{{username}}の{{title}}を見る、£{{price}}"
     }
   }
 };

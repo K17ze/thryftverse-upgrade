@@ -20,9 +20,11 @@ export function BagPromoCodeInput({
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  // The codes below are fixture-demo only — POST /orders carries no promo
-  // field, so a live-mode "discount" would die on checkout navigation and
-  // the buyer would pay full price. Live renders nothing at all.
+  // The codes below are fixture-demo only. The REAL coupon mechanic lives at
+  // checkout (migrations 428/429 — CheckoutCouponField validates through
+  // POST /coupons/redeem and the code rides the first order create), because
+  // a bag is a multi-item, multi-seller context and one code belongs to one
+  // order. Live renders nothing here rather than a second, demo-only seam.
   if (DATA_MODE === 'live') return null;
 
   const handleApply = (e: React.FormEvent) => {

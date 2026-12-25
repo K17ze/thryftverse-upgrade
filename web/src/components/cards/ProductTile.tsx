@@ -268,17 +268,31 @@ function ProductTileImpl({
           <MediaBadge icon="play" className="absolute left-2 top-2" aria-label="Has video" />
         ) : null}
 
-        {/* Paid-placement disclosure (RC3 closure). This line used to sit at
-            the head of the caption block, where its 15px pushed a promoted
-            tile's price down against its neighbours — half of the 36px price
-            baseline spread measured across one row of /browse in
+        {/* Paid-placement disclosure + bump marker (RC3 closure, migration
+            423). This line used to sit at the head of the caption block,
+            where its 15px pushed a promoted tile's price down against its
+            neighbours — half of the 36px price baseline spread measured
+            across one row of /browse in
             docs/research/uiux-parity-2026-10/97-root-cause-diagnosis-2026-10-12.md.
-            It qualifies the placement, not the item, so it belongs on the
-            media with the other status labels (the badge grammar), and the
-            caption block stays identical for every tile in a row. Bottom-left:
-            top-left is Paused/video's and top-right is the heart's. */}
-        {!item.isSold && item.disclosure ? (
-          <MediaBadge className="absolute bottom-2 left-2">{item.disclosure}</MediaBadge>
+            Both labels qualify the placement/state, not the item, so they
+            belong on the media with the other status labels (the badge
+            grammar), and the caption block stays identical for every tile
+            in a row. Bottom-left: top-left is Paused/video's and top-right
+            is the heart's. Both markers are server-stamped — no bump row,
+            no "Bumped"; no promotion, no disclosure. */}
+        {!item.isSold && (item.disclosure || item.isBumped) ? (
+          <div className="absolute bottom-2 left-2 flex items-center gap-1">
+            {item.isBumped ? (
+              <MediaBadge
+                aria-label="Bumped to the top of the feed by the seller"
+              >
+                Bumped
+              </MediaBadge>
+            ) : null}
+            {item.disclosure ? (
+              <MediaBadge>{item.disclosure}</MediaBadge>
+            ) : null}
+          </div>
         ) : null}
 
         {/* Quick actions — 44px hit areas, glyph scrim, no chrome circles. */}

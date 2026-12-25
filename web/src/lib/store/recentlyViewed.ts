@@ -11,7 +11,11 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DATA_MODE } from '@/lib/api/client';
-import { trackListingView } from '@/lib/api/services/listings';
+import {
+  fetchRecentlyViewedListingIds,
+  trackListingView,
+} from '@/lib/api/services/listings';
+import { useSession } from '@/lib/session/SessionProvider';
 import { syncStoreAcrossTabs } from './crossTabSync';
 
 const RECENTLY_VIEWED_CAP = 20;
@@ -21,6 +25,14 @@ interface RecentlyViewedState {
   listingIds: string[];
   /** Record a PDP view — re-viewed ids move back to the front. */
   record: (listingId: string) => void;
+  /**
+   * Seed from the account's cross-device history (GET /me/recently-viewed).
+   * Server order leads (it is ordered by the account's own most recent
+   * counted view across devices); ids only on this device follow. Never
+   * removes anything — a failed/partial sync degrades to the local rail,
+   * it never rewrites it.
+   */
+  seedFromServer: (serverIds: string[]) => void;
   clear: () => void;
 }
 
@@ -35,6 +47,17 @@ export const useRecentlyViewed = create<RecentlyViewedState>()(
             ...s.listingIds.filter((id) => id !== listingId),
           ].slice(0, RECENTLY_VIEWED_CAP),
         })),
+      seedFromServer: (serverIds) =>
+        set((s) => {
+          if (!serverIds.length) return s;
+          const known = new Set(serverIds);
+          return {
+            listingIds: [
+              ...serverIds,
+              ...s.listingIds.filter((id) => !known.has(id)),
+            ].slice(0, RECENTLY_VIEWED_CAP),
+          };
+        }),
       clear: () => set({ listingIds: [] }),
     }),
     {
@@ -69,4 +92,41 @@ export function useRecordListingView(listingId: string | null | undefined): void
       void trackListingView(listingId, { qualified: true });
     }
   }, [listingId]);
+}
+
+/**
+ * Cross-device history sync — once per signed-in session, the account's
+ * server-side view record seeds the device-local rail (Pinterest
+ * ShoppingHistoryService / eBay account-bound recently-viewed grammar,
+ * OBSERVED via REA). Keyed per user id so a sign-out/sign-in re-seeds for
+ * the new account. A failure is honest degradation: the local-only rail
+ * keeps working and nothing is fabricated. The mark is set BEFORE the
+ * fetch so concurrent mounts cannot double-fetch a failing endpoint.
+ *
+ * "Clear" stays device-local by design — the interactions rows are the
+ * same data seller analytics counts, so clearing must never delete them.
+ */
+const syncedForUser = new Set<string>();
+
+export async function syncRecentlyViewedFromServer(
+  userId: string,
+): Promise<void> {
+  if (syncedForUser.has(userId)) return;
+  syncedForUser.add(userId);
+  try {
+    const ids = await fetchRecentlyViewedListingIds();
+    useRecentlyViewed.getState().seedFromServer(ids);
+  } catch {
+    // Honest degradation — the device-local rail is the floor, not a bug.
+  }
+}
+
+/** Mount once from a rail owner surface (home feed / PDP); the per-user
+ *  session guard makes repeated mounts a no-op. */
+export function useRecentlyViewedServerSync(): void {
+  const { user } = useSession();
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void syncRecentlyViewedFromServer(userId);
+  }, [userId]);
 }

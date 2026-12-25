@@ -157,16 +157,36 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
      decision-bearing phrase first, and the full text stays in the DOM (the
      ellipsis is visual only) and in the title, so nothing is lost to a
      reader who asks. */
+  // Postage slot (migration 424) — the eBay/Vinted compare-time figure. A
+  // seller-DECLARED cost renders as "£X postage" (0 renders "Free delivery");
+  // an undeclared row keeps the posture-only claim. The declared figure is
+  // seller-stated — the checkout quote stays the authority, and the tooltip
+  // says so rather than letting the tile imply a platform guarantee.
+  const declaredPostage =
+    typeof item.shippingCostMinor === 'number' && item.shippingCostMinor >= 0
+      ? item.shippingCostMinor
+      : null;
+  const postageLabel =
+    declaredPostage !== null
+      ? declaredPostage === 0
+        ? 'Free delivery'
+        : `${formatDisplayPrice(declaredPostage / 100)} postage`
+      : isFreePostage
+        ? 'Free delivery'
+        : null;
   const factsLine = [
     facts,
-    isFreePostage ? 'Free delivery' : null,
+    postageLabel,
     showBestOffer ? 'Offers welcome' : null,
   ]
     .filter(Boolean)
     .join(' · ');
-  const factsTooltip = isFreePostage
-    ? `${factsLine} — ${SELLER_COVERED_POSTAGE_LABEL}`
-    : factsLine || undefined;
+  const factsTooltip =
+    declaredPostage !== null && declaredPostage > 0
+      ? `${factsLine} — seller-stated postage; the checkout quote is authoritative`
+      : isFreePostage
+        ? `${factsLine} — ${SELLER_COVERED_POSTAGE_LABEL}`
+        : factsLine || undefined;
 
   return (
     <div className="flex flex-col px-0.5 pt-2">

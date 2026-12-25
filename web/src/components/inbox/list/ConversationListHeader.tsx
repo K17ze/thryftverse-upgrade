@@ -20,14 +20,25 @@ export function ConversationListHeader({
     <>
       <div className="flex items-center justify-between">
         <h1 className="text-screen-title text-text-primary">Messages</h1>
-        <IconButton
-          name="edit"
-          aria-label="New message"
-          aria-haspopup="dialog"
-          aria-expanded={composeOpen}
-          onClick={onOpenCompose}
-          className="-mr-2"
-        />
+        <div className="flex items-center gap-1">
+          {/* Saved messages — the collection for per-message saves (the
+              toggle lives on every bubble; this is where saved ones are
+              found). */}
+          <IconButton
+            name="bookmark"
+            href="/inbox/saved"
+            aria-label="Saved messages"
+            className="-mr-2"
+          />
+          <IconButton
+            name="edit"
+            aria-label="New message"
+            aria-haspopup="dialog"
+            aria-expanded={composeOpen}
+            onClick={onOpenCompose}
+            className="-mr-2"
+          />
+        </div>
       </div>
       <ScopedSearchField
         value={query}

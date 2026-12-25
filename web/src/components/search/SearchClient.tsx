@@ -32,7 +32,6 @@ import { TRENDING_SEARCHES } from './taxonomy';
 import {
   matchListings,
   normalizeTerm,
-  suggestCorrection,
   suggestQueries,
   type QuerySuggestion,
 } from './searchMatch';
@@ -44,6 +43,8 @@ import { useResultPage } from './useResultPage';
 import { useSortParam } from './useSortParam';
 import { SearchHeaderBar } from './client/SearchHeaderBar';
 import { SearchResultsContainer } from './client/SearchResultsContainer';
+import { PeopleSearchResults } from './PeopleSearchResults';
+import { Tabs } from '@/components/ui/Tabs';
 
 /** Wire page size — the footer's page-count math and the fetch must
  *  agree on one number. */
@@ -53,6 +54,19 @@ export function SearchClient() {
   const router = useRouter();
   const params = useSearchParams();
   const q = (params.get('q') ?? '').trim();
+  // Pinterest's typed-result grammar: a query resolves into Items and
+  // People, each a real result set behind one scope switch. The scope is
+  // URL state (?scope=people) so a shared/back-replayed link lands on the
+  // same tab; anything else reads as the default Items scope.
+  const searchScope: 'items' | 'people' =
+    params.get('scope') === 'people' ? 'people' : 'items';
+  const setSearchScope = (next: 'items' | 'people') => {
+    const sp = new URLSearchParams(params.toString());
+    if (next === 'items') sp.delete('scope');
+    else sp.set('scope', next);
+    const qs = sp.toString();
+    router.replace(qs ? `/search?${qs}` : '/search');
+  };
   const toast = useToast();
   const savedSyncError = useSavedSearches((s) => s.syncError);
   const [sort, setSort] = useSortParam();
@@ -112,11 +126,16 @@ export function SearchClient() {
   // Live rows surface un-re-matched — the server is the matcher.
   const primaryListings = DATA_MODE === 'live' ? serverResults : match.listings;
   const surfaceEmpty = primaryListings.length === 0;
+  // Live-mode correction is the SERVER'S — the trigram-corrected canonical
+  // term from the live index, emitted only when the fallback leg actually
+  // served results above the server's confidence floor. The fixture
+  // vocabulary never rides live mode: a suggestion the catalogue cannot
+  // support is a fabricated correction. Fixture mode keeps its tolerant
+  // local matcher (the corpus IS the fixture backend).
+  const serverCorrection = DATA_MODE === 'live' ? fetched?.correction ?? null : null;
   const suggestion =
     DATA_MODE === 'live'
-      ? surfaceEmpty || serverResults.length <= 3
-        ? suggestCorrection(q)
-        : null
+      ? serverCorrection?.term ?? null
       : match.suggestion;
 
   // "Did you mean" — the correction query only exists when it could
@@ -157,8 +176,14 @@ export function SearchClient() {
 
   const isRelaxed =
     suggestion !== null && surfaceEmpty && relaxed.length > 0;
+  // The server-corrected case is distinct from the fixture "did you mean":
+  // the surfaced results ARE the correction (the trigram leg served them),
+  // so the notice states what is shown instead of asking a question the
+  // server already answered.
   const weakSuggestion =
-    suggestion !== null && !surfaceEmpty ? suggestion : null;
+    suggestion !== null && !surfaceEmpty && serverCorrection === null
+      ? suggestion
+      : null;
   const surfaceListings = isRelaxed ? relaxed : primaryListings;
   const surfaceScores = isRelaxed ? relaxedMatch.scores : match.scores;
   const surfaceLoading =
@@ -255,9 +280,13 @@ export function SearchClient() {
   // suggestions are instant. The key is the landing's own trending key,
   // so on the landing the set is already warm by the time the field is
   // focused; on a results view the first focus fires one shared request.
+  // Trending is the shared popular set, not the AI autocomplete device — it
+  // stays available when the preference is off, so an empty focus still shows
+  // real trending queries beside the user's recents (only the wire-assist tier
+  // below is gated by autocompleteOn).
   const popularSet = useQuery({
     ...trendingSearchesQueryOptions(6),
-    enabled: DATA_MODE === 'live' && fieldFocused && autocompleteOn,
+    enabled: DATA_MODE === 'live' && fieldFocused,
   });
 
   const rows = useMemo<(QuerySuggestion & { submit?: boolean })[]>(() => {
@@ -347,8 +376,11 @@ export function SearchClient() {
     useSavedSearches.setState({ syncError: null });
   }, [savedSyncError, toast]);
 
+  // The panel carries recents + trending (non-AI) plus the wire-assist tier
+  // when the preference allows it; the AI preference gates the assist reads,
+  // never the whole panel — an empty focus still offers recents/trending.
   const suggestOpen =
-    fieldFocused && !suggestDismissed && autocompleteOn && rows.length > 0;
+    fieldFocused && !suggestDismissed && rows.length > 0;
   const SUGGEST_ID = 'search-suggestions';
   const optionId = (i: number) => `${SUGGEST_ID}-opt-${i}`;
 
@@ -458,7 +490,28 @@ export function SearchClient() {
         />
       ) : null}
 
-      {q || hasFacets ? (
+      {/* The scope switch — Items / People. Only a committed query resolves
+          scopes; the landing state keeps its own chrome. The People set is
+          the authed /users/search window (the same endpoint the mobile
+          discovery People rail reads); the Items set keeps the full facet
+          chrome below. */}
+      {q ? (
+        <div className="px-4 sm:px-6">
+          <Tabs
+            ariaLabel="Search result type"
+            tabs={[
+              { key: 'items', label: 'Items' },
+              { key: 'people', label: 'People' },
+            ]}
+            active={searchScope}
+            onChange={setSearchScope}
+          />
+        </div>
+      ) : null}
+
+      {q && searchScope === 'people' ? (
+        <PeopleSearchResults query={q} />
+      ) : q || hasFacets ? (
         <SearchResultsContainer
           query={q}
           listings={surfaceListings}
@@ -475,6 +528,7 @@ export function SearchClient() {
           isRelaxed={isRelaxed}
           suggestion={suggestion}
           weakSuggestion={weakSuggestion}
+          serverCorrectedTerm={serverCorrection?.term ?? null}
           // Zero-hit queries keep the full results chrome — rail,
           // toolbar and applied chips — with the recovery surface
           // sitting where the grid would be (Vinted/eBay grammar:

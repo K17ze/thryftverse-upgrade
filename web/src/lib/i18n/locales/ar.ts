@@ -76,6 +76,11 @@ export const ar: DeepPartial<Messages> = {
     "off": "معطّل",
     "none": "لا شيء",
     "mediaUpload": {
+      "openDraft": "فتح المسودة",
+      "audio": "صوت",
+      "failed": "تعذّر الرفع",
+      "paused": "متوقف مؤقتًا",
+      "cancelling": "جارٍ الإلغاء…",
       "processing": "قيد المعالجة",
       "uploadComplete": "اكتمل الرفع",
       "photo": "صورة",
@@ -91,7 +96,11 @@ export const ar: DeepPartial<Messages> = {
       "backHint": "يعود إلى الشاشة السابقة"
     },
     "filters": {
-      "removeSellerRating": "إزالة عامل التصفية الخاص بتقييم البائع"
+      "removeSellerRating": "إزالة عامل التصفية الخاص بتقييم البائع",
+      "removeColour": "إزالة اللون {{value}}",
+      "removeMaterial": "إزالة الخامة {{value}}",
+      "freeDelivery": "شحن مجاني",
+      "removeFreeDelivery": "إزالة فلتر الشحن المجاني"
     }
   },
   "chrome": {
@@ -289,6 +298,81 @@ export const ar: DeepPartial<Messages> = {
     "sort": {
       "newest": "الأحدث",
       "mostLiked": "الأكثر إعجاباً"
+    }
+  },
+  "wantedItems": {
+    "title": "أبحث عن",
+    "subtitle": "أخبرنا بما تبحث عنه.",
+    "guestNote": "سجّل الدخول لنشر ما تبحث عنه.",
+    "composer": {
+      "label": "بماذا تبحث؟",
+      "placeholder": "مثال: دوك مارتن مقاس 10، جاكيت كارهارت من التسعينيات",
+      "addDetails": "إضافة تفاصيل (العلامة، المقاس، الميزانية)",
+      "hideDetails": "إخفاء التفاصيل",
+      "brand": "العلامة التجارية",
+      "category": "الفئة",
+      "size": "المقاس",
+      "maxPrice": "أقصى سعر (£)",
+      "maxPriceA11y": "أقصى سعر بالجنيه الإسترليني",
+      "post": "نشر الطلب",
+      "posting": "جارٍ النشر…",
+      "tooShort": "صف ما تبحث عنه (حرفان على الأقل).",
+      "postError": "تعذّر نشر طلبك. حاول مجددًا."
+    },
+    "board": {
+      "heading": "ما يبحث عنه المجتمع",
+      "loading": "جارٍ التحميل…",
+      "error": "تعذّر تحميل الطلبات الآن.",
+      "retry": "إعادة المحاولة",
+      "empty": "لا توجد طلبات مفتوحة بعد. كن أول من ينشر ما يبحث عنه.",
+      "loadMore": "تحميل المزيد",
+      "loadingMore": "جارٍ التحميل…"
+    },
+    "mine": {
+      "heading": "طلباتي",
+      "empty": "لم تنشر طلبًا بعد.",
+      "open": "مفتوح",
+      "fulfilled": "مكتمل",
+      "withdrawn": "مسحوب",
+      "offerCount_one": "عرض {{count}}",
+      "offerCount_other": "{{count}} عرض",
+      "offers": "العروض",
+      "hideOffers": "إخفاء العروض",
+      "offersLoading": "جارٍ تحميل العروض…",
+      "offersError": "تعذّر تحميل العروض.",
+      "offersEmpty": "لا توجد عروض بعد.",
+      "markFulfilled": "وضع علامة مكتمل",
+      "saving": "جارٍ الحفظ…",
+      "reopen": "إعادةفتح",
+      "withdraw": "سحب",
+      "removing": "جارٍ السحب…",
+      "foundWhatYouWereLookingFor": "هل وجدت ما كنت تبحث عنه؟"
+    },
+    "matches": {
+      "heading": "أشخاص يبحثون عما لديك",
+      "empty": "لا توجد طلبات مفتوحة تطابق إعلاناتك النشطة بعد. ستظهر هنا الطلبات التي تحمل علامتك التجارية أو فئتك أو مقاسك.",
+      "matchedOne": "يطابق إعلانك",
+      "matchedOther": "يطابق {{count}} من إعلاناتك",
+      "reply": "رد",
+      "sending": "جارٍ الإرسال…",
+      "sent": "أُرسل",
+      "replyError": "تعذّر إرسال ردك.",
+      "fromNotification": "من إشعارك",
+      "noLongerMatch": "الطلب الموجود في إشعارك لم يعد تطابقًا مفتوحًا — ربما اكتمل أو تم سحبه."
+    },
+    "replies": {
+      "heading": "ردودي",
+      "empty": "لم ترد على أي طلب بعد. عندما يبحث أحدهم عما لديك، رد من التطابقات أعلاه.",
+      "offered": "عرضت {{title}}",
+      "aListing": "إعلان"
+    },
+    "a11y": {
+      "viewOffers": "عرض العروض لـ {{query}}",
+      "hideOffers": "إخفاء العروض لـ {{query}}",
+      "withdraw": "سحب الطلب: {{query}}",
+      "reopen": "إعادة فتح الطلب: {{query}}",
+      "markFulfilled": "وضع علامة مكتمل على الطلب: {{query}}",
+      "viewOffer": "عرض {{title}} من @{{username}}، £{{price}}"
     }
   }
 };

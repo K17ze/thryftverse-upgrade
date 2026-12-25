@@ -17,11 +17,13 @@ import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { scrollElementTo } from '@/lib/lenis';
 import { recordListing, updateListing } from '@/lib/data/fixtures-commerce';
 import {
+  buildWebShippingOptions,
   composeDescriptionWithTags,
   DESCRIPTION_MIN,
   isSizeRequiredCategory,
   parseMinOfferPct,
   parsePriceInput,
+  parseShippingCostMinor,
   type SellDraft,
   type SellErrors,
 } from '@/components/sell/constants';
@@ -208,6 +210,14 @@ export function useSellPublish({
             condition,
             shippingMethod: draft.shippingMethod || undefined,
             shippingPayer: draft.shippingPayer || undefined,
+            // Structured shipping contract (mobile's grammar, web mirror in
+            // sellDraftTransform) — carries the local-pickup declaration on
+            // seller-pays listings; undefined when the composer cannot build
+            // one honestly, and JSON.stringify drops it from the wire.
+            shippingOptions: buildWebShippingOptions(draft),
+            // Seller-declared postage cost (migration 424) — integer pence
+            // or null (undeclared). Seller-stated; checkout stays authoritative.
+            shippingCostMinor: parseShippingCostMinor(draft.shippingCostText),
             minOfferPct: floorPct.ok ? floorPct.value : null,
             acceptsOffers: draft.acceptsOffers,
             // Declared colour/material (migration 419/413 vocabulary) — the
@@ -252,8 +262,28 @@ export function useSellPublish({
             const cover = resolved.find(
               (m) => m.kind === 'image' && m.finalizationId && !m.alreadyAttached,
             );
+            // Stale-contract guard: when the composer can no longer build a
+            // structured contract for the current choices (e.g. the seller
+            // switched a previously seller-pays listing to buyer-pays — this
+            // composer cannot state the 'calculated' estimate the schema
+            // requires), an EXISTING web-shaped 'free' contract must be
+            // cleared, not left behind contradicting the new shipping_payer
+            // (and its stale localPickup still rendering on the PDP).
+            // Contracts the web composer never authored (mobile's
+            // 'calculated'/'flat' shapes) are left untouched — destroying a
+            // truthful declaration this flow cannot restate is worse than
+            // the staleness.
+            const existingContract = editing.shippingOptions as
+              | { mode?: unknown }
+              | null
+              | undefined;
+            const clearsStaleWebContract =
+              fields.shippingOptions === undefined
+              && existingContract != null
+              && existingContract.mode === 'free';
             const patch: listingsService.ListingPatchInput = {
               ...fields,
+              ...(clearsStaleWebContract ? { shippingOptions: null } : {}),
               ...(cover
                 ? { imageUrl: cover.publicUrl, coverFinalizationId: cover.finalizationId }
                 : {}),
@@ -370,6 +400,7 @@ export function useSellPublish({
                 status: (publishedStatus as Listing['status']) ?? 'active',
                 shippingMethod: fields.shippingMethod ?? null,
                 shippingPayer: fields.shippingPayer ?? null,
+                shippingCostMinor: fields.shippingCostMinor,
                 openToOffers: fields.acceptsOffers,
                 minOfferPct: fields.minOfferPct,
                 sustainabilityTags:[...draft.sustainabilityTags],
@@ -444,6 +475,10 @@ export function useSellPublish({
       }
       listing.shippingMethod = draft.shippingMethod || null;
       listing.shippingPayer = draft.shippingPayer || null;
+      listing.shippingCostMinor = parseShippingCostMinor(draft.shippingCostText);
+      // Declared local pickup (mobile sell-sheet parity) — the fixture
+      // listing carries the same derived fact the wire path persists.
+      listing.localPickup = draft.localPickup === true;
       listing.originalPrice = parsePriceInput(draft.originalPrice) ?? undefined;
       listing.openToOffers = draft.acceptsOffers;
       listing.minOfferPct = draft.minOfferPct.trim() === '' ? null : Number(draft.minOfferPct);

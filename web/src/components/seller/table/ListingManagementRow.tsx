@@ -186,6 +186,22 @@ export function ListingStatusCell({ row }: RowCellProps) {
       <span className="flex items-center gap-1.5">
         {statusBadge(t, row.status)}
         {row.imported ? <Badge variant="neutral">Imported</Badge> : null}
+        {/* Active bump (migration 423) — the seller's own shelf states which
+            of their listings is bumped right now. Server-stamped from the
+            wire (bumped/bumpedUntil); no active row, no chip. The expiry
+            rides the aria-label — the column is narrow and the sheet states
+            the full window. */}
+        {row.listing.isBumped ? (
+          <span
+            aria-label={
+              row.listing.bumpedUntil
+                ? `Bumped until ${formatScheduleInstant(row.listing.bumpedUntil)}`
+                : 'Bumped'
+            }
+          >
+            <Badge variant="neutral">Bumped</Badge>
+          </span>
+        ) : null}
       </span>
       {why ? (
         <span className="clamp-2 text-meta text-text-secondary">{why}</span>

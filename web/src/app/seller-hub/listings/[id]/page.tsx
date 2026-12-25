@@ -41,6 +41,7 @@ import {
   type ListingPendingAction,
 } from '@/components/seller/detail/ListingManageActionMenu';
 import { ListingManageSheets } from '@/components/seller/detail/ListingManageSheets';
+import { CouponBlastSheet } from '@/components/seller/CouponBlastSheet';
 import { ListingScheduleSheet } from '@/components/seller/ListingScheduleSheet';
 import { SmartSellCard } from '@/components/sell/SmartSellCard';
 
@@ -70,7 +71,11 @@ export default function ManageListingPage({
 
   const [statsOpen, setStatsOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
+  // Coupon blast (eBay SendCouponActivity grammar) — live mode only; the
+  // menu row is absent in fixture mode rather than dead.
+  const [couponBlastOpen, setCouponBlastOpen] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState(false);
+  const [bumpOpen, setBumpOpen] = useState(false);
   const [priceOpen, setPriceOpen] = useState(false);
   const [priceDraft, setPriceDraft] = useState('');
   const [pending, setPending] = useState<ListingPendingAction | null>(null);
@@ -328,7 +333,11 @@ export default function ManageListingPage({
               onShare={() => void share()}
               onOpenStats={() => setStatsOpen(true)}
               onOpenOffer={() => setOfferOpen(true)}
+              onOpenCouponBlast={
+                DATA_MODE === 'live' ? () => setCouponBlastOpen(true) : undefined
+              }
               onOpenPromote={() => setPromoteOpen(true)}
+              onOpenBump={() => setBumpOpen(true)}
               onOpenPrice={() => {
                 setPriceDraft(listing.price > 0 ? listing.price.toFixed(2) : '');
                 setPriceOpen(true);
@@ -354,6 +363,7 @@ export default function ManageListingPage({
         statsOpen={statsOpen}
         offerOpen={offerOpen}
         promoteOpen={promoteOpen}
+        bumpOpen={bumpOpen}
         priceOpen={priceOpen}
         priceDraft={priceDraft}
         priceValid={priceValid}
@@ -364,6 +374,7 @@ export default function ManageListingPage({
         onCloseStats={() => setStatsOpen(false)}
         onCloseOffer={() => setOfferOpen(false)}
         onClosePromote={() => setPromoteOpen(false)}
+        onCloseBump={() => setBumpOpen(false)}
         onClosePrice={() => setPriceOpen(false)}
         onPriceDraftChange={setPriceDraft}
         onSubmitPrice={submitPrice}
@@ -379,6 +390,15 @@ export default function ManageListingPage({
         pending={reschedulePending}
         onConfirm={(iso) => void handleReschedule(iso)}
         onClose={() => setRescheduleOpen(false)}
+      />
+
+      {/* Share a coupon with likers (eBay SendCouponActivity grammar) — the
+          sheet lists only ACTIVE coupons and states the real reach. */}
+      <CouponBlastSheet
+        open={couponBlastOpen}
+        listingId={listing?.id ?? null}
+        listingTitle={listing?.title ?? null}
+        onClose={() => setCouponBlastOpen(false)}
       />
     </div>
   );

@@ -24,6 +24,7 @@ import {
   isSizelessCategory,
   listingSustainabilityTags,
   parsePriceInput,
+  parseShippingCostMinor,
   SUSTAINABILITY_TAG_OPTIONS,
   type SellDraft,
 } from './constants';
@@ -279,7 +280,20 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
                   {seller.location ? ` · from ${seller.location}` : ''}
                 </p>
                 <p className="mt-0.5 text-caption text-text-secondary">
-                  {freeShipping ? 'Free delivery — covered by seller' : 'Delivery calculated at checkout'}
+                  {(() => {
+                    // Declared postage (migration 424) wins over the posture
+                    // claim when the seller stated a figure — labelled as
+                    // seller-stated, because the checkout quote is authoritative.
+                    const declared = parseShippingCostMinor(draft.shippingCostText);
+                    if (declared !== null) {
+                      return declared === 0
+                        ? 'Free delivery — covered by seller'
+                        : `${formatPrice(declared / 100)} postage — seller-stated; checkout quote is authoritative`;
+                    }
+                    return freeShipping
+                      ? 'Free delivery — covered by seller'
+                      : 'Delivery calculated at checkout';
+                  })()}
                 </p>
               </div>
             </div>

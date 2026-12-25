@@ -109,7 +109,15 @@ export function SavedSearchesPanel() {
               const busy = pendingIds.has(search.id);
               const controlsDisabled = busy || waiting || unavailable || isOffline;
               const isVisual = search.kind === 'visual';
-              const newMatches = search.alertsOn ? matchCounts.data?.get(search.id)?.length ?? 0 : 0;
+              // One badge grammar per row, each from a real server signal:
+              // unread alert events when alerts are on (consumed on run);
+              // for alerts-off rows — which never generate events — the
+              // server's persisted match counter (newItemCount: listings
+              // matching the search since it was last touched) is the only
+              // truthful "new" evidence, so the badge falls through to it.
+              const newMatches = search.alertsOn
+                ? matchCounts.data?.get(search.id)?.length ?? 0
+                : search.newItemCount ?? 0;
               const meta = [describeFilters(search.filters), search.lastNotifiedAt ? `Last match ${timeAgo(search.lastNotifiedAt)}` : null].filter(Boolean).join(' · ');
               return (
                 <li key={search.id} className="border-b border-border-subtle last:border-0">

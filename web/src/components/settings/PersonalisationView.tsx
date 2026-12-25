@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { PickerSheet } from './PickerSheet';
@@ -31,6 +31,7 @@ import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
 import { DATA_MODE } from '@/lib/api/client';
 import { parseApiError } from '@/lib/api/http';
 import * as usersService from '@/lib/api/services/users';
+import type { MySize, FeedMute, FeedMuteKind } from '@/lib/api/services/users';
 import {
   AUDIENCE_OPTIONS,
   BRAND_OPTIONS,
@@ -49,7 +50,245 @@ const AUDIENCE_META: Record<(typeof AUDIENCE_OPTIONS)[number], { subtitle: strin
   All: { subtitle: 'Show every department' },
 };
 
+/**
+ * Hidden from your feed — the buyer's category/brand mutes (migration 427;
+ * eBay FeedPreferencesActivity grammar, OBSERVED via REA). The per-listing
+ * "Not interested" loop stays on the tiles; this is the coarser taste
+ * statement — muted categories and brands leave the home feed entirely
+ * (server-enforced in /feed/home). Account-backed only, like Your sizes.
+ */
+function FeedMutesSection() {
+  const { show } = useToast();
+  const qc = useQueryClient();
+  const [kind, setKind] = useState<FeedMuteKind>('category');
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const mutesQuery = useQuery({
+    queryKey: ['me', 'feed-mutes'],
+    queryFn: ({ signal }) => usersService.fetchMyFeedMutes(signal),
+    staleTime: 30_000,
+  });
+
+  const add = async () => {
+    const value = draft.trim();
+    if (!value || busy) return;
+    setBusy(true);
+    try {
+      await usersService.addMyFeedMute(kind, value);
+      setDraft('');
+      await qc.invalidateQueries({ queryKey: ['me', 'feed-mutes'] });
+      show(`Hidden from your feed: ${value}`, 'success');
+    } catch (error) {
+      const parsed = parseApiError(error);
+      show(parsed.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (mute: FeedMute) => {
+    try {
+      await usersService.removeMyFeedMute(mute.id);
+      await qc.invalidateQueries({ queryKey: ['me', 'feed-mutes'] });
+    } catch (error) {
+      const parsed = parseApiError(error);
+      show(parsed.message, 'error');
+    }
+  };
+
+  const mutes = mutesQuery.data ?? [];
+
+  return (
+    <SettingsSection title="Hidden from your feed">
+      <div className="px-4 py-4 sm:px-5">
+        <p className="text-caption text-text-muted">
+          Categories and brands you never want to see in your home feed.
+        </p>
+        <div className="mt-3 flex items-center gap-2">
+          <div className="inline-flex rounded-md border border-border p-0.5" role="group" aria-label="Mute kind">
+            {(['category', 'brand'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                onClick={() => setKind(k)}
+                className={`pressable h-9 rounded px-3 text-caption font-medium ${
+                  kind === k
+                    ? 'bg-surface-alt text-text-primary'
+                    : 'text-text-muted hover:text-text-secondary'
+                }`}
+              >
+                {k === 'category' ? 'Category' : 'Brand'}
+              </button>
+            ))}
+          </div>
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void add();
+            }}
+            placeholder={kind === 'category' ? 'e.g. Vintage toys' : 'e.g. Fast fashion'}
+            aria-label={`Hide a ${kind}`}
+            maxLength={60}
+            autoComplete="off"
+            className="h-11 w-44 rounded-md border border-border bg-surface px-3 text-body text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => void add()}
+            disabled={draft.trim().length === 0 || busy}
+            className="pressable inline-flex h-11 items-center rounded-md px-3 text-caption font-medium text-text-primary hover:bg-surface-alt disabled:opacity-40"
+          >
+            {busy ? 'Hiding…' : 'Hide'}
+          </button>
+        </div>
+        {mutesQuery.isLoading ? (
+          <div role="status" aria-busy aria-label="Loading your feed mutes" className="mt-3 flex flex-wrap gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-8 w-20 rounded-full" />
+            ))}
+          </div>
+        ) : mutes.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {mutes.map((mute) => (
+              <span
+                key={mute.id}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface pl-3 pr-1 text-caption font-medium text-text-primary"
+              >
+                <span className="text-text-muted">{mute.kind === 'brand' ? 'Brand' : 'Cat'} ·</span>
+                {mute.value}
+                <button
+                  type="button"
+                  onClick={() => void remove(mute)}
+                  aria-label={`Show ${mute.value} in your feed again`}
+                  className="pressable ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-caption text-text-secondary">Nothing hidden.</p>
+        )}
+      </div>
+    </SettingsSection>
+  );
+}
+
 type PickerMode = 'categories' | 'brands' | 'members' | null;
+
+/**
+ * Your Sizes — the buyer's declared size profile (migration 426; eBay
+ * MySizesActivity grammar, OBSERVED via REA). Distinct from the broad
+ * "Categories and sizes" preference above: these are the concrete labels
+ * ("UK 9", "M") that search and saved searches can act on. Account-backed
+ * only — the section renders for authed live sessions and stays away for
+ * guests rather than pretending to persist.
+ */
+function UserSizesSection() {
+  const { show } = useToast();
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const sizesQuery = useQuery({
+    queryKey: ['me', 'sizes'],
+    queryFn: ({ signal }) => usersService.fetchMySizes(signal),
+    staleTime: 30_000,
+  });
+
+  const add = async () => {
+    const label = draft.trim();
+    if (!label || busy) return;
+    setBusy(true);
+    try {
+      const added = await usersService.addMySize(label);
+      setDraft('');
+      await qc.invalidateQueries({ queryKey: ['me', 'sizes'] });
+      if (added) show(`“${added.sizeLabel}” added to your sizes`, 'success');
+    } catch (error) {
+      const parsed = parseApiError(error);
+      show(parsed.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (size: MySize) => {
+    try {
+      await usersService.removeMySize(size.id);
+      await qc.invalidateQueries({ queryKey: ['me', 'sizes'] });
+    } catch (error) {
+      const parsed = parseApiError(error);
+      show(parsed.message, 'error');
+    }
+  };
+
+  const sizes = sizesQuery.data ?? [];
+
+  return (
+    <SettingsSection title="Your sizes">
+      <div className="px-4 py-4 sm:px-5">
+        <p className="text-caption text-text-muted">
+          The sizes you wear. Search filters and saved searches can use them.
+        </p>
+        {sizesQuery.isLoading ? (
+          <div role="status" aria-busy aria-label="Loading your sizes" className="mt-3 flex flex-wrap gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-8 w-16 rounded-full" />
+            ))}
+          </div>
+        ) : sizes.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {sizes.map((size) => (
+              <span
+                key={size.id}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-surface pl-3 pr-1 text-caption font-medium text-text-primary"
+              >
+                {size.sizeLabel}
+                <button
+                  type="button"
+                  onClick={() => void remove(size)}
+                  aria-label={`Remove ${size.sizeLabel} from your sizes`}
+                  className="pressable ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-caption text-text-secondary">No sizes yet.</p>
+        )}
+        <div className="mt-3 flex items-center gap-2">
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void add();
+            }}
+            placeholder="e.g. UK 9"
+            aria-label="Add a size"
+            maxLength={24}
+            autoComplete="off"
+            className="h-11 w-40 rounded-md border border-border bg-surface px-3 text-body text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => void add()}
+            disabled={draft.trim().length === 0 || busy}
+            className="pressable inline-flex h-11 items-center rounded-md px-3 text-caption font-medium text-text-primary hover:bg-surface-alt disabled:opacity-40"
+          >
+            {busy ? 'Adding…' : 'Add size'}
+          </button>
+        </div>
+      </div>
+    </SettingsSection>
+  );
+}
 
 const PICKER_CONFIG: Record<
   Exclude<PickerMode, null>,
@@ -230,6 +469,13 @@ export function PersonalisationView() {
           </div>
         )}
       </SettingsSection>
+
+      {/* Account-backed size profile — authed live sessions only; guests
+          keep the device-local preferences above and see no dead control. */}
+      {syncs ? <UserSizesSection /> : null}
+
+      {/* Account-backed feed tuning — same gate as Your sizes. */}
+      {syncs ? <FeedMutesSection /> : null}
 
       {ready ? (
         <div className="px-4 pt-2 sm:px-5">

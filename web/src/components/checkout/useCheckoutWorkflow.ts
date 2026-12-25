@@ -30,6 +30,8 @@ import { listingCapabilities } from '@/lib/commerce/capabilities';
 import { DATA_MODE } from '@/lib/api/client';
 import { withReturnTo } from '@/components/auth/returnTo';
 import * as commerceService from '@/lib/api/services/commerce';
+import * as sellerHubService from '@/lib/api/services/sellerHub';
+import { parseApiError } from '@/lib/api/http';
 import type { Address, Listing, PaymentMethod } from '@/lib/contracts/domain';
 import { useCheckoutAutoSeeding } from '@/components/checkout/useCheckoutAutoSeeding';
 import { useWalletData, type WalletData } from '@/components/wallet/useWalletData';
@@ -255,7 +257,45 @@ export function useCheckoutWorkflow() {
     if (DATA_MODE === 'live') return liveBundle?.discountGbp ?? 0;
     return bundleDiscountFor(items);
   }, [boundOrder, items, liveBundle]);
-  const payableTotal = round(totals.total - bundleDiscount);
+
+  // Seller coupon (migrations 428/429) — validated through the server's
+  // redeem endpoint (its message IS the copy); the applied code rides the
+  // FIRST order create, where the server re-validates and counts the use.
+  // The displayed deduction is redeem's own answer over the items value —
+  // a projection; the charged total is the order's.
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountPct: number;
+    discountGbp: number;
+  } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+
+  const applyCoupon = useCallback(
+    async (code: string): Promise<{ ok: boolean; error?: string }> => {
+      if (couponBusy) return { ok: false, error: 'One moment…' };
+      setCouponBusy(true);
+      try {
+        const redemption = await sellerHubService.redeemCoupon(code, totals.items);
+        setAppliedCoupon({
+          code: redemption.code,
+          discountPct: redemption.discountPct,
+          discountGbp: redemption.discountGbp,
+        });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: parseApiError(error).message };
+      } finally {
+        setCouponBusy(false);
+      }
+    },
+    [couponBusy, totals.items],
+  );
+
+  const removeCoupon = useCallback(() => setAppliedCoupon(null), []);
+
+  const couponDiscount =
+    DATA_MODE === 'live' && appliedCoupon ? appliedCoupon.discountGbp : 0;
+  const payableTotal = round(totals.total - bundleDiscount - couponDiscount);
 
   // O3: auto-inclusion is a SERVER verdict, never re-derived on the client.
   // Live sources, in order: the verification rule block the backend
@@ -386,6 +426,7 @@ export function useCheckoutWorkflow() {
     useOneze,
     onezeRequired,
     verification,
+    couponCode: DATA_MODE === 'live' ? appliedCoupon?.code ?? null : null,
     boundOrder,
     user,
     itemId,
@@ -493,6 +534,13 @@ export function useCheckoutWorkflow() {
     verificationPath,
     totals,
     bundleDiscount,
+    // Coupon (migrations 428/429) — live-mode state the OrderSummary rail
+    // renders and the pay path carries on the first order.
+    appliedCoupon: DATA_MODE === 'live' ? appliedCoupon : null,
+    couponDiscount,
+    couponBusy,
+    applyCoupon,
+    removeCoupon,
     bundleBySeller: liveBundle?.bySeller ?? null,
     // W30-A: the server-published combined-postage opt-ins — OrderSummary
     // and BreakdownSheet render "Combined postage" only off this map.

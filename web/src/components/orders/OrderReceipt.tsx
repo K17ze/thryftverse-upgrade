@@ -278,6 +278,21 @@ export function OrderReceipt({
               }
             />
           ) : null}
+          {/* Coupon money line (migrations 428/429) — buyer-side receipt
+              only: the deduction is what the buyer paid less; the seller's
+              release does not net it today (settlement-side coupon funding
+              is a recorded follow-up), so the sale receipt must not print a
+              deduction its own payout figure contradicts. */}
+          {isBuyer && typeof order.couponDiscountGbp === 'number' && order.couponDiscountGbp > 0 ? (
+            <Row
+              label={`Coupon${order.couponCode ? ` · ${order.couponCode}` : ''}`}
+              value={
+                <span className="font-semibold text-success-text">
+                  −{formatPrice(order.couponDiscountGbp)}
+                </span>
+              }
+            />
+          ) : null}
           {detail.protectionFee > 0 ? (
             <Row label="Buyer protection" value={formatPrice(detail.protectionFee)} />
           ) : null}

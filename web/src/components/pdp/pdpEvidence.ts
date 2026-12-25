@@ -11,6 +11,10 @@
  * payload upstream and flow through here untouched.
  */
 
+import {
+  parseGarmentMeasurements,
+} from '../../../../packages/domain/garmentMeasurements';
+
 export type EvidenceImportance = 'primary' | 'secondary' | 'technical';
 
 export interface EvidenceItem {
@@ -181,12 +185,33 @@ export function resolveEvidenceGroups(input: EvidenceInput): EvidenceGroup[] {
       const secondary = [
         item('material', 'Material', input.material, 'secondary'),
       ].filter((i): i is EvidenceItem => i != null);
+      // Structured garment measurements — when the seller's free-text
+      // measurements parse into ≥2 labelled rows (shared parser, identical on
+      // mobile), they get their own labelled panel: the fit-answer depth
+      // Vinted lacks and eBay's free-text specifics drift from. A thinner set
+      // keeps the honest single line under Seller notes rather than painting a
+      // one-row "panel".
+      const measurementRows = parseGarmentMeasurements(input.measurements);
+      const structuredMeasurements = measurementRows.length >= 2;
       const technical = [
-        item('measurements', 'Measurements', input.measurements, 'technical'),
+        structuredMeasurements
+          ? null
+          : item('measurements', 'Measurements', input.measurements, 'technical'),
         item('flaws', 'Declared flaws', input.flaws, 'technical'),
       ].filter((i): i is EvidenceItem => i != null);
       if (primary.length) groups.push({ title: 'Key details', items: primary });
       if (secondary.length) groups.push({ title: 'Material', items: secondary });
+      if (structuredMeasurements) {
+        groups.push({
+          title: 'Garment measurements',
+          items: measurementRows.map((m, i) => ({
+            key: `measurement_${i}`,
+            label: m.label,
+            value: m.value,
+            importance: 'technical' as const,
+          })),
+        });
+      }
       if (technical.length) groups.push({ title: 'Seller notes', items: technical });
       break;
     }

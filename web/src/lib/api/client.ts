@@ -303,6 +303,11 @@ export const data = {
             // The ?offers=1 sheet toggle rides the wire now — server
             // truth on listings.accepts_offers, not a loaded-page narrow.
             acceptsOffers: filters?.openToOffers || undefined,
+            // "Free delivery" rides the wire now — the server predicate is
+            // the SAME `shipping_payer = 'seller'` fact the facet chip count
+            // and the tile postage claim read; the page narrows over the
+            // whole catalogue, not the loaded page.
+            freeDelivery: filters?.freeDelivery || undefined,
             minSellerRating: filters?.minSellerRating ?? undefined,
             sort: sort ? SEARCH_SORT_WIRE[sort] : undefined,
             // /search/listings' `cursor` IS the page number — an anchor
@@ -329,6 +334,7 @@ export const data = {
             maxPrice: filters?.priceMax ?? undefined,
             includeSold: filters?.includeSold || undefined,
             acceptsOffers: filters?.openToOffers || undefined,
+            freeDelivery: filters?.freeDelivery || undefined,
             minSellerRating: filters?.minSellerRating ?? undefined,
             sort: sort ? BROWSE_SORT_WIRE[sort] : undefined,
           cursor,
@@ -601,11 +607,13 @@ export const data = {
   async reviews(
     userId: string,
     signal?: AbortSignal,
+    opts?: { limit?: number; cursor?: string },
   ): Promise<usersService.UserReviewsResult> {
     if (DATA_MODE === 'live') {
-      return usersService.fetchUserReviews(userId, signal);
+      return usersService.fetchUserReviews(userId, { signal, ...opts });
     }
     await tick();
+    // Fixture corpus is a single page — no cursor, honest null.
     return { reviews: REVIEWS.filter((r) => r.userId === userId), summary: null };
   },
 

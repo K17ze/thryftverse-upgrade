@@ -26,10 +26,13 @@ import { PdpPriceBlock } from './PdpPriceBlock';
 import { PdpSellerCard } from './PdpSellerCard';
 import { PdpActions } from './PdpActions';
 import { PdpSignalRow } from './PdpSignalRow';
+import { PdpLikers } from './PdpLikers';
 import { PdpShippingInfo } from './PdpShippingInfo';
 import { BundleUpsellRow } from '@/components/bundle/BundleUpsellRow';
 import { ListingReportMenu } from './ListingReportMenu';
 import { useBuyPanelWorkflow } from './useBuyPanelWorkflow';
+import { useAuctionBoard } from '@/lib/hooks/auction-queries';
+import { DATA_MODE } from '@/lib/api/client';
 
 const OfferSheet = dynamic(
   () => import('./OfferSheet').then((m) => m.OfferSheet),
@@ -99,6 +102,18 @@ export function BuyPanel({ listing }: BuyPanelProps) {
     requireAuth,
   } = workflow;
 
+  // The decision lane must know whether this listing is under a run. Same
+  // gate the gallery's deadline chip uses: in live mode the board query only
+  // runs when the payload links an auction; fixture linkage lives on the
+  // board side, so fixture mode always enables it.
+  const boardEnabled = listing.auctionEndsAt != null || DATA_MODE !== 'live';
+  const { auctions: boardAuctions } = useAuctionBoard(undefined, {
+    enabled: boardEnabled,
+  });
+  const openAuction = boardAuctions.find(
+    (entry) => entry.listingId === listing.id && entry.lifecycle !== 'ended',
+  );
+
   return (
     <div className="flex flex-col">
       <PdpPriceBlock
@@ -126,6 +141,11 @@ export function BuyPanel({ listing }: BuyPanelProps) {
         onAddToBag={handleAddToBag}
         onMessage={handleMessage}
         withdrawOffer={withdrawOffer}
+        auction={
+          openAuction
+            ? { id: openAuction.id, lifecycle: openAuction.lifecycle }
+            : null
+        }
         showToast={show}
       />
 
@@ -160,10 +180,17 @@ export function BuyPanel({ listing }: BuyPanelProps) {
                 </span>
               ) : null}
               {typeof listing.likes === 'number' ? (
-                <span className="flex items-center gap-1">
-                  <Icon name="heart" size={14} />
-                  <span className="tnum">{formatCount(listing.likes)}</span>
-                </span>
+                isOwner ? (
+                  <span className="flex items-center gap-1">
+                    <Icon name="heart" size={14} />
+                    <span className="tnum">{formatCount(listing.likes)}</span>
+                  </span>
+                ) : (
+                  /* Depop ProductLikersActivity grammar (OBSERVED via REA):
+                     the buyer-facing count opens into WHO liked it. Falls
+                     back to this same plain face on any read failure. */
+                  <PdpLikers listingId={listing.id} likes={listing.likes} />
+                )
               ) : null}
             </>
           ) : null}
@@ -235,6 +262,26 @@ export function BuyPanel({ listing }: BuyPanelProps) {
         ) : null}
       </PdpShippingInfo>
 
+      {/* C2C legal framing (Vinted B10, OBS 2026-12-22): a private-seller
+          sale does not carry the statutory business-sale protections a buyer
+          gets from a trader. Saying so at the decision point — and pointing
+          at the platform protection that does cover the order — is the
+          honest trust surface. Fail-closed on the verification tier: a
+          verified seller is a trader and the line stays off. */}
+      {seller && seller.verified !== true && sellerTrust?.verified !== true ? (
+        <p className="mt-3 text-caption text-text-muted">
+          Sold by a private seller — statutory consumer regulations for
+          business sales don't apply to this purchase the same way.{' '}
+          <Link
+            href="/buyer-protection"
+            className="pressable font-semibold text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+          >
+            ThryftVerse Buyer Protection
+          </Link>{' '}
+          covers this order instead.
+        </p>
+      ) : null}
+
       {/* Seller identity follows the costs/delivery block — the mobile
           ItemDetailScreen renders the buying section before the seller
           section, so purchase decisions precede seller discovery. The
@@ -249,7 +296,12 @@ export function BuyPanel({ listing }: BuyPanelProps) {
         onMessage={handleMessage}
       />
 
-      {sellerBlocked ? null : <BundleUpsellRow listing={listing} />}
+      {/* A lot under the hammer is not baggable: the bundle upsell sells a
+          multi-item parcel at fixed prices, which a winning bid is not. Same
+          untruthful-control rule as the decision lane above. */}
+      {sellerBlocked || openAuction?.lifecycle === 'live' ? null : (
+        <BundleUpsellRow listing={listing} />
+      )}
 
       {wall}
 

@@ -181,12 +181,23 @@ export interface SellerReviewSummary {
 export interface UserReviewsResult {
   reviews: Review[];
   summary: SellerReviewSummary | null;
+  /** Cursor for the next page — null on the last page and in fixture mode.
+   *  The PDP's paginated reviews walk this; the profile surfaces ignore it
+   *  (they render the first page only). */
+  nextCursor?: string | null;
 }
 
 export async function fetchUserReviews(
   userId: string,
-  signal?: AbortSignal,
+  opts?: { signal?: AbortSignal; limit?: number; cursor?: string },
 ): Promise<UserReviewsResult> {
+  // The endpoint pages by created_at cursor (limit ≤ 50). Omitting both
+  // keeps the historical first-page shape the profile surfaces use; the PDP
+  // passes a cursor to walk the whole set instead of capping at the default.
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.cursor) params.set('cursor', opts.cursor);
+  const qs = params.toString();
   const payload = await fetchJson<{
     ok?: boolean;
     items?: Parameters<typeof mapReviewRow>[0][];
@@ -198,10 +209,11 @@ export async function fetchUserReviews(
       distribution?: { rating: number; count: number }[];
       asOf?: string | null;
     } | null;
+    nextCursor?: string | null;
   }>(
-    `/sellers/${encodeURIComponent(userId)}/reviews`,
+    `/sellers/${encodeURIComponent(userId)}/reviews${qs ? `?${qs}` : ''}`,
     undefined,
-    { signal },
+    { signal: opts?.signal },
   );
   const s = payload.summary;
   return {
@@ -215,6 +227,7 @@ export async function fetchUserReviews(
           asOf: s.asOf ?? null,
         }
       : null,
+    nextCursor: payload.nextCursor ?? null,
   };
 }
 
@@ -841,6 +854,108 @@ export async function updateMyPersonalisation(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
+  });
+}
+
+// ── My Sizes (migration 426) ────────────────────────────────────────────────
+// GET/POST/DELETE /me/sizes — the buyer's declared size profile (eBay
+// MySizesActivity grammar, OBSERVED via REA). Owner-only; the profile is
+// never public. Case-insensitive dedupe is server-owned: re-adding "uk 9"
+// returns the existing row, not a duplicate.
+
+export interface MySize {
+  id: string;
+  sizeLabel: string;
+  createdAt: string;
+}
+
+export async function fetchMySizes(signal?: AbortSignal): Promise<MySize[]> {
+  const payload = await fetchJson<{ ok: boolean; sizes?: unknown[] }>(
+    '/me/sizes',
+    undefined,
+    { signal },
+  );
+  if (!Array.isArray(payload.sizes)) return [];
+  return payload.sizes.flatMap((row) => {
+    if (row == null || typeof row !== 'object') return [];
+    const r = row as { id?: unknown; sizeLabel?: unknown; createdAt?: unknown };
+    if (typeof r.id !== 'string' || typeof r.sizeLabel !== 'string') return [];
+    return [{
+      id: r.id,
+      sizeLabel: r.sizeLabel,
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+    }];
+  });
+}
+
+export async function addMySize(sizeLabel: string): Promise<MySize> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    size?: { id: string; sizeLabel: string; createdAt: string };
+    error?: string;
+  }>('/me/sizes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sizeLabel }),
+  });
+  if (!payload.ok || !payload.size) {
+    throw new ApiRequestError(payload.error ?? 'The size could not be added', undefined, payload);
+  }
+  return payload.size;
+}
+
+export async function removeMySize(id: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/me/sizes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// ── Feed mutes (migration 427) ──────────────────────────────────────────────
+// GET/POST/DELETE /me/feed-mutes — the buyer's category/brand feed tuning
+// (eBay FeedPreferencesActivity grammar, OBSERVED via REA). Enforced in
+// /feed/home; owner-only, never public.
+
+export type FeedMuteKind = 'category' | 'brand';
+
+export interface FeedMute {
+  id: string;
+  kind: FeedMuteKind;
+  value: string;
+  createdAt: string;
+}
+
+export async function fetchMyFeedMutes(signal?: AbortSignal): Promise<FeedMute[]> {
+  const payload = await fetchJson<{ ok: boolean; mutes?: unknown[] }>(
+    '/me/feed-mutes',
+    undefined,
+    { signal },
+  );
+  if (!Array.isArray(payload.mutes)) return [];
+  return payload.mutes.flatMap((row) => {
+    if (row == null || typeof row !== 'object') return [];
+    const r = row as { id?: unknown; kind?: unknown; value?: unknown; createdAt?: unknown };
+    if (typeof r.id !== 'string' || typeof r.value !== 'string') return [];
+    if (r.kind !== 'category' && r.kind !== 'brand') return [];
+    return [{
+      id: r.id,
+      kind: r.kind,
+      value: r.value,
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+    }];
+  });
+}
+
+export async function addMyFeedMute(kind: FeedMuteKind, value: string): Promise<void> {
+  await fetchJson<{ ok: boolean; error?: string }>('/me/feed-mutes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, value }),
+  });
+}
+
+export async function removeMyFeedMute(id: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/me/feed-mutes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
   });
 }
 

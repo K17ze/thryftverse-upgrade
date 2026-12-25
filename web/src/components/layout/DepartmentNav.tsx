@@ -77,6 +77,7 @@ const FLYOUTS: Record<string, FlyoutSection[]> = {
         { href: '/collections', labelKey: 'collections' },
         { href: '/outfits', labelKey: 'outfits' },
         { href: '/search/visual', labelKey: 'searchByPhoto' },
+        { href: '/wanted-items', labelKey: 'inSearchOf' },
         { href: '/browse', labelKey: 'browseEverything' },
       ],
     },

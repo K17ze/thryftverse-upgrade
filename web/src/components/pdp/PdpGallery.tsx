@@ -348,15 +348,36 @@ export function PdpGallery({ listing }: PdpGalleryProps) {
                 </>
               ) : null}
 
-              {/* Expand affordance — desktop hover/focus reveal (Vinted pattern) */}
+              {/* Expand affordance — desktop hover/focus reveal (Vinted
+                  pattern). Shifted left of the visual-search chip so the two
+                  top-right controls never stack. */}
               <span
                 aria-hidden
-                className="absolute right-3 top-3 hidden items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary opacity-0 transition-opacity duration-short-3 group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex"
+                className="absolute right-16 top-3 hidden items-center justify-center rounded-md bg-overlay p-2 text-scrim-text-primary opacity-0 transition-opacity duration-short-3 group-hover:opacity-100 group-focus-visible:opacity-100 lg:flex"
               >
                 <Icon name="scan" size={16} />
               </span>
             </button>
           )}
+
+          {/* Visual search entry — the Pinterest Lens pattern: the current
+              photo becomes a query. A sibling control over the stage (the
+              photo stage is itself a button, so this cannot nest inside it),
+              in the same bg-overlay chip grammar as prev/next. Always
+              reachable on touch; hover/focus-revealed on desktop so the
+              image stays clean where the magnifier already lives. It links
+              to the existing /search/visual?image= deep link — the analysis
+              runs against the real listing photo, never a fabricated match.
+              Photo stages only: a video frame is not a scorable still. */}
+          {!stageIsVideo && images.length > 0 ? (
+            <Link
+              href={`/search/visual?image=${encodeURIComponent(images[current] ?? '')}`}
+              aria-label="Search for visually similar items"
+              className="pressable absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-md bg-overlay text-scrim-text-primary opacity-100 transition-opacity duration-short-3 lg:pointer-events-none lg:opacity-0 lg:group-hover/stage:pointer-events-auto lg:group-hover/stage:opacity-100 lg:group-focus-within/stage:pointer-events-auto lg:group-focus-within/stage:opacity-100"
+            >
+              <Icon name="camera" size={18} />
+            </Link>
+          ) : null}
 
           {/* Badge cascade — price drop wins over sustainability */}
           {/* The discount belongs to the price block — restating it on

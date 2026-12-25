@@ -14,7 +14,7 @@ import {
   isShippingPayer,
   DESCRIPTION_MIN,
 } from './sellDraftTypes';
-import { parsePriceInput, protectionFeeGbp } from './sellPricing';
+import { parsePriceInput, parseShippingCostMinor, protectionFeeGbp } from './sellPricing';
 
 /**
  * Compose the persisted listing description — verbatim port of the mobile
@@ -99,6 +99,12 @@ export function draftFromListing(listing: Listing): SellDraft {
     sustainabilityTags: listingSustainabilityTags(listing),
     shippingMethod: isShippingMethod(listing.shippingMethod) ? listing.shippingMethod : '',
     shippingPayer: isShippingPayer(listing.shippingPayer) ? listing.shippingPayer : '',
+    // Declared postage (migration 424) — minor units back to the pounds the
+    // input shows; an undeclared row hydrates empty, never "0".
+    shippingCostText:
+      typeof listing.shippingCostMinor === 'number' && listing.shippingCostMinor >= 0
+        ? String(listing.shippingCostMinor / 100)
+        : '',
     // Pre-378 rows carry no flag — absent reads as the platform default
     // (accepting), never a synthesized "off".
     acceptsOffers: listing.openToOffers !== false,
@@ -110,6 +116,38 @@ export function draftFromListing(listing: Listing): SellDraft {
       typeof listing.attributes?.colour === 'string' ? listing.attributes.colour : '',
     material:
       typeof listing.attributes?.material === 'string' ? listing.attributes.material : '',
+    // Declared local pickup (mobile sell-sheet parity) — the Listing
+    // contract's localPickup derives from shipping_options.localPickup
+    // (literal true only), so the edit flow restores the toggle from the
+    // same fact the PDP reads.
+    localPickup: listing.localPickup === true,
+  };
+}
+
+/**
+ * The wire `shippingOptions` projection for THIS composer's authoring set —
+ * the web mirror of mobile's buildListingShippingContract
+ * (components/sell/shippingOptionsModel.ts, the single owner of that
+ * grammar; this port covers the fields the web composer actually authors).
+ *
+ * The shared rules hold: mode derives from the payer choice (seller covers
+ * → 'free', buyer pays → 'calculated'), and 'calculated' requires a stated
+ * transit estimate the schema will not accept empty. The web composer does
+ * not author delivery estimates, so a buyer-pays listing produces NO
+ * structured contract here — the PDP describes such a listing from
+ * shipping_method + shipping_payer, exactly as before. The local-pickup
+ * declaration therefore persists on seller-pays listings, where the
+ * 'free' contract carries it honestly; the toggle in PostageSection follows
+ * the same gate rather than offering a control whose words would not stick.
+ */
+export function buildWebShippingOptions(
+  draft: SellDraft,
+): { mode: 'free'; options: []; localPickup: boolean } | undefined {
+  if (!draft.shippingMethod || draft.shippingPayer !== 'seller') return undefined;
+  return {
+    mode: 'free',
+    options: [],
+    localPickup: draft.localPickup === true,
   };
 }
 
@@ -225,6 +263,9 @@ export function draftToPreviewListing(
     status: 'draft',
     shippingMethod: draft.shippingMethod || null,
     shippingPayer: draft.shippingPayer || null,
+    // Declared postage (migration 424) — the preview tile states the same
+    // figure the published tile will ("£X postage"); undeclared stays null.
+    shippingCostMinor: parseShippingCostMinor(draft.shippingCostText),
   };
 }
 

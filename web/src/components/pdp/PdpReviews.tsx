@@ -19,7 +19,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Listing, Review } from '@/lib/contracts/domain';
-import { useReviews, useReviewSummary } from '@/lib/hooks/queries';
+import { usePdpReviews } from '@/lib/hooks/queries';
 import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { Avatar } from '@/components/ui/Avatar';
@@ -37,7 +37,9 @@ interface PdpReviewsProps {
   listing: Listing;
 }
 
-/** Rows per local window — the first page and each "Show more" step. */
+/** Rows per local window step — and the page size the cursor fetches. The
+ *  first "show older" expands this window within the loaded page; once the
+ *  loaded set is exhausted it fetches the next server page. */
 const PAGE_SIZE = 6;
 
 /** Wire `autoReason` ('order_completed') → quiet row copy ('order
@@ -178,13 +180,30 @@ function ReviewRow({
 }
 
 export function PdpReviews({ listing }: PdpReviewsProps) {
-  const { data: reviews, isLoading, isError, refetch } = useReviews(listing.sellerId);
-  // Same cache entry as useReviews — the summary select costs no fetch.
-  const { data: summary } = useReviewSummary(listing.sellerId);
+  const {
+    data: reviewsPage,
+    isLoading,
+    isError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = usePdpReviews(listing.sellerId);
+  // Flatten the loaded pages. The summary rides page 0 — the server
+  // aggregate spans every eligible review, so the distribution histogram
+  // never depends on how many pages have loaded.
+  const reviews = useMemo(
+    () => reviewsPage?.pages.flatMap((page) => page.reviews) ?? [],
+    [reviewsPage],
+  );
+  const summary = reviewsPage?.pages[0]?.summary ?? null;
   const [ratingFilter, setRatingFilter] = useState<number | null>(null);
   const { user } = useSession();
   const [reportingId, setReportingId] = useState<string | null>(null);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  // Local window within the loaded set. "Show older" expands this first, and
+  // fetches the next server page only once the loaded set is exhausted — the
+  // audit's 20-review cap is gone: a deep seller is browsable in full.
+  const [windowSize, setWindowSize] = useState(PAGE_SIZE);
 
   const seller = listing.seller;
   const sellerUsername = seller?.username ?? null;
@@ -249,8 +268,20 @@ export function PdpReviews({ listing }: PdpReviewsProps) {
     filterable && ratingFilter != null
       ? buyerRows.filter((r) => Math.round(r.rating) === ratingFilter)
       : rows;
-  const visible = filtered.slice(0, limit);
-  const remaining = filtered.length - visible.length;
+  const visible = filtered.slice(0, windowSize);
+  const localRemaining = filtered.length - visible.length;
+  const serverHasMore = hasNextPage === true;
+  // The reader can always go deeper: expand the loaded window, or — once it
+  // is exhausted — fetch the next server page. Neither available means
+  // everything loaded is shown and no further page exists.
+  const canShowOlder = localRemaining > 0 || serverHasMore;
+  const handleShowOlder = () => {
+    if (localRemaining > 0) {
+      setWindowSize((v) => v + PAGE_SIZE);
+    } else if (serverHasMore && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  };
 
   if (isLoading) {
     return (
@@ -429,14 +460,23 @@ export function PdpReviews({ listing }: PdpReviewsProps) {
       />
 
       <div className="flex flex-wrap items-center gap-x-5">
-        {remaining > 0 ? (
+        {canShowOlder ? (
           <button
             type="button"
-            onClick={() => setLimit((v) => v + PAGE_SIZE)}
-            className="pressable mt-3 inline-flex min-h-11 items-center gap-1 text-caption font-semibold text-text-secondary hover:text-text-primary"
+            onClick={handleShowOlder}
+            disabled={localRemaining === 0 && isFetchingNextPage}
+            className="pressable mt-3 inline-flex min-h-11 items-center gap-1 text-caption font-semibold text-text-secondary hover:text-text-primary disabled:opacity-60"
           >
-            Show {Math.min(PAGE_SIZE, remaining)} more review
-            {Math.min(PAGE_SIZE, remaining) === 1 ? '' : 's'}
+            {localRemaining > 0 ? (
+              <>
+                Show {Math.min(PAGE_SIZE, localRemaining)} more review
+                {Math.min(PAGE_SIZE, localRemaining) === 1 ? '' : 's'}
+              </>
+            ) : isFetchingNextPage ? (
+              <>Loading older reviews…</>
+            ) : (
+              <>Load older reviews</>
+            )}
             <Icon name="chevronDown" size={14} aria-hidden />
           </button>
         ) : null}

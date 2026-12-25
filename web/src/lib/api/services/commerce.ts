@@ -477,6 +477,83 @@ export async function assertOrderHandoff(
     status: payload.status ?? 'paid',
   };
 }
+
+// ── Code-verified in-person handover (local pickup) ───────────────────────
+// eBay secure-local-pickup grammar (OBSERVED via REA on eBay Android
+// 6.279.0.1): the buyer shows a platform-issued code at the handover and the
+// seller types it to confirm. GET lazily issues the code on the buyer's
+// first read; the seller's copy never carries it. A 409 NOT_A_PICKUP_ORDER
+// resolves to null — the card self-hides instead of rendering a control that
+// can only fail.
+
+export interface PickupHandoverState {
+  orderId: string;
+  role: 'buyer' | 'seller';
+  status: string;
+  /** Buyer only — the code to show at handover; null until issued. */
+  code: string | null;
+  codeIssued: boolean;
+  confirmedAt: string | null;
+}
+
+export async function fetchPickupHandover(
+  orderId: string,
+  signal?: AbortSignal,
+): Promise<PickupHandoverState | null> {
+  try {
+    const payload = await fetchJson<{
+      ok: boolean;
+      orderId?: string;
+      role?: 'buyer' | 'seller';
+      status?: string;
+      code?: string | null;
+      codeIssued?: boolean;
+      confirmedAt?: string | null;
+      error?: string;
+    }>(`/orders/${encodeURIComponent(orderId)}/pickup-handover`, { signal });
+    if (!payload.ok) {
+      throw new ApiRequestError(payload.error ?? 'Pickup handover unavailable', undefined, payload);
+    }
+    return {
+      orderId: payload.orderId ?? orderId,
+      role: payload.role ?? 'buyer',
+      status: payload.status ?? 'paid',
+      code: payload.code ?? null,
+      codeIssued: payload.codeIssued === true,
+      confirmedAt: payload.confirmedAt ?? null,
+    };
+  } catch (error) {
+    // Not a pickup order (or not authorised) — absence, not an error surface.
+    if (error instanceof ApiRequestError && error.status === 409) return null;
+    throw error;
+  }
+}
+
+export async function confirmPickupHandover(
+  orderId: string,
+  code: string,
+): Promise<{ orderId: string; confirmedAt: string | null }> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    orderId?: string;
+    status?: string;
+    confirmedAt?: string | null;
+    alreadyConfirmed?: boolean;
+    error?: string;
+    code?: string;
+  }>(`/orders/${encodeURIComponent(orderId)}/pickup-handover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  if (!payload.ok) {
+    throw new ApiRequestError(payload.error ?? 'The handover could not be confirmed', undefined, payload);
+  }
+  return {
+    orderId: payload.orderId ?? orderId,
+    confirmedAt: payload.confirmedAt ?? null,
+  };
+}
 /** POST /orders/:orderId/review — the schema takes `comment`/`photoUrls`
  *  (supportReviews.ts orderReviewBodySchema); photoUrls must be finalized
  *  uploads owned by the requester. Sends the Idempotency-Key header like
@@ -1019,6 +1096,10 @@ export async function respondToOffer(
      *  metadata.offerMessage, capped at 500 trimmed characters
      *  server-side. Omit for no note. */
     message?: string;
+    /** The optional decline reason — stored as metadata.declineReason on the
+     *  offer row (the decline route folds it in). A fixed enum server-side;
+     *  omit for a no-reason decline, which stays the original bodyless POST. */
+    declineReason?: string;
   },
 ): Promise<void> {
   if (action === 'counter') {
@@ -1076,6 +1157,11 @@ export async function respondToOffer(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      // The decline reason rides only when one is chosen — accept/cancel and
+      // a no-reason decline stay the original bodyless POST, byte-identical.
+      ...(action === 'decline' && input?.declineReason
+        ? { body: JSON.stringify({ reason: input.declineReason }) }
+        : {}),
     },
   );
   if (payload.ok === false) {

@@ -76,6 +76,11 @@ export const hi: DeepPartial<Messages> = {
     "off": "बंद",
     "none": "कोई नहीं",
     "mediaUpload": {
+      "openDraft": "ड्राफ़्ट खोलें",
+      "audio": "ऑडियो",
+      "failed": "अपलोड विफल",
+      "paused": "रुका हुआ",
+      "cancelling": "रद्द किया जा रहा है…",
       "processing": "प्रसंस्करण",
       "uploadComplete": "अपलोड पूरा हुआ",
       "photo": "फ़ोटो",
@@ -91,7 +96,11 @@ export const hi: DeepPartial<Messages> = {
       "backHint": "पिछली स्क्रीन पर वापस जाता है"
     },
     "filters": {
-      "removeSellerRating": "विक्रेता रेटिंग फ़िल्टर हटाएँ"
+      "removeSellerRating": "विक्रेता रेटिंग फ़िल्टर हटाएँ",
+      "removeColour": "रंग हटाएं {{value}}",
+      "removeMaterial": "सामग्री हटाएं {{value}}",
+      "freeDelivery": "मुफ्त डिलीवरी",
+      "removeFreeDelivery": "मुफ्त डिलीवरी फिल्टर हटाएं"
     }
   },
   "chrome": {
@@ -289,6 +298,81 @@ export const hi: DeepPartial<Messages> = {
     "sort": {
       "newest": "सबसे नया",
       "mostLiked": "सबसे अधिक पसंद किए गए"
+    }
+  },
+  "wantedItems": {
+    "title": "तलाश में",
+    "subtitle": "हमें बताइए आप क्या तलाश रहे हैं।",
+    "guestNote": "आपकी तलाश पोस्ट करने के लिए साइन इन करें।",
+    "composer": {
+      "label": "आप क्या तलाश रहे हैं?",
+      "placeholder": "जैसे. साइज़ 10 doc marten, 90s carhartt जैकेट",
+      "addDetails": "विवरण जोड़ें (ब्रांड, साइज़, बजट)",
+      "hideDetails": "विवरण छिपाएँ",
+      "brand": "ब्रांड",
+      "category": "श्रेणी",
+      "size": "साइज़",
+      "maxPrice": "अधिकतम कीमत (£)",
+      "maxPriceA11y": "पाउंड में अधिकतम कीमत",
+      "post": "अनुरोध पोस्ट करें",
+      "posting": "पोस्ट हो रहा है…",
+      "tooShort": "बताइए आप क्या तलाश रहे हैं (कम से कम 2 अक्षर)।",
+      "postError": "आपका अनुरोध पोस्ट नहीं हो सका। फिर कोशिश करें।"
+    },
+    "board": {
+      "heading": "समुदाय क्या तलाश रहा है",
+      "loading": "लोड हो रहा है…",
+      "error": "अनुरोध अभी लोड नहीं हो सके।",
+      "retry": "फिर कोशिश करें",
+      "empty": "अभी कोई खुला अनुरोध नहीं। पहले बनिए जो पोस्ट करे कि वह क्या तलाश रहा है।",
+      "loadMore": "और लोड करें",
+      "loadingMore": "लोड हो रहा है…"
+    },
+    "mine": {
+      "heading": "मेरे अनुरोध",
+      "empty": "आपने अभी कोई अनुरोध पोस्ट नहीं किया।",
+      "open": "खुला",
+      "fulfilled": "पूरा हुआ",
+      "withdrawn": "वापस लिया गया",
+      "offerCount_one": "{{count}} प्रस्ताव",
+      "offerCount_other": "{{count}} प्रस्ताव",
+      "offers": "प्रस्ताव",
+      "hideOffers": "प्रस्ताव छिपाएँ",
+      "offersLoading": "प्रस्ताव लोड हो रहे हैं…",
+      "offersError": "प्रस्ताव लोड नहीं हो सके।",
+      "offersEmpty": "अभी कोई प्रस्ताव नहीं।",
+      "markFulfilled": "पूरा हुआ चिह्नित करें",
+      "saving": "सहेजा जा रहा है…",
+      "reopen": "फिर खोलें",
+      "withdraw": "वापस लें",
+      "removing": "वापस लिया जा रहा है…",
+      "foundWhatYouWereLookingFor": "जो आप ढूँढ रहे थे, वह मिल गया?"
+    },
+    "matches": {
+      "heading": "लोग आपके पास चीज़ें तलाश रहे हैं",
+      "empty": "अभी कोई खुला अनुरोध आपकी सक्रिय लिस्टिंग्स से मेल नहीं खाता। आपके ब्रांड, श्रेणी या साइज़ वाले अनुरोध यहाँ दिखेंगे।",
+      "matchedOne": "आपकी लिस्टिंग से मेल खाता है",
+      "matchedOther": "आपकी {{count}} लिस्टिंग्स से मेल खाता है",
+      "reply": "जवाब दें",
+      "sending": "भेजा जा रहा है…",
+      "sent": "भेज दिया",
+      "replyError": "आपका जवाब नहीं भेजा जा सका।",
+      "fromNotification": "आपकी सूचना से",
+      "noLongerMatch": "आपकी सूचना वाला अनुरोध अब खुला मैच नहीं है — शायद इसे पूरा कर दिया गया या वापस ले लिया गया।"
+    },
+    "replies": {
+      "heading": "मेरे जवाब",
+      "empty": "आपने अभी किसी अनुरोध का जवाब नहीं दिया। जब कोई आपके पास चीज़ तलाशे, तो ऊपर मैचों से जवाब दें।",
+      "offered": "आपने {{title}} पेश किया",
+      "aListing": "एक लिस्टिंग"
+    },
+    "a11y": {
+      "viewOffers": "{{query}} के लिए प्रस्ताव देखें",
+      "hideOffers": "{{query}} के लिए प्रस्ताव छिपाएँ",
+      "withdraw": "अनुरोध वापस लें: {{query}}",
+      "reopen": "अनुरोध फिर खोलें: {{query}}",
+      "markFulfilled": "अनुरोध पूरा हुआ चिह्नित करें: {{query}}",
+      "viewOffer": "@{{username}} द्वारा {{title}} देखें, £{{price}}"
     }
   }
 };

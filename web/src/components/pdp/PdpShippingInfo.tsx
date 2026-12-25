@@ -37,6 +37,16 @@ function formatEtaDay(iso: string): string | null {
 }
 
 function deliveryCostLine(listing: Listing, display?: DisplayPriceTarget): string {
+  // Seller-declared postage (migration 424) is the stated figure when the
+  // seller declared one — the checkout quote stays authoritative either
+  // way. A declared 0 is the seller covering postage. The legacy
+  // shippingPrice/payer posture below remains the fallback for undeclared
+  // rows and fixtures.
+  if (typeof listing.shippingCostMinor === 'number' && listing.shippingCostMinor >= 0) {
+    return listing.shippingCostMinor === 0
+      ? SELLER_COVERED_POSTAGE_LABEL
+      : `${formatPrice(listing.shippingCostMinor / 100, 'GBP', display)} postage`;
+  }
   // W30-A: the order write honours listings.shipping_payer — a 'seller'
   // line bills the buyer £0, so the covered claim is true in live mode.
   // A bare declared "0 shipping" price is still only a fixture claim.
@@ -111,6 +121,11 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
           <p className="tnum mt-0.5 text-caption text-text-secondary">
             {deliveryCostLine(listing, displayTarget)}
             {deliveryEtaLine(listing) ? ` · ${deliveryEtaLine(listing)}` : ''}
+            {/* Declared in-person collection (mobile parity — the native
+                commerce summary joins the same fact with '·'). Fail-closed:
+                only a server-validated shipping_options.localPickup states
+                it; nothing here is synthesised. */}
+            {listing.localPickup ? ' · Seller lists local pickup' : ''}
           </p>
         </div>
       </div>

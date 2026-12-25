@@ -65,6 +65,11 @@ export const EMPTY_COPY: Record<OrdersTab, { title: string; subtitle: string }> 
     title: 'Nothing needs you right now',
     subtitle: 'Orders waiting on your action — payment, dispatch, a response — land here.',
   },
+  to_review: {
+    title: 'No reviews to write',
+    subtitle:
+      'Orders you have not reviewed yet land here — your review helps the next buyer.',
+  },
   active: {
     title: 'No orders in flight',
     subtitle: 'Paid, packed and in-transit orders appear here while money is moving.',
@@ -174,10 +179,37 @@ export function useOrdersListWorkflow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [faceted, viewerId]);
 
+  // Review intake (eBay MultiFeedbackActivity grammar): delivered/completed
+  // orders THIS BUYER has not reviewed yet. The hasReview flag rides the
+  // list wire (order_reviews EXISTS, auto-reviews excluded) — a row is
+  // review-pending only when that read says so, never inferred from status.
+  //
+  // INHERENTLY BUYER-SCOPED (mirrors the server's to_review classification):
+  // ThryftVerse's review model is one review per order written by the BUYER
+  // (POST /orders/:orderId/review answers 403 to anyone else), so a
+  // seller-side row here would be a dead control — the row's review action
+  // can only be refused. The page is client-faceted, so this scoping is the
+  // web half of the same owner-layer rule the server enforces.
+  const reviewPending = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of faceted) {
+      if (o.buyerId !== viewerId) continue;
+      const status = normaliseOrderStatus(o.status);
+      if (status !== 'delivered' && status !== 'completed') continue;
+      const row = rowById.get(o.id);
+      const enr = LIVE ? null : orderEnrichmentFor(o.id);
+      const hasReview = row?.hasReview ?? enr?.hasReview === true;
+      if (hasReview) continue;
+      set.add(o.id);
+    }
+    return set;
+  }, [faceted, rowById, viewerId]);
+
   const counts = useMemo(() => {
     const out: Partial<Record<OrdersTab, number>> = {
       all: faceted.length,
       needs_action: attentionMap.size,
+      to_review: reviewPending.size,
     };
     for (const o of faceted) {
       const cls = classifyOrderForRole(o.status, roleOf(o.buyerId));
@@ -186,7 +218,7 @@ export function useOrdersListWorkflow() {
       }
     }
     return out;
-  }, [faceted, viewerId, attentionMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [faceted, viewerId, attentionMap, reviewPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const attentionItems = useMemo(() => {
     const items: { order: CommerceOrder; attention: OrderAttention }[] = [];
@@ -216,9 +248,11 @@ export function useOrdersListWorkflow() {
       ? faceted.filter((o) => !attentionIds.has(o.id))
       : tab === 'needs_action'
         ? faceted.filter((o) => attentionMap.has(o.id))
-        : faceted.filter((o) => classifyOrderForRole(o.status, roleOf(o.buyerId)) === tab);
+        : tab === 'to_review'
+          ? faceted.filter((o) => reviewPending.has(o.id))
+          : faceted.filter((o) => classifyOrderForRole(o.status, roleOf(o.buyerId)) === tab);
     return [...mine].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  }, [faceted, tab, viewerId, attentionIds, attentionMap]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [faceted, tab, viewerId, attentionIds, attentionMap, reviewPending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => groupOrdersByMonth(visible), [visible]);
 

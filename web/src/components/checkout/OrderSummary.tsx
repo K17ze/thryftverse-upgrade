@@ -196,6 +196,8 @@ export function OrderSummary({
   items,
   totals,
   bundleDiscount = 0,
+  couponDiscount = 0,
+  couponCode = null,
   bundleBySeller = null,
   delivery = {},
   verificationLabel,
@@ -209,6 +211,13 @@ export function OrderSummary({
   /** Total per-seller bundle deduction — fixture BUNDLE_RULE or the live
    *  server-priced saving; itemized before the total. */
   bundleDiscount?: number;
+  /** Live seller-coupon deduction (redeem's own answer, frozen at apply) —
+   *  itemized before the total and subtracted from it, so the summary, the
+   *  breakdown and the commit CTA all state the SAME figure. */
+  couponDiscount?: number;
+  /** The applied coupon's code, named on the money line exactly as the
+   *  breakdown sheet names it ("Coupon · CODE"). */
+  couponCode?: string | null;
   /** Live mode — sellerId → the server-priced bundle line for that
    *  parcel (each carries the seller's own pct). Fixture passes null. */
   bundleBySeller?: ReadonlyMap<string, LiveBundleSellerLine> | null;
@@ -244,7 +253,9 @@ export function OrderSummary({
   const postagePending =
     liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);
   const payableTotal =
-    Math.round((totals.total - bundleDiscount) * 100) / 100;
+    Math.round(
+      (totals.total - bundleDiscount - (couponDiscount > 0 ? couponDiscount : 0)) * 100,
+    ) / 100;
   // VAT-included disclosure — the same integer-pence decomposition the
   // backend freezes into the quote snapshot and mobile states on its
   // order summary. Display-only: it decomposes tax already inside the
@@ -355,6 +366,18 @@ export function OrderSummary({
               {liveBundleLabel ?? `Bundle discount (${BUNDLE_RULE_LABEL})`}
             </dt>
             <dd className="tnum font-semibold text-success-text">−{formatPrice(bundleDiscount)}</dd>
+          </div>
+        ) : null}
+        {/* Coupon money line (migrations 428/429) — redeem's own deduction,
+            named exactly as the breakdown sheet names it, printed so the
+            summary's lines sum to the summary's total. */}
+        {couponDiscount > 0 ? (
+          <div className="flex justify-between text-body text-text-secondary">
+            <dt className="flex items-center gap-1.5">
+              <Icon name="pricetag" size={16} className="text-success-text" />
+              {couponCode ? `Coupon · ${couponCode}` : 'Coupon'}
+            </dt>
+            <dd className="tnum font-semibold text-success-text">−{formatPrice(couponDiscount)}</dd>
           </div>
         ) : null}
         {/* The ONE dominant figure on the surface (native

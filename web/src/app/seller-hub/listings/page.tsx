@@ -21,6 +21,7 @@ import { ListingManagementTable } from '@/components/seller/ListingManagementTab
 import { ListingManagementToolbar } from '@/components/seller/ListingManagementToolbar';
 import { ListingStatsSheet } from '@/components/seller/ListingStatsSheet';
 import { BulkEditSheet } from '@/components/seller/BulkEditSheet';
+import { BumpListingSheet } from '@/components/seller/BumpListingSheet';
 import { ListingScheduleSheet } from '@/components/seller/ListingScheduleSheet';
 import { InventorySearchField } from '@/components/seller/InventorySearchField';
 import { InventorySummaryStrip } from '@/components/seller/InventorySummaryStrip';
@@ -78,6 +79,9 @@ export default function SellerListingsPage() {
   // The queued row whose go-live slot is being moved — the picker opens
   // on that row's own scheduledAt and the confirm posts the upsert.
   const [rescheduleRow, setRescheduleRow] = useState<ManagedListingRow | null>(null);
+  // The row whose bump sheet is open (live mode) — the real charged bump,
+  // the fixture mode keeps its per-device demo bump on the row button.
+  const [bumpRow, setBumpRow] = useState<ManagedListingRow | null>(null);
 
   return (
     <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
@@ -95,6 +99,12 @@ export default function SellerListingsPage() {
             className="pressable inline-flex h-11 items-center rounded-md px-3 text-caption font-medium text-text-secondary hover:bg-surface-alt hover:text-text-primary"
           >
             Promoted
+          </Link>
+          <Link
+            href="/seller-hub/coupons"
+            className="pressable inline-flex h-11 items-center rounded-md px-3 text-caption font-medium text-text-secondary hover:bg-surface-alt hover:text-text-primary"
+          >
+            Coupons
           </Link>
         </div>
       </div>
@@ -173,7 +183,7 @@ export default function SellerListingsPage() {
                   setEditResult(null);
                   setEditRows(target);
                 }}
-                onBump={handleBump}
+                onBump={liveMode ? (r) => setBumpRow(r) : handleBump}
                 onMarkSold={handleMarkSold}
                 onDeleteDraft={handleDeleteDraft}
                 onRelist={handleRelist}
@@ -194,6 +204,15 @@ export default function SellerListingsPage() {
       </StateGate>
 
       <ListingStatsSheet row={statsRow} onClose={() => setStatsRow(null)} />
+      {/* Live-mode bump entry from the shelf row — the real charged bump
+          (server fee table, wallet charge, server-stamped state). The row's
+          Bumped chip refreshes from the wire on settle. */}
+      <BumpListingSheet
+        open={bumpRow != null}
+        listing={bumpRow?.listing ?? null}
+        onClose={() => setBumpRow(null)}
+        onCreated={() => void refetch()}
+      />
       <BulkEditSheet
         open={editRows != null}
         rows={editRows ?? []}

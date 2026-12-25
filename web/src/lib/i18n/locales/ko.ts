@@ -76,6 +76,11 @@ export const ko: DeepPartial<Messages> = {
     "off": "꺼짐",
     "none": "없음",
     "mediaUpload": {
+      "openDraft": "초안 열기",
+      "audio": "오디오",
+      "failed": "업로드 실패",
+      "paused": "일시 중지됨",
+      "cancelling": "취소 중…",
       "processing": "처리 중",
       "uploadComplete": "업로드 완료",
       "photo": "사진",
@@ -91,7 +96,11 @@ export const ko: DeepPartial<Messages> = {
       "backHint": "이전 화면으로 돌아갑니다"
     },
     "filters": {
-      "removeSellerRating": "판매자 평점 필터 제거"
+      "removeSellerRating": "판매자 평점 필터 제거",
+      "removeColour": "색상 제거 {{value}}",
+      "removeMaterial": "소재 제거 {{value}}",
+      "freeDelivery": "무료 배송",
+      "removeFreeDelivery": "무료 배송 필터 제거"
     }
   },
   "chrome": {
@@ -289,6 +298,80 @@ export const ko: DeepPartial<Messages> = {
     "sort": {
       "newest": "최신순",
       "mostLiked": "좋아요 많은순"
+    }
+  },
+  "wantedItems": {
+    "title": "구하는 중",
+    "subtitle": "무엇을 찾고 있는지 알려주세요.",
+    "guestNote": "로그인하고 찾는물을 등록하세요.",
+    "composer": {
+      "label": "무엇을 찾고 계신가요?",
+      "placeholder": "예: 사이즈 10_doc martens, 90년대 carhartt 자켓",
+      "addDetails": "세부 정보 추가 (브랜드, 사이즈, 예산)",
+      "hideDetails": "세부 정보 숨기기",
+      "brand": "브랜드",
+      "category": "카테고리",
+      "size": "사이즈",
+      "maxPrice": "최대 가격 (£)",
+      "maxPriceA11y": "파운드 단위 최대 가격",
+      "post": "요청 등록",
+      "posting": "등록 중…",
+      "tooShort": "찾는물을 설명해 주세요 (최소 2자).",
+      "postError": "요청을 등록하지 못했습니다. 다시 시도해 주세요."
+    },
+    "board": {
+      "heading": "커뮤니티가 찾는물",
+      "loading": "불러오는 중…",
+      "error": "지금은 요청을 불러올 수 없습니다.",
+      "retry": "다시 시도",
+      "empty": "아직 열린 요청이 없습니다. 첫 번째로 찾는물을 등록해 보세요.",
+      "loadMore": "더 불러오기",
+      "loadingMore": "불러오는 중…"
+    },
+    "mine": {
+      "heading": "내 요청",
+      "empty": "아직 요청을 등록하지 않았습니다.",
+      "open": "열림",
+      "fulfilled": "완료됨",
+      "withdrawn": "취소됨",
+      "offerCount_other": "제안 {{count}}건",
+      "offers": "제안",
+      "hideOffers": "제안 숨기기",
+      "offersLoading": "제안을 불러오는 중…",
+      "offersError": "제안을 불러올 수 없습니다.",
+      "offersEmpty": "아직 제안이 없습니다.",
+      "markFulfilled": "완료로 표시",
+      "saving": "저장 중…",
+      "reopen": "다시 열기",
+      "withdraw": "취소",
+      "removing": "취소 중…",
+      "foundWhatYouWereLookingFor": "찾던 것을 찾았나요?"
+    },
+    "matches": {
+      "heading": "님이 가진 것을 찾는 사람들이 있습니다",
+      "empty": "아직 활성 상품과 일치하는 열린 요청이 없습니다. 가지고 있는 브랜드, 카테고리 또는 사이즈의 요청이 여기에 표시됩니다.",
+      "matchedOne": "내 상품과 일치",
+      "matchedOther": "내 상품 {{count}}개와 일치",
+      "reply": "답장",
+      "sending": "보내는 중…",
+      "sent": "보냄",
+      "replyError": "답장을 보내지 못했습니다.",
+      "fromNotification": "알림에서",
+      "noLongerMatch": "알림의 요청이 더 이상 열린 일치 항목이 아닙니다. 완료되었거나 취소되었을 수 있습니다."
+    },
+    "replies": {
+      "heading": "내 답장",
+      "empty": "아직 요청에 답장하지 않았습니다. 누가 님이 가진 것을 찾으면 위 일치 항목에서 답장하세요.",
+      "offered": "{{title}}을(를) 제안했습니다",
+      "aListing": "상품"
+    },
+    "a11y": {
+      "viewOffers": "{{query}}에 대한 제안 보기",
+      "hideOffers": "{{query}}에 대한 제안 숨기기",
+      "withdraw": "요청 취소: {{query}}",
+      "reopen": "요청 다시 열기: {{query}}",
+      "markFulfilled": "요청을 완료로 표시: {{query}}",
+      "viewOffer": "@{{username}}의 {{title}} 보기, £{{price}}"
     }
   }
 };

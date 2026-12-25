@@ -105,8 +105,21 @@ export function listingIsRemoved(reason: ListingVisibilityReason | null): boolea
 }
 
 export type ListingLoadVerdict =
-  | { kind: 'notViewable'; reason: ListingVisibilityReason | null }
+  | {
+      kind: 'notViewable';
+      reason: ListingVisibilityReason | null;
+      /** The lot's live auction id when the 403 payload names one — the
+       *  server's own lookup of the run holding this listing. Absent stays
+       *  absent; a client never invents a target. */
+      auctionId?: string | null;
+    }
   | { kind: 'loadFailed' };
+
+/** The auction id the in-auction 403 carries, when it carries one. */
+export function listingAuctionIdFromPayload(details: unknown): string | null {
+  const id = (details as { auctionId?: unknown } | null | undefined)?.auctionId;
+  return typeof id === 'string' && id.length > 0 ? id : null;
+}
 
 /**
  * Sort a failed client-side read into the two things it can be.
@@ -120,7 +133,16 @@ export type ListingLoadVerdict =
  */
 export function classifyListingLoadError(error: unknown): ListingLoadVerdict {
   if (error instanceof ApiRequestError && error.status === 403) {
-    return { kind: 'notViewable', reason: listingVisibilityReasonFromPayload(error.details) };
+    // The auction id rides only when the payload names one. A verdict that
+    // always carried the key would tell every 403 about an auction the market
+    // never mentioned — and the visibility-boundary contract deep-equals the
+    // verdict, so an invented empty key is a contract change, not a default.
+    const auctionId = listingAuctionIdFromPayload(error.details);
+    return {
+      kind: 'notViewable',
+      reason: listingVisibilityReasonFromPayload(error.details),
+      ...(auctionId ? { auctionId } : {}),
+    };
   }
   return { kind: 'loadFailed' };
 }

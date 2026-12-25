@@ -54,6 +54,10 @@ export interface SavedSearch {
   /** Server-stamped last-match timestamp (live rows only) — rendered as
    *  "Last match …"; never fabricated for fixture/local entries. */
   lastNotifiedAt?: string | null;
+  /** Server-computed "N new" match count (live rows only) — the persisted
+   *  badge evidence for rows without unread alert events; absent on
+   *  fixture/local entries, which render no badge from it. */
+  newItemCount?: number;
 }
 
 export interface SaveSearchOptions {
@@ -200,6 +204,7 @@ function mapRemoteSearch(row: savedService.SavedSearch): SavedSearch {
     createdAt: row.createdAt ?? new Date().toISOString(),
     kind: 'text',
     lastNotifiedAt: row.lastNotifiedAt ?? null,
+    newItemCount: row.newItemCount ?? 0,
   };
 }
 

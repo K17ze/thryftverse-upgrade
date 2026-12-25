@@ -15,7 +15,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/Button';
 import { FollowButton } from '@/components/profile/FollowButton';
-import { formatCount, formatDate } from '@/lib/utils/format';
+import { formatCount, formatDate, timeAgo } from '@/lib/utils/format';
 
 interface PdpSellerCardProps {
   seller: Listing['seller'];
@@ -71,12 +71,49 @@ export function PdpSellerCard({
             <span className="tnum">
               {(seller?.rating ?? sellerTrust?.rating ?? 0).toFixed(1)}
             </span>
+            {/* eBay's "N% positive" claim, fail-closed: the server derives it
+                from the same scored review set as the average beside it, and
+                an unrated seller emits null — no claim is painted. */}
+            {typeof (seller?.positiveFeedbackPct ?? sellerTrust?.positiveFeedbackPct) === 'number' ? (
+              <span className="tnum">
+                · {seller?.positiveFeedbackPct ?? sellerTrust?.positiveFeedbackPct}% positive
+              </span>
+            ) : null}
             {(seller?.reviewCount ?? sellerTrust?.reviewCount) ? (
               <span>
                 · {formatCount(seller?.reviewCount ?? sellerTrust?.reviewCount ?? 0)}{' '}
                 reviews
               </span>
             ) : null}
+          </p>
+        ) : null}
+        {/* Three-way review decomposition — Vinted's seller vocabulary.
+            Renders only when the seller actually has neutral or negative
+            reviews: a clean record keeps the single positive line above
+            (no zero-counts painted), while a mixed record tells the buyer
+            the honest shape before they open the full list. */}
+        {(() => {
+          const neutral = seller?.neutralReviews ?? sellerTrust?.neutralReviews ?? 0;
+          const negative = seller?.negativeReviews ?? sellerTrust?.negativeReviews ?? 0;
+          const positive = seller?.positiveReviews ?? sellerTrust?.positiveReviews ?? 0;
+          if (neutral <= 0 && negative <= 0) return null;
+          const parts: string[] = [];
+          if (positive > 0) parts.push(`${formatCount(positive)} positive`);
+          if (neutral > 0) parts.push(`${formatCount(neutral)} neutral`);
+          if (negative > 0) parts.push(`${formatCount(negative)} negative`);
+          return (
+            <p className="mt-0.5 text-caption text-text-muted">{parts.join(' · ')}</p>
+          );
+        })()}
+        {/* Live presence (Vinted seller card "Last seen an hour ago") —
+            TTL-honest server projection: online states "Active now", a
+            statable heartbeat states the moment, and neither states
+            anything when the server has nothing true to say. */}
+        {sellerTrust && (sellerTrust.isOnline || sellerTrust.lastSeenAt) ? (
+          <p className="mt-0.5 text-caption text-text-muted">
+            {sellerTrust.isOnline
+              ? 'Active now'
+              : `Last seen ${timeAgo(sellerTrust.lastSeenAt ?? undefined)}`}
           </p>
         ) : null}
         {sellerTrust &&

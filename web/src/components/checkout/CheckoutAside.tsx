@@ -23,6 +23,7 @@ import {
   type SellerPolicyReviewVm,
 } from './checkoutViewModel';
 import { CheckoutSellerPolicies } from './CheckoutSellerPolicies';
+import { CheckoutCouponField } from './CheckoutCouponField';
 import type { LiveBundleSellerLine } from '@/lib/commerce/bundlePricing';
 import { CHECKOUT_STAGE_LABELS, type CheckoutPayStage } from './CheckoutProgress';
 import { OrderSummary } from './OrderSummary';
@@ -70,6 +71,15 @@ interface CheckoutAsideProps {
   onDismissPayOutcome?: () => void;
   onOpenBreakdown: () => void;
   onPay: () => void;
+  /** Seller coupon (migrations 428/429) — live mode only. The field is
+   *  absent (undefined) in fixture mode; the summary line renders off the
+   *  server-validated redemption, never a client guess. */
+  coupon?: {
+    appliedCoupon: { code: string; discountPct: number; discountGbp: number } | null;
+    couponBusy: boolean;
+    onApplyCoupon: (code: string) => Promise<{ ok: boolean; error?: string }>;
+    onRemoveCoupon: () => void;
+  };
 }
 
 export function CheckoutAside({
@@ -95,6 +105,7 @@ export function CheckoutAside({
   onDismissPayOutcome,
   onOpenBreakdown,
   onPay,
+  coupon,
 }: CheckoutAsideProps) {
   // The enclosed commit bar occupies 77px at the viewport edge — 9px
   // past the shared 68px scroll pad.
@@ -135,6 +146,11 @@ export function CheckoutAside({
         items={items}
         totals={totals}
         bundleDiscount={bundleDiscount}
+        // The coupon money line + its deduction, derived from the same
+        // applied-coupon record the field renders — the summary, the
+        // breakdown and the commit CTA state one figure.
+        couponDiscount={coupon?.appliedCoupon?.discountGbp ?? 0}
+        couponCode={coupon?.appliedCoupon?.code ?? null}
         bundleBySeller={bundleBySeller}
         delivery={effectiveDelivery}
         liveQuotes={liveQuotes}
@@ -157,6 +173,17 @@ export function CheckoutAside({
         </span>
         <Icon name="forward" size={14} className="text-text-muted" />
       </button>
+
+      {/* Seller coupon (migrations 428/429) — validates through the server's
+          redeem endpoint; the applied code rides the first order create. */}
+      {coupon ? (
+        <CheckoutCouponField
+          appliedCoupon={coupon.appliedCoupon}
+          couponBusy={coupon.couponBusy}
+          onApplyCoupon={coupon.onApplyCoupon}
+          onRemoveCoupon={coupon.onRemoveCoupon}
+        />
+      ) : null}
 
       {/* Primary Pay Action — an unknown outcome locks the commit: the
           request may have landed, so the CTA is never a blind retry

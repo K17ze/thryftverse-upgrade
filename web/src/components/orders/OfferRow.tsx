@@ -26,7 +26,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { useListingIds, useSellerSummary } from '@/lib/hooks/listing-resolution';
 import { listingById, userById } from '@/lib/data/fixtures';
 import { offerOrderId } from '@/lib/commerce/offerAcceptance';
-import { OFFER_STATUS_LABEL } from '@/lib/commerce/offerLabels';
+import { OFFER_STATUS_LABEL, DECLINE_REASON_LABEL } from '@/lib/commerce/offerLabels';
 import { formatOfferTimeLeft, formatPrice, timeAgo } from '@/lib/utils/format';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
@@ -216,6 +216,24 @@ export function readOfferMessage(
 }
 
 /**
+ * The optional decline reason recorded when this offer was declined, or null
+ * when none was — mirror of native offerChains' readDeclineReason. The server
+ * stores it as `metadata.declineReason` (the decline route folds the submitted
+ * `reason` into the row's metadata). A value outside the canonical enum states
+ * no reason — the row renders nothing rather than an unknown token (fail-closed,
+ * the same discipline readOfferMessage applies to a non-string note).
+ */
+export function readDeclineReason(
+  metadata: Record<string, unknown> | null | undefined,
+): string | null {
+  const raw = metadata?.declineReason;
+  if (typeof raw !== 'string') return null;
+  return Object.prototype.hasOwnProperty.call(DECLINE_REASON_LABEL, raw)
+    ? raw
+    : null;
+}
+
+/**
  * Compact "£18 you · £24 Alice" history line for the rounds before this
  * one — mirror of mobile chainHistorySummary. counter_round is the
  * server's own ordering; created_at only breaks defensive ties. Returns
@@ -345,6 +363,13 @@ export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAct
   // The note the round's author wrote alongside this offer, when they
   // wrote one — the read side of the fact the composer writes.
   const note = readOfferMessage(offer.metadata);
+  // The optional reason a declined offer carries — the buyer's signal for a
+  // bare "Declined" badge. The reason's presence IS the gate: it only exists
+  // when a decline recorded one.
+  const declineReasonKey = readDeclineReason(offer.metadata);
+  const declineReasonLabel = declineReasonKey
+    ? DECLINE_REASON_LABEL[declineReasonKey]
+    : null;
 
   // "Earlier: £18 you · £24 @name" — the prior rounds of this negotiation
   // when sibling rows resolve (live mode returns one row per round).
@@ -453,6 +478,11 @@ export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAct
               note, so nothing renders. */}
           {note ? (
             <p className="clamp-2 mt-1 text-meta text-text-secondary">{note}</p>
+          ) : null}
+          {/* The decline's "why" — a shade quieter than the author's note.
+              Context for the Declined badge, not its headline. */}
+          {declineReasonLabel ? (
+            <p className="mt-1 text-meta text-text-muted">{declineReasonLabel}</p>
           ) : null}
           {/* Chain history — the real per-round record once sibling rows
               resolve; the single-row ladder is the fixture model's

@@ -40,6 +40,7 @@ import {
   toggleValue,
 } from './FilterPrimitives';
 import { PriceRangeField } from './PriceRangeField';
+import { MySizesFilterChips } from './MySizesFilterChips';
 import { useFilterSheetWorkflow } from './useFilterSheetWorkflow';
 import type { FacetMatchMode } from '@/components/search/facetCounts';
 import { catalogueFacetOptions, toggleCatalogueValue } from '@/components/search/catalogueFacetOptions';
@@ -114,6 +115,18 @@ export function FilterSheet({
   // fixture/degraded fallback.
   const colourOptionsFinal = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.colours, filters.colours, 'colour', catalogueCountsKnown) : colourOptions;
   const materialOptionsFinal = catalogueFacets ? catalogueFacetOptions(catalogueFacets.data?.groups.materials, filters.materials, 'material', catalogueCountsKnown) : materialOptions;
+  // Server-backed shipping facet — the free-delivery count over the WHOLE
+  // catalogue under the current scope (the group self-relaxes its own clause,
+  // so a selected toggle never counts itself out). The page-scoped held-set
+  // derivation stays the fixture/degraded fallback, exactly like the other
+  // server-backed groups.
+  const serverFreeDeliveryCount = catalogueFacets?.data?.groups.shipping?.options.find(
+    (option) => option.value === 'free',
+  )?.count;
+  const freeDeliveryCountFinal =
+    catalogueCountsKnown && serverFreeDeliveryCount !== undefined
+      ? serverFreeDeliveryCount
+      : freeDeliveryCount;
 
   return (
     <Sheet open={open} onClose={onClose} title="Filters" maxWidth={480}>
@@ -184,6 +197,15 @@ export function FilterSheet({
           {sizeOptions.length > 0 || catalogueFacets ? (
             <section>
               <SectionLabel>Size</SectionLabel>
+              {/* The buyer's declared sizes (migration 426) — one tap instead
+                  of retyping. Self-hides for guests/empty profiles. */}
+              <MySizesFilterChips
+                active={open}
+                selected={filters.sizes}
+                onToggle={(label) =>
+                  onChange({ ...filters, sizes: toggleValue(filters.sizes, label) })
+                }
+              />
               <FacetChips
                 options={sizeOptions}
                 countsKnown={catalogueFacets ? catalogueCountsKnown : countsKnown}
@@ -279,7 +301,7 @@ export function FilterSheet({
           {soldCount > 0 ||
           saleCount > 0 ||
           offersCount > 0 ||
-          freeDeliveryCount > 0 ||
+          freeDeliveryCountFinal > 0 ||
           filters.includeSold ||
           filters.onSale ||
           filters.openToOffers ||
@@ -310,11 +332,11 @@ export function FilterSheet({
                     }
                   />
                 ) : null}
-                {freeDeliveryCount > 0 || filters.freeDelivery ? (
+                {freeDeliveryCountFinal > 0 || filters.freeDelivery ? (
                   <CheckRow
                     label="Free delivery"
                     checked={filters.freeDelivery}
-                    count={countsKnown ? freeDeliveryCount : null}
+                    count={countsKnown ? freeDeliveryCountFinal : null}
                     onToggle={() =>
                       onChange({
                         ...filters,

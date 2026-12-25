@@ -83,7 +83,7 @@ import { ViewportSticky } from '@/components/layout/ViewportSticky';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
-import { useRecordListingView } from '@/lib/store/recentlyViewed';
+import { useRecordListingView, useRecentlyViewedServerSync } from '@/lib/store/recentlyViewed';
 import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 
 export function ItemClient({ initialListing }: { initialListing?: Listing }) {
@@ -112,6 +112,9 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   } = useSellerListings(listing?.sellerId ?? '');
   // Recently-viewed memory — records once the listing resolves, not the raw param.
   useRecordListingView(listing?.id);
+  // Cross-device history seeds the PDP's recently-viewed rail once per
+  // signed-in session (per-user guard makes this a no-op after the first).
+  useRecentlyViewedServerSync();
   // Viewer-relationship truth — a blocked seller gates the public Q&A
   // composer below (buy/offer/message suppression lives in the buy
   // panel + dock, which read the same store union).
@@ -123,7 +126,9 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
   );
   // Similar band — live mode reads /listings/:id/related so the rail only
   // ever deep-links real listings; fixture mode keeps the local scorer.
-  const { items: similar, isLoading: similarLoading } = usePdpSimilarListings(listing);
+  // `market` is the server's median/low/high position for the comparable
+  // set — null whenever the set is too thin to quote honestly.
+  const { items: similar, isLoading: similarLoading, market: similarMarket } = usePdpSimilarListings(listing);
 
   if (isLoading) {
     return <PdpSkeleton />;
@@ -138,7 +143,9 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
     const verdict = classifyListingLoadError(error);
     if (verdict.kind === 'notViewable') {
       if (listingIsRemoved(verdict.reason)) notFound();
-      return <ListingUnavailable reason={verdict.reason} />;
+      return (
+        <ListingUnavailable reason={verdict.reason} auctionId={verdict.auctionId ?? null} />
+      );
     }
   }
 
@@ -241,6 +248,7 @@ export function ItemClient({ initialListing }: { initialListing?: Listing }) {
         listing={listing}
         seedItems={similar}
         seedLoading={similarLoading}
+        market={similarMarket}
       />
 
       {/* Mobile purchase dock — price + buy pinned over the tab bar on

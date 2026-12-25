@@ -160,6 +160,9 @@ export function useOffersWorkflow() {
   const [counterTarget, setCounterTarget] = useState<CommerceOffer | null>(null);
   const [confirm, setConfirm] = useState<OfferConfirm | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  // The optional decline reason — reset each time a confirmation opens, so a
+  // stale reason never rides into the next decline (the mobile parity rule).
+  const [declineReason, setDeclineReason] = useState<string | null>(null);
 
   // ── Countdown clock ──
   // Anchored to the list response's own `serverNow` — the instant the
@@ -273,6 +276,7 @@ export function useOffersWorkflow() {
       setCounterTarget(offer);
       return;
     }
+    setDeclineReason(null);
     setConfirm({ offer, action });
   };
 
@@ -305,7 +309,13 @@ export function useOffersWorkflow() {
     if (DATA_MODE === 'live') {
       setConfirmBusy(true);
       void commerceService
-        .respondToOffer(offer.id, action)
+        .respondToOffer(
+          offer.id,
+          action,
+          // The decline reason rides only when one was chosen; a no-reason
+          // decline stays the original bodyless POST.
+          action === 'decline' && declineReason ? { declineReason } : undefined,
+        )
         .then(() => {
           patch(offer.id, {
             status: action === 'cancel' || ownMove ? 'cancelled' : 'declined',
@@ -413,6 +423,8 @@ export function useOffersWorkflow() {
     confirmBusy,
     confirmListing,
     setConfirm,
+    declineReason,
+    setDeclineReason,
     runConfirmed,
     counterTarget,
     counterListing,

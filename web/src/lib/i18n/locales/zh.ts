@@ -76,6 +76,11 @@ export const zh: DeepPartial<Messages> = {
     "off": "关",
     "none": "无",
     "mediaUpload": {
+      "openDraft": "打开草稿",
+      "audio": "音频",
+      "failed": "上传失败",
+      "paused": "已暂停",
+      "cancelling": "正在取消…",
       "processing": "处理中",
       "uploadComplete": "上传完成",
       "photo": "照片",
@@ -91,7 +96,11 @@ export const zh: DeepPartial<Messages> = {
       "backHint": "返回上一个屏幕"
     },
     "filters": {
-      "removeSellerRating": "移除卖家评分筛选条件"
+      "removeSellerRating": "移除卖家评分筛选条件",
+      "removeColour": "移除颜色 {{value}}",
+      "removeMaterial": "移除材质 {{value}}",
+      "freeDelivery": "免费配送",
+      "removeFreeDelivery": "移除免费配送筛选"
     }
   },
   "chrome": {
@@ -289,6 +298,80 @@ export const zh: DeepPartial<Messages> = {
     "sort": {
       "newest": "最新",
       "mostLiked": "最多点赞"
+    }
+  },
+  "wantedItems": {
+    "title": "求购中",
+    "subtitle": "告诉我们你在找什么。",
+    "guestNote": "登录后发布你的求购信息。",
+    "composer": {
+      "label": "你在找什么？",
+      "placeholder": "例如：10 码 Doc Martens、90 年代 Carhartt 夹克",
+      "addDetails": "添加详情（品牌、尺码、预算）",
+      "hideDetails": "隐藏详情",
+      "brand": "品牌",
+      "category": "分类",
+      "size": "尺码",
+      "maxPrice": "最高价格（£）",
+      "maxPriceA11y": "以英镑计的最高价格",
+      "post": "发布求购",
+      "posting": "发布中…",
+      "tooShort": "请描述你在找什么（至少 2 个字符）。",
+      "postError": "无法发布你的求购。请重试。"
+    },
+    "board": {
+      "heading": "社区在找什么",
+      "loading": "加载中…",
+      "error": "暂时无法加载求购信息。",
+      "retry": "重试",
+      "empty": "还没有开放的求购。来发布你的第一条求购信息吧。",
+      "loadMore": "加载更多",
+      "loadingMore": "加载中…"
+    },
+    "mine": {
+      "heading": "我的求购",
+      "empty": "你还没有发布求购信息。",
+      "open": "开放中",
+      "fulfilled": "已完成",
+      "withdrawn": "已撤回",
+      "offerCount_other": "{{count}} 个报价",
+      "offers": "报价",
+      "hideOffers": "隐藏报价",
+      "offersLoading": "正在加载报价…",
+      "offersError": "无法加载报价。",
+      "offersEmpty": "还没有报价。",
+      "markFulfilled": "标记为已完成",
+      "saving": "保存中…",
+      "reopen": "重新打开",
+      "withdraw": "撤回",
+      "removing": "撤回中…",
+      "foundWhatYouWereLookingFor": "找到你在找的东西了吗？"
+    },
+    "matches": {
+      "heading": "有人在找你所拥有的",
+      "empty": "还没有与你在售商品匹配的开放求购。带有你拥有的品牌、分类或尺码的求购会显示在这里。",
+      "matchedOne": "与你的商品匹配",
+      "matchedOther": "与你的 {{count}} 件商品匹配",
+      "reply": "回复",
+      "sending": "发送中…",
+      "sent": "已发送",
+      "replyError": "无法发送你的回复。",
+      "fromNotification": "来自你的通知",
+      "noLongerMatch": "你通知中的请求已不再是开放匹配——可能已被完成或撤回。"
+    },
+    "replies": {
+      "heading": "我的回复",
+      "empty": "你还没有回复任何求购。当有人找你所拥有的东西时，从上面的匹配中回复。",
+      "offered": "你提供了{{title}}",
+      "aListing": "一件商品"
+    },
+    "a11y": {
+      "viewOffers": "查看{{query}}的报价",
+      "hideOffers": "隐藏{{query}}的报价",
+      "withdraw": "撤回求购：{{query}}",
+      "reopen": "重新打开求购：{{query}}",
+      "markFulfilled": "将求购标记为已完成：{{query}}",
+      "viewOffer": "查看 @{{username}} 的{{title}}，£{{price}}"
     }
   }
 };

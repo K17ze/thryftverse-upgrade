@@ -201,6 +201,16 @@ export const AUCTIONS: AuctionMarketItem[] = [
     bidCount: 0,
   },
 ];
+// The wire's buy-now disarm is strictly "any bid row ever existed on the run"
+// (AuctionMarketItem.buyNowWithdrawn). A fixture row carrying bids but omitting
+// the flag would render a Buy-now the server rejects with 409
+// BUY_NOW_WITHDRAWN — an untruthful control. Stamped once at the fixture
+// boundary so every row with bids carries the flag the wire carries.
+for (const auction of AUCTIONS) {
+  if (auction.bidCount > 0 && auction.buyNowWithdrawn === undefined) {
+    auction.buyNowWithdrawn = true;
+  }
+}
 
 // ============================================================================
 // BID HISTORY — authored ascending per auction

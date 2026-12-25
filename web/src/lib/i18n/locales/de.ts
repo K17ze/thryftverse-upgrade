@@ -75,6 +75,11 @@ export const de: DeepPartial<Messages> = {
     "off": "Aus",
     "none": "Keine",
     "mediaUpload": {
+      "openDraft": "Entwurf öffnen",
+      "audio": "Audio",
+      "failed": "Upload fehlgeschlagen",
+      "paused": "Pausiert",
+      "cancelling": "Wird abgebrochen…",
       "processing": "Verarbeitung",
       "uploadComplete": "Upload abgeschlossen",
       "photo": "Foto",
@@ -87,7 +92,11 @@ export const de: DeepPartial<Messages> = {
       "backHint": "Kehrt zum vorherigen Bildschirm zurück"
     },
     "filters": {
-      "removeSellerRating": "Verkäuferbewertungsfilter entfernen"
+      "removeSellerRating": "Verkäuferbewertungsfilter entfernen",
+      "removeColour": "Farbe {{value}} entfernen",
+      "removeMaterial": "Material {{value}} entfernen",
+      "freeDelivery": "Kostenloser Versand",
+      "removeFreeDelivery": "Filter „Kostenloser Versand“ entfernen"
     }
   },
   "chrome": {
@@ -285,6 +294,81 @@ export const de: DeepPartial<Messages> = {
     "sort": {
       "newest": "Neueste",
       "mostLiked": "Am meisten gemocht"
+    }
+  },
+  "wantedItems": {
+    "title": "Was ich suche",
+    "subtitle": "Sag uns, worafter du suchst.",
+    "guestNote": "Melde dich an, um zu posten, was du suchst.",
+    "composer": {
+      "label": "Was suchst du?",
+      "placeholder": "z. B. Größe 10 Doc Martens, 90er Carhartt-Jacke",
+      "addDetails": "Details hinzufügen (Marke, Größe, Budget)",
+      "hideDetails": "Details ausblenden",
+      "brand": "Marke",
+      "category": "Kategorie",
+      "size": "Größe",
+      "maxPrice": "Max. Preis (£)",
+      "maxPriceA11y": "Maximalpreis in Pfund",
+      "post": "Anfrage posten",
+      "posting": "Wird gepostet…",
+      "tooShort": "Beschreibe, was du suchst (mindestens 2 Zeichen).",
+      "postError": "Anfrage konnte nicht gepostet werden. Bitte erneut versuchen."
+    },
+    "board": {
+      "heading": "Wonach die Community sucht",
+      "loading": "Wird geladen…",
+      "error": "Anfragen konnten gerade nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "empty": "Noch keine offenen Anfragen. Poste als Erste*r, was du suchst.",
+      "loadMore": "Mehr laden",
+      "loadingMore": "Wird geladen…"
+    },
+    "mine": {
+      "heading": "Meine Anfragen",
+      "empty": "Du hast noch keine Anfrage gepostet.",
+      "open": "Offen",
+      "fulfilled": "Erfüllt",
+      "withdrawn": "Zurückgezogen",
+      "offerCount_one": "{{count}} Angebot",
+      "offerCount_other": "{{count}} Angebote",
+      "offers": "Angebote",
+      "hideOffers": "Angebote ausblenden",
+      "offersLoading": "Angebote werden geladen…",
+      "offersError": "Angebote konnten nicht geladen werden.",
+      "offersEmpty": "Noch keine Angebote.",
+      "markFulfilled": "Als erfüllt markieren",
+      "saving": "Wird gespeichert…",
+      "reopen": "Wieder öffnen",
+      "withdraw": "Zurückziehen",
+      "removing": "Wird entfernt…",
+      "foundWhatYouWereLookingFor": "Gefunden, was du gesucht hast?"
+    },
+    "matches": {
+      "heading": "Leute suchen nach dem, was du hast",
+      "empty": "Noch keine offenen Anfragen passen zu deinen aktiven Anzeigen. Anfragen mit Marke, Kategorie oder Größe, die du geführt hast, erscheinen hier.",
+      "matchedOne": "Passt zu deiner Anzeige",
+      "matchedOther": "Passt zu {{count}} deiner Anzeigen",
+      "reply": "Antworten",
+      "sending": "Wird gesendet…",
+      "sent": "Gesendet",
+      "replyError": "Antwort konnte nicht gesendet werden.",
+      "fromNotification": "Aus deiner Benachrichtigung",
+      "noLongerMatch": "Die Anfrage aus deiner Benachrichtigung ist kein offenes Match mehr — sie wurde möglicherweise erfüllt oder zurückgezogen."
+    },
+    "replies": {
+      "heading": "Meine Antworten",
+      "empty": "Du hast noch nicht auf eine Anfrage geantwortet. Wenn jemand sucht, was du hast, antworte oben bei den Übereinstimmungen.",
+      "offered": "Du hast {{title}} angeboten",
+      "aListing": "eine Anzeige"
+    },
+    "a11y": {
+      "viewOffers": "Angebote anzeigen für {{query}}",
+      "hideOffers": "Angebote ausblenden für {{query}}",
+      "withdraw": "Anfrage zurückziehen: {{query}}",
+      "reopen": "Anfrage wieder öffnen: {{query}}",
+      "markFulfilled": "Anfrage als erfüllt markieren: {{query}}",
+      "viewOffer": "{{title}} von @{{username}} ansehen, £{{price}}"
     }
   }
 };

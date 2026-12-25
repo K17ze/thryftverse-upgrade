@@ -76,6 +76,11 @@ export const tr: DeepPartial<Messages> = {
     "off": "Kapalı",
     "none": "Yok",
     "mediaUpload": {
+      "openDraft": "Taslağı aç",
+      "audio": "ses",
+      "failed": "Yükleme başarısız",
+      "paused": "Duraklatıldı",
+      "cancelling": "İptal ediliyor…",
       "processing": "İşleniyor",
       "uploadComplete": "Yükleme tamamlandı",
       "photo": "fotoğraf"
@@ -90,7 +95,11 @@ export const tr: DeepPartial<Messages> = {
       "backHint": "Önceki ekrana döner"
     },
     "filters": {
-      "removeSellerRating": "Satıcı puanı filtresini kaldır"
+      "removeSellerRating": "Satıcı puanı filtresini kaldır",
+      "removeColour": "Rengi kaldır {{value}}",
+      "removeMaterial": "Malzemeyi kaldır {{value}}",
+      "freeDelivery": "Ücretsiz teslimat",
+      "removeFreeDelivery": "Ücretsiz teslimat filtresini kaldır"
     }
   },
   "chrome": {
@@ -288,6 +297,81 @@ export const tr: DeepPartial<Messages> = {
     "sort": {
       "newest": "En yeni",
       "mostLiked": "En çok beğenilen"
+    }
+  },
+  "wantedItems": {
+    "title": "Arananlar",
+    "subtitle": "Ne aradığını bize söyle.",
+    "guestNote": "Aradığını paylaşmak için giriş yap.",
+    "composer": {
+      "label": "Ne arıyorsun?",
+      "placeholder": "ör. 10 numara Doc Martens, 90'lar Carhartt ceket",
+      "addDetails": "Ayrıntı ekle (marka, beden, bütçe)",
+      "hideDetails": "Ayrıntıları gizle",
+      "brand": "Marka",
+      "category": "Kategori",
+      "size": "Beden",
+      "maxPrice": "Maks. fiyat (£)",
+      "maxPriceA11y": "Sterlin cinsinden azami fiyat",
+      "post": "Talebi paylaş",
+      "posting": "Paylaşılıyor…",
+      "tooShort": "Ne aradığını tarif et (en az 2 karakter).",
+      "postError": "Talebin paylaşılamadı. Tekrar dene."
+    },
+    "board": {
+      "heading": "Topluluğun aradıkları",
+      "loading": "Yükleniyor…",
+      "error": "Talepler şu anda yüklenemedi.",
+      "retry": "Tekrar dene",
+      "empty": "Henüz açık talep yok. Aradığını ilk paylaşan sen ol.",
+      "loadMore": "Daha fazla yükle",
+      "loadingMore": "Yükleniyor…"
+    },
+    "mine": {
+      "heading": "Taleplerim",
+      "empty": "Henüz bir talep paylaşmadın.",
+      "open": "Açık",
+      "fulfilled": "Karşılandı",
+      "withdrawn": "Geri çekildi",
+      "offerCount_one": "{{count}} teklif",
+      "offerCount_other": "{{count}} teklif",
+      "offers": "Teklifler",
+      "hideOffers": "Teklifleri gizle",
+      "offersLoading": "Teklifler yükleniyor…",
+      "offersError": "Teklifler yüklenemedi.",
+      "offersEmpty": "Henüz teklif yok.",
+      "markFulfilled": "Karşılandı olarak işaretle",
+      "saving": "Kaydediliyor…",
+      "reopen": "Yeniden aç",
+      "withdraw": "Geri çek",
+      "removing": "Geri çekiliyor…",
+      "foundWhatYouWereLookingFor": "Aradığını buldun mu?"
+    },
+    "matches": {
+      "heading": "İnsanlar sende olanı arıyor",
+      "empty": "Henüz aktif ilanlarınla eşleşen açık talep yok. Sahip olduğun marka, kategori veya bedendeki talepler burada görünecek.",
+      "matchedOne": "İlanınla eşleşiyor",
+      "matchedOther": "İlanlarından {{count}} tanesiyle eşleşiyor",
+      "reply": "Yanıtla",
+      "sending": "Gönderiliyor…",
+      "sent": "Gönderildi",
+      "replyError": "Yanıtın gönderilemedi.",
+      "fromNotification": "Bildiriminizden",
+      "noLongerMatch": "Bildiriminizdeki talep artık açık bir eşleşme değil — muhtemelen karşılandı veya geri çekildi."
+    },
+    "replies": {
+      "heading": "Yanıtlarım",
+      "empty": "Henüz bir talebi yanıtlamadın. Biri sende olanı aradığında yukarıdaki eşleşmelerden yanıtla.",
+      "offered": "{{title}} önerdin",
+      "aListing": "bir ilan"
+    },
+    "a11y": {
+      "viewOffers": "{{query}} için teklifleri gör",
+      "hideOffers": "{{query}} için teklifleri gizle",
+      "withdraw": "Talebi geri çek: {{query}}",
+      "reopen": "Talebi yeniden aç: {{query}}",
+      "markFulfilled": "Talebi karşılandı olarak işaretle: {{query}}",
+      "viewOffer": "@{{username}} kullanıcısının {{title}} ilânını gör, £{{price}}"
     }
   }
 };

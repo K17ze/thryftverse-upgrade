@@ -75,6 +75,11 @@ function CheckoutInner() {
     verificationPath,
     totals,
     bundleDiscount,
+    appliedCoupon,
+    couponDiscount,
+    couponBusy,
+    applyCoupon,
+    removeCoupon,
     bundleBySeller,
     combinedBySeller,
     effectiveDelivery,
@@ -217,6 +222,16 @@ function CheckoutInner() {
           onDismissPayOutcome={dismissPayOutcome}
           onOpenBreakdown={() => setBreakdownOpen(true)}
           onPay={handlePay}
+          coupon={
+            DATA_MODE === 'live'
+              ? {
+                  appliedCoupon,
+                  couponBusy,
+                  onApplyCoupon: applyCoupon,
+                  onRemoveCoupon: removeCoupon,
+                }
+              : undefined
+          }
         />
       </div>
 
@@ -232,6 +247,8 @@ function CheckoutInner() {
         liveQuotes={DATA_MODE === 'live' ? liveQuotes : undefined}
         totals={totals}
         bundleDiscount={bundleDiscount}
+        couponDiscount={DATA_MODE === 'live' ? couponDiscount : 0}
+        couponCode={DATA_MODE === 'live' ? appliedCoupon?.code ?? null : null}
         bundleLabel={
           DATA_MODE === 'live' ? liveBundleLedgerLabel(bundleBySeller) : undefined
         }

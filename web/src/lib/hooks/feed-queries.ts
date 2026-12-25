@@ -29,6 +29,7 @@ import { data, DATA_MODE } from '@/lib/api/client';
 import * as feedService from '@/lib/api/services/feed';
 import * as recommendations from '@/lib/api/services/recommendations';
 import * as socialService from '@/lib/api/services/social';
+import { fetchEvergreen, type EvergreenPayload } from '@/lib/api/services/evergreen';
 import type { LookWithCounts } from '@/lib/api/services/social';
 import type {
   DiscoveryFeedUnit,
@@ -258,6 +259,22 @@ export function useExploreFeed() {
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => data.feed(pageParam, signal),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+/**
+ * The home's evergreen entry blocks — whole-catalogue brand/department
+ * aggregates (GET /feed/evergreen). Long stale time: the blocks are
+ * evergreen by name, and a home visit should never refetch a scan the
+ * catalogue has not meaningfully moved. Fixture mode returns null — the
+ * band stays absent rather than fabricating aggregates from the sample.
+ */
+export function useEvergreenEntries() {
+  return useQuery<EvergreenPayload | null>({
+    queryKey: ['feed-evergreen', DATA_MODE],
+    queryFn: ({ signal }) => fetchEvergreen(signal),
+    staleTime: 10 * 60 * 1000,
+    retry: 1,
   });
 }
 

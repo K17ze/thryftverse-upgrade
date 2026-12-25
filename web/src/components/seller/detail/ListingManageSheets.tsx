@@ -5,6 +5,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { ListingStatsSheet } from '@/components/seller/ListingStatsSheet';
 import { OfferToLikersSheet } from '@/components/seller/OfferToLikersSheet';
 import { PromoteListingSheet } from '@/components/seller/PromoteListingSheet';
+import { BumpListingSheet } from '@/components/seller/BumpListingSheet';
 import { formatPrice } from '@/lib/utils/format';
 import type { Listing } from '@/lib/contracts/domain';
 import { listingStatusOf, type ManagedListingRow } from '@/components/seller/listingManagementModel';
@@ -54,6 +55,7 @@ interface ListingManageSheetsProps {
   statsOpen: boolean;
   offerOpen: boolean;
   promoteOpen: boolean;
+  bumpOpen: boolean;
   priceOpen: boolean;
   priceDraft: string;
   priceValid: boolean;
@@ -64,6 +66,7 @@ interface ListingManageSheetsProps {
   onCloseStats: () => void;
   onCloseOffer: () => void;
   onClosePromote: () => void;
+  onCloseBump: () => void;
   onClosePrice: () => void;
   onPriceDraftChange: (v: string) => void;
   onSubmitPrice: () => void;
@@ -76,6 +79,7 @@ export function ListingManageSheets({
   statsOpen,
   offerOpen,
   promoteOpen,
+  bumpOpen,
   priceOpen,
   priceDraft,
   priceValid,
@@ -86,6 +90,7 @@ export function ListingManageSheets({
   onCloseStats,
   onCloseOffer,
   onClosePromote,
+  onCloseBump,
   onClosePrice,
   onPriceDraftChange,
   onSubmitPrice,
@@ -108,6 +113,11 @@ export function ListingManageSheets({
         open={promoteOpen}
         listing={listing}
         onClose={onClosePromote}
+      />
+      <BumpListingSheet
+        open={bumpOpen}
+        listing={listing}
+        onClose={onCloseBump}
       />
 
       {/* Repricing — dedicated price-adjust write */}

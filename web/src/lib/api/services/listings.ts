@@ -36,6 +36,12 @@ export interface ListingPage {
   /** Catalogue-wide match count when the backend reports it — absent
    *  (null) means the surface falls back to the loaded count. */
   total?: number | null;
+  /** Live-index "did you mean" — present only when the server served the
+   *  trigram fallback leg and resolved the query to a canonical live term
+   *  above its confidence floor. Absent (undefined) means no confident
+   *  correction exists — surfaces render honest zero-result recovery,
+   *  never a fixture-vocabulary suggestion. */
+  correction?: { term: string; similarity: number } | null;
 }
 
 function toQuery(params: Record<string, string | number | boolean | undefined | null>) {
@@ -74,6 +80,9 @@ interface ListingsQueryParams {
   sustainableOnly?: boolean;
   /** eBay "Accepts offers" — listings.accepts_offers (migration 378). */
   acceptsOffers?: boolean;
+  /** eBay/Vinted "Free delivery" — seller-covered postage
+   *  (`shipping_payer = 'seller'`); server-side over the whole catalogue. */
+  freeDelivery?: boolean;
   /** eBay "Seller rating" floor (0-5) — unrated sellers never pass. */
   minSellerRating?: number;
   sort?: string;
@@ -93,7 +102,7 @@ export async function fetchListings(
   params: ListingsQueryParams = {},
   signal?: AbortSignal,
 ): Promise<ListingPage> {
-  const { categories, brands, sizes, conditions, colours, materials, includeSold, sustainableOnly, acceptsOffers, minSellerRating, page, ...rest } = params;
+  const { categories, brands, sizes, conditions, colours, materials, includeSold, sustainableOnly, acceptsOffers, freeDelivery, minSellerRating, page, ...rest } = params;
   const payload = await fetchJson<ListResponse & { total?: number | null }>(
     `/listings${toQuery({
       facetEncoding: 'uri',
@@ -108,6 +117,7 @@ export async function fetchListings(
       includeSold: includeSold || undefined,
       sustainableOnly: sustainableOnly || undefined,
       acceptsOffers: acceptsOffers || undefined,
+      freeDelivery: freeDelivery || undefined,
       minSellerRating,
     })}`,
     undefined,
@@ -139,6 +149,7 @@ export async function searchListings(
     includeSold?: boolean;
     sustainableOnly?: boolean;
     acceptsOffers?: boolean;
+    freeDelivery?: boolean;
     minSellerRating?: number;
     sort?: string;
     cursor?: string;
@@ -164,6 +175,7 @@ export async function searchListings(
       includeSold: params.includeSold || undefined,
       sustainableOnly: params.sustainableOnly || undefined,
       acceptsOffers: params.acceptsOffers || undefined,
+      freeDelivery: params.freeDelivery || undefined,
       minSellerRating: params.minSellerRating,
       sort: params.sort,
       page,
@@ -173,10 +185,16 @@ export async function searchListings(
     { signal },
   );
   const items = mapBackendListings(extractRows(payload));
+  const rawCorrection = (payload as { correction?: { term?: unknown; similarity?: unknown } }).correction;
+  const correction =
+    rawCorrection && typeof rawCorrection.term === 'string' && rawCorrection.term.trim().length > 0
+      ? { term: rawCorrection.term.trim(), similarity: typeof rawCorrection.similarity === 'number' ? rawCorrection.similarity : 0 }
+      : null;
   return {
     items,
     nextCursor: items.length >= limit ? String(page + 1) : null,
     total: typeof payload.total === 'number' ? payload.total : null,
+    correction,
   };
 }
 
@@ -460,6 +478,28 @@ export async function trackListingView(
 }
 
 /**
+ * GET /me/recently-viewed — the account's cross-device browsing history,
+ * read from the same interactions rows trackListingView writes (backend
+ * routes/recentlyViewed.ts). Newest first; deleted listings are excluded
+ * server-side. The store seeds its device-local rails from this once per
+ * session; a failure degrades honestly to the local-only rail (never a
+ * fabricated history).
+ */
+export async function fetchRecentlyViewedListingIds(
+  limit = 40,
+): Promise<string[]> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    items?: { listingId: string; viewedAt?: string }[];
+    error?: string;
+  }>(`/me/recently-viewed?limit=${limit}`);
+  if (!payload.ok || !Array.isArray(payload.items)) {
+    throw new Error(payload.error ?? 'Recently viewed could not be loaded');
+  }
+  return payload.items.map((item) => item.listingId);
+}
+
+/**
  * POST /listings/:id/interact — the engagement write native fires from the
  * PDP (mobile trackListingInteraction). `action` is the public vocabulary —
  * the backend stores 'like' as 'wishlist', which is what seller analytics
@@ -528,17 +568,34 @@ export async function fetchListingById(
   return listing ? mergeListingCommerce(listing, payload.commerce) : null;
 }
 
+/** Server-computed market position for a related set — the resale-analytics
+ *  reading of the comparable set (Vinted's similar-items carousel carries the
+ *  same statistics). `null` from the server when fewer than three comparables
+ *  exist — a thin set is not a market, and no surface may quote a median from
+ *  one. */
+export interface RelatedMarketContext {
+  comparableCount: number;
+  lowGbp: number | null;
+  medianGbp: number;
+  highGbp: number | null;
+  /** This listing's delta vs the median, whole percent (negative = under). */
+  deltaVsMedianPct: number | null;
+}
+
 export async function fetchRelatedListings(
   id: string,
   limit = 12,
   signal?: AbortSignal,
-): Promise<Listing[]> {
-  const payload = await fetchJson<ListResponse>(
+): Promise<{ items: Listing[]; market: RelatedMarketContext | null }> {
+  const payload = await fetchJson<ListResponse & { market?: RelatedMarketContext | null }>(
     `/listings/${encodeURIComponent(id)}/related${toQuery({ limit })}`,
     undefined,
     { signal },
   );
-  return mapBackendListings(extractRows(payload));
+  return {
+    items: mapBackendListings(extractRows(payload)),
+    market: payload.market ?? null,
+  };
 }
 
 export async function fetchSellerListings(
@@ -577,6 +634,55 @@ export async function fetchMyListings(
   };
 }
 
+// ── Listing likers (Depop ProductLikersActivity grammar, OBSERVED via REA) ──
+// GET /listings/:id/likers — the public "who liked this" social-proof read.
+// A missing or non-active listing (404/409) resolves to null: the PDP keeps
+// its plain count instead of rendering a control that cannot work.
+
+export interface ListingLiker {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  likedAt: string;
+}
+
+export async function fetchListingLikers(
+  listingId: string,
+  signal?: AbortSignal,
+): Promise<{ total: number; likers: ListingLiker[] } | null> {
+  try {
+    const payload = await fetchJson<{
+      ok: boolean;
+      total?: number;
+      likers?: unknown[];
+    }>(`/listings/${encodeURIComponent(listingId)}/likers`, undefined, { signal });
+    if (!payload.ok) return null;
+    const likers = Array.isArray(payload.likers)
+      ? payload.likers.flatMap((row) => {
+          if (row == null || typeof row !== 'object') return [];
+          const r = row as {
+            id?: unknown; username?: unknown; displayName?: unknown;
+            avatarUrl?: unknown; likedAt?: unknown;
+          };
+          if (typeof r.id !== 'string' || typeof r.username !== 'string') return [];
+          return [{
+            id: r.id,
+            username: r.username,
+            displayName: typeof r.displayName === 'string' ? r.displayName : null,
+            avatarUrl: typeof r.avatarUrl === 'string' ? r.avatarUrl : null,
+            likedAt: typeof r.likedAt === 'string' ? r.likedAt : '',
+          }];
+        })
+      : [];
+    return { total: typeof payload.total === 'number' ? payload.total : likers.length, likers };
+  } catch {
+    // 404/409/network — absence, not an error surface. The caller falls back
+    // to the plain count it already had.
+    return null;
+  }
+}
+
 /**
  * POST /listings — the backend schema (index.ts) requires `id`, `sellerId`,
  * `title`, `description`, `priceGbp` and accepts the field set below. The
@@ -609,6 +715,16 @@ export interface CreateListingInput {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** Structured shipping contract (the mobile grammar's wire shape —
+   *  validated server-side by lib/listingCommerceFields). Carries the
+   *  local-pickup declaration; built by buildWebShippingOptions, which
+   *  only produces one when the composer can state it honestly. */
+  shippingOptions?: {
+    mode: 'free' | 'flat' | 'calculated';
+    options: { key: string; label: string; priceGbp: number; estimatedDays: string }[];
+    localPickup: boolean;
+    dispatchDays?: number;
+  };
   /** Seller-declared offer floor — % of list price (0-100); omit/0 = no
    *  floor (backend create schema accepts it, migration 362). */
   minOfferPct?: number | null;
@@ -667,6 +783,18 @@ export interface ListingPatchInput {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** Structured shipping contract — same wire shape as the create input;
+   *  the backend patch whitelist (lib/listingPatch.ts) accepts it. An
+   *  explicit `null` CLEARS the declaration (the backend stores SQL NULL,
+   *  never a jsonb 'null' literal); `undefined` leaves the column alone.
+   *  The edit flow sends null when it can no longer restate a contract it
+   *  authored — see useSellPublish's stale-contract guard. */
+  shippingOptions?: {
+    mode: 'free' | 'flat' | 'calculated';
+    options: { key: string; label: string; priceGbp: number; estimatedDays: string }[];
+    localPickup: boolean;
+    dispatchDays?: number;
+  } | null;
   /** Seller-declared offer floor — % of list price (0-100); null clears. */
   minOfferPct?: number | null;
   /** Seller offer opt-out (migration 378) — false declares "no offers". */

@@ -82,6 +82,10 @@ export interface SellDraft {
    *  shippingMethod/shippingPayer (mobile ShippingPickerSheet). */
   shippingMethod: ShippingMethod | '';
   shippingPayer: ShippingPayer | '';
+  /** Seller-declared postage cost in pounds (migration 424), '' = not
+   *  declared. The publish path folds it to integer pence; the tile states
+   *  it as "£X postage" and the checkout quote stays authoritative. */
+  shippingCostText: string;
   /** Seller offer opt-out — the listings.accepts_offers column
    *  (migration 378); mobile's "Accept offers" switch. Default on. */
   acceptsOffers: boolean;
@@ -102,6 +106,15 @@ export interface SellDraft {
   /** Seller-declared material — same pattern as `colour` (listings.attributes
    *  'material', migration 413 vocabulary). '' = not declared. */
   material: string;
+  /**
+   * Local pickup declared (eBay secure-local-pickup grammar; the mobile sell
+   * sheet's own toggle). Persists through `shippingOptions.localPickup` —
+   * the same wire grammar mobile's shippingOptionsModel owns — so the PDP's
+   * "Seller lists local pickup" line renders on web-authored listings too.
+   * The publish path only builds the structured contract when it can carry
+   * the declaration honestly (seller-pays listings); the toggle follows.
+   */
+  localPickup: boolean;
 }
 
 export const EMPTY_DRAFT: SellDraft = {
@@ -120,10 +133,12 @@ export const EMPTY_DRAFT: SellDraft = {
   sustainabilityTags: [],
   shippingMethod: '',
   shippingPayer: '',
+  shippingCostText: '',
   acceptsOffers: true,
   minOfferPct: '',
   colour: '',
   material: '',
+  localPickup: false,
 };
 
 export type SellErrors = Partial<
@@ -235,15 +250,19 @@ export const SHIPPING_PAYER_OPTIONS: {
   { value: 'seller', label: 'Free shipping', hint: 'You cover postage — buyers see “Free delivery — covered by seller”', icon: 'store' },
 ];
 
-/** One-line postage summary — mirrors mobile's formatShippingSummary. */
+/** One-line postage summary — mirrors mobile's formatShippingSummary.
+ *  `localPickup` appends the collection line the PDP will carry, so the
+ *  review states exactly what publishes. */
 export function postageSummary(
   method: ShippingMethod | '',
   payer: ShippingPayer | '',
+  localPickup?: boolean,
 ): string | null {
   if (!method) return null;
   const speed = method === 'express' ? 'Express' : 'Standard';
   const who = payer === 'seller' ? 'Free shipping' : payer === 'buyer' ? 'Buyer pays' : null;
-  return who ? `${speed} · ${who}` : speed;
+  const base = who ? `${speed} · ${who}` : speed;
+  return localPickup ? `${base} · Local pickup` : base;
 }
 
 /** Brand quick-picks — canonical brand node names (brand is a free-text

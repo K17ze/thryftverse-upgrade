@@ -32,6 +32,7 @@ import { useLocale } from '@/lib/i18n';
 import { useIsBlockedUser } from '@/components/inbox/inboxSafety';
 import { recordSentOffer } from '@/lib/data/fixtures-commerce';
 import { useMyListingOffer, useSellerTrustSummary } from '@/lib/hooks/pdp-queries';
+import { useAuctionBoard } from '@/lib/hooks/auction-queries';
 import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
@@ -92,6 +93,16 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
       ? null
       : listingStateKeysForViewer(caps, sellerTrust, sellerBlocked);
   const dockCopy = resolveListingStateCopy(t, stateKeys);
+
+  // Same gated board read the buy panel uses: the dock must not pin a buy or
+  // offer control over a lot that is under the hammer.
+  const boardEnabled = listing.auctionEndsAt != null || DATA_MODE !== 'live';
+  const { auctions: boardAuctions } = useAuctionBoard(undefined, {
+    enabled: boardEnabled,
+  });
+  const openAuction = boardAuctions.find(
+    (entry) => entry.listingId === listing.id && entry.lifecycle !== 'ended',
+  );
 
   // One active offer per listing — the same guard BuyPanel applies; the
   // dock swaps "Offer" for a route into the standing offer instead of
@@ -261,6 +272,20 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
               {t('listing.detail.browseSimilar')}
             </Button>
           </div>
+        ) : openAuction ? (
+          /* A lot under the hammer is bought by bidding: the dock pins the
+             run itself, never a buy or offer control the backend would
+             reject with 409 on arrival. */
+          <Button
+            variant="primary"
+            size="lg"
+            className="min-w-32.5"
+            onClick={() => router.push(`/auctions/${openAuction.id}`)}
+          >
+            {openAuction.lifecycle === 'live'
+              ? t('listing.detail.placeBid')
+              : t('listing.detail.viewAuction')}
+          </Button>
         ) : (
           <>
             {/* Peer offer action — the dock's other half on mobile

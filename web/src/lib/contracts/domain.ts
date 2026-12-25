@@ -51,6 +51,15 @@ export interface ListingSeller {
   avatar: string | null;
   rating?: number | null;
   reviewCount?: number | null;
+  /** Share of scored 4-5★ reviews, whole percent — null when the seller has
+   *  no scored review (GET /listings/:id trimmed projection + /sellers/:id).
+   *  Fail-closed: no value, no claim. */
+  positiveFeedbackPct?: number | null;
+  /** Three-way review decomposition over the same scored set — render only
+   *  non-zero segments; the whole family is 0/null for an unrated seller. */
+  positiveReviews?: number | null;
+  neutralReviews?: number | null;
+  negativeReviews?: number | null;
   location?: string | null;
   verified?: boolean | null;
   /** Fixture seller preference used by checkout demos. Live checkout reads
@@ -90,7 +99,15 @@ export interface Listing {
   mediaHeight?: number | null;
   likes: number;
   views?: number;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  NULL/absent = undeclared: the tile states postage posture only,
+   *  never a figure. 0 = the seller covers postage. Seller-stated, not a
+   *  platform quote — the checkout quote remains the authority. */
+  shippingCostMinor?: number | null;
+  /** Active paid bump (migration 423) — server-stamped from the bump row;
+   *  `bumpedUntil` is the ISO expiry. No row ⇒ both absent ⇒ no marker. */
   isBumped?: boolean;
+  bumpedUntil?: string | null;
   promoted?: boolean;
   disclosure?: string | null;
   promotionId?: string | null;
@@ -158,6 +175,19 @@ export interface Listing {
   offerFloorGbp?: number | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
+  /** Seller declared in-person collection (wire `shippingOptions.localPickup`,
+   *  validated by lib/listingCommerceFields). Fail-closed: only a declared
+   *  `true` carries the pickup line — absent stays undefined, never false. */
+  localPickup?: boolean;
+  /** The raw declared shipping contract (wire `shippingOptions` blob), as
+   *  the serializer stated it. Retained so an edit that can no longer
+   *  restate a contract it authored (payer switched away from seller-pays)
+   *  can CLEAR the stale web-shaped declaration instead of leaving a
+   *  `mode:'free'` row contradicting `shipping_payer` — while contracts the
+   *  web composer never authored (mobile's `calculated` shape) are left
+   *  untouched rather than destroyed. Unknown to display surfaces; this is
+   *  the edit flow's stale-contract guard's read. */
+  shippingOptions?: unknown;
   /** Delivery charge in GBP when the buyer pays postage — the live
    *  commerce block's `shippingPrice`. Absent (not zero) when unknown. */
   shippingPrice?: number | null;
@@ -242,7 +272,11 @@ export interface DiscoveryListingSummary {
   mediaHeight?: number | null;
   likes: number | null;
   views?: number;
+  /** Seller-declared postage cost (migration 424) — GBP minor units;
+   *  absent/NULL = undeclared (posture-only caption, never a figure). */
+  shippingCostMinor?: number | null;
   isBumped?: boolean;
+  bumpedUntil?: string | null;
   promoted?: boolean;
   disclosure?: string | null;
   promotionId?: string | null;
@@ -323,7 +357,9 @@ export function mapListingToDiscoverySummary(source: Listing): DiscoveryListingS
     mediaHeight: source.mediaHeight ?? null,
     likes: source.likes ?? null,
     views: source.views,
+    shippingCostMinor: source.shippingCostMinor,
     isBumped: source.isBumped,
+    bumpedUntil: source.bumpedUntil,
     promoted: source.promoted === true ? true : undefined,
     disclosure: source.promoted === true ? (source.disclosure ?? null) : undefined,
     promotionId: source.promoted === true ? (source.promotionId ?? null) : undefined,
@@ -988,6 +1024,14 @@ export interface CommerceOrder extends Omit<Order, 'status'> {
   bundleDiscountGbp?: number;
   bundleDiscountPct?: number;
   listSubtotalGbp?: number;
+  /**
+   * Coupon money line (migrations 428/429): the buyer-applied seller coupon —
+   * the deduction the order actually carried and the code snapshot taken at
+   * creation (the receipt stays honest after the seller deletes the coupon
+   * row). Absent/zero on orders written before coupons existed.
+   */
+  couponDiscountGbp?: number;
+  couponCode?: string | null;
   /**
    * W30-A postage model v2 (migration 354): the server-persisted
    * classification of postageFeeGbp and the frozen group breakdown from

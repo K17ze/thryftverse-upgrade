@@ -81,6 +81,22 @@ export function OrderPurchaseSummaryCard({
             </dd>
           </div>
         ) : null}
+        {/* Coupon money line (migrations 428/429) — stated on BOTH sides now
+            that settlement nets it: the buyer paid less by this amount, and
+            the seller's escrow release is netted by the same amount (the
+            release reads the order's frozen coupon). The code snapshot
+            survives the seller deleting the coupon row. */}
+        {typeof order.couponDiscountGbp === 'number' && order.couponDiscountGbp > 0 ? (
+          <div className="flex justify-between text-body text-text-secondary">
+            <dt className="flex items-center gap-1.5">
+              <Icon name="pricetag" size={16} className="text-success-text" />
+              Coupon{order.couponCode ? ` · ${order.couponCode}` : ''}
+            </dt>
+            <dd className="tnum font-semibold text-success-text">
+              −{formatPrice(order.couponDiscountGbp)}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex justify-between text-body text-text-secondary">
           <dt>
             Postage
@@ -101,12 +117,19 @@ export function OrderPurchaseSummaryCard({
             {isBuyer ? 'Total paid' : 'You earned'}
           </dt>
           <dd className="tnum text-price-list font-bold text-text-primary">
-            {/* The seller earns the NET subtotal — escrow releases
-                subtotal_gbp, which is itemPrice minus the bundle saving. */}
+            {/* The seller earns the NET subtotal minus the coupon they
+                funded — escrow releases subtotal_gbp net of the order's
+                frozen coupon (migrations 428/429), which is itemPrice
+                minus the bundle saving minus the coupon. */}
             {formatPrice(
               isBuyer
                 ? order.totalPrice
-                : Math.round((detail.itemPrice - detail.bundleDiscount) * 100) / 100,
+                : Math.round(
+                    (detail.itemPrice
+                      - detail.bundleDiscount
+                      - (typeof order.couponDiscountGbp === 'number' ? order.couponDiscountGbp : 0))
+                    * 100,
+                  ) / 100,
             )}
           </dd>
         </div>

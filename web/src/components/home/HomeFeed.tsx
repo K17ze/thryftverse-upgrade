@@ -63,6 +63,7 @@ import { TrendingBrandsRail } from './modules/TrendingBrandsRail';
 import { MemberEditsRail } from './modules/MemberEditsRail';
 import { FeaturedSellersRail } from './modules/FeaturedSellersRail';
 import { GalleriaBanner } from './modules/GalleriaBanner';
+import { EvergreenEntries } from './modules/EvergreenEntries';
 
 interface HomeFeedProps {
   units: DiscoveryFeedUnit[];
@@ -108,6 +109,14 @@ interface HomeFeedProps {
 const MODULE_BANDS: DiscoveryFeedBand[] = [
   { after: 8, Module: RecentlyViewedRail },
   { after: 16, Module: EndingSoonRail },
+  // Vinted's zero-intent grammar: the department rail sits early — a
+  // browser who never types a query still meets the catalogue's shape.
+  // Server-aggregated (GET /feed/evergreen); the band drops out when the
+  // aggregate is empty or unavailable.
+  {
+    after: 20,
+    Module: (props) => <EvergreenEntries variant="categories" {...props} />,
+  },
   { after: 24, Module: FreshDropsRail },
   { after: 32, Module: LooksRail },
   { after: 40, Module: TrendingBrandsRail },

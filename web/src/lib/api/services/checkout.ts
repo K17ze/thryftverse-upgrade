@@ -234,6 +234,12 @@ export async function createCheckoutOrder(input: {
    *  bundle_discount_pct. Shipping quotes never count as evidence — a
    *  declared id alone never earns the discount. */
   bundleListingIds?: string[];
+  /** Seller coupon (migrations 428/429): the buyer-applied discount code.
+   *  The server validates state, floor and use-cap inside the create
+   *  transaction and counts the use atomically — a rejection (expired,
+   *  inactive, exhausted, below-minimum) fails this order with the
+   *  coupon's own fail-closed code. */
+  couponCode?: string;
 }): Promise<{ orderId: string; verification: CheckoutVerification | null }> {
   const res = await fetchJson<{
     ok: boolean;

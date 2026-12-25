@@ -73,6 +73,11 @@ export function BreakdownSheet({
   totals,
   bundleDiscount,
   bundleLabel,
+  /** Coupon money line (migrations 428/429) — the server-validated
+   *  redemption's deduction. The sheet's contract is that every printed
+   *  line sums to the printed total, so the coupon must subtract here too. */
+  couponDiscount = 0,
+  couponCode = null,
   verificationRequested,
   /** "Free" (requested add-on) or "Included" (threshold-qualified) — the
    *  caller owns the honest wording. */
@@ -98,6 +103,8 @@ export function BreakdownSheet({
    *  server-priced "Bundle saving" copy (with the seller's pct when one
    *  seller qualifies); fixture keeps the BUNDLE_RULE default. */
   bundleLabel?: string;
+  couponDiscount?: number;
+  couponCode?: string | null;
   verificationRequested: boolean;
   verificationLabel?: string;
   /** Live mode — unresolved parcels read "Calculating…" and the total
@@ -111,7 +118,9 @@ export function BreakdownSheet({
   const groups = sellerGroups(items);
   const postagePending =
     liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);
-  const payableTotal = Math.round((totals.total - bundleDiscount) * 100) / 100;
+  const payableTotal = Math.round(
+    (totals.total - bundleDiscount - (couponDiscount > 0 ? couponDiscount : 0)) * 100,
+  ) / 100;
   // VAT-included disclosure — same integer-pence decomposition the
   // backend freezes into the quote snapshot (mobile vatDisclosure.ts
   // parity). Display-only: tax already inside the payable gross, never
@@ -196,6 +205,20 @@ export function BreakdownSheet({
                 </span>
               }
               value={`−${formatPrice(bundleDiscount)}`}
+              tone="success"
+            />
+          ) : null}
+          {/* Coupon money line (migrations 428/429) — redeem's own deduction,
+              printed so the lines sum to the printed total. */}
+          {couponDiscount > 0 ? (
+            <Line
+              label={
+                <span className="inline-flex items-center gap-1">
+                  <Icon name="pricetag" size={14} className="text-success-text" />
+                  {couponCode ? `Coupon · ${couponCode}` : 'Coupon'}
+                </span>
+              }
+              value={`−${formatPrice(couponDiscount)}`}
               tone="success"
             />
           ) : null}

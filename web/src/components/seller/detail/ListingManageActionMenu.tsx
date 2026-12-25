@@ -43,7 +43,11 @@ interface ListingManageActionMenuProps {
   onShare: () => void;
   onOpenStats: () => void;
   onOpenOffer: () => void;
+  /** Optional capability — the host wires it when the coupon surface exists
+   *  (live mode). Absent means no row: a menu never offers a dead verb. */
+  onOpenCouponBlast?: () => void;
   onOpenPromote: () => void;
+  onOpenBump: () => void;
   onOpenPrice: () => void;
   onSelectAction: (action: ListingPendingAction) => void;
   onRunCommand: (command: ListingLifecycleCommand) => void;
@@ -57,7 +61,9 @@ export function ListingManageActionMenu({
   onShare,
   onOpenStats,
   onOpenOffer,
+  onOpenCouponBlast,
   onOpenPromote,
+  onOpenBump,
   onOpenPrice,
   onSelectAction,
   onRunCommand,
@@ -133,6 +139,31 @@ export function ListingManageActionMenu({
             </button>
           </li>
         ) : null}
+        {/* Share a coupon with likers (eBay SendCouponActivity grammar,
+            migrations 428/429) — the same audience gate as the offer row:
+            no likers, no verb. The host wires it only when the coupon
+            surface exists. */}
+        {status === 'active' && onOpenCouponBlast ? (
+          <li>
+            <button
+              type="button"
+              onClick={onOpenCouponBlast}
+              disabled={likerCount === 0}
+              className="pressable flex w-full items-center justify-between gap-3 py-3.5 text-left disabled:opacity-50"
+            >
+              <span className="flex items-center gap-3">
+                <Icon name="pricetag" size={18} className="text-text-secondary" />
+                <span className="text-body text-text-primary">
+                  Share a coupon with likers
+                  <span className="block text-meta text-text-muted">
+                    Send one of your discount codes to everyone who liked this
+                  </span>
+                </span>
+              </span>
+              <Icon name="forward" size={16} className="text-text-muted" />
+            </button>
+          </li>
+        ) : null}
         {status === 'active' ? (
           <li>
             <button
@@ -143,6 +174,24 @@ export function ListingManageActionMenu({
               <span className="flex items-center gap-3">
                 <Icon name="zap" size={18} className="text-text-secondary" />
                 <span className="text-body text-text-primary">Promote this listing</span>
+              </span>
+              <Icon name="forward" size={16} className="text-text-muted" />
+            </button>
+          </li>
+        ) : null}
+        {/* Bump to the top (migration 423) — the one-off paid re-surfacing,
+            the counterpart of the daily-fee promote. Same active-only gate:
+            a paused/sold listing has nothing to re-surface. */}
+        {status === 'active' ? (
+          <li>
+            <button
+              type="button"
+              onClick={onOpenBump}
+              className="pressable flex w-full items-center justify-between gap-3 py-3.5 text-left"
+            >
+              <span className="flex items-center gap-3">
+                <Icon name="trending" size={18} className="text-text-secondary" />
+                <span className="text-body text-text-primary">Bump to the top</span>
               </span>
               <Icon name="forward" size={16} className="text-text-muted" />
             </button>

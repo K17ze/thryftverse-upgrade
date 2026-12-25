@@ -15,6 +15,7 @@ import { EntryBand } from '@/components/home/modules/EntryBand';
 import { LeadSpotlight } from '@/components/home/modules/LeadSpotlight';
 import { HomeControlBar } from '@/components/home/HomeControlBar';
 import { NewDropsPill } from '@/components/home/NewDropsPill';
+import { HomeResumeBand } from '@/components/home/HomeResumeBand';
 import { BackToTop } from '@/components/home/BackToTop';
 import { useHomeFeedWorkflow } from '@/components/home/useHomeFeedWorkflow';
 import { tabId, tabPanelId } from '@/components/ui/Tabs';
@@ -72,6 +73,12 @@ export default function HomePage() {
         newDrops={newDrops}
         onDismiss={acceptNewDrops}
       />
+
+      {/* Pinterest's pick-up-where-you-left-off band (REA: Pinterest_14.43.0.apk
+          res/layout/home_feed_pick_up_where_you_left_off_banner_view.xml): the
+          most recent listing this browser opened, offered above the feed so a
+          returning visitor resumes. Self-gating on real persisted history. */}
+      <HomeResumeBand />
 
       {/* The feed is the mode tablist's panel — For you / Following swap
           the whole region. */}

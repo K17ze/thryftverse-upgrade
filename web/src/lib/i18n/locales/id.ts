@@ -74,6 +74,11 @@ export const id: DeepPartial<Messages> = {
     "off": "Nonaktif",
     "none": "Tidak ada",
     "mediaUpload": {
+      "openDraft": "Buka draf",
+      "audio": "audio",
+      "failed": "Unggahan gagal",
+      "paused": "Dijeda",
+      "cancelling": "Membatalkan…",
       "processing": "Memproses",
       "uploadComplete": "Unggahan selesai",
       "photo": "foto"
@@ -88,7 +93,11 @@ export const id: DeepPartial<Messages> = {
       "backHint": "Kembali ke layar sebelumnya"
     },
     "filters": {
-      "removeSellerRating": "Hapus filter penilaian penjual"
+      "removeSellerRating": "Hapus filter penilaian penjual",
+      "removeColour": "Hapus warna {{value}}",
+      "removeMaterial": "Hapus bahan {{value}}",
+      "freeDelivery": "Gratis pengiriman",
+      "removeFreeDelivery": "Hapus filter gratis pengiriman"
     }
   },
   "chrome": {
@@ -286,6 +295,80 @@ export const id: DeepPartial<Messages> = {
     "sort": {
       "newest": "Terbaru",
       "mostLiked": "Paling disukai"
+    }
+  },
+  "wantedItems": {
+    "title": "Sedang Mencari",
+    "subtitle": "Ceritakan apa yang kamu cari.",
+    "guestNote": "Masuk untuk posting apa yang kamu cari.",
+    "composer": {
+      "label": "Apa yang kamu cari?",
+      "placeholder": "mis. Doc Martens ukuran 10, jaket Carhartt 90-an",
+      "addDetails": "Tambah detail (merek, ukuran, anggaran)",
+      "hideDetails": "Sembunyikan detail",
+      "brand": "Merek",
+      "category": "Kategori",
+      "size": "Ukuran",
+      "maxPrice": "Harga maks. (£)",
+      "maxPriceA11y": "Harga maksimum dalam pound",
+      "post": "Posting permintaan",
+      "posting": "Memposting…",
+      "tooShort": "Jelaskan apa yang kamu cari (min. 2 karakter).",
+      "postError": "Permintaan tidak bisa diposting. Coba lagi."
+    },
+    "board": {
+      "heading": "Yang dicari komunitas",
+      "loading": "Memuat…",
+      "error": "Permintaan tidak bisa dimuat saat ini.",
+      "retry": "Coba lagi",
+      "empty": "Belum ada permintaan terbuka. Jadilah yang pertama memposting apa yang dicari.",
+      "loadMore": "Muat lebih banyak",
+      "loadingMore": "Memuat…"
+    },
+    "mine": {
+      "heading": "Permintaan saya",
+      "empty": "Kamu belum memposting permintaan.",
+      "open": "Terbuka",
+      "fulfilled": "Terpenuhi",
+      "withdrawn": "Ditarik",
+      "offerCount_other": "{{count}} penawaran",
+      "offers": "Penawaran",
+      "hideOffers": "Sembunyikan penawaran",
+      "offersLoading": "Memuat penawaran…",
+      "offersError": "Penawaran tidak bisa dimuat.",
+      "offersEmpty": "Belum ada penawaran.",
+      "markFulfilled": "Tandai terpenuhi",
+      "saving": "Menyimpan…",
+      "reopen": "Buka lagi",
+      "withdraw": "Tarik",
+      "removing": "Menarik…",
+      "foundWhatYouWereLookingFor": "Sudah menemukan yang kamu cari?"
+    },
+    "matches": {
+      "heading": "Orang mencari apa yang kamu punya",
+      "empty": "Belum ada permintaan terbuka yang cocok dengan listing aktifmu. Permintaan dengan merek, kategori, atau ukuran yang kamu punya akan muncul di sini.",
+      "matchedOne": "Cocok dengan listingmu",
+      "matchedOther": "Cocok dengan {{count}} listingmu",
+      "reply": "Balas",
+      "sending": "Mengirim…",
+      "sent": "Terkirim",
+      "replyError": "Balasan tidak bisa dikirim.",
+      "fromNotification": "Dari notifikasi kamu",
+      "noLongerMatch": "Permintaan dari notifikasi kamu bukan lagi kecocokan terbuka — mungkin sudah terpenuhi atau ditarik."
+    },
+    "replies": {
+      "heading": "Balasan saya",
+      "empty": "Kamu belum membalas permintaan. Ketika seseorang mencari apa yang kamu punya, balas dari kecocokan di atas.",
+      "offered": "Kamu menawarkan {{title}}",
+      "aListing": "listing"
+    },
+    "a11y": {
+      "viewOffers": "Lihat penawaran untuk {{query}}",
+      "hideOffers": "Sembunyikan penawaran untuk {{query}}",
+      "withdraw": "Tarik permintaan: {{query}}",
+      "reopen": "Buka lagi permintaan: {{query}}",
+      "markFulfilled": "Tandai permintaan terpenuhi: {{query}}",
+      "viewOffer": "Lihat {{title}} oleh @{{username}}, £{{price}}"
     }
   }
 };

@@ -26,9 +26,9 @@ function isOrdersTab(value: string | null): value is OrdersTab {
 }
 
 /**
- * Deep link — /orders?tab=needs_action|active|completed|cancelled lands
- * on the matching segment. Isolated under Suspense so the search-param read never
- * deopts the page.
+ * Deep link — /orders?tab=needs_action|to_review|active|completed|cancelled
+ * lands on the matching segment. Isolated under Suspense so the search-param
+ * read never deopts the page.
  */
 function TabFromUrl({ onTab }: { onTab: (tab: OrdersTab) => void }) {
   const searchParams = useSearchParams();

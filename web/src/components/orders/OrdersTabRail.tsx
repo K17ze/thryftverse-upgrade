@@ -11,11 +11,14 @@
 
 import { Tabs } from '@/components/ui/Tabs';
 
-export type OrdersTab = 'all' | 'needs_action' | 'active' | 'completed' | 'cancelled';
+export type OrdersTab = 'all' | 'needs_action' | 'to_review' | 'active' | 'completed' | 'cancelled';
 
 export const ORDERS_TABS: { key: OrdersTab; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'needs_action', label: 'Needs action' },
+  // Review intake (eBay MultiFeedbackActivity grammar, OBSERVED via REA):
+  // delivered/completed orders this party has not reviewed yet.
+  { key: 'to_review', label: 'Reviews' },
   { key: 'active', label: 'Active' },
   { key: 'completed', label: 'Completed' },
   { key: 'cancelled', label: 'Cancelled' },

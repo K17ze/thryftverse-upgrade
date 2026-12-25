@@ -21,6 +21,14 @@ export interface SellerTrustSummary {
   location?: string | null;
   rating?: number | null;
   reviewCount?: number | null;
+  /** Share of scored 4-5★ reviews, whole percent — null when the seller has
+   *  no scored review. eBay's "N% positive" claim; fail-closed. */
+  positiveFeedbackPct?: number | null;
+  /** Three-way review decomposition (Vinted vocabulary) over the same scored
+   *  set — clients render only non-zero segments. */
+  positiveReviews?: number | null;
+  neutralReviews?: number | null;
+  negativeReviews?: number | null;
   /** Lifetime completed orders — native "N sold" proof point. */
   completedSales?: number | null;
   activeListingCount?: number | null;
@@ -33,6 +41,11 @@ export interface SellerTrustSummary {
   memberSince?: string | null;
   /** Seller standards badges (topSeller/fastShipper/responsive/…). */
   badges?: string[];
+  /** Live presence (Vinted seller card) — TTL-honest server projection.
+   *  `isOnline` true ⇒ "Active now"; else `lastSeenAt` (null ⇒ state
+   *  nothing). Fail-closed: no heartbeat, no claim. */
+  isOnline?: boolean | null;
+  lastSeenAt?: string | null;
   /** Tiered verification — richer than the boolean (native grammar). */
   verificationTier?: string | null;
   verified?: boolean;

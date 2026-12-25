@@ -21,17 +21,29 @@ import { useTransitionRouter } from '@/lib/transitions';
 import { useStateCopyActions } from '@/lib/state-copy';
 import { useLocale } from '@/lib/i18n';
 import { listingNotAvailableCopy } from './listingNotAvailableModel';
-import type { ListingVisibilityReason } from '../../../../packages/domain/listingCapabilities';
+import {
+  LISTING_VISIBILITY_REASONS,
+  type ListingVisibilityReason,
+} from '../../../../packages/domain/listingCapabilities';
 
 export function ListingUnavailable({
   reason,
+  auctionId,
 }: {
   reason: ListingVisibilityReason | null;
+  /** The lot's live auction id when the 403 named one — the run holding this
+   *  listing. Present, "in an auction" stops being a fact with no door and
+   *  becomes the bid surface itself. */
+  auctionId?: string | null;
 }) {
   const { t } = useLocale();
   const actions = useStateCopyActions();
   const router = useTransitionRouter();
   const copy = listingNotAvailableCopy(reason);
+  const auctionHref =
+    reason === LISTING_VISIBILITY_REASONS.inAuction && auctionId
+      ? `/auctions/${auctionId}`
+      : null;
 
   return (
     <EmptyState
@@ -40,8 +52,8 @@ export function ListingUnavailable({
       announce
       title={t(copy.titleKey)}
       subtitle={t(copy.bodyKey)}
-      actionLabel={actions.browseListings}
-      onAction={() => router.push('/explore')}
+      actionLabel={auctionHref ? t('listing.detail.viewAuction') : actions.browseListings}
+      onAction={() => router.push(auctionHref ?? '/explore')}
     />
   );
 }

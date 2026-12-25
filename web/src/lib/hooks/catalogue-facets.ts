@@ -16,6 +16,10 @@ export function catalogueFacetRequest(scope: Scope, filters: ListingFilters): Ca
     priceMin: filters.priceMin ?? undefined,
     priceMax: filters.priceMax ?? undefined, includeSold: filters.includeSold,
     acceptsOffers: filters.openToOffers || undefined,
+    // Free delivery rides the scope now — the other groups' counts describe
+    // the delivery-narrowed catalogue, and the shipping group's own count
+    // self-relaxes its clause (a selected toggle never counts itself out).
+    freeDelivery: filters.freeDelivery || undefined,
     minSellerRating: filters.minSellerRating ?? undefined };
 }
 

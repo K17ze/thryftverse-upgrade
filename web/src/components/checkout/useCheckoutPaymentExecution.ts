@@ -38,6 +38,10 @@ interface UseCheckoutPaymentExecutionOptions {
   useOneze: boolean;
   onezeRequired: number;
   verification: boolean;
+  /** Seller coupon (migrations 428/429) applied at checkout — rides the
+   *  FIRST order of the batch (one code, one order); the server validates
+   *  state, floor and use-cap inside that create transaction. */
+  couponCode?: string | null;
   boundOrder?: CommerceOrder | null;
   user: { id: string } | null;
   itemId: string | null;
@@ -61,6 +65,7 @@ export function useCheckoutPaymentExecution({
   useOneze,
   onezeRequired,
   verification,
+  couponCode: couponCodeOption,
   boundOrder,
   user,
   itemId,
@@ -312,6 +317,12 @@ export function useCheckoutPaymentExecution({
         // The first definitive create rejection, kept for the all-failed
         // summary so the server's reason reaches the buyer.
         let firstCreateError: string | null = null;
+        // The applied coupon (migrations 428/429) rides the FIRST order of
+        // the batch — one code, one order. The server validates state,
+        // floor and use-cap inside that create transaction and counts the
+        // use atomically; a rejection fails this item with the coupon's own
+        // fail-closed code and the batch continues honestly.
+        let couponApplied = false;
 
         // Phase 1 — one order per item.
         for (const item of items) {
@@ -380,6 +391,10 @@ export function useCheckoutPaymentExecution({
                 paymentGatewayId: useOneze ? 'oneze_internal' : undefined,
                 verificationRequested: verification || undefined,
                 bundleListingIds: sameSellerIds.length > 1 ? sameSellerIds : undefined,
+                couponCode:
+                  couponCodeOption && !couponApplied
+                    ? ((couponApplied = true), couponCodeOption)
+                    : undefined,
               }));
             } catch (orderErr) {
               if (!isCurrent()) return;

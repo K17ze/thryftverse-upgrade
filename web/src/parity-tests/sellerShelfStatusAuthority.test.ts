@@ -167,8 +167,11 @@ describe('the verbs a row accepts come from the shared transition table', () => 
       expect(translate(locale, outcomeKey)).not.toBe(outcomeKey);
     }
     // The verb and the outcome are the same statement the native inventory makes
-    // for the same command, so the two clients cannot diverge in wording.
-    expect(translate('en', labelKey)).toBe('Unschedule listing');
+    // for the same command, so the two clients cannot diverge in wording. The
+    // pin is the mobile catalogue's own value (frontend en.json — the source of
+    // truth the web files are generated from), so this assertion fails loudly if
+    // the two ever drift apart again.
+    expect(translate('en', labelKey)).toBe('Unschedule');
   });
 
   it('offers a completed sale to a paused row, because the transition table does', () => {

@@ -20,6 +20,21 @@ export function parsePriceInput(raw: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** Seller-declared postage cost (migration 424) — pounds text → integer
+ *  pence. '' = undeclared (null on the wire, posture-only surfaces). 0 is a
+ *  real declaration ("I cover postage"). Out-of-range/unparseable input
+ *  degrades to null — the section's own input sanitizer keeps garbage out,
+ *  and the server re-validates the bound with a coded error. */
+export function parseShippingCostMinor(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  const n = Number.parseFloat(trimmed);
+  if (!Number.isFinite(n) || n < 0) return null;
+  const minor = Math.round(n * 100);
+  if (minor > 100_000) return null;
+  return minor;
+}
+
 /** Keep digits + a single decimal point (mirrors sanitizeDecimalInput). */
 export function sanitizePriceInput(raw: string): string {
   const normalized = raw.replace(',', '.').replace(/[^0-9.]/g, '');
