@@ -1,0 +1,16 @@
+# Dev override — runs the API container against the freshly-built host `dist`
+# instead of the image-baked copy. Use when backend source changed but the
+# image build (npm ci) is slow or the registry is flaky:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d api
+#
+# The image's node_modules (dependencies) are unchanged by source edits, so
+# reusing them is safe. Migrations are mounted into the dist tree because the
+# host tsc build does not copy .sql files (the Dockerfile does that separately).
+# Remove this file's mounts to go back to the fully-baked image.
+services:
+  api:
+    volumes:
+      - ./backend/api/dist:/app/backend/api/dist
+      - ./backend/api/src/db/migrations:/app/backend/api/dist/db/migrations:ro
+      - ./packages:/app/packages:ro
