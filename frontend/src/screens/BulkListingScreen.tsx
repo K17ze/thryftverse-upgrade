@@ -1,45 +1,26 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  ActivityIndicator } from 'react-native';
+import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import Reanimated, {
-  useAnimatedStyle,
-  withTiming,
-  useSharedValue } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps, type RootStackParamList } from '../navigation/types';
-import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, HitSlop } from '../theme/designTokens';
-import { TypographyV2 } from '../theme/typography.v2';
-import { Motion } from '../theme/motionTokens';
-import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
+import { Space } from '../theme/designTokens';
+import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { AppButton } from '../components/ui/AppButton';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
-import { AppInput } from '../components/ui/AppInput';
 import { BottomSheet } from '../components/BottomSheet';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
-import { CachedImage } from '../components/CachedImage';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useTaxonomy } from '../context/TaxonomyContext';
-import { sizesForCategoryRoute, type TaxonomyNode } from '../contracts/taxonomy';
+import { sizesForCategoryRoute } from '../contracts/taxonomy';
 import { useConnectivity } from '../hooks/useConnectivity';
-import { useReducedMotion } from '../hooks/useReducedMotion';
-import { PriceInput } from '../components/ui/PriceInput';
 import { haptics } from '../utils/haptics';
 import { makeStableId } from '../utils/createStableId';
 import {
-
   validateBulkListing,
   submitBulkListings,
   type BulkListingItem } from '../services/bulkListingApi';
@@ -58,10 +39,12 @@ import {
   type MediaUploadAsset,
 } from '../utils/mediaUploadAsset';
 import { t } from '../i18n';
+import { BulkBatchRow } from '../components/bulkListing/BulkBatchRow';
+import { BulkActionsBar } from '../components/bulkListing/BulkActionsBar';
+import { BulkDraftSheet } from '../components/bulkListing/BulkDraftSheet';
+import { bulkListingStyles as styles, useBulkListingThemedStyles } from '../components/bulkListing/bulkListingStyles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BulkListing'>;
-
-type ItemStatus = BulkListingItem['status'];
 
 function makeTempId(): string {
   return makeStableId('draft');
@@ -84,31 +67,22 @@ function emptyDraft(): BulkListingItem {
     errors: [] };
 }
 
-const STATUS_COLOR: Record<ItemStatus, 'textMuted' | 'warningText' | 'successText' | 'dangerText'> = {
-  pending: 'textMuted',
-  validating: 'warningText',
-  ready: 'successText',
-  error: 'dangerText' };
-
-function statusLabelFor(status: ItemStatus): string {
-  switch (status) {
-    case 'pending': return t('bulkListing.status.pending');
-    case 'validating': return t('bulkListing.status.validating');
-    case 'ready': return t('bulkListing.status.ready');
-    case 'error': return t('bulkListing.status.error');
-  }
-}
-
 // Local draft persistence — an in-progress batch survives leaving the
 // screen or an app restart (same AsyncStorage convention as
 // `@thryftverse_recently_viewed_listings`).
 const BULK_DRAFT_STORAGE_KEY = '@thryftverse_bulk_listing_draft';
 const DRAFT_SAVE_DEBOUNCE_MS = 500;
 
+/**
+ * Bulk List — the batch-listing orchestrator. All domain logic stays here
+ * (draft persistence, server media spec, validation, publication resume,
+ * pickers) and all rendering lives in components/bulkListing/, mirroring
+ * SellScreen's data → form → actions grammar at batch scale. The publish
+ * dock is fixed below the list: the batch's state and actions are always
+ * reachable, and submission progress is determinate instead of a scrim.
+ */
 export default function BulkListingScreen({ navigation }: Props) {
-  const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const themed = useBulkListingThemedStyles();
   const currentUser = useStore((s) => s.currentUser);
   const { show } = useToast();
   const { isOffline } = useConnectivity();
@@ -442,13 +416,10 @@ export default function BulkListingScreen({ navigation }: Props) {
   }, [items.length]);
 
   const renderItem = useCallback(
-    ({ item, index }: { item: BulkListingItem; index: number }) => (
-      <BulkRow
+    ({ item }: { item: BulkListingItem; index: number }) => (
+      <BulkBatchRow
         item={item}
-        index={index}
         expanded={expandedId === item.tempId}
-        colors={colors}
-        styles={styles}
         onToggleExpand={() => setExpandedId((cur) => (cur === item.tempId ? null : item.tempId))}
         // Inline edits invalidate the last validation pass — a row that
         // was 'ready' must not keep that status once its fields changed.
@@ -463,7 +434,7 @@ export default function BulkListingScreen({ navigation }: Props) {
         onDelete={() => removeItem(item.tempId)}
       />
     ),
-    [expandedId, colors, styles, updateItem, openEditSheet, removeItem],
+    [expandedId, updateItem, openEditSheet, removeItem],
   );
 
   // Second-level taxonomy — children of the draft's picked root category.
@@ -510,59 +481,7 @@ export default function BulkListingScreen({ navigation }: Props) {
           ? form.size ?? ''
           : form.condition;
 
-  const renderHeader = () => {
-    if (items.length === 0) return null;
-    return (
-      <View style={styles.bulkBarWrap}>
-        <View style={styles.bulkBar}>
-          <AnimatedPressable
-            style={[styles.bulkAction, { borderColor: colors.border }]}
-            onPress={validateAll}
-            disabled={isPublishing}
-            accessibilityRole="button"
-            accessibilityLabel={t('bulkListing.a11y.validateAll')}
-          >
-            <AppIcon name="checkmark-done-outline" size={IconSize.sm} color="brand" accessible={false} />
-            <Text style={[styles.bulkActionText, { color: colors.brand }]}>{t('bulkListing.validateAll')}</Text>
-          </AnimatedPressable>
-          <AnimatedPressable
-            style={[styles.bulkAction, { borderColor: colors.border }]}
-            onPress={publishAll}
-            disabled={!canPublish}
-            accessibilityRole="button"
-            accessibilityLabel={t('bulkListing.a11y.publishAll')}
-          >
-            <AppIcon name="cloud-upload-outline" size={IconSize.sm} color={canPublish ? 'successText' : 'textMuted'} accessible={false} />
-            <Text style={[styles.bulkActionText, { color: canPublish ? colors.successText : colors.textMuted }]}>{t('bulkListing.publishAll')}</Text>
-          </AnimatedPressable>
-          <AnimatedPressable
-            style={[styles.bulkAction, { borderColor: colors.dangerBorder }]}
-            onPress={clearAll}
-            disabled={isPublishing}
-            accessibilityRole="button"
-            accessibilityLabel={t('bulkListing.a11y.clearAll')}
-          >
-            <AppIcon name="trash-outline" size={IconSize.sm} color="dangerText" accessible={false} />
-            <Text style={[styles.bulkActionText, { color: colors.dangerText }]}>{t('bulkListing.clearAll')}</Text>
-          </AnimatedPressable>
-        </View>
-        {(readyCount > 0 || errorCount > 0) && (
-          <View style={styles.statusSummaryRow}>
-            {readyCount > 0 && (
-              <Text style={[styles.statusSummaryText, { color: colors.successText }]}>
-                {t('bulkListing.readyCount', { count: readyCount })}
-              </Text>
-            )}
-            {errorCount > 0 && (
-              <Text style={[styles.statusSummaryText, { color: colors.dangerText }]}>
-                {t('bulkListing.attentionCount', { count: errorCount })}
-              </Text>
-            )}
-          </View>
-        )}
-      </View>
-    );
-  };
+  const showList = items.length > 0 || isPublishing;
 
   return (
     <FlagshipScreen
@@ -588,7 +507,19 @@ export default function BulkListingScreen({ navigation }: Props) {
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
-      {items.length === 0 && !isPublishing ? (
+      {showList ? (
+        <FlashList
+          style={styles.listFill}
+          data={items}
+          keyExtractor={(item) => item.tempId}
+          renderItem={renderItem}
+          contentContainerStyle={[styles.list, { paddingBottom: Space.lg }]}
+          ItemSeparatorComponent={() => <View style={[styles.hairline, themed.hairline]} />}
+          showsVerticalScrollIndicator={false}
+          // Performance: bulk batches can grow large; FlashList v2 handles
+          // recycling automatically.
+        />
+      ) : (
         <View style={styles.emptyBody}>
           <EmptyState
             icon="layers-outline"
@@ -598,39 +529,29 @@ export default function BulkListingScreen({ navigation }: Props) {
             onCtaPress={openAddSheet}
           />
         </View>
-      ) : (
-        <FlashList
-          data={items}
-          keyExtractor={(item) => item.tempId}
-          renderItem={renderItem}
-          ListHeaderComponent={renderHeader}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + Space.xl }]}
-          ItemSeparatorComponent={() => <View style={styles.hairline} />}
-          showsVerticalScrollIndicator={false}
-          // Performance: bulk batches can grow large; FlashList v2 handles
-          // recycling automatically.
-        />
       )}
 
-      {/* Publishing progress overlay */}
-      {isPublishing && (
-        <View style={styles.progressOverlay} pointerEvents="none">
-          <View style={[styles.progressCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <ActivityIndicator size="small" color={colors.brand} />
-            <Text style={[styles.progressText, { color: colors.textPrimary }]}>
-              {t('bulkListing.publishing', { done: publishProgress.done, total: publishProgress.total })}
-            </Text>
-          </View>
-        </View>
+      {/* The batch dock — fixed below the list so the batch's state and the
+          publish action are always reachable, and submission progress is a
+          determinate bar in the dock instead of a full-screen scrim. */}
+      {showList && (
+        <BulkActionsBar
+          readyCount={readyCount}
+          errorCount={errorCount}
+          isPublishing={isPublishing}
+          publishProgress={publishProgress}
+          canPublish={canPublish}
+          onValidate={validateAll}
+          onPublish={() => { void publishAll(); }}
+          onClearAll={clearAll}
+        />
       )}
 
       {/* Add / edit sheet */}
       <BottomSheet visible={sheetVisible} onDismiss={() => setSheetVisible(false)} snapPoint={0.82}>
-        <DraftForm
+        <BulkDraftSheet
           form={form}
           setForm={setForm}
-          colors={colors}
-          styles={styles}
           onPickPhotos={handlePickPhotos}
           maxPhotos={mediaSpec.maxCount}
           onRemovePhoto={removePhoto}
@@ -688,596 +609,4 @@ export default function BulkListingScreen({ navigation }: Props) {
       />
     </FlagshipScreen>
   );
-}
-
-// ---------------------------------------------------------------------------
-// Row
-// ---------------------------------------------------------------------------
-
-interface RowProps {
-  item: BulkListingItem;
-  index: number;
-  expanded: boolean;
-  colors: ThemeColors;
-  styles: ReturnType<typeof createStyles>;
-  onToggleExpand: () => void;
-  onTitleChange: (text: string) => void;
-  onPriceChange: (text: string) => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}
-
-const BulkRow = React.memo(function BulkRow({
-  item,
-  index,
-  expanded,
-  colors,
-  styles,
-  onToggleExpand,
-  onTitleChange,
-  onPriceChange,
-  onEdit,
-  onDelete }: RowProps) {
-  const statusLabel = statusLabelFor(item.status);
-  const statusColor = colors[STATUS_COLOR[item.status]];
-  const reducedMotion = useReducedMotion();
-  const rotate = useSharedValue(expanded ? 1 : 0);
-
-  React.useEffect(() => {
-    rotate.value = withTiming(expanded ? 1 : 0, { duration: reducedMotion ? 0 : Motion.duration.normal });
-  }, [expanded, rotate, reducedMotion]);
-
-  const chevronStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotate.value * 180}deg` }] }));
-
-  return (
-    <View style={styles.rowWrap}>
-      <AnimatedPressable
-        style={styles.row}
-        onPress={onToggleExpand}
-        accessibilityRole="button"
-        accessibilityLabel={`${t('bulkListing.rowA11y', { title: item.title || t('bulkListing.untitled'), status: statusLabel })} ${t('bulkListing.tapToExpand')}`}
-      >
-        {/* Thumbnail */}
-        {item.images[0] ? (
-          <CachedImage uri={item.images[0]} style={styles.thumb} containerStyle={styles.thumbWrap} contentFit="cover" />
-        ) : (
-          <View style={[styles.thumbWrap, styles.thumbFallback]}>
-            <AppIcon concept="image" size={IconSize.compact} color="textMuted" accessible={false} />
-          </View>
-        )}
-
-        {/* Inline-editable title + price */}
-        <View style={styles.rowBody}>
-          <View style={styles.rowTitleRow}>
-            <TextInput
-              style={[styles.rowTitleInput, { color: colors.textPrimary }]}
-              value={item.title}
-              placeholder={t('bulkListing.untitled')}
-              placeholderTextColor={colors.textMuted}
-              onChangeText={onTitleChange}
-              numberOfLines={1}
-              accessibilityLabel={t('bulkListing.a11y.editTitle')}
-            />
-          </View>
-          {/* Shared money entry — `item.price` publishes as `priceGbp`
-              verbatim, so the field is GBP-denominated (currency glyph
-              inside the field, DEP-048). */}
-          <PriceInput
-            variant="field"
-            currencyCode="GBP"
-            value={item.price > 0 ? String(item.price) : ''}
-            placeholder="0.00"
-            onChangeText={onPriceChange}
-            accessibilityLabel={t('bulkListing.a11y.editPrice')}
-          />
-          <View style={styles.rowStatusRow}>
-            <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
-            {item.images.length > 0 && (
-              <Text style={[styles.metaText, { color: colors.textMuted }]}>
-                {t('bulkListing.photoCount', { count: item.images.length, plural: item.images.length === 1 ? '' : 's' })}
-              </Text>
-            )}
-          </View>
-        </View>
-
-        <Reanimated.View style={chevronStyle}>
-          <AppIcon name="chevron-down" size={IconSize.compact} color="textMuted" accessible={false} />
-        </Reanimated.View>
-      </AnimatedPressable>
-
-      {/* Expanded detail */}
-      {expanded && (
-        <View style={styles.expandedBody}>
-          {item.errors && item.errors.length > 0 && (
-            <View style={styles.errorList}>
-              {item.errors.map((err, i) => (
-                <Text key={i} style={[styles.errorText, { color: colors.dangerText }]}>
-                  • {err}
-                </Text>
-              ))}
-            </View>
-          )}
-          <View style={styles.expandedMetaRow}>
-            {item.category ? (
-              <Text style={[styles.expandedMetaText, { color: colors.textSecondary }]}>
-                {item.subcategory ? `${item.category} · ${item.subcategory}` : item.category}
-              </Text>
-            ) : (
-              <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>{t('bulkListing.noCategory')}</Text>
-            )}
-            {item.condition ? (
-              <Text style={[styles.expandedMetaText, { color: colors.textSecondary }]}>
-                {item.condition}
-              </Text>
-            ) : (
-              <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>{t('bulkListing.noCondition')}</Text>
-            )}
-          </View>
-          {item.description ? (
-            <Text style={[styles.expandedDesc, { color: colors.textSecondary }]} numberOfLines={3}>
-              {item.description}
-            </Text>
-          ) : null}
-          <View style={styles.expandedActions}>
-            <AppButton title={t('bulkListing.edit')} variant="secondary" size="sm" onPress={onEdit} hapticFeedback="light" />
-            <AppButton
-              title={t('bulkListing.delete')}
-              variant="ghost"
-              size="sm"
-              onPress={onDelete}
-              titleStyle={{ color: colors.dangerText }}
-              hapticFeedback="medium"
-              accessibilityLabel={t('bulkListing.a11y.deleteDraft')}
-            />
-          </View>
-        </View>
-      )}
-    </View>
-  );
-});
-
-// ---------------------------------------------------------------------------
-// Draft form (inside BottomSheet)
-// ---------------------------------------------------------------------------
-
-interface DraftFormProps {
-  form: BulkListingItem;
-  setForm: React.Dispatch<React.SetStateAction<BulkListingItem>>;
-  colors: ThemeColors;
-  styles: ReturnType<typeof createStyles>;
-  onPickPhotos: () => void;
-  /** Server media spec's maxCount — the photo cap, never hardcoded. */
-  maxPhotos: number;
-  onRemovePhoto: (index: number) => void;
-  onOpenPicker: (mode: 'Category' | 'Subcategory' | 'Condition' | 'Brand' | 'Size') => void;
-  /** Children of the picked root category — the "Type" row only renders
-   *  when the category actually has children (same as the sell form). */
-  subcategoryOptions: string[];
-  /** Taxonomy category nodes — the live error preview evaluates the same
-   *  policy-aware completeness as saveForm/publishAll, not the default
-   *  policy (a shoes draft missing size must flag in-sheet too). */
-  categories: TaxonomyNode[];
-  onSave: () => void;
-  onCancel: () => void;
-  isEditing: boolean;
-}
-
-function DraftForm({
-  form,
-  setForm,
-  colors,
-  styles,
-  onPickPhotos,
-  maxPhotos,
-  onRemovePhoto,
-  onOpenPicker,
-  subcategoryOptions,
-  categories,
-  onSave,
-  onCancel,
-  isEditing }: DraftFormProps) {
-  const validation = validateBulkListing(form, { categories });
-
-  return (
-    <View style={styles.formWrap}>
-      <Text style={[styles.formTitle, { color: colors.textPrimary }]}>
-        {isEditing ? t('bulkListing.editDraft') : t('bulkListing.newDraft')}
-      </Text>
-
-      {/* Photos */}
-      <View style={styles.photoSection}>
-        <View style={styles.photoRow}>
-          {form.images.map((uri, i) => (
-            <View key={`${uri}-${i}`} style={[styles.photoTile, { borderColor: colors.border }]}>
-              <CachedImage uri={uri} style={styles.photoImg} containerStyle={styles.photoImgWrap} contentFit="cover" />
-              <AnimatedPressable
-                style={[styles.photoRemove, { backgroundColor: colors.danger }]}
-                hitSlop={HitSlop.around(Space.md + 2)}
-                onPress={() => onRemovePhoto(i)}
-                accessibilityRole="button"
-                accessibilityLabel={t('bulkListing.a11y.removePhoto')}
-              >
-                <AppIcon name="close" size={IconSize.micro} color="textInverse" accessible={false} />
-              </AnimatedPressable>
-            </View>
-          ))}
-          {form.images.length < maxPhotos && (
-            <AnimatedPressable
-              style={[styles.photoAdd, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
-              onPress={onPickPhotos}
-              accessibilityRole="button"
-              accessibilityLabel={t('bulkListing.a11y.addPhotos')}
-            >
-              <AppIcon concept="camera" size={IconSize.md} color="brand" accessible={false} />
-              <Text style={[styles.photoAddText, { color: colors.brand }]}>{t('bulkListing.add')}</Text>
-            </AnimatedPressable>
-          )}
-        </View>
-      </View>
-
-      <AppInput
-        label={t('bulkListing.field.title')}
-        value={form.title}
-        onChangeText={(text) => setForm((prev) => ({ ...prev, title: text }))}
-        placeholder={t('bulkListing.field.titlePlaceholder')}
-        containerStyle={styles.field}
-      />
-
-      <AppInput
-        label={t('bulkListing.field.description')}
-        value={form.description}
-        onChangeText={(text) => setForm((prev) => ({ ...prev, description: text }))}
-        placeholder={t('bulkListing.field.descPlaceholder')}
-        multiline
-        containerStyle={styles.field}
-        inputStyle={{ minHeight: Space.xxl + Space.xxl }}
-      />
-
-      <View style={styles.fieldRow}>
-        {/* `form.price` publishes as `priceGbp` verbatim — GBP entry. */}
-        <View style={[styles.field, { flex: 1 }]}>
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>
-            {t('bulkListing.field.price', { code: 'GBP' })}
-          </Text>
-          <PriceInput
-            variant="field"
-            currencyCode="GBP"
-            value={form.price > 0 ? String(form.price) : ''}
-            onChangeText={(text) => {
-              // Strict single parse — a multi-dot entry is NaN, never
-              // silently truncated into a price the seller didn't type.
-              const numeric = Number(text.replace(/[^0-9.]/g, ''));
-              setForm((prev) => ({ ...prev, price: Number.isFinite(numeric) ? numeric : 0 }));
-            }}
-            placeholder="0.00"
-            accessibilityLabel={t('bulkListing.a11y.editPrice')}
-          />
-        </View>
-        {/* Brand — the taxonomy picker grammar (wave 81), not free text:
-            the vocabulary's canonical spellings, with the picker's
-            free-text escape row keeping off-taxonomy brands enterable. */}
-        <AnimatedPressable
-          style={[styles.pickerField, { borderColor: colors.border, backgroundColor: colors.input }]}
-          onPress={() => onOpenPicker('Brand')}
-          accessibilityRole="button"
-          accessibilityLabel={t('bulkListing.a11y.selectBrand')}
-        >
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.brand')}</Text>
-          <View style={styles.pickerValueRow}>
-            <Text style={[styles.pickerValue, { color: form.brand ? colors.textPrimary : colors.textMuted }]}>
-              {form.brand || t('bulkListing.select')}
-            </Text>
-            <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
-          </View>
-        </AnimatedPressable>
-      </View>
-
-      <View style={styles.fieldRow}>
-        <AnimatedPressable
-          style={[styles.pickerField, { borderColor: colors.border, backgroundColor: colors.input }]}
-          onPress={() => onOpenPicker('Category')}
-          accessibilityRole="button"
-          accessibilityLabel={t('bulkListing.a11y.selectCategory')}
-        >
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.category')}</Text>
-          <View style={styles.pickerValueRow}>
-            <Text style={[styles.pickerValue, { color: form.category ? colors.textPrimary : colors.textMuted }]}>
-              {form.category || t('bulkListing.select')}
-            </Text>
-            <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
-          </View>
-        </AnimatedPressable>
-        <AnimatedPressable
-          style={[styles.pickerField, { borderColor: colors.border, backgroundColor: colors.input }]}
-          onPress={() => onOpenPicker('Condition')}
-          accessibilityRole="button"
-          accessibilityLabel={t('bulkListing.a11y.selectCondition')}
-        >
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.condition')}</Text>
-          <View style={styles.pickerValueRow}>
-            <Text style={[styles.pickerValue, { color: form.condition ? colors.textPrimary : colors.textMuted }]}>
-              {form.condition || t('bulkListing.select')}
-            </Text>
-            <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
-          </View>
-        </AnimatedPressable>
-      </View>
-
-      {/* Type — second-level taxonomy, only when the picked category has
-          children (same reveal rule as the sell form). The value also
-          feeds the category-policy check, so a size-bound type like Shoes
-          can't publish without a size. */}
-      {subcategoryOptions.length > 0 && (
-        <AnimatedPressable
-          style={[styles.pickerField, styles.field, { flex: 0, borderColor: colors.border, backgroundColor: colors.input }]}
-          onPress={() => onOpenPicker('Subcategory')}
-          accessibilityRole="button"
-          accessibilityLabel={t('bulkListing.a11y.selectSubcategory')}
-        >
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.subcategory')}</Text>
-          <View style={styles.pickerValueRow}>
-            <Text style={[styles.pickerValue, { color: form.subcategory ? colors.textPrimary : colors.textMuted }]}>
-              {form.subcategory || t('bulkListing.select')}
-            </Text>
-            <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
-          </View>
-        </AnimatedPressable>
-      )}
-
-      {/* Size — the same routed picker grammar as the composer: the picked
-          category's size family, with the free-text escape row for sizes the
-          vocabulary does not carry. */}
-      <AnimatedPressable
-        style={[styles.pickerField, styles.field, { flex: 0, borderColor: colors.border, backgroundColor: colors.input }]}
-        onPress={() => onOpenPicker('Size')}
-        accessibilityRole="button"
-        accessibilityLabel={t('bulkListing.a11y.selectSize')}
-      >
-        <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.size')}</Text>
-        <View style={styles.pickerValueRow}>
-          <Text style={[styles.pickerValue, { color: form.size ? colors.textPrimary : colors.textMuted }]}>
-            {form.size || t('bulkListing.select')}
-          </Text>
-          <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
-        </View>
-      </AnimatedPressable>
-
-      {!validation.valid && (form.title || form.price > 0 || form.images.length > 0) && (
-        <View style={styles.formErrorList}>
-          {validation.errors.map((err, i) => (
-            <Text key={i} style={[styles.formErrorText, { color: colors.dangerText }]}>
-              • {err}
-            </Text>
-          ))}
-        </View>
-      )}
-
-      <View style={styles.formActions}>
-        <AppButton title={t('bulkListing.cancel')} variant="ghost" size="md" onPress={onCancel} style={{ flex: 1 }} />
-        <AppButton
-          title={isEditing ? t('bulkListing.saveChanges') : t('bulkListing.addToBatch')}
-          variant="primary"
-          size="md"
-          onPress={onSave}
-          style={{ flex: 1 }}
-          hapticFeedback="light"
-        />
-      </View>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    addBtn: {
-      width: Control.hit,
-      height: Control.hit,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    emptyBody: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: Space.md },
-    list: {
-      paddingHorizontal: Space.md,
-      paddingTop: Space.sm },
-    hairline: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginHorizontal: 0 },
-    bulkBarWrap: {
-      marginBottom: Space.sm },
-    bulkBar: {
-      flexDirection: 'row',
-      gap: Space.xs },
-    bulkAction: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: Space.xsSm,
-      paddingVertical: Space.sm,
-      borderRadius: Radius.md,
-      borderWidth: Stroke.standard,
-      minHeight: Control.row },
-    bulkActionText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    statusSummaryRow: {
-      flexDirection: 'row',
-      gap: Space.md,
-      marginTop: Space.xs,
-      paddingHorizontal: Space.xs },
-    statusSummaryText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    rowWrap: {
-      backgroundColor: colors.background },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.md,
-      paddingVertical: Space.smPlus },
-    thumbWrap: {
-      width: Space.xxl + Space.xs,
-      height: Space.xxl + Space.xs,
-      borderRadius: Radius.md,
-      overflow: 'hidden',
-      backgroundColor: colors.surfaceAlt },
-    thumb: {
-      width: Space.xxl + Space.xs,
-      height: Space.xxl + Space.xs },
-    thumbFallback: {
-      alignItems: 'center',
-      justifyContent: 'center' },
-    rowBody: {
-      flex: 1,
-      gap: Space.xs },
-    rowTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center' },
-    rowTitleInput: {
-      flex: 1,
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily,
-      padding: 0 },
-    rowStatusRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xsSm },
-    statusDot: {
-      width: Space.xxsXs,
-      height: Space.xxsXs,
-      borderRadius: Radius.sm },
-    statusText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    metaText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    expandedBody: {
-      paddingTop: Space.xs,
-      paddingBottom: Space.sm,
-      paddingLeft: (Space.xxl + Space.xs) + Space.md,
-      gap: Space.xs },
-    errorList: {
-      gap: Space.xxs },
-    errorText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    expandedMetaRow: {
-      flexDirection: 'row',
-      gap: Space.md },
-    expandedMetaText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    expandedDesc: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    expandedActions: {
-      flexDirection: 'row',
-      gap: Space.sm,
-      marginTop: Space.xs },
-    progressOverlay: {
-      ...StyleSheet.absoluteFill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.overlay },
-    progressCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.smPlus,
-      borderRadius: Radius.lg,
-      borderWidth: Stroke.standard },
-    progressText: {
-      fontSize: TypographyV2.body.size,
-      fontFamily: TypographyV2.body.fontFamily },
-    // Form
-    formWrap: {
-      gap: Space.sm,
-      paddingBottom: Space.lg },
-    formTitle: {
-      fontSize: TypographyV2.sectionTitle.size,
-      fontFamily: TypographyV2.sectionTitle.fontFamily },
-    photoSection: {
-      marginBottom: Space.xs },
-    photoRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Space.xs },
-    photoTile: {
-      width: Space.xxl + Space.xxl,
-      height: Space.xxl + Space.xxl,
-      borderRadius: Radius.md,
-      borderWidth: Stroke.standard,
-      overflow: 'hidden' },
-    photoImgWrap: {
-      width: Space.xxl + Space.xxl,
-      height: Space.xxl + Space.xxl },
-    photoImg: {
-      width: Space.xxl + Space.xxl,
-      height: Space.xxl + Space.xxl },
-    photoRemove: {
-      position: 'absolute',
-      top: Space.xs,
-      right: Space.xs,
-      width: Space.md + 2,
-      height: Space.md + 2,
-      borderRadius: Radius.lg,
-      alignItems: 'center',
-      justifyContent: 'center' },
-    photoAdd: {
-      width: Space.xxl + Space.xxl,
-      height: Space.xxl + Space.xxl,
-      borderRadius: Radius.md,
-      borderWidth: Stroke.standard,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: Space.xs },
-    photoAddText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    field: {
-      marginBottom: 0 },
-    fieldRow: {
-      flexDirection: 'row',
-      gap: Space.sm },
-    pickerField: {
-      flex: 1,
-      borderWidth: Stroke.standard,
-      borderRadius: Radius.xl,
-      paddingHorizontal: Space.smPlus,
-      paddingVertical: Space.sm,
-      gap: Space.xxs,
-      minHeight: Control.row + Space.sm,
-      justifyContent: 'center' },
-    pickerLabel: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    pickerValueRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between' },
-    pickerValue: {
-      fontSize: TypographyV2.bodyStrong.size,
-      fontFamily: TypographyV2.bodyStrong.fontFamily },
-    formErrorList: {
-      gap: Space.xxs,
-      paddingHorizontal: Space.xs },
-    formErrorText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
-    formActions: {
-      flexDirection: 'row',
-      gap: Space.sm,
-      marginTop: Space.sm } });
 }

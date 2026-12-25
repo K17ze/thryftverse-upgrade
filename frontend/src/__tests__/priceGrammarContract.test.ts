@@ -34,7 +34,10 @@ const SELL_SURFACES = [
   ['SellCoOwnFieldsSection', read('../components/sell/SellCoOwnFieldsSection.tsx'), 2],
   ['SellEnhanceSection', read('../components/sell/SellEnhanceSection.tsx'), 1],
   ['EditListingPricingSection', read('../components/listing/EditListingPricingSection.tsx'), 2],
-  ['BulkListingScreen', read('../screens/BulkListingScreen.tsx'), 2],
+  // The bulk surface was decomposed into components/bulkListing/ — the row
+  // and the draft sheet each carry one shared money entry.
+  ['BulkBatchRow', read('../components/bulkListing/BulkBatchRow.tsx'), 1],
+  ['BulkDraftSheet', read('../components/bulkListing/BulkDraftSheet.tsx'), 1],
   ['AIPoweredListingScreen', read('../screens/AIPoweredListingScreen.tsx'), 1],
   ['CreateAuctionScreen', read('../screens/CreateAuctionScreen.tsx'), 4],
   ['CreateSyndicateScreen', read('../screens/CreateSyndicateScreen.tsx'), 3],
@@ -49,9 +52,10 @@ const GBP_DENOMINATED = [
   ['SellCoOwnFieldsSection', SELL_SURFACES[2][1]],
   ['SellEnhanceSection', SELL_SURFACES[3][1]],
   ['EditListingPricingSection', SELL_SURFACES[4][1]],
-  ['BulkListingScreen', SELL_SURFACES[5][1]],
-  ['AIPoweredListingScreen', SELL_SURFACES[6][1]],
-  ['CreateSyndicateScreen', SELL_SURFACES[8][1]],
+  ['BulkBatchRow', SELL_SURFACES[5][1]],
+  ['BulkDraftSheet', SELL_SURFACES[6][1]],
+  ['AIPoweredListingScreen', SELL_SURFACES[7][1]],
+  ['CreateSyndicateScreen', SELL_SURFACES[9][1]],
 ] as const;
 
 describe('price grammar — one component, every money entry (VNT-043/044 + DEP-036)', () => {
@@ -132,8 +136,8 @@ describe('price grammar — sell / listing-creation surfaces', () => {
     expect(SELL_SURFACES[2][1]).toMatch(/keyboardType="number-pad"/);
     // Weight — kilograms, not money; the only decimal-pad left on the AI
     // listing form is this field.
-    expect(SELL_SURFACES[6][1]).toMatch(/weightKg[\s\S]*?keyboardType="decimal-pad"|keyboardType="decimal-pad"[\s\S]*?weightKg/);
+    expect(SELL_SURFACES[7][1]).toMatch(/weightKg[\s\S]*?keyboardType="decimal-pad"|keyboardType="decimal-pad"[\s\S]*?weightKg/);
     // Syndicate total units — a count preset row, not money.
-    expect(SELL_SURFACES[8][1]).toMatch(/totalUnitsInput[\s\S]*?keyboardType="number-pad"|keyboardType="number-pad"[\s\S]*?totalUnitsInput/);
+    expect(SELL_SURFACES[9][1]).toMatch(/totalUnitsInput[\s\S]*?keyboardType="number-pad"|keyboardType="number-pad"[\s\S]*?totalUnitsInput/);
   });
 });

@@ -180,14 +180,22 @@ describe('composer size routing wiring', () => {
 
 describe('BulkListingScreen picker convergence wiring', () => {
   const src = readSrc('../screens/BulkListingScreen.tsx');
+  // The draft form lives in components/bulkListing/ after the decomposition —
+  // the picker requests are raised there and fulfilled by the screen's sheet.
+  const sheetSrc = readSrc('../components/bulkListing/BulkDraftSheet.tsx');
 
   it('opens brand and size through the picker, not free-text fields', () => {
-    expect(src).toContain("onOpenPicker('Brand')");
-    expect(src).toContain("onOpenPicker('Size')");
-    // The former free-text fields are gone — brand/size no longer render
-    // AppInputs in the draft form.
-    expect(src).not.toMatch(/label=\{t\('bulkListing\.field\.brand'\)\}\s*\n\s*value=\{form\.brand/);
-    expect(src).not.toMatch(/label=\{t\('bulkListing\.field\.size'\)\}\s*\n\s*value=\{form\.size/);
+    expect(sheetSrc).toContain("onOpenPicker('Brand')");
+    expect(sheetSrc).toContain("onOpenPicker('Size')");
+    // The former free-text fields are gone — no AppInput in the draft form
+    // carries the brand/size labels any more; they are picker rows.
+    const appInputBlocks = sheetSrc.match(/<AppInput[\s\S]*?\/>/g) ?? [];
+    expect(
+      appInputBlocks.some((block) =>
+        block.includes("bulkListing.field.brand") || block.includes("bulkListing.field.size"),
+      ),
+    ).toBe(false);
+    expect(sheetSrc).toContain("SellPickerRow");
   });
 
   it('routes the size vocabulary by the draft category and keeps the escape hatch', () => {
