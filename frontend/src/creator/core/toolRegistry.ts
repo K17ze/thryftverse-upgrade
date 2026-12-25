@@ -22,6 +22,8 @@ import type React from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 import type { CreatorGlyphName } from '../controls/CreatorGlyph';
 import { isCapabilitySupported } from '../capabilities/registry';
+import type { ToolSessionState } from './toolLifecycle';
+import { isToolSelected } from './toolLifecycle';
 
 // ── Context identifiers ─────────────────────────────────────────────
 // A ToolContext encodes both the editor mode and the current selection
@@ -108,6 +110,16 @@ export interface ToolDefinition {
    * Drives the selected-state visual treatment via `selectedStyle`.
    */
   active?: boolean;
+  /**
+   * The tool session's explicit lifecycle state (D2 — "every tool is a
+   * state machine"). When supplied, this is the single source of truth for
+   * the tool's position: `idle` / `armed` / `manipulating`. It supersedes
+   * the `active` boolean for selection rendering and adds the press veto
+   * while manipulating (a second tap must not re-arm or open a competing
+   * surface mid-edit). Tools that have not migrated yet omit it and keep
+   * the legacy `active`-only behavior — migration is deliberate, per tool.
+   */
+  sessionState?: ToolSessionState;
   /**
    * NEW: how to visually represent the active/selected state.
    * - 'fill': filled backplate with accent (default)
@@ -325,6 +337,16 @@ export interface CompositionContext {
   cropMode?: boolean;
   /** The cutout (segmentation) preview is open for the selected media. */
   cutoutPreview?: boolean;
+  /**
+   * Explicit tool-session lifecycle states, keyed by tool id — the D2
+   * migration of "every tool is a state machine". When a tool's session is
+   * present here it supersedes both the authored `active` boolean and the
+   * composition-context derivation: the rail then renders selection from
+   * `isToolSelected(state)` and vetoes a second press while the session is
+   * manipulating (Snap mid-dragging no-op semantics). Tools without an
+   * entry keep the legacy derivation until their migration lands.
+   */
+  toolSessions?: Readonly<Record<string, ToolSessionState>>;
 }
 
 /**
@@ -348,6 +370,15 @@ export function deriveToolActiveState(
   toolId: string,
   ctx: CompositionContext,
 ): boolean {
+  // Explicit tool-session lifecycle states take precedence over every
+  // derived flag (D2): a tool whose session exists renders selection from
+  // the machine, not from booleans. `manipulating` counts as selected;
+  // `idle` falls through to the legacy derivation so a tool that has only
+  // ever been armed-and-disarmed still reads truthfully.
+  const sessionState = ctx.toolSessions?.[toolId];
+  if (sessionState !== undefined && sessionState !== 'idle') {
+    return isToolSelected(sessionState);
+  }
   // Explicit active tool id takes precedence.
   if (ctx.activeToolId !== undefined && toolId === ctx.activeToolId) {
     return true;

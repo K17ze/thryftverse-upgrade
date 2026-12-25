@@ -29,6 +29,7 @@ import {
   type ToolDefinition,
   type ToolContext,
 } from '../core/toolRegistry';
+import type { ToolSessionState } from '../core/toolLifecycle';
 import type { CreatorToolRailLane } from './plugins/CreatorToolPlugin';
 import { TEXT_STYLE_PRESETS } from '../tools/text/textStylePresets';
 import { listingPriceText } from '../../../modules/thryft-media-export/src/stickerCardGeometry';
@@ -108,6 +109,13 @@ export interface BuildPosterToolRailInput {
    * `usePosterToolRail` into this field.
    */
   compositionContext?: CompositionContext;
+  /**
+   * D2 — explicit tool-session lifecycle states keyed by tool id. When a
+   * tool's session is present it rides on the ToolDefinition as
+   * `sessionState`; the rail contract reads it as the single source of
+   * truth for selection + press veto instead of inferring from booleans.
+   */
+  toolSessions?: Readonly<Record<string, ToolSessionState>>;
   /** Callback when the user switches to moodboard. */
   onEntryTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
 
@@ -216,6 +224,7 @@ export function buildPosterToolRail({
   cutoutSupported,
   bottomSurface,
   compositionContext,
+  toolSessions,
   onEntryTypeChange,
   setShowPreview,
   setShowTemplates,
@@ -259,6 +268,7 @@ export function buildPosterToolRail({
     glyph?: ToolDefinition['glyph'],
     active?: boolean,
     capabilityId?: string,
+    sessionState?: ToolSessionState,
   ): ToolDefinition => ({
     id,
     label,
@@ -271,6 +281,10 @@ export function buildPosterToolRail({
     // mode state — a tool stays truthful in both lanes.
     active: active === true
       || (compositionContext !== undefined && deriveToolActiveState(id, compositionContext)),
+    // D2: when the host supplies an explicit tool-session lifecycle state
+    // for this tool it rides on the definition; the rail contract reads it
+    // as the single source of truth for selection + press veto.
+    sessionState: sessionState ?? toolSessions?.[id],
     capabilityId,
   });
 

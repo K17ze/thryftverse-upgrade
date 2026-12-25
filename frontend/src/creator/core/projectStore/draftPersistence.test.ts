@@ -676,6 +676,30 @@ describe('native draft durability', () => {
     expect(savedLayer.payload.thumbnailUri).toBe(savedLayer.payload.mediaUri);
   });
 
+  it('promotes a look-snapshot image into project storage like every other media field', async () => {
+    // The `look` layer's snapshotImageUrl is walked by mediaReferenceWalker
+    // (role 'look-snapshot') and gated by validateForPublish. Before the
+    // ownership switch carried a `look` case, a local snapshot URI survived
+    // persistence untouched — the draft reopened with a dead picker grant
+    // and publication rejected it as a local URI. This pins the promotion.
+    const doc = createEmptyDocument('look');
+    const snapshot = 'file:///cache/look-snapshot.jpg';
+    disk.files.set(snapshot, 'snapshot-bytes');
+    const lookLayer = CreatorLayerSchema.parse({
+      id: 'look_tag', type: 'look', x: 0.5, y: 0.5, width: 0.2, height: 0.2,
+      payload: { lookId: 'look-1', snapshotTitle: 'Tagged item', snapshotImageUrl: snapshot },
+    });
+    doc.pages[0].layers = [lookLayer];
+    await CreatorDraftService.saveDraft(doc);
+    disk.files.delete(snapshot);
+    const reopened = (await CreatorDraftService.loadDraft(doc.id))!;
+    const saved = reopened.pages[0].layers[0];
+    if (saved.type !== 'look') throw new Error('Expected look layer');
+    const promoted = saved.payload.snapshotImageUrl;
+    expect(promoted).toContain('/creator_projects/');
+    expect(disk.files.get(promoted!)).toBe('snapshot-bytes');
+  });
+
   it('recovers when the envelope is valid but the editable composition is corrupt', async () => {
     const doc = createEmptyDocument('look');
     await CreatorDraftService.saveDraft(doc);

@@ -42,6 +42,7 @@ import { usePosterToolActions } from './composer/usePosterToolActions';
 import { usePosterLayerSheetOps } from './composer/usePosterLayerSheetOps';
 import { usePosterToolRail } from './composer/usePosterToolRail';
 import type { CompositionContext } from '../core/toolRegistry';
+import { useToolLifecycle } from '../core/useToolLifecycle';
 import { invalidDurationAlertIfNeeded } from './timeline';
 import { registerPublishVeto } from '../publish/publishGuards';
 
@@ -258,6 +259,51 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     showToast: show,
     addPosterFrames,
   });
+
+  // ── D2 tool-session lifecycle (draw / crop / cutout) ───────────────
+  // One explicit state machine per manipulation tool. The rail reads these
+  // states as the single source of truth for selection + press veto instead
+  // of inferring "half armed" from booleans: arm on open, manipulating once
+  // the surface is live, commit/disarm on close. `manipulating` also vetoes
+  // a second press mid-edit (Snap mid-dragging no-op semantics).
+  const drawSession = useToolLifecycle('draw');
+  const cropSession = useToolLifecycle('crop');
+  const cutoutSession = useToolLifecycle('cutout');
+
+  useEffect(() => {
+    if (edit.pickerMode === 'draw') {
+      if (drawSession.state === 'idle') drawSession.arm();
+    } else if (drawSession.state !== 'idle') {
+      // The draw workspace closed — the session ends; any manipulation
+      // that was live is resolved as ended by the surface's own commit.
+      drawSession.discard({ kind: 'ended' });
+    }
+  }, [edit.pickerMode, drawSession.state]);
+
+  useEffect(() => {
+    if (crop.cropMode) {
+      if (cropSession.state === 'idle') cropSession.arm();
+      if (cropSession.state === 'armed') cropSession.beginManipulation();
+    } else if (cropSession.state !== 'idle') {
+      cropSession.discard({ kind: 'ended' });
+    }
+  }, [crop.cropMode, cropSession.state]);
+
+  useEffect(() => {
+    const cutoutOpen = crop.cutoutPreviewTarget != null;
+    if (cutoutOpen) {
+      if (cutoutSession.state === 'idle') cutoutSession.arm();
+      if (cutoutSession.state === 'armed') cutoutSession.beginManipulation();
+    } else if (cutoutSession.state !== 'idle') {
+      cutoutSession.discard({ kind: 'ended' });
+    }
+  }, [crop.cutoutPreviewTarget, cutoutSession.state]);
+
+  const toolSessions = useMemo(() => ({
+    draw: drawSession.state,
+    crop: cropSession.state,
+    cutout: cutoutSession.state,
+  }), [drawSession.state, cropSession.state, cutoutSession.state]);
 
   // ── Dismissal keys (extracted to usePosterComposerKeys) ────────────
   // The adapter maps the composer's hook groups onto usePosterDismissalKeys
@@ -589,6 +635,7 @@ function PosterComposerInner({ onEntryTypeChange, openEntry }: {
     showSafeZone: ui.showSafeZone,
     bottomSurface,
     compositionContext: toolCompositionContext,
+    toolSessions,
     onEntryTypeChange,
     setShowPreview: ui.setShowPreview,
     setShowSafeZone: ui.setShowSafeZone,

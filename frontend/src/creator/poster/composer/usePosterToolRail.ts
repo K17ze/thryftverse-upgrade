@@ -12,6 +12,8 @@ import { useMemo } from 'react';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
 import type { ToolContext, ToolGroup } from '../../core/toolRegistry';
+import type { ToolSessionState } from '../../core/toolLifecycle';
+import { useToolLifecycle } from '../../core/useToolLifecycle';
 import { useContextToolRailModel } from '../../controls/ContextToolRail';
 import { buildPosterToolRail } from '../posterToolRailConfig';
 import type { BuildPosterToolRailInput } from '../posterToolRailConfig';
@@ -25,6 +27,15 @@ import { createSafeZoneToolPlugin, type SafeZoneToolHost } from '../tools/safeZo
 export interface UsePosterToolRailInput extends Omit<BuildPosterToolRailInput, 't'> {
   /** Whether multi-select mode is active. */
   multiSelectMode: boolean;
+  /**
+   * D2 — explicit tool-session lifecycle states keyed by tool id. The
+   * screen owns one `useToolLifecycle` session per tool that has a real
+   * manipulation surface (draw, crop, cutout) and passes the map here; the
+   * rail reads it as the single source of truth for selection + press veto
+   * instead of inferring state from booleans. Optional: hosts without
+   * sessions keep the legacy derivation.
+   */
+  toolSessions?: Readonly<Record<string, ToolSessionState>>;
   /** Selected layer ids (from CreatorContext). */
   selectedLayerIds: string[];
   /** Whether any page carries video media. */
@@ -89,6 +100,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     handleMultiAlign,
     handleMultiDistribute,
     multiSelectMode,
+    toolSessions,
     selectedLayerIds,
     hasVideoContent,
     hasMultipleFrames,
@@ -114,6 +126,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     haptic,
     t,
     openSheet,
+    toolSessions,
     selectedLayer,
     updateLayer,
     show,
@@ -159,6 +172,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
       ?? toolRegistry.railItems(context, lane, { showSafeZone, setShowSafeZone, t }),
   }), [
     t,
+    toolSessions,
     handleAddText, handleAddStickers, handleAddProduct, handleAddEffects, handleDraw,
     handleAddFrame, handleTimelineToggle, handleEditLayer, handleReorderLayer, handleDuplicateLayer,
     handleDeleteLayer, handleCropAction, handleCutoutAction, handleAdjustAction, handleAutoAdjust,
@@ -195,6 +209,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     context: activeToolContext,
     groups: toolGroups,
     compositionContext,
+    toolSessions,
     primaryLimit: bottomSurface === 'tools' ? undefined : 0,
   });
 

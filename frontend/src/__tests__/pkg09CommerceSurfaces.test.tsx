@@ -718,9 +718,12 @@ describe('FRESH-04 — footer tender mapping + device gate', () => {
         walletPayDisabled={false}
       />,
     );
-    const walletKey = 'checkout.footer.payApplePayA11y';
+    // The a11y label is now translated (checkout.footer.payApplePayA11y);
+    // this suite's t() mock returns keys for commerce strings, so match the
+    // tender name in either resolved English or the camelCase key.
     const walletBtn = findHost(renderer, 'Pressable').find(
-      (n) => n.props.accessibilityLabel === walletKey,
+      (n) => typeof n.props.accessibilityLabel === 'string'
+        && /apple\s*pay/i.test(n.props.accessibilityLabel),
     );
     expect(walletBtn).toBeTruthy();
     // Copy reaches this harness as catalogue keys by design (see the

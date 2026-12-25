@@ -28,6 +28,8 @@ import {
   type ToolDefinition,
   type ToolGroup,
 } from '../core/toolRegistry';
+import type { ToolSessionState } from '../core/toolLifecycle';
+import { isToolSelected } from '../core/toolLifecycle';
 import { usePinnedTools } from '../core/personalization/usePinnedTools';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FontFamily } from '../../theme/fontFamily';
@@ -55,6 +57,12 @@ export interface ContextToolRailProps {
    * tools (effects, cutout/mask, drawMode, cropMode, mute).
    */
   compositionContext?: CompositionContext;
+  /**
+   * D2 — explicit tool-session lifecycle states keyed by tool id. When a
+   * tool's session is present it supersedes the composition-context
+   * derivation for selection and adds the press veto while manipulating.
+   */
+  toolSessions?: Readonly<Record<string, ToolSessionState>>;
   /** Custom selection resolver, overriding the default derivation. */
   resolveSelected?: (tool: ToolDefinition) => boolean;
 }
@@ -83,15 +91,20 @@ const RailToolButton = React.memo(function RailToolButton({
   pinnedHint,
   onToolUsed,
 }: RailToolButtonProps) {
-  const { tool, pinned, selected } = cell;
+  const { tool, pinned, selected, pressVetoed } = cell;
 
   const handlePress = useCallback(() => {
     if (tool.disabled || tool.busy) return;
+    // D2 lifecycle veto: while the tool's session is manipulating, a second
+    // press must not re-arm or open a competing surface mid-edit (Snap's
+    // "onTapPlayButton no-op due to mid-dragging" semantics). The cell
+    // carries the derived flag so this handler never reconstructs state.
+    if (pressVetoed) return;
     tool.onPress();
     // Record usage for personalization (pinning / recent tools).
     // Fire-and-forget — the hook persists asynchronously.
     if (onToolUsed) onToolUsed(tool.id);
-  }, [tool, onToolUsed]);
+  }, [tool, pressVetoed, onToolUsed]);
 
   // The pin dot is a status marker, never a press target. Announce what it
   // means so a promotion is not a silent, "dead" visual to a screen reader.
@@ -216,8 +229,9 @@ export function useContextToolRailModel({
   groups,
   primaryLimit = RAIL_MAX_PRIMARY,
   compositionContext,
+  toolSessions,
   resolveSelected,
-}: Pick<ContextToolRailProps, 'context' | 'groups' | 'primaryLimit' | 'compositionContext' | 'resolveSelected'>) {
+}: Pick<ContextToolRailProps, 'context' | 'groups' | 'primaryLimit' | 'compositionContext' | 'toolSessions' | 'resolveSelected'>) {
   const { pinned, recordUse, maxPinned, loading, loadFailed, reload, setToolPinned } = usePinnedTools();
 
   // RAIL_MAX_PRIMARY is the shared ceiling for every composer — a caller
@@ -237,12 +251,23 @@ export function useContextToolRailModel({
 
   const selectedResolver = useMemo(() => {
     if (resolveSelected) return resolveSelected;
+    // D2: an explicit tool-session map is the primary source — a tool whose
+    // session exists renders selection from the machine. The composition
+    // context remains the fallback for tools without a session.
+    if (toolSessions && Object.keys(toolSessions).length > 0) {
+      return (tool: ToolDefinition) => {
+        const state = toolSessions[tool.id];
+        if (state !== undefined && state !== 'idle') return isToolSelected(state);
+        return tool.active === true
+          || (compositionContext ? deriveToolActiveState(tool.id, compositionContext) : false);
+      };
+    }
     if (compositionContext) {
       return (tool: ToolDefinition) =>
         tool.active === true || deriveToolActiveState(tool.id, compositionContext);
     }
     return undefined;
-  }, [resolveSelected, compositionContext]);
+  }, [resolveSelected, compositionContext, toolSessions]);
 
   const contract = useMemo(
     () => buildRailContract({
@@ -333,6 +358,7 @@ export function ContextToolRail({
   style,
   primaryLimit = RAIL_MAX_PRIMARY,
   compositionContext,
+  toolSessions,
   resolveSelected,
 }: ContextToolRailProps) {
   const model = useContextToolRailModel({
@@ -340,6 +366,7 @@ export function ContextToolRail({
     groups,
     primaryLimit,
     compositionContext,
+    toolSessions,
     resolveSelected,
   });
 
