@@ -137,6 +137,13 @@ function categoricalWordMatch(field: string, q: string): boolean {
 const isTaxonomyQuery = (text: string) => text.includes('FROM taxonomy_nodes');
 const isMediaQuery = (text: string) =>
   text.includes('FROM listing_images') || text.includes('FROM media_derivatives');
+// Paid-bump batch read (migration 423) and the wishlist like-count batch
+// read. The eval corpus ships no listing_bumps or interactions rows, so the
+// honest answer for both shapes is an empty result set — no bumped marker,
+// no social proof — exactly what a listing with neither row serves.
+const isBumpQuery = (text: string) => text.includes('FROM listing_bumps');
+const isLikeCountQuery = (text: string) =>
+  text.includes('FROM interactions') && text.includes("action = 'wishlist'");
 const isCountQuery = (text: string) => text.includes('COUNT(DISTINCT l.id)');
 const isFtsQuery = (text: string) => text.includes('l.search_vector @@');
 const isFallbackQuery = (text: string) =>
@@ -389,6 +396,9 @@ export function createSearchEvalFixturePool(
     if (isMediaQuery(text)) {
       // The fixture ships no listing_images rows — callers fall back to
       // l.image_url via listingImageUrls(), same as a pre-media row.
+      return finish([]);
+    }
+    if (isBumpQuery(text) || isLikeCountQuery(text)) {
       return finish([]);
     }
 

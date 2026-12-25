@@ -1,0 +1,36 @@
+-- 420_interactions_action_listing_idx.sql
+--
+-- Discovery-tile social proof (GAP-SOCIAL-01) reads wishlist ("like") counts
+-- per listing on every catalogue page. Two read shapes hit `interactions`:
+--
+--   1. The batched page read (lib/wishlistLikeCounts.ts) filters
+--        action = 'wishlist' AND listing_id = ANY($1)
+--      and is served by the existing interactions_listing_idx (listing_id).
+--   2. The grouped aggregate the browse / following / search `most_liked`
+--      legs already run:
+--        SELECT listing_id, COUNT(*) FROM interactions
+--        WHERE action = 'wishlist' GROUP BY listing_id
+--      which today uses interactions_action_idx (action) to find the wishlist
+--      rows, then a heap fetch + sort/hash to group by listing_id.
+--
+-- A composite (action, listing_id) index turns shape 2 into an index-only
+-- scan: the equality on `action` seeks straight to the wishlist range and the
+-- trailing `listing_id` arrives pre-sorted, so the GROUP BY needs no sort and
+-- COUNT(*) never touches the heap. interactions is write-hot (a row per like /
+-- save / view), so the build uses CREATE INDEX CONCURRENTLY to avoid an ACCESS
+-- EXCLUSIVE lock while it builds — the same escape hatch 393 uses for auctions.
+-- db/migrate.ts runs a `-- @noTransaction` file outside BEGIN/COMMIT (see
+-- NO_TRANSACTION_MARKER there), which CONCURRENTLY requires. A failed concurrent
+-- build leaves an INVALID index behind and `IF NOT EXISTS` would then skip it on
+-- re-run — recover with
+--   REINDEX INDEX CONCURRENTLY interactions_action_listing_idx;
+-- rather than dropping the index (a lock-free rebuild keeps the guard live).
+--
+-- Additive and idempotent: no existing index is changed, and the write-path
+-- overhead of one more index on interactions is marginal against the four it
+-- already carries (user, listing, action, recent_listing, idempotency).
+--
+-- @noTransaction
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS interactions_action_listing_idx
+  ON interactions (action, listing_id);

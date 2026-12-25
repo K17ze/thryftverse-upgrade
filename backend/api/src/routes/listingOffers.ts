@@ -69,6 +69,21 @@ const offerIdParamsSchema = z.object({
 });
 
 /**
+ * The optional decline reason — the one signal the declining side can leave
+ * in the offer timeline. Vinted and eBay both record the decline outcome;
+ * without it a declined offer is a bare "declined" with no context for the
+ * other party. A small fixed enum (never free text): analyzable, no
+ * moderation burden, and it maps 1:1 to localised copy on both clients.
+ * Optional — declining without a reason always stays valid. Stored on the
+ * offer row's `metadata.declineReason`, which every offer read already
+ * projects, so the reason reaches the timeline with no read-side change.
+ */
+const DECLINE_REASONS = ['too_low', 'not_now', 'sold_elsewhere', 'other'] as const;
+const declineOfferSchema = z.object({
+  reason: z.enum(DECLINE_REASONS).optional(),
+});
+
+/**
  * Offer-to-likers fan-out cap. A single batch can never exceed this many
  * recipients regardless of what the client asks for — keeps a malicious or
  * buggy caller from turning one request into an unbounded notification
@@ -2006,6 +2021,13 @@ export const registerListingOfferRoutes = ({
   app.post('/offers/:offerId/decline', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     const { offerId } = offerIdParamsSchema.parse(request.params);
+    // The reason is a secondary signal: an unparseable or unknown value is
+    // sanitised to "no reason" and the decline still proceeds — a buggy or
+    // stale client can never fail the primary action over the optional
+    // field (the same discipline lib/trafficSources.ts applies to view
+    // origin). Sanitised, never rejected.
+    const declineBody = declineOfferSchema.safeParse(request.body ?? {});
+    const declineReason = declineBody.success ? declineBody.data.reason : undefined;
 
     const client = await db.connect();
     try {
@@ -2072,12 +2094,25 @@ export const registerListingOfferRoutes = ({
         return { ok: false, error: 'Offer has expired' };
       }
 
-      await client.query(
-        `UPDATE listing_offers
-         SET status = 'declined', declined_at = NOW(), updated_at = NOW()
-         WHERE id = $1`,
-        [offerId],
-      );
+      if (declineReason) {
+        // Merge the reason into the row's metadata — the same jsonb the
+        // reads already project, so `metadata.declineReason` reaches the
+        // timeline with no read-side change. COALESCE guards a null row.
+        await client.query(
+          `UPDATE listing_offers
+           SET status = 'declined', declined_at = NOW(), updated_at = NOW(),
+               metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('declineReason', $2)
+           WHERE id = $1`,
+          [offerId, declineReason],
+        );
+      } else {
+        await client.query(
+          `UPDATE listing_offers
+           SET status = 'declined', declined_at = NOW(), updated_at = NOW()
+           WHERE id = $1`,
+          [offerId],
+        );
+      }
       await appendDomainEvent(client, {
         aggregateType: 'offer',
         aggregateId: offerId,
@@ -2097,6 +2132,9 @@ export const registerListingOfferRoutes = ({
           // drain can tell a seller's fan-out private offer from a
           // counter-offer when writing the decline copy.
           source: offer.source ?? undefined,
+          // Additive: the optional reason, so the drain can carry it into
+          // the decline copy the other party receives.
+          declineReason,
         },
       });
       await client.query('COMMIT');

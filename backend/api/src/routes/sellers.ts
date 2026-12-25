@@ -15,6 +15,7 @@ import {
 import { createApiError } from '../lib/workerHelpers.js';
 import { applyListingFieldPatch } from '../lib/listingPatch.js';
 import { TRAFFIC_SOURCES, type TrafficSource } from '../lib/trafficSources.js';
+import { config } from '../config.js';
 
 type SellerRouteDependencies = {
   app: FastifyInstance;
@@ -195,6 +196,12 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
        *  average) and how many of those are positive (4-5 stars). */
       scored_count: string;
       positive_count: string;
+      /** Vinted's three-way review vocabulary (positive / neutral / negative)
+       *  over the SAME scored set: 4-5★, 3★, 1-2★. Auto-reviews stay excluded
+       *  from all three — the decomposition must never disagree with the
+       *  positive-feedback percentage derived beside it. */
+      neutral_count: string;
+      negative_count: string;
     }>(
       // Public rating: published/restored reviews only (moderation leak
       // fixed — a removed review previously kept counting). The average
@@ -210,7 +217,9 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
          AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2) AS avg_rating,
          COUNT(*)::text AS review_count,
          COUNT(*) FILTER (WHERE NOT r.is_auto)::text AS scored_count,
-         COUNT(*) FILTER (WHERE NOT r.is_auto AND r.rating >= 4)::text AS positive_count
+         COUNT(*) FILTER (WHERE NOT r.is_auto AND r.rating >= 4)::text AS positive_count,
+         COUNT(*) FILTER (WHERE NOT r.is_auto AND r.rating = 3)::text AS neutral_count,
+         COUNT(*) FILTER (WHERE NOT r.is_auto AND r.rating <= 2)::text AS negative_count
        FROM order_reviews r
        LEFT JOIN review_publication_state ps ON ps.review_id = r.id
        WHERE r.seller_id = $1
@@ -343,6 +352,8 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
     const reviewCount = reviewStats.rows[0]?.review_count ? Number(reviewStats.rows[0].review_count) : 0;
     const scoredReviewCount = reviewStats.rows[0]?.scored_count ? Number(reviewStats.rows[0].scored_count) : 0;
     const positiveReviewCount = reviewStats.rows[0]?.positive_count ? Number(reviewStats.rows[0].positive_count) : 0;
+    const neutralReviewCount = reviewStats.rows[0]?.neutral_count ? Number(reviewStats.rows[0].neutral_count) : 0;
+    const negativeReviewCount = reviewStats.rows[0]?.negative_count ? Number(reviewStats.rows[0].negative_count) : 0;
     // "98% positive feedback" — eBay's own seller-page phrasing. Rounded to a whole
     // percent and derived from the scored set, so it cannot contradict the average
     // beside it. null when there is no scored review: an unrated seller makes no
@@ -351,6 +362,26 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
       ? Math.round((positiveReviewCount / scoredReviewCount) * 100)
       : null;
     const completedSales = salesResult.rows[0]?.completed_sales ? Number(salesResult.rows[0].completed_sales) : 0;
+
+    // Presence (Vinted seller-card "Last seen an hour ago"): TTL-honest, on
+    // the same window chat presence uses (presenceTtlSeconds × 2) — a stale
+    // heartbeat never reads as online and a fresh one is never hidden. Null
+    // lastSeenAt means "not statable" (online, stale, or no heartbeat): the
+    // card renders nothing rather than a guessed moment.
+    const presenceResult = await readDb.query<{
+      last_seen_at: string | null;
+      is_online: boolean | null;
+    }>(
+      `SELECT last_seen_at, is_online FROM user_presence WHERE user_id = $1`,
+      [sellerId]
+    );
+    const presenceRow = presenceResult.rows[0];
+    const presenceLastSeenMs = presenceRow?.last_seen_at
+      ? new Date(presenceRow.last_seen_at).getTime()
+      : Number.NaN;
+    const presenceFresh = Number.isFinite(presenceLastSeenMs)
+      && Date.now() - presenceLastSeenMs <= config.presenceTtlSeconds * 2 * 1000;
+    const sellerIsOnline = presenceRow?.is_online === true && presenceFresh;
     // A suspended seller's status='active' rows are not distributed or
     // sellable — reporting the raw count would claim items buyers cannot
     // see or buy, so the buyer-facing count is 0 while suspended.
@@ -373,6 +404,12 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         reviewCount,
         /** Share of scored 4-5★ reviews, whole percent — null when unrated. */
         positiveFeedbackPct,
+        /** Three-way review decomposition (Vinted vocabulary) over the same
+         *  scored set the percentage uses — clients render only the non-zero
+         *  segments, so an unrated seller emits the whole family as null/0. */
+        positiveReviews: positiveReviewCount,
+        neutralReviews: neutralReviewCount,
+        negativeReviews: negativeReviewCount,
         completedSales,
         activeListingCount,
         memberSince: user.created_at,
@@ -388,6 +425,11 @@ export const registerSellerRoutes = ({ app, db, readDb, queueUserNotification }:
         dispatchTimeLabel,
         // Evidence-backed badges — no client-side derivation.
         badges,
+        // Live presence (Vinted seller card) — TTL-honest, fail-closed: an
+        // online seller states "Active now"; a stale/absent heartbeat states
+        // nothing (null), never a guessed moment.
+        isOnline: sellerIsOnline,
+        lastSeenAt: sellerIsOnline || !presenceFresh ? null : presenceRow?.last_seen_at ?? null,
         // Authoritative away state — effective-away (lib/sellerAway.ts):
         // a declared return date that has passed already ended the pause,
         // so buyers never see a stale "away" that still blocks commerce.

@@ -543,6 +543,17 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     aggregationTemplate: offerAggregation,
     objectExtractor: getListingObject,
   },
+  // A seller shared one of their coupons with a listing's likers
+  // (routes/sellerCoupons.ts coupon-blast, eBay SendCouponActivity grammar).
+  // A perk, not a demand — the recipient may act (use the code) but owes no
+  // response, so it reads 'important' with requiresAction false.
+  coupon_blast: {
+    semanticRole: "commerce",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: offerAggregation,
+    objectExtractor: getListingObject,
+  },
   // A Smart Sell policy acted on the seller's behalf — the seller must be
   // told; `escalate` means a live offer needs their manual response.
   smart_sell_decision: {
@@ -572,6 +583,32 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     requiresAction: false,
     aggregationTemplate: listingAggregation,
     objectExtractor: getListingObject,
+  },
+  // A seller answered a buyer's "In Search Of" request with a listing they have
+  // (wanted_item_responses). Targeted demand feedback — 'important' because the
+  // buyer explicitly posted the request; the seller's listing is the object, so
+  // it routes to the PDP exactly like interest_relisted routes to its clone.
+  wanted_item_response: {
+    semanticRole: "commerce",
+    attention: "important",
+    requiresAction: false,
+    aggregationTemplate: listingAggregation,
+    objectExtractor: getListingObject,
+  },
+  // Demand push — a new "In Search Of" request whose brand exactly matches a
+  // seller's active stock (wanted_items.brand = listings.brand, lowercased).
+  // The seller-side mirror of wanted_item_response: the buyer's demand is
+  // routed to the people who can actually fulfil it. 'info': it is an
+  // opportunity, not a committed transaction; the wanted-item board is the
+  // destination, not a listing.
+  wanted_item_match: {
+    semanticRole: "commerce",
+    attention: "info",
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    // No listing object — the notification routes to the wanted-item board,
+    // not a PDP (the seller reviews the whole match there).
+    objectExtractor: () => undefined,
   },
   new_follower: {
     semanticRole: "social",
@@ -1107,6 +1144,9 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "offer_expired",
     "offer_cancelled",
     "smart_sell_decision",
+    // Seller-shared coupon to a listing's likers — commerce bucket with the
+    // offer family (server counts must match the client bucket query).
+    "coupon_blast",
     // Co-own financial events — the frontend groups them under the commerce
     // bucket (no dedicated co-own filter exists). Mirror is intentional:
     // server filterCounts must count the same rows the client bucket query
@@ -1132,6 +1172,8 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "new_listing_from_followed_seller",
     "saved_search_match",
     "interest_relisted",
+    "wanted_item_response",
+    "wanted_item_match",
     "live_started",
   ],
   review: ["review_received", "review_response_received", "review_moderated"],

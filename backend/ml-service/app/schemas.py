@@ -88,6 +88,13 @@ class RecommendationRequest(BaseModel):
     recent_interactions: list[InteractionEvent] = Field(default_factory=list, max_length=500)
     exclude_listing_ids: list[str] = Field(default_factory=list, max_length=2_000)
     topic_directives: list[TopicDirective] = Field(default_factory=list, max_length=500)
+    # The buyer's declared size profile (/me/sizes, user_sizes table) — an
+    # explicit fit signal, distinct from behaviour-derived affinity. Backward
+    # compatible: defaults to empty, so a serve without it ranks exactly as
+    # before this field existed. Only ever a conservative positive boost for
+    # exact size matches; never a demotion. The API sends an empty list when
+    # the user has opted out of personalisation.
+    declared_sizes: list[str] = Field(default_factory=list, max_length=100)
     result_limit: int = Field(default=20, ge=1, le=100)
     exploration_rate: FiniteFloat = Field(default=0.18, ge=0, le=0.45)
     max_per_seller: int = Field(default=2, ge=1, le=20)

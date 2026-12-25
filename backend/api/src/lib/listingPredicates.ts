@@ -9,7 +9,7 @@ export type ListingMatchLeg = 'primary' | 'fallback' | 'browse';
 export type ListingQueryMode = 'search' | 'browse';
 /** The dimensions a facet group can self-relax — the group's own dimension is
  *  omitted from the predicate so its counts never count itself out. */
-export type ListingFacetDimension = 'brand' | 'size' | 'condition' | 'colour' | 'material' | 'category';
+export type ListingFacetDimension = 'brand' | 'size' | 'condition' | 'colour' | 'material' | 'category' | 'shipping';
 
 /** Dimensions whose stored values are a normalised single-word-or-phrase
  *  vocabulary (colour/material: lowercased trimmed projections of
@@ -56,6 +56,14 @@ export interface ListingFilterInput {
    *  published-review average is at or above this floor (0-5). Unrated sellers are
    *  excluded even at 0 — no rating is not a good rating. */
   minSellerRating?: number;
+  /** eBay/Vinted "Free delivery" refinement — seller-covered postage only.
+   *  Server-side predicate (the client-only facet this replaces counted the
+   *  loaded page alone): `shipping_payer = 'seller'`, the SAME fact the tile's
+   *  postage claim reads. Fail-closed: an unknown payer is not a free claim —
+   *  a declared-£0 row only qualified client-side via a projected price the
+   *  live wire never carried, so the server predicate states exactly the rows
+   *  whose tile says "seller covers postage" and nothing more. */
+  freeDelivery?: boolean;
   /** Viewer hard-exclusion set (listing ids the viewer hid with
    *  `not_interested` / `report_content`, or ledger-excluded items). The
    *  caller resolves it through lib/viewerExclusions.ts — the ONE resolver
@@ -263,6 +271,13 @@ export async function buildListingPredicate(
   // Offer opt-out is a seller-editable flag, mode-independent: browse and
   // search apply the same "seller still takes offers" truth.
   if (filters.acceptsOffers) conditions.push(`l.accepts_offers = true`);
+  // Free delivery — seller-covered postage. Mode-independent column truth,
+  // the same self-relaxation gate every facet dimension uses: the shipping
+  // facet group omits its own clause so a selected "free delivery" never
+  // counts itself out of the shipping counts.
+  if (omitDimension !== 'shipping' && filters.freeDelivery) {
+    conditions.push(`l.shipping_payer = 'seller'`);
+  }
   // Seller-rating floor. It lives in the SHARED predicate builder so the page, its
   // match count, the facet groups and the price histogram all describe the same
   // seller set; the expression comes from the same published-review pieces the

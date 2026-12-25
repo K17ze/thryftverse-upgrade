@@ -508,6 +508,8 @@ import {
 } from './lib/verificationRecord.js';
 import { registerFeedRoutes } from './routes/feed.js';
 import { registerPromotionRoutes } from './routes/promotions.js';
+import { registerListingBumpRoutes } from './routes/listingBumps.js';
+import { getActiveBumpForListing, getActiveBumpsForListings } from './lib/listingBumps.js';
 import { enrolListingInActiveShopBoost } from './lib/promotionServing.js';
 import { registerGalleriaRoutes } from './routes/galleria.js';
 import { registerMoodboardRoutes } from './routes/moodboards.js';
@@ -548,6 +550,7 @@ import {
 } from './routes/auctionBidTerms.js';
 import { registerListingInteractionRoutes } from './routes/listings.js';
 import { registerListingInterestRoutes } from './routes/listingInterest.js';
+import { registerWantedItemsRoutes } from './routes/wantedItems.js';
 import { registerListingMarketRoutes } from './routes/listingMarket.js';
 import { registerListingPricingRoutes } from './routes/listingPricing.js';
 import { registerListingLifecycleRoutes } from './routes/listingLifecycle.js';
@@ -636,6 +639,12 @@ import type {
 import { registerOrderFulfilmentRoutes } from './routes/orderFulfilment.js';
 import { registerOrderSaleReceiptRoutes } from './routes/orderSaleReceipt.js';
 import { registerOrderDropoffRoutes } from './routes/orderDropoff.js';
+import { registerOrderPickupHandoverRoutes } from './routes/orderPickupHandover.js';
+import { registerUserSizesRoutes } from './routes/userSizes.js';
+import { registerFeedMutesRoutes } from './routes/feedMutes.js';
+import { registerRecentlyViewedRoutes } from './routes/recentlyViewed.js';
+import { registerListingLikersRoutes } from './routes/listingLikers.js';
+import { registerSellerCouponsRoutes } from './routes/sellerCoupons.js';
 import {
   emitOrderCommerceCard,
   type OrderCommerceCardState,
@@ -1554,6 +1563,10 @@ function isPublicRoute(method: string, path: string) {
     'GET /search/trending',
     'GET /search/health',
     'GET /feed/looks',
+    // "In Search Of" demand board — the public browse lists open wanted-item
+    // requests anonymously (a demand board, never a social feed). Create,
+    // /mine, withdraw and the seller match stay authenticated.
+    'GET /wanted-items',
     // Discovery lists only public, non-deleted boards of public-profile
     // creators (the shared private-profile gate applies to anonymous and
     // non-follower viewers). Personalised pickers, private detail reads,
@@ -1662,6 +1675,14 @@ function isPublicRoute(method: string, path: string) {
   }
 
   if (method === 'GET' && path === '/feed/discover') {
+    return true;
+  }
+
+  // The home's evergreen entry blocks — whole-catalogue brand/category
+  // aggregates of public active listings. Guests render the home, so the
+  // aggregates are public; every figure is a count of public rows, no
+  // viewer-scoped fact.
+  if (method === 'GET' && path === '/feed/evergreen') {
     return true;
   }
 
@@ -5782,12 +5803,34 @@ async function releaseCommerceOrderEscrowToSeller(
     /** O3: the VerificationRecord this release was gated on (when bound). */
     verificationRecordId?: string | null;
   }
-): Promise<{ released: boolean; alreadyReleased: boolean }> {
+): Promise<{ released: boolean; alreadyReleased: boolean; releasedGbp: number }> {
   const subtotalGbp = roundTo(Math.max(0, input.subtotalGbp), 2);
-  if (subtotalGbp <= 0) {
+  // Coupon funding (migrations 428/429): the coupon is seller-funded at
+  // release. The buyer paid total_gbp NET of it, so the escrow can only
+  // release the seller their subtotal MINUS the coupon. Releasing the gross
+  // subtotal over-releases every coupon order against the global escrow
+  // balance (the ESCROW_INSUFFICIENT guard below) — the platform would eat
+  // the seller's own marketing discount and the escrow would drift toward
+  // insolvency on coupon volume. The coupon row is read here (inside the
+  // caller's transaction) so every release path nets it without each caller
+  // threading the column through its own SELECT.
+  const couponResult = await client.query<{ coupon_discount_gbp: number | string | null }>(
+    `SELECT coupon_discount_gbp FROM orders WHERE id = $1 LIMIT 1`,
+    [input.orderId],
+  );
+  const couponDiscountGbp = roundTo(
+    Math.max(0, Number(couponResult.rows[0]?.coupon_discount_gbp ?? 0)),
+    2,
+  );
+  const sellerReceivableGbp = roundTo(
+    Math.max(0, subtotalGbp - couponDiscountGbp),
+    2,
+  );
+  if (sellerReceivableGbp <= 0) {
     return {
       released: false,
       alreadyReleased: true,
+      releasedGbp: 0,
     };
   }
 
@@ -5795,6 +5838,7 @@ async function releaseCommerceOrderEscrowToSeller(
     return {
       released: false,
       alreadyReleased: true,
+      releasedGbp: 0,
     };
   }
 
@@ -5804,13 +5848,14 @@ async function releaseCommerceOrderEscrowToSeller(
     'platform',
     'escrow_liability'
   );
-  if (subtotalGbp > escrowBalanceGbp + 1e-6) {
+  if (sellerReceivableGbp > escrowBalanceGbp + 1e-6) {
     throw createApiError(
       'ESCROW_INSUFFICIENT',
       'Escrow balance is insufficient to release seller funds for this order',
       {
         orderId: input.orderId,
-        subtotalGbp,
+        sellerReceivableGbp,
+        couponDiscountGbp,
         escrowBalanceGbp,
       }
     );
@@ -5833,7 +5878,7 @@ async function releaseCommerceOrderEscrowToSeller(
     accountId: escrowAccountId,
     counterpartyAccountId: sellerPayableAccountId,
     direction: 'debit',
-    amountGbp: subtotalGbp,
+    amountGbp: sellerReceivableGbp,
     sourceType: 'order_delivery',
     sourceId: input.orderId,
     lineType: 'seller_payable_release',
@@ -5845,6 +5890,10 @@ async function releaseCommerceOrderEscrowToSeller(
       providerEventId: input.providerEventId ?? null,
       releasePolicy: input.releasePolicy ?? 'parcel_delivery_confirmation',
       verificationRecordId: input.verificationRecordId ?? null,
+      // The seller-funded coupon netted out of this release (0 when the
+      // order carried none) — the ledger states the funding, not just the
+      // arithmetic.
+      sellerFundedCouponGbp: couponDiscountGbp,
     },
   });
 
@@ -5853,7 +5902,7 @@ async function releaseCommerceOrderEscrowToSeller(
   // an elevated/high risk tier (P3.5) get an additional reserve. The
   // effective reserve is the higher of the new-seller reserve and the
   // tier reserve, so a high-velocity established seller is still held.
-  let creditedToSellerGbp = subtotalGbp;
+  let creditedToSellerGbp = sellerReceivableGbp;
   let heldInReserveGbp = 0;
   const sellerCompletedSales = await client.query<{ total: string }>(
     // 'completed' is the new terminal state (buyer confirm / escrow sweep);
@@ -5885,11 +5934,13 @@ async function releaseCommerceOrderEscrowToSeller(
   }
 
   if (effectiveReservePct > 0) {
+    // The reserve percentages apply to the seller's RECEIVABLE — the
+    // coupon-netted amount, not the gross subtotal (migrations 428/429).
     heldInReserveGbp = roundTo(
-      subtotalGbp * (effectiveReservePct / 100),
+      sellerReceivableGbp * (effectiveReservePct / 100),
       2
     );
-    creditedToSellerGbp = roundTo(subtotalGbp - heldInReserveGbp, 2);
+    creditedToSellerGbp = roundTo(sellerReceivableGbp - heldInReserveGbp, 2);
 
     if (heldInReserveGbp > 0) {
       const reserveAccountId = await ensureLedgerAccount(
@@ -5963,7 +6014,7 @@ async function releaseCommerceOrderEscrowToSeller(
     accountId: sellerPayableAccountId,
     counterpartyAccountId: escrowAccountId,
     direction: 'credit',
-    amountGbp: subtotalGbp,
+    amountGbp: sellerReceivableGbp,
     sourceType: 'order_delivery',
     sourceId: input.orderId,
     lineType: 'seller_payable_release',
@@ -5973,14 +6024,18 @@ async function releaseCommerceOrderEscrowToSeller(
       parcelEventType: input.parcelEventType,
       trackingId: input.trackingId ?? null,
       providerEventId: input.providerEventId ?? null,
-      releasePolicy: 'parcel_delivery_confirmation',
+      // The same policy the debit leg records — the credit leg used to hard-
+      // code the delivery default, mislabelling the O3 pre-verified payout.
+      releasePolicy: input.releasePolicy ?? 'parcel_delivery_confirmation',
       heldInReserveGbp: heldInReserveGbp > 0 ? heldInReserveGbp : undefined,
+      sellerFundedCouponGbp: couponDiscountGbp,
     },
   });
 
   return {
     released: true,
     alreadyReleased: false,
+    releasedGbp: sellerReceivableGbp,
   };
 }
 
@@ -6493,7 +6548,7 @@ async function applyOrderParcelEvent(
       releasePolicy: 'pre_verified_at_handoff',
       verificationRecordId: orderVerificationRecord.id,
     });
-    sellerPayableReleasedGbp = release.released ? Number(order.subtotal_gbp) : 0;
+    sellerPayableReleasedGbp = release.released ? release.releasedGbp : 0;
     alreadyReleased = release.alreadyReleased;
     if (release.released) {
       await client.query(
@@ -6569,7 +6624,7 @@ async function applyOrderParcelEvent(
           providerEventId: input.providerEventId,
           verificationRecordId: orderVerificationRecord?.id ?? null,
         });
-        sellerPayableReleasedGbp = release.released ? Number(order.subtotal_gbp) : 0;
+        sellerPayableReleasedGbp = release.released ? release.releasedGbp : 0;
         alreadyReleased = release.alreadyReleased;
         if (release.released) {
           await client.query(
@@ -8585,12 +8640,16 @@ async function repriceStaleBundleOrderDiscount(
       subtotal_gbp: number | string;
       postage_fee_gbp: number | string;
       bundle_discount_gbp: number | string | null;
+      // Coupon money line (migrations 428/429) — frozen from this order's
+      // create transaction; the bundle reprice carries the same subtraction.
+      coupon_discount_gbp: number | string | null;
       address_id: number | string | null;
       payment_intent_id: string | null;
       quote_snapshot: Record<string, unknown> | null;
     }>(
       `SELECT id, buyer_id, seller_id, listing_id, status,
               subtotal_gbp, postage_fee_gbp, bundle_discount_gbp,
+              coupon_discount_gbp,
               address_id, payment_intent_id, quote_snapshot
          FROM orders
         WHERE id = $1
@@ -8659,7 +8718,13 @@ async function repriceStaleBundleOrderDiscount(
         pricing.bundleDiscountGbp,
         pricing.bundleDiscountPct,
         pricing.platformChargeGbp,
-        pricing.totalGbp,
+        // Frozen economics (migrations 428/429): the buyer's coupon was
+        // validated and consumed at create — the repriced total carries the
+        // same subtraction the buyer was charged with.
+        Math.max(
+          0,
+          roundTo(pricing.totalGbp - Number(order.coupon_discount_gbp ?? 0), 2),
+        ),
       ]
     );
     await client.query(
@@ -8757,10 +8822,15 @@ async function applyCombinedPostageReprices(
       postage_fee_gbp: number | string;
       payment_intent_id: string | null;
       postage_model: string;
+      // Coupon money line (migrations 428/429) — frozen from this sibling's
+      // own create transaction; the postage reprice carries the same
+      // subtraction so a group change never re-charges the coupon.
+      coupon_discount_gbp: number | string | null;
       quote_snapshot: Record<string, unknown> | null;
     }>(
       `SELECT id, status, subtotal_gbp, buyer_protection_fee_gbp,
-              postage_fee_gbp, payment_intent_id, postage_model, quote_snapshot
+              postage_fee_gbp, payment_intent_id, postage_model,
+              coupon_discount_gbp, quote_snapshot
          FROM orders
         WHERE id = $1
         FOR UPDATE`,
@@ -8796,9 +8866,16 @@ async function applyCombinedPostageReprices(
         ? { ...row.quote_snapshot }
         : {};
     snapshot.postage = postageBreakdownSnapshot(decision, member);
-    const totalGbp = roundTo(
-      Number(row.subtotal_gbp) + Number(row.buyer_protection_fee_gbp) + expectedGbp,
-      2,
+    // Frozen economics (migrations 428/429): the sibling's own coupon was
+    // validated and consumed at its create — the repriced total carries the
+    // same subtraction the buyer was charged with.
+    const totalGbp = Math.max(
+      0,
+      roundTo(
+        Number(row.subtotal_gbp) + Number(row.buyer_protection_fee_gbp) + expectedGbp
+          - Number(row.coupon_discount_gbp ?? 0),
+        2,
+      ),
     );
     await client.query(
       `UPDATE orders
@@ -8890,13 +8967,16 @@ async function repriceStaleOrderPostage(
       payment_intent_id: string | null;
       postage_model: string | null;
       shipping_quote_id: string | null;
+      // Coupon money line (migrations 428/429) — frozen from this order's
+      // create transaction; the postage reprice carries the same subtraction.
+      coupon_discount_gbp: number | string | null;
       quote_snapshot: Record<string, unknown> | null;
       bound_quote_gbp: number | string | null;
     }>(
       `SELECT o.id, o.buyer_id, o.seller_id, o.listing_id, o.status,
               o.subtotal_gbp, o.buyer_protection_fee_gbp, o.postage_fee_gbp,
               o.payment_intent_id, o.postage_model, o.shipping_quote_id,
-              o.quote_snapshot,
+              o.coupon_discount_gbp, o.quote_snapshot,
               sq.price_gbp AS bound_quote_gbp
          FROM orders o
          LEFT JOIN commerce_shipping_quotes sq ON sq.id = o.shipping_quote_id
@@ -8956,9 +9036,16 @@ async function repriceStaleOrderPostage(
         ? { ...order.quote_snapshot }
         : {};
     snapshot.postage = postageBreakdownSnapshot(decision, ctx.self);
-    const totalGbp = roundTo(
-      Number(order.subtotal_gbp) + Number(order.buyer_protection_fee_gbp) + expectedGbp,
-      2,
+    // Frozen economics (migrations 428/429): the order's own coupon was
+    // validated and consumed at its create — the repriced total carries the
+    // same subtraction the buyer was charged with.
+    const totalGbp = Math.max(
+      0,
+      roundTo(
+        Number(order.subtotal_gbp) + Number(order.buyer_protection_fee_gbp) + expectedGbp
+          - Number(order.coupon_discount_gbp ?? 0),
+        2,
+      ),
     );
     await client.query(
       `UPDATE orders
@@ -10811,9 +10898,12 @@ const NOTIFICATION_EVENT_TYPES = [
   'resolution_opened', 'resolution_status_changed',
   'support_case_opened',
   'review_received', 'chat_message', 'payout_processed', 'refund_completed',
-  'price_drop', 'saved_search_match', 'interest_relisted',
+  'price_drop', 'saved_search_match', 'interest_relisted', 'wanted_item_response', 'wanted_item_match',
   'offer_created', 'offer_countered', 'offer_accepted', 'offer_declined',
   'offer_expired', 'offer_cancelled', 'smart_sell_decision',
+  // Seller-shared coupon to a listing's likers (routes/sellerCoupons.ts
+  // coupon-blast, eBay SendCouponActivity grammar).
+  'coupon_blast',
   'auction_outbid', 'auction_won', 'auction_ending_soon',
   'auction_bid', 'auction_prebid', 'auction_cancelled', 'auction_reserve_not_met',
   'auction_sold_awaiting_payment', 'auction_payment_expired', 'auction_sold',
@@ -17846,6 +17936,11 @@ app.get('/listings', async (request, reply) => {
     // The filter sheet's "Accepts offers" toggle (eBay parity) — server-side
     // truth on listings.accepts_offers, migration 378.
     acceptsOffers: listingWireBoolean,
+    // "Free delivery" refinement (eBay/Vinted parity) — seller-covered
+    // postage (`shipping_payer = 'seller'`), the same fact the tile's
+    // postage claim reads. Browse narrows server-side over the whole
+    // catalogue, not a loaded page.
+    freeDelivery: listingWireBoolean,
     limit: z.coerce.number().int().min(1).max(200).optional().default(100),
     cursor: z.string().optional(),
     // Bookmarkable page anchor — `?page=N` deep links land on a real
@@ -17879,6 +17974,7 @@ app.get('/listings', async (request, reply) => {
     includeSold: params.includeSold,
     sustainableOnly: params.sustainableOnly,
     acceptsOffers: params.acceptsOffers,
+    freeDelivery: params.freeDelivery,
     minSellerRating: params.minSellerRating,
   });
 
@@ -17930,6 +18026,7 @@ app.get('/listings', async (request, reply) => {
     original_price_gbp: number | string | null;
     shipping_method: string | null;
     shipping_payer: string | null;
+    shipping_cost_minor: number | null;
     accepts_offers: boolean;
     quantity_available: number;
     created_at: string;
@@ -17948,6 +18045,7 @@ app.get('/listings', async (request, reply) => {
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
         l.shipping_method, l.shipping_payer, l.accepts_offers, l.quantity_available,
+        l.shipping_cost_minor,
         l.colour, l.material,
         u.username AS seller_username,
         COALESCE(li.like_count, 0) AS like_count,
@@ -17992,6 +18090,10 @@ app.get('/listings', async (request, reply) => {
 
   const listingIds = pageRows.map((r) => r.id);
   const mediaByListing = await loadListingMedia(readDb, listingIds);
+  // Active paid bumps (migration 423) — one batched read stamps the honest
+  // "Bumped" marker on the browse wire, the same server truth the feed and
+  // the web tile contract use. No row ⇒ absent ⇒ no marker.
+  const bumpsByListing = await getActiveBumpsForListings(readDb, listingIds);
 
   const imagesByListing = new Map<string, string[]>();
   const primaryGeometryByListing = new Map<string, { width: number; height: number } | null>();
@@ -18055,6 +18157,9 @@ app.get('/listings', async (request, reply) => {
         // quote-priced at checkout), so none is emitted.
         shippingMethod: row.shipping_method,
         shippingPayer: row.shipping_payer,
+        // Seller-declared postage cost (migration 424) — GBP minor units.
+        // NULL = undeclared: the tile states posture only, never a figure.
+        shippingCostMinor: row.shipping_cost_minor,
         // Seller-declared offerability (migration 378) — the tile/filter
         // contract's `openToOffers` field; a false row is a real opt-out,
         // not an absent claim.
@@ -18069,6 +18174,15 @@ app.get('/listings', async (request, reply) => {
         // so a tile's "incl. protection" figure can never disagree with the
         // checkout quote. Server-computed: clients never re-derive a rate.
         buyerProtectionFeeGbp: calculateCommercePlatformChargeGbp(Number(row.price_gbp)),
+        // Tile social proof (GAP-SOCIAL-01) — the like count this query already
+        // joins (COALESCE(li.like_count, 0)) and that `most_liked` sorts on; the
+        // wire simply never emitted it, so every browse tile fell through to the
+        // fail-closed "no signal" path.
+        likes: row.like_count,
+        // Bump marker (migration 423) — server-stamped from the active bump
+        // row only; the browse tile renders it verbatim, never infers it.
+        bumped: bumpsByListing.has(row.id) ? true : undefined,
+        bumpedUntil: bumpsByListing.get(row.id)?.expires_at ?? null,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -18152,6 +18266,7 @@ app.post('/listings', {
           additionalProperties: { type: ['string', 'number', 'boolean'] },
         },
         quantityAvailable: { type: 'integer', minimum: 1, maximum: 999 },
+        shippingCostMinor: { type: ['integer', 'null'], minimum: 0, maximum: 100000 },
       },
     },
   },
@@ -18197,6 +18312,10 @@ app.post('/listings', {
     // Structured per-category specifics (listings.attributes JSONB) —
     // validated against the category-attribute registry when provided.
     attributes: listingAttributesSchema.optional(),
+    // Seller-declared postage cost (migration 424) — GBP minor units,
+    // 0–£1,000. NULL/absent = undeclared (posture-only surfaces); 0 = the
+    // seller covers postage. Seller-stated, never a platform quote.
+    shippingCostMinor: z.number().int().min(0).max(100_000).nullable().optional(),
   });
 
   const payload = bodySchema.parse(request.body);
@@ -18492,9 +18611,10 @@ app.post('/listings', {
           original_price_gbp, shipping_method, shipping_payer, min_offer_pct,
           material_composition, weight_kg, attributes, accepts_offers,
           quantity_available, sustainability_tags,
-          shipping_options, return_policy, scheduled_at, auto_relist_max
+          shipping_options, return_policy, scheduled_at, auto_relist_max,
+          shipping_cost_minor
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21, COALESCE($22::integer, 1), $23::text[], $24::jsonb, $25::jsonb, $26, COALESCE($27::smallint, 0))
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21, COALESCE($22::integer, 1), $23::text[], $24::jsonb, $25::jsonb, $26, COALESCE($27::smallint, 0), $29)
         ON CONFLICT (id) DO UPDATE
         SET title = EXCLUDED.title,
             description = EXCLUDED.description,
@@ -18523,6 +18643,9 @@ app.post('/listings', {
             return_policy = COALESCE(EXCLUDED.return_policy, listings.return_policy),
             scheduled_at = COALESCE(EXCLUDED.scheduled_at, listings.scheduled_at),
             auto_relist_max = COALESCE(EXCLUDED.auto_relist_max, listings.auto_relist_max),
+            -- COALESCE: an idempotent retry from an older client that does
+            -- not carry the declared postage cost must not wipe a stored value.
+            shipping_cost_minor = COALESCE($29::integer, listings.shipping_cost_minor),
             updated_at = NOW()
         WHERE listings.seller_id = EXCLUDED.seller_id
         RETURNING id
@@ -18561,6 +18684,7 @@ app.post('/listings', {
         payload.scheduledAt ?? null,
         payload.autoRelistMax ?? null,
         payload.sustainabilityTags !== undefined,
+        payload.shippingCostMinor ?? null,
       ],
     );
     if (!inserted.rowCount) {
@@ -18862,6 +18986,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     original_price_gbp: number | string | null;
     shipping_method: string | null;
     shipping_payer: string | null;
+    shipping_cost_minor: number | null;
     created_at: string;
     updated_at: string | null;
     media_frozen_at: string | null;
@@ -18892,7 +19017,7 @@ app.get('/listings/:listingId', async (request, reply) => {
       SELECT
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition,
-        l.original_price_gbp, l.shipping_method, l.shipping_payer, l.created_at,
+        l.original_price_gbp, l.shipping_method, l.shipping_payer, l.shipping_cost_minor, l.created_at,
         l.updated_at, l.media_frozen_at,
         l.sustainability_grade, l.material_composition, l.weight_kg,
         l.attributes, l.min_offer_pct, l.accepts_offers,
@@ -18950,10 +19075,28 @@ app.get('/listings/:listingId', async (request, reply) => {
         [LISTING_VISIBILITY_REASONS.pausedBySeller]: 'This listing is paused by its seller.',
         [LISTING_VISIBILITY_REASONS.removed]: 'This listing has been removed.',
       };
+      // The in-auction reason's actionable fact is the run itself. Naming the
+      // lot's live auction here — one indexed lookup, made only on the rare
+      // non-viewable path — lets the client deep-link the buyer to the bid
+      // surface instead of a board they must search through. Absent stays
+      // absent: a run the vocabulary cannot read is no reason to invent a
+      // target, so clients keep their board fallback.
+      let auctionId: string | null = null;
+      if (reasonCode === LISTING_VISIBILITY_REASONS.inAuction) {
+        const auctionRow = await readDb.query<{ id: string }>(
+          `SELECT id FROM auctions
+            WHERE listing_id = $1 AND status = 'live'
+            ORDER BY ends_at ASC
+            LIMIT 1`,
+          [listingId]
+        );
+        auctionId = auctionRow.rows[0]?.id ?? null;
+      }
       return {
         ok: false,
         error: reasonText[reasonCode] ?? 'You do not have permission to view this listing.',
         code: reasonCode,
+        ...(auctionId ? { auctionId } : {}),
       };
     }
   }
@@ -18968,6 +19111,10 @@ app.get('/listings/:listingId', async (request, reply) => {
       ? readDb.query<{
           avg_rating: string | null;
           review_count: string;
+          scored_count: string;
+          positive_count: string;
+          neutral_count: string;
+          negative_count: string;
           completed_sales: string;
           response_rate: string | null;
         }>(
@@ -18982,13 +19129,37 @@ app.get('/listings/:listingId', async (request, reply) => {
                 LEFT JOIN review_publication_state ps ON ps.review_id = r.id
                WHERE r.seller_id = $1
                  AND COALESCE(ps.state, 'published') IN ('published', 'restored')) AS review_count,
+             (SELECT COUNT(*)::text
+                FROM order_reviews r
+                LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+               WHERE r.seller_id = $1
+                 AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+                 AND NOT r.is_auto) AS scored_count,
+             (SELECT COUNT(*)::text
+                FROM order_reviews r
+                LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+               WHERE r.seller_id = $1
+                 AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+                 AND NOT r.is_auto AND r.rating >= 4) AS positive_count,
+             (SELECT COUNT(*)::text
+                FROM order_reviews r
+                LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+               WHERE r.seller_id = $1
+                 AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+                 AND NOT r.is_auto AND r.rating = 3) AS neutral_count,
+             (SELECT COUNT(*)::text
+                FROM order_reviews r
+                LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+               WHERE r.seller_id = $1
+                 AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+                 AND NOT r.is_auto AND r.rating <= 2) AS negative_count,
              (SELECT COUNT(*)::text FROM orders
                WHERE seller_id = $1 AND status IN ('paid', 'shipped', 'delivered', 'completed')) AS completed_sales,
              (SELECT response_rate FROM seller_trust WHERE user_id = $1 LIMIT 1) AS response_rate
           `,
           [row.seller_id],
         )
-      : Promise.resolve({ rows: [] as { avg_rating: string | null; review_count: string; completed_sales: string; response_rate: string | null }[] }),
+      : Promise.resolve({ rows: [] as { avg_rating: string | null; review_count: string; scored_count: string; positive_count: string; neutral_count: string; negative_count: string; completed_sales: string; response_rate: string | null }[] }),
   ]);
   const listingMedia = mediaByListing.get(listingId) ?? [];
 
@@ -19104,9 +19275,15 @@ app.get('/listings/:listingId', async (request, reply) => {
   const sellerAway = isEffectivelyAway(row.holiday_mode, row.holiday_mode_until);
   const parsedAwayUntil = row.holiday_mode_until ? Date.parse(row.holiday_mode_until) : Number.NaN;
 
+  // Active paid bump (migration 423) — the PDP states the same server truth
+  // the tiles carry: one read, fail-closed (no row ⇒ no marker, no boost).
+  const activeBump = await getActiveBumpForListing(readDb, listingId);
+
   return {
     ok: true,
     listing: {
+      bumped: activeBump ? true : undefined,
+      bumpedUntil: activeBump?.expires_at ?? null,
       id: row.id,
       sellerId: row.seller_id,
       title: row.title,
@@ -19129,6 +19306,9 @@ app.get('/listings/:listingId', async (request, reply) => {
       originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
       shippingMethod: row.shipping_method,
       shippingPayer: row.shipping_payer,
+      // Seller-declared postage cost (migration 424) — NULL = undeclared;
+      // the PDP shipping panel renders the figure only when declared.
+      shippingCostMinor: row.shipping_cost_minor,
       quantityAvailable: row.quantity_available ?? 1,
       sustainabilityTags: row.sustainability_tags ?? [],
       shippingOptions: row.shipping_options ?? null,
@@ -19163,6 +19343,18 @@ app.get('/listings/:listingId', async (request, reply) => {
             avatar: row.seller_avatar ?? null,
             rating: sellerTrustResult.rows[0]?.avg_rating != null ? Number(sellerTrustResult.rows[0].avg_rating) : null,
             reviewCount: sellerTrustResult.rows[0]?.review_count != null ? Number(sellerTrustResult.rows[0].review_count) : 0,
+            // Three-way review decomposition + the eBay-style "N% positive"
+            // claim, over the same scored set GET /sellers/:id uses — the PDP
+            // seller card renders only non-zero segments, so an unrated seller
+            // emits the whole family as null/0 and paints nothing (fail-closed).
+            positiveFeedbackPct: (() => {
+              const scored = sellerTrustResult.rows[0] ? Number(sellerTrustResult.rows[0].scored_count ?? 0) : 0;
+              const positive = sellerTrustResult.rows[0] ? Number(sellerTrustResult.rows[0].positive_count ?? 0) : 0;
+              return scored > 0 ? Math.round((positive / scored) * 100) : null;
+            })(),
+            positiveReviews: sellerTrustResult.rows[0] ? Number(sellerTrustResult.rows[0].positive_count ?? 0) : 0,
+            neutralReviews: sellerTrustResult.rows[0] ? Number(sellerTrustResult.rows[0].neutral_count ?? 0) : 0,
+            negativeReviews: sellerTrustResult.rows[0] ? Number(sellerTrustResult.rows[0].negative_count ?? 0) : 0,
             completedSales: sellerTrustResult.rows[0]?.completed_sales != null ? Number(sellerTrustResult.rows[0].completed_sales) : 0,
             responseRate: sellerTrustResult.rows[0]?.response_rate != null ? Number(sellerTrustResult.rows[0].response_rate) : null,
             memberSince: row.seller_created_at ?? null,
@@ -19602,8 +19794,8 @@ app.get('/listings/:listingId/related', async (request, reply) => {
   const paramsSchema = z.object({ listingId: z.string().min(2) });
   const { listingId } = paramsSchema.parse(request.params);
 
-  const sourceResult = await readDb.query<{ category: string | null; brand: string | null }>(
-    `SELECT category, brand FROM listings WHERE id = $1 LIMIT 1`,
+  const sourceResult = await readDb.query<{ category: string | null; brand: string | null; price_gbp: number | string }>(
+    `SELECT category, brand, price_gbp FROM listings WHERE id = $1 LIMIT 1`,
     [listingId]
   );
 
@@ -19657,7 +19849,60 @@ app.get('/listings/:listingId/related', async (request, reply) => {
   );
 
   const listingIds = result.rows.map((r) => r.id);
-  const mediaByListing = await loadListingMedia(readDb, listingIds);
+
+  // Market context over the SAME comparability predicate the rail uses —
+  // the resale-analytics reading of Vinted's similar-items carousel
+  // (count / low / median / high, plus this listing's delta vs the median).
+  // PERCENTILE_CONT keeps the median server-computed over the full
+  // comparable set, not just the 8 tiles the rail renders. Fail-closed:
+  // fewer than three comparables is not a market — the whole block stays
+  // null and no surface may quote a median from it.
+  const marketStatsPromise = readDb.query<{
+    comparable_count: string;
+    low_gbp: number | string | null;
+    high_gbp: number | string | null;
+    median_gbp: number | string | null;
+  }>(
+    `SELECT
+       COUNT(*)::text AS comparable_count,
+       MIN(l.price_gbp) AS low_gbp,
+       MAX(l.price_gbp) AS high_gbp,
+       PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY l.price_gbp) AS median_gbp
+     FROM listings l
+     LEFT JOIN users u ON u.id = l.seller_id
+     WHERE l.id != $1
+       AND l.status = 'active'
+       AND (l.category = $2 OR l.brand ILIKE $3)
+       ${reachExcludedSql('u')}`,
+    [listingId, source.category ?? '', `%${source.brand ?? ''}%`]
+  ).catch(() => ({ rows: [] as { comparable_count: string; low_gbp: number | string | null; high_gbp: number | string | null; median_gbp: number | string | null }[] }));
+
+  const [mediaByListing, marketStatsResult] = await Promise.all([
+    loadListingMedia(readDb, listingIds),
+    marketStatsPromise,
+  ]);
+
+  const marketStatsRow = marketStatsResult.rows[0];
+  const comparableCount = marketStatsRow ? Number(marketStatsRow.comparable_count) : 0;
+  const medianGbp = marketStatsRow?.median_gbp != null ? Number(marketStatsRow.median_gbp) : null;
+  const sourcePrice = Number(source.price_gbp);
+  const market =
+    comparableCount >= 3 && medianGbp != null && medianGbp > 0
+      ? {
+          comparableCount,
+          lowGbp: marketStatsRow!.low_gbp != null ? Number(marketStatsRow!.low_gbp) : null,
+          medianGbp,
+          highGbp: marketStatsRow!.high_gbp != null ? Number(marketStatsRow!.high_gbp) : null,
+          // This listing's position in its own market, whole percent.
+          // Negative = priced under the median. Null only when the price
+          // itself is unusable — the count gate above already refuses the
+          // claim when the comparable set is too thin.
+          deltaVsMedianPct:
+            Number.isFinite(sourcePrice) && sourcePrice > 0
+              ? Math.round(((sourcePrice - medianGbp) / medianGbp) * 100)
+              : null,
+        }
+      : null;
 
   const imagesByListing = new Map<string, string[]>();
   for (const [listingRowId, mediaItems] of mediaByListing) {
@@ -19666,6 +19911,7 @@ app.get('/listings/:listingId/related', async (request, reply) => {
 
   return {
     ok: true,
+    market,
     items: result.rows.map((row) => ({
       id: row.id,
       sellerId: row.seller_id,
@@ -20317,8 +20563,16 @@ async function applyListingPatch(request: FastifyRequest, reply: FastifyReply, u
   add('accepts_offers', payload.acceptsOffers);
   add('quantity_available', payload.quantityAvailable);
   add('sustainability_tags', payload.sustainabilityTags);
-  add('shipping_options', payload.shippingOptions !== undefined ? JSON.stringify(payload.shippingOptions) : undefined);
-  add('return_policy', payload.returnPolicy !== undefined ? JSON.stringify(payload.returnPolicy) : undefined);
+  // JSONB patch keys honour the schema's documented null semantics
+  // (listingPatch.ts): an explicit null stores SQL NULL — a real clear —
+  // never the jsonb 'null' literal that JSON.stringify(null) would write.
+  // undefined still means "leave the column alone"; only null clears.
+  add('shipping_options', payload.shippingOptions !== undefined
+    ? (payload.shippingOptions === null ? null : JSON.stringify(payload.shippingOptions))
+    : undefined);
+  add('return_policy', payload.returnPolicy !== undefined
+    ? (payload.returnPolicy === null ? null : JSON.stringify(payload.returnPolicy))
+    : undefined);
   add('scheduled_at', payload.scheduledAt);
   add('auto_relist_max', payload.autoRelistMax);
   const imageSetIndex = sets.findIndex((entry) => entry.startsWith('image_url ='));
@@ -21270,6 +21524,7 @@ app.delete('/listings/:listingId', async (request, reply) => {
 
 registerSellerHubRoutes({ app, readDb, db });
 registerPromotionRoutes({ app, db, redis, fraudShadowService });
+registerListingBumpRoutes({ app, db });
 
 app.get('/users/:userId/listings', async (request) => {
   const { userId } = z.object({ userId: z.string().min(2) }).parse(request.params);
@@ -21358,6 +21613,10 @@ app.get('/users/:userId/listings', async (request) => {
 
   const listingIds = pageRows.map((r) => r.id);
   const mediaByListing = await loadListingMedia(readDb, listingIds);
+  // Active bumps (migration 423) — the owner shelf AND the public shop read
+  // this endpoint; the bump marker is public truth on every surface, so the
+  // stamp rides here too. Same batched read, fail-closed.
+  const bumpsByListing = await getActiveBumpsForListings(readDb, listingIds);
 
   // Owner/admin-only engagement rollup — active offer counts are
   // participant-private and never emitted on the public storefront surface.
@@ -21480,6 +21739,8 @@ app.get('/users/:userId/listings', async (request) => {
         condition: row.condition,
         shippingMethod: row.shipping_method,
         shippingPayer: row.shipping_payer,
+        bumped: bumpsByListing.has(row.id) ? true : undefined,
+        bumpedUntil: bumpsByListing.get(row.id)?.expires_at ?? null,
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
@@ -21732,9 +21993,16 @@ registerChatPreferencesRoutes({ app, db, resolveAuthenticatedUserId });
 // the otherwise-shadowed registerListingRoutes module (routes/listings.ts).
 registerListingInteractionRoutes({ app, db, readDb, optionalAuthenticate, ensureUserExists });
 
+// Recently viewed — the buyer's cross-device browsing history, read from
+// the same interactions rows the view-tracking route above writes
+// (routes/recentlyViewed.ts). Signed-in consumers seed their device-local
+// rails from it; guests pay nothing for it.
+registerRecentlyViewedRoutes({ app, db, resolveAuthenticatedUserId });
+
 // Listing interest ("ask to buy") — sold-listing demand capture. Writes
 // are sold-gated and idempotent by schema; reads are aggregate-only.
 registerListingInterestRoutes({ app, db, readDb });
+registerWantedItemsRoutes({ app, db, readDb, queueUserNotification });
 
 // W27-B: public per-listing bid/ask market book — readDb only, aggregates only.
 registerListingMarketRoutes({ app, readDb });
@@ -35409,6 +35677,10 @@ type CheckoutOrderRow = {
   // the percent snapshot that priced it (0 when the checkout had no bundle).
   bundle_discount_gbp: number | string;
   bundle_discount_pct: number | string;
+  // Coupon money line (migrations 428/429) — the buyer-applied seller coupon
+  // (0 / null when the checkout had none).
+  coupon_discount_gbp: number | string | null;
+  coupon_code: string | null;
   // W30-A: migration 354 — how postage_fee_gbp was priced
   // ('per_item' | 'seller_covered' | 'combined_payer' | 'combined_member')
   // plus the quote_snapshot whose postage block carries the group audit.
@@ -35436,6 +35708,7 @@ const CHECKOUT_ORDER_COLUMNS = `
   id, buyer_id, seller_id, listing_id,
   subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
   bundle_discount_gbp, bundle_discount_pct,
+  coupon_discount_gbp, coupon_code,
   postage_model, quote_snapshot,
   status, address_id, payment_method_id, shipping_carrier_id,
   shipping_provider, tracking_number, shipping_label_url,
@@ -35462,6 +35735,10 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     // price is subtotal + bundle_discount_gbp (see migration 346).
     bundleDiscountGbp: Number(row.bundle_discount_gbp ?? 0),
     bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+    // Coupon money line (migrations 428/429) — every checkout projection
+    // (create response, bound-order reads) states the applied deduction.
+    couponDiscountGbp: Number(row.coupon_discount_gbp ?? 0),
+    couponCode: row.coupon_code,
     listSubtotalGbp: roundTo(
       Number(row.subtotal_gbp) + Number(row.bundle_discount_gbp ?? 0),
       2,
@@ -35546,6 +35823,10 @@ app.post('/orders', async (request, reply) => {
     // replay with a different count is a payload mismatch, not a silent
     // single-unit replay.
     quantity: z.number().int().min(1).max(999).optional(),
+    // Seller coupon (migrations 428/429): a buyer-applied discount code.
+    // Part of the request identity — a replay that drops or swaps the code
+    // must not silently replay the discounted write.
+    couponCode: z.string().trim().min(4).max(24).optional(),
   });
 
   const payload = bodySchema.parse(request.body);
@@ -35576,6 +35857,8 @@ app.post('/orders', async (request, reply) => {
     // that drops a sibling (buyer removed it from the bag) must not
     // silently replay the discounted write.
     bundleListingIds: [...new Set(payload.bundleListingIds ?? [])].sort(),
+    // The applied coupon is part of the identity too — same discipline.
+    couponCode: payload.couponCode ? payload.couponCode.toUpperCase() : null,
   });
   const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
   const client = await db.connect();
@@ -35982,6 +36265,89 @@ app.post('/orders', async (request, reply) => {
     const platformChargeGbp = pricing.platformChargeGbp;
     const postageFeeGbp = pricing.postageFeeGbp;
     const totalGbp = pricing.totalGbp;
+
+    // Seller coupon (migrations 428/429) — the buyer-applied discount code,
+    // validated INSIDE this transaction against the coupon's own state and
+    // subtotal floor, with a guarded atomic use-count. The row lock means a
+    // concurrent checkout of the last use either counts here or answers
+    // COUPON_EXHAUSTED — max_uses can never be overshot. Redeem-time
+    // validation never counted a use; this write is the only place a use is
+    // consumed, so a dropped basket burns nothing.
+    let couponDiscountGbp = 0;
+    let couponId: string | null = null;
+    let couponCodeSnapshot: string | null = null;
+    if (payload.couponCode) {
+      const couponResult = await client.query<{
+        id: string;
+        code: string;
+        discount_pct: number;
+        min_subtotal_gbp: string | null;
+        max_uses: number | null;
+        uses_count: number;
+        expires_at: string | null;
+        active: boolean;
+      }>(
+        `SELECT id, code, discount_pct, min_subtotal_gbp::text, max_uses, uses_count,
+                expires_at::text, active
+           FROM seller_coupons
+          WHERE upper(btrim(code)) = upper($1)
+          LIMIT 1
+          FOR UPDATE`,
+        [payload.couponCode],
+      );
+      const coupon = couponResult.rows[0];
+      if (!coupon) {
+        await client.query('ROLLBACK');
+        reply.code(404);
+        return { ok: false, error: 'That code is not valid', code: 'COUPON_NOT_FOUND' };
+      }
+      if (!coupon.active) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return { ok: false, error: 'That code is no longer active', code: 'COUPON_INACTIVE' };
+      }
+      if (coupon.expires_at && Date.parse(coupon.expires_at) <= Date.now()) {
+        await client.query('ROLLBACK');
+        reply.code(410);
+        return { ok: false, error: 'That code has expired', code: 'COUPON_EXPIRED' };
+      }
+      // The floor reads the GROSS item value — the same denominator the
+      // bundle discount works from (subtotal is net of it).
+      const grossItemGbp = subtotalGbp + pricing.bundleDiscountGbp;
+      const floorGbp = coupon.min_subtotal_gbp === null ? 0 : Number(coupon.min_subtotal_gbp);
+      if (grossItemGbp < floorGbp) {
+        await client.query('ROLLBACK');
+        reply.code(422);
+        return {
+          ok: false,
+          error: `This code needs a subtotal of at least £${floorGbp.toFixed(2)}`,
+          code: 'BELOW_MINIMUM',
+        };
+      }
+      const counted = await client.query(
+        `UPDATE seller_coupons
+            SET uses_count = uses_count + 1, updated_at = NOW()
+          WHERE id = $1 AND (max_uses IS NULL OR uses_count < max_uses)`,
+        [coupon.id],
+      );
+      if (!counted.rowCount) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return { ok: false, error: 'That code has been fully used', code: 'COUPON_EXHAUSTED' };
+      }
+      couponDiscountGbp =
+        Math.round(grossItemGbp * (coupon.discount_pct / 100) * 100) / 100;
+      couponId = coupon.id;
+      couponCodeSnapshot = coupon.code;
+    }
+    // The order's charged total — the payment intent charges orders.total_gbp
+    // in full, so the persisted total IS the coupon-reduced amount the buyer
+    // pays. No split-tender machinery; the discount is a money line of its own.
+    const couponAppliedTotalGbp =
+      couponDiscountGbp > 0
+        ? Math.max(0, Math.round((totalGbp - couponDiscountGbp) * 100) / 100)
+        : totalGbp;
+
     const orderId = request.authUser?.role === 'admin' && payload.orderId
       ? payload.orderId
       : createRuntimeId('ord');
@@ -36015,7 +36381,13 @@ app.post('/orders', async (request, reply) => {
       // plus the frozen group facts (members, max quote, payer listing,
       // shipping_payer) so receipts and re-binds stay honest.
       postage: postageBreakdownSnapshot(postageDecision, postageCtx.self),
-      totalGbp,
+      // The coupon-reduced total is what the order charges — the snapshot
+      // freezes the economics the buyer confirmed, discount included.
+      totalGbp: couponAppliedTotalGbp,
+      // Coupon money line (migrations 428/429) — the code snapshots so the
+      // receipt stays honest after the seller deletes or renames the row.
+      couponCode: couponCodeSnapshot,
+      couponDiscountGbp,
       currency: 'GBP',
       expiresAt: checkoutExpiresAt,
       policyVersion: quoteVersion,
@@ -36032,6 +36404,7 @@ app.post('/orders', async (request, reply) => {
          id, buyer_id, seller_id, listing_id,
          subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
          bundle_discount_gbp, bundle_discount_pct,
+         coupon_discount_gbp, coupon_id, coupon_code,
          status, address_id, payment_method_id, shipping_carrier_id,
          idempotency_key, request_hash, checkout_expires_at,
          quote_version, quote_hash, quote_snapshot, shipping_quote_id,
@@ -36039,6 +36412,7 @@ app.post('/orders', async (request, reply) => {
        )
        VALUES (
          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+         $23, $24, $25,
          'created', $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20,
          $21, $22
        )
@@ -36051,7 +36425,7 @@ app.post('/orders', async (request, reply) => {
         subtotalGbp,
         platformChargeGbp,
         postageFeeGbp,
-        totalGbp,
+        couponAppliedTotalGbp,
         pricing.bundleDiscountGbp,
         pricing.bundleDiscountPct,
         payload.addressId ?? null,
@@ -36069,6 +36443,11 @@ app.post('/orders', async (request, reply) => {
         verificationRequested || verificationAutoIncluded,
         // W30-A: the postage classification this write priced.
         postageDecision.model,
+        // Coupon money line (migrations 428/429) — zero/null/code-snapshot
+        // for every coupon-less checkout, byte-identical to today's writes.
+        couponDiscountGbp,
+        couponId,
+        couponCodeSnapshot,
       ]
     );
 
@@ -36369,13 +36748,19 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       // W26-B: the applied discount + the snapshot's validated bundle set —
       // both needed to reprice the order through the shared pricing path.
       bundle_discount_gbp: number | string;
+      // Coupon money line (migrations 428/429) — validated and consumed at
+      // CREATE time; the re-bind carries it frozen (see the subtraction
+      // below), it never re-validates or re-counts.
+      coupon_discount_gbp: number | string | null;
+      coupon_code: string | null;
       quote_snapshot: Record<string, unknown> | null;
     }>(
       `SELECT
          id, buyer_id, seller_id, listing_id, subtotal_gbp,
          status, payment_intent_id, checkout_expires_at::text,
          ${checkoutHoldLapsedSql({ orderAlias: 'orders', reservationAlias: null })} AS reservation_expired,
-         verification_requested, bundle_discount_gbp, quote_snapshot
+         verification_requested, bundle_discount_gbp,
+         coupon_discount_gbp, coupon_code, quote_snapshot
        FROM orders
        WHERE id = $1
        LIMIT 1
@@ -36611,6 +36996,17 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
     const platformChargeGbp = pricing.platformChargeGbp;
     const postageFeeGbp = pricing.postageFeeGbp;
     const totalGbp = pricing.totalGbp;
+    // Coupon money line (migrations 428/429) — FROZEN ECONOMICS: the buyer's
+    // coupon was validated and its use counted inside the create
+    // transaction; a re-bind re-prices postage and the bundle around it but
+    // never drops or re-validates the coupon. The repriced total carries the
+    // same subtraction the created order was charged with, so a changed
+    // address or carrier can never silently re-charge the buyer full price.
+    const priorCouponDiscountGbp = Number(order.coupon_discount_gbp ?? 0);
+    const couponAppliedTotalGbp =
+      priorCouponDiscountGbp > 0
+        ? Math.max(0, roundTo(totalGbp - priorCouponDiscountGbp, 2))
+        : totalGbp;
     const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
     // O3: same server-owned contract as POST /orders — the re-priced
     // subtotal still auto-includes verification at/above the threshold,
@@ -36639,7 +37035,12 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       // W30-A: the postage surcharge breakdown — the classification and
       // the group facts the re-bound charge was priced on.
       postage: postageBreakdownSnapshot(postageDecision, postageCtx.self),
-      totalGbp,
+      // The coupon-reduced total is what the order charges — the snapshot
+      // freezes the economics with the buyer's coupon carried frozen from
+      // creation (migrations 428/429).
+      totalGbp: couponAppliedTotalGbp,
+      couponCode: order.coupon_code,
+      couponDiscountGbp: priorCouponDiscountGbp,
       currency: 'GBP',
       shippingQuoteId: shippingQuote.id,
       shippingQuoteHash: shippingQuote.quote_hash,
@@ -36681,7 +37082,9 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         shippingQuote.id,
         postageFeeGbp,
         platformChargeGbp,
-        totalGbp,
+        // The coupon-frozen total (migrations 428/429) — the re-bind never
+        // drops the buyer's validated discount from the charge.
+        couponAppliedTotalGbp,
         quoteVersion,
         quoteHash,
         toJsonString(quoteSnapshot),
@@ -36838,7 +37241,11 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
         // charge was priced on — the client renders these verbatim.
         postageModel: postageDecision.model,
         postage: postageBreakdownSnapshot(postageDecision, postageCtx.self),
-        totalGbp,
+        // The coupon-frozen total (migrations 428/429) — the re-bind's answer
+        // reports the charge the order actually carries, coupon included.
+        totalGbp: couponAppliedTotalGbp,
+        couponDiscountGbp: priorCouponDiscountGbp,
+        couponCode: order.coupon_code,
         quoteVersion,
         quoteHash,
       },
@@ -37346,6 +37753,9 @@ registerOrderSaleReceiptRoutes({ app, db });
 // W28-C: seller-only drop-off QR payload + parcel-size recommendation
 // (src/routes/orderDropoff.ts).
 registerOrderDropoffRoutes({ app, db });
+// Code-verified in-person handover for local-pickup orders (eBay
+// secure-local-pickup grammar — src/routes/orderPickupHandover.ts).
+registerOrderPickupHandoverRoutes({ app, db });
 
 app.get('/orders/:orderId/events', async (request, reply) => {
   const paramsSchema = z.object({ orderId: z.string().min(4).max(64) });
@@ -37530,6 +37940,10 @@ app.get('/orders/:orderId', async (request, reply) => {
     total_gbp: number | string;
     bundle_discount_gbp: number | string | null;
     bundle_discount_pct: number | string | null;
+    // Coupon money line (migrations 428/429) — the buyer-applied seller
+    // coupon; the code snapshot survives the coupon row's deletion.
+    coupon_discount_gbp: number | string | null;
+    coupon_code: string | null;
     postage_model: string | null;
     quote_snapshot: Record<string, unknown> | null;
     status: string;
@@ -37589,6 +38003,8 @@ app.get('/orders/:orderId', async (request, reply) => {
         o.total_gbp,
         o.bundle_discount_gbp,
         o.bundle_discount_pct,
+        o.coupon_discount_gbp,
+        o.coupon_code,
         o.postage_model,
         o.quote_snapshot,
         o.status,
@@ -37969,6 +38385,10 @@ app.get('/orders/:orderId', async (request, reply) => {
       listSubtotalGbp: roundTo(Number(row.subtotal_gbp) + bundleDiscountGbp, 2),
       bundleDiscountGbp,
       bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+      // Coupon money line (migrations 428/429) — the order-detail receipt
+      // states the deduction the buyer actually received.
+      couponDiscountGbp: Number(row.coupon_discount_gbp ?? 0),
+      couponCode: row.coupon_code,
       buyerProtectionFeeGbp: platformChargeGbp,
       platformChargeGbp,
       postageFeeGbp: Number(row.postage_fee_gbp),
@@ -38059,7 +38479,7 @@ app.get('/users/:userId/orders', async (request, reply) => {
   const querySchema = z.object({
     role: z.enum(['buyer', 'seller', 'all']).default('all'),
     status: z.string().optional(),
-    classification: z.enum(['needs_action', 'active', 'completed', 'cancelled']).optional(),
+    classification: z.enum(['needs_action', 'active', 'completed', 'cancelled', 'to_review']).optional(),
     query: z.string().min(1).max(100).optional(),
     year: z.coerce.number().int().min(2000).max(2100).optional(),
     createdBefore: z.string().datetime().optional(),
@@ -38175,6 +38595,32 @@ app.get('/users/:userId/orders', async (request, reply) => {
       paramIdx++;
       params.push(userId);
     }
+  } else if (classification === 'to_review') {
+    // Review intake (eBay MultiFeedbackActivity grammar, OBSERVED via REA):
+    // the orders this party can still review — delivered/completed with no
+    // human review yet. Auto-feedback hasn't fired for these (the review
+    // predicate ignores auto rows), so a row stays here until the buyer
+    // writes or silence records it — the list can never claim a review the
+    // database doesn't hold.
+    //
+    // INHERENTLY BUYER-SCOPED: ThryftVerse's review model is one review per
+    // order (UNIQUE(order_id), migration 042) written by the BUYER only —
+    // POST /orders/:orderId/review answers 403 to anyone else. A
+    // seller-side row here would be a dead control: the Reviews tab taps
+    // go straight to the composer, which can only refuse. The intake is
+    // therefore "orders I BOUGHT that I have not reviewed", whatever role
+    // the caller passes — the seller's ledger shows their sales under the
+    // other tabs, where the seller actually has work to do.
+    const toReviewSql = `(
+      LOWER(o.status) IN ('delivered', 'completed')
+      AND NOT EXISTS (
+        SELECT 1 FROM order_reviews rv_to_review
+        WHERE rv_to_review.order_id = o.id AND rv_to_review.is_auto IS NOT TRUE
+      )
+    )`;
+    conditions.push(`(${toReviewSql} AND o.buyer_id = $${paramIdx})`);
+    paramIdx++;
+    params.push(userId);
   } else if (classification) {
     const classificationSets: Record<string, string[]> = {
       // 'delivery_failed'/'returned' stay in Active — the shipment failed
@@ -38294,6 +38740,9 @@ app.get('/users/:userId/orders', async (request, reply) => {
     total_gbp: number | string;
     bundle_discount_gbp: number | string | null;
     bundle_discount_pct: number | string | null;
+    // Coupon money line (migrations 428/429).
+    coupon_discount_gbp: number | string | null;
+    coupon_code: string | null;
     postage_model: string | null;
     quote_snapshot: Record<string, unknown> | null;
     tracking_number: string | null;
@@ -38347,6 +38796,8 @@ app.get('/users/:userId/orders', async (request, reply) => {
         o.total_gbp,
         o.bundle_discount_gbp,
         o.bundle_discount_pct,
+        o.coupon_discount_gbp,
+        o.coupon_code,
         o.postage_model,
         o.quote_snapshot,
         o.tracking_number,
@@ -38517,6 +38968,10 @@ app.get('/users/:userId/orders', async (request, reply) => {
         subtotalGbp: Number(row.subtotal_gbp),
         bundleDiscountGbp: Number(row.bundle_discount_gbp ?? 0),
         bundleDiscountPct: Number(row.bundle_discount_pct ?? 0),
+        // Coupon money line (migrations 428/429) — list rows can state the
+        // applied deduction without a detail fetch.
+        couponDiscountGbp: Number(row.coupon_discount_gbp ?? 0),
+        couponCode: row.coupon_code,
         listSubtotalGbp: roundTo(
           Number(row.subtotal_gbp) + Number(row.bundle_discount_gbp ?? 0),
           2,
@@ -39297,7 +39752,7 @@ app.post('/orders/:orderId/deliver', async (request, reply) => {
         buyerId: order.buyer_id,
         sellerId: order.seller_id,
         orderStatus: 'completed',
-        sellerPayableReleasedGbp: release.released ? Number(order.subtotal_gbp) : 0,
+        sellerPayableReleasedGbp: release.released ? release.releasedGbp : 0,
         source: 'buyer_confirm',
         provider: order.shipping_provider ?? 'manual',
         eventType: 'delivered',
@@ -45485,6 +45940,35 @@ registerSavedSearchRoutes({
   app,
   db,
   resolveAuthenticatedUserId,
+});
+
+// My Sizes — the buyer's declared size profile (migration 426,
+// src/routes/userSizes.ts).
+registerUserSizesRoutes({
+  app,
+  db,
+  resolveAuthenticatedUserId,
+});
+
+// Feed mutes — the buyer's category/brand feed tuning (migration 427,
+// src/routes/feedMutes.ts; enforced in /feed/home).
+registerFeedMutesRoutes({
+  app,
+  db,
+  resolveAuthenticatedUserId,
+});
+
+// Listing likers — the public "who liked this" social-proof read (Depop
+// ProductLikersActivity grammar, src/routes/listingLikers.ts).
+registerListingLikersRoutes({ app, db });
+
+// Seller coupons — the eBay seller-marketing coupon family (migration 428,
+// src/routes/sellerCoupons.ts). Redeem validates; order creation counts uses.
+registerSellerCouponsRoutes({
+  app,
+  db,
+  resolveAuthenticatedUserId,
+  queueNotification: queueUserNotification,
 });
 
 registerListingOfferRoutes({

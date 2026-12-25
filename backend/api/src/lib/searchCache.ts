@@ -66,6 +66,10 @@ export interface SearchQueryParams {
     includeSold?: boolean;
     /** eBay "Accepts offers" — listings.accepts_offers (migration 378). */
     acceptsOffers?: boolean;
+    /** Free-delivery refinement (seller-covered postage). Part of the cache
+     *  identity: a delivery-narrowed page must never be served for a request
+     *  without the refinement, or the facet and the results would disagree. */
+    freeDelivery?: boolean;
     /** Seller-rating floor (0-5). Part of the cache identity: a slate produced
      *  under a different floor must never be served for this one. */
     minSellerRating?: number;
@@ -94,6 +98,17 @@ export interface CachedSearchResult {
     embedderConfigured: boolean;
     searchEngineVersion?: string;
   };
+  /**
+   * Live-index "did you mean" — present ONLY when the primary FTS leg
+   * found nothing, the trigram leg did, and the server resolved the query
+   * to a canonical live term (the brand or first title token of the
+   * highest-similarity active row) above a confidence floor and differing
+   * from the query itself. Never fabricated: absent when no confident
+   * correction exists, so clients render correction copy from this — not
+   * from a fixture vocabulary — and a zero-result state can never claim a
+   * correction the live catalogue does not support.
+   */
+  correction?: { term: string; similarity: number };
   items: unknown[];
   /** Total matching rows for the query+filters, unblended by promoted
    *  slots — lets clients render a truthful result count instead of the
@@ -151,6 +166,9 @@ export interface PriceHistogramQueryParams {
     sustainableOnly?: boolean;
     includeSold?: boolean;
     acceptsOffers?: boolean;
+    /** Free-delivery refinement — the histogram domain must describe the same
+     *  delivery-narrowed set the results do; part of the cache identity. */
+    freeDelivery?: boolean;
     /** Seller-rating floor (0-5). Part of the histogram's cache identity: a
      *  distribution computed under a different floor is a different domain. */
     minSellerRating?: number;

@@ -4219,6 +4219,91 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId/save', async
   return { ok: true, saved: savedBy.length > 0, messageId, savedBy, savedAt };
 });
 
+// ── Saved messages collection ─────────────────────────────────────────
+// The discovery surface for per-message saves: the viewer's OWN saved
+// messages across every conversation they can access. Saves are per-user
+// rows, so this reads exactly what the actor saved — never another
+// participant's saves, and never a message the actor cannot see.
+// Keyset-paginated on (saved_at, message_id) DESC so a page boundary
+// neither repeats nor drops a row while new saves land mid-scroll.
+// Delete-for-everyone tombstones leave the collection (the save route's
+// own tombstone rule: a tombstone cannot be saved, and a saved message
+// that becomes a tombstone is gone, not a ghost row).
+app.get('/chat/messages/saved', async (request, reply) => {
+  const querySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    /** Keyset cursor: the saved_at of the last row of the previous page. */
+    before: z.string().min(1).max(60).optional(),
+    /** Keyset tiebreak: the message id of the last row of the previous page. */
+    beforeId: z.string().min(1).max(120).optional(),
+  });
+
+  const { limit, before, beforeId } = querySchema.parse(request.query ?? {});
+  const actorUserId = resolveAuthenticatedUserId(request);
+
+  const hasCursor = Boolean(before && beforeId);
+  const cursorClause = hasCursor
+    ? `AND (s.created_at, s.message_id) < ($2::timestamptz, $3::text)`
+    : '';
+  const params: unknown[] = [actorUserId];
+  if (hasCursor) params.push(before, beforeId);
+  params.push(limit + 1);
+
+  const result = await db.query<{
+    id: string;
+    conversation_id: string;
+    conversation_type: string;
+    conversation_title: string | null;
+    sender_user_id: string | null;
+    sender_username: string | null;
+    sender_display_name: string | null;
+    body: string;
+    created_at: string;
+    saved_at: string;
+  }>(
+    `SELECT m.id, m.conversation_id,
+            c.type AS conversation_type,
+            c.title AS conversation_title,
+            m.sender_user_id,
+            u.username AS sender_username,
+            u.display_name AS sender_display_name,
+            m.body,
+            m.created_at::text,
+            s.created_at::text
+     FROM chat_message_saves s
+     JOIN chat_messages m ON m.id = s.message_id
+     JOIN chat_conversations c ON c.id = m.conversation_id
+     LEFT JOIN users u ON u.id = m.sender_user_id
+     WHERE s.user_id = $1
+       AND m.deleted_for_everyone_at IS NULL
+       ${cursorClause}
+     ORDER BY s.created_at DESC, s.message_id DESC
+     LIMIT $${params.length}`,
+    params
+  );
+
+  const hasMore = result.rows.length > limit;
+  const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
+  const last = rows[rows.length - 1];
+
+  return {
+    ok: true,
+    messages: rows.map((r) => ({
+      id: r.id,
+      conversationId: r.conversation_id,
+      conversationType: r.conversation_type,
+      conversationTitle: r.conversation_title,
+      senderUserId: r.sender_user_id,
+      senderUsername: r.sender_username,
+      senderDisplayName: r.sender_display_name,
+      body: r.body,
+      createdAt: r.created_at,
+      savedAt: r.saved_at,
+    })),
+    nextCursor: hasMore && last ? { before: last.saved_at, beforeId: last.id } : null,
+  };
+});
+
 // ── Pinned messages ───────────────────────────────────────────────────
 // One pinned message per conversation. Group admins/owners can pin.
 // Pinning a new message replaces the previous pin (upsert on conversation_id).

@@ -27,6 +27,12 @@ import {
   reachRankMultiplierExpr,
 } from '../lib/sellerReach.js';
 import {
+  fetchActiveBumpUnits,
+  settleBumpLifecycle,
+  type ListingBumpRow,
+} from '../lib/listingBumps.js';
+import { loadWishlistLikeCounts } from '../lib/wishlistLikeCounts.js';
+import {
   listingImagePlaceholderByUrlSql,
   mediaAssetPlaceholderByIdSql,
   mediaAssetPlaceholderByUrlSql,
@@ -41,6 +47,8 @@ import {
 // profile hides Boards exactly as it hides Looks).
 import { lookVisibilityConditionSql } from './looks.js';
 import { privateProfileGateConditionSql } from '../lib/socialPrivacyGate.js';
+import { categoryFacetVocabulary } from '../lib/taxonomyValidation.js';
+import { calculatePlatformChargeGbp } from '../lib/orderPricing.js';
 
 type FeedRouteDependencies = {
   app: FastifyInstance;
@@ -66,6 +74,14 @@ export type ListingSummary = {
   title: string;
   description: string;
   priceGbp: number;
+  /**
+   * Platform buyer-protection fee at this price — the SAME derivation
+   * GET /listings and /search/listings emit (lib/orderPricing.ts's
+   * calculatePlatformChargeGbp), so the feed tile's fee-inclusive caption,
+   * the PDP commerce block and the checkout quote can never disagree.
+   * Server-computed only; clients never derive a rate client-side.
+   */
+  buyerProtectionFeeGbp?: number;
   imageUrl: string | null;
   images: string[];
   /** Canonical media records — derivatives, blurhash/LQIP, focal point. */
@@ -88,6 +104,16 @@ export type ListingSummary = {
   currentBidGbp?: number | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  Absent/NULL = undeclared: the tile states posture only, never a figure. */
+  shippingCostMinor?: number | null;
+  /**
+   * Wishlist ("like") count — the tile's social-proof signal. A real integer:
+   * 0 is a true zero (no likes yet). Emitted by every discovery wire so the
+   * tile can show demand; absent only on wires that predate this projection,
+   * never fabricated.
+   */
+  likes?: number;
   /**
    * Paid-placement disclosure — present only on units blended from an
    * active, billed promotion. Server-stamped; clients render the
@@ -97,6 +123,14 @@ export type ListingSummary = {
   disclosure?: typeof PROMOTED_DISCLOSURE;
   /** Present on promoted units only — the client posts it to /promotions/:id/click on tap-through. */
   promotionId?: string;
+  /**
+   * Bump marker (migration 423) — present only when the listing carries an
+   * active, paid bump. Server-stamped from the bump row; clients render the
+   * "Bumped" marker verbatim and never infer it. `bumpedUntil` is the ISO
+   * expiry — the marker dies with the row, fail-closed.
+   */
+  bumped?: boolean;
+  bumpedUntil?: string | null;
 };
 
 export type LookSummary = {
@@ -215,6 +249,7 @@ function toPromotedListingSummary(
     title: row.title,
     description: row.description ?? '',
     priceGbp: Number(row.price_gbp),
+    buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
     imageUrl: listingImageUrls(mediaItems, row.image_url)[0] ?? row.image_url,
     images: listingImageUrls(mediaItems, row.image_url),
     media: mediaItems,
@@ -263,12 +298,21 @@ async function fetchPromotedPlacements(
     readDb,
     placements.map((p) => p.listing.id)
   );
+  // Sponsored units carry the same tile social proof as organic ones — one
+  // batched like-count read for the whole placement set (GAP-SOCIAL-01).
+  const likeCounts = await loadWishlistLikeCounts(
+    readDb,
+    placements.map((p) => p.listing.id)
+  );
   return placements.map((placement) => ({
     placement,
-    data: toPromotedListingSummary(
-      placement,
-      mediaByListing.get(placement.listing.id) ?? []
-    ),
+    data: {
+      ...toPromotedListingSummary(
+        placement,
+        mediaByListing.get(placement.listing.id) ?? []
+      ),
+      likes: likeCounts.get(placement.listing.id) ?? 0,
+    },
   }));
 }
 
@@ -439,7 +483,11 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // (42P18) — and the listings-qualified cursor clause is invalid in the
     // posters/looks FROM scope.
     const listingsParams: unknown[] = cursor ? [cursor] : [];
-    const listingsCursorClause = cursor ? `AND listings.created_at < $1` : '';
+    const listingsCursorClause = cursor ? `AND listings.created_at < $1::timestamptz` : '';
+    // Cursor parameters bind as text (the wire carries ISO strings); every
+    // timestamptz comparison below casts the bound value explicitly. Without
+    // the cast Postgres rejects `timestamptz < text` (42883) and the whole
+    // page 500s — the mobile home's second-page fetch hit exactly this.
     // Bidirectional block exclusion in-SQL (not post-LIMIT, which would
     // shrink pages): hide listings from sellers the viewer blocked AND
     // from sellers who blocked the viewer.
@@ -454,18 +502,57 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
              OR (blocked_id = ${viewerSlot} AND blocker_id = listings.seller_id)
         )`;
     }
+    // Feed tuning (migration 427) — the viewer's category/brand mutes, in the
+    // same in-SQL exclusion shape as the block clause (never post-LIMIT). One
+    // batched read per page; a viewer with no mutes (or a guest) adds nothing
+    // to the query. Lowercased arrays against lowercased columns mirror the
+    // case-insensitive dedupe the mute route owns.
+    let feedMutesClause = '';
+    if (viewerUserId) {
+      const mutesResult = await readDb.query<{ kind: string; value: string }>(
+        `SELECT kind, value FROM feed_mutes WHERE user_id = $1`,
+        [viewerUserId],
+      );
+      const mutedCategories = mutesResult.rows
+        .filter((m) => m.kind === 'category')
+        .map((m) => m.value.trim().toLowerCase());
+      const mutedBrands = mutesResult.rows
+        .filter((m) => m.kind === 'brand')
+        .map((m) => m.value.trim().toLowerCase());
+      const predicates: string[] = [];
+      if (mutedCategories.length > 0) {
+        listingsParams.push(mutedCategories);
+        predicates.push(
+          `(listings.category IS NULL OR NOT (lower(listings.category) = ANY($${listingsParams.length}::text[])))`,
+        );
+      }
+      if (mutedBrands.length > 0) {
+        listingsParams.push(mutedBrands);
+        predicates.push(
+          `(listings.brand IS NULL OR NOT (lower(listings.brand) = ANY($${listingsParams.length}::text[])))`,
+        );
+      }
+      if (predicates.length > 0) {
+        feedMutesClause = `\n          AND ${predicates.join('\n          AND ')}`;
+      }
+    }
     listingsParams.push(limit);
     const listingsLimitSlot = `$${listingsParams.length}`;
 
     const tailParams: unknown[] = cursor ? [cursor] : [];
-    const postersCursorClause = cursor ? `AND posters.created_at < $1` : '';
+    // The cursor binds as slot $1 (tailParams = [cursor, limit]). Cast $1 — never
+    // the LIMIT slot: a cast on $2 would type `LIMIT $2` as timestamptz and
+    // Postgres rejects `LIMIT <timestamptz>` (42804).
+    const postersCursorClause = cursor ? `AND posters.created_at < $1::timestamptz` : '';
     tailParams.push(limit);
     const tailLimitSlot = `$${tailParams.length}`;
 
     // Looks bind their own list: cursor, then the viewer slot for the
     // visibility mirror, then the limit.
     const looksParams: unknown[] = cursor ? [cursor] : [];
-    const looksCursorClause = cursor ? `AND l.created_at < $${looksParams.length + 1}` : '';
+    // looksParams = [cursor, viewer?, limit] — the cursor is ALWAYS slot $1 here,
+    // regardless of how many slots follow. Cast $1, never the LIMIT slot.
+    const looksCursorClause = cursor ? `AND l.created_at < $1::timestamptz` : '';
     let looksViewerParam: number | null = null;
     if (viewerUserId) {
       looksParams.push(viewerUserId);
@@ -489,6 +576,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       original_price_gbp: number | string | null;
       shipping_method: string | null;
       shipping_payer: string | null;
+      shipping_cost_minor: number | null;
       created_at: string;
       auction_ends_at: string | null;
       auction_bid_count: number | null;
@@ -498,7 +586,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         SELECT listings.id, listings.seller_id, listings.title, listings.description,
           listings.price_gbp, listings.image_url, listings.status, listings.category,
           listings.brand, listings.size, listings.condition, listings.original_price_gbp,
-          listings.shipping_method, listings.shipping_payer,
+          listings.shipping_method, listings.shipping_payer, listings.shipping_cost_minor,
           listings.created_at,
           live_a.ends_at AS auction_ends_at,
           live_a.bid_count AS auction_bid_count,
@@ -509,6 +597,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         WHERE listings.status = 'active'
           ${reachExcludedSql('reach_u')}
           ${blockedClause}
+          ${feedMutesClause}
           ${listingsCursorClause}
         ORDER BY listings.created_at DESC
         LIMIT ${listingsLimitSlot}
@@ -523,6 +612,11 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     for (const [listingRowId, mediaItems] of mediaByListing) {
       imagesByListing.set(listingRowId, mediaItems.map(listingMediaImageUrl));
     }
+
+    // Tile social proof (GAP-SOCIAL-01): the like counts this wire used to
+    // omit. One batched read for the whole page; a listing with no likes
+    // simply emits 0, never a fabricated figure.
+    const likeCounts = await loadWishlistLikeCounts(readDb, listingIds);
 
     const postersResult = await readDb.query<{
       id: string;
@@ -589,6 +683,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           title: row.title,
           description: row.description,
           priceGbp: Number(row.price_gbp),
+          buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
           imageUrl: listingImageUrls(mediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
           images: imagesByListing.get(row.id) ?? (row.image_url ? [row.image_url] : []),
           media: mediaByListing.get(row.id) ?? [],
@@ -607,6 +702,8 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
               : Number(row.auction_current_bid_gbp),
           shippingMethod: row.shipping_method,
           shippingPayer: row.shipping_payer,
+          shippingCostMinor: row.shipping_cost_minor,
+          likes: likeCounts.get(row.id) ?? 0,
         },
       })),
       ...postersResult.rows.map((row) => ({
@@ -662,12 +759,136 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       data: entry.data,
     }));
 
+    // ── Bump re-surfacing (migration 423) ─────────────────────────────
+    // Active paid bumps lead the FIRST page — Vinted "Bump" semantics: the
+    // item goes back to the top of the feed for its paid window, carrying
+    // the honest server-stamped marker. The cursor is derived from organic
+    // createdAt and is unaffected, so pagination stays honest and later
+    // pages never re-serve a bump. Organic ids are excluded so a bumped
+    // listing already on this page is not duplicated. Any failure degrades
+    // to the organic page — a bump is additive, never load-bearing.
+    let baseItems = items;
+    if (!cursor) {
+      try {
+        await settleBumpLifecycle(db);
+        const organicListingIdsForBump = new Set(
+          sliced
+            .filter((entry) => entry.type === 'listing')
+            .map((entry) => String(entry.data.id))
+        );
+        const bumpRows = await fetchActiveBumpUnits(db, {
+          excludeListingIds: organicListingIdsForBump,
+          viewerUserId,
+          limit: 3,
+        });
+        if (bumpRows.length > 0) {
+          const bumpByListing = new Map<string, ListingBumpRow>(
+            bumpRows.map((b) => [b.listing_id, b])
+          );
+          const bumpListingIds = bumpRows.map((b) => b.listing_id);
+          const bumpMediaByListing = await loadListingMedia(readDb, bumpListingIds);
+          const bumpLikeCounts = await loadWishlistLikeCounts(readDb, bumpListingIds);
+          const bumpListingsResult = await readDb.query<{
+            id: string;
+            seller_id: string;
+            title: string;
+            description: string;
+            price_gbp: number | string;
+            image_url: string | null;
+            status: string;
+            category: string | null;
+            brand: string | null;
+            size: string | null;
+            condition: string | null;
+            original_price_gbp: number | string | null;
+            shipping_method: string | null;
+            shipping_payer: string | null;
+            shipping_cost_minor: number | null;
+            created_at: string;
+            auction_ends_at: string | null;
+            auction_bid_count: number | null;
+            auction_current_bid_gbp: number | string | null;
+          }>(
+            `
+              SELECT listings.id, listings.seller_id, listings.title, listings.description,
+                listings.price_gbp, listings.image_url, listings.status, listings.category,
+                listings.brand, listings.size, listings.condition, listings.original_price_gbp,
+                listings.shipping_method, listings.shipping_payer, listings.shipping_cost_minor,
+                listings.created_at,
+                live_a.ends_at AS auction_ends_at,
+                live_a.bid_count AS auction_bid_count,
+                live_a.current_bid_gbp AS auction_current_bid_gbp
+              FROM listings
+              LEFT JOIN auctions live_a ON live_a.listing_id = listings.id AND live_a.status = 'live'
+              WHERE listings.status = 'active'
+                AND listings.id = ANY($1::text[])
+            `,
+            [bumpListingIds]
+          );
+          // Serve in the bump rows' charged_at DESC order, skipping any
+          // listing whose row vanished between the two reads.
+          const bumpUnits = bumpListingsResult.rows
+            .map((row) => {
+              const bump = bumpByListing.get(row.id);
+              if (!bump) return null;
+              const media = bumpMediaByListing.get(row.id) ?? [];
+              return {
+                id: `listing:${row.id}`,
+                type: 'listing' as const,
+                rank: 0,
+                data: {
+                  id: row.id,
+                  sellerId: row.seller_id,
+                  title: row.title,
+                  description: row.description,
+                  priceGbp: Number(row.price_gbp),
+                  buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
+                  imageUrl: listingImageUrls(media, row.image_url)[0] ?? row.image_url,
+                  images: media.length > 0
+                    ? media.map(listingMediaImageUrl)
+                    : (row.image_url ? [row.image_url] : []),
+                  media,
+                  status: row.status,
+                  category: row.category,
+                  brand: row.brand,
+                  size: row.size,
+                  condition: row.condition,
+                  originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
+                  createdAt: row.created_at,
+                  auctionEndsAt: row.auction_ends_at,
+                  bidCount: row.auction_bid_count,
+                  currentBidGbp:
+                    row.auction_current_bid_gbp === null
+                      ? null
+                      : Number(row.auction_current_bid_gbp),
+                  shippingMethod: row.shipping_method,
+                  shippingPayer: row.shipping_payer,
+                  shippingCostMinor: row.shipping_cost_minor,
+                  likes: bumpLikeCounts.get(row.id) ?? 0,
+                  bumped: true,
+                  bumpedUntil: bump.expires_at,
+                },
+              };
+            })
+            .filter((unit): unit is NonNullable<typeof unit> => unit !== null);
+          if (bumpUnits.length > 0) {
+            baseItems = [
+              ...bumpUnits,
+              ...items.map((unit, idx) => ({ ...unit, rank: idx + 1 + bumpUnits.length })),
+            ];
+          }
+        }
+      } catch (bumpErr) {
+        request.log.warn({ err: bumpErr }, 'bump prepend failed for /feed/home');
+      }
+    }
+
     // ── Promoted ("Sponsored") slots ──────────────────────────────────
     // Paid placements are blended at a fixed slot rate AFTER the organic
     // page is composed — organic order and the cursor (derived from
     // organic createdAt) are unaffected. Daily-fee settlement happens
     // lazily inside fetchPromotedListingsForQuery.
-    let responseItems = items;
+    let responseItems = baseItems;
     try {
       const organicListingIds = new Set(
         sliced
@@ -688,7 +909,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           rank: 0,
           data,
         }));
-        const blended = blendPromotedIntoResultsWithServed(items, promotedUnits);
+        const blended = blendPromotedIntoResultsWithServed(baseItems, promotedUnits);
         responseItems = blended.items.map((unit, idx) => ({ ...unit, rank: idx + 1 }));
         // Served-impression facts — the blend's SERVED set, never the
         // candidate list. The blend drops every paid unit when the organic
@@ -844,6 +1065,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         title: row.title,
         description: row.description,
         priceGbp: Number(row.price_gbp),
+        buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
         imageUrl: listingImageUrls(mediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
         images: imagesByListing.get(row.id) ?? (row.image_url ? [row.image_url] : []),
         media: mediaByListing.get(row.id) ?? [],
@@ -878,10 +1100,10 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     const { limit, cursor } = followingQuerySchema.parse(request.query);
 
     const listingsCursorCondition = cursor
-      ? `AND l.created_at < $2`
+      ? `AND l.created_at < $2::timestamptz`
       : `AND l.created_at > NOW() - INTERVAL '7 days'`;
     const looksCursorCondition = cursor
-      ? `AND l.created_at < $2`
+      ? `AND l.created_at < $2::timestamptz`
       : `AND l.created_at > NOW() - INTERVAL '7 days'`;
     const cursorParams = cursor ? [request.authUser.userId, cursor, limit] : [request.authUser.userId, limit];
 
@@ -1103,6 +1325,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           title: row.title,
           description: row.description,
           priceGbp: Number(row.price_gbp),
+          buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
           imageUrl: listingImageUrls(mediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
           images: imagesByListing.get(row.id) ?? (row.image_url ? [row.image_url] : []),
           media: mediaByListing.get(row.id) ?? [],
@@ -1127,9 +1350,12 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
               : Number(row.auction_current_bid_gbp),
           shippingMethod: row.shipping_method,
           shippingPayer: row.shipping_payer,
+          // The like count the query already joins (COALESCE(li.like_count, 0));
+          // the wire simply never emitted it (GAP-SOCIAL-01).
+          likes: row.like_count,
           seller: row.seller_username
             ? {
-                id: row.seller_id,
+              id: row.seller_id,
                 username: row.seller_username,
                 avatar: null,
                 rating: null,
@@ -1184,7 +1410,9 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // Each source is queried independently with its own cursor condition so
     // we can paginate across types without skewing one source over another.
 
-    const listingCursorCondition = cursorCreatedAt ? `AND l.created_at < $1` : '';
+    const listingCursorCondition = cursorCreatedAt ? `AND l.created_at < $1::timestamptz` : '';
+    // (cursor casts — see the /feed/home note: bound cursor values are text
+    //  on the wire and must be cast explicitly or Postgres rejects the compare)
     const listingParams: Array<string | number> = cursorCreatedAt
       ? [cursorCreatedAt, overfetch]
       : [overfetch];
@@ -1249,7 +1477,10 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       });
     }
 
-    const genericCursorCondition = cursorCreatedAt ? `AND created_at < $1` : '';
+    // Tile social proof (GAP-SOCIAL-01) — same batched read as /feed/home.
+    const likeCounts = await loadWishlistLikeCounts(readDb, listingIds);
+
+    const genericCursorCondition = cursorCreatedAt ? `AND created_at < $1::timestamptz` : '';
 
     // posters + moodboards share one parameter list (cursor?, overfetch).
     const sharedSourceParams: Array<string | number> = cursorCreatedAt
@@ -1261,7 +1492,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // visibility mirror, then the overfetch limit.
     const discoverViewerId = request.authUser?.userId ?? null;
     const looksParams: Array<string | number> = cursorCreatedAt ? [cursorCreatedAt] : [];
-    const looksCursorCondition = cursorCreatedAt ? `AND l.created_at < $${looksParams.length + 1}` : '';
+    const looksCursorCondition = cursorCreatedAt ? `AND l.created_at < $${looksParams.length + 1}::timestamptz` : '';
     let looksViewerParam: number | null = null;
     if (discoverViewerId) {
       looksParams.push(discoverViewerId);
@@ -1417,6 +1648,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           title: row.title,
           description: row.description,
           priceGbp: Number(row.price_gbp),
+          buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
           imageUrl: images[0] ?? row.image_url,
           images,
           media: mediaByListing.get(row.id) ?? [],
@@ -1436,6 +1668,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
               : Number(row.auction_current_bid_gbp),
           shippingMethod: row.shipping_method,
           shippingPayer: row.shipping_payer,
+          likes: likeCounts.get(row.id) ?? 0,
         },
       });
     }
@@ -1693,5 +1926,176 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     }
 
     return { items: responseItems, nextCursor };
+  });
+
+  // GET /feed/evergreen — the home's evergreen entry blocks, aggregated
+  // over the WHOLE catalogue (Vinted's "Most popular categories" / "Best
+  // selling brands" grammar). The home's client-side brand tally described
+  // only the loaded feed page — a sample, not the catalogue — and live mode
+  // hid its counts rather than misstate them. This endpoint is the honest
+  // version: real counts, real covers, real destinations.
+  //
+  // Coverage semantics are fail-closed and stated in the payload:
+  //   - `coverage: 'sampled'` when a leg hit its scan bound — the block may
+  //     render, but the client must not present the counts as exhaustive;
+  //   - a leg with no active rows returns an empty block (the client drops
+  //     it — an entry never links to a dead end);
+  //   - brands are NOT vocabulary-resolved: listings.brand is open-market
+  //     free text (migration 413's recorded decision) and the brand resolver
+  //     canonicalises for WRITES, not for read-side grouping — grouping is
+  //     case-folded, first-seen display name wins, exactly like the client
+  //     tally it replaces.
+  //
+  // Public route (registered in isPublicRoute): the home renders for
+  // anonymous visitors, and every figure here is an aggregate of public
+  // active listings — no viewer-scoped fact leaks.
+  app.get('/feed/evergreen', async (_request, reply) => {
+    const EVERGREEN_SCAN_LIMIT = 20_000;
+    const BRAND_LIMIT = 8;
+    const CATEGORY_LIMIT = 10;
+    const MIN_DISTINCT_BRANDS = 3;
+    // Vinted's block is literally "BEST SELLING brands" — demand-side. The
+    // settled-sale definition is the repo's own (sellers.ts completed_sales:
+    // every settled order, not just a terminal state, so orders still inside
+    // the protection hold count). A brand with no settled sales cannot earn
+    // the claim, so it never appears under metric:'sales' — the leg falls
+    // back to supply-side listings when the sales pool is too thin, and the
+    // payload's `metric` field states which claim the chips actually make.
+    const MIN_SALES_BRANDS = 3;
+
+    try {
+      // One bounded scan serves both legs — the same active set, the same
+      // coverage window. brand/category come back as stored; the merge
+      // happens below (brands case-folded, categories through the taxonomy
+      // vocabulary so id-stored and display-name-stored rows land on one
+      // department).
+      const scan = await readDb.query<{ brand: string | null; category: string | null; image_url: string | null; created_at: string }>(
+        `
+          SELECT l.brand, l.category, l.image_url, l.created_at::text AS created_at
+          FROM listings l
+          ${reachJoinSql('reach_u', 'l.seller_id')}
+          WHERE l.status = 'active'
+            ${reachExcludedSql('reach_u')}
+          ORDER BY l.created_at DESC
+          LIMIT $1
+        `,
+        [EVERGREEN_SCAN_LIMIT],
+      );
+      const scanned = scan.rowCount ?? scan.rows.length;
+      const coverage = scanned >= EVERGREEN_SCAN_LIMIT ? 'sampled' : 'full';
+
+      // ── Sales leg: settled orders grouped by the brand of the sold
+      // listing. The brand comes from the listing row (orders carry
+      // listing_id, not brand), case-folded to match the supply-side
+      // grouping so the two legs never disagree about what "Nike" is.
+      const salesScan = await readDb.query<{ brand: string | null; sales: string | number }>(
+        `
+          SELECT LOWER(BTRIM(l.brand)) AS brand, COUNT(o.id)::int AS sales
+          FROM orders o
+          JOIN listings l ON l.id = o.listing_id
+          WHERE o.status IN ('paid', 'shipped', 'delivered', 'completed')
+            AND l.brand IS NOT NULL AND BTRIM(l.brand) <> ''
+          GROUP BY LOWER(BTRIM(l.brand))
+          ORDER BY sales DESC
+          LIMIT $1
+        `,
+        [BRAND_LIMIT * 4],
+      );
+      const salesByBrand = new Map<string, number>();
+      for (const row of salesScan.rows) {
+        if (!row.brand) continue;
+        salesByBrand.set(row.brand, Number(row.sales));
+      }
+      const salesLegUsable = salesByBrand.size >= MIN_SALES_BRANDS;
+
+      // ── Brands: case-folded tally, first-seen display name ──
+      const brandTally = new Map<string, { name: string; count: number; cover: string | null; newest: string }>();
+      for (const row of scan.rows) {
+        const name = row.brand?.trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        const entry = brandTally.get(key);
+        if (entry) {
+          entry.count += 1;
+          // The cover follows the NEWEST listing — a brand tile shows the
+          // freshest evidence of it, never a stale one.
+          if (row.created_at > entry.newest) {
+            entry.newest = row.created_at;
+            entry.cover = row.image_url;
+          }
+        } else {
+          brandTally.set(key, { name, count: 1, cover: row.image_url, newest: row.created_at });
+        }
+      }
+
+      let brands: Array<{ name: string; count: number; cover: string | null; sales?: number }>;
+      let brandMetric: 'sales' | 'listings';
+      if (salesLegUsable) {
+        // Demand-side claim: rank by settled sales. A brand needs BOTH a
+        // sale count and an active listing (the destination must resolve to
+        // something) — a sold-out brand links to a dead end otherwise.
+        const ranked = [...salesByBrand.entries()]
+          .map(([key, sales]) => ({ key, sales, supply: brandTally.get(key) }))
+          .filter((row) => row.supply !== undefined)
+          .sort((a, b) => b.sales - a.sales || a.key.localeCompare(b.key))
+          .slice(0, BRAND_LIMIT);
+        brands = ranked.map(({ key, sales, supply }) => ({
+          name: supply!.name,
+          count: supply!.count,
+          cover: supply!.cover,
+          sales,
+        }));
+        brandMetric = 'sales';
+      } else {
+        // Supply-side fallback: the sales pool is too thin to earn "best
+        // selling" — rank by active listings and say so in the payload.
+        brands = [...brandTally.values()]
+          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+          .slice(0, BRAND_LIMIT)
+          .map(({ name, count, cover }) => ({ name, count, cover }));
+        brandMetric = 'listings';
+      }
+
+      // ── Categories: taxonomy-merged department tally ──
+      const vocabulary = await categoryFacetVocabulary(readDb);
+      const categoryTally = new Map<string, { count: number; cover: string | null; newest: string }>();
+      for (const row of scan.rows) {
+        const raw = row.category?.trim();
+        if (!raw) continue;
+        const entry = vocabulary.get(raw.toLowerCase());
+        if (!entry) continue; // unmapped legacy spelling — not a department
+        const tally = categoryTally.get(entry.value);
+        if (tally) {
+          tally.count += 1;
+          if (row.created_at > tally.newest) {
+            tally.newest = row.created_at;
+            tally.cover = row.image_url;
+          }
+        } else {
+          categoryTally.set(entry.value, { count: 1, cover: row.image_url, newest: row.created_at });
+        }
+      }
+      const categories = [...categoryTally.entries()]
+        .map(([id, tally]) => ({ id, name: vocabulary.get(id.toLowerCase())?.label ?? id, count: tally.count, cover: tally.cover }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+        .slice(0, CATEGORY_LIMIT);
+
+      return {
+        ok: true,
+        coverage,
+        scanned,
+        // Which claim the brand chips make — 'sales' (settled orders, the
+        // Vinted "best selling" grammar) or 'listings' (supply-side
+        // fallback when the sales pool is too thin). The client reads this
+        // so the chip never overstates what the number is.
+        brandMetric,
+        brands: brands.length >= MIN_DISTINCT_BRANDS ? brands : [],
+        categories,
+      };
+    } catch (err) {
+      _request.log.warn({ err }, 'evergreen aggregate failed');
+      reply.code(503);
+      return { ok: false, error: 'Evergreen entries are temporarily unavailable', code: 'EVERGREEN_UNAVAILABLE' };
+    }
   });
 };

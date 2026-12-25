@@ -78,6 +78,14 @@ HARD_EXCLUDE_ACTIONS = frozenset({"not_interested", "report_content"})
 # Magnitude of the utility adjustment applied per matched topic directive.
 LESS_TOPIC_PENALTY = 0.18
 MORE_TOPIC_BOOST = 0.10
+# Magnitude of the positive utility boost for a candidate whose size exactly
+# matches one of the buyer's declared sizes (/me/sizes). Declared sizes are an
+# explicit fit signal — the buyer told us what fits — so matching listings
+# rise, but conservatively: only exact (token-canonicalised) matches boost, and
+# the boost never outweighs a strong behavioural affinity signal. A size the
+# buyer did not declare can never match, so the feed is never narrowed toward a
+# size they did not ask for.
+DECLARED_SIZE_BOOST = 0.08
 # Prefixed candidate tokens a directive label can match against directly
 # (e.g. a "Denim" topic matches a candidate's ``category:denim`` token).
 DIRECTIVE_PREFIXES = ("category", "brand", "size", "condition")
@@ -248,6 +256,32 @@ def _directive_utility_adjustment(
     return adjustment
 
 
+def _canonical_size(label: str) -> str:
+    """Canonical form of a size label for conservative exact matching.
+
+    Lowercases, extracts the alphanumeric tokens and sorts them, so "UK 9",
+    "uk  9" and "9 UK" all canonicalise identically. Deliberately conservative:
+    a size the buyer did not declare can never match.
+    """
+    return "_".join(sorted(TOKEN_PATTERN.findall(label.lower())))
+
+
+def _declared_size_set(payload: RecommendationRequest) -> set[str]:
+    return {
+        canonical
+        for canonical in (_canonical_size(label) for label in payload.declared_sizes)
+        if canonical
+    }
+
+
+def _declared_size_boost(candidate: CandidateItem, declared: set[str]) -> float:
+    """Positive utility boost when the candidate's size is one the buyer
+    declared. Exact match only — never a demotion, never a guess."""
+    if not declared or not candidate.size:
+        return 0.0
+    return DECLARED_SIZE_BOOST if _canonical_size(candidate.size) in declared else 0.0
+
+
 def _normalize_affinity(raw: float) -> float:
     return 1.0 - math.exp(-max(0.0, raw) / 5.0)
 
@@ -322,6 +356,7 @@ def extract_candidate_features(
         if event.action in HARD_EXCLUDE_ACTIONS
     }
     directives = _prepare_directives(payload)
+    declared_sizes = _declared_size_set(payload)
     eligible = [
         item
         for item in candidates
@@ -394,6 +429,7 @@ def extract_candidate_features(
                 + 0.06 * components["response_velocity"]
             )
         utility += _directive_utility_adjustment(tokens, directives)
+        utility += _declared_size_boost(candidate, declared_sizes)
         rows.append(
             {
                 "listing_id": candidate.listing_id,
@@ -423,6 +459,7 @@ def rank_recommendations(payload: RecommendationRequest) -> RecommendationRespon
         if event.action in HARD_EXCLUDE_ACTIONS
     }
     directives = _prepare_directives(payload)
+    declared_sizes = _declared_size_set(payload)
     unavailable_removed = sum(not item.available for item in candidates)
     explicit_removed = sum(
         item.available and item.listing_id in explicitly_excluded for item in candidates
@@ -504,6 +541,7 @@ def rank_recommendations(payload: RecommendationRequest) -> RecommendationRespon
                 + 0.06 * components["response_velocity"]
             )
         utility += _directive_utility_adjustment(tokens, directives)
+        utility += _declared_size_boost(candidate, declared_sizes)
         ranked.append(
             {
                 "candidate": candidate,

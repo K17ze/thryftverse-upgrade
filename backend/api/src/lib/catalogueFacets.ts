@@ -11,6 +11,55 @@ import { categoryFacetVocabulary } from './taxonomyValidation.js';
 
 const MAX_FACET_OPTIONS = 200;
 
+/**
+ * colour and material options are read out of listings.colour /
+ * listings.material — the generated columns migration 418 stores as the
+ * LOWERCASED declared value. That lowercase form is what the exact-match
+ * predicate compares against, so it has to stay the option `value`. It was
+ * never meant to be what a buyer reads: the rail used to show `burgundy`,
+ * `stainless steel`, `18k gold`, while eBay and Vinted both label these
+ * refinements with the proper name. The taxonomy already carries that name
+ * (migration 419's colour rows, 413's material rows), so the facet reads the
+ * label from the same vocabulary the composer picks from.
+ *
+ * This cannot change what a selection matches: the option value is still the
+ * stored form, and ListingFilterInput colours/materials are normalised to
+ * lowercase by the same helper the predicate binds. Only the display text is
+ * resolved. A value that is not in the vocabulary (free-text written before
+ * the vocabulary existed) keeps its own spelling rather than disappearing.
+ */
+async function vocabularyOptionLabels(
+  db: Pool,
+  dimension: ListingFacetDimension,
+): Promise<Map<string, string>> {
+  if (dimension !== 'colour' && dimension !== 'material') return new Map();
+  // Defensive: a caller whose db handle cannot serve this auxiliary read (a
+  // test double, a partially-mocked pool) must still get facets — the label
+  // lookup is display-only, so an unavailable vocabulary degrades to the
+  // stored value rather than failing the whole group.
+  let rows: { rows: Array<{ id: string; name: string; display_key: string }> };
+  try {
+    rows = await db.query<{ id: string; name: string; display_key: string }>(
+      `SELECT id, name, display_key
+       FROM taxonomy_nodes
+       WHERE is_active = true AND type = $1`,
+      [dimension],
+    );
+  } catch {
+    return new Map();
+  }
+  const labels = new Map<string, string>();
+  for (const row of rows?.rows ?? []) {
+    // The stored form is lower(name); every other spelling is accepted too so
+    // a legacy row that differs only in case still gets a readable label.
+    labels.set(row.name.toLowerCase(), row.name);
+    labels.set(row.id.toLowerCase(), row.name);
+    const prefixed = row.id.match(/^(?:colour|material)-(.+)$/)?.[1];
+    if (prefixed) labels.set(prefixed.toLowerCase(), row.name);
+  }
+  return labels;
+}
+
 export interface CatalogueFacetGroup {
   options: Array<{ value: string; label: string; count: number }>;
   matchLeg: ListingMatchLeg;
@@ -36,6 +85,13 @@ export interface CatalogueFacets {
     /** Declared-material options with self-relaxed counts (migration 413's
      *  vocabulary landing in listings.material). */
     materials: CatalogueFacetGroup;
+    /** Free-delivery facet — the eBay/Vinted "Free shipping" refinement.
+     *  A single boolean option ('free' = seller-covered postage) with a
+     *  whole-set self-relaxed count. Fail-closed: an unknown payer is not
+     *  a free claim, so the count states exactly the rows whose tile says
+     *  "seller covers postage" and the option is absent when there are
+     *  none — never a zero-count suggestion. */
+    shipping: CatalogueFacetGroup;
   };
 }
 
@@ -92,14 +148,56 @@ async function computeGroup(
       aggregateSql,
       [...args, MAX_FACET_OPTIONS + 1],
     );
+    const labels = await vocabularyOptionLabels(db, dimension);
     return {
       options: result.rows.slice(0, MAX_FACET_OPTIONS).map(({ value, count }) => ({
         value,
-        label: value.trim(),
+        label: labels.get(value.trim().toLowerCase()) ?? value.trim(),
         count,
       })),
       matchLeg: leg,
       truncated: result.rows.length > MAX_FACET_OPTIONS,
+    };
+  }
+  throw new Error('Catalogue facet retrieval has no match leg');
+}
+
+/**
+ * The shipping group is a boolean facet, not a column-value facet: one
+ * 'free' option counting seller-covered postage over the self-relaxed set
+ * (the shipping clause omitted — a selected "free delivery" never counts
+ * itself out). Same leg-escalation discipline as the column groups: a zero
+ * primary set escalates to the fallback leg; a zero final set discloses
+ * its leg. The count is the SAME `shipping_payer = 'seller'` fact the
+ * result-route predicate and the tile's postage claim read, so the chip
+ * count, the filter and the tiles can never disagree.
+ */
+async function computeShippingGroup(
+  db: Pool,
+  filters: ListingFilterInput,
+): Promise<CatalogueFacetGroup> {
+  const mode = listingQueryMode(filters.q);
+  const legs: ListingMatchLeg[] = mode === 'search' ? ['primary', 'fallback'] : ['browse'];
+  for (const leg of legs) {
+    const { conditions, args } = await buildListingPredicate(db, mode, leg, filters, 'shipping');
+    const result = await db.query<{ total: number; free: number }>(
+      `SELECT COUNT(DISTINCT l.id)::int AS total,
+              COUNT(DISTINCT l.id) FILTER (WHERE l.shipping_payer = 'seller')::int AS free
+       FROM listings l
+       LEFT JOIN users u ON u.id = l.seller_id
+       WHERE ${conditions.join(' AND ')}`,
+      args,
+    );
+    const row = result.rows[0];
+    const matched = row?.total;
+    if (matched === undefined) throw new Error('Catalogue facet aggregate returned no total');
+    if (matched === 0 && leg !== legs[legs.length - 1]) continue;
+    if (matched === 0) return { options: [], matchLeg: leg, truncated: false };
+    const free = row?.free ?? 0;
+    return {
+      options: free > 0 ? [{ value: 'free', label: 'Free delivery', count: free }] : [],
+      matchLeg: leg,
+      truncated: false,
     };
   }
   throw new Error('Catalogue facet retrieval has no match leg');
@@ -198,18 +296,19 @@ export async function computeCatalogueFacets(
   filters: ListingFilterInput,
 ): Promise<CatalogueFacets> {
   const normalized = { ...filters, q: filters.q?.trim() || undefined };
-  const [category, brands, sizes, conditions, colours, materials] = await Promise.all([
+  const [category, brands, sizes, conditions, colours, materials, shipping] = await Promise.all([
     computeCategoryGroup(db, normalized),
     computeGroup(db, normalized, 'brand'),
     computeGroup(db, normalized, 'size'),
     computeGroup(db, normalized, 'condition'),
     computeGroup(db, normalized, 'colour'),
     computeGroup(db, normalized, 'material'),
+    computeShippingGroup(db, normalized),
   ]);
   return {
     ok: true,
     scope: 'filtered_catalogue',
     countMeaning: 'all_other_supported_filters',
-    groups: { category, brands, sizes, conditions, colours, materials },
+    groups: { category, brands, sizes, conditions, colours, materials, shipping },
   };
 }

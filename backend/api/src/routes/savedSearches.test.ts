@@ -456,9 +456,11 @@ const LISTING = {
   size: "UK 9",
   condition: "Used - Excellent",
   price_gbp: "85.00",
-  // Fields the alert matcher needs for the offer/rating filters. The default row
-  // accepts offers and its seller is rated; individual cases override them.
+  // Fields the alert matcher needs for the offer/rating/delivery filters. The
+  // default row accepts offers, its seller is rated, and the seller covers
+  // postage; individual cases override them.
   accepts_offers: true,
+  shipping_payer: "seller",
   seller_rating: "4.80",
 };
 
@@ -729,6 +731,27 @@ test("matcher: openToOffers excludes sellers who opted out", () => {
   // Without the filter, an opted-out listing still matches.
   assert.equal(
     listingMatchesSavedSearch({ ...LISTING, accepts_offers: false }, { query: "", filters: {} }),
+    true,
+  );
+});
+
+test("matcher: freeDelivery excludes buyer-paid and undeclared postage", () => {
+  const search = { query: "", filters: { freeDelivery: true } };
+  // Seller-covered postage matches — the same `shipping_payer = 'seller'`
+  // fact the search predicate and the tile's postage claim read.
+  assert.equal(listingMatchesSavedSearch(LISTING, search), true);
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, shipping_payer: "buyer" }, search),
+    false,
+  );
+  // Fail-closed: an undeclared payer is not a free claim.
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, shipping_payer: null }, search),
+    false,
+  );
+  // Without the filter, any postage posture still matches.
+  assert.equal(
+    listingMatchesSavedSearch({ ...LISTING, shipping_payer: "buyer" }, { query: "", filters: {} }),
     true,
   );
 });

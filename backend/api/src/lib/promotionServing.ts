@@ -119,6 +119,9 @@ export interface PromotedListingRow {
    *  same market truth. NULL when undeclared / no live auction. */
   shipping_method: string | null;
   shipping_payer: string | null;
+  /** Seller-declared postage cost (migration 424) — carried so Sponsored
+   *  units emit the same postage truth organic rows do. NULL = undeclared. */
+  shipping_cost_minor: number | null;
   auction_ends_at: string | null;
   auction_bid_count: number | null;
   auction_current_bid_gbp: number | string | null;
@@ -754,6 +757,7 @@ export async function fetchPromotedListingsForQuery(
             l.id, l.seller_id, l.title, l.description, l.price_gbp,
             l.image_url, l.status, l.category, l.brand, l.size,
             l.condition, l.original_price_gbp, l.shipping_method, l.shipping_payer,
+            l.shipping_cost_minor,
             l.accepts_offers,
             l.colour, l.material,
             live_a.ends_at AS auction_ends_at,
@@ -788,6 +792,7 @@ export async function fetchPromotedListingsForQuery(
       original_price_gbp: row.original_price_gbp,
       shipping_method: row.shipping_method,
       shipping_payer: row.shipping_payer,
+      shipping_cost_minor: row.shipping_cost_minor,
       accepts_offers: row.accepts_offers,
       colour: row.colour ?? null,
       material: row.material ?? null,

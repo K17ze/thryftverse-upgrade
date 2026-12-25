@@ -48,6 +48,19 @@ import {
   PROMOTED_DISCLOSURE,
   type PromotedListingPlacement,
 } from '../lib/promotionServing.js';
+import { loadWishlistLikeCounts } from '../lib/wishlistLikeCounts.js';
+import { getActiveBumpsForListings } from '../lib/listingBumps.js';
+
+/**
+ * Confidence floor for the live "did you mean" correction. The trigram leg
+ * serves results from ~0.2 similarity; a CORRECTION is a stronger claim —
+ * it tells the buyer what they probably meant — so it waits for a clearly
+ * closer live term (0.35) and is suppressed when the best term is the
+ * buyer's own query restated. Below the floor the response simply carries no
+ * correction; clients fall back to honest zero-result recovery, never a
+ * fabricated suggestion.
+ */
+const CORRECTION_MIN_SIMILARITY = 0.35;
 
 type SearchExtendedRouteDependencies = {
   app: FastifyInstance;
@@ -100,6 +113,12 @@ export const searchListingsQuerySchema = z.object({
   sustainableOnly: listingWireBoolean,
   // eBay "Accepts offers" â€” listings.accepts_offers (migration 378).
   acceptsOffers: listingWireBoolean,
+  /** eBay/Vinted "Free delivery" refinement — seller-covered postage only
+   *  (`shipping_payer = 'seller'`, the same fact the tile's postage claim
+   *  reads). Server-side predicate: the facet count, the result page and
+   *  the tiles describe one delivery truth, over the WHOLE result set
+   *  instead of the loaded page. */
+  freeDelivery: listingWireBoolean,
   sort: z.enum(['relevance', 'recent', 'price_asc', 'price_desc', 'most_liked', 'ending_soon']).default('relevance'),
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
@@ -182,6 +201,11 @@ export async function computeSearchResults(
    *  page, the match count and the trgm fallback all describe them. */
   colours: string[] | undefined = undefined,
   materials: string[] | undefined = undefined,
+  /** eBay/Vinted "Free delivery" refinement — seller-covered postage only
+   *  (`shipping_payer = 'seller'`). Rides the shared predicate builder, so
+   *  the page, the match count and the trgm fallback all narrow to the same
+   *  delivery truth; the facet chip count comes from the same predicate. */
+  freeDelivery: boolean = false,
 ): Promise<Omit<CachedSearchResult, 'cachedAt' | 'fromCache' | 'stale'>> {
   const offset = (page - 1) * limit;
 
@@ -189,7 +213,7 @@ export async function computeSearchResults(
     q, category, categories, condition, conditions, size, brands, sizes,
     colours, materials,
     priceMin, priceMax, sustainableOnly, includeSold, acceptsOffers,
-    excludeListingIds,
+    excludeListingIds, freeDelivery,
   };
   const primaryPredicate = await buildListingPredicate(dbPool, 'search', 'primary', filterInput);
 
@@ -286,6 +310,7 @@ export async function computeSearchResults(
     material: string | null;
     shipping_method?: string | null;
     shipping_payer?: string | null;
+    shipping_cost_minor?: number | null;
     accepts_offers?: boolean | null;
     like_count?: string | number | null;
     ends_at?: string | null;
@@ -314,6 +339,7 @@ export async function computeSearchResults(
         l.material,
         l.shipping_method,
         l.shipping_payer,
+        l.shipping_cost_minor,
         l.accepts_offers,
         live_a.ends_at AS auction_ends_at,
         live_a.bid_count AS auction_bid_count,
@@ -354,6 +380,19 @@ export async function computeSearchResults(
   // Retain an already-read page if rows disappeared before the count query.
   if (total > 0 || result.rows.length > 0) {
     const mediaByListing = await loadListingMedia(
+      dbPool,
+      result.rows.map((row) => row.id),
+    );
+    // Tile social proof (GAP-SOCIAL-01): one batched like-count read for the
+    // whole page. The wire used to omit it even though `most_liked` sorts on it.
+    const likeCounts = await loadWishlistLikeCounts(
+      dbPool,
+      result.rows.map((row) => row.id),
+    );
+    // Active paid bumps (migration 423) — one batched read stamps the honest
+    // "Bumped" marker on the search wire, the same server truth the feed,
+    // browse and the web/mobile tile contracts use.
+    const bumpsByListing = await getActiveBumpsForListings(
       dbPool,
       result.rows.map((row) => row.id),
     );
@@ -403,6 +442,9 @@ export async function computeSearchResults(
           // the tile's "incl. protection" figure can never disagree with the
           // PDP's commerce block. Server-computed: clients never re-derive.
           buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
+          likes: likeCounts.get(row.id) ?? 0,
+          bumped: bumpsByListing.has(row.id) ? true : undefined,
+          bumpedUntil: bumpsByListing.get(row.id)?.expires_at ?? null,
           // Reputation rides the card itself (top-level contract), and the
           // existing seller block's nullable rating/reviewCount slots are
           // filled from the SAME standing so the two can never disagree.
@@ -418,6 +460,7 @@ export async function computeSearchResults(
               : Number(row.auction_current_bid_gbp),
           shippingMethod: row.shipping_method ?? null,
           shippingPayer: row.shipping_payer ?? null,
+          shippingCostMinor: row.shipping_cost_minor ?? null,
           openToOffers: row.accepts_offers ?? null,
           seller: row.seller_username
             ? {
@@ -483,6 +526,7 @@ export async function computeSearchResults(
     material: string | null;
     shipping_method?: string | null;
     shipping_payer?: string | null;
+    shipping_cost_minor?: number | null;
     accepts_offers?: boolean | null;
     auction_ends_at?: string | null;
     auction_bid_count?: number | null;
@@ -495,7 +539,7 @@ export async function computeSearchResults(
         seller_reviews.review_count AS seller_feedback_count,
         l.brand, l.size, l.condition, l.category,
         l.colour, l.material,
-        l.shipping_method, l.shipping_payer, l.accepts_offers,
+        l.shipping_method, l.shipping_payer, l.shipping_cost_minor, l.accepts_offers,
         live_a.ends_at AS auction_ends_at,
         live_a.bid_count AS auction_bid_count,
         live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
@@ -531,12 +575,67 @@ export async function computeSearchResults(
     dbPool,
     fallback.rows.map((row) => row.id),
   );
+  // Tile social proof (GAP-SOCIAL-01) — same batched read as the primary leg.
+  const fallbackLikeCounts = await loadWishlistLikeCounts(
+    dbPool,
+    fallback.rows.map((row) => row.id),
+  );
+  // Active paid bumps — the typo-served fallback leg carries the same
+  // server-stamped marker as the primary leg.
+  const fallbackBumpsByListing = await getActiveBumpsForListings(
+    dbPool,
+    fallback.rows.map((row) => row.id),
+  );
   // Honest disclosure: 'fts_no_matches_trgm' only when the trigram
   // similarity clauses were actually part of the fallback query â€”
   // sub-3-character queries ran substring matching alone.
   const fallbackReason: RetrievalFallbackReason = useTrgmFallback
     ? 'fts_no_matches_trgm'
     : 'fts_no_matches_ilike_fallback';
+  // Live-index "did you mean" (GAP-SPELL-01): the primary FTS leg found
+  // nothing, but the trigram leg did — the query approximates something
+  // that exists in the live catalogue. Name it: the canonical term of the
+  // highest-similarity active row (brand first, then the title's first
+  // token). Emitted only above a confidence floor and only when it differs
+  // from the query — never a fabricated correction, never a restatement of
+  // the buyer's own words. A failed correction read never fails the search:
+  // the typo-served results stand on their own.
+  let correction: { term: string; similarity: number } | undefined;
+  if (useTrgmFallback && fallback.rows.length > 0) {
+    try {
+      const correctionResult = await dbPool.query<{ term: string | null; sim: number }>(
+        `SELECT
+           COALESCE(NULLIF(BTRIM(l.brand), ''), NULLIF(split_part(BTRIM(l.title), ' ', 1), '')) AS term,
+           MAX(GREATEST(
+             similarity(f_unaccent(l.title), f_unaccent($1)),
+             similarity(f_unaccent(COALESCE(l.brand, '')), f_unaccent($1))
+           ))::float8 AS sim
+         FROM listings l
+         WHERE l.status = 'active'
+           AND (
+             f_unaccent(l.title) % f_unaccent($1)
+             OR f_unaccent(COALESCE(l.brand, '')) % f_unaccent($1)
+           )
+         GROUP BY 1
+         ORDER BY sim DESC
+         LIMIT 1`,
+        [q],
+      );
+      const best = correctionResult.rows[0];
+      const term = best?.term?.trim();
+      if (
+        best &&
+        term &&
+        best.sim >= CORRECTION_MIN_SIMILARITY &&
+        term.toLowerCase() !== q.trim().toLowerCase()
+      ) {
+        correction = { term, similarity: Math.round(best.sim * 100) / 100 };
+      }
+    } catch {
+      // Degraded correction read — the results carry no correction claim.
+    }
+  }
+
   const retrievalMeta: RetrievalMeta = {
     method: 'lexical',
     fallbackReason,
@@ -554,6 +653,7 @@ export async function computeSearchResults(
       fallback: true,
     },
     retrievalMeta,
+    correction,
     items: fallback.rows.map((row) => {
       // Same joined aggregate, same mapping as the primary leg â€” a typo-served
       // card states the seller's standing exactly like a lexical one.
@@ -578,6 +678,9 @@ export async function computeSearchResults(
         colour: row.colour,
         material: row.material,
         buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
+        likes: fallbackLikeCounts.get(row.id) ?? 0,
+        bumped: fallbackBumpsByListing.has(row.id) ? true : undefined,
+        bumpedUntil: fallbackBumpsByListing.get(row.id)?.expires_at ?? null,
         sellerRating: standing.sellerRating,
         sellerFeedbackCount: standing.sellerFeedbackCount,
         // Same live-auction + postage projection as the primary leg.
@@ -589,6 +692,7 @@ export async function computeSearchResults(
             : Number(row.auction_current_bid_gbp),
         shippingMethod: row.shipping_method ?? null,
         shippingPayer: row.shipping_payer ?? null,
+        shippingCostMinor: row.shipping_cost_minor ?? null,
         openToOffers: row.accepts_offers ?? null,
         seller: row.seller_username
           ? {
@@ -646,6 +750,11 @@ const priceHistogramQuerySchema = z.object({
   includeSold: listingWireBoolean,
   sustainableOnly: listingWireBoolean,
   acceptsOffers: listingWireBoolean,
+  /** Free-delivery refinement, same wire contract as /search/listings — the
+   *  histogram domain must describe the same delivery-narrowed set the
+   *  results do, or the price bars would span a catalogue the buyer is not
+   *  looking at. */
+  freeDelivery: listingWireBoolean,
   /** Seller-rating floor, same wire contract as /search/listings. The facet and
    *  histogram statements must narrow to the SAME seller set the results do, or
    *  the counts and the price domain would describe a catalogue the buyer is not
@@ -803,6 +912,11 @@ type SearchListingItem = {
    *  owns the formula; the tile's inclusive figure reads this, never a
    *  client-side rate. */
   buyerProtectionFeeGbp: number;
+  /** Wishlist ("like") count — the tile's social-proof signal. A real
+   *  integer: 0 means no likes, never "unknown". Batch-loaded per page
+   *  (lib/wishlistLikeCounts.ts), so every card states the same demand
+   *  figure the heart on the tile shows. */
+  likes: number;
   /** Live-auction + declared-postage projection â€” NULL when the row
    *  carries no live auction or declaration (never fabricated). */
   auctionEndsAt: string | null;
@@ -810,6 +924,9 @@ type SearchListingItem = {
   currentBidGbp: number | null;
   shippingMethod: string | null;
   shippingPayer: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  NULL = undeclared: the tile states posture only, never a figure. */
+  shippingCostMinor: number | null;
   /** Seller offer opt-out (migration 378) â€” boolean when the row declared
    *  it, null on promoted-unit passthroughs that predate the column. */
   openToOffers: boolean | null;
@@ -823,12 +940,17 @@ type SearchListingItem = {
   disclosure?: string;
   /** Present on promoted units only â€” the client posts it to /promotions/:id/click on tap-through. */
   promotionId?: string;
+  /** Active paid bump (migration 423) â€” server-stamped from the bump row;
+   *  `bumpedUntil` is the ISO expiry. No row â‡’ absent â‡’ no marker. */
+  bumped?: boolean;
+  bumpedUntil?: string | null;
 };
 
 function toPromotedSearchItem(
   placement: PromotedListingPlacement,
   media: ListingMediaItem[],
   standing: ListingSellerStanding,
+  likeCounts: Map<string, number>,
 ): SearchListingItem {
   const row = placement.listing;
   return {
@@ -852,6 +974,8 @@ function toPromotedSearchItem(
     colour: row.colour ?? null,
     material: row.material ?? null,
     buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
+    // Sponsored units carry the same tile social proof as organic ones.
+    likes: likeCounts.get(row.id) ?? 0,
     // Sponsored units carry the same market/postage projection as organic
     // rows â€” a promoted listing under a live auction must not render
     // less truthfully than its neighbours. The standing comes from the same
@@ -865,6 +989,7 @@ function toPromotedSearchItem(
         : Number(row.auction_current_bid_gbp),
     shippingMethod: row.shipping_method ?? null,
     shippingPayer: row.shipping_payer ?? null,
+    shippingCostMinor: row.shipping_cost_minor ?? null,
     openToOffers: row.accepts_offers ?? null,
     sellerRating: standing.sellerRating,
     sellerFeedbackCount: standing.sellerReviewCount,
@@ -982,13 +1107,33 @@ export const registerSearchExtendedRoutes = ({
         readDb,
         placements.map((p) => p.listing.id),
       );
-      const promotedItems = placements.map((p) =>
-        toPromotedSearchItem(
+      // Sponsored units carry the same tile social proof as organic ones —
+      // one batched like-count read for the whole placement set.
+      const likeCounts = await loadWishlistLikeCounts(
+        readDb,
+        placements.map((p) => p.listing.id),
+      );
+      // A bumped listing served through a Sponsored slot still carries its
+      // bump marker â€” one batched read over the placement set, stamped onto
+      // the freshly-built units so the two paid facts never contradict.
+      const bumpsByListing = await getActiveBumpsForListings(
+        readDb,
+        placements.map((p) => p.listing.id),
+      );
+      const promotedItems = placements.map((p) => {
+        const item = toPromotedSearchItem(
           p,
           mediaByListing.get(p.listing.id) ?? [],
           standings.get(p.listing.id)!,
-        ),
-      );
+          likeCounts,
+        );
+        const bump = bumpsByListing.get(p.listing.id);
+        if (bump) {
+          item.bumped = true;
+          item.bumpedUntil = bump.expires_at;
+        }
+        return item;
+      });
       const { items: blended, served } = blendPromotedIntoResultsWithServed(
         items,
         promotedItems,
@@ -1033,7 +1178,7 @@ export const registerSearchExtendedRoutes = ({
   };
 
   app.get('/search/listings', async (request) => {
-    const { q, limit, category, condition, size, categories, conditions, brands, sizes, colours, materials, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, minSellerRating, sort, page, facetEncoding } =
+    const { q, limit, category, condition, size, categories, conditions, brands, sizes, colours, materials, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, minSellerRating, sort, page, facetEncoding, freeDelivery } =
       searchListingsQuerySchema.parse(request.query);
     const searchPolicyVersion = 'listing-search-postgres-v3.2';
     const startTime = Date.now();
@@ -1158,6 +1303,7 @@ export const registerSearchExtendedRoutes = ({
         acceptsOffers,
         minSellerRating,
         includeSold,
+        freeDelivery,
         viewerExclusionHash,
       },
       sort,
@@ -1170,23 +1316,27 @@ export const registerSearchExtendedRoutes = ({
       const freshResult = await computeSearchResults(
         readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
         searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
-        minSellerRating, excludedListingIds, colourList, materialList,
+        minSellerRating, excludedListingIds, colourList, materialList, freeDelivery,
       );
       await setCachedSearchResult(redis, cacheParams, freshResult);
     };
 
     const cached = await getCachedOrRevalidate(redis, cacheParams, revalidate);
     const cachedItems = (cached?.items ?? []) as SearchListingItem[];
-    // A cache entry written before this deploy predates the reputation fields
-    // (60s TTL, 120s grace). Serving it would emit cards with no seller
-    // standing â€” the exact gap this change closes â€” so it is recomputed once
-    // and overwritten rather than patched with a fabricated null/0. Cached
+    // A cache entry written before this deploy predates the reputation and
+    // like-count fields (GAP-SOCIAL-01). (60s TTL, 120s grace). Serving it
+    // would emit cards with no seller standing and no tile social proof, so it
+    // is recomputed once and overwritten rather than patched with a fabricated
+    // null/0. Cached
     // results from an older retrieval policy may also contain broadened
     // matches for an out-of-range exact page; those are recomputed too.
-    const cacheHasReputationFacts = cachedItems.every(
-      (item) => 'sellerRating' in item && 'sellerFeedbackCount' in item,
+    const cacheHasCurrentCardFacts = cachedItems.every(
+      (item) =>
+        'sellerRating' in item &&
+        'sellerFeedbackCount' in item &&
+        'likes' in item,
     );
-    if (cached?.decision?.policyVersion === searchPolicyVersion && cacheHasReputationFacts) {
+    if (cached?.decision?.policyVersion === searchPolicyVersion && cacheHasCurrentCardFacts) {
       const responseTimeMs = Date.now() - startTime;
       const zeroResults = (cached.total ?? cachedItems.length) === 0;
 
@@ -1211,7 +1361,7 @@ export const registerSearchExtendedRoutes = ({
     const computed = await computeSearchResults(
       readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
       searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
-      minSellerRating, excludedListingIds, colourList, materialList,
+      minSellerRating, excludedListingIds, colourList, materialList, freeDelivery,
     );
 
     const responseTimeMs = Date.now() - startTime;
@@ -1271,6 +1421,7 @@ export const registerSearchExtendedRoutes = ({
         includeSold: p.includeSold,
         sustainableOnly: p.sustainableOnly,
         acceptsOffers: p.acceptsOffers,
+        freeDelivery: p.freeDelivery,
         minSellerRating: p.minSellerRating,
       });
     } catch (err) {
@@ -1326,6 +1477,7 @@ export const registerSearchExtendedRoutes = ({
       includeSold: p.includeSold,
       sustainableOnly: p.sustainableOnly,
       acceptsOffers: p.acceptsOffers,
+      freeDelivery: p.freeDelivery,
       minSellerRating: p.minSellerRating,
     };
 
@@ -1350,6 +1502,7 @@ export const registerSearchExtendedRoutes = ({
         includeSold: p.includeSold,
         sustainableOnly: p.sustainableOnly,
         acceptsOffers: p.acceptsOffers,
+        freeDelivery: p.freeDelivery,
         minSellerRating: p.minSellerRating,
       },
     };

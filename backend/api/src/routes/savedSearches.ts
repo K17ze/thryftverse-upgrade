@@ -54,6 +54,9 @@ const savedSearchFiltersSchema = z
     /** "Open to offers" facet (migration 378) — a seller who opted out can never
      *  match a saved search that asked for offers. */
     openToOffers: z.boolean().optional(),
+    /** "Free delivery" refinement — seller-covered postage only; a buyer-paid
+     *  row can never match a saved search that asked for free delivery. */
+    freeDelivery: z.boolean().optional(),
     /** Seller-rating floor (0-5), same strict semantics as browse/search: unrated
      *  sellers are excluded even at 0. Persisted so an alert can never fire on a
      *  listing the surface would have filtered out. */
@@ -78,9 +81,10 @@ const MATCHABLE_FILTER_KEYS = [
   'maxPrice',
   'priceMin',
   'priceMax',
-  // A saved search needs at least one MATCHABLE constraint; these two are matched
+  // A saved search needs at least one MATCHABLE constraint; these are matched
   // below, so a filter-only "4★ sellers, open to offers" subscription is valid.
   'openToOffers',
+  'freeDelivery',
   'minSellerRating',
 ] as const;
 
@@ -187,6 +191,10 @@ type ListingMatchRow = {
   size: string | null;
   /** Offer opt-out (migration 378) — `openToOffers` must honour it. */
   accepts_offers: boolean | null;
+  /** Who pays postage — `freeDelivery` saved searches must honour it; the
+   *  same `shipping_payer = 'seller'` fact the search predicate and the
+   *  tile's postage claim read. */
+  shipping_payer: string | null;
   /** Published-review average for the seller, null when unrated. Read from the
    *  same shared aggregate the cards project so a rating floor in a saved search
    *  cannot alert on a seller the browse surface would have excluded. */
@@ -317,6 +325,13 @@ export function listingMatchesSavedSearch(
     return false;
   }
 
+  // "Free delivery": the buyer explicitly asked for seller-covered postage, so
+  // a buyer-paid (or undeclared — fail-closed) row cannot match. Same
+  // `shipping_payer = 'seller'` fact the search predicate and the tile read.
+  if (filters.freeDelivery === true && listing.shipping_payer !== 'seller') {
+    return false;
+  }
+
   // Seller-rating floor: identical semantics to `/listings` and `/search/listings`
   // — unrated sellers are excluded at EVERY floor, including 0 ("no rating is not
   // a good rating"). Comparison uses the unrounded average.
@@ -348,7 +363,7 @@ export async function evaluateSavedSearchAlertsForListing({
 }): Promise<{ evaluated: number; notified: number }> {
   const listingResult = await db.query<ListingMatchRow>(
     `SELECT l.id, l.seller_id, l.title, l.description, l.brand, l.category, l.size,
-            l.condition, l.price_gbp::text, l.accepts_offers,
+            l.condition, l.price_gbp::text, l.accepts_offers, l.shipping_payer,
             seller_reviews.avg_rating AS seller_rating
        FROM listings l
        ${publishedReviewJoinSql('l.seller_id')}
@@ -456,7 +471,68 @@ export const registerSavedSearchRoutes = ({
       [actorUserId],
     );
 
-    return { ok: true, searches: result.rows.map(toSavedSearchPayload) };
+    // ── Vinted's "new items" counter ──────────────────────────────────
+    //
+    // The alert path (evaluateSavedSearchAlertsForListing) already owns the
+    // match semantics — `listingMatchesSavedSearch` over the same row shape
+    // the published-review join produces. This counter runs that SAME
+    // function in memory over recent candidates, so a badge can never claim
+    // a match the alert would not have notified on (or vice versa).
+    //
+    // Baseline per search: the last alert sent, else the last edit, else
+    // the save instant — the closest truthful "new since" the row carries
+    // (Vinted's exact counter keys on a per-view stamp this table does not
+    // have; the label stays the honest "N new"). The candidate window is
+    // the 1000 most recent active listings past the oldest baseline: on a
+    // larger catalogue the counter under-reads very old baselines rather
+    // than scanning everything — fail-closed in the honest direction.
+    const searches = result.rows;
+    const newItemCounts = new Map<string, number>();
+    if (searches.length > 0) {
+      const baselines = searches.map((s) =>
+        s.last_notified_at
+          ? new Date(s.last_notified_at).getTime()
+          : s.updated_at
+            ? new Date(s.updated_at).getTime()
+            : new Date(s.created_at).getTime(),
+      );
+      const minBaseline = new Date(Math.min(...baselines)).toISOString();
+
+      const candidates = await db.query<ListingMatchRow & { created_at: string }>(
+        `SELECT l.id, l.seller_id, l.title, l.description, l.brand, l.category, l.size,
+                l.condition, l.price_gbp::text, l.accepts_offers, l.shipping_payer,
+                l.created_at,
+                seller_reviews.avg_rating AS seller_rating
+           FROM listings l
+           ${publishedReviewJoinSql('l.seller_id')}
+          WHERE l.status = 'active' AND l.created_at > $1
+          ORDER BY l.created_at DESC
+          LIMIT 1000`,
+        [minBaseline],
+      );
+
+      for (let i = 0; i < searches.length; i += 1) {
+        const search = searches[i];
+        const baselineMs = baselines[i];
+        let count = 0;
+        for (const candidate of candidates.rows) {
+          // The alert path never notifies a seller on their own listing
+          // (user_id <> seller) — the counter honours the same exclusion.
+          if (candidate.seller_id === actorUserId) continue;
+          if (new Date(candidate.created_at).getTime() <= baselineMs) continue;
+          if (listingMatchesSavedSearch(candidate, search)) count += 1;
+        }
+        newItemCounts.set(search.id, count);
+      }
+    }
+
+    return {
+      ok: true,
+      searches: searches.map((row) => ({
+        ...toSavedSearchPayload(row),
+        newItemCount: newItemCounts.get(row.id) ?? 0,
+      })),
+    };
   });
 
   app.post('/users/me/saved-searches', async (request, reply) => {

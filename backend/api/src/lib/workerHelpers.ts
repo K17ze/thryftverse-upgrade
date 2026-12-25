@@ -140,6 +140,9 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
   // preference gate. Mirrors the index.ts copy of this mapper; keep the two
   // in sync.
   if (eventType === 'smart_sell_decision') return 'offers';
+  // A seller-shared coupon (coupon-blast) is a purchase incentive — the
+  // buyer's `offers` preference gates it exactly like the offer lifecycle.
+  if (eventType === 'coupon_blast') return 'offers';
 
   // Orders and resolution (transactional commerce)
   if (eventType.startsWith('order_')) return 'orderUpdates';
@@ -156,6 +159,14 @@ export function mapEventToPushCategory(eventType: string): NotificationPushCateg
   // item interest, opted into via the wishlist category. Keep in sync with
   // the index.ts copy of this mapper.
   if (eventType === 'interest_relisted') return 'wishlist';
+  // A seller answering a buyer's "In Search Of" request with a listing they
+  // have is the same class of item-interest push: the buyer posted explicit
+  // demand, opted into via the wishlist category.
+  if (eventType === 'wanted_item_response') return 'wishlist';
+  // The seller-side mirror: a new request matches the seller's own brand.
+  // Same opt-in class — a seller who wants demand alerts for their stock
+  // has opted into the wishlist category.
+  if (eventType === 'wanted_item_match') return 'wishlist';
 
   // Auction alerts — the full auction_* family (outbid, won, ending soon,
   // bid received, cancelled, reserve not met, sold, payment expired).
@@ -316,7 +327,7 @@ export function mapEventTypeToChannelId(eventType: string): string {
   if (eventType.startsWith('auction_') || eventType === 'live_outbid') return 'auctions';
   if (eventType === 'chat_message' || eventType.startsWith('support.')) return 'messages';
   if (eventType === 'new_follower' || eventType === 'new_listing_from_followed_seller' || eventType.startsWith('review_') || eventType === 'live_started' || eventType === 'look_commented' || eventType === 'look_comment_replyed') return 'social';
-  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 'news';
+  if (eventType === 'price_drop' || eventType === 'saved_search_match' || eventType.startsWith('offer_') || eventType === 'coupon_blast' || eventType === 'generic' || eventType === 'safety_outcome' || eventType === 'ops_alert' || eventType.startsWith('scheduled_publication_') || eventType.startsWith('listing_scheduled_') || eventType === 'listing_auto_relisted') return 'news';
   if (eventType === 'resolution_opened' || eventType === 'resolution_status_changed') return 'orders';
   // Smart Sell decisions ride the orders channel — mirrors the index.ts
   // copy of this mapper.

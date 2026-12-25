@@ -104,6 +104,11 @@ const isFallbackCount = (text: string) =>
   isCountQuery(text) &&
   text.includes("POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title)))");
 const isMediaQuery = (text: string) => text.includes("FROM listing_images");
+// GAP-SOCIAL-01: the batched tile like-count read (lib/wishlistLikeCounts.ts).
+const isLikeCountQuery = (text: string) =>
+  text.includes("FROM interactions") &&
+  text.includes("action = 'wishlist'") &&
+  text.includes("listing_id = ANY");
 
 function empty<T extends QueryResultRow>(): QueryResult<T> {
   return { rows: [] as T[], rowCount: 0 } as QueryResult<T>;
@@ -313,9 +318,14 @@ test("every card carries the two reputation fields from ONE joined aggregate rea
   );
   assert.equal(
     db.calls.length,
-    3,
-    "page + truthful count + media projection — no query per card",
+    4,
+    "page + truthful count + media projection + batched like counts — no query per card",
   );
+  // GAP-SOCIAL-01: the tile like-count read is ONE batched statement for the
+  // whole page (interactions, action='wishlist', listing_id = ANY(...)) — it
+  // must never become a per-card query.
+  const likeCountCalls = db.calls.filter((call) => isLikeCountQuery(call.text));
+  assert.equal(likeCountCalls.length, 1, "the like counts ride one batched read");
 
   // The join sits above the page's LIMIT for an unfiltered read, so at most
   // `limit` sellers are probed; the plan note in the route documents the

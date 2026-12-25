@@ -94,6 +94,9 @@ export const listingPatchSchema = z.object({
   returnPolicy: listingReturnPolicySchema.nullable().optional(),
   scheduledAt: listingScheduledAtSchema.nullable().optional(),
   autoRelistMax: listingAutoRelistMaxSchema.optional(),
+  // Seller-declared postage cost (migration 424) — GBP minor units, nullable:
+  // writing null clears the declaration back to undeclared (posture-only).
+  shippingCostMinor: z.number().int().min(0).max(100_000).nullable().optional(),
   // ── Media manifest (edit-listing save) ──────────────────────────────
   // The edit flow sends the full desired media state: final order of
   // listing_images row ids, remote rows to delete, and the row that should
@@ -164,6 +167,7 @@ export const LISTING_EDIT_PATCH_COLUMNS: Record<keyof ListingEditPatch, string> 
   returnPolicy: 'return_policy',
   scheduledAt: 'scheduled_at',
   autoRelistMax: 'auto_relist_max',
+  shippingCostMinor: 'shipping_cost_minor',
 };
 
 /** Patch keys backed by JSONB columns — serialised explicitly on write;

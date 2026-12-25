@@ -148,12 +148,25 @@ const isFollowingLooksQuery = (t: string) =>
   t.includes('JOIN user_follows uf ON uf.following_id = l.creator_id');
 const isTrendingQuery = (t: string) =>
   t.includes('FROM listings l') && t.includes('listing_events');
+const isEvergreenScan = (t: string) =>
+  t.includes('FROM listings l') && t.includes('ORDER BY l.created_at DESC');
+const isCategoryVocabularyQuery = (t: string) =>
+  t.includes('FROM taxonomy_nodes') && t.includes("type = 'category'");
+const isEvergreenSalesQuery = (t: string) =>
+  t.includes('FROM orders o') && t.includes("status IN ('paid', 'shipped', 'delivered', 'completed')");
 
 interface FeedStubOptions {
   organicCount?: number;
   promotedCount?: number;
   followingListings?: Array<{ id: string; created_at: string }>;
   followingLooks?: Array<{ id: string; created_at: string }>;
+  /** The evergreen scan's rows — brand/category mix for the aggregate lock. */
+  evergreenRows?: Array<{ brand: string | null; category: string | null; image_url: string | null; created_at: string }>;
+  /** The taxonomy vocabulary the category merge reads. */
+  evergreenVocabulary?: Array<{ id: string; display_key: string; name: string; synonyms: string[] | null }>;
+  /** The settled-sales leg's rows — brand → sales count for the demand-side
+   *  lock. Absent/empty = the sales pool is too thin (supply-side fallback). */
+  evergreenSales?: Array<{ brand: string; sales: number }>;
 }
 
 function createFeedStub(options: FeedStubOptions = {}) {
@@ -216,6 +229,18 @@ function createFeedStub(options: FeedStubOptions = {}) {
     }
     if (isPostersQuery(text)) return { rows: [], rowCount: 0 };
     if (isTrendingQuery(text)) return { rows: [], rowCount: 0 };
+    if (isEvergreenScan(text)) {
+      const rows = options.evergreenRows ?? [];
+      return { rows, rowCount: rows.length };
+    }
+    if (isEvergreenSalesQuery(text)) {
+      const rows = (options.evergreenSales ?? []).map((r) => ({ brand: r.brand, sales: r.sales }));
+      return { rows, rowCount: rows.length };
+    }
+    if (isCategoryVocabularyQuery(text)) {
+      const rows = options.evergreenVocabulary ?? [];
+      return { rows, rowCount: rows.length };
+    }
 
     return { rows: [], rowCount: 0 };
   };
@@ -341,5 +366,153 @@ describe('/feed/trending velocity denominator', () => {
     // The window hours are bound as a parameter (24 for the default window),
     // never hardcoded per-row.
     expect(trending!.params).toContain(24);
+  });
+});
+
+// ── 4. Evergreen entry aggregates ────────────────────────────────────────────
+
+describe('/feed/evergreen aggregate contract', () => {
+  const vocabulary = [
+    { id: 'women-clothing', display_key: 'women-clothing', name: 'Women', synonyms: ['womens'] },
+    { id: 'men-clothing', display_key: 'men-clothing', name: 'Men', synonyms: [] },
+  ];
+
+  it('merges stored spellings into one department option and tallies brands case-folded', async () => {
+    const { pool } = createFeedStub({
+      evergreenVocabulary: vocabulary,
+      evergreenRows: [
+        // Women: id-stored, display-name-stored and synonym rows — one option.
+        { brand: 'Nike', category: 'women-clothing', image_url: 'https://cdn.test/a.jpg', created_at: iso(1) },
+        { brand: 'nike', category: 'Women', image_url: null, created_at: iso(2) },
+        { brand: 'NIKE ', category: 'womens', image_url: null, created_at: iso(3) },
+        // Men: one row. Zara: one row, unmapped category spelling.
+        { brand: 'Zara', category: 'men-clothing', image_url: null, created_at: iso(4) },
+        { brand: 'Nike', category: 'vintage-coats', image_url: null, created_at: iso(5) },
+        // A third distinct brand clears the flat-catalogue floor (3 brands).
+        { brand: 'Adidas', category: 'men-clothing', image_url: null, created_at: iso(6) },
+      ],
+    });
+    const handlers = registerFeeds(pool);
+
+    const res = await handlers.get('GET /feed/evergreen')!(request({}), createReply());
+
+    expect(res.ok).toBe(true);
+    expect(res.coverage).toBe('full');
+    // Brands: case-folded into one "Nike" (3), display name first-seen.
+    expect(res.brands).toEqual([
+      { name: 'Nike', count: 4, cover: 'https://cdn.test/a.jpg' },
+      { name: 'Adidas', count: 1, cover: null },
+      { name: 'Zara', count: 1, cover: null },
+    ]);
+    // Categories: the three Women spellings merge onto one department (3);
+    // Men (2 — men-clothing + the Adidas row); the unmapped legacy spelling
+    // stays out.
+    expect(res.categories).toEqual([
+      { id: 'women-clothing', name: 'Women', count: 3, cover: 'https://cdn.test/a.jpg' },
+      { id: 'men-clothing', name: 'Men', count: 2, cover: null },
+    ]);
+  });
+
+  it('drops the brand block below three distinct brands and reports a sampled scan honestly', async () => {
+    const { pool } = createFeedStub({
+      evergreenVocabulary: vocabulary,
+      evergreenRows: [
+        { brand: 'Nike', category: 'women-clothing', image_url: null, created_at: iso(1) },
+        { brand: 'nike', category: 'women-clothing', image_url: null, created_at: iso(2) },
+      ],
+    });
+    const handlers = registerFeeds(pool);
+
+    const res = await handlers.get('GET /feed/evergreen')!(request({}), createReply());
+
+    // Two distinct brands is a flat catalogue, not a trend — the block omits.
+    expect(res.brands).toEqual([]);
+    expect(res.coverage).toBe('full');
+  });
+
+  it('returns empty blocks for an empty active catalogue', async () => {
+    const { pool } = createFeedStub({ evergreenVocabulary: vocabulary });
+    const handlers = registerFeeds(pool);
+
+    const res = await handlers.get('GET /feed/evergreen')!(request({}), createReply());
+
+    expect(res.ok).toBe(true);
+    expect(res.brands).toEqual([]);
+    expect(res.categories).toEqual([]);
+  });
+
+  it('ranks brands by settled sales when the sales pool is thick enough (Vinted best-selling grammar)', async () => {
+    const { pool } = createFeedStub({
+      evergreenVocabulary: vocabulary,
+      // Active supply: Nike (4 listings), Zara (1), Adidas (1).
+      evergreenRows: [
+        { brand: 'Nike', category: 'women-clothing', image_url: 'https://cdn.test/a.jpg', created_at: iso(1) },
+        { brand: 'nike', category: 'Women', image_url: null, created_at: iso(2) },
+        { brand: 'NIKE ', category: 'womens', image_url: null, created_at: iso(3) },
+        { brand: 'Nike', category: 'vintage-coats', image_url: null, created_at: iso(4) },
+        { brand: 'Zara', category: 'men-clothing', image_url: null, created_at: iso(5) },
+        { brand: 'Adidas', category: 'men-clothing', image_url: null, created_at: iso(6) },
+      ],
+      // Settled sales: Zara outsells Nike — the demand-side ranking must
+      // put Zara first even though Nike has more active listings.
+      evergreenSales: [
+        { brand: 'zara', sales: 9 },
+        { brand: 'nike', sales: 4 },
+        { brand: 'adidas', sales: 2 },
+      ],
+    });
+    const handlers = registerFeeds(pool);
+
+    const res = await handlers.get('GET /feed/evergreen')!(request({}), createReply());
+
+    expect(res.ok).toBe(true);
+    expect(res.brandMetric).toBe('sales');
+    // Ranked by settled sales (Zara 9 > Nike 4 > Adidas 2), each carrying its
+    // supply-side listing count + cover from the active scan. The sold-out
+    // case is excluded by the endpoint (a brand needs an active listing).
+    expect(res.brands).toEqual([
+      { name: 'Zara', count: 1, cover: null, sales: 9 },
+      { name: 'Nike', count: 4, cover: 'https://cdn.test/a.jpg', sales: 4 },
+      { name: 'Adidas', count: 1, cover: null, sales: 2 },
+    ]);
+  });
+
+  it('falls back to the supply-side listings metric when the sales pool is too thin', async () => {
+    const { pool } = createFeedStub({
+      evergreenVocabulary: vocabulary,
+      evergreenRows: [
+        { brand: 'Nike', category: 'women-clothing', image_url: null, created_at: iso(1) },
+        { brand: 'Zara', category: 'men-clothing', image_url: null, created_at: iso(2) },
+        { brand: 'Adidas', category: 'men-clothing', image_url: null, created_at: iso(3) },
+      ],
+      // Only two brands have sales — below MIN_SALES_BRANDS (3), so the
+      // demand-side claim cannot be earned and the leg falls back.
+      evergreenSales: [
+        { brand: 'zara', sales: 9 },
+        { brand: 'nike', sales: 4 },
+      ],
+    });
+    const handlers = registerFeeds(pool);
+
+    const res = await handlers.get('GET /feed/evergreen')!(request({}), createReply());
+
+    expect(res.ok).toBe(true);
+    expect(res.brandMetric).toBe('listings');
+    // Supply-side ranking by active listings (Nike 1, Zara 1, Adidas 1 —
+    // alphabetical tie-break), and NO sales figure on any chip.
+    expect(res.brands).toEqual([
+      { name: 'Adidas', count: 1, cover: null },
+      { name: 'Nike', count: 1, cover: null },
+      { name: 'Zara', count: 1, cover: null },
+    ]);
+    // `res` is `any` through the test harness's RouteHandler, so the chip is
+    // annotated with the production brand shape (routes/feed.ts) — the supply
+    // side must never carry a sales figure.
+    expect(
+      res.brands.every(
+        (b: { name: string; count: number; cover: string | null; sales?: number }) =>
+          b.sales === undefined,
+      ),
+    ).toBe(true);
   });
 });

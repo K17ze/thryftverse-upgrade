@@ -172,12 +172,13 @@ test('two-character search fallback omits trigrams and zero sets disclose their 
   const response = await app.inject('/search/facets?q=zz');
   const body = response.json<CatalogueFacets>();
   assert.deepEqual(body.groups.sizes, { options: [], matchLeg: 'fallback', truncated: false });
-  // Six groups × two legs — category, brands, sizes, conditions, colours
-  // and materials each escalate (migration 418 added the declared
-  // dimensions; the category wave added the alias-merged department
-  // group). A zero set never reaches the aggregate or the vocabulary
-  // query, so each group costs exactly its two leg counts.
-  assert.equal(calls.length, 12);
+  // Seven groups × two legs — category, brands, sizes, conditions, colours,
+  // materials and shipping each escalate (migration 418 added the declared
+  // dimensions; the category wave added the alias-merged department group;
+  // the delivery wave added the free-delivery boolean group). A zero set
+  // never reaches the aggregate or the vocabulary query, so each group
+  // costs exactly its two leg counts.
+  assert.equal(calls.length, 14);
   assert.ok(calls.every(({ sql }) => !sql.includes('similarity(')));
 });
 

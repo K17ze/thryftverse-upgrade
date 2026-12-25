@@ -98,12 +98,18 @@ const NO_TAG_CONDITIONS: readonly string[] = CANONICAL_CONDITIONS.filter(
 
 const APPAREL_ATTRIBUTES: CategoryAttributeSchema = {
   requiredAttributes: [],
-  optionalAttributes: ['material', 'colour', 'fit'],
+  // `measurements` is the Vinted-plus differentiator: resale buyers decide on
+  // flat-lay numbers, and Vinted only carries them as free text in the
+  // description. Declaring it here makes the PDP evidence resolver's
+  // Measurements row real data instead of an empty slot, and gives the
+  // composer a first-class field to fill.
+  optionalAttributes: ['material', 'colour', 'fit', 'measurements'],
   allowedConditions: ALL_CONDITIONS,
   attributeValueConstraints: {
     material: MATERIAL_CONSTRAINT,
     colour: COLOUR_CONSTRAINT,
     fit: { type: 'enum', values: ['slim', 'regular', 'relaxed', 'oversized'] },
+    measurements: { type: 'string', maxLength: 120 },
   },
 };
 

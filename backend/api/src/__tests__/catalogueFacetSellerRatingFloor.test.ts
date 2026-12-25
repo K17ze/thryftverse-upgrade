@@ -97,9 +97,17 @@ test('both facet routes accept the floor and forward it into the predicate input
 
 test('the histogram cache type can carry the floor', () => {
   const cacheSource = readFileSync(path.join(SRC, 'lib', 'searchCache.ts'), 'utf8');
+  // Structural, not adjacency-based: isolate the PriceHistogramQueryParams
+  // interface and assert the floor is declared inside it. A field-ordering
+  // regex would re-break on every additive filter field (the delivery wave
+  // inserted freeDelivery between acceptsOffers and the floor comment);
+  // the contract is "the histogram cache type carries the floor", full stop.
+  const blockStart = cacheSource.indexOf('export interface PriceHistogramQueryParams');
+  assert.ok(blockStart > 0, 'PriceHistogramQueryParams must exist');
+  const block = cacheSource.slice(blockStart, blockStart + 1600);
   assert.match(
-    cacheSource,
-    /acceptsOffers\?: boolean;\s*\/\*\* Seller-rating floor/,
+    block,
+    /minSellerRating\?: number;/,
     'PriceHistogramQueryParams.filters must declare minSellerRating',
   );
 });

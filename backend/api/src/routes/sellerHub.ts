@@ -13,6 +13,7 @@ import {
 } from '../lib/listingPatch.js';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
 import { loadListingMedia, listingImageUrls } from '../lib/media/listingMediaProjection.js';
+import { getActiveBumpsForListings } from '../lib/listingBumps.js';
 import {
   PROGRAM_CRITERIA,
   evaluateSellerProgramQualification,
@@ -1463,6 +1464,13 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       readDb,
       result.rows.map((row) => row.id),
     );
+    // Active bumps (migration 423) — the seller's own shelf states which of
+    // their listings are currently bumped and until when. Same batched read
+    // and fail-closed contract as every discovery wire.
+    const bumpsByListing = await getActiveBumpsForListings(
+      readDb,
+      result.rows.map((row) => row.id),
+    );
 
     return {
       ok: true,
@@ -1481,6 +1489,8 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         size: row.size,
         condition: row.condition,
         originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
+        bumped: bumpsByListing.has(row.id) ? true : undefined,
+        bumpedUntil: bumpsByListing.get(row.id)?.expires_at ?? null,
         createdAt: row.created_at,
       })),
     };

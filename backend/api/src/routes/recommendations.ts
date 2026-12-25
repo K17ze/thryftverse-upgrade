@@ -23,6 +23,7 @@ import {
   listingImageUrls,
   type ListingMediaItem,
 } from '../lib/media/listingMediaProjection.js';
+import { calculatePlatformChargeGbp } from '../lib/orderPricing.js';
 
 // Interaction actions that mark a listing as a positive item-to-item
 // retrieval anchor. Negative/weak signals (rapid_skip, not_interested,
@@ -490,6 +491,11 @@ function toApiListing(row: ListingRow, mediaItems: ListingMediaItem[] = []) {
     size: row.size,
     condition: row.condition,
     priceGbp: Number(row.price_gbp),
+    // The same server-side derivation GET /listings, /search/listings and
+    // the feed serves emit (lib/orderPricing.ts) — the personalized
+    // For-You tiles render the same fee-inclusive caption as every other
+    // buyer-facing wire, and never re-derive a rate client-side.
+    buyerProtectionFeeGbp: calculatePlatformChargeGbp(Number(row.price_gbp)),
     originalPriceGbp:
       row.original_price_gbp == null ? null : Number(row.original_price_gbp),
     imageUrl: images[0] ?? row.image_url,
@@ -1495,6 +1501,23 @@ export function registerRecommendationRoutes({
         if (circuitWasOpen) {
           throw new Error('Decision service circuit is open');
         }
+        // The buyer's declared size profile (/me/sizes, user_sizes) — an
+        // explicit fit signal the ranker boosts exact matches on. Read once per
+        // uncached serve, and only when personalisation is not opted out; a
+        // failed read degrades to no size boost, exactly as before this signal
+        // existed. An empty list is the honest "no declared sizes" state.
+        let declaredSizeLabels: string[] = [];
+        if (!personalisationSuppressed) {
+          try {
+            const declaredSizesResult = await db.query<{ size_label: string }>(
+              `SELECT size_label FROM user_sizes WHERE user_id = $1 ORDER BY created_at ASC LIMIT 100`,
+              [userId],
+            );
+            declaredSizeLabels = declaredSizesResult.rows.map((row) => row.size_label);
+          } catch (error) {
+            request.log.warn({ err: error, userId }, 'Declared sizes read failed');
+          }
+        }
         const maximumInteractions = Math.max(
           1,
           ...eligibleListingRows.map((row) => Number(row.interaction_count)),
@@ -1519,6 +1542,10 @@ export function registerRecommendationRoutes({
             topic_directives: personalisationSuppressed
               ? topicDirectives.filter((directive) => directive.band === 'excluded')
               : topicDirectives,
+            // The buyer's declared size profile — an explicit fit signal. Empty
+            // when personalisation is opted out, so the ranker applies no size
+            // boost in that case (the opt-out must actually suppress processing).
+            declared_sizes: personalisationSuppressed ? [] : declaredSizeLabels,
             candidates: eligibleListingRows.map((row) => ({
               listing_id: row.id,
               seller_id: row.seller_id,

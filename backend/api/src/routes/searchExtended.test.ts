@@ -499,7 +499,7 @@ function listingRow(id: string, title: string) {
 }
 
 /** A cache payload the route's freshness guard accepts (current policy +
- *  reputation facts), so a fromCache assertion can only pass because the
+ *  reputation + like-count facts), so a fromCache assertion can only pass because the
  *  cache identity matched — not because the guard forced a recompute. */
 function cachePayload(items: unknown[], total: number) {
   return {
@@ -515,6 +515,7 @@ function cachePayload(items: unknown[], total: number) {
       ...(item as object),
       sellerRating: 4.5,
       sellerFeedbackCount: 12,
+      likes: 7,
     })),
   };
 }
@@ -613,16 +614,16 @@ test("the trgm fallback leg carries the exclusion — a hidden listing cannot re
 test("anonymous and exclusion-free viewers keep sharing the global cache entry", async () => {
   const redis = createMockRedis();
   // The route's filter bag carries the wire defaults (includeSold /
-  // sustainableOnly / acceptsOffers all default to false, and `false`
-  // survives the hash normaliser — only undefined/null/'' drop), so the
-  // seed must carry them too or the keys diverge for an unrelated reason.
+  // sustainableOnly / acceptsOffers / freeDelivery all default to false, and
+  // `false` survives the hash normaliser — only undefined/null/'' drop), so
+  // the seed must carry them too or the keys diverge for an unrelated reason.
   await setCachedSearchResult(
     redis,
     {
       q: "nike",
       page: 1,
       limit: 24,
-      filters: { includeSold: false, sustainableOnly: false, acceptsOffers: false },
+      filters: { includeSold: false, sustainableOnly: false, acceptsOffers: false, freeDelivery: false },
     },
     cachePayload([listingRow("lst_1", "shared jacket")], 40),
   );
