@@ -1,0 +1,216 @@
+# REA Research: Fresh Evidence — Depop, eBay, Pinterest, Robinhood
+
+**Date:** 2026-12-25 (fresh campaign — supersedes no report; prior 2026-12-08 Pinterest/eBay research was NOT used as evidence for this document)
+**Sources:** Shipped APKs decompiled via REA MCP (JADX headless 0.7.1 bridge, Java 21) + archive extraction + DEX string-table analysis
+
+| Artifact | Version | SHA-256 | Scale |
+|---|---|---|---|
+| Depop | 2.415 (17182093) | `fa419b59d327e0bdabb1bdf134ae1bd7f035128c3b96a5e2d410317af8cae754` | 33,628 classes / 3,167 resources |
+| eBay | 6.280.4 | `799f3f3b20db2c1aaf36b7e9d5fa7f5c2fa49ce47465890567c9f1aa19a07da6` | 12 DEX (~164 MB) |
+| Pinterest | 14.43.0 | `30d373a510574d55109c97384eaf67f765fb98b68e6807f9740a227009382eda` | 8 DEX |
+| Robinhood | 2026.45.1 | `310735c0c7008ea0000d92a33be66762532ee7bc648b71e0f9766a4bd1f14fb5` | 17 DEX |
+
+Depop package inspection Evidence: `ev_3fa41fff9929e005f18536772b36610985d40349d6fa7b41cb175f041f5d24fd`.
+
+---
+
+## 1. Depop 2.415 — the listing-creation reference
+
+### 1.1 One MVI module owns the whole sell flow
+
+Observed classes (DEX + JADX):
+
+- `com.depop.listing.ListingContract`, `com.depop.listing.app.ListingActivity`
+- `com.depop.listing.ui.ViewState` — **49 fields**, Parcelable, the single form state
+- `com.depop.listing.ui.Action` (sealed, R8-mined `a0…z1`), `com.depop.listing.ui.ListingResult` (state matrix)
+- `com.depop.listing.ui.media.Media` — sealed `Media.Photo | Media.Video` (two kinds only)
+- `com.depop.listing.pills.PillModel` / `ListingPillState` — attribute pills (colour/style/size)
+- `com.depop.listing.core.models.ListingState` — id, Category, VariantModel, `List<MediaImage>` + `MediaVideo`, BigDecimal price, Address, DepopShipping, `List<GenericAttribute>`, Brand, Condition, four string lists, **`RepopMetadata`**
+
+### 1.2 ViewState field evidence (capability inventory, observed verbatim)
+
+```
+itemsListed / itemsListedToday / listingsPosted        — seller momentum counters ON the listing screen
+showPriceRecsAbovePrice + priceRange + PriceRangeCopy  — price-rec placement is a state flag
++ SimilarSoldItems (5-string model) + showUpperBoundSignal — comps surface with an upper-bound signal
+parcelSizeRecsEnabled + showRecommendedParcel          — recommended parcel size (shipping intelligence)
+descriptionPredictionState + descriptionPredictedEnabled
++ allowDescriptionOverwrite + descriptionVariant       — AI description with overwrite protection
+saveDraftText + saveDraftVisible                       — draft-save state in ViewState
+remainingCharacterCount + remainingHashTagCount        — live authoring budgets
+latestCompleteListing                                  — draft restore
+sellerSetupState + showSellerSetupCta                  — seller onboarding gate inside the form
+shippingPreferences(+Enabled/Summary) + isShippingExpanded + showShippingDrawer
+isEnhanceListingExpanded                               — enhance disclosure in state (not component-local)
+submitListingEnabled                                   — single publish gate
+hideAttributesEnabled + infoComponentPillsState        — declared-vs-optional attribute grammar
+shippingCampaignBanner                                 — marketing slot
+```
+
+### 1.3 Feature vocabulary (DEX strings, observed verbatim)
+
+- `android_move_price_recs_up` — a live experiment flag moving price recs ABOVE the price field
+- `prediction_empty`, `prediction_unknown_error`, `predictions`, `predictionsBody`,
+  `no_images_prediction`, `eligible_for_prediction_events`, `price_prediction` — AI prediction with
+  explicit empty and unknown-error states (fail-closed grammar)
+- `com.depop.depop_shipping_parcel_size_selection_compose` — parcel-size selection is a Compose module
+- `repopAvailable`, `repop_copy_endpoint`, `repop_line_items`, `repop_metadata`, `repopItem`, `repopUrl` —
+  **Repop** (relist) is first-class: availability flag, dedicated copy endpoint, line items, metadata
+- `listing_copy_list` + `com.depop.listing_copy_list.data.ListingCopyRepository` — bulk copy-list feature
+
+---
+
+## 2. eBay 6.280.4 — the listing-engineering reference
+
+### 2.1 Prelist: identify the item BEFORE the form
+
+Observed (layout names + strings + classes):
+
+- `com.ebay.mobile.listing.PrelistActivity/PrelistViewModel/PrelistKeys/PrelistUrls`, `prelist/UiState`
+- Flow: barcode/search → results (`listing_prelist_search_results_category`, suggest keyword/sneaker rows,
+  `see_all_results`) → **condition grading** (`condition_grading_grade_selection`, `letter_grade_selection`,
+  `examples_of_defects`, `evaluate_your_card`, `grader_selection`, `condition_loading`) →
+  **aspect selector** (item specifics: `aspect_selector_fragment`, `aspectGuidance`) → `confirm_details`
+- `prelistUserSelectedContinueWithoutMatch` + "Enables skipping of No Matches Found UI in prelist" —
+  an honest no-match escape, reskinned (`no_matches_found_reskin_layout`)
+- Services: `api.ebay.com/experience/selling/prelist/v1/` (details = "prelistxs"), suggest service
+  ("sellsearch"), `selling.prelistSearchSuggestionsDebounce` — suggestion debounce is a config value
+- `AlwaysRouteToBolt`, `ListingRoute`, `ListingBuilder`, `PrelistBuilder`, `listing/shared/ViewState`
+
+### 2.2 Durable draft + active-listing data layer (Room)
+
+- `com.ebay.db.listing.ShelbyDraftDao/Entity(+_Impl)` — drafts in a local DB, not flat storage
+- `com.ebay.db.seller.ActiveListingDao/Filter/Sort/ComboKey/Entity` — filter/sort-indexed active listings
+- `com.ebay.db.sellerdashboard.SellerDao`
+
+### 2.3 Typed GraphQL contracts (fgql) — the seller's world as data
+
+`ListingDraft`/`ListingDraftV2`, `DraftPhotoInput`/`DraftPriceInput`, `ListingMode/Format/Status/Duration/Quantity/FlowType`,
+`ListingFee`/`ListingAdRate`, `SellingLimits`, **`SellerTodoTask(s)`** (actionable seller tasks), `SellerVacation`,
+`UpsellMessage`, **`DuplicateListing`**, `EndListingInput/Output/Reason`, `SellerBenefits/Features/Segment/Store/Policy`,
+`PhotoInput`, `ListingCategory`, `ListingCountsQuery`, `ListingDetailQuery`, `PhotoPickerTracking`, `PriceInfoResolver`
+
+### 2.4 SellingAgentFlow — four contextual AI entry points (observed enum)
+
+```
+POSTLIST_ACTIVE, POSTLIST_SLP, PRELIST_ESLP, PRELIST_MINI_ESLP
+```
+
+The AI selling agent is not one button — it is four flow variants bound to where the seller is
+(pre-list full/mini, post-list active/SLP).
+
+---
+
+## 3. Pinterest 14.43.0 — the creator-editor reference
+
+### 3.1 Collage editor module
+
+- `com.pinterest.collage.composer` + `com.pinterest.collage.publish` (+ `share.board.video.templategallery`)
+
+### 3.2 Creator-surface resource-key evidence (observed verbatim)
+
+- `collage_options_sheet_item_save_draft_and_exit` — **explicit "Save draft & exit" in the options sheet**
+- `idea_pin_drafts_preview_no_cover_image_message` — draft preview carries an explicit no-cover message
+- `collage_composer_refinement_education_toast_shown` — in-context education toast, shown-tracked
+- `idea_pin_creation_satisfaction_icon_background` — creation satisfaction feedback surface
+- `idea_pin_tooltip_question_sticker_comments_disabled` — tooltips with disabled states
+- `quick_feedback_undo_react_failed_toast_message` + `quick_feedback_undo_message_failed_toast_message` —
+  **undo failure toasts**: the undo affordance states when it failed
+- `story_pin_sticker_search_empty_state_recently_used` — **recently-used stickers in the sticker-search
+  empty state** (implemented in ThryftVerse this campaign — see §5)
+- `collages_all_retrieval_empty_state_message_calico`, `profile_pins_empty_state_cta_label_filter_collages` —
+  retrieval empty states are named per context
+- `comment_sticker_picker_sticker_size_with_padding`, `visual_search_cropper_*_handle_updated` — sized controls
+
+### 3.3 Gestalt comp token system (state-complete component colours)
+
+- `comp_*_color_background_{default,selected,disabled,error,warning,info,neutral}` × theme families
+  (`calico`, `denimink`) — every component colour token ships the full interaction-state set
+- `m3_comp_*_{pressed,hover,focus}_state_layer_opacity` — interaction-state opacity tokens
+
+---
+
+## 4. Robinhood 2026.45.1 — the money-state reference
+
+### 4.1 Typed order-state hierarchy (source file names observed in DEX)
+
+- `OrderState.kt`, `AdvancedOrderState.kt`, `EquityOrderState.kt`, `FuturesOrderState.kt`, `OrderStateMetadata.kt`
+- Rosetta DTOs: `rosetta.mainst.OrderState#ADAPTER`, `rosetta.order.OrderStateMetadataDto(.Surrogate)`
+- Per-asset-class state hierarchies — equity, futures and advanced orders do NOT share one enum
+
+### 4.2 State-copy vocabulary (observed verbatim)
+
+- `order_state_partially_filled_rest_canceled`, `order_status_partially_filled_lowercase`,
+  `rhd_order_status_partially_filled_cancelled`, `rhd_order_status_partially_filled_pending_cancel`,
+  `crypto_order_confirmation_status_partially_filled`, `order_state_locate_failed_detail`,
+  `order_state_canceled_rhuk_or_apac` (region-specific copy keys)
+- **`prev_order_state`** alongside `current_order_state` — transitions are recorded, not just current state
+
+### 4.3 Settlement + payout transparency
+
+- `estimated_next_settlement_time` (+ `getEstimated_next_settlement_time`) — ETA is a first-class field
+- `order_settlement_history_row_label_text`, `close_position_estimated_payout_label` — labelled settlement history
+- `settlement_time/date/price/amount/type/start_time`, `exchange_settlement_time`, `UiPerpetualSettlement`,
+  `settlement_events` (dispute validation input)
+- `payout_tx_hash` — payouts are verifiable by hash; `payout_date`, `payout_type`, `estimated_payout`,
+  `gold_deposit_boost_upcoming_payouts`
+- SQL state indexing: `WHERE orderStatus IN (…)`, `ORDER BY settlementTime ASC/DESC, orderId ASC`
+
+---
+
+## 5. Discrepancy matrix vs ThryftVerse (this campaign's verdicts)
+
+| # | Reference finding | ThryftVerse state (verified in source) | Verdict |
+|---|---|---|---|
+| D1 | Depop sold-range + window comps | `comps.soldRangeWindow` copy + `priceVsMarket` below/in_range/above | **Parity** |
+| D2 | Depop condition definitions | `CONDITION_DESCRIPTION_I18N_KEYS` (grade + definition picker) | **Parity** |
+| D3 | Depop draft-save state | save-draft indicator + `isSavingDraft` footer state | **Parity** |
+| D4 | Depop seller momentum on listing screen | new-seller nudge only (`completedSales === 0`) | **Gap — backend** (needs listingsPosted field) |
+| D5 | Depop parcel-size recs | none | **Gap — backend** (carrier integration) |
+| D6 | Depop AI-description prediction states | AI assist banner (coarse entry) | **Partial** — state grammar could adopt prediction_empty/unknown_error |
+| D7 | Depop Repop metadata + line items | `duplicateListingOnApi` on ListingSuccess | **Partial** — no metadata/line-item surface |
+| E1 | eBay prelist identify→grade→aspect flow | manual category/condition pickers | **Gap — large feature, backend prelist service** |
+| E2 | eBay SellerTodoTask | SellerHub without task model | **Gap — backend** |
+| E3 | eBay Room drafts | store draft + server drafts + AsyncStorage (bulk) | **Partial** (architectural difference, not user-visible) |
+| E4 | eBay SellingAgentFlow (4 contextual entries) | single AIPoweredListing entry | **Partial** — post-list agent entry is a product+backend decision |
+| P1 | Pinterest save-draft-and-exit menu item | poster draft-save + dismissal guard (`DraftSaveFailure`, `usePosterDismissalKeys`) | **Parity** (verify explicit menu copy on device) |
+| P2 | Pinterest undo-failure toasts | history-based undo (cannot fail locally) | **N/A — parity by architecture** |
+| P3 | Pinterest recently-used stickers (search empty state) | none existed | **Gap → IMPLEMENTED this campaign** (see §6) |
+| P4 | Pinterest comp_* state-complete colour tokens | designTokens + RadiusRole/StrokeRole contracts | **Parity** (system exists; token surface equivalent) |
+| R1 | Robinhood estimated settlement ETA | `settlementEtaHours` (diligence), `settlementState` (auction) | **Partial** — wallet/withdraw surfaces could surface ETA where the backend states it |
+| R2 | Robinhood payout tx hash | none | **Gap — backend/provider** |
+| R3 | Robinhood prev_order_state transitions | none | **Gap — backend** (state audit trail) |
+
+---
+
+## 6. Implemented from this evidence
+
+**P3 — recently-used stickers** (Pinterest parity):
+
+- `frontend/src/creator/surfaces/stickers/recentStickers.ts` (new) — AsyncStorage-backed recollection,
+  capped at 24, de-duplicated, most-recent first; fire-and-forget (a failed recollection can never break
+  selection; corrupt/absent store degrades to no rail).
+- `StickerBrowserSheet.tsx` — records every selection; the **search empty state** now offers a
+  "Recently used" rail of the stickers this seller actually placed before, instead of a dead end.
+  Uses the same `StickerCell` grammar as the grid (no second cell system).
+- `creator.stickers.browser.recentlyUsed` added to all 13 locales (en + 12 translations), canonical format preserved.
+
+**Not implemented (honest blockers):** D4, D5, E1, E2, R2, R3 need backend capability; implementing a
+frontend-only shadow of them would violate the truthful-UI rule (§11) — no fabricated signals.
+
+---
+
+## 7. Limitations
+
+- `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the
+  loaded class count", retried once per remediation); class discovery fell back to archive extraction +
+  DEX string-table analysis + targeted `inspect_android_class`. Coverage impact: none for the classes cited.
+- R8 obfuscation strips member names in Depop's models (fields observed as `a…e`); type shapes and the
+  ViewState field list (which survived) are the evidence, not reconstructed source.
+- eBay GraphQL field lists are runtime-resolved (Apollo interface/object types carry no static fields);
+  the cited type NAMES are observed, their field sets are not.
+- Robinhood SQL strings are observed verbatim from the DEX; query planning claims are not made.
+- No runtime capture was performed (no device execution); all evidence is static artifact analysis.
+- `npm run i18n:parity` fails wholesale on pre-existing partial locales (11,826 missing es keys incl.
+  `common.awayMode.*` unrelated to this campaign); the one added key follows the existing partial-locale
+  convention and EN fallback.

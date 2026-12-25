@@ -26,7 +26,7 @@
  *   - Horizontal category tab strip
  *   - Grid fills remaining space (FlashList virtualized)
  */
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -62,6 +62,7 @@ import {
   type StickerDef,
   type StickerCategory } from './StickerCategories';
 import { AutoStickerRail, type AutoStickerInput } from './AutoStickerRail';
+import { loadRecentStickerIds, recordStickerUse } from './recentStickers';
 
 // ── Props ────────────────────────────────────────────────────────────
 
@@ -110,6 +111,28 @@ export function StickerBrowserSheet({
   );
   const [query, setQuery] = useState('');
   const searchRef = useRef<TextInput>(null);
+
+  // ── Recently used (Pinterest parity) ────────────────────────────────
+  // The sticker search's empty state offers the stickers this seller has
+  // actually placed before, instead of a dead end. Loaded when the sheet
+  // opens; a corrupt or absent store degrades to no rail (fail-closed).
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!visible) return;
+    let alive = true;
+    void loadRecentStickerIds().then((ids) => {
+      if (alive) setRecentIds(ids);
+    });
+    return () => { alive = false; };
+  }, [visible]);
+  const recentStickers = useMemo<StickerDef[]>(() => {
+    if (recentIds.length === 0) return [];
+    const byId = new Map(categories.flatMap((c) => c.stickers).map((s) => [s.id, s]));
+    return recentIds
+      .map((id) => byId.get(id))
+      .filter((s): s is StickerDef => s != null)
+      .slice(0, 12);
+  }, [categories, recentIds]);
 
   // ── Search results (cross-category) ────────────────────────────────
   const searchResults = useMemo<StickerDef[]>(() => {
@@ -160,6 +183,7 @@ export function StickerBrowserSheet({
   const handleSelect = useCallback(
     (sticker: StickerDef) => {
       haptic.light();
+      recordStickerUse(sticker.id);
       onStickerSelect(sticker);
       onClose();
     },
@@ -375,11 +399,35 @@ export function StickerBrowserSheet({
               />
             </View>
           ) : gridData.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>
-                {t('stickers.browser.empty')}
-              </Text>
-            </View>
+            isSearching && recentStickers.length > 0 ? (
+              <View style={styles.recentWrap}>
+                <Text style={styles.recentlyUsedLabel}>
+                  {t('stickers.browser.recentlyUsed')}
+                </Text>
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.recentRailContent}
+                >
+                  {recentStickers.map((sticker) => (
+                    <StickerCell
+                      key={sticker.id}
+                      sticker={sticker}
+                      onPress={handleSelect}
+                      styles={styles}
+                      reduceMotion={reduceMotion}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyText}>
+                  {t('stickers.browser.empty')}
+                </Text>
+              </View>
+            )
           ) : (
             <FlashList
               data={gridData}
@@ -612,7 +660,21 @@ function createStyles(colors: ThemeColors, contentWidth: number, columns: number
       fontSize: TypographyV2.bodyStrong.size,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
       color: colors.textMuted,
-      textAlign: 'center' } as TextStyle });
+      textAlign: 'center' } as TextStyle,
+    // Recently-used rail (search empty state): one eyebrow label + a horizontal
+    // strip of the same cells the grid uses — no second cell grammar.
+    recentWrap: {
+      paddingTop: Space.sm,
+      gap: Space.sm } as ViewStyle,
+    recentlyUsedLabel: {
+      fontFamily: FontFamily.semibold,
+      fontSize: TypographyV2.captionElevated.size,
+      letterSpacing: TypographyV2.label.letterSpacing,
+      textTransform: 'uppercase',
+      color: colors.textSecondary } as TextStyle,
+    recentRailContent: {
+      gap: Space.xs,
+      paddingRight: Space.md } as ViewStyle });
 }
 
 
