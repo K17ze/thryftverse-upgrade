@@ -168,11 +168,11 @@ The AI selling agent is not one button — it is four flow variants bound to whe
 | D4 | Depop seller momentum on listing screen | new-seller nudge only (`completedSales === 0`) | **Gap — backend** (needs listingsPosted field) |
 | D5 | Depop parcel-size recs | none | **Gap — backend** (carrier integration) |
 | D6 | Depop AI-description prediction states | AI assist banner + per-field abstention (`conditionField.reason`) | **Partial → IMPLEMENTED round 1**: prediction-empty state added (Depop `prediction_empty` parity); hook copy moved to i18n |
-| D7 | Depop Repop metadata + line items | `duplicateListingOnApi` on ListingSuccess | **Partial** — no metadata/line-item surface |
+| D7 | Depop Repop metadata + line items | `duplicateListingOnApi` (listingsApi.ts:1359): server-side clone — row + listing_images + media_bindings travel without re-upload, honest `fieldsCopied` provenance, NULL lineage, 404 → local-seed fallback | **Parity** (round-3 verdict: `fieldsCopied` IS the honest metadata equivalent; line-item internals are Depop-internal) |
 | E1 | eBay prelist identify→grade→aspect flow | manual category/condition pickers | **Gap — large feature, backend prelist service** |
 | E2 | eBay SellerTodoTask | SellerHub without task model | **Gap — backend** |
-| E3 | eBay Room drafts | store draft + server drafts + AsyncStorage (bulk) | **Partial** (architectural difference, not user-visible) |
-| E4 | eBay SellingAgentFlow (4 contextual entries) | single AIPoweredListing entry | **Partial** — post-list agent entry is a product+backend decision |
+| E3 | eBay Room drafts | `useSellDraftPersistence` (SELL_DRAFT_STORE_KEY + server draft save) + AsyncStorage (bulk) — drafts survive restarts | **Parity — functional** (round-3 verdict: storage-engine choice is not user-visible; durability equivalence holds) |
+| E4 | eBay SellingAgentFlow (4 contextual entries) | AIPoweredListing (pre-list assist) + AIPhotoEnhancement (photo tools) exist; post-list agent would be a new surface | **Gap — product/backend** (round-3 verdict: not a parity defect; new-surface decision) |
 | P1 | Pinterest save-draft-and-exit menu item | PosterTopBar quick-save draft (haptic + toast) + truthful back offering save when dirty (`usePosterDismissalKeys`) | **Parity** (round-2 code-level confirmation; visual check on device still pending) |
 | P2 | Pinterest undo-failure toasts | history-based undo (cannot fail locally) | **N/A — parity by architecture** |
 | P3 | Pinterest recently-used stickers (search empty state) | none existed | **Gap → IMPLEMENTED this campaign** (see §6) |
@@ -183,6 +183,9 @@ The AI selling agent is not one button — it is four flow variants bound to whe
 | D8 | Depop seller-setup gate inside the listing form (`SellerSetupState` 4-variant sealed, `showSellerSetupCta`, `SellerSetupForm` 7 fields + consents) | Backend `POST /listings` (index.ts:18227) has NO verification/reach gating — gating lives at checkout (31665) and search demotion (20136) only; sell flow fetches `sellerTrust` but renders only the new-seller nudge | **Gap — backend product policy**: a frontend gate would fabricate policy the server does not enforce |
 | E5 | eBay `prelistSearchSuggestionsDebounce` | `useTagAutocomplete`: 300 ms debounce + in-flight cancellation + <2-char floor + failure degradation + once-per-session monitoring | **Parity** (round-2 probe) |
 | P5 | Pinterest draft-preview no-cover message | PosterArchive: text stories render caption/`archive.textStory` on the frame's own background; highlights render a labelled placeholder; video covers rejected (`isVideoUrl`) | **Parity** (round-2 probe) |
+| D9 | Depop `ListingResult` state matrix (40+ sealed variants) | Base is a sealed marker (no fields); variants are R8-mined (`$a0…`) and rejected by the inspector — semantics not evaluable. ThryftVerse: 6-stage `publicationStage` + `failed_recoverable` + publication-resume context covers the truthful-UI requirement | **Not evaluable under R8** — no actionable slice |
+| C1 | Depop `VoiceOverFragment` (video-recording narration) | CreatorCamera: countdown ticks announced (`CameraCountdownOverlay.test.tsx` pins the live region), FocusReticle + CameraInitOverlay + PhotoboothStepper live regions, labelled effect/tool controls, honest cap-refusal feedback | **Parity** (round-3 probe) |
+| C2 | Depop video-suite depth (`GainView` meter, VideoReview, VideoThumbnail cover picker) | ThryftVerse captures video through the same camera with honest downstream MIME/dimension handling; poster FrameTray owns frame selection | **Product-scope depth difference** — not a parity defect |
 
 ---
 
@@ -224,6 +227,22 @@ The AI selling agent is not one button — it is four flow variants bound to whe
   the frame's own background, labelled highlight placeholders, and rejects video covers → parity.
 - **R1 corrected:** no settlement/arrival field exists anywhere in the wallet contract — the earlier
   "Partial" was too generous; it is a backend gap.
+
+**Round 3 (goal-driven continuation) — partials closed, camera probe:**
+
+- **D7 → Parity:** `duplicateListingOnApi` (listingsApi.ts:1359) is the server-side "sell
+  similar" — row + listing_images + media_bindings travel without re-upload, `fieldsCopied`
+  provenance, NULL lineage, 404 → local-seed fallback. That IS Depop's Repop grammar.
+- **E3 → Parity (functional):** `useSellDraftPersistence` (SELL_DRAFT_STORE_KEY + server draft
+  save) + AsyncStorage (bulk) — drafts survive restarts; Room-vs-AsyncStorage is not user-visible.
+- **E4 → product/backend:** post-list agent would be a new surface; pre-list assist + photo
+  enhancement already exist.
+- **D9 (new row):** Depop's `ListingResult` matrix is not evaluable under R8 — no actionable slice.
+- **C1 (new row):** camera-suite accessibility parity verified (live regions + tests).
+- **C2 (new row):** Depop's video-recording suite depth is a product-scope difference.
+
+**Matrix state after round 3:** 11 parity · 2 implemented (D6, P3) · 8 backend-blocked (cited) ·
+2 product-scope · 1 not-evaluable. No implementable parity gap remains in the collected evidence.
 
 **Not implemented (honest blockers):** D4, D5, E1, E2, R2, R3 need backend capability; implementing a
 frontend-only shadow of them would violate the truthful-UI rule (§11) — no fabricated signals.
