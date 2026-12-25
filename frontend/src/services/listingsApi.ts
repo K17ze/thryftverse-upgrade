@@ -210,8 +210,16 @@ export interface Listing {
   minOfferPct?: number | null;
   /** Server-computed floor in GBP (minOfferPct × current price). */
   offerFloorGbp?: number | null;
-  /** Seller offer opt-out — false = the Make-offer path is closed. */
+  /** Seller offer opt-out — false = the Make-offer path is closed.
+   *  WRITE-side key: PATCH /listings/:id (lib/listingPatch.ts) accepts
+   *  `acceptsOffers`. The READ wires project the same column as
+   *  `openToOffers` below — read that, write this. */
   acceptsOffers?: boolean | null;
+  /** Server READ projection of listings.accepts_offers (migration 378) —
+   *  emitted by the list and detail wires as `openToOffers`. `false` is a
+   *  declared "no offers" state; the PDP gate and the offer settings sheet
+   *  read this key (the write side uses `acceptsOffers` above). */
+  openToOffers?: boolean | null;
   /** Seller-declared colour — the listings.attributes 'colour' value the
    *  backend projects into listings.colour (migration 418, lowercased).
    *  Null/absent = the row declares no colour; never guessed from text. */
@@ -840,8 +848,16 @@ export interface ListingApiItem {
    *  so clients never recompute the enforcement boundary. */
   offerFloorGbp?: number | null;
   /** Seller offer opt-out — false closes the Make-offer path (PDP, feed,
-   *  offer sheet). Absent on pre-378 rows = platform default (accepting). */
+   *  offer sheet). Absent on pre-378 rows = platform default (accepting).
+   *  WRITE-side key (PATCH /listings/:id). The detail/list READ wires
+   *  project the same column as `openToOffers` below — read that. */
   acceptsOffers?: boolean | null;
+  /** Server READ projection of listings.accepts_offers (migration 378) —
+   *  emitted by the detail and list wires as `openToOffers`. `false` is a
+   *  declared "no offers" state; absent on pre-378 rows = platform default
+   *  (accepting). The offer settings sheet and the PDP gate read this key
+   *  (the write side uses `acceptsOffers` above). */
+  openToOffers?: boolean | null;
   /**
    * Live-auction end timestamp — emitted by the inventory list endpoint
    * (GET /users/:id/listings joins live auctions). Null when the listing

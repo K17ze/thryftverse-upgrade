@@ -44,6 +44,12 @@ export interface InventoryRowActionsSheetProps {
   /** One-off paid re-surfacing (migration 423) — active listings only, the
    *  counterpart of onPromote. The sheet gates affordability itself. */
   onBump?: (item: ListingApiItem) => void;
+  /** Per-listing offer rules — the eBay seller_hub_lists_action_view_offer_settings
+   *  action. Manages the offers opt-out (migration 378) and minimum floor
+   *  (migration 362) the server already enforces. Offered on live or about-to-go-
+   *  live rows; a draft sets its rules in the composer, a terminal row has no
+   *  incoming offers to govern. */
+  onOfferSettings?: (item: ListingApiItem) => void;
   onDelete: (item: ListingApiItem) => void;
 }
 
@@ -66,6 +72,7 @@ export function InventoryRowActionsSheet({
   onReschedule,
   onPromote,
   onBump,
+  onOfferSettings,
   onDelete }: InventoryRowActionsSheetProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('inventory');
@@ -161,6 +168,23 @@ export function InventoryRowActionsSheet({
         label: 'Bump to the top',
         icon: 'trending-up-outline',
         onPress: run(onBump) });
+    }
+    // Offer settings — the per-listing offer rules (opt-out + minimum floor),
+    // the eBay "View offer settings" action. Live or about-to-go-live rows
+    // only: a sold/ended/deleted row has no incoming offers to govern, and a
+    // draft sets its rules in the composer (SellEnhanceSection), so offering
+    // the verb there would be a control that edits state nothing reads yet.
+    if (
+      (listing.status === 'active' ||
+        listing.status === 'paused' ||
+        listing.status === 'scheduled') &&
+      onOfferSettings
+    ) {
+      list.push({
+        key: 'offerSettings',
+        label: 'Offer settings',
+        icon: 'settings-outline',
+        onPress: run(onOfferSettings) });
     }
     if (canDelete) {
       // eBay calls the destructive verb "End listing" on live rows and

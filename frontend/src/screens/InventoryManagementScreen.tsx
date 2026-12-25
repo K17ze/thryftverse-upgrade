@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { BumpListingSheet, PromoteListingSheet, SellerPromotionsPanel } from '../components/promotions';
+import { OfferSettingsSheet } from '../components/offers/OfferSettingsSheet';
 import { ScheduleListingSheet } from '../components/listing/ScheduleListingSheet';
 import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useToast } from '../context/ToastContext';
@@ -74,6 +75,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   // The listing currently being bumped (drives the one-off bump sheet,
   // migration 423 — the counterpart of the flat-fee promote).
   const [bumpTarget, setBumpTarget] = useState<ListingApiItem | null>(null);
+  // The listing whose offer rules are being managed (drives the per-listing
+  // offer settings sheet — the eBay "View offer settings" action).
+  const [offerSettingsTarget, setOfferSettingsTarget] = useState<ListingApiItem | null>(null);
   // The queued row whose go-live is being moved (drives the schedule sheet).
   const [rescheduleTarget, setRescheduleTarget] = useState<ListingApiItem | null>(null);
   // Promotions management surface (full-screen modal, not a nav route).
@@ -422,6 +426,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         onReschedule={(item) => setRescheduleTarget(item)}
         onPromote={setPromoteTarget}
         onBump={setBumpTarget}
+        onOfferSettings={setOfferSettingsTarget}
         onDelete={handleDelete}
       />
 
@@ -474,6 +479,16 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           navigation.navigate('Wallet');
         }}
         onDismiss={() => setBumpTarget(null)}
+      />
+
+      {/* ── Per-listing offer rules sheet — the offers opt-out (migration
+          378) and minimum floor (migration 362), both server-enforced. The
+          save re-reads the row so the sheet never shows stale rules. ── */}
+      <OfferSettingsSheet
+        visible={offerSettingsTarget !== null}
+        listing={offerSettingsTarget}
+        onSaved={() => void onRefresh()}
+        onDismiss={() => setOfferSettingsTarget(null)}
       />
 
       {/* ── Promotions management surface — pause/resume/end + spend ── */}

@@ -22,6 +22,7 @@ import { ListingManagementToolbar } from '@/components/seller/ListingManagementT
 import { ListingStatsSheet } from '@/components/seller/ListingStatsSheet';
 import { BulkEditSheet } from '@/components/seller/BulkEditSheet';
 import { BumpListingSheet } from '@/components/seller/BumpListingSheet';
+import { OfferSettingsSheet } from '@/components/seller/OfferSettingsSheet';
 import { ListingScheduleSheet } from '@/components/seller/ListingScheduleSheet';
 import { InventorySearchField } from '@/components/seller/InventorySearchField';
 import { InventorySummaryStrip } from '@/components/seller/InventorySummaryStrip';
@@ -82,6 +83,9 @@ export default function SellerListingsPage() {
   // The row whose bump sheet is open (live mode) — the real charged bump,
   // the fixture mode keeps its per-device demo bump on the row button.
   const [bumpRow, setBumpRow] = useState<ManagedListingRow | null>(null);
+  // The row whose offer-settings sheet is open (live mode only — the fixture
+  // overlay has no offer-rule persistence, so the verb is absent there).
+  const [offerSettingsRow, setOfferSettingsRow] = useState<ManagedListingRow | null>(null);
 
   return (
     <div className="mx-auto w-full max-w-page px-4 pb-16 pt-8 sm:px-6 md:pt-12 lg:max-w-shell">
@@ -184,6 +188,7 @@ export default function SellerListingsPage() {
                   setEditRows(target);
                 }}
                 onBump={liveMode ? (r) => setBumpRow(r) : handleBump}
+                onOfferSettings={liveMode ? (r) => setOfferSettingsRow(r) : undefined}
                 onMarkSold={handleMarkSold}
                 onDeleteDraft={handleDeleteDraft}
                 onRelist={handleRelist}
@@ -212,6 +217,15 @@ export default function SellerListingsPage() {
         listing={bumpRow?.listing ?? null}
         onClose={() => setBumpRow(null)}
         onCreated={() => void refetch()}
+      />
+      {/* Per-listing offer rules (live mode) — the offers opt-out (migration
+          378) and minimum floor (migration 362), both server-enforced. The
+          save re-reads the shelf so the row never shows stale rules. */}
+      <OfferSettingsSheet
+        open={offerSettingsRow != null}
+        listing={offerSettingsRow?.listing ?? null}
+        onClose={() => setOfferSettingsRow(null)}
+        onSaved={() => void refetch()}
       />
       <BulkEditSheet
         open={editRows != null}

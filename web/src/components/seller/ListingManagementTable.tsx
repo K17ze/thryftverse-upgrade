@@ -75,6 +75,7 @@ export function ListingManagementTable({
   onBulkDelete,
   onBulkEdit,
   onBump,
+  onOfferSettings,
   onMarkSold,
   onDeleteDraft,
   onRelist,
@@ -102,6 +103,9 @@ export function ListingManagementTable({
   onBulkEdit?: (rows: ManagedListingRow[]) => void;
   /** Absent when the backend has no bump mechanic (live mode). */
   onBump?: (row: ManagedListingRow) => void;
+  /** Per-listing offer rules — absent outside live mode (the fixture overlay
+   *  has no offer-rule persistence), so no dead affordance. */
+  onOfferSettings?: (row: ManagedListingRow) => void;
   onMarkSold: (row: ManagedListingRow) => void;
   onDeleteDraft: (row: ManagedListingRow) => void;
   /** Absent in live mode — 'sold' is terminal; relisting can't run. */
@@ -227,6 +231,7 @@ export function ListingManagementTable({
           bumpedAt={bumps[row.listing.id]}
           now={now}
           onBump={onBump}
+          onOfferSettings={onOfferSettings}
           onRequestMarkSold={(r) => setTarget({ kind: 'mark-sold', row: r })}
           onRequestDelete={(r) => setTarget({ kind: 'delete-draft', row: r })}
           onRelist={onRelist}

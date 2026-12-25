@@ -235,6 +235,7 @@ export function ListingActionsCell({
   bumpedAt,
   now,
   onBump,
+  onOfferSettings,
   onRequestMarkSold,
   onRequestDelete,
   onRelist,
@@ -247,6 +248,10 @@ export function ListingActionsCell({
   now: number;
   /** Absent when the backend has no bump mechanic — no dead affordance. */
   onBump?: (row: ManagedListingRow) => void;
+  /** Per-listing offer rules (offers opt-out + minimum floor, the eBay
+   *  "View offer settings" action). Absent outside live mode — the fixture
+   *  overlay has no offer-rule persistence, so the verb is not offered. */
+  onOfferSettings?: (row: ManagedListingRow) => void;
   onRequestMarkSold: (row: ManagedListingRow) => void;
   onRequestDelete: (row: ManagedListingRow) => void;
   /** Absent in live mode — 'sold' is a terminal status; relist can't run. */
@@ -302,6 +307,26 @@ export function ListingActionsCell({
         >
           Edit
         </Link>
+      ) : null}
+
+      {/* Offer settings — the per-listing offer rules (offers opt-out +
+          minimum floor), the eBay seller_hub_lists_action_view_offer_settings
+          action. Live or about-to-go-live rows only, and only where the real
+          backend is present (the page gates this to live mode) — a terminal
+          row has no incoming offers to govern, and a draft sets its rules in
+          the composer. */}
+      {onOfferSettings &&
+      (row.status === 'active' ||
+        row.status === 'paused' ||
+        row.status === 'scheduled') ? (
+        <button
+          type="button"
+          onClick={() => onOfferSettings(row)}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`Offer settings for ${listing.title} — accepts-offers and minimum floor`}
+        >
+          Offers
+        </button>
       ) : null}
 
       {lifecycle.canMarkSold ? (
