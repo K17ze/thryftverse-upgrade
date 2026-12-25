@@ -28,6 +28,7 @@ import {
 } from '../lib/sellerReach.js';
 import {
   fetchActiveBumpUnits,
+  getActiveBumpsForListings,
   settleBumpLifecycle,
   type ListingBumpRow,
 } from '../lib/listingBumps.js';
@@ -304,6 +305,10 @@ async function fetchPromotedPlacements(
     readDb,
     placements.map((p) => p.listing.id)
   );
+  const bumpsByPlacement = await getActiveBumpsForListings(
+    readDb,
+    placements.map((p) => p.listing.id)
+  );
   return placements.map((placement) => ({
     placement,
     data: {
@@ -312,6 +317,11 @@ async function fetchPromotedPlacements(
         mediaByListing.get(placement.listing.id) ?? []
       ),
       likes: likeCounts.get(placement.listing.id) ?? 0,
+      // Sponsored units carry the same server-truth bump marker as organic
+      // ones (the search wire stamps its sponsored slots identically) — one
+      // batched read over the placement set. No bump row means no marker.
+      bumped: bumpsByPlacement.has(placement.listing.id) ? true : undefined,
+      bumpedUntil: bumpsByPlacement.get(placement.listing.id)?.expires_at ?? null,
     },
   }));
 }
@@ -618,6 +628,12 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
     // simply emits 0, never a fabricated figure.
     const likeCounts = await loadWishlistLikeCounts(readDb, listingIds);
 
+    // Server-truth bump marker (migration 423): a bumped listing that
+    // already sits on the organic page must carry the same "Bumped" marker
+    // as a prepended bump unit — the search wire stamps its organic rows
+    // identically. Batched read; no row means no marker, never inferred.
+    const bumpsByListing = await getActiveBumpsForListings(readDb, listingIds);
+
     const postersResult = await readDb.query<{
       id: string;
       story_id: string | null;
@@ -704,6 +720,8 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           shippingPayer: row.shipping_payer,
           shippingCostMinor: row.shipping_cost_minor,
           likes: likeCounts.get(row.id) ?? 0,
+          bumped: bumpsByListing.has(row.id) ? true : undefined,
+          bumpedUntil: bumpsByListing.get(row.id)?.expires_at ?? null,
         },
       })),
       ...postersResult.rows.map((row) => ({
@@ -1479,6 +1497,8 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
 
     // Tile social proof (GAP-SOCIAL-01) — same batched read as /feed/home.
     const likeCounts = await loadWishlistLikeCounts(readDb, listingIds);
+    // Same server-truth bump marker as /feed/home — one batched read.
+    const bumpsByListing = await getActiveBumpsForListings(readDb, listingIds);
 
     const genericCursorCondition = cursorCreatedAt ? `AND created_at < $1::timestamptz` : '';
 
@@ -1669,6 +1689,8 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           shippingMethod: row.shipping_method,
           shippingPayer: row.shipping_payer,
           likes: likeCounts.get(row.id) ?? 0,
+          bumped: bumpsByListing.has(row.id) ? true : undefined,
+          bumpedUntil: bumpsByListing.get(row.id)?.expires_at ?? null,
         },
       });
     }
