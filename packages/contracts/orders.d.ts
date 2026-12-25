@@ -146,6 +146,12 @@ export interface OrderCheckoutPayload {
   bundleDiscountGbp: number;
   bundleDiscountPct: number;
   listSubtotalGbp: number;
+  /** Coupon money line (migrations 428/429) — the buyer-applied seller
+   *  coupon: the deduction the order carried and the code snapshot taken at
+   *  creation (survives the coupon row's deletion). Absent/zero on orders
+   *  written before coupons existed. */
+  couponDiscountGbp?: number;
+  couponCode?: string | null;
   /** The closed postage-model vocabulary — written only by orderPricing;
    *  legacy rows without the column project 'per_item'. */
   postageModel: PostageModel;
@@ -259,6 +265,11 @@ export interface OrderDetailPayload extends OrderVerificationPointers {
   listSubtotalGbp: number;
   bundleDiscountGbp: number;
   bundleDiscountPct: number;
+  /** Coupon money line (migrations 428/429) — the deduction the order
+   *  carried and the code snapshot taken at creation. Absent/zero on
+   *  orders written before coupons existed. */
+  couponDiscountGbp?: number;
+  couponCode?: string | null;
   buyerProtectionFeeGbp: number;
   platformChargeGbp: number;
   postageFeeGbp: number;
@@ -359,6 +370,10 @@ export interface OrderListItem {
   bundleDiscountGbp: number;
   bundleDiscountPct: number;
   listSubtotalGbp: number;
+  /** Coupon money line (migrations 428/429) — list rows can state the
+   *  applied deduction without a detail fetch. */
+  couponDiscountGbp?: number;
+  couponCode?: string | null;
   postageFeeGbp: number;
   postageModel: PostageModel;
   postage: PostageBreakdown | null;

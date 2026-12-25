@@ -71,6 +71,9 @@ export type NotificationEventType =
   | 'offer_expired'
   | 'offer_cancelled'
   | 'smart_sell_decision'
+  // The seller shared one of their coupons with a listing's likers — a perk
+  // that arrives, not a demand (backend registry: commerce/important/no-action).
+  | 'coupon_blast'
   | 'new_follower'
   | 'follow_received'
   // Look-comment engagement — emitted by POST /looks/:lookId/comments:
@@ -84,6 +87,8 @@ export type NotificationEventType =
   | 'new_listing_from_followed_seller'
   | 'saved_search_match'
   | 'interest_relisted'
+  | 'wanted_item_response'
+  | 'wanted_item_match'
   | 'live_started'
   | 'live_outbid'
   | 'dispatch_extension_proposed'
