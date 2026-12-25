@@ -101,10 +101,10 @@ const TabIcon = ({ name, color, focused, badgeCount }: TabIconProps) => {
         <AppIcon name={name} size={TAB_SELECTION_CHROME.iconSize} color={color} focused={focused} accessible={false} />
         {displayBadge && (
           // A status marker, not a control: the count is announced as part of the
-          // tab button it sits inside, and it has no action to hint. The a11y
-          // lint asks for a hint whenever a label is present; a hint here would
-          // be read out for an element that cannot be activated.
-          // eslint-disable-next-line react-native-a11y/has-accessibility-hint
+          // tab button it sits inside, and it has no action to hint. A hint here
+          // would be read out for an element that cannot be activated — the badge
+          // deliberately carries no accessibilityHint. (The eslint rule that asked
+          // for one was removed with the react-native-a11y set, 2026-12-23.)
           <View
             style={[tabStyles.badge, { backgroundColor: colors.danger, borderColor: colors.background }]}
             accessibilityLabel={`${badgeLabel} unread`}

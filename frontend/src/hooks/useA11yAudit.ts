@@ -13,11 +13,16 @@
  * The audit logs warnings to console.warn in __DEV__ only. It does not
  * throw or fail the render — it is a diagnostic tool for developers.
  *
- * Static enforcement of labels/roles/hit-targets is handled by
- * `eslint-plugin-react-native-a11y` (see eslint.config.mjs). This hook
- * provides a complementary runtime diagnostic: it walks the React
- * element tree from the given ref and reports missing labels, roles,
- * and hit-targets to the dev console.
+ * Static a11y measurement lives in `scripts/a11y-audit.mjs` (WCAG
+ * contrast, hit-area, and label-coverage legs — `npm run a11y:audit`,
+ * CI-gated by `a11y:gate`), device VoiceOver/TalkBack coverage lives in
+ * `.maestro/flows/accessibility/`, and touch-target / control-box
+ * grammar is contract-tested. The eslint `react-native-a11y` rule set
+ * was removed at the product owner's direction (2026-12-23) — automated
+ * a11y enforcement no longer runs in lint. This hook is the opt-in
+ * runtime diagnostic: it walks the React element tree from the given
+ * ref and reports missing labels, roles, and hit-targets to the dev
+ * console.
  */
 
 import { useEffect, RefObject } from 'react';
