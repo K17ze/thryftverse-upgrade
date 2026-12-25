@@ -39,6 +39,11 @@ import { CheckoutGuardState } from '../components/checkout/CheckoutGuardState';
 import { CheckoutPartialDataBanner } from '../components/checkout/CheckoutPartialDataBanner';
 import { CheckoutSelectionSection } from '../components/checkout/CheckoutSelectionSection';
 import { CheckoutBalanceSection } from '../components/checkout/CheckoutBalanceSection';
+import {
+  CheckoutCouponSection,
+  type AppliedCoupon,
+} from '../components/checkout/CheckoutCouponSection';
+import { redeemCoupon } from '../services/commerceApi';
 import { CheckoutVerificationSection } from '../components/checkout/CheckoutVerificationSection';
 import { CheckoutOrderError } from '../components/checkout/CheckoutOrderError';
 import { CheckoutCapabilityError } from '../components/checkout/CheckoutCapabilityError';
@@ -296,6 +301,35 @@ export default function CheckoutScreen() {
     [estimatedGrossGbp, fxRates]
   );
 
+  // Seller coupon (migrations 428/429) — validated through the server's
+  // redeem endpoint (its message IS the copy); the applied code rides the
+  // created order, where the server re-validates and counts the use inside
+  // the create transaction. Part of the order signature: applying or
+  // swapping the code re-keys the order rather than mutating it.
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const applyCoupon = useCallback(
+    async (code: string): Promise<{ ok: boolean; error?: string }> => {
+      if (couponBusy) return { ok: false };
+      setCouponBusy(true);
+      try {
+        const redemption = await redeemCoupon(code, estimatedSubtotalGbp);
+        setAppliedCoupon({
+          code: redemption.code,
+          discountPct: redemption.discountPct,
+          discountGbp: redemption.discountGbp,
+        });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : undefined };
+      } finally {
+        setCouponBusy(false);
+      }
+    },
+    [couponBusy, estimatedSubtotalGbp]
+  );
+  const removeCoupon = useCallback(() => setAppliedCoupon(null), []);
+
   const {
     stage,
     isSubmitting,
@@ -332,6 +366,8 @@ export default function CheckoutScreen() {
     checkoutCapabilities,
     postageOption,
     verificationRequested,
+    couponCode: appliedCoupon?.code ?? null,
+    couponDiscountGbp: appliedCoupon?.discountGbp ?? 0,
     useBalance,
     walletBalance,
     useOnezePayment,
@@ -836,6 +872,18 @@ export default function CheckoutScreen() {
   // price (e.g. an accepted offer), not the listing's current price —
   // displaying displayItem.price here would misquote the order total.
   const GROSS_TOTAL = orderSubtotal + PLATFORM_CHARGE + POSTAGE_FEE;
+  // Seller-coupon deduction (migrations 428/429) — redeem's own answer, the
+  // same figure the breakdown prints and the order create re-validates. The
+  // charged total is GROSS minus this (the server's couponAppliedTotalGbp),
+  // so the displayed pay figure must net it too — otherwise the breakdown's
+  // savings line is not deducted from its own total and the buyer is quoted
+  // more than the order actually charges. The VAT row stays a disclosure of
+  // the tax already inside the GROSS price (never part of the arithmetic,
+  // frozen server-side); the wallet caps against the post-coupon figure —
+  // the coupon has already removed that money, so the balance cannot cover it.
+  const couponDiscountGbp =
+    appliedCoupon && appliedCoupon.discountGbp > 0 ? appliedCoupon.discountGbp : 0;
+  const netBeforeWallet = Math.max(0, GROSS_TOTAL - couponDiscountGbp);
   // VAT-included disclosure. Prices are VAT-inclusive GBP, so this is a disclosure
   // ONLY — it never enters GROSS_TOTAL or TOTAL and never changes a charge. The
   // same integer-pence helper the backend freezes into the quote snapshot, so the
@@ -847,9 +895,10 @@ export default function CheckoutScreen() {
     ? formatFromFiat(computeIncludedVatGbp(GROSS_TOTAL).taxIncludedGbp, 'GBP')
     : pendingPriceLabel;
   // Wallet split-tender has no order-bound endpoint — hide the toggle and
-  // never subtract balance from an order-bound total.
-  const balanceApplied = useBalance && !orderId ? Math.min(walletBalance, GROSS_TOTAL) : 0;
-  const TOTAL = Math.max(0, GROSS_TOTAL - balanceApplied);
+  // never subtract balance from an order-bound total. The cap is the
+  // post-coupon figure: the seller's discount has already removed that money.
+  const balanceApplied = useBalance && !orderId ? Math.min(walletBalance, netBeforeWallet) : 0;
+  const TOTAL = Math.max(0, netBeforeWallet - balanceApplied);
   const totalDisplayLabel = hasPostageAmount ? formatFromFiat(TOTAL, 'GBP') : pendingPriceLabel;
   const walletAppliedLabel = hasPostageAmount && useBalance && balanceApplied > 0
     ? formatFromFiat(balanceApplied, 'GBP') : undefined;
@@ -905,7 +954,9 @@ export default function CheckoutScreen() {
       useOnezePayment,
       onezeBalance,
       onezeRequiredIze: onezeRequiredIze ?? onezeRequiredEstimate,
-      grossTotal: GROSS_TOTAL,
+      // The wallet must cover the post-coupon total — the charge the buyer
+      // actually faces — not the pre-coupon gross.
+      walletCoverageTotalGbp: netBeforeWallet,
       savedPaymentMethod,
       checkoutCapabilities,
       // Order-bound checkout has no split-tender — the wallet toggle is
@@ -1219,6 +1270,19 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
+        {/* 6a-c. Seller coupon (migrations 428/429) — validated through the
+            server's redeem endpoint; the applied code rides the created
+            order. Hidden on an order-bound checkout: the coupon is priced at
+            create time, and a bound order already carries its economics. */}
+        {!orderId ? (
+          <CheckoutCouponSection
+            appliedCoupon={appliedCoupon}
+            busy={couponBusy}
+            onApply={applyCoupon}
+            onRemove={removeCoupon}
+          />
+        ) : null}
+
         {/* 6b. Listing-hold deadline — the server holds the item for the
             reservation TTL written with this order, measured from the database
             clock that also enforces it. Rendered from the payload's own answer
@@ -1321,6 +1385,11 @@ export default function CheckoutScreen() {
             ? formatFromFiat(bundleLedger.bundleSavingGbp, 'GBP')
             : undefined,
           bundleSavingPct: bundleLedger.bundleSavingPct ?? undefined,
+          // Coupon money line (migrations 428/429) — redeem's own deduction;
+          // the charged total is the order's.
+          couponSavingLabel: appliedCoupon && appliedCoupon.discountGbp > 0
+            ? formatFromFiat(appliedCoupon.discountGbp, 'GBP')
+            : undefined,
           walletAppliedLabel,
           useBalance,
           totalLabel: totalDisplayLabel,

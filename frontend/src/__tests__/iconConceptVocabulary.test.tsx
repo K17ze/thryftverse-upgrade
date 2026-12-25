@@ -145,13 +145,16 @@ describe('Icon concept vocabulary', () => {
     const registryNouns = new Set(Object.keys(SemanticIconMap as Record<string, SemanticIconDef>));
     const houseExpected: string[] = [];
     for (const [concept, noun] of Object.entries(ConceptAliasMap)) {
-      // The house layer answers a concept whenever its noun is a house glyph — even when the font
-      // table also carries that noun. AppIcon resolves house-first (AppIcon.tsx: askedFor →
-      // isHouseGlyphName before getIconName), so a noun owned by both registries draws the house
-      // mark, not the font glyph. The old predicate (`&& !registryNouns.has(noun)`) assumed the two
-      // registries were disjoint; they are not — search, card, share, bookmark, bag, send, home,
-      // explore and heart all appear in both, and the house drawing wins by design.
-      const ownedByHouse = isHouseGlyphName(noun);
+      // The house layer answers a concept when EITHER the concept itself OR its
+      // alias noun is a house glyph. AppIcon resolves house-first on both doors:
+      // `askedFor` checks isHouseGlyphName(concept) before falling back to
+      // ConceptAliasMap[concept], then the house path checks isHouseGlyphName on
+      // the resolved name. So concept="bell" (alias "notifications") and
+      // concept="message" (alias "chat") draw the house bell/message marks —
+      // the icon audit's highest-visibility fall-throughs, where the house
+      // drawing existed but the concept routed to an Ionicons word. The old
+      // predicate only checked the alias noun, which is how those two sat unused.
+      const ownedByHouse = isHouseGlyphName(concept) || isHouseGlyphName(noun);
       const drawn = drawingOf(<AppIcon concept={concept as never} size={20} />);
       if (ownedByHouse) {
         expect(drawn.kind, `concept "${concept}" is house-owned but drew "${drawn.kind}"`).toBe('house');

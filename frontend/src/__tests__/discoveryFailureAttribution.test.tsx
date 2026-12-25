@@ -298,6 +298,10 @@ vi.mock('../hooks/discovery', () => ({
   // Same barrel stub as the four hooks above: the screen reads the landing
   // sources off `typeahead.*`, so the mock mirrors the hook's return shape.
   useDiscoveryTypeahead: () => h.typeahead,
+  // Zero-result recovery reads the real trending tracker; the feed-control
+  // tests assert nothing about it, so a stable empty set keeps the mock
+  // honest (no fabricated trends) without wiring the fetch.
+  useSearchRecovery: () => [],
 }));
 
 vi.mock('../components/discovery', () => ({

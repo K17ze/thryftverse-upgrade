@@ -419,6 +419,7 @@ export default function AppNavigator() {
       <Stack.Screen name="SellerHub" getComponent={withScreenErrorBoundary(() => require('../screens/SellerHubScreen').default, 'SellerHub')} />
       <Stack.Screen name="CreatorAnalyticsDashboard" getComponent={() => require('../screens/CreatorAnalyticsDashboardScreen').default} />
       <Stack.Screen name="BundleBag" getComponent={() => require('../screens/BundleBagScreen').default} />
+      <Stack.Screen name="WantedItems" getComponent={() => require('../screens/WantedItemsScreen').default} />
       <Stack.Screen name="VerificationResponse" getComponent={() => require('../screens/VerificationResponseScreen').default} options={modalScreenOptions} />
       <Stack.Screen name="CoOwnOrderHistory" getComponent={() => require('../screens/SyndicateOrderHistoryScreen').default} />
       <Stack.Screen name="AssetLeaderboard" getComponent={() => require('../screens/AssetLeaderboardScreen').default} />
@@ -433,6 +434,7 @@ export default function AppNavigator() {
       {/* ── Chat & Messaging ── */}
       <Stack.Screen name="Chat" getComponent={withScreenErrorBoundary(() => require('../screens/ChatScreen').default, 'Chat')} />
       <Stack.Screen name="Inbox" getComponent={withScreenErrorBoundary(() => require('../screens/InboxScreen').default, 'Inbox')} />
+      <Stack.Screen name="SavedMessages" getComponent={withScreenErrorBoundary(() => require('../screens/SavedMessagesScreen').default, 'SavedMessages')} />
       <Stack.Screen name="CreateGroupChat" getComponent={withScreenErrorBoundary(() => require('../screens/CreateGroupChatScreen').default, 'CreateGroupChat')} options={modalScreenOptions} />
       <Stack.Screen name="GroupChatInfo" getComponent={withScreenErrorBoundary(() => require('../screens/GroupChatInfoScreen').default, 'GroupChatInfo')} />
       <Stack.Screen name="GroupMembers" getComponent={withScreenErrorBoundary(() => require('../screens/GroupMembersScreen').default, 'GroupMembers')} />

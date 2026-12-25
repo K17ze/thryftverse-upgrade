@@ -24,6 +24,7 @@ import {
 import { haptics } from '../utils/haptics';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { OrderDetailSummary } from '../components/orders/OrderDetailSummary';
+import { OrderPickupHandoverSection } from '../components/orders/OrderPickupHandoverSection';
 import { OrderActionFooter } from '../components/orders/OrderActionFooter';
 import { InspectionBanner } from '../components/orders/InspectionBanner';
 import { CompletedOrderSummary } from '../components/orders/CompletedOrderSummary';
@@ -334,6 +335,18 @@ export default function OrderDetailScreen() {
 
         <View style={[styles.sectionDivider, themed.sectionDivider]} />
 
+        {/* 3b. Local-pickup handover — code-verified in-person completion
+            (eBay secure-local-pickup grammar). Self-hides unless the listing
+            declared in-person collection; terminal orders skip it. */}
+        <OrderPickupHandoverSection
+          orderId={orderId}
+          isBuyer={isBuyer}
+          hidden={normalisedStatus === 'completed' || normalisedStatus === 'cancelled'}
+          onConfirmed={() => void refreshOrder(false)}
+        />
+
+        <View style={[styles.sectionDivider, themed.sectionDivider]} />
+
         {/* 4. Role-aware counterparty */}
         {counterparty ? (
           <OrderCounterpartySection
@@ -478,12 +491,19 @@ export default function OrderDetailScreen() {
         <View style={[styles.sectionDivider, themed.sectionDivider]} />
 
         {/* 7. Transaction breakdown */}
+        {/* Coupon money line (migrations 428/429) — buyer-side only: the
+            deduction is what the buyer paid less; the seller's release does
+            not net it today (settlement-side coupon funding is a recorded
+            follow-up), so the sale view must not print a deduction its own
+            payout figure contradicts. */}
         <TransactionBreakdown
           subtotal={subtotal}
           platformCharge={platformCharge}
           buyerProtectionFee={buyerProtectionFee}
           postageFee={postageFee}
           postageModel={backendOrder?.postageModel ?? null}
+          couponDiscountGbp={isBuyer ? backendOrder?.couponDiscountGbp ?? null : null}
+          couponCode={isBuyer ? backendOrder?.couponCode ?? null : null}
           totalPaid={totalPaid}
           formatFromFiat={formatFromFiat}
           fiatOpts={fiatOpts}

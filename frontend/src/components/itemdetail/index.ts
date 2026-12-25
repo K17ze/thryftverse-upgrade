@@ -18,5 +18,7 @@ export { ItemDetailRecentlyViewed } from './ItemDetailRecentlyViewed';
 export type { ItemDetailRecentlyViewedProps } from './ItemDetailRecentlyViewed';
 export { ItemDetailTrustBlock } from './ItemDetailTrustBlock';
 export type { ItemDetailTrustBlockProps } from './ItemDetailTrustBlock';
+export { ItemDetailReviewsSection } from './ItemDetailReviewsSection';
+export type { ItemDetailReviewsSectionProps } from './ItemDetailReviewsSection';
 export { ItemDetailSheets } from './ItemDetailSheets';
 export type { ItemDetailSheetsProps } from './ItemDetailSheets';

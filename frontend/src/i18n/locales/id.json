@@ -85,7 +85,9 @@
     "filters": {
       "removeSellerRating": "Hapus filter penilaian penjual",
       "removeColour": "Hapus warna {{value}}",
-      "removeMaterial": "Hapus bahan {{value}}"
+      "removeMaterial": "Hapus bahan {{value}}",
+      "freeDelivery": "Gratis pengiriman",
+      "removeFreeDelivery": "Hapus filter gratis pengiriman"
     }
   },
   "home": {
@@ -208,7 +210,8 @@
       "seeAll": "Lihat semua ({{count}})",
       "showLess": "Tampilkan lebih sedikit",
       "toggleA11y": "Alihkan {{section}} {{value}}"
-    }
+    },
+    "freeDelivery": "Gratis pengiriman"
   },
   "search": {
     "placeholder": "Cari item, penjual, gaya",
@@ -293,6 +296,14 @@
     },
     "saveSearch": {
       "retry": "Coba lagi"
+    },
+    "results": {
+      "correctedNote": "Menampilkan hasil untuk \"{{term}}\"",
+      "fallbackNote": "Tidak ada hasil yang persis — menampilkan item serupa"
+    },
+    "empty": {
+      "popularSearches": "Pencarian populer",
+      "searchTermA11y": "Cari {{term}}"
     }
   },
   "settings": {
@@ -812,12 +823,24 @@
   },
   "listing": {
     "status": {
-      "reserved": { "label": "Dicadangkan" },
-      "active": { "label": "Aktif" },
-      "draft": { "label": "Draf" },
-      "paused": { "label": "Jeda" },
-      "sold": { "label": "Terjual" },
-      "deleted": { "label": "Dihapus" },
+      "reserved": {
+        "label": "Dicadangkan"
+      },
+      "active": {
+        "label": "Aktif"
+      },
+      "draft": {
+        "label": "Draf"
+      },
+      "paused": {
+        "label": "Jeda"
+      },
+      "sold": {
+        "label": "Terjual"
+      },
+      "deleted": {
+        "label": "Dihapus"
+      },
       "scheduled": {
         "label": "Terjadwal",
         "explanation": "Iklan ini akan tayang pada waktu yang Anda tentukan. Sampai saat itu, iklan ini tidak terlihat oleh pembeli.",
@@ -828,7 +851,9 @@
         "label": "Sedang ditinjau",
         "explanation": "Iklan ini ditahan selama ditinjau. Statusnya tidak dapat diubah saat ini."
       },
-      "unknown": { "label": "Tidak diketahui" }
+      "unknown": {
+        "label": "Tidak diketahui"
+      }
     },
     "manage": {
       "title": "Kelola listing",
@@ -1569,6 +1594,13 @@
     "likers": {
       "close": "Tutup",
       "summaryShipping": "Pengiriman"
+    },
+    "declineReason": {
+      "groupLabel": "Alasan penolakan",
+      "tooLow": "Penawaran terlalu rendah",
+      "notNow": "Belum sekarang",
+      "soldElsewhere": "Terjual di tempat lain",
+      "other": "Lainnya"
     }
   },
   "commerce": {
@@ -2994,7 +3026,8 @@
     },
     "suggestion": {
       "use": "Gunakan",
-      "suggested": "Disarankan"
+      "suggested": "Disarankan",
+      "empty": "Tidak ada saran dari foto ini. Isi kolom di bawah."
     },
     "picker": {
       "selectCategory": "Pilih kategori",
@@ -3005,7 +3038,9 @@
       "body": "Tambahkan foto di atas dan kami akan menyarankan judul, deskripsi, kategori, dan rentang harga. Tinjau dan edit semuanya sebelum mempublikasikan."
     },
     "error": {
-      "retry": "Coba lagi"
+      "retry": "Coba lagi",
+      "noPhotos": "Tambahkan minimal satu foto untuk membuat saran.",
+      "analysisFailed": "Analisis gagal. Coba lagi."
     },
     "toast": {
       "photoEnhanced": "Foto ditingkatkan",
@@ -4901,7 +4936,8 @@
       },
       "browser": {
         "done": "Selesai",
-        "searchPlaceholder": "Cari"
+        "searchPlaceholder": "Cari",
+        "recentlyUsed": "Baru digunakan"
       },
       "auto": {
         "eyebrow": "Disarankan"
@@ -5627,7 +5663,9 @@
         "lifecycle": {
           "shipped": "Dikirim",
           "delivered": "Terkirim"
-        }
+        },
+        "wantedResponse": "Respons diterima",
+        "wantedMatch": "Permintaan pembeli"
       },
       "auction": {
         "secondChance": "Kesempatan kedua",
@@ -6447,5 +6485,79 @@
     "generatedAt": "Dibuat pada {{date}}",
     "exportError": "Tidak dapat mengekspor laporan",
     "notTaxAdvice": "Angka dari buku besar Thryftverse. Bukan nasihat pajak."
+  },
+  "wantedItems": {
+    "title": "Sedang Mencari",
+    "subtitle": "Ceritakan apa yang kamu cari.",
+    "guestNote": "Masuk untuk posting apa yang kamu cari.",
+    "composer": {
+      "label": "Apa yang kamu cari?",
+      "placeholder": "mis. Doc Martens ukuran 10, jaket Carhartt 90-an",
+      "addDetails": "Tambah detail (merek, ukuran, anggaran)",
+      "hideDetails": "Sembunyikan detail",
+      "brand": "Merek",
+      "category": "Kategori",
+      "size": "Ukuran",
+      "maxPrice": "Harga maks. (£)",
+      "maxPriceA11y": "Harga maksimum dalam pound",
+      "post": "Posting permintaan",
+      "posting": "Memposting…",
+      "tooShort": "Jelaskan apa yang kamu cari (min. 2 karakter).",
+      "postError": "Permintaan tidak bisa diposting. Coba lagi."
+    },
+    "board": {
+      "heading": "Yang dicari komunitas",
+      "loading": "Memuat…",
+      "error": "Permintaan tidak bisa dimuat saat ini.",
+      "retry": "Coba lagi",
+      "empty": "Belum ada permintaan terbuka. Jadilah yang pertama memposting apa yang dicari.",
+      "loadMore": "Muat lebih banyak",
+      "loadingMore": "Memuat…"
+    },
+    "mine": {
+      "heading": "Permintaan saya",
+      "empty": "Kamu belum memposting permintaan.",
+      "open": "Terbuka",
+      "fulfilled": "Terpenuhi",
+      "withdrawn": "Ditarik",
+      "offerCount_other": "{{count}} penawaran",
+      "offers": "Penawaran",
+      "hideOffers": "Sembunyikan penawaran",
+      "offersLoading": "Memuat penawaran…",
+      "offersError": "Penawaran tidak bisa dimuat.",
+      "offersEmpty": "Belum ada penawaran.",
+      "markFulfilled": "Tandai terpenuhi",
+      "saving": "Menyimpan…",
+      "reopen": "Buka lagi",
+      "withdraw": "Tarik",
+      "removing": "Menarik…",
+      "foundWhatYouWereLookingFor": "Sudah menemukan yang kamu cari?"
+    },
+    "matches": {
+      "heading": "Orang mencari apa yang kamu punya",
+      "empty": "Belum ada permintaan terbuka yang cocok dengan listing aktifmu. Permintaan dengan merek, kategori, atau ukuran yang kamu punya akan muncul di sini.",
+      "matchedOne": "Cocok dengan listingmu",
+      "matchedOther": "Cocok dengan {{count}} listingmu",
+      "reply": "Balas",
+      "sending": "Mengirim…",
+      "sent": "Terkirim",
+      "replyError": "Balasan tidak bisa dikirim.",
+      "fromNotification": "Dari notifikasi kamu",
+      "noLongerMatch": "Permintaan dari notifikasi kamu bukan lagi kecocokan terbuka — mungkin sudah terpenuhi atau ditarik."
+    },
+    "replies": {
+      "heading": "Balasan saya",
+      "empty": "Kamu belum membalas permintaan. Ketika seseorang mencari apa yang kamu punya, balas dari kecocokan di atas.",
+      "offered": "Kamu menawarkan {{title}}",
+      "aListing": "listing"
+    },
+    "a11y": {
+      "viewOffers": "Lihat penawaran untuk {{query}}",
+      "hideOffers": "Sembunyikan penawaran untuk {{query}}",
+      "withdraw": "Tarik permintaan: {{query}}",
+      "reopen": "Buka lagi permintaan: {{query}}",
+      "markFulfilled": "Tandai permintaan terpenuhi: {{query}}",
+      "viewOffer": "Lihat {{title}} oleh @{{username}}, £{{price}}"
+    }
   }
 }

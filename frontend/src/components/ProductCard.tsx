@@ -179,6 +179,19 @@ function ProductCardBase({
   }, [item.promotionId, onPress]);
 
   const hasPriceDrop = typeof item.originalPrice === 'number' && item.originalPrice > item.price;
+  // Vinted's compare-time price anatomy (B2): the fee-inclusive total rides
+  // beside the base price so a buyer can compare landed cost without opening
+  // the item. Server-fee-derived only (listingMapper derives it from the
+  // same formula checkout owns); a row with no fee states no total. The
+  // on-media browse variant keeps its one-money-line ceiling instead — its
+  // price sits on the scrim and the PDP carries the total.
+  const inclusivePrice =
+    !item.isSold &&
+    item.status !== 'sold' &&
+    typeof item.priceWithProtection === 'number' &&
+    item.priceWithProtection > item.price
+      ? item.priceWithProtection
+      : null;
 
   const cardContent = (
     <View style={[styles.container, item.isSold && styles.soldContainer]}>
@@ -320,6 +333,12 @@ function ProductCardBase({
             or category-based fallback. Never shows "Unknown brand/size". */}
       {!visualOnly && (
         <View style={styles.info}>
+          {/* Bump marker (migration 423) — server-stamped from the active
+              bump row only; the same quiet meta line the disclosure uses.
+              No row ⇒ absent ⇒ nothing renders. */}
+          {item.isBumped ? (
+            <Text style={styles.disclosureLabel}>Bumped</Text>
+          ) : null}
           {/* Paid-placement disclosure — server-stamped only. The label is
               rendered verbatim from `item.disclosure` and never inferred
               from isBumped or any local state; absent → nothing renders. */}
@@ -347,6 +366,14 @@ function ProductCardBase({
             {hasPriceDrop ? (
               <Text style={styles.priceWas}>
                 {formatFromFiat(item.originalPrice!, 'GBP', { displayMode: 'fiat' })}
+              </Text>
+            ) : null}
+            {inclusivePrice != null ? (
+              <Text
+                style={styles.priceIncl}
+                accessibilityLabel={`${formatFromFiat(inclusivePrice, 'GBP', { displayMode: 'fiat' })} including buyer protection`}
+              >
+                {formatFromFiat(inclusivePrice, 'GBP', { displayMode: 'fiat' })} incl.
               </Text>
             ) : null}
           </View>
@@ -595,6 +622,16 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     color: colors.textMuted,
     textDecorationLine: 'line-through',
     fontVariant: ['tabular-nums'] },
+  // The fee-inclusive total (Vinted B2) — quiet meta weight beside the base
+  // price, tabular so the two figures align; not muted-out like the struck
+  // original, because it is information the buyer compares on, not noise.
+  priceIncl: {
+    marginLeft: Space.sm,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'] },
   conditionText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -722,7 +759,13 @@ function ProductDiscoveryTileBase({
   // silent here because this projection carries no priced service — the amount
   // is a checkout fact, not a card fact. Sold items say nothing either: the
   // promise no longer applies to them.
-  const postageCaption = item.isSold ? null : describeListingCardPostage(item.shippingPayer);
+  const postageCaption = item.isSold
+    ? null
+    : describeListingCardPostage(
+        item.shippingPayer,
+        item.shippingCostMinor,
+        (gbp) => formatFromFiat(gbp, 'GBP'),
+      );
   // Category-sensitive focal point for art-directed crops (AGENTS.md §15:
   // "Do not rely on cover blindly"). Converted to ExpoImage's
   // `contentPosition` format — the same mechanism CachedImage uses.
@@ -786,7 +829,7 @@ function ProductDiscoveryTileBase({
     else onPress(initialMediaUri);
   }, [item.promotionId, onPress]);
 
-  const itemLabel = [item.disclosure, item.title, priceLabel ?? 'price unavailable',
+  const itemLabel = [item.isBumped ? 'Bumped' : null, item.disclosure, item.title, priceLabel ?? 'price unavailable',
     hasPriceDrop && originalPriceLabel ? `discounted from ${originalPriceLabel}` : null,
     postageCaption, item.condition, item.isSold ? 'Sold' : null, isSaved ? 'Saved' : null].filter(Boolean).join(', ');
 
@@ -910,6 +953,11 @@ function ProductDiscoveryTileBase({
         accessibilityLabel={hasGallery ? itemLabel : undefined}
         accessibilityHint={hasGallery ? 'Opens item details' : undefined}
         onAccessibilityTap={() => handleTilePress()}>
+        {/* Bump marker (migration 423) — server-stamped from the active
+            bump row only; the tile never infers it from any local state. */}
+        {item.isBumped ? (
+          <Text style={tileStyles.disclosureLabel}>Bumped</Text>
+        ) : null}
         {/* Paid-placement disclosure — server-stamped only. Rendered
             verbatim from `item.disclosure`; the tile never infers
             sponsorship from isBumped or any local state. */}

@@ -405,6 +405,10 @@ export function buildOrderSignature(params: {
    *  replaying a create made under a different declared set. Sorted
    *  before hashing: the declared set is unordered to the server. */
   bundleListingIds?: readonly string[];
+  /** Seller coupon (migrations 428/429) — part of the signature so applying
+   *  or swapping a code re-keys the order rather than replaying a create
+   *  priced without it. */
+  couponCode?: string | null;
 }): string {
   return [
     params.buyerId,
@@ -422,5 +426,6 @@ export function buildOrderSignature(params: {
     params.bundleListingIds && params.bundleListingIds.length > 0
       ? [...params.bundleListingIds].sort().join(',')
       : 'none',
+    params.couponCode ? params.couponCode.toUpperCase() : 'none',
   ].join('|');
 }

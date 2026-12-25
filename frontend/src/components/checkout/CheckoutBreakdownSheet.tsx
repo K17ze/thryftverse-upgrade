@@ -32,6 +32,10 @@ interface Props {
    *  order amounts reconcile. */
   bundleSavingLabel?: string;
   bundleSavingPct?: number;
+  /** Coupon money line (migrations 428/429) — the server-validated
+   *  redemption's deduction, rendered as a negative line directly with the
+   *  bundle saving so the printed lines sum to the printed total. */
+  couponSavingLabel?: string;
   /** Formatted wallet credit — when set, the applied row renders as a
    *  negative deduction directly above the total. */
   walletAppliedLabel?: string;
@@ -64,6 +68,7 @@ export function CheckoutBreakdownSheet({
   verificationLabel,
   bundleSavingLabel,
   bundleSavingPct,
+  couponSavingLabel,
   walletAppliedLabel,
   totalLabel,
   returnsDisclosure,
@@ -113,6 +118,12 @@ export function CheckoutBreakdownSheet({
           <PriceRow
             label={t('bag.bundleSaving', { pct: bundleSavingPct })}
             value={`−${bundleSavingLabel}`}
+          />
+        ) : null}
+        {couponSavingLabel ? (
+          <PriceRow
+            label={t('checkout.coupon.sheetLine')}
+            value={`−${couponSavingLabel}`}
           />
         ) : null}
         {showProtectionNote ? (

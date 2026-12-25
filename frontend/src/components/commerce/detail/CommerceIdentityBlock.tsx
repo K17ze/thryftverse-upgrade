@@ -24,6 +24,11 @@ export interface CommerceIdentityBlockProps {
   priceIzeText: string | null;
   attributeLine: string;
   socialProofLine: string | undefined;
+  /** Depop ProductLikersActivity grammar (OBSERVED via REA): when provided,
+   *  the social-proof line opens the likers sheet — the people behind the
+   *  count. Absent (owners, fixture mode) the line stays plain text. */
+  onSocialProofPress?: (() => void) | undefined;
+  socialProofA11y?: string | undefined;
   isCompactScreen: boolean;
   onConditionPress: () => void;
   onSizeGuidePress: () => void;
@@ -40,6 +45,8 @@ export function CommerceIdentityBlock({
   priceIzeText,
   attributeLine,
   socialProofLine,
+  onSocialProofPress,
+  socialProofA11y,
   isCompactScreen,
   onConditionPress,
   onSizeGuidePress,
@@ -112,9 +119,26 @@ export function CommerceIdentityBlock({
         </View>
       ) : null}
 
-      {socialProofLine ? <Text style={[styles.socialProofInline, { color: colors.textMuted }]}>
-        {socialProofLine}
-      </Text> : null}
+      {socialProofLine ? (
+        onSocialProofPress ? (
+          <AnimatedPressable
+            onPress={onSocialProofPress}
+            style={styles.socialProofTarget}
+            scaleValue={0.99}
+            hapticFeedback="light"
+            accessibilityRole="button"
+            accessibilityLabel={socialProofA11y}
+          >
+            <Text style={[styles.socialProofInline, { color: colors.textMuted }]}>
+              {socialProofLine}
+            </Text>
+          </AnimatedPressable>
+        ) : (
+          <Text style={[styles.socialProofInline, { color: colors.textMuted }]}>
+            {socialProofLine}
+          </Text>
+        )
+      ) : null}
 
 
     </View>
@@ -192,5 +216,10 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexShrink: 1,
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm,
+  },
+  // The pressable wrapper keeps the line's own insets — the hit area and the
+  // visible text stay one shape (no inflated grey target).
+  socialProofTarget: {
+    flexShrink: 1,
   },
 });

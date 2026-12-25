@@ -209,8 +209,13 @@ export function ChatTopBar({
                     below already carries the context tier. */}
                 <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{title}</Text>
                 {isVerified && variant === 'dm' ? (
+                  /* House `verified` trust mark — the exact collision the house
+                     drawing was created to replace (icon audit: the raw
+                     `checkmark-circle` Ionicons glyph sat next to the house
+                     verified noun everywhere else). concept resolves through
+                     the house layer first. */
                   <AppIcon
-                    name="checkmark-circle"
+                    concept="verified"
                     size={IconSize.sm}
                     color={colors.brand}
                     style={styles.verifiedBadge}

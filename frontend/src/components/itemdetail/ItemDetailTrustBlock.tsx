@@ -83,7 +83,10 @@ type TrustGlyph =
   | 'protection'
   | 'lock-closed-outline'
   | 'calendar-outline'
-  | 'star-outline';
+  | 'star-outline'
+  // The C2C legal row states a fact class the band had no mark for: legal
+  // information. The info circle is that mark — not a decorative metaphor.
+  | 'information-circle-outline';
 
 interface TrustRowSpec {
   key: string;
@@ -141,6 +144,19 @@ export function ItemDetailTrustBlock({
       accessibilityHint: onShowPurchaseDetails
         ? t('detail.trust.buyerProtectionHint')
         : undefined,
+    });
+  }
+
+  // C2C legal framing (Vinted B10, OBS 2026-12-22): a private-seller sale
+  // does not carry the statutory business-sale protections a buyer gets from
+  // a trader. Stated at the decision point, fail-closed on the verification
+  // tier — a verified seller is a trader and the row stays off.
+  if (seller && seller.verified !== true) {
+    rows.push({
+      key: 'c2cDisclosure',
+      icon: 'information-circle-outline',
+      label: t('detail.trust.c2cDisclosure'),
+      detail: t('detail.trust.c2cDisclosureDetail'),
     });
   }
 

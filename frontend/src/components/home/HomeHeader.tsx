@@ -192,7 +192,11 @@ export function HomeHeader({
             accessibilityRole="button"
             accessibilityHint={t('header.notificationsA11yHint')}
           >
-            <AppIcon concept="notification" size="lg" color="textPrimary" decorative />
+            {/* concept="bell" (not "notification") — `bell` is a house noun, so
+                AppIcon's resolver answers it with the house bell drawing.
+                `notification` resolves to the Ionicons word the icon audit
+                flagged as the first-viewport fall-through. */}
+            <AppIcon concept="bell" size="lg" color="textPrimary" decorative />
             {badgeLabel !== null && (
               <View style={styles.notificationBadge} pointerEvents="none" accessible={false}>
                 <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>

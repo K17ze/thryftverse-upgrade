@@ -72,9 +72,14 @@ export function resolveListingPurchaseTerms(commerce: ListingCommerceContext) {
   const policy = commerce.returnPolicy;
   const window = amount(policy?.windowDays);
   const returnDays = window != null && Number.isInteger(window) && window > 0 ? window : null;
+  // Seller-declared postage (migration 424) — minor units → GBP for display.
+  // Null = undeclared: the PDP keeps the posture/quote wording only.
+  const declaredCostMinor = amount(commerce.shippingCostMinor);
+  const declaredCostGbp = declaredCostMinor != null ? declaredCostMinor / 100 : null;
 
   return {
     sellerCoversPostage,
+    declaredCostGbp,
     legacyListedPrice,
     shippingMethod,
     legacyService,
@@ -91,6 +96,7 @@ export function resolveListingPurchaseTerms(commerce: ListingCommerceContext) {
     buyerProtectionFee: amount(commerce.buyerProtectionFee),
     itemAndProtection: amount(commerce.estimatedTotal),
     hasTerms: Boolean(structured || sellerCoversPostage || legacyListedPrice != null || shippingMethod ||
+      declaredCostGbp != null ||
       policy || commerce.protectionPolicy || commerce.authenticity && commerce.authenticity.status !== 'not_offered' ||
       amount(commerce.estimatedTotal) != null || amount(commerce.buyerProtectionFee) != null ||
       commerce.sellerPolicies && Object.values(commerce.sellerPolicies).some(cleanText)),
@@ -100,13 +106,18 @@ export function resolveListingPurchaseTerms(commerce: ListingCommerceContext) {
 type PurchaseTerms = ReturnType<typeof resolveListingPurchaseTerms>;
 
 export function describeListingPostage(terms: PurchaseTerms, fiat: (price: number) => string, t: Translate) {
-  const { sellerCoversPostage, advertisedService, listedFrom, listedPricesVary } = terms;
-  const checkout = sellerCoversPostage
+  const { sellerCoversPostage, advertisedService, listedFrom, listedPricesVary, declaredCostGbp } = terms;
+  // A declared figure (migration 424) is what the seller states the postage
+  // costs — 0 means they cover it. The checkout row still states the quote
+  // (authoritative); the price fact carries the seller-stated figure.
+  const checkout = sellerCoversPostage || declaredCostGbp === 0
     ? sellerCoveredPostageValue()
     : t('detail.sheets.calculatedAtCheckout');
-  const priceFact = sellerCoversPostage
+  const priceFact = sellerCoversPostage || declaredCostGbp === 0
     ? sellerCoveredPostageLabel()
-    : listedFrom != null
+    : declaredCostGbp != null
+      ? t('detail.buying.declaredShipping', { price: fiat(declaredCostGbp) })
+      : listedFrom != null
       ? t(listedPricesVary ? 'detail.buying.listedShippingFrom' : 'detail.buying.listedShipping', { price: fiat(listedFrom) })
       // No advertised price exists for this listing. Say what happens to the
       // postage instead of leaving the row blank: the quote is built at
@@ -157,16 +168,32 @@ export function describeListedTransit(estimate: string | null, t: Translate): st
  * `isFreeShippingForBuyer` / `buyerResponsibleForShipping` boolean beside a
  * `buyerEstimatedPriceState` — the cost is a *state* because the listing does
  * not carry it, so the app fetches it and has to model loading, cached and
- * failed. Our row does carry the priced services, but only on the detail
- * contract; the card projection carries the payer and nothing else.
+ * failed.
  *
- * So the card states the payer, which is the part a database row vouches for,
- * and stops there: no amount, no carrier, no delivery time. A buyer-paid or
- * unstated row renders nothing at all — the absence of a stated price on a
+ * Since migration 424 the row CAN carry a seller-declared cost
+ * (`shipping_cost_minor`), so a declared figure is stateable the same way
+ * eBay/Vinted state it on the card ("£X postage"; 0 = "Free delivery"). The
+ * figure is seller-stated — the checkout quote stays authoritative — and an
+ * UNDECLARED row keeps the old posture-only rule: the card states the payer
+ * (the part a database row vouches for) and nothing else. A buyer-paid or
+ * unstated row still renders nothing — the absence of a stated price on a
  * card is not evidence of a charge, and "shipping extra" would be invented.
  */
 export function describeListingCardPostage(
   shippingPayer: string | null | undefined,
+  shippingCostMinor?: number | null,
+  formatAmount?: (gbp: number) => string,
 ): string | null {
+  if (
+    typeof shippingCostMinor === 'number' &&
+    Number.isFinite(shippingCostMinor) &&
+    shippingCostMinor >= 0 &&
+    formatAmount
+  ) {
+    if (shippingCostMinor === 0) return namespaceT('listing')('card.freeDelivery');
+    return namespaceT('listing')('card.declaredPostage', {
+      amount: formatAmount(shippingCostMinor / 100),
+    });
+  }
   return shippingPayer === 'seller' ? namespaceT('listing')('card.freeDelivery') : null;
 }

@@ -449,6 +449,106 @@ export async function fetchUserPersonalisation(): Promise<UpdatePersonalisationI
   return payload.personalisation;
 }
 
+/* ─── My Sizes (migration 426) ─── */
+
+export interface AccountSize {
+  id: string;
+  sizeLabel: string;
+  createdAt: string;
+}
+
+/**
+ * The buyer's declared size profile (eBay MySizesActivity grammar, OBSERVED
+ * via REA). Owner-only; the account is the cross-device source of truth and
+ * the device mirror in SettingsPreferencesContext stays the offline layer.
+ * Re-adding a size in any casing returns the existing row — dedupe is
+ * server-owned.
+ */
+export async function fetchMyAccountSizes(): Promise<AccountSize[]> {
+  const payload = await fetchJson<{ ok: boolean; sizes?: unknown[] }>('/me/sizes');
+  if (!Array.isArray(payload.sizes)) return [];
+  return payload.sizes.flatMap((row) => {
+    if (row == null || typeof row !== 'object') return [];
+    const r = row as { id?: unknown; sizeLabel?: unknown; createdAt?: unknown };
+    if (typeof r.id !== 'string' || typeof r.sizeLabel !== 'string') return [];
+    return [{
+      id: r.id,
+      sizeLabel: r.sizeLabel,
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+    }];
+  });
+}
+
+export async function addMyAccountSize(sizeLabel: string): Promise<AccountSize> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    size?: AccountSize;
+    error?: string;
+  }>('/me/sizes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sizeLabel }),
+  });
+  if (!payload.ok || !payload.size) {
+    throw new Error(payload.error ?? 'The size could not be added');
+  }
+  return payload.size;
+}
+
+export async function removeMyAccountSize(id: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/me/sizes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+/* ─── Feed mutes (migration 427) ─── */
+
+export type FeedMuteKind = 'category' | 'brand';
+
+export interface FeedMute {
+  id: string;
+  kind: FeedMuteKind;
+  value: string;
+  createdAt: string;
+}
+
+/**
+ * The buyer's category/brand feed tuning (eBay FeedPreferencesActivity
+ * grammar, OBSERVED via REA). Enforced server-side in /feed/home — every
+ * platform's home feed honours it. Owner-only; never public.
+ */
+export async function fetchMyFeedMutes(): Promise<FeedMute[]> {
+  const payload = await fetchJson<{ ok: boolean; mutes?: unknown[] }>('/me/feed-mutes');
+  if (!Array.isArray(payload.mutes)) return [];
+  return payload.mutes.flatMap((row) => {
+    if (row == null || typeof row !== 'object') return [];
+    const r = row as { id?: unknown; kind?: unknown; value?: unknown; createdAt?: unknown };
+    if (typeof r.id !== 'string' || typeof r.value !== 'string') return [];
+    if (r.kind !== 'category' && r.kind !== 'brand') return [];
+    return [{
+      id: r.id,
+      kind: r.kind,
+      value: r.value,
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+    }];
+  });
+}
+
+export async function addMyFeedMute(kind: FeedMuteKind, value: string): Promise<void> {
+  const payload = await fetchJson<{ ok: boolean; error?: string }>('/me/feed-mutes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, value }),
+  });
+  if (!payload.ok) throw new Error(payload.error ?? 'The mute could not be added');
+}
+
+export async function removeMyFeedMute(id: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/me/feed-mutes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
 /* ─── Chat Privacy Sync ─── */
 
 export interface ChatPrivacySettings {

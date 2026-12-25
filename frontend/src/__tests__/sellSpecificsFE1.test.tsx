@@ -180,6 +180,7 @@ const makeValues = (overrides: Partial<DraftValues> = {}): DraftValues => ({
   listingMode: 'sell_now' as ListingMode,
   shippingMethod: null,
   shippingPayer: null,
+  shippingCostText: '',
   startingBid: '',
   reservePrice: '',
   auctionDurationHours: 48,

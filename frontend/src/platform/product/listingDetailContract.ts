@@ -17,6 +17,15 @@ export interface SellerTrustSummary {
   verificationTier?: VerificationTier;
   rating?: number | null;
   reviewCount?: number | null;
+  /** Share of scored 4-5★ reviews, whole percent — null when the seller has
+   *  no scored review (GET /sellers/:id + the GET /listings/:id trimmed
+   *  projection). eBay's "N% positive" claim; fail-closed: no value, no claim. */
+  positiveFeedbackPct?: number | null;
+  /** Three-way review decomposition (Vinted vocabulary) over the same scored
+   *  set the percentage uses — surfaces render only non-zero segments. */
+  positiveReviews?: number | null;
+  neutralReviews?: number | null;
+  negativeReviews?: number | null;
   completedSales?: number | null;
   responseRate?: number | null;
   responseTimeLabel?: string | null;
@@ -27,6 +36,11 @@ export interface SellerTrustSummary {
   location?: string | null;
   activeListingCount?: number | null;
   badges?: string[];
+  /** Live presence (Vinted seller card) — TTL-honest server projection.
+   *  `isOnline` true ⇒ "Active now"; else `lastSeenAt` (null ⇒ state
+   *  nothing). Fail-closed: no heartbeat, no claim. */
+  isOnline?: boolean | null;
+  lastSeenAt?: string | null;
   isFollowing?: boolean;
   /** Holiday/away mode — when true, the seller's shop is paused:
    *  checkout and new offers are rejected server-side (409 SELLER_AWAY). */
@@ -173,6 +187,10 @@ export interface ListingCommerceContext {
   currency: string;
   shippingMethod?: string | null;
   shippingPayer?: 'buyer' | 'seller' | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  Null/absent = undeclared: the PDP states posture/quote only. The
+   *  figure is seller-stated; the checkout quote stays authoritative. */
+  shippingCostMinor?: number | null;
   /**
    * Structured shipping model (listings.shipping_options JSONB) emitted
    * by the PDP endpoint — the authoritative shipping facts when present.
@@ -296,6 +314,10 @@ export function buildSellerTrustSummary(
     // Trimmed trust aggregates embedded by GET /listings/:id — real
     // backend counts, never client-derived. The richer /sellers/:id
     // response still wins via extras when it resolves.
+    positiveFeedbackPct: seller.positiveFeedbackPct ?? null,
+    positiveReviews: seller.positiveReviews ?? null,
+    neutralReviews: seller.neutralReviews ?? null,
+    negativeReviews: seller.negativeReviews ?? null,
     completedSales: seller.completedSales ?? null,
     responseRate: seller.responseRate ?? null,
     memberSince: seller.memberSince ?? null,
@@ -323,6 +345,9 @@ export function buildCommerceContext(
     shippingPayer: extras?.shippingPayer !== undefined
       ? extras.shippingPayer
       : listing.shippingPayer === 'seller' || listing.shippingPayer === 'buyer' ? listing.shippingPayer : null,
+    // Declared postage (migration 424) — the detail row carries it; extras
+    // may override for non-PDP consumers. Absent everywhere = undeclared.
+    shippingCostMinor: extras?.shippingCostMinor ?? listing.shippingCostMinor ?? null,
     shippingOptions: extras?.shippingOptions ?? null,
     estimatedDeliveryStart: extras?.estimatedDeliveryStart ?? null,
     estimatedDeliveryEnd: extras?.estimatedDeliveryEnd ?? null,

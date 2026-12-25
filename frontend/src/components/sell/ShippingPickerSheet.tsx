@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -27,6 +27,9 @@ export interface ShippingPickerSheetProps {
   onClose: () => void;
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
+  /** Seller-declared postage cost in pounds (migration 424); '' = not
+   *  declared. Seller-stated — the checkout quote stays authoritative. */
+  shippingCostText: string;
   /** Handling time in business days; null = no promise made. */
   dispatchDays: number | null;
   /** Days the seller expects postage to take; null = nothing stated. */
@@ -38,6 +41,7 @@ export interface ShippingPickerSheetProps {
   returnPolicy: ReturnPolicy | null;
   onSetShippingMethod: (method: 'standard' | 'express') => void;
   onSetShippingPayer: (payer: 'buyer' | 'seller') => void;
+  onSetShippingCostText: (text: string) => void;
   onSetDispatchDays: (days: number | null) => void;
   onSetDeliveryEstimate: (days: number | null) => void;
   onSetLocalPickup: (offered: boolean) => void;
@@ -72,12 +76,14 @@ function ShippingPickerSheet({
   onClose,
   shippingMethod,
   shippingPayer,
+  shippingCostText,
   dispatchDays,
   deliveryEstimate,
   localPickup,
   returnPolicy,
   onSetShippingMethod,
   onSetShippingPayer,
+  onSetShippingCostText,
   onSetDispatchDays,
   onSetDeliveryEstimate,
   onSetLocalPickup,
@@ -233,6 +239,28 @@ function ShippingPickerSheet({
               mechanism note (cost deducted from the sale). */}
           <Text style={[styles.shippingSheetHint, { color: colors.textMuted }]}>
             {shippingPayer === 'seller' ? t('shipping.sellerPaysHint') : t('shipping.freeShippingHint')}
+          </Text>
+
+          {/* Declared postage (migration 424) — a seller-stated display figure
+              ("£X postage" on discovery tiles; 0 = you cover it). Optional:
+              leaving it empty keeps postage flexible, and the hint states that
+              the checkout quote stays authoritative either way. */}
+          <Text style={[styles.shippingSheetSectionLabel, { color: colors.textMuted, marginTop: Space.lg }]}>{t('shipping.declaredCostLabel')}</Text>
+          <View style={[styles.shippingSheetRow, { borderBottomColor: colors.borderSubtle }]}>
+            <AppIcon name="cash-outline" size={IconSize.md} color="textPrimary" style={{ marginRight: Space.md }} accessible={false} />
+            <TextInput
+              style={[styles.declaredCostInput, { color: colors.textPrimary, borderColor: colors.border }]}
+              value={shippingCostText}
+              onChangeText={onSetShippingCostText}
+              keyboardType="decimal-pad"
+              placeholder={t('shipping.declaredCostPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={t('shipping.declaredCostLabel')}
+              maxLength={9}
+            />
+          </View>
+          <Text style={[styles.shippingSheetHint, { color: colors.textMuted }]}>
+            {t('shipping.declaredCostHint')}
           </Text>
 
           {/* Handling time. "Not stated" is an option because the absence of a
@@ -425,6 +453,17 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: Radius.full },
+  // Declared postage input (migration 424) — the row's text control: a quiet
+  // bordered field, the sheet's own input grammar, not a card chrome.
+  declaredCostInput: {
+    flex: 1,
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: FontFamily.regular,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    borderWidth: Stroke.standard,
+    borderRadius: Radius.md,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm },
   shippingSheetHint: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

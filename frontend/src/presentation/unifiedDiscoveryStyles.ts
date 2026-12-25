@@ -293,6 +293,28 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
  },
+    // Zero-result recovery (GAP-DISC-05) — the real trending terms as
+    // tappable chips beneath the empty state. One chip grammar on the
+    // surface: the chips draw `intentChipVisual` (the same hairline pill the
+    // refinement chips use); this block only owns the row placement and the
+    // quiet label above them.
+    recoveryWrap: {
+      marginTop: Space.lg,
+      alignItems: 'center',
+      gap: Space.sm,
+      paddingHorizontal: Space.lg,
+ },
+    recoveryLabel: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: FontFamily.regular,
+      color: colors.textMuted,
+ },
+    recoveryChips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: Space.sm,
+ },
     resultsControls: {
       flexDirection: 'row',
       flexWrap: 'wrap',

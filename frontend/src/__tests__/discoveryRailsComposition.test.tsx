@@ -45,10 +45,16 @@ const h = vi.hoisted(() => {
     updateBrowseFilters: vi.fn(),
     activateBrowseContext: vi.fn(),
     browseFilters: {
+      // Complete shape — the declared colour/material fields joined
+      // BrowseFilterState with the migration-418 wave (inlined because
+      // vi.hoisted runs before the file's imports); a partial fixture
+      // crashes the filter chain's colour/material reads.
       query: '',
       sort: 'Recommended' as string,
       brands: [] as string[],
       sizes: [] as string[],
+      colours: [] as string[],
+      materials: [] as string[],
       condition: 'Any' as string,
       priceMin: null as number | null,
       priceMax: null as number | null,
@@ -611,6 +617,7 @@ describe('CategoryDetailScreen — the single refinement band', () => {
       priceMin: null,
       priceMax: null,
       openToOffers: false,
+      freeDelivery: false,
       minSellerRating: null,
     });
     await act(async () => { renderer.unmount(); });

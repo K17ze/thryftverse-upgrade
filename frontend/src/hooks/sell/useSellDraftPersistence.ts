@@ -76,6 +76,7 @@ interface SellDraftPersistenceSetters {
   setListingMode: React.Dispatch<React.SetStateAction<ListingMode>>;
   setShippingMethod: React.Dispatch<React.SetStateAction<'standard' | 'express' | null>>;
   setShippingPayer: React.Dispatch<React.SetStateAction<'buyer' | 'seller' | null>>;
+  setShippingCostText: React.Dispatch<React.SetStateAction<string>>;
   setDispatchDays: React.Dispatch<React.SetStateAction<number | null>>;
   setDeliveryEstimate: React.Dispatch<React.SetStateAction<number | null>>;
   setLocalPickup: React.Dispatch<React.SetStateAction<boolean>>;
@@ -170,6 +171,7 @@ export function useSellDraftPersistence(
         listingMode: setters.setListingMode,
         shippingMethod: setters.setShippingMethod,
         shippingPayer: setters.setShippingPayer,
+        shippingCostText: setters.setShippingCostText,
         dispatchDays: setters.setDispatchDays,
         deliveryEstimate: setters.setDeliveryEstimate,
         localPickup: setters.setLocalPickup,
@@ -234,6 +236,7 @@ export function useSellDraftPersistence(
       listingMode: setters.setListingMode,
       shippingMethod: setters.setShippingMethod,
       shippingPayer: setters.setShippingPayer,
+      shippingCostText: setters.setShippingCostText,
       dispatchDays: setters.setDispatchDays,
       deliveryEstimate: setters.setDeliveryEstimate,
       localPickup: setters.setLocalPickup,
@@ -294,7 +297,7 @@ export function useSellDraftPersistence(
   const persistSnapshot = useMemo(
     () => values,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt],
+    [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.shippingCostText, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt],
   );
   const debouncedPersistSnapshot = useDebouncedValue(
     persistSnapshot,
@@ -336,7 +339,7 @@ export function useSellDraftPersistence(
       isInitialMountRef.current = false;
       commitPersist(false);
     }
-  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, commitPersist]);
+  }, [values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.acceptsOffers, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.sustainabilityTags, values.listingMode, values.shippingMethod, values.shippingPayer, values.shippingCostText, values.dispatchDays, values.deliveryEstimate, values.localPickup, values.returnPolicy, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, values.attributes, values.scheduledAt, commitPersist]);
 
   // Debounced commit trigger: fires SELL_DRAFT_PERSIST_DEBOUNCE_MS after the
   // last field change — the same trailing edge the hand-rolled timer kept.

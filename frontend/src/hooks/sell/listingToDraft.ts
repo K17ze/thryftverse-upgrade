@@ -35,6 +35,7 @@ import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import type { PublicationContext } from '../../services/listingPublication';
 import type { ListingAttributes } from '../../services/categoryAttributes';
 import { makeStableId } from '../../utils/createStableId';
+import { shippingCostMinorToText } from '../../components/sell/shippingOptionsModel';
 import { derivePhotosFromMediaItems, restoreSellDraftMedia } from './listingDraftModel';
 
 /** listingPublication.makeAttachmentId: `${listingId}_att_${assetId}`. */
@@ -139,6 +140,9 @@ export function listingToDraftResult(listing: ListingApiItem): ListingToDraftRes
     listingMode: 'sell_now',
     shippingMethod: listing.shippingMethod === 'express' ? 'express' : listing.shippingMethod === 'standard' ? 'standard' : undefined,
     shippingPayer: listing.shippingPayer === 'buyer' ? 'buyer' : listing.shippingPayer === 'seller' ? 'seller' : undefined,
+    // Declared postage (migration 424) — minor units back to the pounds the
+    // input shows; an undeclared row hydrates empty, never "0".
+    shippingCostText: shippingCostMinorToText(listing.shippingCostMinor),
     mediaDraftItems: restored.items,
     photos: derivePhotosFromMediaItems(restored.items),
     serverListingId: listing.id,

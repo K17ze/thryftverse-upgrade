@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
+import { AppGlyph, resolveUtilityGlyph } from '../common/AppGlyph';
 import { IconSize, type SemanticIconName } from '../../theme/iconTokens';
 
 type BannerTone = 'info' | 'success' | 'warning' | 'error';
@@ -42,10 +43,19 @@ export function SettingsInfoBanner({
       : colors.textMuted;
 
   const hasTwoLine = Boolean(title || description);
+  // House-glyph convergence (settings depth audit §4.3): resolve the banner
+  // icon through the house registry first so it joins the MDI family the
+  // SettingsRow icons use, instead of rendering a mismatched Ionicons glyph.
+  // Unmapped names still fall back to AppIcon — never a blank slot.
+  const houseGlyph = resolveUtilityGlyph(icon);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surfaceAlt }]}>
-      <AppIcon name={icon} size={IconSize.sm} color={color} opticalCenter accessible={false} />
+      {houseGlyph ? (
+        <AppGlyph name={houseGlyph} size={IconSize.sm} color={color} decorative />
+      ) : (
+        <AppIcon name={icon} size={IconSize.sm} color={color} opticalCenter accessible={false} />
+      )}
       {hasTwoLine ? (
         <View style={styles.body}>
           {title ? (

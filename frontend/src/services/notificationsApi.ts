@@ -588,6 +588,16 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: offerAggregation,
     objectExtractor: listingObjectExtractor,
   },
+  // The seller shared one of their coupons with a listing's likers — a perk,
+  // not a demand: the recipient may use the code but owes no response
+  // (mirrors the backend registry: commerce / important / no action).
+  coupon_blast: {
+    semanticRole: 'commerce',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: offerAggregation,
+    objectExtractor: listingObjectExtractor,
+  },
   // A new bid landed on the seller's auction — informational demand signal
   // for the seller (mirrors backend 'info'; nothing to act on).
   auction_bid: {
@@ -880,6 +890,29 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     requiresAction: false,
     aggregationTemplate: listingAggregation,
     objectExtractor: listingObjectExtractor,
+  },
+  // "In Search Of" — a seller answered the recipient's wanted-item request.
+  // Mirrors the backend registry entry 1:1. Targeted demand feedback:
+  // 'important' because the recipient explicitly posted the request; the
+  // seller's listing is the object, so it routes to the PDP exactly like
+  // interest_relisted routes to its clone.
+  wanted_item_response: {
+    semanticRole: 'commerce',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: listingAggregation,
+    objectExtractor: listingObjectExtractor,
+  },
+  // Demand push — a new "In Search Of" request whose brand exactly matches
+  // the recipient's active stock. Mirrors the backend registry entry 1:1.
+  // 'info': an opportunity, not a committed transaction; the wanted-item
+  // board is the destination, not a listing — hence no listing object.
+  wanted_item_match: {
+    semanticRole: 'commerce',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: noAggregation,
+    objectExtractor: () => undefined,
   },
   // A followed seller's live session started — social role, 'important'
   // because a live show is ephemeral (mirrors the backend registry).

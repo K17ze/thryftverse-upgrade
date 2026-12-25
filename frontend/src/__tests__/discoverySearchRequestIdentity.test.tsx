@@ -25,12 +25,22 @@ const storeState = vi.hoisted(() => ({
   browseContextKey: 'discovery',
   browseFiltersByContext: {} as Record<string, BrowseFilterState>,
   browseFilters: {
+    // The COMPLETE BrowseFilterState shape — mirrors DEFAULT_BROWSE_FILTERS
+    // (inlined because vi.hoisted runs before the file's imports; the
+    // declared colour/material fields joined the shape with the
+    // migration-418 wave, and a partial fixture crashes the hook's filter
+    // reads). The explicit overrides keep the tests' authored values.
+    query: '',
+    sort: 'Recommended',
     brands: [] as string[],
     sizes: [] as string[],
+    colours: [] as string[],
+    materials: [] as string[],
     condition: 'Any',
     priceMin: null as number | null,
     priceMax: null as number | null,
-    sort: 'Recommended',
+    openToOffers: false,
+    minSellerRating: null as number | null,
   },
   updateBrowseFiltersForContext: vi.fn(),
   activateBrowseContext: vi.fn(),
@@ -114,6 +124,10 @@ describe('useDiscoverySearch — request identity (FRESH-02)', () => {
     storeState.browseContextKey = 'discovery';
     storeState.browseFiltersByContext = {};
     storeState.browseFilters = {
+      // Complete shape — the declared colour/material fields joined
+      // BrowseFilterState with the migration-418 wave; a partial reset
+      // crashes the hook's filter reads.
+      ...DEFAULT_BROWSE_FILTERS,
       brands: [],
       sizes: [],
       condition: 'Any',
@@ -423,6 +437,10 @@ describe('useDiscoverySearch — failed page state (FRESH-03)', () => {
     vi.clearAllMocks();
     searchListings.mockResolvedValue({ items: [] });
     storeState.browseFilters = {
+      // Complete shape — the declared colour/material fields joined
+      // BrowseFilterState with the migration-418 wave; a partial reset
+      // crashes the hook's filter reads.
+      ...DEFAULT_BROWSE_FILTERS,
       brands: [],
       sizes: [],
       condition: 'Any',
@@ -607,6 +625,10 @@ describe('useDiscoverySearch — the people window (FRESH-02 for people)', () =>
     storeState.browseContextKey = 'discovery';
     storeState.browseFiltersByContext = {};
     storeState.browseFilters = {
+      // Complete shape — the declared colour/material fields joined
+      // BrowseFilterState with the migration-418 wave; a partial reset
+      // crashes the hook's filter reads.
+      ...DEFAULT_BROWSE_FILTERS,
       brands: [],
       sizes: [],
       condition: 'Any',

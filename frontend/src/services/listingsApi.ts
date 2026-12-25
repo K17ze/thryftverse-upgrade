@@ -19,6 +19,13 @@ export interface ListingSeller {
   avatar: string | null;
   rating?: number | null;
   reviewCount?: number | null;
+  /** Share of scored 4-5★ reviews, whole percent — null when unrated.
+   *  Trimmed trust projection; fail-closed like every other trust field. */
+  positiveFeedbackPct?: number | null;
+  /** Three-way review decomposition over the same scored set. */
+  positiveReviews?: number | null;
+  neutralReviews?: number | null;
+  negativeReviews?: number | null;
   location?: string | null;
   verified?: boolean | null;
   /** Trimmed trust projection embedded by GET /listings/:id — the same
@@ -144,7 +151,14 @@ export interface Listing {
    *  carry it — the item page must not invent a stock count it cannot vouch for;
    *  `1` means a single unique item and hides the quantity stepper. */
   quantityAvailable?: number | null;
+  /** Active paid bump (migration 423) — server-stamped from the bump row;
+   *  `bumpedUntil` is the ISO expiry. No row ⇒ both absent ⇒ no marker. */
   isBumped?: boolean;
+  bumpedUntil?: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  NULL/absent = undeclared: the tile states postage posture only,
+   *  never a figure. 0 = the seller covers postage. */
+  shippingCostMinor?: number | null;
   /**
    * Paid-placement marker — true only when the backend stamped this listing
    * as a promoted ("Sponsored") slot. The client never infers sponsorship.
@@ -352,6 +366,10 @@ export async function fetchFilteredListings(options?: {
   /** "Open to offers" facet — true sends `acceptsOffers=1`, filtering to
    *  listings where the seller accepts offers (migration 378). */
   acceptsOffers?: boolean;
+  /** "Free delivery" facet — true sends `freeDelivery=1`, filtering to
+   *  seller-covered postage (`shipping_payer = 'seller'`), the same fact the
+   *  tile's postage claim reads. */
+  freeDelivery?: boolean;
   /** Seller-rating floor (0–5) — sends `minSellerRating`, the same strict
    *  predicate as /search/listings: unrated sellers are excluded even at 0
    *  ("no rating" is not a good rating). */
@@ -378,6 +396,7 @@ export async function fetchFilteredListings(options?: {
   if (options?.minPrice !== undefined) params.set('minPrice', String(options.minPrice));
   if (options?.maxPrice !== undefined) params.set('maxPrice', String(options.maxPrice));
   if (options?.acceptsOffers) params.set('acceptsOffers', '1');
+  if (options?.freeDelivery) params.set('freeDelivery', '1');
   if (options?.minSellerRating !== undefined) params.set('minSellerRating', String(options.minSellerRating));
   if (options?.sort) params.set('sort', options.sort);
   if (options?.limit) params.set('limit', String(options.limit));
@@ -778,6 +797,13 @@ export interface ListingApiItem {
   originalPriceGbp: number | null;
   shippingMethod: string | null;
   shippingPayer: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units;
+   *  null/absent = undeclared. */
+  shippingCostMinor?: number | null;
+  /** Active paid bump (migration 423) — server-stamped from the bump row;
+   *  `bumpedUntil` is the ISO expiry. No row ⇒ both absent ⇒ no marker. */
+  isBumped?: boolean;
+  bumpedUntil?: string | null;
   createdAt: string;
   /**
    * Server-side last-update timestamp. Used by the EditListingScreen for
@@ -1142,6 +1168,37 @@ export async function trackListingView(
 }
 
 /**
+ * GET /me/recently-viewed — the account's cross-device browsing history
+ * (backend routes/recentlyViewed.ts), read from the same interactions rows
+ * trackListingView writes. The projection carries the fields a rail
+ * renders because the mobile store holds full entries — the server row IS
+ * the truth the seed restores, and its JOIN guarantees every row still
+ * resolves to a live listing. Newest first.
+ */
+export interface RecentlyViewedListing {
+  listingId: string;
+  sellerId: string;
+  title: string;
+  priceGbp: number;
+  imageUrl: string | null;
+  viewedAt: string;
+}
+
+export async function fetchRecentlyViewedListings(
+  limit = 40,
+): Promise<RecentlyViewedListing[]> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    items?: RecentlyViewedListing[];
+    error?: string;
+  }>(`/me/recently-viewed?limit=${limit}`);
+  if (!payload.ok || !Array.isArray(payload.items)) {
+    throw new Error(payload.error ?? 'Recently viewed could not be loaded');
+  }
+  return payload.items;
+}
+
+/**
  * Record a listing interaction (like/save/share) — feeds the
  * `interactions` table for seller analytics engagement metrics.
  */
@@ -1356,6 +1413,54 @@ export async function fetchUserListingsFromApi(
   if (options?.sort) params.set('sort', options.sort);
   const qs = params.toString();
   return fetchJson<ListingsResponse>(`/users/${encodeURIComponent(userId)}/listings${qs ? `?${qs}` : ''}`, { signal: options?.signal });
+}
+
+/* ─── Listing likers (Depop ProductLikersActivity grammar, OBSERVED via REA) ─── */
+
+export interface ListingLiker {
+  id: string;
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  likedAt: string;
+}
+
+/**
+ * GET /listings/:id/likers — the public "who liked this" social-proof read.
+ * Any failure (404/409/network) resolves to null: the caller keeps the plain
+ * count line it already shows instead of rendering a control that cannot work.
+ */
+export async function fetchListingLikers(
+  listingId: string,
+): Promise<{ total: number; likers: ListingLiker[] } | null> {
+  try {
+    const payload = await fetchJson<{
+      ok: boolean;
+      total?: number;
+      likers?: unknown[];
+    }>(`/listings/${encodeURIComponent(listingId)}/likers`);
+    if (!payload.ok) return null;
+    const likers = Array.isArray(payload.likers)
+      ? payload.likers.flatMap((row) => {
+          if (row == null || typeof row !== 'object') return [];
+          const r = row as {
+            id?: unknown; username?: unknown; displayName?: unknown;
+            avatarUrl?: unknown; likedAt?: unknown;
+          };
+          if (typeof r.id !== 'string' || typeof r.username !== 'string') return [];
+          return [{
+            id: r.id,
+            username: r.username,
+            displayName: typeof r.displayName === 'string' ? r.displayName : null,
+            avatarUrl: typeof r.avatarUrl === 'string' ? r.avatarUrl : null,
+            likedAt: typeof r.likedAt === 'string' ? r.likedAt : '',
+          }];
+        })
+      : [];
+    return { total: typeof payload.total === 'number' ? payload.total : likers.length, likers };
+  } catch {
+    return null;
+  }
 }
 
 export interface ListingImageInput {

@@ -18,6 +18,9 @@ export interface RemoteSavedSearchFilters {
   /** Filter-only subscriptions the server matcher evaluates — a saved search may
    *  legitimately carry these without a query. */
   openToOffers?: boolean;
+  /** "Free delivery" refinement — the server matcher honours it with the same
+   *  fail-closed `shipping_payer = 'seller'` rule the search predicate uses. */
+  freeDelivery?: boolean;
   minSellerRating?: number;
   [key: string]: unknown;
 }

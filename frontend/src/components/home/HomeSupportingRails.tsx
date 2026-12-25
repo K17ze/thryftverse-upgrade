@@ -1,8 +1,10 @@
 import React from 'react';
 import { HomeStoryRail } from './HomeStoryRail';
 import { RecentlyViewedRail } from './RecentlyViewedRail';
+import { HomeEvergreenRail } from './HomeEvergreenRail';
 import type { PosterStory } from '../../services/postersApi';
 import type { RecentListingEntry } from '../../hooks/useRecentlyViewed';
+import type { EvergreenCategory } from '../../services/evergreenApi';
 
 /**
  * The row above the grid: poster stories, then what you looked at recently.
@@ -30,6 +32,10 @@ export interface HomeSupportingRailsProps {
   recentEntries: RecentListingEntry[];
   /** Clears the person's own history. The rail offers it; the work is the store's. */
   onClearRecentEntries: () => void;
+  /** Whole-catalogue department aggregate (GET /feed/evergreen) for the
+   *  zero-intent "Popular categories" block. Empty/absent → the rail is
+   *  absent — the screen decides visibility exactly like the history. */
+  evergreenCategories?: EvergreenCategory[];
 }
 
 /**
@@ -40,14 +46,23 @@ export interface HomeSupportingRailsProps {
  */
 export const NO_RECENT_ENTRIES: RecentListingEntry[] = [];
 
-function HomeSupportingRailsImpl({ stories, storiesLoading, recentEntries, onClearRecentEntries }: HomeSupportingRailsProps) {
+/** A stable "no aggregate" list — the same memo discipline as
+ *  NO_RECENT_ENTRIES: a caller with nothing passes the same value every
+ *  render so the memo below never re-draws on an unrelated screen render. */
+export const NO_EVERGREEN_CATEGORIES: EvergreenCategory[] = [];
+
+function HomeSupportingRailsImpl({ stories, storiesLoading, recentEntries, onClearRecentEntries, evergreenCategories }: HomeSupportingRailsProps) {
   const hasStories = !storiesLoading && stories.length > 0;
   const hasHistory = recentEntries.length > 0;
-  if (!hasStories && !hasHistory) return null;
+  const hasEvergreen = (evergreenCategories?.length ?? 0) > 0;
+  if (!hasStories && !hasHistory && !hasEvergreen) return null;
 
   return (
     <>
       {hasStories ? <HomeStoryRail postersLoading={false} posters={stories} /> : null}
+      {/* The department rail leads the row — Vinted's zero-intent grammar
+          puts the catalogue's shape before session memory. */}
+      {hasEvergreen ? <HomeEvergreenRail categories={evergreenCategories ?? NO_EVERGREEN_CATEGORIES} /> : null}
       {hasHistory ? <RecentlyViewedRail entries={recentEntries} onClear={onClearRecentEntries} /> : null}
     </>
   );

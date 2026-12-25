@@ -39,6 +39,7 @@ export function useBrowseSavedSearch({
     || browseFilters.brands.length || browseFilters.sizes.length
     || browseFilters.condition !== 'Any' || browseFilters.priceMin != null
     || browseFilters.priceMax != null || browseFilters.openToOffers
+    || browseFilters.freeDelivery
     || browseFilters.minSellerRating != null);
   // Truthful saved-state: the pill only reports "Saved" when a stored search
   // matches the FULL live selection — the same query+filters identity the
@@ -63,10 +64,11 @@ export function useBrowseSavedSearch({
         sort: browseFilters.sort,
         minPrice: browseFilters.priceMin ?? undefined,
         maxPrice: browseFilters.priceMax ?? undefined,
-        // Persist the offer/rating facets too — without them the replay and
+        // Persist the offer/rating/delivery facets too — without them the replay and
         // the server alert matcher apply a wider search than the one saved
         // (same contract UnifiedDiscoveryScreen's save-search already keeps).
         openToOffers: browseFilters.openToOffers || undefined,
+        freeDelivery: browseFilters.freeDelivery || undefined,
         minSellerRating: browseFilters.minSellerRating ?? undefined,
         category: savedCategory },
       alertsEnabled: true });

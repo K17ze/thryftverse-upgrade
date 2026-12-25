@@ -123,6 +123,8 @@ export interface FilterPreset {
   /** Offer/rating facets — optional so presets saved before these facets
    *  existed still parse; absent means the facet was off. */
   openToOffers?: boolean;
+  /** "Free delivery" refinement — optional for the same reason; absent means off. */
+  freeDelivery?: boolean;
   minSellerRating?: number | null;
   createdAt: string;
 }

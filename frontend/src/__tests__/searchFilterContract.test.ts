@@ -484,6 +484,7 @@ const BROWSE_FILTERS = {
   priceMin: null,
   priceMax: null,
   openToOffers: false,
+  freeDelivery: false,
   minSellerRating: null,
 };
 

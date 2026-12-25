@@ -10,6 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { useStore } from '../store/useStore';
 import { useHaptic } from '../hooks/useHaptic';
 import { AudiencePreferenceGrid } from '../components/personalisation/AudiencePreferenceGrid';
+import { FeedMutesSection } from '../components/personalisation/FeedMutesSection';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
@@ -295,6 +296,10 @@ export default function PersonalisationScreen() {
             <Text style={[styles.resetBtnText, { color: colors.textMuted }]}>{t('reset.button')}</Text>
           </Pressable>
         </View>
+
+        {/* Hidden from your feed — account-backed category/brand mutes
+            (migration 427). The component self-gates for guests. */}
+        <FeedMutesSection />
       </ScrollView>
 
       {fromOnboarding && (

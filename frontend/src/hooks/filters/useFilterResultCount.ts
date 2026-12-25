@@ -18,6 +18,9 @@ interface Params {
   /** "Open to offers" draft — participates like the other facets so the
    *  count preview matches the applied set. */
   openToOffers?: boolean;
+  /** "Free delivery" draft — seller-covered postage only; same fail-closed
+   *  predicate the server and the tile read. */
+  freeDelivery?: boolean;
   /** Seller-rating floor draft (0–5); null/absent = no floor. Counted with
    *  the same strict predicate as the server: unrated sellers excluded. */
   minSellerRating?: number | null;
@@ -40,6 +43,7 @@ export function useFilterResultCount({
   priceMin,
   priceMax,
   openToOffers,
+  freeDelivery,
   minSellerRating,
 }: Params): number {
   return useMemo(() => {
@@ -104,6 +108,10 @@ export function useFilterResultCount({
       // (accepting), mirroring the server predicate.
       if (openToOffers && listing.acceptsOffers === false) return false;
 
+      // "Free delivery" — the same fail-closed `shipping_payer = 'seller'`
+      // truth the server predicate and the tile's postage claim read.
+      if (freeDelivery && listing.shippingPayer !== 'seller') return false;
+
       // Seller-rating floor — same strict predicate as the server: a seller
       // with no rating never passes a floor (even 0), because "no rating" is
       // not a good rating. A rated seller compares against the floor.
@@ -126,6 +134,7 @@ export function useFilterResultCount({
     priceMin,
     priceMax,
     openToOffers,
+    freeDelivery,
     minSellerRating,
   ]);
 }

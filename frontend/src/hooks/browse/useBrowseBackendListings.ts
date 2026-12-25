@@ -105,6 +105,7 @@ export function useBrowseBackendListings({
       browseFilters.priceMin != null ||
       browseFilters.priceMax != null ||
       browseFilters.openToOffers ||
+      browseFilters.freeDelivery ||
       browseFilters.minSellerRating != null ||
       browseFilters.sort !== 'Recommended' ||
       (categoryId && categoryId !== 'search' && categoryId !== 'all');
@@ -141,6 +142,9 @@ export function useBrowseBackendListings({
       minPrice: browseFilters.priceMin ?? undefined,
       maxPrice: browseFilters.priceMax ?? undefined,
       acceptsOffers: browseFilters.openToOffers || undefined,
+      // "Free delivery" — seller-covered postage, server-side over the whole
+      // catalogue (same predicate as /search/listings and the tile claim).
+      freeDelivery: browseFilters.freeDelivery || undefined,
       // Same wire key as /search/listings. The floor is strict server-side:
       // unrated sellers never pass it, even at 0.
       minSellerRating: browseFilters.minSellerRating ?? undefined,

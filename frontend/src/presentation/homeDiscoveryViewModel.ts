@@ -255,6 +255,10 @@ interface ToVMOptions {
   currency: string;
   userSize?: string;
   followedSellerIds?: Set<string>;
+  /** Declared-postage amount formatter (migration 424) — the host's
+   *  fiat formatter, so the card's "£X postage" states the same figure in
+   *  the same voice as the browse walls. Absent = posture-only caption. */
+  formatPostageAmount?: (gbp: number) => string;
 }
 
 /**
@@ -291,15 +295,20 @@ function deriveContext(
     };
   }
 
-  // Free delivery: the seller's own postage promise, from `shipping_payer`.
-  // It sits below every personalisation reason on purpose — on a personalised
-  // wall "because you follow this seller" outranks a fact that is true of the
-  // item for everyone. It is stated, not inferred: a buyer-paid or unstated
-  // row renders nothing, because this projection carries no priced service and
-  // "shipping extra" would be invented. (components/ProductCard.tsx states the
-  // same promise on the browse walls, through this same owner.)
-  const freeDelivery = describeListingCardPostage(listing.shippingPayer);
-  if (freeDelivery) return { kind: 'free_delivery', text: freeDelivery };
+  // Postage: the seller's own stated fact — a declared figure (migration
+  // 424, "£X postage" / 0 = "Free delivery") when declared, else the payer
+  // promise from `shipping_payer`. It sits below every personalisation
+  // reason on purpose — on a personalised wall "because you follow this
+  // seller" outranks a fact that is true of the item for everyone. It is
+  // stated, not inferred: an undeclared buyer-paid row renders nothing.
+  // (components/ProductCard.tsx states the same fact on the browse walls,
+  // through this same owner.)
+  const postage = describeListingCardPostage(
+    listing.shippingPayer,
+    listing.shippingCostMinor,
+    opts.formatPostageAmount,
+  );
+  if (postage) return { kind: 'free_delivery', text: postage };
 
   return undefined;
 }

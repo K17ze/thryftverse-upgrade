@@ -36,7 +36,8 @@ import {
   useDiscoveryContent,
   useDiscoveryFeed,
   useDiscoverySearch,
-  useDiscoveryTypeahead } from '../hooks/discovery';
+  useDiscoveryTypeahead,
+  useSearchRecovery } from '../hooks/discovery';
 import { FlagshipScreen } from '../components/flagship';
 import {
   DiscoveryFeedView,
@@ -180,6 +181,19 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   const showSearchLanding = search.isSearchFocused && !search.isSearchingMode;
   const typeahead = useDiscoveryTypeahead(showSearchLanding, search.query);
 
+  // ── Zero-result recovery (GAP-DISC-05): the items lane can never dead-end.
+  //  When a committed search settles on zero units, the real trending terms
+  //  are readied as tappable paths forward — the query-frequency tracker's
+  //  truth, never an invented list. Fetched only while the zero state can
+  //  show, so a normal search session never pays for it. ──
+  const searchZeroState =
+    search.isSearchingMode &&
+    search.searchScope === 'items' &&
+    search.searchResults.length === 0 &&
+    !search.isSearching &&
+    !search.searchError;
+  const recoveryTerms = useSearchRecovery(searchZeroState);
+
   // ── Save-search: persist the live query + applied filters with match
   //  alerts enabled. Truthful saved-state: "Saved" only when a stored
   //  search matches the FULL live selection — query plus every filter
@@ -213,10 +227,11 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
         sort: filters.sort,
         minPrice: filters.priceMin ?? undefined,
         maxPrice: filters.priceMax ?? undefined,
-        // Persist the offer/rating facets too. Without them the server alert
+        // Persist the offer/rating/delivery facets too. Without them the server alert
         // matcher would have nothing to evaluate and the replay would come back
         // wider than what was saved.
         openToOffers: filters.openToOffers || undefined,
+        freeDelivery: filters.freeDelivery || undefined,
         minSellerRating: filters.minSellerRating ?? undefined },
       alertsEnabled: true });
     if (result.status === 'confirmed') showToast(ts('saveSearch.saved'), 'success');
@@ -694,6 +709,9 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             appliedFilters={search.appliedFilters}
             onRemoveFilter={search.removeSearchFilter}
             usedFallback={search.searchUsedFallback}
+            searchCorrection={search.searchCorrection}
+            recoveryTerms={recoveryTerms}
+            onSelectRecoveryTerm={search.pickSearchTerm}
             resultCount={search.searchResultTotal ?? search.searchResults.length}
             resultCountExact={search.searchResultTotal !== undefined}
             searchQuery={search.query}

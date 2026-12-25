@@ -15,6 +15,8 @@ interface BrowseFiltersSnapshot {
   priceMin: number | null;
   priceMax: number | null;
   openToOffers?: boolean;
+  /** "Free delivery" refinement seed — seller-covered postage only. */
+  freeDelivery?: boolean;
   /** Seller-rating floor (0–5); null/absent = no floor. */
   minSellerRating?: number | null;
 }
@@ -33,6 +35,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
   const [priceMin, setPriceMin] = useState<string>(browseFilters.priceMin != null ? String(browseFilters.priceMin) : '');
   const [priceMax, setPriceMax] = useState<string>(browseFilters.priceMax != null ? String(browseFilters.priceMax) : '');
   const [openToOffers, setOpenToOffers] = useState<boolean>(browseFilters.openToOffers === true);
+  const [freeDelivery, setFreeDelivery] = useState<boolean>(browseFilters.freeDelivery === true);
   const [sellerRating, setSellerRating] = useState<number | null>(browseFilters.minSellerRating ?? null);
 
   // Collapsible section state — progressive disclosure per 2026 mobile filter UX
@@ -89,6 +92,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMin('');
     setPriceMax('');
     setOpenToOffers(false);
+    setFreeDelivery(false);
     setSellerRating(null);
   }, []);
 
@@ -109,6 +113,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMin(preset.priceMin != null ? String(preset.priceMin) : '');
     setPriceMax(preset.priceMax != null ? String(preset.priceMax) : '');
     setOpenToOffers(preset.openToOffers === true);
+    setFreeDelivery(preset.freeDelivery === true);
     setSellerRating(preset.minSellerRating ?? null);
   }, []);
 
@@ -126,12 +131,13 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
       priceMin: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
       priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
       openToOffers,
+      freeDelivery,
       minSellerRating: sellerRating };
   },
-  [activeSort, selectedBrands, selectedSizes, selectedCondition, priceMin, priceMax, openToOffers, sellerRating]);
+  [activeSort, selectedBrands, selectedSizes, selectedCondition, priceMin, priceMax, openToOffers, freeDelivery, sellerRating]);
 
   const hasActiveSelection =
-    selectedBrands.length > 0 || selectedSizes.length > 0 || selectedColours.length > 0 || selectedMaterials.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '' || openToOffers || sellerRating != null;
+    selectedBrands.length > 0 || selectedSizes.length > 0 || selectedColours.length > 0 || selectedMaterials.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '' || openToOffers || freeDelivery || sellerRating != null;
 
   const activeFilterCount =
     selectedBrands.length
@@ -143,6 +149,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     + (priceMin.trim() !== '' ? 1 : 0)
     + (priceMax.trim() !== '' ? 1 : 0)
     + (openToOffers ? 1 : 0)
+    + (freeDelivery ? 1 : 0)
     + (sellerRating != null ? 1 : 0);
 
   return {
@@ -164,6 +171,8 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMax,
     openToOffers,
     setOpenToOffers,
+    freeDelivery,
+    setFreeDelivery,
     sellerRating,
     setSellerRating,
     expandedSections,

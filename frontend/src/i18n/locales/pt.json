@@ -87,7 +87,9 @@
     "filters": {
       "removeSellerRating": "Remover o filtro de avaliação do vendedor",
       "removeColour": "Remover cor {{value}}",
-      "removeMaterial": "Remover material {{value}}"
+      "removeMaterial": "Remover material {{value}}",
+      "freeDelivery": "Entrega grátis",
+      "removeFreeDelivery": "Remover o filtro de entrega grátis"
     }
   },
   "home": {
@@ -213,7 +215,8 @@
       "seeAll": "Ver todos ({{count}})",
       "showLess": "Mostrar menos",
       "toggleA11y": "Alternar {{section}} {{value}}"
-    }
+    },
+    "freeDelivery": "Entrega grátis"
   },
   "search": {
     "placeholder": "Pesquisar itens, vendedores, estilos",
@@ -298,6 +301,14 @@
     },
     "saveSearch": {
       "retry": "Tentar novamente"
+    },
+    "results": {
+      "correctedNote": "Mostrando resultados para \"{{term}}\"",
+      "fallbackNote": "Sem correspondências exatas — mostrando itens semelhantes"
+    },
+    "empty": {
+      "popularSearches": "Buscas populares",
+      "searchTermA11y": "Buscar {{term}}"
     }
   },
   "settings": {
@@ -832,12 +843,24 @@
   },
   "listing": {
     "status": {
-      "reserved": { "label": "Reservada" },
-      "active": { "label": "Ativo" },
-      "draft": { "label": "Rascunho" },
-      "paused": { "label": "Pausado" },
-      "sold": { "label": "Vendido" },
-      "deleted": { "label": "Excluído" },
+      "reserved": {
+        "label": "Reservada"
+      },
+      "active": {
+        "label": "Ativo"
+      },
+      "draft": {
+        "label": "Rascunho"
+      },
+      "paused": {
+        "label": "Pausado"
+      },
+      "sold": {
+        "label": "Vendido"
+      },
+      "deleted": {
+        "label": "Excluído"
+      },
       "scheduled": {
         "label": "Agendado",
         "explanation": "Este anúncio será publicado no horário que você definiu. Até lá, não fica visível para os compradores.",
@@ -848,7 +871,9 @@
         "label": "Em análise",
         "explanation": "Este anúncio está retido enquanto é analisado. Seu status não pode ser alterado agora."
       },
-      "unknown": { "label": "Desconhecido" }
+      "unknown": {
+        "label": "Desconhecido"
+      }
     },
     "manage": {
       "title": "Gerir anúncio",
@@ -1608,6 +1633,13 @@
       "close": "Fechar",
       "summaryShipping": "Envio",
       "summaryShippingFree": "Grátis"
+    },
+    "declineReason": {
+      "groupLabel": "Motivo da recusa",
+      "tooLow": "Oferta muito baixa",
+      "notNow": "Agora não",
+      "soldElsewhere": "Vendido em outro lugar",
+      "other": "Outro"
     }
   },
   "commerce": {
@@ -3237,7 +3269,8 @@
     },
     "suggestion": {
       "use": "Usar",
-      "suggested": "Sugerido"
+      "suggested": "Sugerido",
+      "empty": "Sem sugestões destas fotos. Preencha os campos abaixo."
     },
     "picker": {
       "selectCategory": "Selecionar categoria",
@@ -3248,7 +3281,9 @@
       "body": "Adicione fotos acima e sugeriremos um título, descrição, categoria e faixa de preço. Revise e edite tudo antes de publicar."
     },
     "error": {
-      "retry": "Tentar novamente"
+      "retry": "Tentar novamente",
+      "noPhotos": "Adicione pelo menos uma foto para gerar sugestões.",
+      "analysisFailed": "Falha na análise. Tente novamente."
     },
     "toast": {
       "photoEnhanced": "Foto aprimorada",
@@ -5167,7 +5202,8 @@
       },
       "browser": {
         "done": "Concluído",
-        "searchPlaceholder": "Pesquisar"
+        "searchPlaceholder": "Pesquisar",
+        "recentlyUsed": "Usados recentemente"
       },
       "auto": {
         "eyebrow": "Sugerido"
@@ -5913,7 +5949,9 @@
           "paid": "Pago",
           "shipped": "Enviado",
           "delivered": "Entregue"
-        }
+        },
+        "wantedResponse": "Resposta recebida",
+        "wantedMatch": "Demanda do comprador"
       },
       "auction": {
         "secondChance": "Segunda chance",
@@ -6757,5 +6795,80 @@
     "generatedAt": "Gerado em {{date}}",
     "exportError": "Não foi possível exportar a declaração",
     "notTaxAdvice": "Valores do registo Thryftverse. Não é aconselhamento fiscal."
+  },
+  "wantedItems": {
+    "title": "À procura de",
+    "subtitle": "Diz-nos o que estás à procura.",
+    "guestNote": "Inicia sessão para publicar o que procuras.",
+    "composer": {
+      "label": "O que estás à procura?",
+      "placeholder": "ex.: Doc Martens tamanho 10, casaco Carhartt dos anos 90",
+      "addDetails": "Adicionar detalhes (marca, tamanho, orçamento)",
+      "hideDetails": "Ocultar detalhes",
+      "brand": "Marca",
+      "category": "Categoria",
+      "size": "Tamanho",
+      "maxPrice": "Preço máx. (£)",
+      "maxPriceA11y": "Preço máximo em libras",
+      "post": "Publicar pedido",
+      "posting": "A publicar…",
+      "tooShort": "Descreve o que procuras (mínimo 2 caracteres).",
+      "postError": "Não foi possível publicar o teu pedido. Tenta novamente."
+    },
+    "board": {
+      "heading": "O que a comunidade procura",
+      "loading": "A carregar…",
+      "error": "Não foi possível carregar os pedidos de momento.",
+      "retry": "Tentar novamente",
+      "empty": "Ainda não há pedidos abertos. Sê a primeira pessoa a publicar o que procura.",
+      "loadMore": "Carregar mais",
+      "loadingMore": "A carregar…"
+    },
+    "mine": {
+      "heading": "Os meus pedidos",
+      "empty": "Ainda não publicaste um pedido.",
+      "open": "Aberto",
+      "fulfilled": "Concluído",
+      "withdrawn": "Retirado",
+      "offerCount_one": "{{count}} proposta",
+      "offerCount_other": "{{count}} propostas",
+      "offers": "Propostas",
+      "hideOffers": "Ocultar propostas",
+      "offersLoading": "A carregar propostas…",
+      "offersError": "Não foi possível carregar as propostas.",
+      "offersEmpty": "Ainda não há propostas.",
+      "markFulfilled": "Marcar como concluído",
+      "saving": "A guardar…",
+      "reopen": "Reabrir",
+      "withdraw": "Retirar",
+      "removing": "A retirar…",
+      "foundWhatYouWereLookingFor": "Encontraste o que procuravas?"
+    },
+    "matches": {
+      "heading": "Há quem procure o que tu tens",
+      "empty": "Ainda não há pedidos abertos que correspondam aos teus anúncios ativos. Pedidos com marca, categoria ou tamanho que tenhas aparecerão aqui.",
+      "matchedOne": "Corresponde ao teu anúncio",
+      "matchedOther": "Corresponde a {{count}} dos teus anúncios",
+      "reply": "Responder",
+      "sending": "A enviar…",
+      "sent": "Enviada",
+      "replyError": "Não foi possível enviar a tua resposta.",
+      "fromNotification": "Da tua notificação",
+      "noLongerMatch": "O pedido da tua notificação já não é uma correspondência aberta — pode ter sido concluído ou retirado."
+    },
+    "replies": {
+      "heading": "As minhas respostas",
+      "empty": "Ainda não respondeste a um pedido. Quando alguém procurares o que tu tens, responde a partir das correspondências acima.",
+      "offered": "Propuseste {{title}}",
+      "aListing": "um anúncio"
+    },
+    "a11y": {
+      "viewOffers": "Ver propostas para {{query}}",
+      "hideOffers": "Ocultar propostas para {{query}}",
+      "withdraw": "Retirar pedido: {{query}}",
+      "reopen": "Reabrir pedido: {{query}}",
+      "markFulfilled": "Marcar pedido como concluído: {{query}}",
+      "viewOffer": "Ver {{title}} de @{{username}}, £{{price}}"
+    }
   }
 }

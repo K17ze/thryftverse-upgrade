@@ -14,9 +14,16 @@ const facetResponse = (brand: string, count: number) => ({
   scope: 'filtered_catalogue',
   countMeaning: 'all_other_supported_filters',
   groups: {
+    // The COMPLETE six-group shape the server states (migration 418 added
+    // colours/materials; the category wave added the department group) —
+    // the schema parses what the server states, so a stale fixture fails
+    // the parse instead of silently dropping a group.
+    category: { options: [], matchLeg: 'primary', truncated: false },
     brands: { options: [{ value: brand, label: brand.trim(), count }], matchLeg: 'primary', truncated: false },
     sizes: { options: [], matchLeg: 'primary', truncated: false },
     conditions: { options: [{ value: 'good', label: 'good', count: 53 }], matchLeg: 'primary', truncated: false },
+    colours: { options: [], matchLeg: 'primary', truncated: false },
+    materials: { options: [], matchLeg: 'primary', truncated: false },
   },
 });
 

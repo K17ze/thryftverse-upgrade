@@ -29,6 +29,9 @@ export interface SavedSearchFilterLike {
   categories?: readonly string[] | null;
   includeSold?: boolean | null;
   openToOffers?: boolean | null;
+  /** "Free delivery" refinement — part of the saved identity so two searches
+   *  differing only in the delivery constraint stay distinct. */
+  freeDelivery?: boolean | null;
   minSellerRating?: number | null;
   [key: string]: unknown;
 }
@@ -46,6 +49,7 @@ export interface BrowseFilterLike {
   priceMax?: number | null;
   category?: string | null;
   openToOffers?: boolean | null;
+  freeDelivery?: boolean | null;
   minSellerRating?: number | null;
 }
 
@@ -80,7 +84,7 @@ function canonicalExtra(value: unknown): unknown {
  */
 export function savedSearchFilterSignature(filters: SavedSearchFilterLike): string {
   const { brands, sizes, colours, materials, condition, conditions, sort, minPrice, maxPrice, priceMin, priceMax,
-    category, categories, includeSold, openToOffers, minSellerRating, ...extra } = filters;
+    category, categories, includeSold, openToOffers, freeDelivery, minSellerRating, ...extra } = filters;
   return JSON.stringify({
     b: sortedCopy(brands),
     s: sortedCopy(sizes),
@@ -95,6 +99,7 @@ export function savedSearchFilterSignature(filters: SavedSearchFilterLike): stri
     cats: sortedCopy(categories),
     sold: includeSold === true,
     ot: openToOffers === true,
+    fd: freeDelivery === true,
     rating: minSellerRating ?? null,
     extra: canonicalExtra(extra),
   });
@@ -113,6 +118,7 @@ export function browseFilterSignature(filters: BrowseFilterLike): string {
     maxPrice: filters.priceMax,
     category: filters.category,
     openToOffers: filters.openToOffers,
+    freeDelivery: filters.freeDelivery,
     minSellerRating: filters.minSellerRating,
   });
 }

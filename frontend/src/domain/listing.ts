@@ -36,7 +36,14 @@ export interface Listing {
   mediaHeight?: number | null;
   likes: number;
   views?: number;
+  /** Active paid bump (migration 423) — server-stamped from the bump row;
+   *  `bumpedUntil` is the ISO expiry. No row ⇒ both absent ⇒ no marker. */
   isBumped?: boolean;
+  bumpedUntil?: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  NULL/absent = undeclared: the tile states postage posture only,
+   *  never a figure. 0 = the seller covers postage. */
+  shippingCostMinor?: number | null;
   /**
    * Paid-placement marker — true only when the backend stamped this listing
    * as a promoted ("Sponsored") slot. The client never infers sponsorship.

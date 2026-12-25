@@ -21,6 +21,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, FlagshipDangerZone } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
@@ -38,21 +39,27 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AgentMemory'>;
 
-const KIND_LABELS: Record<AgentMemoryKind, string> = {
-  preference: 'Preference',
-  fact: 'Fact',
-  directive: 'Rule',
-  episodic_summary: 'Summary',
+// Kind labels are catalogue keys, not literals — the screen is localised
+// through the aiAgent namespace like every other user-facing surface.
+const KIND_LABEL_KEYS: Record<AgentMemoryKind, string> = {
+  preference: 'memory.kindPreference',
+  fact: 'memory.kindFact',
+  directive: 'memory.kindDirective',
+  episodic_summary: 'memory.kindEpisodicSummary',
 };
 
-function memorySubtitle(m: AgentMemoryInfo): string {
-  const scope = m.botId ? 'one agent' : 'all agents';
+type AgentMemoryT = ReturnType<typeof useAppTranslation>['t'];
+
+function memorySubtitle(m: AgentMemoryInfo, t: AgentMemoryT): string {
+  const kindLabel = t(KIND_LABEL_KEYS[m.kind] ?? 'memory.kindMemory');
+  const scope = m.botId ? t('memory.scopeOneAgent') : t('memory.scopeAllAgents');
   const saved = m.createdAt.slice(0, 10);
-  return `${KIND_LABELS[m.kind] ?? 'Memory'} · ${scope} · saved ${saved}`;
+  return `${kindLabel} · ${scope} · ${t('memory.savedOn', { date: saved })}`;
 }
 
 export default function AgentMemoryScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('aiAgent');
   const haptic = useHaptic();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -108,12 +115,12 @@ export default function AgentMemoryScreen({ navigation }: Props) {
   const forgetMemory = (memory: AgentMemoryInfo) => {
     haptic.light();
     Alert.alert(
-      'Forget this?',
+      t('memory.forgetTitle'),
       memory.content,
       [
-        { text: 'Keep', style: 'cancel' },
+        { text: t('memory.keep'), style: 'cancel' },
         {
-          text: 'Forget',
+          text: t('memory.forget'),
           style: 'destructive',
           onPress: async () => {
             haptic.medium();
@@ -123,7 +130,7 @@ export default function AgentMemoryScreen({ navigation }: Props) {
               await retractAgentMemoryFromApi(memory.id);
             } catch {
               setMemories(prev);
-              Alert.alert('Could not forget', 'The memory could not be removed. Try again.');
+              Alert.alert(t('memory.forgetFailedTitle'), t('memory.forgetFailedBody'));
             }
           },
         },
@@ -134,12 +141,12 @@ export default function AgentMemoryScreen({ navigation }: Props) {
   const clearAll = () => {
     haptic.medium();
     Alert.alert(
-      'Clear all memories?',
-      `${memories.length} ${memories.length === 1 ? 'memory' : 'memories'} will be forgotten. This cannot be undone.`,
+      t('memory.clearConfirmTitle'),
+      t('memory.clearConfirmBody', { count: memories.length }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('memory.cancel'), style: 'cancel' },
         {
-          text: 'Clear all',
+          text: t('memory.clearAll'),
           style: 'destructive',
           onPress: async () => {
             haptic.heavy();
@@ -147,7 +154,7 @@ export default function AgentMemoryScreen({ navigation }: Props) {
               await clearAgentMemoriesFromApi();
               setMemories([]);
             } catch {
-              Alert.alert('Could not clear', 'Memories could not be cleared. Try again.');
+              Alert.alert(t('memory.clearFailedTitle'), t('memory.clearFailedBody'));
             }
           },
         },
@@ -159,29 +166,29 @@ export default function AgentMemoryScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Agent memory"
+          title={t('memory.title')}
           onBack={() => navigation.goBack()}
         />
       }
     >
       {phase === 'loading' ? (
-        <FlagshipState variant="loading" title="Loading memories" />
+        <FlagshipState variant="loading" title={t('memory.loading')} />
       ) : phase === 'error' ? (
         <FlagshipState
           variant="error"
-          title="Could not load memories"
-          subtitle="Your agent memory could not be reached. Try again."
-          actionLabel="Try again"
+          title={t('memory.loadErrorTitle')}
+          subtitle={t('memory.loadErrorBody')}
+          actionLabel={t('memory.tryAgain')}
           onAction={load}
         />
       ) : (
         <>
           {/* ── Controls ── */}
-          <SettingsSection title="Controls" noCard>
+          <SettingsSection title={t('memory.controls')} noCard>
             <SettingsRow
               icon="bookmark-outline"
-              title="Remember me"
-              subtitle="Agents can recall what they have learned about you"
+              title={t('memory.rememberMe')}
+              subtitle={t('memory.rememberMeHint')}
               toggleValue={settings?.memoryEnabled ?? false}
               onToggle={toggleMemory}
               syncing={syncing === 'memory'}
@@ -189,8 +196,8 @@ export default function AgentMemoryScreen({ navigation }: Props) {
             />
             <SettingsRow
               icon="sparkles"
-              title="Learn from chats"
-              subtitle="Agents may save durable facts and preferences after a conversation"
+              title={t('memory.learnFromChats')}
+              subtitle={t('memory.learnFromChatsHint')}
               toggleValue={settings?.extractionEnabled ?? false}
               onToggle={toggleExtraction}
               syncing={syncing === 'extraction'}
@@ -201,18 +208,18 @@ export default function AgentMemoryScreen({ navigation }: Props) {
 
           {/* ── Memories ── */}
           <SettingsSection
-            title={memories.length > 0 ? `Remembered (${memories.length})` : 'Remembered'}
+            title={memories.length > 0 ? t('memory.rememberedCount', { count: memories.length }) : t('memory.remembered')}
             noCard
           >
             {memories.length === 0 ? (
               <View style={styles.emptyBlock}>
                 <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
-                  Nothing remembered yet
+                  {t('memory.emptyTitle')}
                 </Text>
                 <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
                   {settings?.memoryEnabled
-                    ? 'When an agent learns something durable about you — a size, a preference, a standing rule — it appears here for you to review or forget.'
-                    : 'Memory is off. Turn on "Remember me" to let agents keep context across conversations.'}
+                    ? t('memory.emptyBodyEnabled')
+                    : t('memory.emptyBodyDisabled')}
                 </Text>
               </View>
             ) : (
@@ -220,12 +227,12 @@ export default function AgentMemoryScreen({ navigation }: Props) {
                 <SettingsRow
                   key={m.id}
                   title={m.content}
-                  subtitle={memorySubtitle(m)}
+                  subtitle={memorySubtitle(m, t)}
                   onPress={() => forgetMemory(m)}
                   isFirst={i === 0}
                   isLast={i === memories.length - 1}
-                  accessibilityLabel={`Memory: ${m.content}`}
-                  accessibilityHint="Shows the full memory and lets you forget it"
+                  accessibilityLabel={t('memory.memoryA11y', { content: m.content })}
+                  accessibilityHint={t('memory.memoryA11yHint')}
                 />
               ))
             )}
@@ -233,9 +240,9 @@ export default function AgentMemoryScreen({ navigation }: Props) {
 
           {memories.length > 0 ? (
             <FlagshipDangerZone
-              title="Clear all memories"
-              description="Every remembered fact, preference and rule is forgotten. Agents will not use them again."
-              actionLabel="Clear all memories"
+              title={t('memory.clearAllTitle')}
+              description={t('memory.clearAllDescription')}
+              actionLabel={t('memory.clearAllAction')}
               onAction={clearAll}
             />
           ) : null}

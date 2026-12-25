@@ -15,9 +15,11 @@ const facetsSchema = z.object({
   ok: z.literal(true),
   scope: z.literal('filtered_catalogue'),
   countMeaning: z.literal('all_other_supported_filters'),
-  // All five server-backed groups — migration 418 added colours/materials;
-  // the schema parses what the server states so no group is dropped.
+  // All six server-backed groups — migration 418 added colours/materials
+  // and the category wave added the alias-merged department group; the
+  // schema parses what the server states so no group is silently dropped.
   groups: z.object({
+    category: groupSchema,
     brands: groupSchema,
     sizes: groupSchema,
     conditions: groupSchema,

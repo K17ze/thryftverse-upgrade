@@ -23,6 +23,9 @@ interface Params {
   /** "Open to offers" draft — counted like useFilterResultCount so the
    *  per-option counts never promise rows the Apply set would exclude. */
   openToOffers?: boolean;
+  /** "Free delivery" draft — seller-covered postage only; same fail-closed
+   *  predicate the server and the tile read. */
+  freeDelivery?: boolean;
   /** Seller-rating floor draft (0–5); null/absent = no floor. Same strict
    *  predicate as the server: unrated sellers are excluded by any floor. */
   minSellerRating?: number | null;
@@ -69,6 +72,7 @@ export function useFacetCounts({
   priceMin,
   priceMax,
   openToOffers,
+  freeDelivery,
   minSellerRating,
 }: Params): FacetCounts {
   return useMemo(() => {
@@ -121,6 +125,9 @@ export function useFacetCounts({
       // facets with no option rows of their own, so they belong to the
       // shared context predicate (same semantics as useFilterResultCount).
       if (openToOffers && listing.acceptsOffers === false) return false;
+      // "Free delivery" — the same fail-closed `shipping_payer = 'seller'`
+      // truth the server predicate and the tile's postage claim read.
+      if (freeDelivery && listing.shippingPayer !== 'seller') return false;
       if (minSellerRating != null) {
         const sellerRating = listing.seller?.rating;
         if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < minSellerRating) return false;
@@ -203,6 +210,7 @@ export function useFacetCounts({
     priceMin,
     priceMax,
     openToOffers,
+    freeDelivery,
     minSellerRating,
   ]);
 }

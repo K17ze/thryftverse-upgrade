@@ -704,7 +704,10 @@ export const ConceptAliasMap: Record<IconConcept, SemanticIconName> = {
   refresh: 'refresh',
 
   // Commerce
-  cart: 'cart',
+  // `cart` lands on the house `bag` drawing — the house layer owns the
+  // shopping object, so a cart concept must reach the same mark instead of
+  // falling through to Ionicons (icon audit: concept="cart" missed house `bag`).
+  cart: 'bag',
   bag: 'bag',
   tag: 'pricetag',
   price: 'pricetag',
@@ -721,6 +724,11 @@ export const ConceptAliasMap: Record<IconConcept, SemanticIconName> = {
   package: 'box',
 
   // Communication
+  // NOTE: `bell` and `message` are house drawings, not SemanticIconNames, so
+  // they cannot be values here. AppIcon's resolver gives a concept that is
+  // itself a house noun (`bell`, `message`, `search`, …) the house layer
+  // directly — see `askedFor` in components/common/AppIcon.tsx. That is the
+  // door these concepts reach their house mark through.
   message: 'chat',
   send: 'send',
   chat: 'chat',

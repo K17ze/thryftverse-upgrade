@@ -250,6 +250,10 @@ export default function MyProfileScreen() {
         value: coOwnHoldings.length > 0 ? tt('utility.assetsCount', { count: coOwnHoldings.length }) : undefined,
         onPress: () => { haptic.light(); navigation.navigate('CoOwnHub'); },
         accessibilityLabel: tt('accessibility.browseCoOwnMarket') },
+      {
+        label: tt('utility.inSearchOf'),
+        onPress: () => { haptic.light(); navigation.navigate('WantedItems'); },
+        accessibilityLabel: tt('accessibility.inSearchOf') },
     ],
     [coOwnHoldings.length, haptic, navigation, tt]
   );

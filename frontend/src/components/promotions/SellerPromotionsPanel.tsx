@@ -32,6 +32,7 @@ import type {
   SellerPromotionsController,
 } from '../../hooks/inventory';
 import { ShopBoostSection } from './ShopBoostSection';
+import { SellerCouponsSection } from './SellerCouponsSection';
 import { groupedNumber } from '../../utils/currency';
 
 export interface SellerPromotionsPanelProps {
@@ -490,6 +491,11 @@ export function SellerPromotionsPanel({
           onChanged={handleBoostChanged}
           onOpenWallet={onOpenWallet}
         />
+        {/* Coupons (migrations 428/429) — the seller's discount codes sit in
+            the same marketing surface as the boost toggle (eBay
+            seller-marketing grammar, OBSERVED via REA). Self-fetches on
+            open; creation/disable/remove repaint from the server. */}
+        <SellerCouponsSection active={visible} />
         <View style={styles.contentWrap}>{content}</View>
       </FlagshipScreen>
 

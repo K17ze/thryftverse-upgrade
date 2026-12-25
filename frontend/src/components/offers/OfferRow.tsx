@@ -13,7 +13,7 @@ import { formatTime } from '../../utils/dateFormat';
 import { resolveHoldLiveness } from '../../utils/orderDetailLogic';
 import { getReservationNoticeState } from '../../utils/reservationNotice';
 import type { ListingOffer, ListingOfferStatus } from '../../services/listingOffersApi';
-import { isPrivateOfferRow, offerAuthorId, readOfferMessage, type ChainRound } from './offerChains';
+import { isPrivateOfferRow, offerAuthorId, readOfferMessage, readDeclineReason, type ChainRound } from './offerChains';
 import { IconSize } from '../../theme/iconTokens';
 
 type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
@@ -378,6 +378,25 @@ export function OfferRow({
   // as the author's words — never a badge, never a chip, just the note they
   // wrote, at the strength of a secondary line.
   const message = readOfferMessage(offer);
+  // The optional reason a declined offer carries (`metadata.declineReason`).
+  // The seller set it when they declined; the buyer who did not set it is the
+  // one it serves — the "why" behind a bare "Declined". Literal copy keys per
+  // branch keep the typed `t` honest; a reason outside the enum reads nothing.
+  const declineReason = readDeclineReason(offer);
+  const declineReasonLabel = (() => {
+    switch (declineReason) {
+      case 'too_low':
+        return t('offers:declineReason.tooLow');
+      case 'not_now':
+        return t('offers:declineReason.notNow');
+      case 'sold_elsewhere':
+        return t('offers:declineReason.soldElsewhere');
+      case 'other':
+        return t('offers:declineReason.other');
+      default:
+        return null;
+    }
+  })();
 
   // The chain rail carries the movement: every round before this one,
   // oldest first. The current round is the trailing amount — drawing it a
@@ -463,6 +482,18 @@ export function OfferRow({
               {` · ${metaParts.join(' · ')}`}
             </Text>
           </View>
+          {declineReasonLabel ? (
+            // The decline's "why", at secondary strength under the status — the
+            // buyer's signal for a bare "Declined". One line; the negotiation
+            // thread carries the full context.
+            <Text
+              style={styles.declineReason}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+            >
+              {declineReasonLabel}
+            </Text>
+          ) : null}
           {message ? (
             // The author's own note, quoted at secondary strength. Two lines
             // is what a row can carry; the full note is one tap away in the
@@ -718,6 +749,15 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textSecondary,
+      marginTop: Space.xxs,
+    },
+    // The decline reason: the "why" under a bare "Declined", a shade quieter
+    // than the author's note — context for the status, not its headline.
+    declineReason: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
       marginTop: Space.xxs,
     },
     // Same shape as OrderHoldNotice: an icon that is not announced on its own,

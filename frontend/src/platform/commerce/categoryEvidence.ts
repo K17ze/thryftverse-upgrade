@@ -1,3 +1,7 @@
+import {
+  parseGarmentMeasurements,
+} from '../../../../packages/domain/garmentMeasurements';
+
 export type EvidenceImportance = 'primary' | 'secondary' | 'technical';
 
 export type EvidenceSource = 'seller_declared' | 'platform_data' | 'service_result';
@@ -179,10 +183,20 @@ export function resolveEvidenceGroups(input: CategoryInput): EvidenceGroup[] {
       const materialItem = buildEvidenceItem('material', 'Material', input.material, 'secondary');
       if (materialItem) secondary.push(materialItem);
 
+      // Structured garment measurements — when the seller's free-text
+      // measurements parse into ≥2 labelled rows (shared parser, identical to
+      // web's pdpEvidence), they get their own labelled panel: the fit-answer
+      // depth Vinted lacks and eBay's free-text specifics drift from. A thinner
+      // set keeps the honest single line under Seller notes rather than
+      // painting a one-row "panel".
+      const measurementRows = parseGarmentMeasurements(input.measurements);
+      const structuredMeasurements = measurementRows.length >= 2;
       const technical: EvidenceItem[] = [];
-      const measurementsItem = buildEvidenceItem('measurements', 'Measurements', input.measurements, 'technical');
+      if (!structuredMeasurements) {
+        const measurementsItem = buildEvidenceItem('measurements', 'Measurements', input.measurements, 'technical');
+        if (measurementsItem) technical.push(measurementsItem);
+      }
       const flawsItem = buildEvidenceItem('flaws', 'Declared flaws', input.flaws, 'technical');
-      if (measurementsItem) technical.push(measurementsItem);
       if (flawsItem) technical.push(flawsItem);
 
       if (primary.length > 0) {
@@ -194,6 +208,14 @@ export function resolveEvidenceGroups(input: CategoryInput): EvidenceGroup[] {
       }
       if (secondary.length > 0) {
         groups.push({ title: 'Material', items: secondary });
+      }
+      if (structuredMeasurements) {
+        groups.push({
+          title: 'Garment measurements',
+          items: measurementRows
+            .map((m, i) => buildEvidenceItem(`measurement_${i}`, m.label, m.value, 'technical'))
+            .filter((i): i is EvidenceItem => i != null),
+        });
       }
       if (technical.length > 0) {
         groups.push({ title: 'Seller notes', items: technical });

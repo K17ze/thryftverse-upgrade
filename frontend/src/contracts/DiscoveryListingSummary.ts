@@ -93,6 +93,9 @@ export interface DiscoveryListingSummary {
   views?: number;
   /** Whether the listing is bumped/boosted. */
   isBumped?: boolean;
+  /** Seller-declared postage cost (migration 424) — GBP minor units;
+   *  absent/NULL = undeclared (posture-only caption, never a figure). */
+  shippingCostMinor?: number | null;
   /**
    * Paid-placement marker — true only when the backend stamped this summary
    * as a promoted ("Sponsored") slot. The client never infers sponsorship;
@@ -190,6 +193,8 @@ export interface ListingLike {
   likes: number | null;
   views?: number;
   isBumped?: boolean;
+  /** Seller-declared postage cost (migration 424) — pass through verbatim. */
+  shippingCostMinor?: number | null;
   /** Server-stamped paid-placement flag (see DiscoveryListingSummary). */
   promoted?: boolean;
   /** Server-generated disclosure label — pass through verbatim, never invent. */
@@ -250,6 +255,7 @@ export function mapListingToDiscoverySummary(
     likes: source.likes ?? null,
     views: source.views,
     isBumped: source.isBumped,
+    shippingCostMinor: source.shippingCostMinor,
     promoted: source.promoted === true ? true : undefined,
     disclosure: source.promoted === true ? (source.disclosure ?? null) : undefined,
     promotionId: source.promoted === true ? (source.promotionId ?? null) : undefined,

@@ -27,6 +27,7 @@ interface Props {
     priceMin: number | null;
     priceMax: number | null;
     openToOffers?: boolean;
+    freeDelivery?: boolean;
     minSellerRating?: number | null;
   };
   /** Applies a preset's full selection values to the draft selection. */
@@ -61,6 +62,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
       priceMin: selection.priceMin,
       priceMax: selection.priceMax,
       openToOffers: selection.openToOffers,
+      freeDelivery: selection.freeDelivery,
       minSellerRating: selection.minSellerRating });
     show(t('presets.savedToast', { name: trimmed }), 'success');
     setPresetName('');

@@ -342,6 +342,9 @@ export interface DraftListing {
   listingMode?: 'sell_now' | 'co_own' | 'auction';
   shippingMethod?: 'standard' | 'express' | null;
   shippingPayer?: 'buyer' | 'seller' | null;
+  /** Seller-declared postage cost in pounds (migration 424) — raw input
+   *  string so the field round-trips exactly; absent/'' = not declared. */
+  shippingCostText?: string;
   startingBid?: string;
   reservePrice?: string;
   auctionDurationHours?: number;
@@ -416,6 +419,11 @@ export interface BrowseFilterState {
   /** "Open to offers" facet — serializes to `acceptsOffers=1` on
    *  GET /listings and /search/listings (migration 378). */
   openToOffers: boolean;
+  /** "Free delivery" refinement — serializes to `freeDelivery=1` on
+   *  GET /listings and /search/listings: seller-covered postage only
+   *  (`shipping_payer = 'seller'`, the same fact the tile's postage claim
+   *  reads). Server-side over the whole catalogue, not a loaded-page narrow. */
+  freeDelivery: boolean;
   /** Seller-rating floor (0–5) — serializes to `minSellerRating` on
    *  GET /search/listings (and /listings). null = no floor. The floor is
    *  strict: a seller with no rating is excluded even at floor 0, because
@@ -449,6 +457,10 @@ interface SavedSearch {
     /** "Open to offers" facet — persisted so a replay (and the server alert
      *  matcher) applies the same constraint the buyer saved. */
     openToOffers?: boolean;
+    /** "Free delivery" refinement — persisted so a replay (and the server
+     *  alert matcher) applies the same seller-covered-postage constraint the
+     *  buyer saved. Absent on rows saved before the wave. */
+    freeDelivery?: boolean;
     /** Seller-rating floor (0-5). Null/absent = no floor. Unrated sellers are
      *  excluded at every floor, matching the browse and search routes. */
     minSellerRating?: number | null;

@@ -192,6 +192,7 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   offer_expired: 'order',
   offer_cancelled: 'order',
   smart_sell_decision: 'order',
+  coupon_blast: 'order',
   new_follower: 'generic',
   follow_received: 'generic',
   // Look-comment engagement renders through the social row family
@@ -206,6 +207,11 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   // clone listing with its media is the object; the interest history is the
   // reason it is in this buyer's list, not a separate card grammar.
   interest_relisted: 'new_item',
+  // "In Search Of" demand news — item/demand bucket, matching the backend
+  // registry's filter classification (a response names the seller's listing;
+  // a match routes to the wanted-item board). Both read as new-item cards.
+  wanted_item_response: 'new_item',
+  wanted_item_match: 'new_item',
   live_started: 'new_item',
   dispatch_extension_proposed: 'order',
   dispatch_extension_responded: 'order',
@@ -612,6 +618,9 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'offer_expired',
     'offer_cancelled',
     'smart_sell_decision',
+    // Seller-shared coupon to a listing's likers — commerce bucket with the
+    // offer family (server counts must match the client bucket query).
+    'coupon_blast',
     // Co-own financial events render as 'order' cards — the commerce
     // bucket is the filter grouping they belong to (no co-own filter
     // exists). Includes the earlier-registered co-own types so the whole
@@ -633,7 +642,7 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'coown_buyout_expired',
     'coown_buyout_settled',
   ],
-  new_item: ['new_listing_from_followed_seller', 'saved_search_match', 'interest_relisted', 'live_started'],
+  new_item: ['new_listing_from_followed_seller', 'saved_search_match', 'interest_relisted', 'wanted_item_response', 'wanted_item_match', 'live_started'],
   review: ['review_received', 'review_response_received', 'review_moderated'],
   price: ['price_drop'],
   auction: [

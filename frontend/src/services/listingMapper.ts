@@ -76,6 +76,14 @@ export interface BackendListingRow {
   /** Promotion id on promoted units — posted to /promotions/:id/click on
    *  tap-through so seller stats count real taps. Never present organically. */
   promotionId?: string | null;
+  /** Active paid bump (migration 423) — server-stamped on feed units whose
+   *  listing carries a live bump row. No row ⇒ absent ⇒ no marker. */
+  bumped?: boolean | null;
+  /** ISO expiry of the active bump — the marker dies with the row. */
+  bumpedUntil?: string | null;
+  /** Seller-declared postage cost (migration 424) — GBP minor units.
+   *  Absent/NULL = undeclared: the tile states posture only. */
+  shippingCostMinor?: number | null;
   sustainabilityGrade?: 'A' | 'B' | 'C' | 'D' | null;
   sustainabilityTags?: string[] | null;
   materialComposition?: string | null;
@@ -276,6 +284,8 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     status: row.status,
     holdSource: row.holdSource ?? row.pauseSource,
   })?.source ?? null;
+  const priceGbp = toFinitePrice(row.priceGbp);
+  const protectionFeeGbp = toFinitePrice(row.buyerProtectionFeeGbp);
 
   return {
     id,
@@ -283,7 +293,7 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     brand: nonBlank(row.brand),
     size: nonBlank(row.size),
     condition: normalizeCondition(row.condition),
-    price: toFinitePrice(row.priceGbp),
+    price: priceGbp,
     originalPrice: toFiniteOriginalPrice(row.originalPriceGbp),
     images: collectMedia(row),
     media: collectMediaRecords(row),
@@ -341,6 +351,19 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     // Fail-closed: the promotion id is only carried on units the server
     // stamped as promoted — an organic row can never leak a tracking id.
     promotionId: row.promoted === true ? nonBlank(row.promotionId) : undefined,
+    // Bump marker — fail-closed: only a server-stamped `bumped: true`
+    // carries the marker and its expiry; anything else stays undefined.
+    isBumped: row.bumped === true ? true : undefined,
+    bumpedUntil:
+      row.bumped === true ? nonBlank(row.bumpedUntil) ?? undefined : undefined,
+    // Declared postage cost — a finite non-negative number only; anything
+    // else stays null so no tile paints a figure the seller didn't declare.
+    shippingCostMinor:
+      typeof row.shippingCostMinor === 'number' &&
+      Number.isFinite(row.shippingCostMinor) &&
+      row.shippingCostMinor >= 0
+        ? row.shippingCostMinor
+        : null,
     sustainabilityGrade: row.sustainabilityGrade ?? null,
     sustainabilityTags: filterSellerSustainabilityTags(row.sustainabilityTags),
     materialComposition: row.materialComposition ?? null,
@@ -370,7 +393,15 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
       (typeof row.material === 'string' && row.material.trim()) ||
       (typeof row.attributes?.material === 'string' && row.attributes.material.trim()) ||
       null,
-    buyerProtectionFeeGbp: toFinitePrice(row.buyerProtectionFeeGbp),
+    buyerProtectionFeeGbp: protectionFeeGbp,
+    // Vinted's compare-time price anatomy (B2): the fee-inclusive total
+    // rides beside the base price. Derived from the SERVER's fee (the same
+    // formula checkout owns) — never a client-guessed rate; a row with no
+    // fee states no total.
+    priceWithProtection:
+      priceGbp != null && protectionFeeGbp != null
+        ? priceGbp + protectionFeeGbp
+        : undefined,
   };
 }
 

@@ -204,6 +204,8 @@ export default function FilterScreen() {
     setPriceMax,
     openToOffers,
     setOpenToOffers,
+    freeDelivery,
+    setFreeDelivery,
     sellerRating,
     setSellerRating,
     expandedSections,
@@ -239,8 +241,9 @@ export default function FilterScreen() {
     priceMin: parsedMin ?? undefined,
     priceMax: parsedMax ?? undefined,
     acceptsOffers: openToOffers || undefined,
+    freeDelivery: freeDelivery || undefined,
     minSellerRating: sellerRating ?? undefined,
-  }), [searchQuery, selectedBrands, selectedSizes, selectedColours, selectedMaterials, selectedCondition, parsedMin, parsedMax, openToOffers, sellerRating]);
+  }), [searchQuery, selectedBrands, selectedSizes, selectedColours, selectedMaterials, selectedCondition, parsedMin, parsedMax, openToOffers, freeDelivery, sellerRating]);
   // The price histogram rides the same live scope as the catalogue facets —
   // MINUS the price bounds (the web's facet-scope rule: the histogram IS
   // the domain, so it describes the set under the non-price facets and a
@@ -254,8 +257,9 @@ export default function FilterScreen() {
     materials: [...selectedMaterials].sort(),
     condition: selectedCondition === 'Any' ? undefined : selectedCondition,
     acceptsOffers: openToOffers || undefined,
+    freeDelivery: freeDelivery || undefined,
     minSellerRating: sellerRating ?? undefined,
-  }), [searchQuery, selectedBrands, selectedSizes, selectedColours, selectedMaterials, selectedCondition, openToOffers, sellerRating]);
+  }), [searchQuery, selectedBrands, selectedSizes, selectedColours, selectedMaterials, selectedCondition, openToOffers, freeDelivery, sellerRating]);
   const priceHistogram = usePriceHistogram(priceHistogramRequest, useLiveCatalogue);
   const catalogue = useCatalogueFilterFacets(catalogueRequest, useLiveCatalogue && !priceInvalid);
   const brandMatches = catalogue.groups?.brands;
@@ -413,6 +417,7 @@ export default function FilterScreen() {
     priceMin,
     priceMax,
     openToOffers,
+    freeDelivery,
     minSellerRating: sellerRating });
 
   // Dynamic facet counts — the refinement panel's per-option result count.
@@ -432,6 +437,7 @@ export default function FilterScreen() {
     priceMin,
     priceMax,
     openToOffers,
+    freeDelivery,
     minSellerRating: sellerRating });
 
   // Declared colour/material options (migration 418). Live search mode reads
@@ -506,6 +512,7 @@ export default function FilterScreen() {
       priceMin: parsedMin,
       priceMax: parsedMax,
       openToOffers,
+      freeDelivery,
       minSellerRating: sellerRating };
     if (browseContextKey) updateForContext(browseContextKey, updates);
     else updateBrowseFilters(updates);
@@ -624,6 +631,13 @@ export default function FilterScreen() {
         a11yRemoveLabel: t('applied.removeA11y', { value: t('openToOffers') }),
         onRemove: () => setOpenToOffers(false) });
     }
+    if (freeDelivery) {
+      chips.push({
+        key: 'freeDelivery',
+        label: t('freeDelivery'),
+        a11yRemoveLabel: t('applied.removeA11y', { value: t('freeDelivery') }),
+        onRemove: () => setFreeDelivery(false) });
+    }
     return chips;
   }, [
     activeSort,
@@ -637,6 +651,7 @@ export default function FilterScreen() {
     priceMin,
     priceMax,
     openToOffers,
+    freeDelivery,
     currencySymbol,
     t,
     setActiveSort,
@@ -860,6 +875,20 @@ export default function FilterScreen() {
                     label={t('openToOffers')}
                     selected={openToOffers}
                     onPress={() => setOpenToOffers(!openToOffers)}
+                    role="checkbox"
+                    showDivider={false}
+                  />
+                </View>
+                {/* Free delivery — the eBay/Vinted "Free shipping" facet:
+                    seller-covered postage only, the same
+                    `shipping_payer = 'seller'` fact the tile's postage claim
+                    reads. Serializes to `freeDelivery` on /listings and
+                    /search/listings — server truth over the whole catalogue. */}
+                <View style={filterStyles.facetRowWrap}>
+                  <FilterOptionRow
+                    label={t('freeDelivery')}
+                    selected={freeDelivery}
+                    onPress={() => setFreeDelivery(!freeDelivery)}
                     role="checkbox"
                     showDivider={false}
                   />

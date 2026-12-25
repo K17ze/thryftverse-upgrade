@@ -311,7 +311,7 @@ type ListOrdersResponse = Omit<UserOrdersResponse, 'items'> & {
 export interface ListUserOrdersParams {
   role?: 'buyer' | 'seller' | 'all';
   status?: string;
-  classification?: 'needs_action' | 'active' | 'completed' | 'cancelled';
+  classification?: 'needs_action' | 'active' | 'completed' | 'cancelled' | 'to_review';
   query?: string;
   year?: number;
   cursor?: string;
@@ -380,6 +380,15 @@ export interface CreateOrderInput {
    * Omitted → single-item order, no bundle evaluation.
    */
   bundleListingIds?: string[];
+  /**
+   * Seller coupon (migrations 428/429) — the buyer-applied discount code.
+   * The server validates state, floor and use-cap inside the create
+   * transaction and counts the use atomically; a rejection (expired,
+   * inactive, exhausted, below-minimum) fails the order with the coupon's
+   * own fail-closed code. Mobile checkout creates ONE order per session,
+   * so the applied code rides it directly.
+   */
+  couponCode?: string;
 }
 
 export interface ShippingQuoteInput {
@@ -516,6 +525,49 @@ export async function createOrder(input: CreateOrderInput): Promise<CommerceOrde
     reservationExpired: payload.checkout?.expired ?? order.reservationExpired ?? null,
     listingTitle: (order as { listingTitle?: string }).listingTitle ?? '',
     listingImageUrl: (order as { listingImageUrl?: string | null }).listingImageUrl ?? null,
+  };
+}
+
+/* ─── Seller coupon (migrations 428/429) ─── */
+
+export interface CouponRedemption {
+  code: string;
+  discountPct: number;
+  discountGbp: number;
+  minSubtotalGbp: number | null;
+}
+
+/**
+ * POST /coupons/redeem — the checkout's validation seam (eBay coupon
+ * grammar, OBSERVED via REA). The server answers its own fail-closed code
+ * (COUPON_NOT_FOUND / INACTIVE / EXPIRED / EXHAUSTED / BELOW_MINIMUM) with
+ * user-facing copy — the thrown message IS that copy, never re-worded.
+ * Validation never consumes a use; the order-creation transaction counts it.
+ */
+export async function redeemCoupon(
+  code: string,
+  subtotalGbp: number,
+): Promise<CouponRedemption> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    code?: string;
+    discountPct?: number;
+    discountGbp?: number;
+    minSubtotalGbp?: number | null;
+    error?: string;
+  }>('/coupons/redeem', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, subtotalGbp }),
+  });
+  if (!payload.ok) {
+    throw new Error(payload.error ?? 'That code is not valid');
+  }
+  return {
+    code: payload.code ?? code.toUpperCase(),
+    discountPct: payload.discountPct ?? 0,
+    discountGbp: payload.discountGbp ?? 0,
+    minSubtotalGbp: payload.minSubtotalGbp ?? null,
   };
 }
 
@@ -1013,6 +1065,87 @@ export async function getOrderDropoffCode(orderId: string): Promise<OrderDropoff
     `/orders/${encodeURIComponent(orderId)}/dropoff-code`,
   );
   return code;
+}
+
+/* ─── Code-verified in-person handover (local pickup) ─── */
+
+export interface PickupHandoverState {
+  orderId: string;
+  role: 'buyer' | 'seller';
+  status: string;
+  /** Buyer only — the code shown at handover; null until issued. */
+  code: string | null;
+  codeIssued: boolean;
+  confirmedAt: string | null;
+}
+
+/**
+ * GET /orders/:orderId/pickup-handover — eBay secure-local-pickup grammar
+ * (OBSERVED via REA on eBay Android 6.279.0.1: BuyerShowCodeActivity /
+ * SellerValidateCodeActivity). The buyer's copy lazily carries the issued
+ * code; the seller's never does. A 409 (not a pickup order) resolves to null —
+ * the caller's card self-hides instead of rendering a dead control.
+ */
+export async function getPickupHandover(
+  orderId: string,
+): Promise<PickupHandoverState | null> {
+  try {
+    const payload = await fetchJson<{
+      ok: boolean;
+      orderId?: string;
+      role?: 'buyer' | 'seller';
+      status?: string;
+      code?: string | null;
+      codeIssued?: boolean;
+      confirmedAt?: string | null;
+      error?: string;
+    }>(`/orders/${encodeURIComponent(orderId)}/pickup-handover`);
+    if (!payload.ok) {
+      throw new Error(payload.error ?? 'Pickup handover unavailable');
+    }
+    return {
+      orderId: payload.orderId ?? orderId,
+      role: payload.role ?? 'buyer',
+      status: payload.status ?? 'paid',
+      code: payload.code ?? null,
+      codeIssued: payload.codeIssued === true,
+      confirmedAt: payload.confirmedAt ?? null,
+    };
+  } catch (error) {
+    const parsed = parseApiError(error);
+    if (parsed.status === 409) return null;
+    throw error;
+  }
+}
+
+/**
+ * POST /orders/:orderId/pickup-handover — the seller confirms the handover by
+ * typing the code the buyer shows. Only a server-side code match moves the
+ * order to delivered; a wrong code answers 422 and states the mismatch.
+ */
+export async function confirmPickupHandover(
+  orderId: string,
+  code: string,
+): Promise<{ orderId: string; confirmedAt: string | null }> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    orderId?: string;
+    status?: string;
+    confirmedAt?: string | null;
+    alreadyConfirmed?: boolean;
+    error?: string;
+  }>(`/orders/${encodeURIComponent(orderId)}/pickup-handover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  if (!payload.ok) {
+    throw new Error(payload.error ?? 'The handover could not be confirmed');
+  }
+  return {
+    orderId: payload.orderId ?? orderId,
+    confirmedAt: payload.confirmedAt ?? null,
+  };
 }
 
 /* ─── Dispatch extensions ─── */

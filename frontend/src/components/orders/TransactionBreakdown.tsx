@@ -15,6 +15,11 @@ interface Props {
    *  render the exact covered-by-seller wording, 'combined_*' lines name
    *  the group rate. Absent on orders written before postage model v2. */
   postageModel?: 'per_item' | 'seller_covered' | 'combined_payer' | 'combined_member' | null;
+  /** Coupon money line (migrations 428/429) — the deduction the order
+   *  carried and the code snapshot taken at creation. Absent/zero on orders
+   *  written before coupons existed; the row renders only when real. */
+  couponDiscountGbp?: number | null;
+  couponCode?: string | null;
   totalPaid: number;
   formatFromFiat: ReturnType<typeof import('../../hooks/useFormattedPrice').useFormattedPrice>['formatFromFiat'];
   fiatOpts: { displayMode: 'fiat' };
@@ -26,6 +31,8 @@ export function TransactionBreakdown({
   buyerProtectionFee,
   postageFee,
   postageModel,
+  couponDiscountGbp,
+  couponCode,
   totalPaid,
   formatFromFiat,
   fiatOpts }: Props) {
@@ -58,6 +65,16 @@ export function TransactionBreakdown({
               : t('transaction.notRecorded')
         }
       />
+      {couponDiscountGbp != null && couponDiscountGbp > 0 ? (
+        <TxRow
+          label={
+            couponCode
+              ? t('commerce:order.receipt.couponLine', { code: couponCode })
+              : t('commerce:order.receipt.coupon')
+          }
+          value={`−${formatFromFiat(couponDiscountGbp, 'GBP', fiatOpts)}`}
+        />
+      ) : null}
       <View style={[styles.txDivider, themed.txDivider]} />
       <TxRow label={t('commerce:checkout.total')} value={formatFromFiat(totalPaid, 'GBP', fiatOpts)} bold />
     </View>

@@ -24,6 +24,7 @@ import { Space, FontFamily, Control, IconGrammar, PressScale } from '../../theme
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
+import { AppGlyph, resolveUtilityGlyph } from '../common/AppGlyph';
 import { IconSize, type SemanticIconName } from '../../theme/iconTokens';
 
 export interface FlagshipNavigationRowProps {
@@ -97,18 +98,31 @@ export function FlagshipNavigationRow({
   const resolvedLabel = accessibilityLabel ?? [title, subtitle].filter(Boolean).join(', ');
 
   const leadingWidth = icon ? Control.icon : 0;
+  // House-glyph convergence (settings depth audit §4.3): resolve the leading
+  // icon through the house registry first so it joins the MDI family the
+  // SettingsRow icons use, instead of rendering a mismatched Ionicons glyph.
+  const houseGlyph = resolveUtilityGlyph(icon);
 
   const content = (
     <View style={[styles.inner, { minHeight }, style]}>
       <View style={styles.contentRow}>
         {icon ? (
-          <AppIcon
-            name={icon}
-            size={IconSize.md}
-            color={iconColor ?? (danger ? colors.dangerText : colors.textSecondary)}
-            opticalCenter
-            accessible={false}
-          />
+          houseGlyph ? (
+            <AppGlyph
+              name={houseGlyph}
+              size={IconSize.md}
+              color={iconColor ?? (danger ? colors.dangerText : colors.textSecondary)}
+              decorative
+            />
+          ) : (
+            <AppIcon
+              name={icon}
+              size={IconSize.md}
+              color={iconColor ?? (danger ? colors.dangerText : colors.textSecondary)}
+              opticalCenter
+              accessible={false}
+            />
+          )
         ) : null}
 
         <View style={styles.textWrap}>

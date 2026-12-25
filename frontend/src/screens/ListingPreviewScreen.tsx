@@ -165,6 +165,9 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
     currency: 'GBP',
     shippingMethod: preview?.shippingMethod ?? null,
     shippingPayer: statedPayer,
+    // Declared postage (migration 424) — the preview resolves the same terms
+    // the item page will, including the seller-stated figure.
+    shippingCostMinor: preview?.shippingCostMinor ?? null,
   }), [preview, statedPayer]);
 
   const shippingRows = useMemo<CommerceSpecRowItem[]>(() => {
@@ -183,13 +186,14 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
     rows.push({
       key: 'shippingCost',
       label: t('preview.spec.shippingCost'),
-      value: statedPayer == null
-        // No postage term was authored, so none is published. Naming the
-        // absence is the honest row; "Confirmed at checkout" would describe
-        // terms nobody set. The words are the sell sheet's own for this state,
-        // so the same absence reads the same way on both sides of the flow.
-        ? namespaceT('listing')('shipping.notStated')
-        : describeListingPostage(postageTerms, fiat, namespaceT('listing')).checkout,
+      // A declared figure (migration 424) states what the seller charges, in
+      // the seller's own authored words; otherwise the checkout/absence rows
+      // as before. "Confirmed at checkout" would describe terms nobody set.
+      value: postageTerms.declaredCostGbp != null
+        ? describeListingPostage(postageTerms, fiat, namespaceT('listing')).priceFact
+        : statedPayer == null
+          ? namespaceT('listing')('shipping.notStated')
+          : describeListingPostage(postageTerms, fiat, namespaceT('listing')).checkout,
     });
     rows.push({
       key: 'payment',

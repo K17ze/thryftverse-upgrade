@@ -152,6 +152,10 @@ export default function MyOrdersScreen() {
       //  'all'       → role=all (both buyer + seller orders)
       //  'buying'    → role=buyer
       //  'selling'   → role=seller
+      //  'reviews'   → role=all, classification=to_review — the batch
+      //                 review intake (eBay MultiFeedbackActivity grammar):
+      //                 delivered/completed orders with no human review,
+      //                 auto-feedback-aware, role-scoped server-side.
       //  'completed' → role=all, classification=completed — a completed
       //                 sale is as much the seller's history as a completed
       //                 purchase is the buyer's; scoping to buyer hid every
@@ -160,6 +164,9 @@ export default function MyOrdersScreen() {
         params.role = 'buyer';
       } else if (activeTab === 'selling') {
         params.role = 'seller';
+      } else if (activeTab === 'reviews') {
+        params.role = 'all';
+        params.classification = 'to_review';
       } else if (activeTab === 'completed') {
         params.role = 'all';
         params.classification = 'completed';
@@ -167,7 +174,11 @@ export default function MyOrdersScreen() {
         params.role = 'all';
       }
 
-      if (filter.classification !== 'all' && activeTab !== 'completed') {
+      if (
+        filter.classification !== 'all'
+        && activeTab !== 'completed'
+        && activeTab !== 'reviews'
+      ) {
         params.classification = filter.classification;
       }
       if (filter.year) {
@@ -423,9 +434,17 @@ export default function MyOrdersScreen() {
 
   const handleOrderPress = useCallback(
     (orderId: string) => {
+      // Reviews-tab grammar (eBay MultiFeedbackActivity, OBSERVED via REA):
+      // the intake list goes STRAIGHT to the composer — the row's purpose on
+      // this tab is the review, not the order. Every other tab keeps the
+      // standard order-detail path, whose actions reach everything else.
+      if (activeTab === 'reviews') {
+        navigation.navigate('WriteReview', { orderId });
+        return;
+      }
       navigation.navigate('OrderDetail', { orderId });
     },
-    [navigation]
+    [navigation, activeTab]
   );
 
   // One virtualized list owns the whole ledger. A band heading is a cell like any
@@ -524,6 +543,17 @@ export default function MyOrdersScreen() {
         <EmptyState
           icon="checkmark-done-outline"
           title={orderT('list.emptyCompletedTitle')}
+          ctaLabel={orderT('list.emptyBuyingCta')}
+          onCtaPress={() => navigation.navigate('MainTabs')}
+        />
+      );
+    }
+
+    if (activeTab === 'reviews') {
+      return (
+        <EmptyState
+          icon="star-outline"
+          title={orderT('list.emptyReviewsTitle')}
           ctaLabel={orderT('list.emptyBuyingCta')}
           onCtaPress={() => navigation.navigate('MainTabs')}
         />

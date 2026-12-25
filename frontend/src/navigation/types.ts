@@ -192,6 +192,8 @@ export type RootStackParamList = {
   // from ManageListing → Questions, so the inbox can scope to that item's
   // conversations instead of dropping context (P2-06).
   Inbox: { listingId?: string } | undefined;
+  /** The viewer's saved-messages collection (GET /chat/messages/saved). */
+  SavedMessages: undefined;
   Chat: {
     conversationId: string;
     focusQuery?: string;
@@ -524,6 +526,9 @@ export type RootStackParamList = {
       photos: string[];
       shippingMethod?: string;
       shippingPayer?: string;
+      /** Seller-declared postage cost in GBP minor units (migration 424);
+       *  absent = undeclared. The preview states it as the seller stated it. */
+      shippingCostMinor?: number;
       listingMode?: 'sell_now' | 'auction' | 'co_own';
       /** Second-level picker value (display name, same convention as
        *  `category`). Rendered when present. */
@@ -608,6 +613,12 @@ export type RootStackParamList = {
   // Creator analytics — creator-side performance insights (views, engagement, timeline)
   CreatorAnalyticsDashboard: undefined;
   BundleBag: { sellerId: string; sellerName?: string } | undefined;
+  /** "In Search Of" demand board (migration 421) — no params. */
+  // "In Search Of" demand board. The optional highlightWantedItemId carries
+  // the request a wanted_item_match push should spotlight — the seller taps
+  // the push, lands here, and the exact request is highlighted in the matches
+  // section instead of being one row among many.
+  WantedItems: { highlightWantedItemId?: string } | undefined;
   // Seller verification response — sellers view and respond to Co-Own verification demands
   SellerVerification: undefined;
   VerificationResponse: { assetId: string; demandId: number } | undefined;
@@ -682,6 +693,7 @@ export const ROOT_STACK_ROUTES = [
   'PosterStoryActivity',
   'PosterArchive',
   'PosterHighlightViewer',
+  'SavedMessages',
   'CreatePosterHighlight',
   'AuctionHome',
   'SellerAuctionCentre',
@@ -824,6 +836,7 @@ export const ROOT_STACK_ROUTES = [
   'SellerHub',
   'CreatorAnalyticsDashboard',
   'BundleBag',
+  'WantedItems',
   'SellerVerification',
   'VerificationResponse',
   'LiveShopping',

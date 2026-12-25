@@ -314,7 +314,16 @@ export const AppIcon = memo(function AppIcon({
     ? name.replace(/-(outline|filled|sharp)$/, '')
     : name;
   const askedFor = concept
-    ? ConceptAliasMap[concept]
+    ? // A concept that is itself a house noun (`bell`, `message`, `search`,
+      // `bag`, `offer`, …) is answered by the house layer directly — the same
+      // door the `name` path below uses. Without this, concept="bell" resolved
+      // through ConceptAliasMap to the Ionicons word `notifications` and the
+      // house `bell` drawing sat unused (icon audit: the highest-visibility
+      // fall-through was the HomeHeader bell). Concepts that are NOT house
+      // nouns still route through ConceptAliasMap (e.g. `cart` → `bag`).
+      isHouseGlyphName(concept)
+        ? (concept as string)
+        : ConceptAliasMap[concept]
     : isHouseGlyphName(name)
       ? (name as string)
       : isHouseGlyphName(baseGlyphName)

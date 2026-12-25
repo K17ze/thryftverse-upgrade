@@ -461,7 +461,7 @@ export function computeCheckoutStepCompletion({
   useOnezePayment,
   onezeBalance,
   onezeRequiredIze,
-  grossTotal,
+  walletCoverageTotalGbp,
   savedPaymentMethod,
   checkoutCapabilities,
   useBalance,
@@ -475,7 +475,10 @@ export function computeCheckoutStepCompletion({
   /** Required 1ZE amount for the order (server figure or client estimate) —
    *  compared against `onezeBalance` which is also denominated in 1ZE. */
   onezeRequiredIze: number;
-  grossTotal: number;
+  /** The amount the wallet balance must cover to complete the payment step —
+   *  the order total net of any applied seller coupon (the charge the buyer
+   *  actually faces), NOT the pre-coupon gross. */
+  walletCoverageTotalGbp: number;
   savedPaymentMethod: CheckoutPaymentMethodLike | null;
   checkoutCapabilities: UserCountryCapabilities | null;
   useBalance: boolean;
@@ -486,7 +489,7 @@ export function computeCheckoutStepCompletion({
   const paymentStepComplete = useOnezePayment
     ? onezeBalance >= onezeRequiredIze
     : (!!savedPaymentMethod?.id && isPaymentMethodAllowed(checkoutCapabilities, savedPaymentMethod.type))
-      || (useBalance && walletBalance >= grossTotal);
+      || (useBalance && walletBalance >= walletCoverageTotalGbp);
   const reviewStepComplete = checkoutEligible;
   return { deliveryStepComplete, paymentStepComplete, reviewStepComplete };
 }

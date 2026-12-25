@@ -11,7 +11,7 @@ import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
-export type OrdersTab = 'all' | 'buying' | 'selling' | 'completed';
+export type OrdersTab = 'all' | 'buying' | 'selling' | 'reviews' | 'completed';
 
 interface OrdersTabRailProps {
   activeTab: OrdersTab;
@@ -36,6 +36,9 @@ export function OrdersTabRail({
     { key: 'all', label: t('list.tabs.all') },
     { key: 'buying', label: t('list.tabs.buying') },
     { key: 'selling', label: t('list.tabs.selling') },
+    // Review intake (eBay MultiFeedbackActivity grammar, OBSERVED via REA):
+    // delivered/completed orders this party has not reviewed yet.
+    { key: 'reviews', label: t('list.tabs.reviews') },
     { key: 'completed', label: t('list.tabs.completed') },
   ];
 

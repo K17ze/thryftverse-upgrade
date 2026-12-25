@@ -13,6 +13,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
+import { openProfile } from '../navigation/openProfile';
+import { ListingLikersSheet } from '../components/product/ListingLikersSheet';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
@@ -57,6 +59,7 @@ import {
   ItemDetailRecentlyViewed,
   ItemDetailSheets,
   ItemDetailTrustBlock,
+  ItemDetailReviewsSection,
 } from '../components/itemdetail';
 import { buildRelatedBrowseParams } from '../components/itemdetail/relatedBrowseRoute';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -81,7 +84,7 @@ import { useItemDetailDismiss } from '../hooks/itemDetail/useItemDetailDismiss';
 import { useItemDetailOverlays } from '../hooks/itemDetail/useItemDetailOverlays';
 import { buildItemDetailDerived } from '../hooks/itemDetail/itemDetailDerived';
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus';
-import { useRecentlyViewedListings, type RecentListingEntry } from '../hooks/useRecentlyViewed';
+import { useRecentlyViewedListings, useRecentlyViewedServerSync, type RecentListingEntry } from '../hooks/useRecentlyViewed';
 import { queryKeys } from '../platform/server/queryKeys';
 
 type ItemDetailRoute = RouteProp<RootStackParamList, 'ItemDetail'>;
@@ -92,6 +95,10 @@ export default function ItemDetailScreen() {
   const route = useRoute<ItemDetailRoute>();
   const navigation = useNavigation<ItemDetailNav>();
   const { t: tListing } = useAppTranslation('listing');
+  // The auction board's action vocabulary lives in the commerce namespace —
+  // the in-auction state's "View auction" verb must read as the same words
+  // the auction surfaces use, not a paraphrase.
+  const { t: tCommerce } = useAppTranslation('commerce');
   const insets = useSafeAreaInsets();
   const { height: screenHeight, isCommerceCompact: isCompactScreen } = useBreakpoint();
   // The media stage is the first viewport's dominant object, and the
@@ -116,6 +123,9 @@ export default function ItemDetailScreen() {
   const reportReady = useVisuallyComplete('ItemDetail');
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [priceHistoryExpanded, setPriceHistoryExpanded] = useState(false);
+  // Depop ProductLikersActivity grammar (OBSERVED via REA): the social-proof
+  // line opens the likers sheet for buyers. Owners never see the affordance.
+  const [likersOpen, setLikersOpen] = useState(false);
   // The media page a long-press actually touched — the pager index can lag
   // a frame behind the finger, so "Search image" seeds from this, not from
   // activeIndex. Cleared when the overflow opens via the ⋯ rail button so
@@ -265,6 +275,10 @@ export default function ItemDetailScreen() {
   // useItemDetailData) and the tail rail reads it back. Same store Home
   // mounts, so visits stay consistent across surfaces.
   const recentlyViewed = useRecentlyViewedListings();
+  // Cross-device history seeds the tail rail once per signed-in session —
+  // covers buyers who land straight on a PDP (per-user guard makes this a
+  // no-op after the first seed).
+  useRecentlyViewedServerSync(currentUser?.id);
 
   // ── Media stage (active image index + full-screen viewer) ──
   const media = useItemDetailMedia({ listing: item, listingId: itemId, initialMediaUri });
@@ -311,11 +325,17 @@ export default function ItemDetailScreen() {
   // The reason code rides in the error payload (`ApiRequestError.details`), not on the error itself.
   const listingError = data.error as {
     status?: number;
-    details?: { code?: unknown };
+    details?: { code?: unknown; auctionId?: unknown };
   } | null;
   const listingNotPublic = listingError?.status === 403;
   const listingReasonCode = typeof listingError?.details?.code === 'string'
     ? listingError.details.code
+    : null;
+  // The 403 names the lot's live auction when one exists (the server's own
+  // lookup, not a client guess). Present, the in-auction state deep-links the
+  // bid surface; absent, the board remains the truthful fallback.
+  const listingAuctionId = typeof listingError?.details?.auctionId === 'string'
+    ? listingError.details.auctionId
     : null;
   const notPublicCopy = (() => {
     switch (listingReasonCode) {
@@ -476,6 +496,26 @@ export default function ItemDetailScreen() {
           message={notPublicCopy?.message ?? fallbackBody}
           onRetry={() => navigation.navigate('MainTabs', { screen: 'Explore' })}
           retryLabel={t('product.browseSimilar')}
+          {...(listingReasonCode === LISTING_VISIBILITY_REASONS.inAuction
+            ? {
+                // The copy in this state names the one thing the buyer can act
+                // on: the item is being sold, just not by buying it. Without
+                // this action the canvas states the auction and then offers
+                // only "browse similar" — a dead end for the person the copy
+                // addresses. The board is where the run lives; the lot's own
+                // auction id is not on the listing row, so the deep link would
+                // be a guess.
+                secondaryActionLabel: tCommerce(
+                  'auction.presentation.action.viewAuction',
+                ),
+                onSecondaryAction: () =>
+                  listingAuctionId
+                    ? navigation.navigate('AuctionDetail', {
+                        auctionId: listingAuctionId,
+                      })
+                    : navigation.navigate('AuctionHome'),
+              }
+            : {})}
         />
       );
     }
@@ -776,9 +816,27 @@ export default function ItemDetailScreen() {
           priceIzeText={priceIzeText}
           attributeLine={attributeLine}
           socialProofLine={socialProofLine}
+          onSocialProofPress={
+            !capabilities.isOwner && typeof item.likes === 'number' && item.likes > 0
+              ? () => setLikersOpen(true)
+              : undefined
+          }
+          socialProofA11y={
+            typeof item.likes === 'number' && item.likes > 0
+              ? tListing('likers.lineA11y', { count: item.likes })
+              : undefined
+          }
           isCompactScreen={isCompactScreen}
           onConditionPress={() => overlay.open.conditionInfo()}
           onSizeGuidePress={() => overlay.open.sizeGuide()}
+        />
+
+        {/* The people behind the like count — fetched on open, honest on
+            failure, boundedness stated. Owners never trigger it. */}
+        <ListingLikersSheet
+          visible={likersOpen}
+          listingId={item.id}
+          onClose={() => setLikersOpen(false)}
         />
 
         {/* Seller identity belongs in the first decision seam: the buyer should
@@ -901,6 +959,33 @@ export default function ItemDetailScreen() {
             onViewAll={() => overlay.open.qa()}
           />
         </CommerceDetailSection>
+        ) : null}
+
+        {/* ── Seller reviews — reputation evidence, on the page ──
+            The audit's PDP finding: mobile sent buyers off-page for the most
+            conversion-relevant evidence block (the trust band's reviews row
+            navigated away). This keeps the rating breakdown and a sample of
+            real reviews here — the same Vinted/eBay construction — with the
+            full paginated list one tap away. Gated on the listing's own seller
+            review count, the same fact the trust band's reviews row keys on,
+            so a seller with no reviews paints nothing, never a fabricated
+            empty. Placed after Q&A and before the discovery surfaces: social
+            proof follows the item story and precedes "you might also like". */}
+        {(item.sellerId ?? seller?.id) && seller?.reviewCount != null && seller.reviewCount > 0 ? (
+          <ItemDetailReviewsSection
+            sellerId={(item.sellerId ?? seller?.id) as string}
+            sellerLabel={seller?.username ?? null}
+            onSeeAll={() => navigation.navigate('SellerReviews', {
+              sellerId: (item.sellerId ?? seller?.id) as string,
+              sellerName: seller?.username || undefined,
+            })}
+            onOpenReviewer={(userId) => openProfile(navigation, userId, currentUser?.id)}
+            onOpenListing={(listingId) => openProductDetail(navigation, {
+              referenceKind: 'listing',
+              canonicalId: listingId,
+              sourceSurface: 'ItemDetailReviews',
+            })}
+          />
         ) : null}
 
         {/* ── Zone G — Related / recommended (below fold) ──

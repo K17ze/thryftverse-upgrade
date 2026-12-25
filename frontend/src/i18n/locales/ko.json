@@ -88,7 +88,9 @@
     "filters": {
       "removeSellerRating": "판매자 평점 필터 제거",
       "removeColour": "색상 제거 {{value}}",
-      "removeMaterial": "소재 제거 {{value}}"
+      "removeMaterial": "소재 제거 {{value}}",
+      "freeDelivery": "무료 배송",
+      "removeFreeDelivery": "무료 배송 필터 제거"
     }
   },
   "home": {
@@ -214,7 +216,8 @@
       "seeAll": "모두 보기 ({{count}})",
       "showLess": "적게 보기",
       "toggleA11y": "{{section}} {{value}} 토글"
-    }
+    },
+    "freeDelivery": "무료 배송"
   },
   "search": {
     "placeholder": "상품, 판매자, 스타일 검색",
@@ -299,6 +302,14 @@
     },
     "saveSearch": {
       "retry": "다시 시도"
+    },
+    "results": {
+      "correctedNote": "\"{{term}}\" 대한 결과입니다",
+      "fallbackNote": "정확한 일치 결과 없음 — 빛c싸한 상품 표시"
+    },
+    "empty": {
+      "popularSearches": "인기 검색어",
+      "searchTermA11y": "{{term}} 검색"
     }
   },
   "settings": {
@@ -825,12 +836,24 @@
   },
   "listing": {
     "status": {
-      "reserved": { "label": "예약됨" },
-      "active": { "label": "활성" },
-      "draft": { "label": "초안" },
-      "paused": { "label": "일시정지" },
-      "sold": { "label": "판매 완료" },
-      "deleted": { "label": "삭제됨" },
+      "reserved": {
+        "label": "예약됨"
+      },
+      "active": {
+        "label": "활성"
+      },
+      "draft": {
+        "label": "초안"
+      },
+      "paused": {
+        "label": "일시정지"
+      },
+      "sold": {
+        "label": "판매 완료"
+      },
+      "deleted": {
+        "label": "삭제됨"
+      },
       "scheduled": {
         "label": "예약됨",
         "explanation": "이 리스팅은 설정한 시간에 공개됩니다. 그때까지 구매자에게 표시되지 않습니다.",
@@ -841,7 +864,9 @@
         "label": "검토 중",
         "explanation": "이 리스팅은 검토가 끝날 때까지 보류됩니다. 현재 상태를 변경할 수 없습니다."
       },
-      "unknown": { "label": "알 수 없음" }
+      "unknown": {
+        "label": "알 수 없음"
+      }
     },
     "manage": {
       "title": "상품 관리",
@@ -1590,6 +1615,13 @@
     "likers": {
       "close": "닫기",
       "summaryShipping": "배송"
+    },
+    "declineReason": {
+      "groupLabel": "거절 사유",
+      "tooLow": "제안 금액이 너무 낮음",
+      "notNow": "지금은 아님",
+      "soldElsewhere": "다른 곳에 판매됨",
+      "other": "기타"
     }
   },
   "commerce": {
@@ -3041,7 +3073,8 @@
     },
     "suggestion": {
       "use": "사용",
-      "suggested": "제안됨"
+      "suggested": "제안됨",
+      "empty": "이 사진에서 제안이 없습니다. 아래 항목을 입력하세요."
     },
     "picker": {
       "selectCategory": "카테고리 선택",
@@ -3052,7 +3085,9 @@
       "body": "위에 사진을 추가하면 제목, 설명, 카테고리 및 가격 범위를 제안합니다. 게시하기 전에 모든 것을 검토하고 편집하세요."
     },
     "error": {
-      "retry": "다시 시도"
+      "retry": "다시 시도",
+      "noPhotos": "제안을 생성하려면 사진을 한 장 이상 추가하세요.",
+      "analysisFailed": "분석에 실패했습니다. 다시 시도하세요."
     },
     "toast": {
       "photoEnhanced": "사진이 향상되었습니다",
@@ -4952,7 +4987,8 @@
       },
       "browser": {
         "done": "완료",
-        "searchPlaceholder": "검색"
+        "searchPlaceholder": "검색",
+        "recentlyUsed": "최근 사용한 스티커"
       },
       "auto": {
         "eyebrow": "제안됨"
@@ -5683,7 +5719,9 @@
         "lifecycle": {
           "shipped": "배송 중",
           "delivered": "배송 완료"
-        }
+        },
+        "wantedResponse": "답변을 받았습니다",
+        "wantedMatch": "구매자 수요"
       },
       "auction": {
         "secondChance": "두 번째 기회",
@@ -6511,5 +6549,79 @@
     "generatedAt": "생성일: {{date}}",
     "exportError": "보고서를 내보낼 수 없습니다",
     "notTaxAdvice": "Thryftverse 장부의 수치입니다. 세무 자문이 아닙니다."
+  },
+  "wantedItems": {
+    "title": "구하는 중",
+    "subtitle": "무엇을 찾고 있는지 알려주세요.",
+    "guestNote": "로그인하고 찾는물을 등록하세요.",
+    "composer": {
+      "label": "무엇을 찾고 계신가요?",
+      "placeholder": "예: 사이즈 10_doc martens, 90년대 carhartt 자켓",
+      "addDetails": "세부 정보 추가 (브랜드, 사이즈, 예산)",
+      "hideDetails": "세부 정보 숨기기",
+      "brand": "브랜드",
+      "category": "카테고리",
+      "size": "사이즈",
+      "maxPrice": "최대 가격 (£)",
+      "maxPriceA11y": "파운드 단위 최대 가격",
+      "post": "요청 등록",
+      "posting": "등록 중…",
+      "tooShort": "찾는물을 설명해 주세요 (최소 2자).",
+      "postError": "요청을 등록하지 못했습니다. 다시 시도해 주세요."
+    },
+    "board": {
+      "heading": "커뮤니티가 찾는물",
+      "loading": "불러오는 중…",
+      "error": "지금은 요청을 불러올 수 없습니다.",
+      "retry": "다시 시도",
+      "empty": "아직 열린 요청이 없습니다. 첫 번째로 찾는물을 등록해 보세요.",
+      "loadMore": "더 불러오기",
+      "loadingMore": "불러오는 중…"
+    },
+    "mine": {
+      "heading": "내 요청",
+      "empty": "아직 요청을 등록하지 않았습니다.",
+      "open": "열림",
+      "fulfilled": "완료됨",
+      "withdrawn": "취소됨",
+      "offerCount_other": "제안 {{count}}건",
+      "offers": "제안",
+      "hideOffers": "제안 숨기기",
+      "offersLoading": "제안을 불러오는 중…",
+      "offersError": "제안을 불러올 수 없습니다.",
+      "offersEmpty": "아직 제안이 없습니다.",
+      "markFulfilled": "완료로 표시",
+      "saving": "저장 중…",
+      "reopen": "다시 열기",
+      "withdraw": "취소",
+      "removing": "취소 중…",
+      "foundWhatYouWereLookingFor": "찾던 것을 찾았나요?"
+    },
+    "matches": {
+      "heading": "님이 가진 것을 찾는 사람들이 있습니다",
+      "empty": "아직 활성 상품과 일치하는 열린 요청이 없습니다. 가지고 있는 브랜드, 카테고리 또는 사이즈의 요청이 여기에 표시됩니다.",
+      "matchedOne": "내 상품과 일치",
+      "matchedOther": "내 상품 {{count}}개와 일치",
+      "reply": "답장",
+      "sending": "보내는 중…",
+      "sent": "보냄",
+      "replyError": "답장을 보내지 못했습니다.",
+      "fromNotification": "알림에서",
+      "noLongerMatch": "알림의 요청이 더 이상 열린 일치 항목이 아닙니다. 완료되었거나 취소되었을 수 있습니다."
+    },
+    "replies": {
+      "heading": "내 답장",
+      "empty": "아직 요청에 답장하지 않았습니다. 누가 님이 가진 것을 찾으면 위 일치 항목에서 답장하세요.",
+      "offered": "{{title}}을(를) 제안했습니다",
+      "aListing": "상품"
+    },
+    "a11y": {
+      "viewOffers": "{{query}}에 대한 제안 보기",
+      "hideOffers": "{{query}}에 대한 제안 숨기기",
+      "withdraw": "요청 취소: {{query}}",
+      "reopen": "요청 다시 열기: {{query}}",
+      "markFulfilled": "요청을 완료로 표시: {{query}}",
+      "viewOffer": "@{{username}}의 {{title}} 보기, £{{price}}"
+    }
   }
 }

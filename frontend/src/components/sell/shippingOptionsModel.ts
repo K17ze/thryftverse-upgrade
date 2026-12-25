@@ -235,6 +235,31 @@ export interface ShippingAuthoring {
 }
 
 /**
+ * Seller-declared postage cost (migration 424) — pounds text → integer
+ * pence. '' = undeclared (null on the wire: posture-only surfaces, never a
+ * fabricated figure). 0 is a real declaration ("I cover postage"). This is a
+ * SELLER-STATED display figure — checkout stays authoritative and every
+ * surface labels it as such. Out-of-range/unparseable input degrades to
+ * null: the input sanitizer keeps garbage out and the server re-validates
+ * the bound with a coded error.
+ */
+export function parseShippingCostMinor(raw: string | undefined | null): number | null {
+  const trimmed = (raw ?? '').trim();
+  if (trimmed === '') return null;
+  const n = Number.parseFloat(trimmed);
+  if (!Number.isFinite(n) || n < 0) return null;
+  const minor = Math.round(n * 100);
+  if (minor > 100_000) return null;
+  return minor;
+}
+
+/** Declared minor units → the pounds string the input shows; null/absent → ''. */
+export function shippingCostMinorToText(minor: number | null | undefined): string {
+  if (typeof minor !== 'number' || !Number.isFinite(minor) || minor < 0) return '';
+  return String(minor / 100);
+}
+
+/**
  * Assemble `listings.shipping_options` from the seller's choices. Returns
  * null while either required choice is still missing — nothing is sent, and
  * nothing is claimed, until the seller has actually decided.

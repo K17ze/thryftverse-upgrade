@@ -100,6 +100,9 @@ export function DiscoverySearchResultsView({
   appliedFilters,
   onRemoveFilter,
   usedFallback,
+  searchCorrection,
+  recoveryTerms,
+  onSelectRecoveryTerm,
   resultCount,
   resultCountExact = false,
   searchQuery,
@@ -178,6 +181,17 @@ export function DiscoverySearchResultsView({
   /** True when the backend reported a retrieval fallback (typo-tolerant /
    *  substring path) — surfaces the honest "similar items" note. */
   usedFallback?: boolean;
+  /** Live-index "did you mean" — the server's trigram-corrected canonical
+   *  term, present only when the fallback leg served results above the
+   *  server's confidence floor. The surfaced results ARE this correction, so
+   *  the meta line states what is shown instead of asking a question the
+   *  server already answered. */
+  searchCorrection?: { term: string; similarity: number } | null;
+  /** Real trending terms for the zero-result recovery — the query-frequency
+   *  tracker's truth. Empty renders no chips (never an invented list). */
+  recoveryTerms?: string[];
+  /** Commits a recovery term as a new search (the landing's pick grammar). */
+  onSelectRecoveryTerm?: (term: string) => void;
   /** Loaded result count. A trailing "+" is shown only when the backend did
    *  not report an exact total; `resultCountExact` marks a server-provided
    *  total, which is displayed without the qualifier. */
@@ -333,7 +347,16 @@ export function DiscoverySearchResultsView({
         ? t('resultCount.singular', { count: resultCount })
         : t('resultCount.plural', { count: resultCount })
     : null;
-  const resultsHeader = usedFallback ? (
+  const resultsHeader = searchCorrection ? (
+      // The server corrected the query and served the corrected set — state
+      // what is shown. No "did you mean" link: a literal re-search of the raw
+      // query rides the same fallback and would show this same set.
+      <View style={styles.resultsMetaWrap}>
+        <Text style={styles.resultsMetaText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+          {t('results.correctedNote', { term: searchCorrection.term })}
+        </Text>
+      </View>
+    ) : usedFallback ? (
       <View style={styles.resultsMetaWrap}>
         <Text style={styles.resultsMetaText} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {t('results.fallbackNote')}
@@ -536,14 +559,45 @@ export function DiscoverySearchResultsView({
                 onAction={onClearFilters}
               />
             ) : (
-              <FlagshipState
-                variant="empty"
-                icon="search-outline"
-                title={t('empty.noItemsTitle')}
-                subtitle={t('empty.noItemsHint')}
-                actionLabel={onClearSearch ? t('empty.backToDiscovery') : undefined}
-                onAction={onClearSearch}
-              />
+              <>
+                <FlagshipState
+                  variant="empty"
+                  icon="search-outline"
+                  title={t('empty.noItemsTitle')}
+                  subtitle={t('empty.noItemsHint')}
+                  actionLabel={onClearSearch ? t('empty.backToDiscovery') : undefined}
+                  onAction={onClearSearch}
+                />
+                {/* Recovery, not a dead end (GAP-DISC-05): the real trending
+                    terms as tappable chips — the same hairline pill grammar
+                    the refinement chips draw, one chip system on the surface.
+                    An empty tracker renders nothing; popular searches are
+                    never fabricated. */}
+                {recoveryTerms && recoveryTerms.length > 0 && onSelectRecoveryTerm ? (
+                  <View style={styles.recoveryWrap}>
+                    <Text style={styles.recoveryLabel} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                      {t('empty.popularSearches')}
+                    </Text>
+                    <View style={styles.recoveryChips}>
+                      {recoveryTerms.map((term) => (
+                        <AnimatedPressable
+                          key={term}
+                          onPress={() => onSelectRecoveryTerm(term)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('empty.searchTermA11y', { term })}
+                          style={styles.intentChipVisual}
+                          activeOpacity={0.7}
+                          hitSlop={HitSlop.around(8)}
+                        >
+                          <Text style={chipStyles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                            {term}
+                          </Text>
+                        </AnimatedPressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+              </>
             )}
           </View>
         ) : (

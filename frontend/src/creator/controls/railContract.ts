@@ -33,6 +33,7 @@ import {
   type ToolDefinition,
   type ToolGroup,
 } from '../core/toolRegistry';
+import { isToolPressVetoed, isToolSelected } from '../core/toolLifecycle';
 
 /** The rail has exactly one mode — the context-sensitive tool rail. */
 export type RailMode = 'context-tools';
@@ -54,6 +55,10 @@ export interface RailCell {
   pinned: boolean;
   /** The single derived selected state: shape + accent + a11y all read this. */
   selected: boolean;
+  /** True while the tool's session is manipulating — the rail must veto a
+   *  second press (Snap mid-dragging no-op semantics). Derived from the
+   *  explicit lifecycle state when the tool supplies one. */
+  pressVetoed: boolean;
 }
 
 /** The complete, single source of truth for one rail render. */
@@ -156,7 +161,12 @@ export function buildRailContract({
     mode: RAIL_MODE,
     groupId: context,
     pinned: promotedIds.has(tool.id),
-    selected: resolveSelected(tool),
+    // Selection reads the explicit lifecycle state when the tool supplies
+    // one (D2); otherwise it falls back to the authored `active` boolean.
+    selected: tool.sessionState !== undefined
+      ? isToolSelected(tool.sessionState)
+      : resolveSelected(tool),
+    pressVetoed: tool.sessionState !== undefined && isToolPressVetoed(tool.sessionState),
   }));
 
   // Name a tool More will actually reveal: skip an overflow tool already

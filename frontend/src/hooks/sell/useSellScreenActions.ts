@@ -32,6 +32,7 @@ import {
   getListingModeFromLabel,
   getListingModeLabel,
 } from '../../constants/listingModes';
+import { parseShippingCostMinor } from '../../components/sell/shippingOptionsModel';
 import type { AutocompleteSuggestion } from '../../services/searchAutocompleteApi';
 
 import { useListingPublishPipeline } from './useListingPublishPipeline';
@@ -160,7 +161,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
 
   const {
     title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
-    shippingMethod, shippingPayer, dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode, coOwnEnabled,
+    shippingMethod, shippingPayer, shippingCostText, dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
     attributes, scheduledAt,
@@ -470,6 +471,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     authPhotos,
     shippingMethod,
     shippingPayer,
+    shippingCostText,
     dispatchDays,
     deliveryEstimate,
     localPickup,
@@ -559,6 +561,9 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         photos,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        // Declared postage (migration 424) — the preview states the figure
+        // the seller authored; undeclared carries nothing.
+        shippingCostMinor: parseShippingCostMinor(shippingCostText) ?? undefined,
         sustainabilityTags: sustainabilityTags.length > 0 ? [...sustainabilityTags] : undefined,
         acceptsOffers,
         minOfferPct: parsedFloor.ok && parsedFloor.value !== null ? parsedFloor.value : undefined,

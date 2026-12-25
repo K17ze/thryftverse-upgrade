@@ -18,7 +18,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
-import { PromoteListingSheet, SellerPromotionsPanel } from '../components/promotions';
+import { BumpListingSheet, PromoteListingSheet, SellerPromotionsPanel } from '../components/promotions';
 import { ScheduleListingSheet } from '../components/listing/ScheduleListingSheet';
 import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { useToast } from '../context/ToastContext';
@@ -71,6 +71,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   const tabLabel = useInventoryTabLabels();
   // The listing currently being promoted (drives the flat-fee sheet).
   const [promoteTarget, setPromoteTarget] = useState<ListingApiItem | null>(null);
+  // The listing currently being bumped (drives the one-off bump sheet,
+  // migration 423 — the counterpart of the flat-fee promote).
+  const [bumpTarget, setBumpTarget] = useState<ListingApiItem | null>(null);
   // The queued row whose go-live is being moved (drives the schedule sheet).
   const [rescheduleTarget, setRescheduleTarget] = useState<ListingApiItem | null>(null);
   // Promotions management surface (full-screen modal, not a nav route).
@@ -418,6 +421,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         onRelist={(item) => void handleRelist(item)}
         onReschedule={(item) => setRescheduleTarget(item)}
         onPromote={setPromoteTarget}
+        onBump={setBumpTarget}
         onDelete={handleDelete}
       />
 
@@ -455,6 +459,21 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           navigation.navigate('Wallet');
         }}
         onDismiss={() => setPromoteTarget(null)}
+      />
+
+      {/* ── One-off bump sheet (migration 423) — server-priced windows,
+          charged once from the payable balance, honest "Bumped" marker. ── */}
+      <BumpListingSheet
+        visible={bumpTarget !== null}
+        listing={bumpTarget}
+        onCreated={() => {
+          showToast(ti('bumpStarted'), 'success');
+        }}
+        onOpenWallet={() => {
+          setBumpTarget(null);
+          navigation.navigate('Wallet');
+        }}
+        onDismiss={() => setBumpTarget(null)}
       />
 
       {/* ── Promotions management surface — pause/resume/end + spend ── */}

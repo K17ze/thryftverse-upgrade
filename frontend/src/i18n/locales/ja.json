@@ -87,7 +87,9 @@
     "filters": {
       "removeSellerRating": "出品者評価のフィルターを解除",
       "removeColour": "カラーを削除 {{value}}",
-      "removeMaterial": "素材を削除 {{value}}"
+      "removeMaterial": "素材を削除 {{value}}",
+      "freeDelivery": "送料無料",
+      "removeFreeDelivery": "送料無料フィルターを削除"
     }
   },
   "home": {
@@ -213,7 +215,8 @@
       "seeAll": "すべて表示 ({{count}})",
       "showLess": "少なく表示",
       "toggleA11y": "{{section}} {{value}} を切り替え"
-    }
+    },
+    "freeDelivery": "送料無料"
   },
   "search": {
     "placeholder": "アイテム、セラー、スタイルを検索",
@@ -298,6 +301,14 @@
     },
     "saveSearch": {
       "retry": "再試行"
+    },
+    "results": {
+      "correctedNote": "「{{term}}」の検索結果を表示しています",
+      "fallbackNote": "完全一致の結果はありません — 類似アイテムを表示しています"
+    },
+    "empty": {
+      "popularSearches": "人気の検索",
+      "searchTermA11y": "{{term}}を検索"
     }
   },
   "settings": {
@@ -823,12 +834,24 @@
   },
   "listing": {
     "status": {
-      "reserved": { "label": "予約済み" },
-      "active": { "label": "公開中" },
-      "draft": { "label": "下書き" },
-      "paused": { "label": "一時停止" },
-      "sold": { "label": "売却済み" },
-      "deleted": { "label": "削除済み" },
+      "reserved": {
+        "label": "予約済み"
+      },
+      "active": {
+        "label": "公開中"
+      },
+      "draft": {
+        "label": "下書き"
+      },
+      "paused": {
+        "label": "一時停止"
+      },
+      "sold": {
+        "label": "売却済み"
+      },
+      "deleted": {
+        "label": "削除済み"
+      },
       "scheduled": {
         "label": "公開予定",
         "explanation": "このリスティングは設定した時間に公開されます。それまで購入者には表示されません。",
@@ -839,7 +862,9 @@
         "label": "審査中",
         "explanation": "このリスティングは審査が終わるまで保留されています。現在、状態を変更することはできません。"
       },
-      "unknown": { "label": "不明" }
+      "unknown": {
+        "label": "不明"
+      }
     },
     "manage": {
       "title": "出品を管理",
@@ -1588,6 +1613,13 @@
     "likers": {
       "close": "閉じる",
       "summaryShipping": "配送"
+    },
+    "declineReason": {
+      "groupLabel": "拒否の理由",
+      "tooLow": "提示価格㑎すぎる",
+      "notNow": "現在で㛸い",
+      "soldElsewhere": "他㘹売却済",
+      "other": "㗓た"
     }
   },
   "commerce": {
@@ -3039,7 +3071,8 @@
     },
     "suggestion": {
       "use": "使用",
-      "suggested": "提案"
+      "suggested": "提案",
+      "empty": "この写真からの提案はありません。以下の項目を入力してください。"
     },
     "picker": {
       "selectCategory": "カテゴリーを選択",
@@ -3050,7 +3083,9 @@
       "body": "上に写真を追加すると、タイトル、説明、カテゴリー、価格帯を提案します。公開前にすべてを確認・編集してください。"
     },
     "error": {
-      "retry": "再試行"
+      "retry": "再試行",
+      "noPhotos": "提案を生成するには写真を1枚以上追加してください。",
+      "analysisFailed": "分析に失敗しました。もう一度お試しください。"
     },
     "toast": {
       "photoEnhanced": "写真が補正されました",
@@ -4950,7 +4985,8 @@
       },
       "browser": {
         "done": "完了",
-        "searchPlaceholder": "検索"
+        "searchPlaceholder": "検索",
+        "recentlyUsed": "最近使用済み"
       },
       "auto": {
         "eyebrow": "提案"
@@ -5681,7 +5717,9 @@
         "lifecycle": {
           "shipped": "発送済み",
           "delivered": "配達完了"
-        }
+        },
+        "wantedResponse": "返信が届きました",
+        "wantedMatch": "買い手の需要"
       },
       "auction": {
         "secondChance": "セカンドチャンス",
@@ -6508,5 +6546,79 @@
     "generatedAt": "生成日：{{date}}",
     "exportError": "申告書をエクスポートできませんでした",
     "notTaxAdvice": "Thryftverseの帳簿の数値です。税務助言ではありません。"
+  },
+  "wantedItems": {
+    "title": "探している",
+    "subtitle": "何を探しているか教えてください。",
+    "guestNote": "サインインして探している物を投稿しましょう。",
+    "composer": {
+      "label": "何を探していますか？",
+      "placeholder": "例：サイズ10のドクターマーチン、90年代のカーハートジャケット",
+      "addDetails": "詳細を追加（ブランド、サイズ、予算）",
+      "hideDetails": "詳細を非表示",
+      "brand": "ブランド",
+      "category": "カテゴリ",
+      "size": "サイズ",
+      "maxPrice": "上限価格（£）",
+      "maxPriceA11y": "ポンド換算の上限価格",
+      "post": "リクエストを投稿",
+      "posting": "投稿中…",
+      "tooShort": "探している物を説明してください（2文字以上）。",
+      "postError": "リクエストを投稿できませんでした。もう一度お試しください。"
+    },
+    "board": {
+      "heading": "コミュニティが探しているもの",
+      "loading": "読み込み中…",
+      "error": "現在リクエストを読み込めません。",
+      "retry": "再試行",
+      "empty": "まだ公開リクエストはありません。最初に探している物を投稿してみましょう。",
+      "loadMore": "もっと読み込む",
+      "loadingMore": "読み込み中…"
+    },
+    "mine": {
+      "heading": "マイリクエスト",
+      "empty": "まだリクエストを投稿していません。",
+      "open": "公開中",
+      "fulfilled": "成立",
+      "withdrawn": "取り下げ済み",
+      "offerCount_other": "{{count}}件のオファー",
+      "offers": "オファー",
+      "hideOffers": "オファーを非表示",
+      "offersLoading": "オファーを読み込み中…",
+      "offersError": "オファーを読み込めませんでした。",
+      "offersEmpty": "まだオファーはありません。",
+      "markFulfilled": "成立としてマーク",
+      "saving": "保存中…",
+      "reopen": "再公開",
+      "withdraw": "取り下げる",
+      "removing": "取り下げ中…",
+      "foundWhatYouWereLookingFor": "探していたものが見つかりましたか？"
+    },
+    "matches": {
+      "heading": "あなたの持っている物を探している人がいます",
+      "empty": "まだ公開中のリクエストがあなたの出品と一致しません。お持ちのブランド・カテゴリ・サイズのリクエストがここに表示されます。",
+      "matchedOne": "あなたの出品と一致",
+      "matchedOther": "あなたの出品{{count}}件と一致",
+      "reply": "返信",
+      "sending": "送信中…",
+      "sent": "送信済み",
+      "replyError": "返信を送れませんでした。",
+      "fromNotification": "通知から",
+      "noLongerMatch": "通知のリクエストはもはや開いた一致ではありません。成立済みか取り下げられた可能性があります。"
+    },
+    "replies": {
+      "heading": "マイ返信",
+      "empty": "まだリクエストに返信していません。誰かがあなたの持っている物を探したら、上の一致から返信しましょう。",
+      "offered": "{{title}}を提案しました",
+      "aListing": "出品"
+    },
+    "a11y": {
+      "viewOffers": "{{query}}のオファーを見る",
+      "hideOffers": "{{query}}のオファーを非表示",
+      "withdraw": "リクエストを取り下げる：{{query}}",
+      "reopen": "リクエストを再公開：{{query}}",
+      "markFulfilled": "リクエストを成立としてマーク：{{query}}",
+      "viewOffer": "@{{username}}の{{title}}を見る、£{{price}}"
+    }
   }
 }

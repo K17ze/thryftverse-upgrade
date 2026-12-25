@@ -31,6 +31,9 @@ export function useSellFormState() {
   const [condition, setCondition] = useState('');
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express' | null>(null);
   const [shippingPayer, setShippingPayer] = useState<'buyer' | 'seller' | null>(null);
+  /** Seller-declared postage cost in pounds (migration 424); '' = not
+   *  declared. The publish path folds it to integer pence. */
+  const [shippingCostText, setShippingCostText] = useState('');
   const [shippingSheetOpen, setShippingSheetOpen] = useState(false);
   /** Handling time the seller states, in business days. null = no statement,
    *  so nothing is sent and no dispatch claim appears on the listing. */
@@ -118,6 +121,7 @@ export function useSellFormState() {
       condition,
       shippingMethod,
       shippingPayer,
+      shippingCostText,
       shippingSheetOpen,
       dispatchDays,
       deliveryEstimate,
@@ -152,6 +156,7 @@ export function useSellFormState() {
       setCondition,
       setShippingMethod,
       setShippingPayer,
+      setShippingCostText,
       setShippingSheetOpen,
       setDispatchDays,
       setDeliveryEstimate,

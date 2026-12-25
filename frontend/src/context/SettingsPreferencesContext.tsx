@@ -26,6 +26,11 @@ import { setAnalyticsOptOut as setGateOptOut } from '../analytics/analyticsGate'
 import { fetchPrivacyConsent, patchPrivacyConsent } from '../services/consentApi';
 import { fetchMyProfile } from '../services/profileApi';
 import { updateLocalePreferences } from '../services/accountApi';
+import {
+  addMyAccountSize,
+  fetchMyAccountSizes,
+  removeMyAccountSize,
+} from '../services/accountApi';
 import { useStore } from '../store/useStore';
 import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 import { makeStableId } from '../utils/createStableId';
@@ -112,6 +117,15 @@ function SettingsPreferencesOwnerProvider({
   const prevSyncedLocaleRef = React.useRef<string | null>(null);
   // The authenticated user — server locale preference rides on /users/me.
   const isHydrated = hydratedOwnerId !== undefined && hydratedOwnerId === currentUserId;
+  // My Sizes account sync (migration 426): the account profile is the
+  // cross-device source of truth; the device mirror stays the offline layer.
+  // label(lowercase) → { id, label } for the account rows this device knows
+  // about, so the diff effect only writes real deltas.
+  const accountSizesRef = React.useRef<Map<string, { id: string; label: string }>>(new Map());
+  // The owner whose account sizes have finished syncing (null = not yet, or
+  // guest). The diff effect stays closed until the adopt/migrate pass lands,
+  // so hydration can never race a write.
+  const mySizesSyncUserRef = React.useRef<string | null>(null);
   const { show } = useToast();
 
   // GDPR-relevant consent toggles write through to the backend. When the
@@ -242,6 +256,89 @@ function SettingsPreferencesOwnerProvider({
       cancelled = true;
     };
   }, [currentUserId, isHydrated]);
+
+  // My Sizes account sync — the same grammar as the server-locale hydrate
+  // above: the account wins after device hydration, a failed read keeps the
+  // device profile in effect, and guests stay device-only.
+  //
+  //   account has sizes  → adopt them (cross-device truth, canonical casing)
+  //   account empty      → the device profile IS the truth; the diff effect
+  //                        below rides it up to the account (one-time
+  //                        migration for profiles saved before migration 426)
+  React.useEffect(() => {
+    if (!isHydrated) return;
+    if (!currentUserId) {
+      mySizesSyncUserRef.current = null;
+      accountSizesRef.current = new Map();
+      return;
+    }
+    if (mySizesSyncUserRef.current === currentUserId) return;
+    mySizesSyncUserRef.current = currentUserId;
+    const scope = getAccountScope();
+    let cancelled = false;
+    fetchMyAccountSizes()
+      .then((accountSizes) => {
+        if (cancelled || !isAccountScopeCurrent(scope) || scope.ownerId !== currentUserId) return;
+        if (accountSizes.length === 0) {
+          // Empty account: keep the device list; the diff effect pushes it.
+          accountSizesRef.current = new Map();
+          return;
+        }
+        accountSizesRef.current = new Map(
+          accountSizes.map((s) => [s.sizeLabel.toLowerCase(), { id: s.id, label: s.sizeLabel }]),
+        );
+        setMySizesState(accountSizes.map((s) => s.sizeLabel));
+      })
+      .catch(() => {
+        // Backend unreachable — the device profile stands. The sync marker
+        // stays set so a later change still diffs against an empty map and
+        // rides the device list up on the next successful pass.
+        accountSizesRef.current = new Map();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, isHydrated]);
+
+  // Diff write-through: whatever the device profile holds that the account
+  // does not is added; account rows the device dropped are deleted. This
+  // covers every mutation path (long-press save/remove, save-selection)
+  // without touching a single caller — setMySizes/toggleMySize stay pure
+  // state updates and the existing persistence effect keeps the device
+  // mirror. Best-effort: a failed write leaves the device truth in effect.
+  React.useEffect(() => {
+    if (!isHydrated || !currentUserId) return;
+    if (mySizesSyncUserRef.current !== currentUserId) return;
+    const scope = getAccountScope();
+    if (scope.ownerId !== currentUserId || !isAccountScopeCurrent(scope)) return;
+
+    const wanted = new Map<string, string>();
+    for (const label of mySizes) wanted.set(label.trim().toLowerCase(), label.trim());
+
+    for (const [key, entry] of Array.from(accountSizesRef.current.entries())) {
+      if (!wanted.has(key)) {
+        accountSizesRef.current.delete(key);
+        void removeMyAccountSize(entry.id).catch(() => {
+          // Restore the mapping so a later pass retries the delete.
+          accountSizesRef.current.set(key, entry);
+        });
+      }
+    }
+    for (const [key, label] of wanted.entries()) {
+      if (accountSizesRef.current.has(key)) continue;
+      void addMyAccountSize(label)
+        .then((created) => {
+          accountSizesRef.current.set(created.sizeLabel.toLowerCase(), {
+            id: created.id,
+            label: created.sizeLabel,
+          });
+        })
+        .catch(() => {
+          // Server-side dedupe makes a retry safe: re-adding an existing
+          // size returns the existing row.
+        });
+    }
+  }, [mySizes, isHydrated, currentUserId]);
 
   React.useEffect(() => {
     const locale = mapLanguageOptionToLocale(language);

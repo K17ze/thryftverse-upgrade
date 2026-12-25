@@ -150,7 +150,7 @@ export default function SellScreen() {
 
   const {
     title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
-    shippingMethod, shippingPayer, shippingSheetOpen,
+    shippingMethod, shippingPayer, shippingCostText, shippingSheetOpen,
     dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
@@ -159,7 +159,7 @@ export default function SellScreen() {
 
   const {
     setTitle, setDesc, setOriginalPrice, setMinOfferPct, setAcceptsOffers, setTagInput,
-    setShippingMethod, setShippingPayer, setShippingSheetOpen,
+    setShippingMethod, setShippingPayer, setShippingCostText, setShippingSheetOpen,
     setDispatchDays, setDeliveryEstimate, setLocalPickup, setReturnPolicy,
     setSharePriceInput, setOfferingWindowHours,
     setAuthPhotos, setStartingBid, setReservePrice, setAuctionDurationHours,
@@ -706,12 +706,14 @@ export default function SellScreen() {
         onClose={() => setShippingSheetOpen(false)}
         shippingMethod={shippingMethod}
         shippingPayer={shippingPayer}
+        shippingCostText={shippingCostText}
         dispatchDays={dispatchDays}
         deliveryEstimate={deliveryEstimate}
         localPickup={localPickup}
         returnPolicy={returnPolicy}
         onSetShippingMethod={setShippingMethod}
         onSetShippingPayer={setShippingPayer}
+        onSetShippingCostText={setShippingCostText}
         onSetDispatchDays={setDispatchDays}
         onSetDeliveryEstimate={setDeliveryEstimate}
         onSetLocalPickup={setLocalPickup}

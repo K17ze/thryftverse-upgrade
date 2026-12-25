@@ -65,10 +65,14 @@ import { resolveCachedImageSourceUri } from '../components/CachedImage';
 import { HomeFeedFooter } from '../components/home/HomeFeedFooter';
 import { composeHomeFeed, firstViewableHomeClip, mergeFeedByRecency, toHomeLookItemVM } from '../presentation/homeFeedComposition';
 import { isEditorialIndex, toEditorialTile } from '../components/home/homeFeedEditorial';
-import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
-import { useRecentlyViewedListings } from '../hooks/useRecentlyViewed';
+import { HomeSupportingRails, NO_RECENT_ENTRIES, NO_EVERGREEN_CATEGORIES } from '../components/home/HomeSupportingRails';
+import { HomeAuctionsRail } from '../components/home/HomeAuctionsRail';
+import { fetchEvergreen, type EvergreenCategory } from '../services/evergreenApi';
+import { useRecentlyViewedListings, useRecentlyViewedServerSync } from '../hooks/useRecentlyViewed';
 import { HomeFeedHeader, type FeedMode } from '../components/home/HomeFeedHeader';
 import { SecurityNudgeRow } from '../components/home/SecurityNudgeRow';
+import { HomeResumeBanner } from '../components/home/HomeResumeBanner';
+import { HomeGreetingHeader } from '../components/home/HomeGreetingHeader';
 import { FeedHideReasonSheet } from '../components/home/FeedHideReasonSheet';
 import { FeedHideToast } from '../components/home/FeedHideToast';
 import { FeedOverlayPills } from '../components/home/FeedOverlayPills';
@@ -417,8 +421,30 @@ export default function HomeScreen() {
   // Poster stories are intentionally absent from Home — the rail lives at
   // the top of the Inbox (messages surface), not in the product feed.
   const recentlyViewed = useRecentlyViewedListings();
+  // Cross-device history seeds this rail once per signed-in session
+  // (per-user guard; guests pay nothing for it, failures degrade to the
+  // device-local rail).
+  useRecentlyViewedServerSync(currentUser?.id);
   const hasRecentHistory = !isGuest && !recentlyViewed.isLoading && recentlyViewed.entries.length > 0;
-  const hasSupportingContent = hasRecentHistory;
+  // The evergreen department aggregate (GET /feed/evergreen) — the home's
+  // zero-intent entry block. Fetched once per mount like the feed looks;
+  // a failure leaves the rail absent rather than surfacing an error (the
+  // aggregate is enrichment, not core to the commerce feed). Its presence
+  // opens the support marker even for an account with no history — the
+  // rail earns its slot on its own.
+  const [evergreenCategories, setEvergreenCategories] = React.useState<EvergreenCategory[]>(NO_EVERGREEN_CATEGORIES);
+  React.useEffect(() => {
+    let mounted = true;
+    fetchEvergreen()
+      .then((payload) => {
+        if (mounted && payload && payload.categories.length > 0) {
+          setEvergreenCategories(payload.categories);
+        }
+      })
+      .catch(() => { /* silent fail — the evergreen block is optional enrichment */ });
+    return () => { mounted = false; };
+  }, []);
+  const hasSupportingContent = hasRecentHistory || evergreenCategories.length > 0;
   // What this account may be shown: a guest has no history, and a list still
   // being read from storage is not yet a history. Which rails to draw, and in
   // what order, is the row's own decision — components/home/HomeSupportingRails.
@@ -428,14 +454,20 @@ export default function HomeScreen() {
   );
   const supportingContent = React.useMemo(
     () => (
-      <HomeSupportingRails
-        stories={NO_POSTER_STORIES}
-        storiesLoading={false}
-        recentEntries={recentEntriesToShow}
-        onClearRecentEntries={recentlyViewed.clear}
-      />
+      <>
+        <HomeSupportingRails
+          stories={NO_POSTER_STORIES}
+          storiesLoading={false}
+          recentEntries={recentEntriesToShow}
+          onClearRecentEntries={recentlyViewed.clear}
+          evergreenCategories={evergreenCategories}
+        />
+        {/* Live-market entry: the server's closing-soon auction projection,
+            absent when the market has nothing to show (the rail gates itself). */}
+        <HomeAuctionsRail />
+      </>
     ),
-    [recentEntriesToShow, recentlyViewed.clear],
+    [recentEntriesToShow, recentlyViewed.clear, evergreenCategories],
   );
   // Looks fetched for the feed interruption rail. Optional enrichment — a
   // fetch failure silently leaves the feed without a Looks rail rather than
@@ -552,9 +584,10 @@ export default function HomeScreen() {
       toHomeDiscoveryItemVM(listing, {
         isSaved: savedProducts.includes(listing.id),
         currency: currencyCode,
-        followedSellerIds: followedSellerIdsSet }),
+        followedSellerIds: followedSellerIdsSet,
+        formatPostageAmount: (gbp) => formatFromFiat(gbp, 'GBP') }),
     ).map((vm, index) => (isEditorialIndex(index) ? toEditorialTile(vm) : vm));
-  }, [followingFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings]);
+  }, [followingFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings, formatFromFiat]);
 
   // The Following tab is ONE feed over two sources — the union the backend's
   // /feed/following serves (feed.ts): listings from followed sellers and
@@ -581,9 +614,10 @@ export default function HomeScreen() {
       toHomeDiscoveryItemVM(listing, {
         isSaved: savedProducts.includes(listing.id),
         currency: currencyCode,
-        followedSellerIds: followedSellerIdsSet }),
+        followedSellerIds: followedSellerIdsSet,
+        formatPostageAmount: (gbp) => formatFromFiat(gbp, 'GBP') }),
     ).map((vm, index) => (isEditorialIndex(index) ? toEditorialTile(vm) : vm));
-  }, [forYouFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings]);
+  }, [forYouFeed.listings, savedProducts, followedSellerIdsSet, dedupeListings, formatFromFiat]);
 
   // For You mode uses personalised recommendations. When the feed is empty
   // or errored, we do NOT silently substitute general listings. The empty/
@@ -986,6 +1020,18 @@ export default function HomeScreen() {
               nothing unless this account was freshly created, has no 2FA
               yet, and has not dismissed it. */}
           <SecurityNudgeRow />
+          {/* Pinterest's time-of-day greeting header (REA: Pinterest_14.43.0.apk
+              home_feed_greeting_header): one quiet line above the feed; the
+              community subtitle only on the unfiltered For-you serve. */}
+          <HomeGreetingHeader communitySubtitle={feedMode === 'foryou'} />
+          {/* Pinterest's pick-up-where-you-left-off banner (REA: Pinterest_14.43.0.apk
+              res/layout/home_feed_pick_up_where_you_left_off_banner_view.xml): the
+              most recent recorded view, offered above the feed so a returning
+              member resumes instead of re-scanning. Self-gating on real history. */}
+          <HomeResumeBanner
+            entry={hasRecentHistory ? recentEntriesToShow[0] ?? null : null}
+            onPress={(entry) => navigation.navigate('ItemDetail', { itemId: entry.id })}
+          />
           <HomeFeedHeader
             feedMode={feedMode}
             onFeedModeChange={handleFeedModeChange}

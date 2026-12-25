@@ -185,12 +185,20 @@ export const linking: LinkingOptions<RootStackParamList> = {
       // conversational search opened nothing. Paths are unchanged — only the
       // navigator that owns them is corrected.
       LookDetail: 'looks/:lookId',
+      // The paged ranked-looks destination ("see all" behind the home looks
+      // rail and the discovery Looks chapter). Without a path it was reachable
+      // only by in-app navigate — never by a share URL or deep link.
+      LooksExplore: 'looks',
       GalleriaCollectionDetail: 'galleria/collections/:collectionId',
       MoodboardHome: 'moodboards',
       YourAlgorithm: 'algorithm',
       PulseFeed: 'pulse',
       Galleria: 'galleria',
       ConversationalSearch: 'ai-search',
+      // "In Search Of" demand board (migration 421). A shareable path so the
+      // board — or a buyer's request — can be linked from outside the app; the
+      // command palette ("In Search Of") is the in-app entry. Takes no params.
+      WantedItems: 'wanted-items',
 
       // Settings & account (root stack — cross-tab)
       EditProfile: 'me/edit',

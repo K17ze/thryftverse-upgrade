@@ -145,6 +145,11 @@ declare module 'i18next' {
       // statements surface: the years-with-activity picker, the ledger
       // figures and the CSV export. UK-only framing; figures only, no advice.
       taxStatement: (typeof flattenedResources)['taxStatement'];
+      // "In Search Of" demand board — the buyer's hunt composer, the public
+      // board, the seller's match/reply surface and the buyer's offer inbox.
+      // Its own namespace: the screen owns its grammar end to end, and the
+      // copy must not leak into the browse `listing` namespace.
+      wantedItems: (typeof flattenedResources)['wantedItems'];
     };
   }
 }

@@ -96,6 +96,7 @@ export default function CategoryDetailScreen() {
     browseFilters.priceMin != null ||
     browseFilters.priceMax != null ||
     browseFilters.openToOffers === true ||
+    browseFilters.freeDelivery === true ||
     browseFilters.minSellerRating != null;
 
   // Filtered-empty vs regular-empty: facets, the route-unrelated query and
@@ -116,6 +117,7 @@ export default function CategoryDetailScreen() {
       priceMin: null,
       priceMax: null,
       openToOffers: false,
+      freeDelivery: false,
       minSellerRating: null });
   }, [updateBrowseFilters]);
 
@@ -423,6 +425,14 @@ export default function CategoryDetailScreen() {
         label: offersLabel,
         a11yRemoveLabel: t('applied.removeA11y', { value: offersLabel }),
         onRemove: () => updateBrowseFilters({ openToOffers: false }) });
+    }
+    if (browseFilters.freeDelivery) {
+      const deliveryLabel = t('freeDelivery');
+      chips.push({
+        key: 'freeDelivery',
+        label: deliveryLabel,
+        a11yRemoveLabel: t('applied.removeA11y', { value: deliveryLabel }),
+        onRemove: () => updateBrowseFilters({ freeDelivery: false }) });
     }
     return chips;
   }, [browseFilters, updateBrowseFilters, t, formatFromFiat]);

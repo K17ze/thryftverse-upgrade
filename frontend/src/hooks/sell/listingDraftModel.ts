@@ -63,6 +63,10 @@ export interface SellDraftFieldValues {
   listingMode: ListingMode;
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
+  /** Seller-declared postage cost in pounds ('' = not declared, migration
+   *  424). The publish path folds it to integer pence; the tile states it
+   *  as "£X postage" and the checkout quote stays authoritative. */
+  shippingCostText: string;
   /** Stated handling time in business days; null = no statement made. */
   dispatchDays: number | null;
   /** Stated delivery expectation in days; null = no estimate published. */
@@ -107,6 +111,7 @@ export const SELL_DRAFT_FIELD_KEYS = [
   'listingMode',
   'shippingMethod',
   'shippingPayer',
+  'shippingCostText',
   'dispatchDays',
   'deliveryEstimate',
   'localPickup',
@@ -144,6 +149,7 @@ export const SELL_DRAFT_STORE_KEY: Record<SellDraftFieldKey, keyof DraftListing>
   listingMode: 'listingMode',
   shippingMethod: 'shippingMethod',
   shippingPayer: 'shippingPayer',
+  shippingCostText: 'shippingCostText',
   dispatchDays: 'dispatchDays',
   deliveryEstimate: 'deliveryEstimate',
   localPickup: 'localPickup',
@@ -323,6 +329,13 @@ export function readSellDraft(
   const listingMode = asListingMode(d.listingMode); if (listingMode) fields.listingMode = listingMode;
   const shippingMethod = asShippingMethod(d.shippingMethod); if (shippingMethod) fields.shippingMethod = shippingMethod;
   const shippingPayer = asShippingPayer(d.shippingPayer); if (shippingPayer) fields.shippingPayer = shippingPayer;
+  // Declared postage (migration 424) — explicit-undefined rule like
+  // minOfferPct: '' is a real value (the seller cleared the declaration),
+  // an absent key leaves the form default alone.
+  if (d.shippingCostText !== undefined) {
+    const v = asStr(d.shippingCostText);
+    if (v !== undefined) fields.shippingCostText = v;
+  }
   // Shipping terms are restored as the seller's own facts, not as a wire
   // object: a handling time only restores when it is a real stated integer,
   // and a return policy only restores whole (normalizeReturnPolicy refuses a

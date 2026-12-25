@@ -14,7 +14,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { evaluateListingCompleteness } from '../../contracts/listingCategoryPolicy';
 import { LISTING_FIELD_LABEL_KEYS } from '../../hooks/sell/listingValidation';
-import { formatShortDate, formatShortDateTime, parseServerDate } from '../../utils/dateFormat';
+import { formatShortDate, formatShortDateTime, formatRelativeTime, parseServerDate } from '../../utils/dateFormat';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerPromotion } from '../../services/promotionsApi';
 import { inventorySharedStyles, type InventoryScreenStyles } from './inventoryScreenStyles';
@@ -258,6 +258,23 @@ export function InventoryRow({
             ) : endsInLabel ? (
               <Text style={[styles.statusText, { color: colors.textMuted }]} numberOfLines={1}>
                 {endsInLabel}
+              </Text>
+            ) : null}
+            {/* Active bump (migration 423) — the seller's own shelf states
+                which of their listings is bumped right now, in the same
+                quiet text-chip grammar as the live-promotion chip.
+                Server-stamped from the wire; no active bump row, no chip. */}
+            {item.isBumped ? (
+              <Text
+                style={[styles.statusText, { color: colors.brand }]}
+                numberOfLines={1}
+                accessibilityLabel={
+                  item.bumpedUntil
+                    ? `Bumped until ${formatRelativeTime(item.bumpedUntil)}`
+                    : 'Bumped'
+                }
+              >
+                {ti('row.bumped')}
               </Text>
             ) : null}
             {/* Live promotion — quiet text chip, opens management. */}

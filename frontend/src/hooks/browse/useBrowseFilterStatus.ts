@@ -20,6 +20,7 @@ export function useBrowseFilterStatus(
     browseFilters.priceMin != null ||
     browseFilters.priceMax != null ||
     browseFilters.openToOffers === true ||
+    browseFilters.freeDelivery === true ||
     browseFilters.minSellerRating != null;
 
   // Filtered-empty vs. regular empty: user-applied filters (brand, size,
@@ -41,6 +42,7 @@ export function useBrowseFilterStatus(
       priceMin: null,
       priceMax: null,
       openToOffers: false,
+      freeDelivery: false,
       minSellerRating: null });
   }, [updateBrowseFilters]);
 

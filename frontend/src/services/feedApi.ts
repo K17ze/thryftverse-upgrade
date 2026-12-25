@@ -53,6 +53,9 @@ interface FeedListingRow {
   brand: string | null;
   size: string | null;
   condition: string | null;
+  /** Wishlist ("like") count (GAP-SOCIAL-01) — the tile's social-proof signal.
+   *  0 is a real zero; absent means the wire didn't project it (never fabricated). */
+  likes?: number | null;
   originalPriceGbp: number | null;
   createdAt: string;
   /** Paid-placement flag stamped by the server on sponsored feed units. */
@@ -227,6 +230,9 @@ export interface SearchApiResult {
      *  (lib/orderPricing.ts). The card's inclusive figure reads this, never
      *  a client-side rate. */
     buyerProtectionFeeGbp?: number | null;
+    /** Wishlist ("like") count (GAP-SOCIAL-01) — the tile's social-proof signal.
+     *  0 is a real zero; absent means the wire didn't project it. */
+    likes?: number | null;
   }>;
   /** Authoritative count of matching catalogue items before paging. */
   total?: number;
@@ -242,6 +248,12 @@ export interface SearchApiResult {
     embedderConfigured?: boolean;
     searchEngineVersion?: string;
   };
+  /** Live-index "did you mean" — present only when the server served the
+   *  trigram fallback leg and resolved the query to a canonical live term
+   *  above its confidence floor. Absent means no confident correction
+   *  exists — the zero-result surface renders recovery, never a fabricated
+   *  suggestion. */
+  correction?: { term: string; similarity: number } | null;
   error?: string;
   errorKind?: NetworkErrorType;
   retryable?: boolean;
@@ -357,6 +369,10 @@ export interface ListingSearchFilters {
   /** "Open to offers" facet — true filters to listings whose seller
    *  accepts offers (listings.accepts_offers, migration 378). */
   acceptsOffers?: boolean;
+  /** "Free delivery" facet (eBay/Vinted parity) — true filters to
+   *  seller-covered postage (`shipping_payer = 'seller'`, the same fact the
+   *  card's postage claim reads). Server-side over the whole catalogue. */
+  freeDelivery?: boolean;
   /** Seller-rating floor (0–5) — the strict /search/listings predicate:
    *  unrated sellers are excluded even at 0 ("no rating" is not a good
    *  rating). Omitted = no floor. */
@@ -385,6 +401,7 @@ export async function searchListingsFromApi(
   if (options.priceMin != null) params.set('priceMin', String(options.priceMin));
   if (options.priceMax != null) params.set('priceMax', String(options.priceMax));
   if (options.acceptsOffers) params.set('acceptsOffers', '1');
+  if (options.freeDelivery) params.set('freeDelivery', '1');
   if (options.minSellerRating !== undefined) params.set('minSellerRating', String(options.minSellerRating));
   if (options.sort && options.sort !== 'relevance') params.set('sort', options.sort);
   if (options.page && options.page > 1) params.set('page', String(options.page));
@@ -396,15 +413,25 @@ export async function searchListingsFromApi(
       fallback?: boolean;
       total?: number;
       retrievalMeta?: SearchApiResult['retrievalMeta'];
+      correction?: { term?: unknown; similarity?: unknown };
       items: SearchApiResult['items'] }>(
       `/search/listings?${params.toString()}`
     );
+    const rawCorrection = payload.correction;
+    const correction =
+      rawCorrection && typeof rawCorrection.term === 'string' && rawCorrection.term.trim().length > 0
+        ? {
+            term: rawCorrection.term.trim(),
+            similarity: typeof rawCorrection.similarity === 'number' ? rawCorrection.similarity : 0,
+          }
+        : null;
     return {
       items: payload.items ?? [],
       ...(typeof payload.total === 'number' && Number.isSafeInteger(payload.total) && payload.total >= 0
         ? { total: payload.total } : {}),
       fallback: payload.fallback ?? false,
       retrievalMeta: payload.retrievalMeta,
+      correction,
     };
   } catch (error) {
     return {

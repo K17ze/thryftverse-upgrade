@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { BottomSheet } from './BottomSheet';
 import { AppButton } from './ui/AppButton';
 import { AppIcon } from './common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius } from '../theme/designTokens';
+import { Space, Radius, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 export type ConfirmationSheetVariant = 'default' | 'danger';
@@ -36,6 +36,18 @@ interface ConfirmationSheetProps {
    * owns that state machine).
    */
   error?: string | null;
+  /**
+   * Optional selectable reasons (the decline-reason flow) — a row of chips
+   * between the message and the actions. Rendered ONLY when provided, so the
+   * accept/cancel confirmations are byte-identical to before; selection is
+   * optional (the caller may confirm without choosing one). Each chip is a
+   * 44pt target wrapping a compact visible pill (hit area ≠ visible shape).
+   */
+  reasons?: Array<{ value: string; label: string }>;
+  selectedReason?: string | null;
+  onSelectReason?: (value: string) => void;
+  /** Accessibility label for the reason group ("Decline reason"). */
+  reasonsLabel?: string;
 }
 
 /**
@@ -58,7 +70,11 @@ export function ConfirmationSheet({
   onCancel,
   variant = 'default',
   busy = false,
-  error = null }: ConfirmationSheetProps) {
+  error = null,
+  reasons,
+  selectedReason,
+  onSelectReason,
+  reasonsLabel }: ConfirmationSheetProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -94,6 +110,37 @@ export function ConfirmationSheet({
         </Text>
         {message ? (
           <Text style={styles.message}>{message}</Text>
+        ) : null}
+        {reasons && reasons.length > 0 ? (
+          <View style={styles.reasons} accessibilityLabel={reasonsLabel}>
+            {reasons.map((reason) => {
+              const selected = selectedReason === reason.value;
+              return (
+                <Pressable
+                  key={reason.value}
+                  onPress={() => onSelectReason?.(reason.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={reason.label}
+                  style={[
+                    styles.reasonChip,
+                    selected && styles.reasonChipSelected,
+                  ]}
+                  hitSlop={HitSlop.around(IconSize.xs)}
+                  disabled={busy}
+                >
+                  <Text
+                    style={[
+                      styles.reasonChipText,
+                      selected && styles.reasonChipTextSelected,
+                    ]}
+                  >
+                    {reason.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         ) : null}
         {error ? (
           // Inline failure, not a second dialog and not a toast behind the
@@ -157,6 +204,29 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textSecondary,
       marginBottom: Space.lg },
+    // Decline-reason chips — the same hairline-pill grammar the refinement
+    // chips draw (one chip system on the surface). The visible pill is compact;
+    // the 44pt target comes from hitSlop, never a grey slab (hit area ≠ shape).
+    reasons: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: Space.sm,
+      marginBottom: Space.lg },
+    reasonChip: {
+      paddingHorizontal: Space.smMd,
+      paddingVertical: Space.sm,
+      borderRadius: Radius.full,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border },
+    reasonChipSelected: {
+      backgroundColor: colors.textPrimary,
+      borderColor: colors.textPrimary },
+    reasonChipText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary },
+    reasonChipTextSelected: {
+      color: colors.textInverse },
     errorRow: {
       // Flat status row on the sheet canvas, separated by a hairline: the
       // failure is a state of this surface, not a panel inside a panel.

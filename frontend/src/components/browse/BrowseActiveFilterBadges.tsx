@@ -136,6 +136,14 @@ export function BrowseActiveFilterBadges({
       onRemove: () => updateBrowseFilters({ openToOffers: false }) });
   }
 
+  if (browseFilters.freeDelivery) {
+    badges.push({
+      key: 'freeDelivery',
+      label: t('common:filters.freeDelivery'),
+      accessibilityLabel: t('common:filters.removeFreeDelivery'),
+      onRemove: () => updateBrowseFilters({ freeDelivery: false }) });
+  }
+
   return (
     <View style={styles.activeBadgeRow}>
       {badges.map((badge, idx) => (

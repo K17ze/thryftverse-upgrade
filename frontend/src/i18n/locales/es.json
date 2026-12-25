@@ -88,7 +88,9 @@
     "filters": {
       "removeSellerRating": "Quitar el filtro de valoración del vendedor",
       "removeColour": "Quitar color {{value}}",
-      "removeMaterial": "Quitar material {{value}}"
+      "removeMaterial": "Quitar material {{value}}",
+      "freeDelivery": "Envío gratuito",
+      "removeFreeDelivery": "Quitar el filtro de envío gratuito"
     }
   },
   "home": {
@@ -218,7 +220,8 @@
       "seeAll": "Ver todos ({{count}})",
       "showLess": "Mostrar menos",
       "toggleA11y": "Alternar {{section}} {{value}}"
-    }
+    },
+    "freeDelivery": "Envío gratuito"
   },
   "search": {
     "placeholder": "Buscar artículos, vendedores, estilos",
@@ -303,6 +306,14 @@
     },
     "saveSearch": {
       "retry": "Reintentar"
+    },
+    "results": {
+      "correctedNote": "Mostrando resultados para «{{term}}»",
+      "fallbackNote": "Sin coincidencias exactas: se muestran artículos similares"
+    },
+    "empty": {
+      "popularSearches": "Búsquedas populares",
+      "searchTermA11y": "Buscar {{term}}"
     }
   },
   "settings": {
@@ -1025,6 +1036,47 @@
       },
       "viewAll_one": "Ver {{count}} pregunta",
       "viewAll_other": "Ver {{count}} preguntas"
+    },
+    "status": {
+      "reserved": {
+        "label": "Reservada"
+      },
+      "scheduled": {
+        "label": "Programado",
+        "explanation": "Este anuncio se publicará a la hora que indicaste. Hasta entonces no es visible para los compradores.",
+        "actionLabel": "Quitar de la programación",
+        "outcome": "Quitado de la programación. Quedará como borrador hasta que lo publiques."
+      },
+      "risk_pending": {
+        "label": "En revisión",
+        "explanation": "Este anuncio está retenido mientras se revisa. Su estado no se puede cambiar ahora."
+      },
+      "active": {
+        "label": "Activo"
+      },
+      "draft": {
+        "label": "Borrador"
+      },
+      "paused": {
+        "label": "Pausado"
+      },
+      "sold": {
+        "label": "Vendido"
+      },
+      "deleted": {
+        "label": "Eliminado"
+      },
+      "unknown": {
+        "label": "Desconocido"
+      }
+    },
+    "manage": {
+      "relist": {
+        "action": "Volver a publicar",
+        "success": "Anuncio publicado de nuevo",
+        "notEligible": "Este anuncio no se puede volver a publicar",
+        "failed": "No se pudo volver a publicar el anuncio"
+      }
     }
   },
   "messaging": {
@@ -1497,6 +1549,13 @@
       "close": "Cerrar",
       "summaryShipping": "Envío",
       "summaryShippingFree": "Gratis"
+    },
+    "declineReason": {
+      "groupLabel": "Motivo del rechazo",
+      "tooLow": "Oferta demasiado baja",
+      "notNow": "Ahora no",
+      "soldElsewhere": "Vendido en otro sitio",
+      "other": "Otro"
     }
   },
   "commerce": {
@@ -3126,7 +3185,8 @@
     },
     "suggestion": {
       "use": "Usar",
-      "suggested": "Sugerido"
+      "suggested": "Sugerido",
+      "empty": "Sin sugerencias de estas fotos. Rellena los campos de abajo."
     },
     "picker": {
       "selectCategory": "Selecciona categoría",
@@ -3137,7 +3197,9 @@
       "body": "Añade fotos arriba y sugeriremos un título, descripción, categoría y rango de precio. Revisa y edita todo antes de publicar."
     },
     "error": {
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "noPhotos": "Añade al menos una foto para generar sugerencias.",
+      "analysisFailed": "Error de análisis. Inténtalo de nuevo."
     },
     "toast": {
       "photoEnhanced": "Foto mejorada",
@@ -5093,7 +5155,8 @@
       },
       "browser": {
         "done": "Listo",
-        "searchPlaceholder": "Buscar"
+        "searchPlaceholder": "Buscar",
+        "recentlyUsed": "Usados recientemente"
       },
       "auto": {
         "eyebrow": "Sugerido"
@@ -5842,7 +5905,9 @@
           "paid": "Pagado",
           "shipped": "Enviado",
           "delivered": "Entregado"
-        }
+        },
+        "wantedResponse": "Respuesta recibida",
+        "wantedMatch": "Demanda del comprador"
       },
       "auction": {
         "secondChance": "Segunda oportunidad",
@@ -6688,5 +6753,80 @@
     "generatedAt": "Generado el {{date}}",
     "exportError": "No se pudo exportar la declaración",
     "notTaxAdvice": "Cifras del libro contable de Thryftverse. No es asesoramiento fiscal."
+  },
+  "wantedItems": {
+    "title": "En búsqueda de",
+    "subtitle": "Cuéntanos qué estás buscando.",
+    "guestNote": "Inicia sesión para publicar lo que buscas.",
+    "composer": {
+      "label": "¿Qué estás buscando?",
+      "placeholder": "p. ej. Doc Martens talla 10, chaqueta Carhartt de los 90",
+      "addDetails": "Añadir detalles (marca, talla, presupuesto)",
+      "hideDetails": "Ocultar detalles",
+      "brand": "Marca",
+      "category": "Categoría",
+      "size": "Talla",
+      "maxPrice": "Precio máx. (£)",
+      "maxPriceA11y": "Precio máximo en libras",
+      "post": "Publicar solicitud",
+      "posting": "Publicando…",
+      "tooShort": "Describe lo que buscas (mínimo 2 caracteres).",
+      "postError": "No se pudo publicar tu solicitud. Inténtalo de nuevo."
+    },
+    "board": {
+      "heading": "Lo que busca la comunidad",
+      "loading": "Cargando…",
+      "error": "No se pudieron cargar las solicitudes ahora.",
+      "retry": "Reintentar",
+      "empty": "Aún no hay solicitudes abiertas. Sé la primera persona en publicar lo que busca.",
+      "loadMore": "Cargar más",
+      "loadingMore": "Cargando…"
+    },
+    "mine": {
+      "heading": "Mis solicitudes",
+      "empty": "Aún no has publicado una solicitud.",
+      "open": "Abierta",
+      "fulfilled": "Completada",
+      "withdrawn": "Retirada",
+      "offerCount_one": "{{count}} oferta",
+      "offerCount_other": "{{count}} ofertas",
+      "offers": "Ofertas",
+      "hideOffers": "Ocultar ofertas",
+      "offersLoading": "Cargando ofertas…",
+      "offersError": "No se pudieron cargar las ofertas.",
+      "offersEmpty": "Aún no hay ofertas.",
+      "markFulfilled": "Marcar como completada",
+      "saving": "Guardando…",
+      "reopen": "Reabrir",
+      "withdraw": "Retirar",
+      "removing": "Retirando…",
+      "foundWhatYouWereLookingFor": "¿Encontraste lo que buscabas?"
+    },
+    "matches": {
+      "heading": "La gente busca lo que tú tienes",
+      "empty": "Aún no hay solicitudes abiertas que coincidan con tus anuncios activos. Las solicitudes con marca, categoría o talla que tengas aparecerán aquí.",
+      "matchedOne": "Coincide con tu anuncio",
+      "matchedOther": "Coincide con {{count}} de tus anuncios",
+      "reply": "Responder",
+      "sending": "Enviando…",
+      "sent": "Enviada",
+      "replyError": "No se pudo enviar tu respuesta.",
+      "fromNotification": "De tu notificación",
+      "noLongerMatch": "La solicitud de tu notificación ya no es una coincidencia abierta — puede que se haya completado o retirado."
+    },
+    "replies": {
+      "heading": "Mis respuestas",
+      "empty": "Aún no has respondido a una solicitud. Cuando alguien busque lo que tú tienes, responde desde las coincidencias de arriba.",
+      "offered": "Ofreciste {{title}}",
+      "aListing": "un anuncio"
+    },
+    "a11y": {
+      "viewOffers": "Ver ofertas para {{query}}",
+      "hideOffers": "Ocultar ofertas para {{query}}",
+      "withdraw": "Retirar solicitud: {{query}}",
+      "reopen": "Reabrir solicitud: {{query}}",
+      "markFulfilled": "Marcar solicitud como completada: {{query}}",
+      "viewOffer": "Ver {{title}} de @{{username}}, £{{price}}"
+    }
   }
 }

@@ -458,7 +458,7 @@ export async function sendConversationMessageOnApi(
   metadata?: Record<string, unknown>,
   clientMessageId?: string,
   options?: {
-    type?: 'text' | 'image' | 'video' | 'voice' | 'document';
+    type?: 'text' | 'image' | 'video' | 'voice' | 'document' | 'poll';
     mediaUri?: string;
     replyToMessageId?: string;
     voiceDurationMs?: number;
@@ -686,6 +686,47 @@ export interface SaveInChatResponse {
   messageId: string;
   savedBy: string[];
   savedAt?: string | null;
+}
+
+// ── Saved messages collection ─────────────────────────────────────────
+// The discovery surface for per-message saves: the viewer's own saved
+// messages across every conversation (GET /chat/messages/saved). Keyset
+// paginated on (savedAt, id) DESC — a page boundary never repeats or drops
+// a row while new saves land mid-scroll.
+export interface SavedMessageRow {
+  id: string;
+  conversationId: string;
+  conversationType: string;
+  conversationTitle: string | null;
+  senderUserId: string | null;
+  senderUsername: string | null;
+  senderDisplayName: string | null;
+  body: string;
+  createdAt: string;
+  savedAt: string;
+}
+
+export interface SavedMessagesPage {
+  messages: SavedMessageRow[];
+  nextCursor: { before: string; beforeId: string } | null;
+}
+
+export async function fetchSavedMessages(opts?: {
+  limit?: number;
+  before?: string;
+  beforeId?: string;
+}): Promise<SavedMessagesPage> {
+  const params = new URLSearchParams();
+  if (opts?.limit) params.set('limit', String(opts.limit));
+  if (opts?.before) params.set('before', opts.before);
+  if (opts?.beforeId) params.set('beforeId', opts.beforeId);
+  const qs = params.toString();
+  const payload = await fetchJson<{
+    ok: boolean;
+    messages: SavedMessageRow[];
+    nextCursor: { before: string; beforeId: string } | null;
+  }>(`/chat/messages/saved${qs ? `?${qs}` : ''}`);
+  return { messages: payload.messages ?? [], nextCursor: payload.nextCursor ?? null };
 }
 
 export async function saveMessageInChatOnApi(

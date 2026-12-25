@@ -39,7 +39,7 @@ import { SellerStandardsBadges } from './SellerStandardsBadges';
 import { AppIcon } from '../../common/AppIcon';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import { IconSize } from '../../../theme/iconTokens';
-import { formatShortDate } from '../../../utils/dateFormat';
+import { formatShortDate, formatRelativeTime } from '../../../utils/dateFormat';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { describeSellerStanding } from '../../../utils/sellerStanding';
 import type { SellerTrustSummary } from '../../../platform/product';
@@ -92,6 +92,14 @@ export function SellerInfoCard({
     // checkout item card has always used. This strip used to write its own "4.8 (12)".
     reputationParts.push(standing.phrase);
   }
+  // eBay/Vinted's "N% positive" claim — server-derived from the same scored
+  // review set as the average above (never a client re-type), fail-closed:
+  // an unrated seller emits null and this segment simply does not render.
+  if (typeof seller.positiveFeedbackPct === 'number') {
+    reputationParts.push(
+      tt('detail.positiveFeedbackPct', { pct: seller.positiveFeedbackPct }),
+    );
+  }
   if (seller.completedSales != null && seller.completedSales > 0) {
     reputationParts.push(
       tt('detail.soldCount', {
@@ -103,6 +111,17 @@ export function SellerInfoCard({
       }),
     );
   }
+  // ── Live presence (Vinted seller card "Last seen an hour ago") —
+  //    TTL-honest server projection: online states "Active now"; a
+  //    statable heartbeat states the moment; neither states nothing
+  //    (fail-closed — no heartbeat, no claim). Its own muted meta line
+  //    under the name, NOT folded into the reputation subline: presence
+  //    is state, not reputation.
+  const presenceLabel = seller.isOnline === true
+    ? tt('detail.sellerActiveNow')
+    : seller.lastSeenAt
+      ? tt('detail.sellerLastSeen', { when: formatRelativeTime(seller.lastSeenAt) })
+      : null;
   const subline = reputationParts.length > 0
     ? reputationParts.join(' · ')
     : seller.location ?? null;
@@ -169,6 +188,15 @@ export function SellerInfoCard({
                 </View>
               ) : null}
             </View>
+            {presenceLabel ? (
+              <Text
+                style={[styles.presenceText, { color: colors.textMuted }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MAX_FONT_SCALE.content}
+              >
+                {presenceLabel}
+              </Text>
+            ) : null}
             {subline ? (
               <View style={styles.sublineRow}>
                 {standing?.ratingText != null ? (
@@ -333,6 +361,14 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
     flexShrink: 1 },
+  // Live presence ("Active now" / "Last seen 3 hours ago") — muted meta
+  // weight under the name; state, not reputation, so it never joins the
+  // rating subline.
+  presenceText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    marginTop: Space.xxs },
   // Message — a transparent 44pt glyph target (no pill chrome). The
   // icon is the affordance; a contained button here would compete with
   // the follow pill.

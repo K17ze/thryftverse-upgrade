@@ -32,6 +32,7 @@ import {
 } from '../../services/categoryAttributes';
 import {
   buildListingShippingContract,
+  parseShippingCostMinor,
   type ReturnPolicy,
 } from '../../components/sell/shippingOptionsModel';
 import type { ListingMode } from '../../constants/listingModes';
@@ -98,6 +99,10 @@ interface ListingPublishPipelineParams {
   authPhotos: string[];
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
+  /** Seller-declared postage cost in pounds (migration 424); '' = not
+   *  declared. Optional: flows without a sell surface omit it entirely, so
+   *  they never clear a declaration the seller made elsewhere. */
+  shippingCostText?: string;
   /** Stated handling time in business days; null = no statement. Optional —
    *  flows without a shipping surface omit the whole shipping contract. */
   dispatchDays?: number | null;
@@ -160,6 +165,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     authPhotos,
     shippingMethod,
     shippingPayer,
+    shippingCostText,
     dispatchDays,
     deliveryEstimate,
     localPickup,
@@ -351,6 +357,11 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        // Declared postage (migration 424) — carried only when the flow has
+        // a sell surface; '' clears the declaration, absent leaves it alone.
+        ...(shippingCostText !== undefined
+          ? { shippingCostMinor: parseShippingCostMinor(shippingCostText) }
+          : {}),
         shippingOptions: wireShipping(),
         returnPolicy: wireReturnPolicy,
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
@@ -372,7 +383,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
       };
     },
-    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt],
+    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, shippingCostText, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt],
   );
 
   /** Persist only the resumable parts of the context in the sell draft. */
@@ -574,6 +585,11 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        // Declared postage (migration 424) — carried only when the flow has
+        // a sell surface; '' clears the declaration, absent leaves it alone.
+        ...(shippingCostText !== undefined
+          ? { shippingCostMinor: parseShippingCostMinor(shippingCostText) }
+          : {}),
         shippingOptions: wireShipping(),
         returnPolicy: wireReturnPolicy,
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
@@ -723,7 +739,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, shippingCostText, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -821,6 +837,11 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
           shippingMethod: shippingMethod || undefined,
           shippingPayer: shippingPayer || undefined,
+          // Declared postage (migration 424) — carried only when the flow has
+          // a sell surface; '' clears the declaration, absent leaves it alone.
+          ...(shippingCostText !== undefined
+            ? { shippingCostMinor: parseShippingCostMinor(shippingCostText) }
+            : {}),
           shippingOptions: wireShipping(),
           returnPolicy: wireReturnPolicy,
           minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
@@ -897,7 +918,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // saved draft does not read as a publish outcome.
       setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
     }
-  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, fetchResumedRow, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, shippingCostText, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, uploadQueueRef, serverRecoveryContext, buildServerPatch, fetchResumedRow, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast, tListing]);
 
   return {
     isPublishing,

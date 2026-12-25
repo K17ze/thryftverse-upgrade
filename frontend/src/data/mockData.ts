@@ -96,6 +96,23 @@ export const MOCK_USERS: User[] = [
 ];
 
 // ─── MOCK LISTINGS ───────────────────────────────────────────────────────────
+
+/**
+ * The lifecycle column every real API payload carries: `listings.status`, the
+ * seven-value vocabulary `packages/domain/listingStatus` owns. The shared
+ * capability builder fail-closes a row whose status it cannot read to
+ * `status_unknown`, so a mock row that never declared the column renders an
+ * unpurchasable product page — the same defect the web fixture dataset carried
+ * until its rows were stamped. Stamped once here, at the mock boundary, so no
+ * row can omit it: an explicit status always wins, a sold row is `sold`,
+ * everything else is live.
+ */
+function stampLifecycleStatus(rows: Listing[]): void {
+  for (const row of rows) {
+    if (row.status === undefined) row.status = row.isSold ? 'sold' : 'active';
+  }
+}
+
 export const MOCK_LISTINGS: Listing[] = [
   {
     id: 'l1',
@@ -298,6 +315,7 @@ export const MOCK_LISTINGS: Listing[] = [
     createdAt: '2026-06-17T10:00:00Z',
   },
 ];
+stampLifecycleStatus(MOCK_LISTINGS);
 
 // ─── CHAT BOTS ───────────────────────────────────────────────────────────────
 export const MOCK_CHAT_BOTS: ChatBot[] = [

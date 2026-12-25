@@ -137,6 +137,7 @@ export function listingMatchesSearch(
       priceMin?: number;
       priceMax?: number;
       openToOffers?: boolean;
+      freeDelivery?: boolean;
       minSellerRating?: number | null;
     };
   }
@@ -223,6 +224,12 @@ export function listingMatchesSearch(
   // `!== true` check would hide listings whose seller never touched the
   // setting.
   if (search.filters.openToOffers === true && listing.acceptsOffers === false) {
+    return false;
+  }
+
+  // "Free delivery" — same fail-closed rule as the server matcher: only
+  // seller-covered postage matches; an undeclared payer is not a free claim.
+  if (search.filters.freeDelivery === true && listing.shippingPayer !== 'seller') {
     return false;
   }
 

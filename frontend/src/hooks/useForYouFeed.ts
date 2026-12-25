@@ -2,6 +2,7 @@ import React from 'react';
 import { useStore } from '../store/useStore';
 import { fetchJson } from '../lib/apiClient';
 import { mapBackendListingToListing, isDisplayReadyListing, type BackendListingRow } from '../services/listingMapper';
+import { fetchHomeFeed } from '../services/feedApi';
 import type { Listing } from '../domain';
 import type {
   RecommendationItemVM,
@@ -209,6 +210,19 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
   const userId = currentUser?.id ?? null;
   const sessionIdRef = React.useRef(generateSessionId());
 
+  // ── Guest community feed (Pinterest guest-browse principle) ──
+  // A guest's For-you is the COMMUNITY serve (/feed/home) — the same feed the
+  // web home reads — not an empty "picked for you" dead end. Browse before
+  // signup, personalise after. These units carry NO recommendation claims: no
+  // serve metadata, no impression attribution, no "picked for you" framing —
+  // they are the community, stated as the community. The signed-in path above
+  // is untouched.
+  const [guestListings, setGuestListings] = React.useState<Listing[]>([]);
+  const guestListingsRef = React.useRef<Listing[]>([]);
+  React.useEffect(() => {
+    guestListingsRef.current = guestListings;
+  }, [guestListings]);
+
   // ── Request identity (FRESH-02) ──
   // Monotonic epoch bumped whenever the feed identity (signed-in user +
   // surface) changes. Both the initial fetch and pull-to-refresh capture
@@ -256,6 +270,7 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
   React.useEffect(() => {
     feedEpochRef.current += 1;
     setPage(null);
+    setGuestListings([]);
     setError(null);
     setRefreshError(null);
     // A new identity starts a new feed: forget the cursor entirely rather
@@ -276,9 +291,41 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
     async (isRefresh: boolean) => {
       const epoch = feedEpochRef.current;
       if (!userId) {
-        setPage(null);
-        setError(null);
-        setRefreshError(null);
+        // Guest identity → the community serve, never an empty picked state.
+        // The same in-flight guard and epoch discipline as the ranked path.
+        if (inFlightEpochRef.current === epoch) return;
+        inFlightEpochRef.current = epoch;
+        if (isRefresh) {
+          setIsRefreshing(true);
+          setRefreshError(null);
+        } else {
+          setIsLoading(true);
+          setError(null);
+        }
+        try {
+          const result = await fetchHomeFeed();
+          if (epoch !== feedEpochRef.current) return;
+          setGuestListings(result.listings);
+          // Only a TRANSPORT failure is an error. A successful response with
+          // zero listings is the honest empty state — the soft `error` string
+          // must not turn an empty catalogue into a failure surface.
+          setError(result.failed ? (result.error ?? 'Try again in a moment.') : null);
+          setRefreshError(null);
+          setHasMore(false);
+        } catch {
+          if (epoch !== feedEpochRef.current) return;
+          const message = 'Try again in a moment.';
+          if (isRefresh && guestListingsRef.current.length > 0) {
+            setRefreshError(message);
+          } else {
+            setError(message);
+          }
+        } finally {
+          if (inFlightEpochRef.current === epoch) inFlightEpochRef.current = null;
+          if (epoch !== feedEpochRef.current) return;
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
         return;
       }
       // A load for this identity is already in flight — a duplicate would
@@ -442,10 +489,16 @@ export function useForYouFeed(surface: string = 'home'): ForYouFeedState {
         ? { ...prev, items: prev.items.filter((vm) => vm.listing.id !== listingId) }
         : prev
     );
+    // The guest community feed hides too — the verb means the same thing on
+    // both paths.
+    setGuestListings((prev) => prev.filter((listing) => listing.id !== listingId));
   }, []);
 
   const items = page?.items ?? [];
-  const listings = React.useMemo(() => items.map((vm) => vm.listing), [items]);
+  const listings = React.useMemo(
+    () => (userId ? items.map((vm) => vm.listing) : guestListings),
+    [items, userId, guestListings],
+  );
 
   return {
     items,

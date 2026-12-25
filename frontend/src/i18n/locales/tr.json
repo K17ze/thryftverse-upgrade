@@ -87,7 +87,9 @@
     "filters": {
       "removeSellerRating": "Satıcı puanı filtresini kaldır",
       "removeColour": "Rengi kaldır {{value}}",
-      "removeMaterial": "Malzemeyi kaldır {{value}}"
+      "removeMaterial": "Malzemeyi kaldır {{value}}",
+      "freeDelivery": "Ücretsiz teslimat",
+      "removeFreeDelivery": "Ücretsiz teslimat filtresini kaldır"
     }
   },
   "home": {
@@ -210,7 +212,8 @@
       "seeAll": "Tümünü gör ({{count}})",
       "showLess": "Daha az göster",
       "toggleA11y": "{{section}} {{value}} değiştir"
-    }
+    },
+    "freeDelivery": "Ücretsiz teslimat"
   },
   "search": {
     "placeholder": "Ürün, satıcı, stil ara",
@@ -295,6 +298,14 @@
     },
     "saveSearch": {
       "retry": "Yeniden dene"
+    },
+    "results": {
+      "correctedNote": "\"{{term}}\" için sonuçlar gösteriliyor",
+      "fallbackNote": "Tam eşleşme yok — benzer ürünler gösteriliyor"
+    },
+    "empty": {
+      "popularSearches": "Popüler aramalar",
+      "searchTermA11y": "{{term}} ara"
     }
   },
   "settings": {
@@ -828,12 +839,24 @@
   },
   "listing": {
     "status": {
-      "reserved": { "label": "Ayrılmış" },
-      "active": { "label": "Aktif" },
-      "draft": { "label": "Taslak" },
-      "paused": { "label": "Duraklatıldı" },
-      "sold": { "label": "Satıldı" },
-      "deleted": { "label": "Silindi" },
+      "reserved": {
+        "label": "Ayrılmış"
+      },
+      "active": {
+        "label": "Aktif"
+      },
+      "draft": {
+        "label": "Taslak"
+      },
+      "paused": {
+        "label": "Duraklatıldı"
+      },
+      "sold": {
+        "label": "Satıldı"
+      },
+      "deleted": {
+        "label": "Silindi"
+      },
       "scheduled": {
         "label": "Zamanlandı",
         "explanation": "Bu ilan belirlediğiniz saatte yayına alınacak. O saate kadar alıcılara görünmez.",
@@ -844,7 +867,9 @@
         "label": "İncelemede",
         "explanation": "Bu ilan incelenene kadar bekletiliyor. Durumu şu anda değiştirilemiyor."
       },
-      "unknown": { "label": "Bilinmiyor" }
+      "unknown": {
+        "label": "Bilinmiyor"
+      }
     },
     "manage": {
       "title": "İlanı yönet",
@@ -1597,6 +1622,13 @@
     "likers": {
       "close": "Kapat",
       "summaryShipping": "Kargo"
+    },
+    "declineReason": {
+      "groupLabel": "Ret sebebi",
+      "tooLow": "Teklif çok düşük",
+      "notNow": "Şimdi değil",
+      "soldElsewhere": "Başka yerde satıldı",
+      "other": "Diğer"
     }
   },
   "commerce": {
@@ -3061,7 +3093,8 @@
     },
     "suggestion": {
       "use": "Kullan",
-      "suggested": "Önerilen"
+      "suggested": "Önerilen",
+      "empty": "Bu fotoğraflardan öneri yok. Aşağıdaki alanları doldurun."
     },
     "picker": {
       "selectCategory": "Kategori seç",
@@ -3072,7 +3105,9 @@
       "body": "Yukarıya fotoğraf ekleyin; başlık, açıklama, kategori ve fiyat aralığı önereceğiz. Yayınlamadan önce her şeyi inceleyin ve düzenleyin."
     },
     "error": {
-      "retry": "Tekrar dene"
+      "retry": "Tekrar dene",
+      "noPhotos": "Öneri oluşturmak için en az bir fotoğraf ekleyin.",
+      "analysisFailed": "Analiz başarısız. Tekrar deneyin."
     },
     "toast": {
       "photoEnhanced": "Fotoğraf iyileştirildi",
@@ -4986,7 +5021,8 @@
       },
       "browser": {
         "done": "Bitti",
-        "searchPlaceholder": "Ara"
+        "searchPlaceholder": "Ara",
+        "recentlyUsed": "Son kullanılanlar"
       },
       "auto": {
         "eyebrow": "Önerilen"
@@ -5725,7 +5761,9 @@
         "lifecycle": {
           "shipped": "Gönderildi",
           "delivered": "Teslim edildi"
-        }
+        },
+        "wantedResponse": "Yanıt alındı",
+        "wantedMatch": "Alıcı talebi"
       },
       "auction": {
         "secondChance": "İkinci şans",
@@ -6562,5 +6600,80 @@
     "generatedAt": "Oluşturulma: {{date}}",
     "exportError": "Beyan dışa aktarılamadı",
     "notTaxAdvice": "Thryftverse kaydının rakamları. Vergi tavsiyesi değildir."
+  },
+  "wantedItems": {
+    "title": "Arananlar",
+    "subtitle": "Ne aradığını bize söyle.",
+    "guestNote": "Aradığını paylaşmak için giriş yap.",
+    "composer": {
+      "label": "Ne arıyorsun?",
+      "placeholder": "ör. 10 numara Doc Martens, 90'lar Carhartt ceket",
+      "addDetails": "Ayrıntı ekle (marka, beden, bütçe)",
+      "hideDetails": "Ayrıntıları gizle",
+      "brand": "Marka",
+      "category": "Kategori",
+      "size": "Beden",
+      "maxPrice": "Maks. fiyat (£)",
+      "maxPriceA11y": "Sterlin cinsinden azami fiyat",
+      "post": "Talebi paylaş",
+      "posting": "Paylaşılıyor…",
+      "tooShort": "Ne aradığını tarif et (en az 2 karakter).",
+      "postError": "Talebin paylaşılamadı. Tekrar dene."
+    },
+    "board": {
+      "heading": "Topluluğun aradıkları",
+      "loading": "Yükleniyor…",
+      "error": "Talepler şu anda yüklenemedi.",
+      "retry": "Tekrar dene",
+      "empty": "Henüz açık talep yok. Aradığını ilk paylaşan sen ol.",
+      "loadMore": "Daha fazla yükle",
+      "loadingMore": "Yükleniyor…"
+    },
+    "mine": {
+      "heading": "Taleplerim",
+      "empty": "Henüz bir talep paylaşmadın.",
+      "open": "Açık",
+      "fulfilled": "Karşılandı",
+      "withdrawn": "Geri çekildi",
+      "offerCount_one": "{{count}} teklif",
+      "offerCount_other": "{{count}} teklif",
+      "offers": "Teklifler",
+      "hideOffers": "Teklifleri gizle",
+      "offersLoading": "Teklifler yükleniyor…",
+      "offersError": "Teklifler yüklenemedi.",
+      "offersEmpty": "Henüz teklif yok.",
+      "markFulfilled": "Karşılandı olarak işaretle",
+      "saving": "Kaydediliyor…",
+      "reopen": "Yeniden aç",
+      "withdraw": "Geri çek",
+      "removing": "Geri çekiliyor…",
+      "foundWhatYouWereLookingFor": "Aradığını buldun mu?"
+    },
+    "matches": {
+      "heading": "İnsanlar sende olanı arıyor",
+      "empty": "Henüz aktif ilanlarınla eşleşen açık talep yok. Sahip olduğun marka, kategori veya bedendeki talepler burada görünecek.",
+      "matchedOne": "İlanınla eşleşiyor",
+      "matchedOther": "İlanlarından {{count}} tanesiyle eşleşiyor",
+      "reply": "Yanıtla",
+      "sending": "Gönderiliyor…",
+      "sent": "Gönderildi",
+      "replyError": "Yanıtın gönderilemedi.",
+      "fromNotification": "Bildiriminizden",
+      "noLongerMatch": "Bildiriminizdeki talep artık açık bir eşleşme değil — muhtemelen karşılandı veya geri çekildi."
+    },
+    "replies": {
+      "heading": "Yanıtlarım",
+      "empty": "Henüz bir talebi yanıtlamadın. Biri sende olanı aradığında yukarıdaki eşleşmelerden yanıtla.",
+      "offered": "{{title}} önerdin",
+      "aListing": "bir ilan"
+    },
+    "a11y": {
+      "viewOffers": "{{query}} için teklifleri gör",
+      "hideOffers": "{{query}} için teklifleri gizle",
+      "withdraw": "Talebi geri çek: {{query}}",
+      "reopen": "Talebi yeniden aç: {{query}}",
+      "markFulfilled": "Talebi karşılandı olarak işaretle: {{query}}",
+      "viewOffer": "@{{username}} kullanıcısının {{title}} ilânını gör, £{{price}}"
+    }
   }
 }

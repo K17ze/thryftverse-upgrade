@@ -326,10 +326,29 @@ export async function acceptListingOfferOnApi(offerId: string): Promise<AcceptLi
   };
 }
 
-export async function declineListingOfferOnApi(offerId: string): Promise<{ status: string }> {
+/**
+ * The optional decline reason — mirrors the backend `DECLINE_REASONS` enum
+ * (listingOffers.ts). A small fixed set, never free text: it maps 1:1 to
+ * localised copy and is stored on the offer's `metadata.declineReason`,
+ * which every offer read already projects. Optional — declining without a
+ * reason always stays valid.
+ */
+export type DeclineReason = 'too_low' | 'not_now' | 'sold_elsewhere' | 'other';
+
+export async function declineListingOfferOnApi(
+  offerId: string,
+  reason?: DeclineReason,
+): Promise<{ status: string }> {
   const payload = await fetchJson<{ ok: true; status: string }>(
     `/offers/${encodeURIComponent(offerId)}/decline`,
-    { method: 'POST' },
+    {
+      method: 'POST',
+      // The reason rides only when one is chosen — the no-reason decline is
+      // the original bodyless POST, byte-identical to the prior contract.
+      ...(reason
+        ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }
+        : {}),
+    },
     { immediateWrite: true },
   );
   return { status: payload.status };

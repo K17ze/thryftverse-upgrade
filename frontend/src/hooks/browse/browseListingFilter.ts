@@ -89,6 +89,11 @@ export function passesBrowseFilters(listing: Listing, browseFilters: BrowseFilte
 
   if (browseFilters.openToOffers && listing.acceptsOffers === false) return false;
 
+  // "Free delivery" — the same fail-closed `shipping_payer = 'seller'` truth
+  // the server predicate and the tile's postage claim read. An undeclared
+  // payer is not a free claim.
+  if (browseFilters.freeDelivery && listing.shippingPayer !== 'seller') return false;
+
   if (browseFilters.minSellerRating != null) {
     const sellerRating = listing.seller?.rating;
     if (sellerRating == null || !Number.isFinite(sellerRating) || sellerRating < browseFilters.minSellerRating) {

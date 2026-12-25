@@ -21,7 +21,7 @@ export interface Message {
   systemTitle?: string;
   timestamp: string;
   itemImage?: string;
-  type?: 'text' | 'offer' | 'offer_declined' | 'purchase_status' | 'system' | 'commerce_state' | 'voice' | 'media' | 'listing_share' | 'document';
+  type?: 'text' | 'offer' | 'offer_declined' | 'purchase_status' | 'system' | 'commerce_state' | 'voice' | 'media' | 'listing_share' | 'document' | 'poll';
   sender?: 'me' | 'other' | 'system';
   listing?: {
     id: string;

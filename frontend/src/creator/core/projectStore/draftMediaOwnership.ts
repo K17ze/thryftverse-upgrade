@@ -117,14 +117,20 @@ function replaceMediaUris(doc: CreatorDocument, replacements: Map<string, string
           case 'product': return { ...base, type: layer.type, payload: {
             ...layer.payload, snapshotImageUrl: optional(layer.payload.snapshotImageUrl),
           } };
-          case 'look': return { ...base, type: layer.type, payload: {
-            ...layer.payload, snapshotImageUrl: optional(layer.payload.snapshotImageUrl),
-          } };
           case 'gif': return { ...base, type: layer.type, payload: {
             ...layer.payload, gifUrl: replace(layer.payload.gifUrl), stillUrl: optional(layer.payload.stillUrl),
           } };
           case 'music': return { ...base, type: layer.type, payload: {
             ...layer.payload, previewUrl: optional(layer.payload.previewUrl), artworkUrl: optional(layer.payload.artworkUrl),
+          } };
+          // A `look` layer's snapshotImageUrl is a media-bearing field the
+          // walker emits (role 'look-snapshot') and the publish coverage
+          // gate checks. Without this case a local look-snapshot URI would
+          // survive persistence untouched — the draft would reopen with a
+          // dead picker grant and publication would reject it as a local
+          // URI even though every other media field was promoted.
+          case 'look': return { ...base, type: layer.type, payload: {
+            ...layer.payload, snapshotImageUrl: optional(layer.payload.snapshotImageUrl),
           } };
           default: return base;
         }

@@ -15,6 +15,7 @@ export const DEFAULT_BROWSE_FILTERS: BrowseFilterState = {
   priceMin: null,
   priceMax: null,
   openToOffers: false,
+  freeDelivery: false,
   minSellerRating: null,
 };
 

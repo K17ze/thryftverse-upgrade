@@ -123,7 +123,9 @@
       "removeSellerRating": "Remove the seller rating filter",
       "clearAllA11y": "Clear all filters",
       "removeColour": "Remove colour {{value}}",
-      "removeMaterial": "Remove material {{value}}"
+      "removeMaterial": "Remove material {{value}}",
+      "freeDelivery": "Free delivery",
+      "removeFreeDelivery": "Remove the free delivery filter"
     },
     "errors": {
       "sessionChangedRetry": "Your session changed. Please try again.",
@@ -173,6 +175,25 @@
       "title": "Recently viewed",
       "clear": "Clear",
       "clearA11y": "Clear recently viewed"
+    },
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening",
+      "subtitle": "Here's what the community is loving right now"
+    },
+    "resume": {
+      "eyebrow": "Pick up where you left off",
+      "cta": "Resume",
+      "bannerA11y": "Pick up where you left off: {{title}}",
+      "bannerHint": "Opens the last listing you viewed"
+    },
+    "evergreen": {
+      "title": "Popular categories",
+      "railA11y": "Popular categories",
+      "tileA11y": "{{name}}, {{count}} listings",
+      "tileHint": "Opens the category",
+      "listings": "{{count}} listings"
     },
     "header": {
       "guestA11y": "Browsing as guest. Tap to sign in.",
@@ -528,7 +549,8 @@
       "seeAll": "See all ({{count}})",
       "showLess": "Show less",
       "toggleA11y": "Toggle {{section}} {{value}}"
-    }
+    },
+    "freeDelivery": "Free delivery"
   },
   "search": {
     "placeholder": "Search items, sellers, styles",
@@ -626,10 +648,11 @@
     },
     "placeholderEverything": "Search items, looks, people",
     "results": {
-      "fallbackNote": "Search is unreachable — showing the best matches from this device",
+      "fallbackNote": "No exact matches — showing similar items",
       "countMore": "{{count}} shown — more available",
       "loadingMore": "Loading more results",
-      "retryMore": "Retry loading more results"
+      "retryMore": "Retry loading more results",
+      "correctedNote": "Showing results for “{{term}}”"
     },
     "saveSearch": {
       "save": "Save this search",
@@ -654,7 +677,9 @@
       "noItemsHint": "Try a different term or check the spelling",
       "backToDiscovery": "Back to discovery",
       "noPeopleTitle": "No people found",
-      "noPeopleHint": "Try a different name or username"
+      "noPeopleHint": "Try a different name or username",
+      "popularSearches": "Popular searches",
+      "searchTermA11y": "Search for {{term}}"
     }
   },
   "settings": {
@@ -2219,6 +2244,7 @@
       "viewOffers": "View offers",
       "timeOnMarket": "Time on market",
       "offerToLikers": "Offer to likers",
+      "shareCouponWithLikers": "Share a coupon with likers",
       "offerToLikersNone": "No likers could receive this offer",
       "offerToLikersFailed": "Couldn't send the offer — try again",
       "pauseListing": "Pause listing",
@@ -2496,6 +2522,8 @@
       "addToCart": "Add to cart",
       "buyNow": "Buy now",
       "makeOffer": "Make offer",
+      "placeBid": "Place bid",
+      "viewAuction": "View auction",
       "interest": {
         "show": "Register interest",
         "sent": "Interest registered",
@@ -2512,6 +2540,8 @@
       "couldNotUpdatePriceAlert": "Could not update price alert. Try again.",
       "browseSimilar": "Browse similar",
       "sellerAway": "Seller away",
+      "sellerActiveNow": "Active now",
+      "sellerLastSeen": "Last seen {{when}}",
       "sellerAwayBack": "Seller away — back {{date}}",
       "follow": "Follow",
       "following": "Following",
@@ -2527,6 +2557,7 @@
       "viewShopA11y": "View {{name}}'s shop",
       "viewShopHint": "Opens the seller's profile and shop",
       "soldCount": "{{count}} sold",
+      "positiveFeedbackPct": "{{pct}}% positive",
       "sellerBadges": {
         "topSeller": "Top Seller",
         "topSellerDescription": "100+ lifetime dispatches with top-tier dispatch speed",
@@ -2548,6 +2579,8 @@
         "buyerProtectionHint": "Opens what this trade is covered by",
         "secureCheckout": "Secure checkout",
         "secureCheckoutDetail": "Paid in the app — off-platform payments aren’t covered",
+        "c2cDisclosure": "Sold by a private seller",
+        "c2cDisclosureDetail": "Statutory consumer regulations for business sales don’t apply to this purchase the same way. Thryftverse Buyer Protection covers this order instead.",
         "memberSince": "Member since {{date}}",
         "seeAllReviews": "See all reviews",
         "seeAllReviewsHint": "Opens this seller’s reviews",
@@ -2555,6 +2588,31 @@
       },
       "manageListing": "Manage listing",
       "shareListing": "Share listing",
+      "couponBlast": {
+        "title": "Share a coupon with likers",
+        "close": "Done",
+        "closeA11y": "Close coupon sharing",
+        "loadFailed": "Your coupons could not be loaded. Check your connection and try again.",
+        "empty": "No active coupons. Create one in Promotions first.",
+        "selectA11y": "Select coupon {{code}}, {{pct}} percent off",
+        "usageMeta": "{{used}}/{{max}} used",
+        "send": "Send coupon",
+        "sending": "Sending…",
+        "sendFailed": "The coupon could not be sent. Check your connection and try again.",
+        "sentToast": "Coupon {{code}} sent to {{count, plural, one {# liker} other {# likers}}}{{skippedText}}"
+      },
+      "likers": {
+        "title": "Liked by",
+        "subtitle": "{{count, plural, one {# person} other {# people}} like this",
+        "lineA11y": "{{count, plural, one {# person} other {# people}} like this — see who",
+        "close": "Done",
+        "closeA11y": "Close likers",
+        "loadFailed": "The likers could not be loaded. Check your connection and try again.",
+        "empty": "No likers yet.",
+        "likedAgo": "liked {{when}}",
+        "openProfileA11y": "Open @{{username}}'s profile",
+        "boundedNote": "Showing the most recent {{shown}} of {{total}} likers"
+      },
       "itemDetails": {
         "sectionLabel": "Item details",
         "conditionA11y": "Condition: {{condition}}",
@@ -2577,6 +2635,7 @@
       "buying": {
         "listedShippingFrom": "Listed shipping from {{price}}",
         "listedShipping": "Listed shipping {{price}}",
+        "declaredShipping": "{{price}} postage — seller-stated; the checkout quote is authoritative",
         "checkoutPostage": "Checkout postage",
         "listedServices": "Seller’s listed services",
         "sellerListsFree": "Seller lists free shipping",
@@ -2746,7 +2805,8 @@
       }
     },
     "card": {
-      "freeDelivery": "Free delivery"
+      "freeDelivery": "Free delivery",
+      "declaredPostage": "{{amount}} postage"
     },
     "shipping": {
       "termsTitle": "Delivery & returns",
@@ -2758,6 +2818,9 @@
       "sellerPays": "I pay (free)",
       "freeShippingHint": "Free shipping can help your item sell faster",
       "sellerPaysHint": "The postage cost is deducted from your sale",
+      "declaredCostLabel": "Declared postage (optional)",
+      "declaredCostPlaceholder": "0.00",
+      "declaredCostHint": "States what you charge for postage — buyers see it as “£X postage” on your item, or “Free delivery” when you enter 0. Leave empty to keep postage flexible. The checkout quote stays authoritative.",
       "dispatchLabel": "Handling time",
       "estimateLabel": "Expected delivery",
       "estimateHint": "Only a delivery time you state here is shown on the item page.",
@@ -2990,6 +3053,16 @@
     "forward": {
       "limitReached": "You're forwarding too quickly — give it a few minutes, then try again."
     },
+    "savedMessages": {
+      "title": "Saved messages",
+      "empty": "No saved messages yet",
+      "emptyHint": "Save a message from any conversation — long-press it and choose Save — and it stays here.",
+      "loadFailed": "Couldn't load your saved messages",
+      "retry": "Retry",
+      "savedAt": "Saved {{when}}",
+      "openHint": "Opens the conversation this message is from",
+      "conversationFallback": "Conversation"
+    },
     "inbox": {
       "primary": "Primary",
       "buying": "Buying",
@@ -3023,6 +3096,8 @@
       "settings": "Message settings",
       "settingsHint": "Opens privacy, automation, and quick reply settings",
       "newMessageHint": "Opens message composer to start a new chat",
+      "savedMessages": "Saved messages",
+      "savedMessagesHint": "Opens the messages you saved across your conversations",
       "accountA11y": "Account {{name}}",
       "syncError": "Couldn't refresh messages",
       "syncErrorSub": "Check your connection and try again.",
@@ -3987,6 +4062,13 @@
       "sendCta_one": "Send offer to 1 liker",
       "sendCta_other": "Send offer to {{count}} likers",
       "sendA11y": "Send {{amount}} offer to all likers ({{count}})"
+    },
+    "declineReason": {
+      "groupLabel": "Decline reason",
+      "tooLow": "Offer too low",
+      "notNow": "Not right now",
+      "soldElsewhere": "Sold elsewhere",
+      "other": "Other"
     }
   },
   "commerce": {
@@ -4734,6 +4816,19 @@
       "leave": "Leave",
       "reservationHeldUntil": "Item held until {{time}} — pay before then to keep this order",
       "reservationLapsed": "Your hold on this item may be released — complete checkout soon",
+      "coupon": {
+        "open": "Have a voucher or promo code?",
+        "openA11y": "Add a voucher or promo code",
+        "placeholder": "e.g. SPRING15",
+        "apply": "Apply",
+        "checking": "Checking…",
+        "cancel": "Cancel",
+        "cancelA11y": "Cancel entering a code",
+        "invalid": "That code is not valid",
+        "confirmedAtPayment": "confirmed at payment",
+        "sheetLine": "Coupon",
+        "removeA11y": "Remove coupon {{code}}"
+      },
       "sellerRatingOnly": "{{rating}} seller rating",
       "sellerRating_one": "{{rating}} · {{count}} review",
       "sellerRating_other": "{{rating}} · {{count}} reviews",
@@ -5235,6 +5330,8 @@
         "platformCharge": "Platform charge",
         "combinedPostage": "Combined postage",
         "sellerCoveredDelivery": "Free delivery — covered by seller",
+        "coupon": "Coupon",
+        "couponLine": "Coupon · {{code}}",
         "rowDeliverTo": "Deliver to",
         "rowService": "Service",
         "rowCarrier": "Carrier",
@@ -5630,6 +5727,21 @@
         "explanation": "The parcel was returned to the sender."
       }
     },
+    "pickup": {
+      "title": "Local pickup",
+      "buyerInstructions": "Show this code to the seller when you collect — they type it to confirm the handover.",
+      "sellerInstructions": "When you hand the item over in person, type the code the buyer shows you to complete the order.",
+      "codeLabel": "Pickup code",
+      "codePlaceholder": "Buyer's code",
+      "codePending": "Your pickup code appears here — if it does not, try again.",
+      "codeIssuedAfterPayment": "Your pickup code is issued once the order is paid.",
+      "windowOpensAfterPayment": "The pickup window opens once the buyer pays.",
+      "confirm": "Confirm handover",
+      "handoverConfirmed": "Handover confirmed — the order is complete.",
+      "confirmedLine": "Handed over in person — the order is complete.",
+      "confirmFailed": "The confirmation could not be sent. Check your connection and try again.",
+      "movedOn": "This order has moved on — the handover window has closed."
+    },
     "detail": {
       "retryRefreshA11y": "Retry refresh",
       "retry": "Retry",
@@ -5719,6 +5831,7 @@
       "emptyBuyingTitle": "No purchases yet",
       "emptyBuyingCta": "Browse items",
       "emptyCompletedTitle": "No completed orders",
+      "emptyReviewsTitle": "No reviews to write — every delivered order here has your feedback",
       "emptyAllTitle": "No orders yet",
       "emptyAllCta": "Start shopping",
       "emptySellingTitle": "No sales yet",
@@ -5762,6 +5875,7 @@
         "all": "All",
         "buying": "Buying",
         "selling": "Selling",
+        "reviews": "Reviews",
         "completed": "Completed"
       },
       "tabA11y": "{{label}} tab",
@@ -6560,7 +6674,8 @@
       "sellerHub": "Seller Hub",
       "itemsCount": "{{count}} items",
       "assetsCount": "{{count}} assets",
-      "storyArchive": "Story archive"
+      "storyArchive": "Story archive",
+      "inSearchOf": "In Search Of"
     },
     "notSignedIn": {
       "subtitle": "Sign in to view your profile, listings, and wallet.",
@@ -6698,6 +6813,7 @@
       "browseAuctions": "Browse auctions",
       "browseCoOwnMarket": "Browse co-own market",
       "sellerHub": "Seller Hub",
+      "inSearchOf": "In Search Of, your saved requests and the demand board",
       "openSettings": "Open settings",
       "openSettingsHint": "Opens settings",
       "shareProfile": "Share profile",
@@ -7534,6 +7650,47 @@
     "help": {
       "title": "What agents can and cannot do",
       "body": "Agents draft replies and summarise conversations using the provider keys you connect. They cannot access your wallet, make payments, or act outside the permissions you grant. Keys you save for providers are stored securely; device-local keys never leave this device. Each agent action is logged so you can review it."
+    },
+    "memory": {
+      "title": "Agent memory",
+      "loading": "Loading memories",
+      "loadErrorTitle": "Could not load memories",
+      "loadErrorBody": "Your agent memory could not be reached. Try again.",
+      "tryAgain": "Try again",
+      "controls": "Controls",
+      "rememberMe": "Remember me",
+      "rememberMeHint": "Agents can recall what they have learned about you",
+      "learnFromChats": "Learn from chats",
+      "learnFromChatsHint": "Agents may save durable facts and preferences after a conversation",
+      "remembered": "Remembered",
+      "rememberedCount": "Remembered ({{count}})",
+      "emptyTitle": "Nothing remembered yet",
+      "emptyBodyEnabled": "When an agent learns something durable about you — a size, a preference, a standing rule — it appears here for you to review or forget.",
+      "emptyBodyDisabled": "Memory is off. Turn on \"Remember me\" to let agents keep context across conversations.",
+      "memoryA11y": "Memory: {{content}}",
+      "memoryA11yHint": "Shows the full memory and lets you forget it",
+      "clearAllTitle": "Clear all memories",
+      "clearAllDescription": "Every remembered fact, preference and rule is forgotten. Agents will not use them again.",
+      "clearAllAction": "Clear all memories",
+      "forgetTitle": "Forget this?",
+      "keep": "Keep",
+      "forget": "Forget",
+      "forgetFailedTitle": "Could not forget",
+      "forgetFailedBody": "The memory could not be removed. Try again.",
+      "clearConfirmTitle": "Clear all memories?",
+      "clearConfirmBody": "{{count, plural, one {# memory} other {# memories}}} will be forgotten. This cannot be undone.",
+      "cancel": "Cancel",
+      "clearAll": "Clear all",
+      "clearFailedTitle": "Could not clear",
+      "clearFailedBody": "Memories could not be cleared. Try again.",
+      "kindPreference": "Preference",
+      "kindFact": "Fact",
+      "kindDirective": "Rule",
+      "kindEpisodicSummary": "Summary",
+      "kindMemory": "Memory",
+      "scopeOneAgent": "one agent",
+      "scopeAllAgents": "all agents",
+      "savedOn": "saved {{date}}"
     }
   },
   "algorithm": {
@@ -7656,7 +7813,8 @@
     },
     "suggestion": {
       "use": "Use",
-      "suggested": "Suggested"
+      "suggested": "Suggested",
+      "empty": "No suggestions from these photos. Fill in the fields below."
     },
     "picker": {
       "selectCategory": "Select category",
@@ -7667,7 +7825,9 @@
       "body": "Add photos above and we'll suggest a title, description, category and price range. Review and edit everything before publishing."
     },
     "error": {
-      "retry": "Retry"
+      "retry": "Retry",
+      "noPhotos": "Add at least one photo to generate suggestions.",
+      "analysisFailed": "Analysis failed. Try again."
     },
     "toast": {
       "photoEnhanced": "Photo enhanced",
@@ -13058,6 +13218,7 @@
         "categoryHint": "Shows stickers in this category",
         "quickA11y": "{{name}} sticker",
         "quickA11yDesc": "{{name}} sticker, {{description}}",
+        "recentlyUsed": "Recently used",
         "cellA11y": "{{name}}",
         "cellA11yDesc": "{{name}}, {{description}}",
         "addHint": "Adds this sticker to the canvas",
@@ -16137,6 +16298,7 @@
         "parcelLost": "Parcel lost",
         "parcelDamaged": "Parcel damaged",
         "smartSell": "Smart Sell update",
+        "couponBlast": "Coupon received",
         "caseOpened": "Case opened",
         "orderUpdate": "Order update",
         "autoRelisted": "Item relisted automatically",
@@ -16149,7 +16311,9 @@
           "delivered": "Delivered"
         },
         "thisItem": "this item",
-        "interestRelisted": "Relisted"
+        "interestRelisted": "Relisted",
+        "wantedResponse": "Response received",
+        "wantedMatch": "Buyer demand"
       },
       "auction": {
         "outbid": "Outbid",
@@ -17105,9 +17269,9 @@
       "viewBoard": "View board"
     },
     "editor": {
-
       "reportBoard": "Report board",
-      "reportBoardHint": "Reports this moodboard for review",      "canvasEmpty": "Moodboard canvas, empty. Add items from the picker below.",
+      "reportBoardHint": "Reports this moodboard for review",
+      "canvasEmpty": "Moodboard canvas, empty. Add items from the picker below.",
       "comments": "Comments",
       "commentsHint": "View and add comments on this moodboard",
       "versionHistory": "Version history",
@@ -18892,6 +19056,7 @@
     "managePromotions": "Manage promotions",
     "createListing": "Create new listing",
     "promotionStarted": "Promotion started — your listing will appear in Sponsored slots",
+    "bumpStarted": "Bumped to the top — your listing now leads the discovery feed for its window",
     "a11y": {
       "retryLoadMore": "Retry loading more",
       "sortBy": "Sort by {{option}}",
@@ -18916,7 +19081,8 @@
       "promoActive": "Sponsored",
       "promoPaused": "Promo paused",
       "promoEnded": "Promo ended",
-      "promoExhausted": "Promo budget spent"
+      "promoExhausted": "Promo budget spent",
+      "bumped": "Bumped"
     },
     "bulk": {
       "selectAll": "Select All",
@@ -19135,6 +19301,23 @@
     "title": "Personalisation",
     "shopFor": "Shop for",
     "discoveryTitle": "Discovery preferences",
+    "feedMutes": {
+      "title": "Hidden from your feed",
+      "intro": "Categories and brands you never want to see in your home feed.",
+      "kindGroupA11y": "Mute kind",
+      "kindCategory": "Category",
+      "kindBrand": "Brand",
+      "placeholderCategory": "e.g. Vintage toys",
+      "placeholderBrand": "e.g. Fast fashion",
+      "hide": "Hide",
+      "hiding": "Hiding…",
+      "empty": "Nothing hidden.",
+      "loadFailed": "Your hidden list could not be loaded. Check your connection and try again.",
+      "hiddenToast": "Hidden from your feed: {{value}}",
+      "addFailed": "The mute could not be added. Check your connection and try again.",
+      "removeFailed": "The mute could not be removed. Check your connection and try again.",
+      "removeA11y": "Show {{value}} in your feed again"
+    },
     "audience": {
       "women": {
         "label": "Women",
@@ -19758,6 +19941,30 @@
     }
   },
   "promotions": {
+    "coupons": {
+      "title": "Coupons",
+      "new": "New coupon",
+      "newA11y": "Create a new coupon",
+      "create": "Create",
+      "creating": "Creating…",
+      "createFailed": "The coupon could not be created",
+      "created": "Coupon {{code}} created — {{pct}}% off",
+      "customCodePlaceholder": "Custom code (optional)",
+      "empty": "No coupons yet. Create a discount code to give buyers a reason to purchase now.",
+      "loadFailed": "Your coupons could not be loaded. Check your connection and try again.",
+      "actionFailed": "That change could not be saved. Check your connection and try again.",
+      "removed": "Coupon {{code}} removed",
+      "rowMeta": "{{pct}}% off · {{used}}/{{max}} used",
+      "stateActive": "Active",
+      "stateDisabled": "Disabled",
+      "stateExpired": "Expired",
+      "stateExhausted": "Fully used",
+      "disable": "Disable",
+      "enable": "Enable",
+      "disableA11y": "Disable coupon {{code}}",
+      "enableA11y": "Enable coupon {{code}}",
+      "removeA11y": "Remove coupon {{code}}"
+    },
     "shopBoost": {
       "title": "Boost shop",
       "errors": {
@@ -20240,5 +20447,80 @@
     "generatedAt": "Generated {{date}}",
     "exportError": "Could not export statement",
     "notTaxAdvice": "Figures from the Thryftverse ledger. Not tax advice."
+  },
+  "wantedItems": {
+    "title": "In Search Of",
+    "subtitle": "Tell us what you're hunting for.",
+    "guestNote": "Sign in to post what you're looking for.",
+    "composer": {
+      "label": "What are you looking for?",
+      "placeholder": "e.g. size 10 doc marten, 90s Carhartt jacket",
+      "addDetails": "Add details (brand, size, budget)",
+      "hideDetails": "Hide details",
+      "brand": "Brand",
+      "category": "Category",
+      "size": "Size",
+      "maxPrice": "Max price (£)",
+      "maxPriceA11y": "Max price in pounds",
+      "post": "Post request",
+      "posting": "Posting…",
+      "tooShort": "Describe what you are looking for (at least 2 characters).",
+      "postError": "Could not post your request. Try again."
+    },
+    "board": {
+      "heading": "What the community is looking for",
+      "loading": "Loading…",
+      "error": "Couldn't load requests right now.",
+      "retry": "Retry",
+      "empty": "No open requests yet. Be the first to post what you're looking for.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading…"
+    },
+    "mine": {
+      "heading": "Your requests",
+      "empty": "You haven't posted a request yet.",
+      "open": "Open",
+      "fulfilled": "Fulfilled",
+      "withdrawn": "Withdrawn",
+      "offerCount_one": "{{count}} offer",
+      "offerCount_other": "{{count}} offers",
+      "offers": "Offers",
+      "hideOffers": "Hide offers",
+      "offersLoading": "Loading offers…",
+      "offersError": "Could not load offers.",
+      "offersEmpty": "No offers yet.",
+      "markFulfilled": "Mark fulfilled",
+      "saving": "Saving…",
+      "reopen": "Reopen",
+      "withdraw": "Withdraw",
+      "removing": "Removing…",
+      "foundWhatYouWereLookingFor": "Found what you were looking for?"
+    },
+    "matches": {
+      "heading": "People are looking for what you have",
+      "empty": "No open requests match your active listings yet. Requests with a brand, category or size you stock will show up here.",
+      "matchedOne": "Matches your listing",
+      "matchedOther": "Matches {{count}} of your listings",
+      "reply": "Reply",
+      "sending": "Sending…",
+      "sent": "Sent",
+      "replyError": "Could not send your reply.",
+      "fromNotification": "From your notification",
+      "noLongerMatch": "The request from your notification is no longer an open match — it may have been fulfilled or withdrawn."
+    },
+    "replies": {
+      "heading": "My replies",
+      "empty": "You haven't answered a request yet. When someone is looking for what you have, reply from the matches above.",
+      "offered": "You offered {{title}}",
+      "aListing": "a listing"
+    },
+    "a11y": {
+      "viewOffers": "View offers for {{query}}",
+      "hideOffers": "Hide offers for {{query}}",
+      "withdraw": "Withdraw request: {{query}}",
+      "reopen": "Reopen request: {{query}}",
+      "markFulfilled": "Mark request fulfilled: {{query}}",
+      "viewOffer": "View {{title}} by @{{username}}, £{{price}}"
+    }
   }
 }

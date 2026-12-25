@@ -59,6 +59,7 @@ import {
   declineListingOfferOnApi,
   fetchMyOffersFromApi,
   type AcceptListingOfferResult,
+  type DeclineReason,
   type ListingOffer,
 } from '../services/listingOffersApi';
 import { ListPrefetch } from '../constants/listPrefetch';
@@ -171,6 +172,10 @@ export default function OffersScreen() {
     offer: ListingOffer | null;
     action: 'accept' | 'decline' | 'cancel';
   }>({ visible: false, offer: null, action: 'accept' });
+  // Optional decline reason — the one signal the seller can leave in the
+  // offer timeline. Reset each time a confirmation opens, so a stale reason
+  // never rides into the next decline.
+  const [declineReason, setDeclineReason] = useState<DeclineReason | null>(null);
 
   // Resolved context: listing covers/titles and counterparty names are not
   // embedded in the offer payload, so they are resolved against the local
@@ -596,7 +601,11 @@ export default function OffersScreen() {
   );
 
   const runConfirmedAction = useCallback(
-    async (offer: ListingOffer, action: 'accept' | 'decline' | 'cancel') => {
+    async (
+      offer: ListingOffer,
+      action: 'accept' | 'decline' | 'cancel',
+      reason?: DeclineReason | null,
+    ) => {
       if (actingOfferId) return;
       setActingOfferId(offer.id);
       const clearReconciling = () => clearOfferReconciling(offer.id);
@@ -619,7 +628,9 @@ export default function OffersScreen() {
         if (action === 'accept') {
           await confirmAccept(await acceptListingOfferOnApi(offer.id));
         } else if (action === 'decline') {
-          await declineListingOfferOnApi(offer.id);
+          // The optional reason rides the decline; a no-reason decline is the
+          // original bodyless call, byte-identical to the prior contract.
+          await declineListingOfferOnApi(offer.id, reason ?? undefined);
           setOffers((prev) =>
             prev?.map((o) =>
               o.id === offer.id
@@ -718,6 +729,7 @@ export default function OffersScreen() {
         openCounterFlow(offer);
         return;
       }
+      setDeclineReason(null);
       setConfirm({ visible: true, offer, action });
     },
     [isOffline, showError, haptic, openCounterFlow, t],
@@ -991,16 +1003,36 @@ export default function OffersScreen() {
 
       <ConfirmationSheet
         visible={confirm.visible}
-        onDismiss={() => setConfirm((s) => ({ ...s, visible: false }))}
+        onDismiss={() => {
+          setDeclineReason(null);
+          setConfirm((s) => ({ ...s, visible: false }));
+        }}
         title={confirmCopy.title}
         message={confirmCopy.message}
         confirmLabel={confirmCopy.confirmLabel || t('offers:confirm.fallback')}
         variant={confirm.action === 'decline' || confirm.action === 'cancel' ? 'danger' : 'default'}
+        // The decline reason is optional — the seller can decline without
+        // choosing one. Only the decline confirmation offers reasons; the
+        // accept/cancel sheets render exactly as before.
+        reasons={
+          confirm.action === 'decline'
+            ? [
+                { value: 'too_low', label: t('offers:declineReason.tooLow') },
+                { value: 'not_now', label: t('offers:declineReason.notNow') },
+                { value: 'sold_elsewhere', label: t('offers:declineReason.soldElsewhere') },
+                { value: 'other', label: t('offers:declineReason.other') },
+              ]
+            : undefined
+        }
+        selectedReason={declineReason}
+        onSelectReason={(value) => setDeclineReason(value as DeclineReason)}
+        reasonsLabel={t('offers:declineReason.groupLabel')}
         onConfirm={() => {
           const offer = confirm.offer;
           const action = confirm.action;
+          const reason = declineReason;
           setConfirm((s) => ({ ...s, visible: false }));
-          if (offer) void runConfirmedAction(offer, action);
+          if (offer) void runConfirmedAction(offer, action, reason);
         }}
       />
     </SafeAreaView>

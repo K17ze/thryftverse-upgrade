@@ -58,6 +58,7 @@ import {
 import { listingRowActions } from '../hooks/inventory/types';
 import { sendOfferToLikersOnApi } from '../services/listingOffersApi';
 import { OfferToLikersSheet } from '../components/product/OfferToLikersSheet';
+import { CouponBlastSheet } from '../components/promotions/CouponBlastSheet';
 import { PromoteListingSheet } from '../components/promotions';
 import { useSellerPromotions } from '../hooks/inventory/useSellerPromotions';
 import { seedSellDraftFromListing } from '../utils/sellDraftSeed';
@@ -238,6 +239,9 @@ export default function ManageListingScreen() {
   // retries inside one sheet session so a failed submit can be safely
   // resent without double-offering; it resets once a send lands.
   const [offerSheetVisible, setOfferSheetVisible] = React.useState(false);
+  // Coupon blast (eBay SendCouponActivity grammar, migrations 428/429) —
+  // shares one of the seller's own coupons with the listing's likers.
+  const [couponBlastVisible, setCouponBlastVisible] = React.useState(false);
   const [offerSending, setOfferSending] = React.useState(false);
   const offerBatchKeyRef = React.useRef<string | null>(null);
   // Overflow action sheet — eBay row-overflow grammar (Edit / Pause /
@@ -788,6 +792,15 @@ export default function ManageListingScreen() {
         label: tl('manage.offerToLikers'),
         icon: 'heart-outline',
         onPress: close(() => setOfferSheetVisible(true)) });
+    }
+    // Share a coupon with likers (eBay SendCouponActivity grammar) — the
+    // same audience gate as the offer verb: no likers, no dead control.
+    if (status === 'active' && wishlistCount > 0) {
+      acts.push({
+        key: 'couponBlast',
+        label: tl('manage.shareCouponWithLikers'),
+        icon: 'pricetag-outline',
+        onPress: close(() => setCouponBlastVisible(true)) });
     }
     if (lifecycle.canPause) {
       acts.push({
@@ -1409,6 +1422,15 @@ export default function ManageListingScreen() {
         sending={offerSending}
         onClose={() => setOfferSheetVisible(false)}
         onSend={handleSendOfferToLikers}
+      />
+
+      {/* Share a coupon with likers — the sheet lists only ACTIVE coupons
+          and the toast states the real delivered+skipped reach. */}
+      <CouponBlastSheet
+        visible={couponBlastVisible}
+        listingId={itemId}
+        listingTitle={item?.title ?? null}
+        onClose={() => setCouponBlastVisible(false)}
       />
 
       {/* Flat-fee promotion sheet — the same sheet the inventory surface

@@ -318,3 +318,91 @@ export async function submitSellerHubBatchCommand(
     body: JSON.stringify({ command, items, idempotencyKey }),
   });
 }
+
+/* ─── Seller coupons (migrations 428/429) ─── */
+
+export type SellerCouponState = 'active' | 'disabled' | 'expired' | 'exhausted';
+
+export interface SellerCoupon {
+  id: string;
+  code: string;
+  discountPct: number;
+  minSubtotalGbp: number | null;
+  maxUses: number | null;
+  usesCount: number;
+  expiresAt: string | null;
+  active: boolean;
+  state: SellerCouponState;
+  createdAt: string;
+}
+
+/** The seller's discount codes (eBay CreateCouponActivity grammar, OBSERVED
+ *  via REA). The server derives each row's honest state; the UI never
+ *  re-derives expiry or exhaustion from the handset clock. */
+export async function fetchSellerCoupons(): Promise<SellerCoupon[]> {
+  const payload = await fetchJson<{ ok: boolean; coupons?: SellerCoupon[] }>('/seller/coupons');
+  return payload.coupons ?? [];
+}
+
+export async function createSellerCoupon(input: {
+  code?: string;
+  discountPct: number;
+}): Promise<SellerCoupon> {
+  const payload = await fetchJson<{ ok: boolean; coupon?: SellerCoupon; error?: string }>(
+    '/seller/coupons',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!payload.ok || !payload.coupon) {
+    throw new Error(payload.error ?? 'The coupon could not be created');
+  }
+  return payload.coupon;
+}
+
+export async function setSellerCouponActive(id: string, active: boolean): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/seller/coupons/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active }),
+  });
+}
+
+export async function removeSellerCoupon(id: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(`/seller/coupons/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+/** eBay SendCouponActivity grammar (OBSERVED via REA): share one of the
+ *  seller's own coupons with a listing's likers. The response states the
+ *  real reach — delivered likers and skipped remainder — never a claim the
+ *  fan-out didn't make. */
+export async function blastCouponToListing(
+  listingId: string,
+  couponId: string,
+): Promise<{ delivered: number; skipped: number; code: string; discountPct: number }> {
+  const payload = await fetchJson<{
+    ok: boolean;
+    delivered?: number;
+    skipped?: number;
+    code?: string;
+    discountPct?: number;
+    error?: string;
+  }>(`/listings/${encodeURIComponent(listingId)}/coupon-blast`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ couponId }),
+  });
+  if (!payload.ok) {
+    throw new Error(payload.error ?? 'The coupon could not be sent');
+  }
+  return {
+    delivered: payload.delivered ?? 0,
+    skipped: payload.skipped ?? 0,
+    code: payload.code ?? '',
+    discountPct: payload.discountPct ?? 0,
+  };
+}

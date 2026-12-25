@@ -1,4 +1,4 @@
-import type { ListingOffer } from '../../services/listingOffersApi';
+import type { ListingOffer, DeclineReason } from '../../services/listingOffersApi';
 
 /**
  * Counter-chain helpers for the Offers surface.
@@ -124,6 +124,30 @@ export function readOfferMessage(offer: ListingOffer): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+const DECLINE_REASONS: readonly DeclineReason[] = [
+  'too_low',
+  'not_now',
+  'sold_elsewhere',
+  'other',
+];
+
+/**
+ * The optional decline reason recorded when this offer was declined, or null
+ * when none was. The server stores it as `metadata.declineReason` (the
+ * decline route folds the submitted `reason` into the row's metadata) and
+ * every offer read returns metadata, so this is the read side of the same
+ * fact the decline writes. A value outside the known enum states nothing —
+ * the row renders no reason rather than an unknown token (fail-closed, the
+ * same discipline readOfferMessage applies to a non-string note).
+ */
+export function readDeclineReason(offer: ListingOffer): DeclineReason | null {
+  const raw = offer.metadata?.declineReason;
+  if (typeof raw !== 'string') return null;
+  return (DECLINE_REASONS as readonly string[]).includes(raw)
+    ? (raw as DeclineReason)
+    : null;
 }
 
 /**

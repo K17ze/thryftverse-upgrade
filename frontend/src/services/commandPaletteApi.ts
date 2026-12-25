@@ -503,6 +503,15 @@ export function getCommands(
       keywords: ['saved', 'alerts', 'search alerts'],
       action: nav('SavedSearches'),
     },
+    {
+      id: 'search-wanted',
+      label: 'In Search Of',
+      subtitle: 'Post what you are looking for',
+      category: 'search',
+      icon: 'search-outline',
+      keywords: ['wanted', 'looking for', 'in search of', 'demand', 'requests'],
+      action: nav('WantedItems'),
+    },
   ];
 
   const settingsCommands: Command[] = [

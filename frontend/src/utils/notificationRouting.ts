@@ -26,6 +26,7 @@ export type ResolvedRoute =
   | { screen: 'VerificationResponse'; params: { assetId: string; demandId: number } }
   | { screen: 'CollectionDetail'; params: { collectionId: string } }
   | { screen: 'Browse'; params: { categoryId: string; title: string; searchQuery?: string } }
+  | { screen: 'WantedItems'; params: { highlightWantedItemId?: string } }
   | { screen: ScreenName; params?: Record<string, unknown> }
   | null;
 
@@ -67,6 +68,9 @@ const VALID_SCREENS: ReadonlySet<string> = new Set<ScreenName>([
   'ResolutionCentre',
   'OrderSupport',
   'SavedSearches',
+  // "In Search Of" demand board — wanted_item_match pushes route the matching
+  // seller here to review the request and reply with their listing.
+  'WantedItems',
   // Scheduled-publication events (success/blocked/failed) route creators to
   // the drafts library where the published/failed document lives.
   'CreatorDraftList',
@@ -98,6 +102,9 @@ const PARAM_VALIDATED_SCREENS: ReadonlySet<string> = new Set([
   // Offer lifecycle events deep-link here with the segment that contains
   // the row — a malformed segment must not decide which tab renders.
   'Offers',
+  // The wanted-item board validates its optional highlight param in a
+  // dedicated branch — the generic passthrough must not admit a malformed one.
+  'WantedItems',
 ]);
 
 export function resolveNotificationRoute(
@@ -113,6 +120,15 @@ export function resolveNotificationRoute(
     }
     if (screen === 'ItemDetail' && typeof params.itemId === 'string') {
       return { screen: 'ItemDetail', params: { itemId: params.itemId } };
+    }
+    // "In Search Of" demand push — the board, optionally spotlighting the
+    // exact request the push is about. A malformed highlight id is dropped
+    // (the board still opens; it just doesn't spotlight a broken row).
+    if (screen === 'WantedItems') {
+      const highlight = typeof params.highlightWantedItemId === 'string'
+        ? params.highlightWantedItemId
+        : undefined;
+      return { screen: 'WantedItems', params: { highlightWantedItemId: highlight } };
     }
     // Look-comment engagement (look_commented / look_comment_replyed)
     // deep-links to the look whose thread the comment landed in.

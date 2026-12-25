@@ -129,6 +129,17 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
       // The interest history is why this row is here; the glyph says what
       // changed, which is the listing returning.
       return { icon: 'box', accentKey: 'brand', statusLabel: label('interestRelisted') };
+    case 'wanted_item_response':
+      // "In Search Of" — a seller answered the recipient's demand request.
+      // The megaphone is the demand noun itself (the board broadcasts what
+      // buyers hunt for); the state rides the accent and copy, the reference
+      // construction for one category — not a second mark invented for it.
+      return { icon: 'megaphone', accentKey: 'brand', statusLabel: label('wantedResponse') };
+    case 'wanted_item_match':
+      // The same demand mark, in the calm opportunity accent: a new request
+      // matches the recipient's stock. It routes to the wanted-item board,
+      // so the copy names the demand, not a listing.
+      return { icon: 'megaphone', accentKey: 'commerceTrust', statusLabel: label('wantedMatch') };
     case 'offer_created':
       return { icon: 'offer', accentKey: 'brand', statusLabel: label('newOffer') };
     case 'offer_countered':
@@ -149,6 +160,11 @@ export function resolveCommerceVisual(eventType: NotificationEventV2['eventType'
       // sanctioned replacement for the banned sparkles/AI metaphor
       // (AGENTS icon grammar §38.2), not a manual-offer tag.
       return { icon: 'bulb-outline', accentKey: 'brand', statusLabel: label('smartSell') };
+    case 'coupon_blast':
+      // The seller sent a coupon to a listing's likers — the house sending
+      // mark (the backend's SendCouponActivity grammar). Not the offer tag:
+      // a coupon is a perk that arrives, not a demand on the table.
+      return { icon: 'send', accentKey: 'brand', statusLabel: label('couponBlast') };
     case 'support_case_opened':
       // A buyer opened an INR case on the order — the house case mark. A life-ring
       // depicted drowning, which is not a thing that happens to an order.

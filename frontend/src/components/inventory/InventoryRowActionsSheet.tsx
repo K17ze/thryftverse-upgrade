@@ -41,6 +41,9 @@ export interface InventoryRowActionsSheetProps {
    *  rows keep their slot, they just move it). Scheduled rows only. */
   onReschedule?: (item: ListingApiItem) => void;
   onPromote?: (item: ListingApiItem) => void;
+  /** One-off paid re-surfacing (migration 423) — active listings only, the
+   *  counterpart of onPromote. The sheet gates affordability itself. */
+  onBump?: (item: ListingApiItem) => void;
   onDelete: (item: ListingApiItem) => void;
 }
 
@@ -62,6 +65,7 @@ export function InventoryRowActionsSheet({
   onRelist,
   onReschedule,
   onPromote,
+  onBump,
   onDelete }: InventoryRowActionsSheetProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('inventory');
@@ -148,6 +152,16 @@ export function InventoryRowActionsSheet({
         icon: 'megaphone-outline',
         onPress: run(onPromote) });
     }
+    // Bump to the top (migration 423) — the one-off paid re-surfacing, the
+    // counterpart of Promote. Same active-only gate: a paused/sold listing
+    // has nothing to re-surface.
+    if (listing.status === 'active' && onBump) {
+      list.push({
+        key: 'bump',
+        label: 'Bump to the top',
+        icon: 'trending-up-outline',
+        onPress: run(onBump) });
+    }
     if (canDelete) {
       // eBay calls the destructive verb "End listing" on live rows and
       // "Delete" on drafts — the underlying mutation is the same.
@@ -160,7 +174,7 @@ export function InventoryRowActionsSheet({
         onPress: run(onDelete) });
     }
     return list;
-  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onResumeDraft, onRelist, onReschedule, onPromote, onDelete, t]);
+  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onResumeDraft, onRelist, onReschedule, onPromote, onBump, onDelete, t]);
 
   return (
     <ActionSheet visible={listing !== null} onDismiss={onDismiss} snapPoint={0.42}>

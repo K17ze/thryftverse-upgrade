@@ -25,6 +25,23 @@ export function InboxHeader() {
         </Text>
       </View>
       <View style={styles.headerActions}>
+        {/* Saved messages — the collection for per-message saves (the toggle
+            lives on every message; this is where saved ones are found). */}
+        <AnimatedPressable
+          style={styles.iconBtn}
+          onPress={() => navigation.navigate('SavedMessages')}
+          activeOpacity={0.7}
+          scaleValue={0.97}
+          hapticFeedback="light"
+          hitSlop={HitSlop.around(Control.hit, HitSlop.floor)}
+          accessibilityLabel={tr('inbox.savedMessages')}
+          accessibilityHint={tr('inbox.savedMessagesHint')}
+          accessibilityRole="button"
+        >
+          {/* House noun asked by its own name — the resolver's suffix-strip is a
+              backstop, not a licence (glyphGeometryContract). */}
+          <AppIcon name="bookmark" size={IconSize.standard} color="textSecondary" decorative />
+        </AnimatedPressable>
         <AnimatedPressable
           style={styles.iconBtn}
           onPress={() => navigation.navigate('Offers')}
@@ -36,7 +53,10 @@ export function InboxHeader() {
           accessibilityHint={tr('inbox.offersHint')}
           accessibilityRole="button"
         >
-          <AppIcon name="pricetag-outline" size={IconSize.standard} color="textSecondary" decorative />
+          {/* House `offer` mark — the inbox Offers tab routes to the same
+              house drawing the offer cards use, instead of a borrowed
+              Ionicons pricetag (icon audit zero-draw routing fix). */}
+          <AppIcon concept="offer" size={IconSize.standard} color="textSecondary" decorative />
         </AnimatedPressable>
         <AnimatedPressable
           style={styles.iconBtn}

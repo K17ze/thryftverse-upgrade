@@ -100,6 +100,9 @@ export function useDiscoverySearch(initialQuery?: string) {
     priceMin: browseFilters.priceMin ?? undefined,
     priceMax: browseFilters.priceMax ?? undefined,
     acceptsOffers: browseFilters.openToOffers || undefined,
+    // "Free delivery" — seller-covered postage, server-side over the whole
+    // catalogue (the same predicate the facet chip and the tile read).
+    freeDelivery: browseFilters.freeDelivery || undefined,
     // Strict seller-rating floor — unrated sellers never pass it (even at
     // 0), matching the server's `IS NOT NULL AND avg_rating >= floor`.
     minSellerRating: browseFilters.minSellerRating ?? undefined,
@@ -195,6 +198,11 @@ export function useDiscoverySearch(initialQuery?: string) {
   // Typo-tolerance transparency: true only when the backend reported a
   // retrieval fallback (no exact matches → similar items). Never inferred.
   const [searchUsedFallback, setSearchUsedFallback] = useState(false);
+  // Live-index "did you mean" — the server's trigram-corrected canonical
+  // term, present only when the fallback leg served results above the
+  // server's confidence floor. Identity-gated like every other search fact:
+  // a correction earned by one query never renders for another.
+  const [searchCorrection, setSearchCorrection] = useState<{ term: string; similarity: number } | null>(null);
   const [searchResultTotal, setSearchResultTotal] = useState<number>();
   const [searchPage, setSearchPage] = useState(1);
   const [searchHasMore, setSearchHasMore] = useState(false);
@@ -325,6 +333,7 @@ export function useDiscoverySearch(initialQuery?: string) {
       setSearchError(null);
       setSearchPageError(null);
       setSearchUsedFallback(false);
+      setSearchCorrection(null);
       setSearchResultTotal(undefined);
       setSearchPage(1);
       setSearchHasMore(false);
@@ -340,6 +349,7 @@ export function useDiscoverySearch(initialQuery?: string) {
       setSearchError(null);
       setSearchPageError(null);
       setSearchUsedFallback(false);
+      setSearchCorrection(null);
       setSearchResultTotal(undefined);
       setSearchPage(1);
       setSearchHasMore(false);
@@ -387,6 +397,7 @@ export function useDiscoverySearch(initialQuery?: string) {
           ]));
           setSearchHasMore(false);
           setSearchUsedFallback(false);
+          setSearchCorrection(null);
           setSearchResultTotal(undefined);
           setSearchError(d.t('errors.searchUnavailableBody'));
         } else {
@@ -408,9 +419,9 @@ export function useDiscoverySearch(initialQuery?: string) {
                 images: item.images && item.images.length > 0
                   ? item.images
                   : item.imageUrl ? [item.imageUrl] : [],
-                // The search API returns no engagement counts — null means
-                // "unknown", not a factual "0 likes".
-                likes: null,
+                // The search wire now carries the like count (GAP-SOCIAL-01) —
+                // a missing value stays null ("unknown"), never a fabricated 0.
+                likes: typeof item.likes === 'number' ? item.likes : null,
                 sellerId: item.sellerId,
                 category: item.category ?? '',
                 // Paid-placement fields pass through verbatim — the summary
@@ -455,6 +466,7 @@ export function useDiscoverySearch(initialQuery?: string) {
             setSearchUsedFallback(
               result.fallback === true || Boolean(result.retrievalMeta?.fallbackReason),
             );
+            setSearchCorrection(result.correction ?? null);
           }
         })
         .finally(() => {
@@ -515,7 +527,7 @@ export function useDiscoverySearch(initialQuery?: string) {
                 images: item.images && item.images.length > 0
                   ? item.images
                   : item.imageUrl ? [item.imageUrl] : [],
-                likes: null,
+                likes: typeof item.likes === 'number' ? item.likes : null,
                 sellerId: item.sellerId,
                 category: item.category ?? '',
                 promoted: item.promoted === true ? true : undefined,
@@ -802,6 +814,7 @@ export function useDiscoverySearch(initialQuery?: string) {
     searchPageError: searchResultsFor === currentSearchIdentity ? searchPageError : null,
     retrySearchPage,
     searchUsedFallback: searchResultsFor === currentSearchIdentity && searchUsedFallback,
+    searchCorrection: searchResultsFor === currentSearchIdentity ? searchCorrection : null,
     searchHasMore: searchResultsFor === currentSearchIdentity && searchHasMore,
     searchResultTotal: searchResultsFor === currentSearchIdentity ? searchResultTotal : undefined,
     isSearchingMore: searchResultsFor === currentSearchIdentity && isSearchingMore,

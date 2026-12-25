@@ -162,7 +162,15 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
       })
     : null;
 
+  // Bump marker (migration 423) — the VM's 'boosted' badge, rendered for
+  // the first time. Server-stamped only: no active bump row ⇒ no marker.
+  // The caption line is this card's established placement-label position
+  // (the same slot the Sponsored disclosure uses) — an on-media chip would
+  // invent a second badge grammar for one word.
+  const isBumped = item.badges.includes('boosted');
+
   const accessibilityLabel = [
+    isBumped ? 'Bumped' : '',
     item.disclosure ?? '',
     item.identity.primary,
     formattedPrice,
@@ -321,6 +329,9 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
         >
+          {isBumped ? (
+            <Text style={styles.disclosureLabel} numberOfLines={1}>Bumped</Text>
+          ) : null}
           {item.disclosure ? (
             <Text style={styles.disclosureLabel} numberOfLines={1}>{item.disclosure}</Text>
           ) : null}
@@ -463,13 +474,14 @@ const createStyles = (colors: ThemeColors) =>
       columnGap: Space.smMd, // Increased from sm for better separation in dense grids
       rowGap: Space.xxs },
     // Context: 12sp, secondary color, max one fact
-    // Enhanced letter spacing for better readability at small sizes.
+    // The meta role's own tracking curve — tracking is one em curve keyed to
+    // size, never a per-px guess at the call site.
     contextText: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.regular,
       color: colors.textSecondary,
-      letterSpacing: 0.1 } as TextStyle,
+      letterSpacing: TypographyV2.meta.letterSpacing } as TextStyle,
     // Social proof: subtle likes row — 12sp muted with small heart glyph.
     // Only shown when likes > 10 to avoid noise on low-engagement tiles.
     // Enhanced spacing for better visual rhythm in dense grids.

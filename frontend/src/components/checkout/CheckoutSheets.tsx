@@ -27,6 +27,9 @@ interface BreakdownLabels {
   vatIncludedLabel?: string;
   bundleSavingLabel?: string;
   bundleSavingPct?: number;
+  /** Coupon money line (migrations 428/429) — the redeem-validated
+   *  deduction printed with the bundle saving. */
+  couponSavingLabel?: string;
   verificationLabel?: string;
   walletAppliedLabel?: string;
   useBalance: boolean;
@@ -140,6 +143,7 @@ export function CheckoutSheets({
         vatIncludedLabel={breakdown.vatIncludedLabel}
         bundleSavingLabel={breakdown.bundleSavingLabel}
         bundleSavingPct={breakdown.bundleSavingPct}
+        couponSavingLabel={breakdown.couponSavingLabel}
         verificationLabel={breakdown.verificationLabel}
         walletAppliedLabel={breakdown.walletAppliedLabel}
         useBalance={breakdown.useBalance}

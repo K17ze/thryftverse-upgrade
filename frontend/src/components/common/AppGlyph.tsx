@@ -106,6 +106,26 @@ export const APP_GLYPH_REGISTRY = {
   'wardrobe-stock': 'hanger',
   'warning-circle': 'alert-circle-outline',
   'warning-triangle': 'alert-outline',
+  // ── House-glyph sweep (settings depth audit §2) ──
+  // The nouns the settings subsections were falling through to Ionicons for.
+  // Each maps a semantic house name to its MaterialCommunityIcons artwork;
+  // the UTILITY_GLYPHS aliases below route the existing icon= strings here,
+  // so every settings row renders one MDI family instead of mixing it with
+  // Ionicons -outline glyphs of a different stroke weight and corner language.
+  'accessibility-stmt': 'wheelchair-accessibility',
+  'archive-box': 'archive-outline',
+  'briefcase': 'briefcase-outline',
+  'cloud-off': 'cloud-off-outline',
+  'contrast': 'contrast-circle',
+  'desktop-browser': 'monitor',
+  'flag': 'flag-outline',
+  'megaphone': 'bullhorn-outline',
+  'person-remove': 'account-remove-outline',
+  'radio-selection': 'radiobox-marked',
+  'share': 'share-outline',
+  'shield': 'shield-outline',
+  'sign-out': 'logout',
+  'trophy': 'trophy-outline',
 } as const satisfies Readonly<Record<string, LibraryGlyphName>>;
 
 export type AppGlyphName = keyof typeof APP_GLYPH_REGISTRY;
@@ -203,6 +223,49 @@ const UTILITY_GLYPHS: Readonly<Partial<Record<string, AppGlyphName>>> = {
   'warning': 'warning-triangle',
   'warning-outline': 'warning-triangle',
   'withdraw': 'fund-out',
+  // ── House-glyph sweep aliases ──
+  // Legacy/Ionicons-style icon strings the settings screens pass, routed to
+  // house names so SettingsRow's resolveUtilityGlyph renders the MDI family
+  // instead of falling through to AppIcon/Ionicons. Brand logos
+  // (logo-google/apple/facebook) are a documented exception — brand marks
+  // have no house equivalent and keep their Ionicons glyphs.
+  'accessibility-outline': 'accessibility-stmt',
+  'analytics-outline': 'analytics-chart',
+  'archive-outline': 'archive-box',
+  'bag': 'handbag-orders',
+  'briefcase': 'briefcase',
+  'calendar-outline': 'calendar-page',
+  'cash': 'cash-notes',
+  'chatbubble-ellipses-outline': 'message-bubble',
+  'chatbubbles-outline': 'message-bubble',
+  'clock': 'history-clock',
+  'cloud-offline-outline': 'cloud-off',
+  'contrast-outline': 'contrast',
+  'desktop': 'desktop-browser',
+  'document-text-outline': 'privacy-document',
+  'eye-outline': 'visibility-eye',
+  'flag-outline': 'flag',
+  'follower': 'users-group',
+  'globe-outline': 'language-globe',
+  'lock': 'security-lock',
+  'lock-closed-outline': 'security-lock',
+  'log-out-outline': 'sign-out',
+  'megaphone': 'megaphone',
+  'megaphone-outline': 'megaphone',
+  'message': 'message-bubble',
+  'offline': 'cloud-off',
+  'pause-outline': 'pause-playback',
+  'person-add': 'account-add',
+  'person-remove-outline': 'person-remove',
+  'phone': 'device-phone',
+  'radio-button-on-outline': 'radio-selection',
+  'search': 'quiet-search',
+  'share': 'share',
+  'shield-outline': 'shield',
+  'stats-chart-outline': 'analytics-chart',
+  'trending-down': 'quote-down',
+  'trash': 'trash-delete',
+  'trophy-outline': 'trophy',
 };
 
 export function resolveUtilityGlyph(icon?: string): AppGlyphName | undefined {

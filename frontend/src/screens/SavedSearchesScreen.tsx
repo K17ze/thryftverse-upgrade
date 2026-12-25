@@ -150,6 +150,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
       // show a wider result set than the one the buyer saved (and than the server
       // alerts on), so they are restored here and reset when absent.
       openToOffers: search.filters.openToOffers === true,
+      freeDelivery: search.filters.freeDelivery === true,
       minSellerRating:
         typeof search.filters.minSellerRating === 'number'
           ? search.filters.minSellerRating

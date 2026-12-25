@@ -157,6 +157,17 @@ export interface UseCheckoutPaymentFlowOptions {
    *  time and part of the order signature so toggling re-creates a stale
    *  order rather than mutating it. */
   verificationRequested: boolean;
+  /** Seller coupon (migrations 428/429) validated at the coupon field —
+   *  rides the created order; the server re-validates and counts the use
+   *  inside the create transaction. Part of the order signature: changing
+   *  the applied code re-keys the order rather than mutating it. */
+  couponCode?: string | null;
+  /** The applied coupon's deduction in GBP (redeem's own answer). The
+   *  wallet-coverage eligibility gate compares against the POST-coupon
+   *  total — the charge the buyer actually faces — not the pre-coupon
+   *  gross, so a wallet that covers the discounted total is not wrongly
+   *  demanded a card alongside it. Defaults to 0 (no coupon). */
+  couponDiscountGbp?: number;
   useBalance: boolean;
   walletBalance: number;
   useOnezePayment: boolean;
@@ -208,6 +219,8 @@ export function useCheckoutPaymentFlow({
   checkoutCapabilities,
   postageOption,
   verificationRequested,
+  couponCode,
+  couponDiscountGbp,
   useBalance,
   walletBalance,
   useOnezePayment,
@@ -339,6 +352,11 @@ export function useCheckoutPaymentFlow({
     if (!postageOption.carrierId || !postageOption.quoteId) return false;
     const platformChargeGbp = boundOrder?.platformChargeGbp ?? calculatePlatformChargeGbp(subtotalGbp);
     const grossTotal = subtotalGbp + platformChargeGbp + buyerPostageGbp;
+    // The wallet-coverage gate compares against the POST-coupon total — the
+    // charge the buyer actually faces. A seller coupon already removes that
+    // money, so a wallet that covers the discounted total must not be wrongly
+    // demanded a saved card alongside it.
+    const netTotal = Math.max(0, grossTotal - (couponDiscountGbp ?? 0));
     // Terminal payment issues disable Pay — the retry affordance lives on
     // the error card (Buy again / switch to card), not the footer.
     if (paymentIssue === 'sold' || paymentIssue === 'seller_unavailable') return false;
@@ -353,13 +371,13 @@ export function useCheckoutPaymentFlow({
     // If balance covers the full total, payment method is not required.
     // (Order-bound checkout has no split-tender endpoint — wallet balance
     // cannot be applied there.)
-    const balanceCoversFull = !boundOrderId && useBalance && walletBalance >= grossTotal;
+    const balanceCoversFull = !boundOrderId && useBalance && walletBalance >= netTotal;
     if (!balanceCoversFull) {
       if (!savedPaymentMethod?.id) return false;
       if (!isPaymentMethodAllowed(checkoutCapabilities, savedPaymentMethod.type)) return false;
     }
     return true;
-  }, [userId, isOffline, item, itemSubtotalGbp, boundOrder, boundOrderId, isHydrating, isInteractionLocked, savedAddressId, savedPaymentMethod?.id, postageOption.carrierId, postageOption.quoteId, checkoutCapabilities, savedPaymentMethod?.type, useBalance, walletBalance, buyerPostageGbp, useOnezePayment, onezeBalance, onezeRequiredIze, onezeRequiredEstimateIze, paymentIssue]);
+  }, [userId, isOffline, item, itemSubtotalGbp, boundOrder, boundOrderId, isHydrating, isInteractionLocked, savedAddressId, savedPaymentMethod?.id, postageOption.carrierId, postageOption.quoteId, checkoutCapabilities, savedPaymentMethod?.type, useBalance, walletBalance, buyerPostageGbp, couponDiscountGbp, useOnezePayment, onezeBalance, onezeRequiredIze, onezeRequiredEstimateIze, paymentIssue]);
 
   // --- Platform-pay (Apple Pay / Google Pay) eligibility ---
   // The wallet tender supplies its own payment credential at confirm time,
@@ -644,6 +662,7 @@ export function useCheckoutPaymentFlow({
       verificationRequested,
       quantity,
       bundleListingIds,
+      couponCode,
     });
 
     const attemptId = ++paymentAttemptRef.current;
@@ -865,6 +884,10 @@ export function useCheckoutPaymentFlow({
           bundleListingIds: bundleListingIds && bundleListingIds.length > 0
             ? [...bundleListingIds]
             : undefined,
+          // Seller coupon (migrations 428/429) — mobile checkout creates one
+          // order per session, so the applied code rides it directly; the
+          // server validates state/floor/use-cap inside this transaction.
+          couponCode: couponCode ?? undefined,
         });
 
         if (
