@@ -664,6 +664,22 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const priceSuggestion = shouldShowSuggestion('price');
   const conditionField = getField('condition');
 
+  // Depop parity (`prediction_empty`): when the analysis ran but every field
+  // abstained — or the seller dismissed every row back into silence — say so.
+  // A silent no-result is indistinguishable from a dead button, and the
+  // reference ships an explicit empty-prediction state for exactly this.
+  const showPredictionEmpty =
+    !isAnalyzing &&
+    !analysisError &&
+    mediaDraftItems.length > 0 &&
+    suggestion !== null &&
+    !titleSuggestion &&
+    !descSuggestion &&
+    !categorySuggestion &&
+    !brandSuggestion &&
+    !tagsSuggestion &&
+    !priceSuggestion;
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* -- Header -- product language, not AI branding */}
@@ -744,6 +760,16 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
               >
                 <PremiumSkeletonTile width={IconSize.sm} height={IconSize.sm} borderRadius={Radius.full} />
                 <PremiumSkeletonTile width="45%" height={TypographyV2.meta.size + 2} borderRadius={Radius.sm} />
+              </View>
+            )}
+
+            {/* Prediction-empty state — the analysis completed and abstained
+                on every field. One quiet line; the form below is unaffected. */}
+            {showPredictionEmpty && (
+              <View style={styles.predictionEmptyRow} accessibilityLiveRegion="polite">
+                <Text style={[styles.predictionEmptyText, { color: colors.textMuted }]}>
+                  {t('suggestion.empty')}
+                </Text>
               </View>
             )}
 
@@ -1505,6 +1531,15 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       marginTop: Space.xs,
       marginBottom: Space.xs },
+    // Prediction-empty line — flat meta copy, no chrome (the form is the
+    // surface; this only states that the analysis found nothing to advise).
+    predictionEmptyRow: {
+      marginTop: Space.xs,
+      marginBottom: Space.xs },
+    predictionEmptyText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: FontFamily.regular },
     // Tags
     tagsWrap: {
       flexDirection: 'row',

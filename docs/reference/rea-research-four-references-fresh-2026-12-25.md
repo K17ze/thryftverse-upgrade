@@ -167,7 +167,7 @@ The AI selling agent is not one button — it is four flow variants bound to whe
 | D3 | Depop draft-save state | save-draft indicator + `isSavingDraft` footer state | **Parity** |
 | D4 | Depop seller momentum on listing screen | new-seller nudge only (`completedSales === 0`) | **Gap — backend** (needs listingsPosted field) |
 | D5 | Depop parcel-size recs | none | **Gap — backend** (carrier integration) |
-| D6 | Depop AI-description prediction states | AI assist banner (coarse entry) | **Partial** — state grammar could adopt prediction_empty/unknown_error |
+| D6 | Depop AI-description prediction states | AI assist banner + per-field abstention (`conditionField.reason`) | **Partial → IMPLEMENTED round 1**: prediction-empty state added (Depop `prediction_empty` parity); hook copy moved to i18n |
 | D7 | Depop Repop metadata + line items | `duplicateListingOnApi` on ListingSuccess | **Partial** — no metadata/line-item surface |
 | E1 | eBay prelist identify→grade→aspect flow | manual category/condition pickers | **Gap — large feature, backend prelist service** |
 | E2 | eBay SellerTodoTask | SellerHub without task model | **Gap — backend** |
@@ -194,6 +194,17 @@ The AI selling agent is not one button — it is four flow variants bound to whe
   "Recently used" rail of the stickers this seller actually placed before, instead of a dead end.
   Uses the same `StickerCell` grammar as the grid (no second cell system).
 - `creator.stickers.browser.recentlyUsed` added to all 13 locales (en + 12 translations), canonical format preserved.
+
+**Round 1 (goal-driven continuation) — D6 implemented:**
+
+- `AIPoweredListingScreen.tsx` — explicit **prediction-empty state**: when the analysis
+  completes and every field abstained (or every row was dismissed), one quiet line states
+  it (Depop `prediction_empty` parity). A silent no-result was indistinguishable from a dead
+  button. Flat meta copy, no chrome; `accessibilityLiveRegion="polite"`.
+- `useAIListingSuggestion.ts` — the two hardcoded English strings ('Add at least one photo…',
+  'Analysis failed. Try again.') moved to `aiListing.error.*` (13 locales); the `analyze`
+  callback deps now carry `t` (stale-closure guard on locale change).
+- Keys: `aiListing.suggestion.empty`, `aiListing.error.noPhotos`, `aiListing.error.analysisFailed`.
 
 **Not implemented (honest blockers):** D4, D5, E1, E2, R2, R3 need backend capability; implementing a
 frontend-only shadow of them would violate the truthful-UI rule (§11) — no fabricated signals.

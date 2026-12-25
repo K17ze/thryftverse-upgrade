@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   analyzeListingImages,
   type AIListingRequest,
@@ -32,6 +33,7 @@ export function useAIListingSuggestion(
   imageUris: string[],
   categoryHint?: string,
 ): UseAIListingSuggestionResult {
+  const { t } = useAppTranslation('aiListing');
   const [suggestion, setSuggestion] = useState<ListingSuggestionResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function useAIListingSuggestion(
       const hint = request?.categoryHint ?? hintRef.current;
 
       if (!uris || uris.length === 0) {
-        setError('Add at least one photo to generate suggestions.');
+        setError(t('error.noPhotos'));
         return;
       }
 
@@ -73,14 +75,16 @@ export function useAIListingSuggestion(
         const msg =
           typeof e === 'object' && e !== null && 'message' in e && typeof (e as Error).message === 'string'
             ? (e as Error).message
-            : 'Analysis failed. Try again.';
+            : t('error.analysisFailed');
         setError(msg);
         setSuggestion(null);
       } finally {
         setIsLoading(false);
       }
     },
-    [],
+    // `t` is read inside for the no-photo and analysis-failed copy — a locale
+    // change must rebind it, so it belongs in the deps (stale-closure guard).
+    [t],
   );
 
   const clearError = useCallback(() => setError(null), []);
