@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { t } from '../../i18n';
 import { bulkListingStyles as styles, useBulkListingThemedStyles } from './bulkListingStyles';
 
@@ -55,19 +56,19 @@ export function BulkActionsBar({
           <View style={[styles.progressTrack, themed.progressTrack]}>
             <View style={[styles.progressFill, themed.progressFill, { width: `${fraction * 100}%` }]} />
           </View>
-          <Text style={[styles.progressText, themed.progressText]} accessibilityLiveRegion="polite">
+          <Text style={[styles.progressText, themed.progressText]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility} accessibilityLiveRegion="polite">
             {t('bulkListing.publishing', { done, total })}
           </Text>
         </View>
       ) : (readyCount > 0 || errorCount > 0) ? (
         <View style={styles.summaryRow}>
           {readyCount > 0 && (
-            <Text style={[styles.summaryText, { color: colors.successText }]}>
+            <Text style={[styles.summaryText, { color: colors.successText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('bulkListing.readyCount', { count: readyCount })}
             </Text>
           )}
           {errorCount > 0 && (
-            <Text style={[styles.summaryText, { color: colors.dangerText }]}>
+            <Text style={[styles.summaryText, { color: colors.dangerText }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('bulkListing.attentionCount', { count: errorCount })}
             </Text>
           )}

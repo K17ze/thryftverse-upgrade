@@ -78,8 +78,12 @@ describe('price grammar — one component, every money entry (VNT-043/044 + DEP-
     // "GBP £" in a label — pin that this class of defect cannot return.
     expect(COMPONENT).toMatch(/useFormattedPrice\(\)/);
     expect(COMPONENT).toMatch(/currencySymbol: displayCurrencySymbol \} = useFormattedPrice/);
-    expect(COMPONENT).toMatch(/styles\.fieldCurrency\}>\{currencySymbol\}/);
-    expect(COMPONENT).toMatch(/styles\.amountCurrency\}>\{currencySymbol\}/);
+    // Re-anchored 2026-12-25: the currency glyphs now carry the financial
+    // dynamic-type cap (maxFontSizeMultiplier) between the style and the tag
+    // close — the DEP-048 intent is unchanged: the symbol still renders
+    // inline from `currencySymbol`, resolved from the reader's currency.
+    expect(COMPONENT).toMatch(/styles\.fieldCurrency\}[^>]*>\{currencySymbol\}/);
+    expect(COMPONENT).toMatch(/styles\.amountCurrency\}[^>]*>\{currencySymbol\}/);
     // The misstated label itself is gone; a comment may name the old defect,
     // the markup may not repeat it.
     expect(BUYOUT).not.toMatch(/>\s*Offer price \(GBP/);

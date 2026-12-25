@@ -3,6 +3,7 @@ import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { sellFormStyles as styles, useSellFormThemedStyles } from './sellFormStyles';
@@ -134,12 +135,12 @@ export function SellShippingSection({
             <Text
               style={[styles.shippingSummaryLabel, { color: colors.textPrimary }]}
               numberOfLines={2}
-              maxFontSizeMultiplier={1.3}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
             >
               {deliveryLine}
             </Text>
           ) : (
-            <Text style={[styles.shippingSummaryValue, { color: colors.textMuted }]}>
+            <Text style={[styles.shippingSummaryValue, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {t('shipping.notStated')}
             </Text>
           )}
@@ -147,7 +148,7 @@ export function SellShippingSection({
             <Text
               style={[styles.shippingSummaryValue, { color: colors.textSecondary }]}
               numberOfLines={2}
-              maxFontSizeMultiplier={1.3}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
             >
               {timingLine}
             </Text>
@@ -159,7 +160,7 @@ export function SellShippingSection({
             <Text
               style={[styles.shippingSummaryValue, { color: colors.textSecondary }]}
               numberOfLines={2}
-              maxFontSizeMultiplier={1.3}
+              maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
             >
               {returnsLine}
             </Text>

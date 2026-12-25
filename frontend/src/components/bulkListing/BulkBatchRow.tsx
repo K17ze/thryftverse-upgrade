@@ -9,6 +9,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { t } from '../../i18n';
 import { PriceInput } from '../ui/PriceInput';
 import type { BulkListingItem } from '../../services/bulkListingApi';
@@ -99,6 +100,7 @@ export const BulkBatchRow = React.memo(function BulkBatchRow({
         <View style={styles.rowBody}>
           <TextInput
             style={[styles.rowTitleInput, themed.rowTitleInput]}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.content}
             value={item.title}
             placeholder={t('bulkListing.untitled')}
             onChangeText={onTitleChange}
@@ -117,9 +119,9 @@ export const BulkBatchRow = React.memo(function BulkBatchRow({
           />
           <View style={styles.rowStatusRow}>
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+            <Text style={[styles.statusText, { color: statusColor }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{statusLabel}</Text>
             {item.images.length > 0 && (
-              <Text style={[styles.metaText, themed.metaText]}>
+              <Text style={[styles.metaText, themed.metaText]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {t('bulkListing.photoCount', { count: item.images.length, plural: item.images.length === 1 ? '' : 's' })}
               </Text>
             )}
@@ -147,24 +149,24 @@ export const BulkBatchRow = React.memo(function BulkBatchRow({
           {item.errors && item.errors.length > 0 && (
             <View style={styles.errorList} accessibilityLiveRegion="polite">
               {item.errors.map((err, i) => (
-                <Text key={i} style={[styles.errorText, themed.errorText]}>
+                <Text key={i} style={[styles.errorText, themed.errorText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
                   {err}
                 </Text>
               ))}
             </View>
           )}
           <View style={styles.expandedMetaRow}>
-            <Text style={[styles.expandedMetaText, item.category ? themed.expandedMetaText : themed.metaText]}>
+            <Text style={[styles.expandedMetaText, item.category ? themed.expandedMetaText : themed.metaText]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {item.category
                 ? (item.subcategory ? `${item.category} · ${item.subcategory}` : item.category)
                 : t('bulkListing.noCategory')}
             </Text>
-            <Text style={[styles.expandedMetaText, item.condition ? themed.expandedMetaText : themed.metaText]}>
+            <Text style={[styles.expandedMetaText, item.condition ? themed.expandedMetaText : themed.metaText]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
               {item.condition || t('bulkListing.noCondition')}
             </Text>
           </View>
           {item.description ? (
-            <Text style={[styles.expandedDesc, themed.expandedDesc]} numberOfLines={3}>
+            <Text style={[styles.expandedDesc, themed.expandedDesc]} numberOfLines={3} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {item.description}
             </Text>
           ) : null}

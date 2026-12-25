@@ -4,6 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { createPriceStyles } from './priceStyles';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 
 /**
  * The shared price entry component (wave-34 item 6).
@@ -78,10 +79,13 @@ function PriceInputBase({
   if (variant === 'amount') {
     return (
       <View style={styles.amountRow}>
-        <Text style={styles.amountCurrency}>{currencySymbol}</Text>
+        {/* Money is the financial tier (2) — the dynamic-type policy's cap for
+            functional money; the amount row reflows rather than clipping. */}
+        <Text style={styles.amountCurrency} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{currencySymbol}</Text>
         <TextInput
           ref={ref}
           style={styles.amountInput}
+          maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
           value={value}
           onChangeText={onChangeText}
           keyboardType={keyboardType}
@@ -105,10 +109,13 @@ function PriceInputBase({
 
   return (
     <View style={styles.fieldShell}>
-      <Text style={styles.fieldCurrency}>{currencySymbol}</Text>
+      {/* The field shell declares a fixed 44pt box — unbounded system scaling
+          would clip inside it, so the money text takes the financial cap. */}
+      <Text style={styles.fieldCurrency} maxFontSizeMultiplier={MAX_FONT_SCALE.financial}>{currencySymbol}</Text>
       <TextInput
         ref={ref}
         style={styles.fieldInput}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.financial}
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}

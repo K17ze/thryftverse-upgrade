@@ -10,6 +10,7 @@ import { PriceInput } from '../ui/PriceInput';
 import { SellPickerRow, SellHairline } from '../sell/SellFieldChrome';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, HitSlop } from '../../theme/designTokens';
+import { MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { t } from '../../i18n';
 import { validateBulkListing, type BulkListingItem } from '../../services/bulkListingApi';
 import type { TaxonomyNode } from '../../contracts/taxonomy';
@@ -62,7 +63,7 @@ export function BulkDraftSheet({
 
   return (
     <View style={styles.formWrap}>
-      <Text style={[styles.formTitle, themed.formTitle]}>
+      <Text style={[styles.formTitle, themed.formTitle]} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
         {isEditing ? t('bulkListing.editDraft') : t('bulkListing.newDraft')}
       </Text>
 
@@ -90,7 +91,7 @@ export function BulkDraftSheet({
             accessibilityLabel={t('bulkListing.a11y.addPhotos')}
           >
             <AppIcon concept="camera" size={IconSize.md} color="brand" accessible={false} />
-            <Text style={[styles.photoAddText, themed.photoAddText]}>{t('bulkListing.add')}</Text>
+            <Text style={[styles.photoAddText, themed.photoAddText]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('bulkListing.add')}</Text>
           </AnimatedPressable>
         )}
       </View>
@@ -116,7 +117,7 @@ export function BulkDraftSheet({
       {/* Price — `form.price` publishes as `priceGbp` verbatim, so the
           in-field glyph names GBP (DEP-048). */}
       <View style={styles.fieldBlock}>
-        <Text style={[styles.fieldLabel, themed.fieldLabel]}>
+        <Text style={[styles.fieldLabel, themed.fieldLabel]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {t('bulkListing.field.price', { code: 'GBP' })}
         </Text>
         <PriceInput
@@ -193,7 +194,7 @@ export function BulkDraftSheet({
       {showErrors && (
         <View style={styles.formErrorList} accessibilityLiveRegion="polite">
           {validation.errors.map((err, i) => (
-            <Text key={i} style={[styles.formErrorText, themed.formErrorText]}>
+            <Text key={i} style={[styles.formErrorText, themed.formErrorText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
               {err}
             </Text>
           ))}
