@@ -24,6 +24,7 @@ import {
   listSavedSearches as listSavedSearchesFromApi,
   upsertSavedSearch as upsertSavedSearchOnApi,
   setSavedSearchAlertsEnabled as setSavedSearchAlertsEnabledOnApi,
+  setSavedSearchPinned as setSavedSearchPinnedOnApi,
   deleteSavedSearch as deleteSavedSearchOnApi,
   type RemoteSavedSearchFilters,
 } from '../services/savedSearchesApi';
@@ -470,7 +471,12 @@ interface SavedSearch {
   /** Remote confirmation state for the local cache row. */
   syncStatus?: 'pending' | 'confirmed' | 'queued' | 'failed' | 'unknown';
   /** Which local mutation needs reconciliation, when one is outstanding. */
-  pendingAction?: 'save' | 'alerts' | 'delete';
+  pendingAction?: 'save' | 'alerts' | 'pin' | 'delete';
+  /** Migration 432 (eBay PinSearchMutation grammar, OBSERVED via REA) — the
+   *  buyer keeps the searches they run most at the top. Server-authoritative
+   *  like every other flag here: optimistic locally, rolled back on failure,
+   *  queued when offline. Absent/false = not pinned (pre-migration rows). */
+  isPinned?: boolean;
   createdAt: string;
   lastCheckedAt?: string;
   lastMatchCount?: number;
@@ -806,6 +812,10 @@ interface StoreState {
   removeSavedSearch: (id: string) => Promise<{ status: 'confirmed' | 'queued' | 'unknown' }>;
   /** Optimistic toggle — rolls back and rejects on server failure. */
   toggleSavedSearchAlerts: (id: string) => Promise<{ status: 'confirmed' | 'queued' | 'unknown' }>;
+  /** Optimistic pin/unpin (migration 432) — same offline discipline as the
+   *  alerts toggle: optimistic locally, rolled back on server failure,
+   *  queued when offline, and the pin write never touches the alert state. */
+  toggleSavedSearchPin: (id: string) => Promise<{ status: 'confirmed' | 'queued' | 'unknown' }>;
   updateSavedSearchMeta: (id: string, updates: Partial<Pick<SavedSearch, 'lastCheckedAt' | 'lastMatchCount'>>) => void;
   markAllSavedSearchesSeen: () => void;
   /** Reconcile local saved searches with the server table — server rows
@@ -2383,6 +2393,75 @@ export const useStore = create<StoreState>()(
       throw error;
     }).finally(() => finishSavedSearchMutation(scope.generation));
   },
+  toggleSavedSearchPin: (id) => {
+    const current = get().savedSearches.find((s) => s.id === id);
+    if (!current) return Promise.resolve({ status: 'confirmed' });
+    const next = !(current.isPinned ?? false);
+    const scope = getAccountScope();
+    const identity = savedSearchIdentityKey(current.query, current.filters);
+    const intentVersion = beginSavedSearchIntent(scope.generation, identity);
+    beginSavedSearchMutation(scope.generation);
+    set((state) => ({
+      savedSearches: state.savedSearches.map((s) =>
+        s.id === id ? { ...s, isPinned: next, syncStatus: 'pending', pendingAction: 'pin' } : s
+      ),
+    }));
+    return enqueueSavedSearchWrite(scope.generation, identity, () => {
+      assertAccountScopeCurrent(scope);
+      return setSavedSearchPinnedOnApi(savedSearchCanonicalId(scope.generation, identity, id), next);
+    }).then((remote) => {
+      assertAccountScopeCurrent(scope);
+      const canonicalId = remote.id ?? savedSearchCanonicalId(scope.generation, identity, id);
+      const confirmedPinned = remote.isPinned ?? next;
+      rememberSavedSearchCanonicalId(scope.generation, identity, canonicalId);
+      if (!isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) return { status: 'unknown' as const };
+      const queuedIds = scope.ownerId
+        ? queuedSavedSearchWriteIds(scope.ownerId, scope.generation, identity, canonicalId)
+        : [];
+      const replayInFlight = queuedIds.length > 0 && useOfflineQueue.getState().isProcessing;
+      if (replayInFlight) {
+        set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+          savedSearchIdentityKey(search.query, search.filters) === identity
+            ? { ...search, isPinned: next, syncStatus: 'queued', pendingAction: 'pin' }
+            : search,
+        ) }));
+        return { status: 'queued' as const };
+      }
+      for (const queuedId of queuedIds) useOfflineQueue.getState().removeFromQueue(queuedId);
+      set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+        savedSearchIdentityKey(search.query, search.filters) === identity
+          ? { ...search, isPinned: confirmedPinned, syncStatus: 'confirmed', pendingAction: undefined }
+          : search,
+      ) }));
+      return { status: 'confirmed' as const };
+    }).catch((error) => {
+      const parsed = parseApiError(error);
+      const queued = parsed.code === OFFLINE_WRITE_QUEUED_CODE;
+      const unknown = isUnknownSavedSearchOutcome(error);
+      if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion) &&
+          (queued || unknown)) {
+        const status = queued ? 'queued' as const : 'unknown' as const;
+        set((state) => ({ savedSearches: state.savedSearches.map((search) =>
+          savedSearchIdentityKey(search.query, search.filters) === identity
+            ? { ...search, isPinned: next, syncStatus: status, pendingAction: 'pin' }
+            : search,
+        ) }));
+        return { status };
+      }
+      // Rollback on failure — the server still holds the previous pin state.
+      if (isAccountScopeCurrent(scope) && isLatestSavedSearchIntent(scope.generation, identity, intentVersion)) {
+        const previousPinned = current.isPinned ?? false;
+        set((state) => ({
+          savedSearches: state.savedSearches.map((s) =>
+            savedSearchIdentityKey(s.query, s.filters) === identity
+              ? { ...s, isPinned: previousPinned, syncStatus: 'confirmed', pendingAction: undefined }
+              : s
+          ),
+        }));
+      }
+      throw error;
+    }).finally(() => finishSavedSearchMutation(scope.generation));
+  },
   hydrateSavedSearches: async () => {
     const scope = getAccountScope();
     if (!scope.ownerId) return;
@@ -2434,6 +2513,9 @@ export const useStore = create<StoreState>()(
             typeof r.filters?.minSellerRating === 'number' ? r.filters.minSellerRating : undefined,
         },
         alertsEnabled: r.alertsEnabled,
+        // Migration 432 — the server's pin state leads the merge (its list
+        // already orders pinned rows first); absent on pre-migration rows.
+        isPinned: r.isPinned === true,
         syncStatus: 'confirmed',
         createdAt: r.createdAt,
       }));

@@ -8,7 +8,7 @@
  *
  *   GET    /users/me/saved-searches
  *   POST   /users/me/saved-searches        — upsert keyed on dedupe_key
- *   PATCH  /users/me/saved-searches/:id    — alerts_enabled toggle
+ *   PATCH  /users/me/saved-searches/:id    — alerts_enabled toggle + pin (migration 432)
  *   DELETE /users/me/saved-searches/:id    — idempotent delete
  *   matcher — enqueues saved_search_match notifications for matching,
  *             alert-enabled searches owned by OTHER users only
@@ -402,6 +402,109 @@ test("PATCH toggles alerts_enabled and returns the row", async () => {
     assert.equal(update?.params?.[0], "ssearch_1");
     assert.equal(update?.params?.[1], ME);
     assert.equal(update?.params?.[2], false);
+  } finally {
+    await app.close();
+  }
+});
+
+test("PATCH pins a search without touching the alert state", async () => {
+  // Migration 432 / eBay PinSearchMutation grammar: a pin write carries only
+  // `pinned` - the UPDATE must keep alerts_enabled (COALESCE) and stamp
+  // pinned_at; the alert param arrives as null so the column is preserved.
+  const db = fakeDb((text) => {
+    if (/UPDATE saved_searches/i.test(text)) {
+      return {
+        rows: [{ ...SEARCH_ROW, pinned_at: "2026-01-02T00:00:00.000Z" }],
+        rowCount: 1,
+      } as QueryResult;
+    }
+    return undefined;
+  });
+  const app = await buildApp(db);
+  try {
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/users/me/saved-searches/ssearch_1",
+      headers: { ...auth, "content-type": "application/json" },
+      payload: JSON.stringify({ pinned: true }),
+    });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { ok: boolean; search: { isPinned: boolean; alertsEnabled: boolean } };
+    assert.equal(body.search.isPinned, true);
+    assert.equal(body.search.alertsEnabled, true);
+    const update = db.calls.find((c) => /UPDATE saved_searches/i.test(c.text));
+    assert.ok(update);
+    // The alert column is preserved by COALESCE, the pin stamp is the CASE.
+    assert.match(update!.text, /alerts_enabled = COALESCE\(\$3, alerts_enabled\)/);
+    assert.match(update!.text, /pinned_at = CASE WHEN \$4::boolean IS TRUE THEN NOW\(\)/);
+    assert.equal(update!.params?.[2], null);
+    assert.equal(update!.params?.[3], true);
+  } finally {
+    await app.close();
+  }
+});
+
+test("PATCH unpins by clearing pinned_at", async () => {
+  const db = fakeDb((text) => {
+    if (/UPDATE saved_searches/i.test(text)) {
+      return { rows: [{ ...SEARCH_ROW, pinned_at: null }], rowCount: 1 } as QueryResult;
+    }
+    return undefined;
+  });
+  const app = await buildApp(db);
+  try {
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/users/me/saved-searches/ssearch_1",
+      headers: { ...auth, "content-type": "application/json" },
+      payload: JSON.stringify({ pinned: false }),
+    });
+    assert.equal(res.statusCode, 200);
+    const body = res.json() as { ok: boolean; search: { isPinned: boolean } };
+    assert.equal(body.search.isPinned, false);
+    const update = db.calls.find((c) => /UPDATE saved_searches/i.test(c.text));
+    assert.equal(update?.params?.[3], false);
+  } finally {
+    await app.close();
+  }
+});
+
+test("PATCH rejects a payload that changes nothing", async () => {
+  // The schema requires at least one of alertsEnabled/pinned - an empty
+  // body is a 400, never a silent no-op UPDATE.
+  const db = fakeDb(() => undefined);
+  const app = await buildApp(db);
+  try {
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/users/me/saved-searches/ssearch_1",
+      headers: { ...auth, "content-type": "application/json" },
+      payload: JSON.stringify({}),
+    });
+    assert.equal(res.statusCode, 400);
+    assert.equal(db.calls.length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test("GET orders pinned searches first", async () => {
+  const db = fakeDb((text) => {
+    if (/FROM saved_searches/i.test(text)) {
+      return { rows: [SEARCH_ROW], rowCount: 1 } as QueryResult;
+    }
+    return undefined;
+  });
+  const app = await buildApp(db);
+  try {
+    const res = await app.inject({
+      method: "GET",
+      url: "/users/me/saved-searches",
+      headers: auth,
+    });
+    assert.equal(res.statusCode, 200);
+    const select = db.calls.find((c) => /FROM saved_searches/i.test(c.text));
+    assert.match(select!.text, /ORDER BY pinned_at DESC NULLS LAST, created_at DESC/);
   } finally {
     await app.close();
   }

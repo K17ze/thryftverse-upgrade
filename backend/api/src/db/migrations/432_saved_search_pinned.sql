@@ -1,0 +1,20 @@
+-- 432_saved_search_pinned.sql
+--
+-- Pinned saved searches — eBay's PinSearchMutation/UnpinSearchMutation grammar
+-- (OBSERVED via REA in the 6.280.0.4 class inventory). A buyer who runs the
+-- same few searches every week (a brand, a size, a price band) had no way to
+-- keep them at the top of a list that was ordered purely by creation time:
+-- the searches they used most sank as new saves arrived.
+--
+-- Why a timestamp and not a boolean:
+--   * pinned_at IS NOT NULL is the pin state — one column carries both the
+--     state and the ordering (most recently pinned first), so a buyer with
+--     several pins gets a stable, meaningful order with no second column.
+--   * Unpinning sets it back to NULL; the row keeps its place in the
+--     created_at order it would have had anyway.
+--   * NULL on every pre-migration row — the list endpoint's ordering and the
+--     client's isPinned flag both fail closed to 'not pinned' (§11).
+--
+-- The list endpoint caps at 200 rows per user, so the ORDER BY runs over a
+-- bounded set — no index needed for the pin ordering.
+ALTER TABLE saved_searches ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;

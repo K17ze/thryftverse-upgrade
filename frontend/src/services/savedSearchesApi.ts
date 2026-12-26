@@ -31,6 +31,11 @@ export interface RemoteSavedSearch {
   filters: RemoteSavedSearchFilters;
   alertsEnabled: boolean;
   lastNotifiedAt: string | null;
+  /** Migration 432 (eBay PinSearchMutation grammar, OBSERVED via REA) — the
+   *  server's pin state and stamp. False/null on every pre-migration row;
+   *  the list endpoint already orders pinned rows first. */
+  isPinned?: boolean;
+  pinnedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -82,6 +87,26 @@ export async function setSavedSearchAlertsEnabled(
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ alertsEnabled }),
+    },
+  );
+  return res.search;
+}
+
+/**
+ * Pin or unpin a saved search (migration 432). The server stamps/unstamps
+ * `pinned_at` in the same PATCH — the alert state is never touched by a pin
+ * write, so the two controls are independent on one row.
+ */
+export async function setSavedSearchPinned(
+  searchId: string,
+  pinned: boolean,
+): Promise<RemoteSavedSearch> {
+  const res = await fetchJson<SavedSearchResponse>(
+    `/users/me/saved-searches/${encodeURIComponent(searchId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinned }),
     },
   );
   return res.search;

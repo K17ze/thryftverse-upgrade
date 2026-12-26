@@ -48,6 +48,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   const savedSearches = useStore((s) => s.savedSearches);
   const removeSavedSearch = useStore((s) => s.removeSavedSearch);
   const toggleSavedSearchAlerts = useStore((s) => s.toggleSavedSearchAlerts);
+  const toggleSavedSearchPin = useStore((s) => s.toggleSavedSearchPin);
   const markAllSavedSearchesSeen = useStore((s) => s.markAllSavedSearchesSeen);
   const updateSavedSearchMeta = useStore((s) => s.updateSavedSearchMeta);
   const hydrateSavedSearches = useStore((s) => s.hydrateSavedSearches);
@@ -115,6 +116,16 @@ export default function SavedSearchesScreen({ navigation }: Props) {
     }
     return savedSearches;
   }, [activeTab, savedSearches, newMatchesMap]);
+  // Migration 432 (eBay PinSearchMutation grammar, OBSERVED via REA): pinned
+  // searches lead. The hydrated server list already orders this way; the
+  // local stable sort keeps the order right across an optimistic pin toggle
+  // (same-group order is preserved, so nothing reshuffles on a pin).
+  const orderedSearches = useMemo(
+    () => [...filteredSearches].sort(
+      (a, b) => Number(b.isPinned ?? false) - Number(a.isPinned ?? false),
+    ),
+    [filteredSearches],
+  );
 
   const handleMarkAllSeen = () => {
     markAllSavedSearchesSeen();
@@ -173,6 +184,15 @@ export default function SavedSearchesScreen({ navigation }: Props) {
   const handleToggleAlerts = (id: string) => {
     toggleSavedSearchAlerts(id).catch(() =>
       Alert.alert(t('searches.updateFailedTitle'), t('searches.updateFailedBody'))
+    );
+  };
+
+  // Pin/unpin — same rollback-on-failure grammar as the alerts toggle: the
+  // store restores the server's pin state and rejects, so the icon can never
+  // silently snap back without the buyer being told.
+  const handleTogglePin = (id: string) => {
+    toggleSavedSearchPin(id).catch(() =>
+      Alert.alert(t('searches.pinFailedTitle'), t('searches.updateFailedBody'))
     );
   };
 
@@ -454,7 +474,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                 <AppIcon name="protection" variant="filled" size="xl" color="textMuted" decorative />
                 <Text style={styles.noNewText}>{t('searches.allCaughtUp')}</Text>
               </View>
-            ) : filteredSearches.map((search) => {
+            ) : orderedSearches.map((search) => {
               const newCount = newMatchesMap.get(search.id) ?? 0;
               const searchLabel = search.query || t('searches.filteredSearch', { defaultValue: 'Filtered search' });
               const checkedLabel = relativeTime(search.lastCheckedAt, t);
@@ -526,6 +546,26 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                         <AppIcon name="refresh-outline" size="md" color="textMuted" decorative />
                       </AnimatedPressable>
                     )}
+                    <AnimatedPressable
+                      style={styles.actionBtn}
+                      onPress={() => handleTogglePin(search.id)}
+                      disabled={search.syncStatus !== 'confirmed'}
+                      accessibilityState={{ disabled: search.syncStatus !== 'confirmed', selected: search.isPinned === true }}
+                      accessibilityLabel={search.isPinned === true ? t('searches.unpinA11y') : t('searches.pinA11y')}
+                      accessibilityRole="button"
+                    >
+                      {/* Raw glyph pair (not a concept): the registry's `pin`
+                          noun is 'pin-outline'/'pin' and its authored description
+                          is conversation-pinning — this is the same glyph reached
+                          by name, the way the refresh/checkmark glyphs in this
+                          row are. Filled = pinned (S1: icon/state change only). */}
+                      <AppIcon
+                        name={search.isPinned === true ? 'pin' : 'pin-outline'}
+                        size="md"
+                        color={search.isPinned === true ? 'brand' : 'textMuted'}
+                        decorative
+                      />
+                    </AnimatedPressable>
                     <AnimatedPressable
                       style={styles.actionBtn}
                       onPress={() => handleToggleAlerts(search.id)}

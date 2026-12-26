@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   list: vi.fn(),
   remove: vi.fn(),
   setAlerts: vi.fn(),
+  setPin: vi.fn(),
 }));
 
 vi.mock('../services/savedSearchesApi', () => ({
@@ -23,6 +24,7 @@ vi.mock('../services/savedSearchesApi', () => ({
   upsertSavedSearch: h.upsert,
   deleteSavedSearch: h.remove,
   setSavedSearchAlertsEnabled: h.setAlerts,
+  setSavedSearchPinned: h.setPin,
 }));
 
 import { useStore } from '../store/useStore';
@@ -58,6 +60,7 @@ describe('useStore.addSavedSearch — full-selection dedupe', () => {
     h.list.mockReset();
     h.remove.mockReset();
     h.setAlerts.mockReset();
+    h.setPin.mockReset();
     // Echo the caller's id back — the store adopts remote.id only when the
     // server resolves a different canonical row, which is not what these
     // cases exercise.
@@ -627,5 +630,55 @@ describe('useStore.addSavedSearch — full-selection dedupe', () => {
     expect(searches.find((search) => search.id === 'local-new-shoes')?.filters).toMatchObject({
       conditions: ['New'], categories: ['shoes'], futureFacet: { finish: 'matte' },
     });
+  });
+
+  // Migration 432 (eBay PinSearchMutation grammar, OBSERVED via REA) — the
+  // pin mutation follows the alerts toggle's offline discipline exactly:
+  // optimistic flip, server-confirmed value wins, rollback on failure, and a
+  // pin write never touches the alert state.
+  it('toggleSavedSearchPin flips optimistically and confirms the server row — alerts untouched', async () => {
+    useStore.setState({ savedSearches: [{
+      ...savedSearch(), id: 'remote-m', createdAt: '2026-10-01T00:00:00Z',
+      alertsEnabled: true, isPinned: false, syncStatus: 'confirmed',
+    }] });
+    h.setPin.mockResolvedValueOnce({ id: 'remote-m', isPinned: true });
+
+    const result = await useStore.getState().toggleSavedSearchPin('remote-m');
+
+    expect(result.status).toBe('confirmed');
+    expect(h.setPin).toHaveBeenCalledWith('remote-m', true);
+    expect(h.setAlerts).not.toHaveBeenCalled();
+    const row = useStore.getState().savedSearches[0];
+    expect(row.isPinned).toBe(true);
+    expect(row.alertsEnabled).toBe(true);
+    expect(row.syncStatus).toBe('confirmed');
+  });
+
+  it('a failed pin rolls back to the server pin state', async () => {
+    useStore.setState({ savedSearches: [{
+      ...savedSearch(), id: 'remote-m', createdAt: '2026-10-01T00:00:00Z',
+      alertsEnabled: true, isPinned: false, syncStatus: 'confirmed',
+    }] });
+    h.setPin.mockRejectedValueOnce(new Error('pin failed'));
+
+    await expect(useStore.getState().toggleSavedSearchPin('remote-m')).rejects.toThrow('pin failed');
+
+    const row = useStore.getState().savedSearches[0];
+    expect(row.isPinned).toBe(false);
+    expect(row.syncStatus).toBe('confirmed');
+  });
+
+  it('an unpin carries the previous pinned state through rollback', async () => {
+    useStore.setState({ savedSearches: [{
+      ...savedSearch(), id: 'remote-m', createdAt: '2026-10-01T00:00:00Z',
+      alertsEnabled: true, isPinned: true, syncStatus: 'confirmed',
+    }] });
+    h.setPin.mockRejectedValueOnce(new Error('pin failed'));
+
+    await expect(useStore.getState().toggleSavedSearchPin('remote-m')).rejects.toThrow('pin failed');
+
+    expect(h.setPin).toHaveBeenCalledWith('remote-m', false);
+    const row = useStore.getState().savedSearches[0];
+    expect(row.isPinned).toBe(true);
   });
 });

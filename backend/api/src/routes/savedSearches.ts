@@ -108,8 +108,16 @@ const createSavedSearchSchema = z
   );
 
 const patchSavedSearchSchema = z.object({
-  alertsEnabled: z.boolean(),
-});
+  // Both fields optional, at least one required: the alerts toggle and the
+  // pin (eBay PinSearchMutation grammar, OBSERVED via REA) are independent
+  // concerns on the same row - a pin write must never silently reset the
+  // alert state (and vice versa) the way a single required field would.
+  alertsEnabled: z.boolean().optional(),
+  pinned: z.boolean().optional(),
+}).refine(
+  (v) => v.alertsEnabled !== undefined || v.pinned !== undefined,
+  { message: 'Provide alertsEnabled or pinned' },
+);
 
 const savedSearchParamsSchema = z.object({
   searchId: z.string().min(2).max(120),
@@ -122,6 +130,9 @@ type SavedSearchRow = {
   filters: Record<string, unknown>;
   alerts_enabled: boolean;
   last_notified_at: string | null;
+  // Migration 432 - non-null means pinned; also the pin ordering key
+  // (most recently pinned first). Null on every pre-migration row.
+  pinned_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -133,6 +144,12 @@ function toSavedSearchPayload(row: SavedSearchRow) {
     filters: row.filters ?? {},
     alertsEnabled: row.alerts_enabled,
     lastNotifiedAt: row.last_notified_at,
+    // Migration 432 - the pin state and its stamp; the client renders the
+    // pin ordering from these (null = not pinned, fail closed).
+    // Loose != null: a pre-migration fake/row shape without the field at all
+    // must fail closed to 'not pinned', never true.
+    isPinned: row.pinned_at != null,
+    pinnedAt: row.pinned_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -463,10 +480,12 @@ export const registerSavedSearchRoutes = ({
 
     const result = await db.query<SavedSearchRow>(
       `SELECT id, user_id, query, filters, alerts_enabled,
-              last_notified_at, created_at, updated_at
-         FROM saved_searches
+              last_notified_at, pinned_at, created_at, updated_at
+        FROM saved_searches
         WHERE user_id = $1
-        ORDER BY created_at DESC
+        -- Migration 432: pinned searches lead, most recently pinned first;
+        -- unpinned rows keep the created_at order they always had.
+        ORDER BY pinned_at DESC NULLS LAST, created_at DESC
         LIMIT 200`,
       [actorUserId],
     );
@@ -542,7 +561,7 @@ export const registerSavedSearchRoutes = ({
     const dedupeKey = computeDedupeKey(payload.query, filters);
     const returning =
       `RETURNING id, user_id, query, filters, alerts_enabled,
-                last_notified_at, created_at, updated_at`;
+                last_notified_at, pinned_at, created_at, updated_at`;
 
     // When the client sends an id it owns, this is a sync of an existing
     // search (e.g. re-saving the same query with updated filters — the
@@ -648,11 +667,18 @@ export const registerSavedSearchRoutes = ({
 
     const result = await db.query<SavedSearchRow>(
       `UPDATE saved_searches
-          SET alerts_enabled = $3, updated_at = NOW()
+          -- Migration 432: each field updates only when the request carries
+          -- it, so a pin write never resets the alert state (and the
+          -- reverse). Pinned = stamped NOW(); unpinned = back to NULL.
+          SET alerts_enabled = COALESCE($3, alerts_enabled),
+              pinned_at = CASE WHEN $4::boolean IS TRUE THEN NOW()
+                               WHEN $4::boolean IS FALSE THEN NULL
+                               ELSE pinned_at END,
+              updated_at = NOW()
         WHERE id = $1 AND user_id = $2
         RETURNING id, user_id, query, filters, alerts_enabled,
-                  last_notified_at, created_at, updated_at`,
-      [searchId, actorUserId, payload.alertsEnabled],
+                  last_notified_at, pinned_at, created_at, updated_at`,
+      [searchId, actorUserId, payload.alertsEnabled ?? null, payload.pinned ?? null],
     );
 
     if (!result.rowCount) {

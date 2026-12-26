@@ -325,6 +325,68 @@ inspection of `ProductShippingReturns` returned R8-stripped members (`A00`–`A0
 
 ---
 
+## 6b. Round 5 (goal-driven continuation) — eBay saved-search pin + fresh-artifact sweeps
+
+**Artifact sweeps (no new provider runs; retained evidence re-read):**
+
+- **Robinhood 2026.45.1 screens registry** (`capture/rea-audit/robinhood_screens.txt`, 1,781 screen
+  names) — swept for marketplace-relevant flows: `PRICE_ALERT_EDITOR` / `WATCHLIST_*` (ThryftVerse has
+  price alerts + co-own watchlists — parity), `BROKERAGE/CRYPTO_STATEMENT_*` (ThryftVerse has
+  `SellerTaxStatementScreen` + the tax-statement surface — parity shape), `ABANDON_CART_BOTTOM_SHEET`
+  (Robinhood-specific; ThryftVerse mobile has no persistent bag — product-scope, not a parity defect).
+- **Coinbase 14.42.24** (`capture/rea-audit/cb_onboarding.json`, evidence `ev_12ef806f…`) — the
+  onboarding class search retained from the auth-audit campaign; re-read as context only, no new claim.
+- **TikTok 40.6.3 live vocabulary** — the `anchor` hits are overwhelmingly multi-guest/competition
+  noise; the commerce anchors (`CreatorAnchorContent`, `ShowcaseAnchorApi`) are showcase/shop-the-post
+  surface = round-4 verdict I4 (product-scope), unchanged.
+
+### 6b.1 New row — eBay saved-search pin (OBSERVED class names)
+
+The eBay 6.280.0.4 inventory carries the full saved-search mutation set:
+`FollowSavedSearchMutation`, `UnfollowSavedSearchMutation`, `UpdateSavedSearchMutation`,
+**`PinSearchMutation` / `UnpinSearchMutation`**, `MarkSavedSearchViewedMutation`,
+`MarkSavedSearchNotificationsClearedMutation`, plus `PriceDropSignalFragment`.
+
+ThryftVerse state (verified in source): `saved_searches` (migration 289) carries `alerts_enabled` +
+`last_notified_at` only; `GET /users/me/saved-searches` ordered purely `created_at DESC` — the
+searches a buyer runs most sank as new saves arrived, with no way to keep them on top. The viewed/cleared
+grammar is already covered locally (`lastCheckedAt`, the Depop DEP-053 stamp on open) and by the
+notification centre's read state.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| E6 | eBay `PinSearchMutation`/`UnpinSearchMutation` | no pin field, no pin ordering | **Gap → IMPLEMENTED round 5** (below) |
+| E7 | eBay `MarkSavedSearchViewed*`/`NotificationsCleared*` | local `lastCheckedAt` on open + notification-centre read state | **Parity (functional)** |
+| E8 | eBay `PriceDropSignalFragment` (server-driven marketing signal) | user-set price alerts + saved-search match alerts | **Product-scope** — a different mechanism (server merchandising signal vs buyer-declared alert); not a parity defect |
+
+**Round 5 implemented — E6, the saved-search pin (full-stack slice):**
+
+- `backend/api/src/db/migrations/432_saved_search_pinned.sql` (+down) — `saved_searches.pinned_at
+  TIMESTAMPTZ`; non-null IS the pin state and the ordering key (most recently pinned first), so one
+  column carries both; NULL on every pre-migration row (fail-closed).
+- `PATCH /users/me/saved-searches/:id` — schema now takes `alertsEnabled` and/or `pinned` (at least
+  one; an empty body is a 400). The UPDATE preserves each column the request omits
+  (`COALESCE($3, alerts_enabled)`) — a pin write can never silently reset the alert state, the exact
+  defect a single required field would have introduced.
+- `GET` list orders `pinned_at DESC NULLS LAST, created_at DESC`; every projection carries
+  `isPinned`/`pinnedAt`.
+- Mobile store: `toggleSavedSearchPin` follows the alerts toggle's offline discipline exactly —
+  optimistic flip, server-confirmed value wins, rollback to the server pin state on failure, queued
+  when offline (`pendingAction: 'pin'`).
+- `SavedSearchesScreen` — a pin action per row (registry `pin` glyph pair, filled = pinned, S1
+  feedback only) and a stable client-side sort so an optimistic pin re-orders immediately; the
+  hydrated server order is respected by the hydrate merge.
+- i18n: `searches.pinA11y` / `unpinA11y` / `pinFailedTitle` in en (the `closet.searches` block is
+  en-only like its alert siblings — EN fallback).
+- Tests: 4 backend route tests (pin keeps alerts via COALESCE, unpin clears, empty payload 400s
+  with zero queries, GET ordering) + 3 store tests (optimistic confirm, failed-pin rollback both
+  directions, alerts untouched). 28/28 backend route tests and 31/31 store tests pass.
+
+**Matrix state after round 5:** 15 parity · 4 implemented (D6, P3, I1, E6) · 8 backend-blocked ·
+4 product-scope · 1 not-evaluable.
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the
