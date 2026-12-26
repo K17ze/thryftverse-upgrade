@@ -473,6 +473,7 @@ export default function AppNavigator() {
       <Stack.Screen name="AccountSettings" getComponent={() => require('../screens/AccountSettingsScreen').default} />
       <Stack.Screen name="AccountControl" getComponent={() => require('../screens/AccountControlScreen').default} />
       <Stack.Screen name="SavedAddresses" getComponent={() => require('../screens/SavedAddressesScreen').default} />
+      <Stack.Screen name="ReturnAddress" getComponent={() => require('../screens/ReturnAddressScreen').default} />
       <Stack.Screen name="Payments" getComponent={() => require('../screens/PaymentsScreen').default} />
       <Stack.Screen name="PushNotifications" getComponent={() => require('../screens/PushNotificationsScreen').default} />
       <Stack.Screen name="HelpSupport" getComponent={() => require('../screens/HelpSupportScreen').default} />

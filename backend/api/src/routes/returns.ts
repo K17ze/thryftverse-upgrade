@@ -532,6 +532,16 @@ interface ReturnCaseRow {
    */
   seller_holiday_mode?: boolean | null;
   seller_holiday_mode_until?: string | null;
+  /**
+   * Present only on the order-side case read, which joins the seller's declared
+   * return address (migration 436) so an approved return can name where the
+   * parcel goes back to. Absence of these keys is not a claim that the seller
+   * has none — see serializeReturnCase / sellerReturnAddressOf.
+   */
+  seller_return_address_name?: string | null;
+  seller_return_address_street?: string | null;
+  seller_return_address_city?: string | null;
+  seller_return_address_postcode?: string | null;
 }
 
 /**
@@ -1214,7 +1224,31 @@ function serializeReturnCase(row: ReturnCaseRow) {
      *  carry them. Rendered by the buyer's case card, which never forms its own
      *  opinion about the seller's absence. */
     sellerAway: sellerAwayOf(row),
+    /** The seller's declared return destination (migration 436), resolved from
+     *  the joined address row; null when the seller declared none or this read
+     *  did not carry the columns. A surface says nothing about a null address —
+     *  it never invents one (§11). */
+    sellerReturnAddress: sellerReturnAddressOf(row),
   };
+}
+
+/**
+ * The seller's declared return address as the case read carries it — null when
+ * the read did not join the address, the seller declared none, or any leg of
+ * the row is missing (a partial row is not an address). Never fabricated.
+ */
+function sellerReturnAddressOf(row: ReturnCaseRow): {
+  name: string;
+  street: string;
+  city: string;
+  postcode: string;
+} | null {
+  const name = row.seller_return_address_name?.trim() ?? '';
+  const street = row.seller_return_address_street?.trim() ?? '';
+  const city = row.seller_return_address_city?.trim() ?? '';
+  const postcode = row.seller_return_address_postcode?.trim() ?? '';
+  if (!name || !street || !city || !postcode) return null;
+  return { name, street, city, postcode };
 }
 
 function serializeEvent(row: ReturnCaseEventRow) {
@@ -1745,9 +1779,18 @@ export function registerReturnRoutes({
                 rc.operator_id, rc.operator_reason,
                 rc.created_at::text, rc.updated_at::text,
                 u.holiday_mode AS seller_holiday_mode,
-                u.holiday_mode_until::text AS seller_holiday_mode_until
+                u.holiday_mode_until::text AS seller_holiday_mode_until,
+                -- The seller's declared return destination (migration 436):
+                -- where a buyer sends an approved return. LEFT JOIN — a seller
+                -- without a declared address must never drop the case; the
+                -- serializer yields null and the surface says nothing.
+                sra.name AS seller_return_address_name,
+                sra.street AS seller_return_address_street,
+                sra.city AS seller_return_address_city,
+                sra.postcode AS seller_return_address_postcode
          FROM return_cases rc
          LEFT JOIN users u ON u.id = rc.seller_id
+         LEFT JOIN seller_return_addresses sra ON sra.user_id = rc.seller_id
          WHERE rc.order_id = $1
          -- An order can hold more than one case: a request the buyer withdrew
          -- frees the slot for another one (returnCaseOccupiesOrderSql). The case
@@ -3705,6 +3748,100 @@ export function registerReturnRoutes({
     } finally {
       client.release();
     }
+  });
+
+  // ── Seller return address (migration 436) ───────────────────────────────
+  // The seller's declared return destination — where a buyer sends an approved
+  // return. Owner-only writes; disclosed to a buyer only through the
+  // order-side case read (participant-gated). A seller without one yields null
+  // everywhere — fail-closed, never fabricated (§11).
+
+  // GET /users/me/return-address — the seller's own declared address, or null.
+  app.get('/users/me/return-address', async (request, reply) => {
+    const authUserId = resolveAuthenticatedUserId(request);
+    if (!authUserId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const result = await db.query<{
+      name: string;
+      street: string;
+      city: string;
+      postcode: string;
+    }>(
+      `SELECT name, street, city, postcode
+       FROM seller_return_addresses
+       WHERE user_id = $1
+       LIMIT 1`,
+      [authUserId],
+    );
+
+    if (!result.rowCount) {
+      return { ok: true, address: null };
+    }
+    const row = result.rows[0];
+    return {
+      ok: true,
+      address: { name: row.name, street: row.street, city: row.city, postcode: row.postcode },
+    };
+  });
+
+  // PUT /users/me/return-address — declare or replace the address (upsert on
+  // the owner-unique key). The response echoes the stored row so the client
+  // never has to guess what landed.
+  const returnAddressBodySchema = z.object({
+    name: z.string().trim().min(1).max(120),
+    street: z.string().trim().min(1).max(240),
+    city: z.string().trim().min(1).max(120),
+    postcode: z.string().trim().min(2).max(16),
+  });
+
+  app.put('/users/me/return-address', async (request, reply) => {
+    const authUserId = resolveAuthenticatedUserId(request);
+    if (!authUserId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const parsed = returnAddressBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      reply.code(400);
+      return { ok: false, error: 'Return address fields are invalid' };
+    }
+    const address = parsed.data;
+
+    await ensureUserExists(authUserId);
+    await db.query(
+      `INSERT INTO seller_return_addresses (user_id, name, street, city, postcode)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id) DO UPDATE
+       SET name = EXCLUDED.name,
+           street = EXCLUDED.street,
+           city = EXCLUDED.city,
+           postcode = EXCLUDED.postcode,
+           updated_at = NOW()`,
+      [authUserId, address.name, address.street, address.city, address.postcode],
+    );
+
+    return { ok: true, address };
+  });
+
+  // DELETE /users/me/return-address — remove the declaration. Removing it is
+  // honest: case reads then yield null and surfaces say nothing about a
+  // destination. `removed` says whether a row was actually there.
+  app.delete('/users/me/return-address', async (request, reply) => {
+    const authUserId = resolveAuthenticatedUserId(request);
+    if (!authUserId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const result = await db.query(
+      `DELETE FROM seller_return_addresses WHERE user_id = $1`,
+      [authUserId],
+    );
+    return { ok: true, removed: (result.rowCount ?? 0) > 0 };
   });
 
   // GET /users/me/return-cases

@@ -207,6 +207,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Closet: 'closet',
       NotificationsList: 'notifications',
       SavedAddresses: 'addresses',
+      ReturnAddress: 'return-address',
       Payments: 'payments',
       HelpSupport: 'help',
       Verification: 'verification',

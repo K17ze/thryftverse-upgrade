@@ -858,6 +858,66 @@ A creator could SEE tags on frames but never CREATE or REMOVE one.
 - Status: **IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING** (no live backend/device in session).
 ---
 
+## 6m. Round 16 (goal-driven continuation) — the seller return address (eBay primary-return-address grammar)
+
+This round scanned the eBay resource dump's returns/labels family and found a genuine gap in
+our OWN returns department: the return-case engine is deep (request → evidence → decision →
+reverse-shipment → receipt → inspection → remedy → appeal → withdraw), but a buyer with an
+approved return had NOWHERE to send the item — no return address exists anywhere in the
+stack. eBay's grammar is explicit about it: `addresses_primary_return_address`,
+`addresses_set_as_primary_return` — the seller declares where returns go.
+
+### Grammars scanned this round
+
+| Surface | Reference grammar | Verdict |
+|---|---|---|
+| eBay returns/addresses | `addresses_primary_return_address`, `addresses_set_as_primary_return`, `addresses_label_provided/recommended` | **GAP FOUND + IMPLEMENTED** — the return-case engine had no destination fact |
+| Robinhood withdrawals | `transfer_withdrawal_insufficient_balance_title/message`, `close_position_estimated_payout_label` | **CHECKED, NOT A GAP** — ThryftVerse's withdrawal quote is thorough (corridor limits, transparent fee lines, net validation); balance is deliberately checked at the burn step, and the payout projection was judged too risky to add while settlement-side mechanics are still evolving (the order view's own coupon comment records that follow-up) |
+| Depop bundles | `bundle_discount_*`, `bundle_shipping_*`, `bag_bundle_add_for_free_shipping` | **PARITY** — the bundle system is fully implemented (W26-B: `bundleListingIds` purchase-evidence validation, BundleBag projection, anchor rule mirroring the server, combined postage migration 354) |
+| eBay auctions | `live_commerce_bid_rejected_*`, `listing_form_recommended_starting_bid`, proxy/reserve families | **PARITY** — proxy bidding, pre-bids, second-chance offers, retraction, honest rejection codes (AUCTION_ENDED et al.) all exist |
+
+### The gap
+
+A return case tracks `return_carrier`, `return_tracking_number` and `return_label_url` — the
+parcel's facts — but nothing says WHERE the parcel goes. The buyer's approved return had no
+destination, and the seller had no way to declare one. The `user_addresses` book is a buyer
+delivery book (and an order address must never double as a return destination — a seller's
+return handling location is their declaration, not their checkout default).
+
+### Implementation (seller return address, end to end)
+
+- Migration 436 `seller_return_addresses` — one row per seller (owner-unique key = the upsert
+  identity), name/street/city/postcode with the same char bounds the schema enforces.
+- Backend routes (returns.ts): `GET/PUT/DELETE /users/me/return-address` (owner-only; the PUT
+  upserts and echoes the stored row), and the order-side case read now LEFT JOINs the address
+  exactly like it joins the seller's holiday-mode facts — `sellerReturnAddress` on the
+  serialized case, null when the seller declared none or the read did not carry it.
+  `sellerReturnAddressOf` refuses a partial row: a fragment is not an address.
+- `returnsApi.ts` — `SellerReturnAddress` type + `getMyReturnAddress`/`saveMyReturnAddress`/
+  `deleteMyReturnAddress`; `ReturnCase.sellerReturnAddress`.
+- `ReturnAddressScreen.tsx` (new) + route registration (types ×2, AppNavigator, linking) +
+  Settings → Buying & selling → 'Return address' row. One honest form: pre-filled when a
+  declaration exists, empty when it does not; save upserts; remove clears (confirmation sheet).
+  Client bounds mirror the server schema — the server's are the authority.
+- `ReturnCaseCard.tsx` — the buyer-facing block, approved-only and buyer-only: the declared
+  address under 'Return to', or the honest pending line when the seller declared none. Never a
+  fabricated destination (§11 fail-closed).
+- i18n: `returns.returnAddress.*` (screen) + `orders.returnCase.returnTo/returnAddressPending`
+  + `settings.rows.returnAddress*` (EN per the partial-locale pattern).
+- Tests: `returnCaseDestination.test.tsx` (new, 4 tests) — address shown to a buyer on an
+  approved case; honest pending line when undeclared; absent on other statuses; absent for a
+  non-buyer reader.
+
+### Verification
+
+- Frontend `tsc` clean; backend `tsc` clean.
+- Backend returns tests 114/114 (refundDepth + sellerAway — both exercise the case-read
+  machinery the JOIN rides). Frontend: destination suite 4/4 + shipping-returns disclosure 4/4
+  + checkout-returns trust + i18n integrity green (54/54 across the five suites).
+- Status: **IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING** (no live backend/device in session;
+  migration 436 awaits a live run).
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

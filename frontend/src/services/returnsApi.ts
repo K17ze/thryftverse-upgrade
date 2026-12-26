@@ -214,6 +214,26 @@ export interface ReturnCase {
    * does not extend it.
    */
   sellerAway?: { active: boolean; until: string | null } | null;
+  /**
+   * The seller's declared return destination (migration 436) — where the buyer
+   * sends an approved return. Carried by the order-side case read only, and
+   * null/absent means "not read here, or the seller declared none": a surface
+   * says nothing about it rather than inventing an address (§11).
+   */
+  sellerReturnAddress?: SellerReturnAddress | null;
+}
+
+/**
+ * A seller's declared return address (GET/PUT/DELETE /users/me/return-address).
+ * One per seller; the save replaces it. Mirrors backend
+ * routes/returns.ts returnAddressBodySchema — the server trims and bounds every
+ * field, and the CHECK constraints in migration 436 are the durable floor.
+ */
+export interface SellerReturnAddress {
+  name: string;
+  street: string;
+  city: string;
+  postcode: string;
 }
 
 export interface ReturnCaseEvent {
@@ -722,4 +742,34 @@ export async function withdrawReturnCase(
       body: JSON.stringify({ reason, note: note?.trim() || undefined }),
     },
   );
+}
+
+// ── Seller return address (migration 436) ─────────────────────────────────
+// The seller's declared return destination. Owner-scoped reads/writes; the
+// buyer sees one only through the order-side case read
+// (ReturnCase.sellerReturnAddress). `address: null` is the honest undeclared
+// state — callers render nothing, never a fabricated destination.
+
+/** GET /users/me/return-address — the signed-in seller's declared address, or null. */
+export async function getMyReturnAddress(): Promise<{
+  ok: true;
+  address: SellerReturnAddress | null;
+}> {
+  return fetchJson('/users/me/return-address');
+}
+
+/** PUT /users/me/return-address — declare or replace the address (upsert). */
+export async function saveMyReturnAddress(
+  address: SellerReturnAddress,
+): Promise<{ ok: true; address: SellerReturnAddress }> {
+  return fetchJson('/users/me/return-address', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(address),
+  });
+}
+
+/** DELETE /users/me/return-address — remove the declaration. */
+export async function deleteMyReturnAddress(): Promise<{ ok: true; removed: boolean }> {
+  return fetchJson('/users/me/return-address', { method: 'DELETE' });
 }

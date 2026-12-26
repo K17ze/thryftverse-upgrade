@@ -26,6 +26,12 @@ export function SettingsBuyingSellingSection() {
         isFirst
       />
       <SettingsRow
+        icon="return-down-back-outline"
+        title={ts('rows.returnAddress')}
+        subtitle={ts('rows.returnAddressSubtitle')}
+        onPress={() => navigation.navigate('ReturnAddress')}
+      />
+      <SettingsRow
         icon="card"
         title={ts('rows.paymentMethods')}
         subtitle={savedPaymentMethod ? savedPaymentMethod.label : ts('rows.noneSaved')}

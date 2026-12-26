@@ -228,6 +228,31 @@ export function ReturnCaseCard({
         onOpenLabel={onOpenLabel}
       />
 
+      {/* Where an approved return goes back — the seller's declared return
+          address (migration 436), carried by this same case read. Buyer-facing
+          and approved-only: that is the state where a destination is needed.
+          Fail-closed — a seller who declared none gets the honest line, never a
+          fabricated address (§11). */}
+      {isBuyer && returnCase.status === 'approved' ? (
+        returnCase.sellerReturnAddress ? (
+          <View>
+            <Text style={[styles.sub, themed.sub]}>{t('returnCase.returnTo')}</Text>
+            <Text style={[styles.body, themed.body]}>
+              {[
+                returnCase.sellerReturnAddress.name,
+                returnCase.sellerReturnAddress.street,
+                returnCase.sellerReturnAddress.city,
+                returnCase.sellerReturnAddress.postcode,
+              ].join(', ')}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.body, themed.body]}>
+            {t('returnCase.returnAddressPending')}
+          </Text>
+        )
+      ) : null}
+
       {/* Role/state-legal transitions — the server still re-validates; the
           card only surfaces moves the current status permits. */}
       {onAction ? (
