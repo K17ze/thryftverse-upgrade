@@ -17,6 +17,14 @@ describe('native transfer recovery persistence',()=>{
     await disk.setItem(transferAttemptKey('owner-c'),JSON.stringify({owner:'owner-c',command:{...command,quoteId:'q',sourceCurrency:'GBP',sourceAmountMinor:'100'}}));
     await expect(readTransferAttempt(disk,'owner-c')).rejects.toThrow('invalid');
   });
+  it('carries the memo through the durable attempt — a resume replays the reviewed write (migration 433)',async()=>{
+    const disk=storage();
+    const withMemo:TransferCommand={beneficiaryId:'beneficiary',quoteId:'fx-quote',idempotencyKey:'transfer-attempt-2',memo:'Rent — October'};
+    await persistTransferAttempt(disk,'owner-a',withMemo);
+    const recovered=await readTransferAttempt(disk,'owner-a');
+    expect(recovered).toEqual(withMemo);
+    expect(recovered?.memo).toBe('Rent — October');
+  });
   it('clears only explicit transactional domain rejections; unknown outcomes stay recoverable',async()=>{
     const definitive=Object.assign(new Error('expired'),{status:409,details:{code:'FX_QUOTE_EXPIRED'}});
     expect(isDefinitiveTransferRejection(definitive)).toBe(true);

@@ -69,6 +69,10 @@ export interface TransferPayload {
   uetr: string | null;
   failureCode: string | null;
   failureMessage: string | null;
+  /** Migration 433 — the sender's short memo for the wire, verbatim as
+   *  written. Optional on the type because pre-migration rows carry no value;
+   *  the server projects null when there is none. */
+  memo?: string | null;
   idempotencyKey: string | null;
   txId: string | null;
   fundedAt: string | null;

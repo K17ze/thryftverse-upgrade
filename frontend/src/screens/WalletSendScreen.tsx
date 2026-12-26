@@ -27,6 +27,9 @@ import {resolveTransferStatusTone} from '../components/wallet/sendTransferViewMo
 // plain-language status instead of the raw id/state pair.
 const TRANSFER_STATUS_KEYS={QUOTE:'wallet.transfer.status.quote',AWAITING_FUNDS:'wallet.transfer.status.awaitingFunds',FUNDED:'wallet.transfer.status.funded',PROCESSING:'wallet.transfer.status.processing',CONVERTED:'wallet.transfer.status.converted',PAID_OUT:'wallet.transfer.status.paidOut',DELIVERED:'wallet.transfer.status.delivered',BOUNCED:'wallet.transfer.status.bounced',REFUNDED:'wallet.transfer.status.refunded',CANCELLED:'wallet.transfer.status.cancelled',FAILED:'wallet.transfer.status.failed'} as const;
 type TransferStatusKey=keyof typeof TRANSFER_STATUS_KEYS;
+// Migration 433 — the one memo ceiling: the server column's char_length CHECK
+// and the route's zod schema are the same 140; this counter states it.
+const TRANSFER_MEMO_MAX_LENGTH=140;
 const humanize=(value:string)=>{const spaced=value.toLowerCase().replace(/_/g,' ');return spaced.charAt(0).toUpperCase()+spaced.slice(1);};
 
 // WalletSendScreen — send money to a beneficiary. Presentation follows the
@@ -45,6 +48,9 @@ export default function WalletSendScreen({navigation}:NativeStackScreenProps<Roo
   const cache=useQueryClient();const lock=useRef(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [recipientId,setRecipientId]=useState(''),[source,setSource]=useState('GBP'),[amount,setAmount]=useState('');
+  // Migration 433 — the sender's optional memo. Rides the command (and the
+  // durable attempt) so a reviewed transfer is the one that commits, memo included.
+  const [memo,setMemo]=useState('');
   const [review,setReview]=useState<{command:Command;quote:FxQuotePayload|null;name:string}|null>(null);
   const [pending,setPending]=useState<Command|null>(null),[recoveryLoaded,setRecoveryLoaded]=useState(false),[receipt,setReceipt]=useState<TransferPayload|null>(null);
   const [editingRecipient,setEditingRecipient]=useState(false),[displayName,setDisplayName]=useState(''),[legalName,setLegalName]=useState(''),[country,setCountry]=useState('GB'),[currency,setCurrency]=useState('GBP');
@@ -103,10 +109,13 @@ export default function WalletSendScreen({navigation}:NativeStackScreenProps<Roo
   // gave. Status is a distinct object with its own tone — the send surface's
   // answer to "withdrawal states visually distinct" — not a word inside a
   // concatenated sentence.
-  const transferRow=(transfer:TransferPayload)=><View style={styles.transferRow} accessibilityRole={receipt&&transfer.id===receipt.id?'alert':'text'} accessibilityLabel={`${transferRef(transfer.id)}, ${transferStatus(transfer.state)}, ${formatMinorAmount(transfer.targetAmountMinor,transfer.targetCurrency)}${transfer.failureMessage?`, ${transfer.failureMessage}`:''}`}>
+  // Migration 433 — the memo is part of the row stated identity: the label
+  // says what the payment was for, the same object the amounts and status are.
+  const transferRow=(transfer:TransferPayload)=><View style={styles.transferRow} accessibilityRole={receipt&&transfer.id===receipt.id?'alert':'text'} accessibilityLabel={`${transferRef(transfer.id)}, ${transferStatus(transfer.state)}, ${formatMinorAmount(transfer.targetAmountMinor,transfer.targetCurrency)}${transfer.memo?`, memo: ${transfer.memo}`:''}${transfer.failureMessage?`, ${transfer.failureMessage}`:''}`}>
     <View style={styles.transferMain}>
       <Text style={[styles.transferRef,{color:colors.textMuted}]}>{transferRef(transfer.id)}</Text>
       <Text style={[styles.transferAmount,{color:colors.textPrimary}]}>{formatMinorAmount(transfer.sourceAmountMinor,transfer.sourceCurrency)} → {formatMinorAmount(transfer.targetAmountMinor,transfer.targetCurrency)}</Text>
+      {transfer.memo?<Text style={[styles.transferMemo,{color:colors.textSecondary}]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{transfer.memo}</Text>:null}
       {transfer.failureMessage?<Text style={[styles.transferFailure,{color:colors.dangerText}]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{transfer.failureMessage}</Text>:null}
     </View>
     <Text style={[styles.transferStatus,{color:colors[resolveTransferStatusTone(transfer.state)]}]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>{transferStatus(transfer.state)}</Text>
@@ -141,13 +150,20 @@ export default function WalletSendScreen({navigation}:NativeStackScreenProps<Roo
           {balances.isLoading&&<ActivityIndicator size="small" color={colors.brand}/>}
           <View style={styles.section}>{pockets.map(p=><View key={p.currency}>{button(`${p.currency} · ${formatMinorAmount(p.balanceMinor,p.currency)}`,()=>{setSource(p.currency);setReview(null);},p.balanceMinor<=0,source===p.currency)}</View>)}</View>
           {input(t('wallet.send.amountToSend'),amount,value=>{setAmount(value);setReview(null);},true)}
+          {/* Migration 433 — the memo field: one quiet optional input in the
+              same grammar as the amount field. The counter appears only once
+              typed (the budget is real, not chrome); the ceiling is the server's
+              char_length CHECK, so the write can never exceed what it states. */}
+          <View style={styles.field}><Text style={[styles.fieldLabel,{color:colors.textSecondary}]}>{t('wallet.send.memoLabel')}</Text><TextInput accessibilityLabel={t('wallet.send.memoA11y')} value={memo} onChangeText={value=>{setMemo(value);setReview(null);}} editable={!busy&&!pending} maxLength={TRANSFER_MEMO_MAX_LENGTH} placeholder={t('wallet.send.memoPlaceholder')} placeholderTextColor={colors.textMuted} autoCapitalize="sentences" style={[styles.input,{color:colors.textPrimary,borderColor:colors.border}]}/>{memo.length>0?<Text style={[styles.memoCounter,{color:colors.textMuted}]}>{memo.length}/{TRANSFER_MEMO_MAX_LENGTH}</Text>:null}</View>
           {button(t('wallet.send.reviewTransfer'),()=>void run(async()=>{
             if(!selected)throw new Error(t('wallet.send.chooseRecipient'));
             const minor=decimalToMinor(amount,source),pocket=pockets.find(p=>p.currency===source);
             if(BigInt(minor)<=0n||!pocket||BigInt(minor)>BigInt(pocket.balanceMinor))throw new Error(t('wallet.send.amountOutOfRange'));
             const quote=source!==selected.currency?(await createFxQuote({sourceCurrency:source,targetCurrency:selected.currency,fixedSide:'source',amountMinor:minor,idempotencyKey:randomUUID()})).quote:null;
             if(!current())return;
-            setReview({name:selected.displayName,quote,command:{beneficiaryId:selected.id,idempotencyKey:randomUUID(),...(quote?{quoteId:quote.id}:{sourceCurrency:source,sourceAmountMinor:minor})}});
+            // Migration 433 — the memo rides the command; an empty memo is no
+            // memo (the field is dropped, the server stores NULL).
+            setReview({name:selected.displayName,quote,command:{beneficiaryId:selected.id,idempotencyKey:randomUUID(),...(quote?{quoteId:quote.id}:{sourceCurrency:source,sourceAmountMinor:minor}),...(memo.trim()?{memo:memo.trim()}:{})}});
           }),!selected||!amount||!recoveryLoaded)}
           {review&&<View style={[styles.section,styles.reviewBlock,{borderColor:colors.border}]}>
             <Text style={[styles.reviewLine,{color:colors.textPrimary}]} accessibilityRole="text">{review.quote?t('wallet.send.reviewQuoteLine',{name:review.name,source:formatMinorAmount(review.quote.sourceAmountMinor,review.quote.sourceCurrency),target:formatMinorAmount(review.quote.targetAmountMinor,review.quote.targetCurrency),fee:formatMinorAmount(review.quote.feeMinor,review.quote.feeCurrency),rate:review.quote.customerRate,expires:review.quote.expiresAt}):t('wallet.send.reviewSameCurrencyLine',{name:review.name,amount,currency:source})}</Text>
@@ -192,4 +208,8 @@ const styles=StyleSheet.create({
   transferRef:{fontSize:TypographyV2.meta.size,lineHeight:TypographyV2.meta.lineHeight,fontFamily:TypographyV2.meta.fontFamily,fontVariant:['tabular-nums'],letterSpacing:TypographyV2.meta.letterSpacing},
   transferAmount:{fontSize:TypographyV2.priceList.size,lineHeight:TypographyV2.priceList.lineHeight,fontFamily:TypographyV2.priceList.fontFamily,fontVariant:['tabular-nums']},
   transferFailure:{fontSize:TypographyV2.meta.size,lineHeight:TypographyV2.meta.lineHeight,fontFamily:TypographyV2.meta.fontFamily},
+  // Migration 433 — the memo is one quiet meta line in the row's own grammar
+  // (no card, no pill: the object is the label, §4).
+  transferMemo:{fontSize:TypographyV2.meta.size,lineHeight:TypographyV2.meta.lineHeight,fontFamily:TypographyV2.meta.fontFamily},
+  memoCounter:{fontSize:TypographyV2.meta.size,lineHeight:TypographyV2.meta.lineHeight,fontFamily:TypographyV2.meta.fontFamily,fontVariant:['tabular-nums'],alignSelf:'flex-end'},
   transferStatus:{flexShrink:0,maxWidth:'40%',fontSize:TypographyV2.meta.size,lineHeight:TypographyV2.meta.lineHeight,fontFamily:TypographyV2.meta.fontFamily,textAlign:'right'} });

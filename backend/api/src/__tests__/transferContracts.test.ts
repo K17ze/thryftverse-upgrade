@@ -41,6 +41,8 @@ describe('shared transfer contract corpus', () => {
       source_amount_minor: '9007199254740993123', target_currency: 'EUR', target_amount_minor: '9007199254740993122',
       state: 'FUNDED', rail: 'internal_ledger', rail_ref: null, uetr: null, failure_code: null,
       failure_message: null, idempotency_key: 'transfer-contract-api', request_hash: null, tx_id: null,
+      // Migration 433 — the memo projects verbatim through the serializer.
+      memo: 'Rent — October',
       funded_at: null, completed_at: null, created_at: '2026-10-30T00:00:00.000Z', updated_at: '2026-10-30T00:01:00.000Z',
     };
     const wireBeneficiary = {
@@ -70,6 +72,8 @@ describe('shared transfer contract corpus', () => {
       assert.equal(transferResponse.statusCode, 200);
       const parsedTransfers = parseTransfersResponse(transferResponse.json());
       assert.equal(parsedTransfers.transfers[0].sourceAmountMinor, '9007199254740993123');
+      // Migration 433 — the memo survives the wire contract verbatim.
+      assert.equal(parsedTransfers.transfers[0].memo, 'Rent — October');
       const beneficiaryResponse = await app.inject({ method: 'GET', url: '/users/owner_contract_01/beneficiaries' });
       assert.equal(beneficiaryResponse.statusCode, 200);
       const parsedBeneficiaries = parseBeneficiariesResponse(beneficiaryResponse.json());

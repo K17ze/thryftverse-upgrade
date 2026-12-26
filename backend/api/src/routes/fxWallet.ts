@@ -252,6 +252,9 @@ interface TransferRow {
   uetr: string | null;
   failure_code: string | null;
   failure_message: string | null;
+  // Migration 433 — the sender's short memo for the wire (null on rows
+  // written before the column or without a memo).
+  memo: string | null;
   idempotency_key: string | null;
   request_hash: string | null;
   tx_id: string | null;
@@ -277,6 +280,7 @@ const TRANSFER_COLUMNS = `
   uetr,
   failure_code,
   failure_message,
+  memo,
   idempotency_key,
   request_hash,
   tx_id,
@@ -303,6 +307,7 @@ function serializeTransfer(row: TransferRow): TransferPayload {
     uetr: row.uetr,
     failureCode: row.failure_code,
     failureMessage: row.failure_message,
+    memo: row.memo,
     idempotencyKey: row.idempotency_key,
     txId: row.tx_id,
     fundedAt: toIsoTimestamp(row.funded_at),
@@ -1165,9 +1170,17 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
           )
           .optional(),
         idempotencyKey: z.string().min(1).max(128).optional(),
+        // Migration 433 — the sender's optional memo (bank-reference band).
+        // Normalised below: an empty/whitespace memo is no memo (NULL, never an
+        // empty string), and it is part of the request hash so a replay under
+        // the same idempotency key with a different memo is IDEMPOTENCY_KEY_REUSED.
+        memo: z.string().trim().max(140).optional(),
       });
       const payload = bodySchema.parse(request.body ?? {});
       const actorUserId = resolveAuthenticatedUserId(request, payload.userId);
+      // An empty/whitespace memo is no memo — the column stays NULL rather than
+      // storing an empty string every read would have to re-check.
+      const memoValue = payload.memo?.trim() ? payload.memo.trim() : null;
 
       if (!(await fxWalletTablesAvailable(db))) {
         return tablesUnavailable(reply);
@@ -1191,6 +1204,10 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
                 payload.sourceAmountMinor !== undefined
                   ? String(payload.sourceAmountMinor).trim()
                   : null,
+              // Migration 433 — the memo is part of the request identity:
+              // a recycled key with a different memo is a mismatch, never a
+              // silent replay of the old text.
+              memo: memoValue,
             })
           : null;
 
@@ -1415,12 +1432,13 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
               target_amount_minor,
               state,
               rail,
+              memo,
               idempotency_key,
               request_hash,
               tx_id,
               funded_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PROCESSING', $10, $11, $12, $13, NOW())
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PROCESSING', $10, $14, $11, $12, $13, NOW())
             ON CONFLICT (user_id, idempotency_key) DO NOTHING
             RETURNING ${TRANSFER_COLUMNS}
           `,
@@ -1435,6 +1453,8 @@ export function registerFxWalletRoutes(deps: FxWalletRouteDependencies): void {
             targetCurrency,
             targetAmountMinor,
             TRANSFER_RAIL_INTERNAL_LEDGER,
+            // Migration 433 — the normalised memo (null when none).
+            memoValue,
             payload.idempotencyKey ?? null,
             requestHash,
             transferTxId,

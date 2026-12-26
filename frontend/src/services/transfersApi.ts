@@ -73,6 +73,11 @@ export async function createTransfer(input: {
   /** Minor units as a decimal string. */
   sourceAmountMinor?: string;
   idempotencyKey?: string;
+  /** Migration 433 — the sender's optional memo (bank-reference band, max
+   *  140 characters). Part of the server's request identity: a replay under
+   *  the same idempotency key with a different memo is rejected, so the
+   *  durable attempt command carries it too. */
+  memo?: string;
 }) {
   const payload = await fetchJson<CreateTransferResponse>(
     '/transfers',
@@ -85,6 +90,8 @@ export async function createTransfer(input: {
         sourceCurrency: input.sourceCurrency,
         sourceAmountMinor: input.sourceAmountMinor,
         idempotencyKey: input.idempotencyKey,
+        // An empty/whitespace memo is no memo — the server stores NULL.
+        memo: input.memo?.trim() || undefined,
       }),
     },
     // Money write — never an automatic fresh retry.
@@ -105,4 +112,3 @@ export async function cancelTransfer(transferId: string) {
   );
   return parseTransferResponse(assertFxOk(payload));
 }
-

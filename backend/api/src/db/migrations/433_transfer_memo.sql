@@ -1,0 +1,21 @@
+-- 433_transfer_memo.sql
+--
+-- Transfer memo — the short reference the sender attaches to a fiat wire so
+-- the money carries its own purpose. Robinhood's P2P family (P2P_PAY_REQUEST,
+-- P2P_CREATE_TRANSACTION, OBSERVED screen names in the 2026.45.1 registry) and
+-- every P2P payment surface (Venmo, Cash App) ship one; ThryftVerse's wire had
+-- none: the beneficiary saw an amount and a name, never what the payment was
+-- for, and the sender's own history could not answer 'which one was the rent?'.
+--
+-- Honest scope:
+--   * Optional free text capped at 140 characters — the bank-reference band
+--     (Wise/Venmo-style payment references live here), enforced by the CHECK
+--     and the route's zod schema so the write can never exceed what the UI
+--     promised. char_length counts characters, not bytes.
+--   * Part of the idempotency request hash — a replay under the same key with
+--     a different memo is IDEMPOTENCY_KEY_REUSED, the wallet money-path rule.
+--   * Projected on every transfer read (create response, history list) so the
+--     sender's history and any beneficiary-facing read state it verbatim.
+--   * NULL on every pre-migration row — reads project null, UI renders nothing.
+ALTER TABLE transfers ADD COLUMN IF NOT EXISTS memo TEXT
+  CHECK (memo IS NULL OR char_length(memo) <= 140);

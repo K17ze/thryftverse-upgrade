@@ -387,6 +387,55 @@ notification centre's read state.
 
 ---
 
+## 6c. Round 6 (goal-driven continuation) — Robinhood P2P sweep + the transfer memo
+
+**Artifact sweep:** the Robinhood 2026.45.1 screens registry (1,781 names) was swept again for
+wallet-department flows: `CRYPTO_RECURRING_*`, `P2P_*`, `INSTANT_DEPOSIT_*`, `DIRECT_DEPOSIT_*`,
+`*_STATEMENT_*`, `DIVIDEND_HUB`, `INTEREST_*`, `GOLD_*`, `CUSTOM_ACCOUNT_ACTIVITY_EXPORTER_LIST`.
+Most are crypto/banking-specific (product-scope for a resale marketplace). Two were not:
+
+- `P2P_PAY_REQUEST` / `P2P_CREATE_TRANSACTION` — the P2P pair is send **and request**; ThryftVerse
+  has `WalletSendScreen` (send) but no request side. A request flow is a money mutation needing its
+  own acceptance transaction, idempotency and unknown-outcome treatment — recorded as a wallet
+  department candidate, not implemented blind (§11: no fabricated request states).
+- The wire itself: every P2P payment surface in the corpus (Robinhood's P2P family observed by screen
+  name; Venmo/Cash App as documented first-party behaviour) carries a **payment memo** so the money
+  carries its own purpose. ThryftVerse's wire had none anywhere: not in `transfers` (migration 340),
+  not in the contract, not in `WalletSendScreen`. The beneficiary saw an amount and a name, never what
+  the payment was for; the sender's history could not answer 'which one was the rent?'.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| R4 | P2P payment memo (Robinhood P2P family observed; Venmo/Cash App documented) | no memo field on `transfers`, contract or UI | **Gap → IMPLEMENTED round 6** (below) |
+| R5 | `P2P_PAY_REQUEST` request-side | send-only (`WalletSendScreen`); no request flow | **Wallet candidate** — money mutation needing its own acceptance transaction; not implemented blind |
+| R6 | `*_STATEMENT_*` / `CUSTOM_ACCOUNT_ACTIVITY_EXPORTER_LIST` | `SellerTaxStatementScreen` + `DataExportScreen` + DSAR | **Parity (shape)** |
+
+**Round 6 implemented — R4, the transfer memo (full-stack slice):**
+
+- `backend/api/src/db/migrations/433_transfer_memo.sql` (+down) — `transfers.memo TEXT` with a
+  `char_length <= 140` CHECK (the bank-reference band); NULL on every pre-migration row.
+- `POST /transfers` — `memo` in the zod schema (trim, 140), normalised empty → NULL, folded into the
+  idempotency `requestHash` (a recycled key with a different memo is IDEMPOTENCY_KEY_REUSED — the
+  wallet money-path rule), persisted in the create INSERT; `TRANSFER_COLUMNS` + `serializeTransfer`
+  project it on every transfer read.
+- Wire contract (`packages/contracts/transfers.d.ts`) — `memo?: string | null` on `TransferPayload`
+  (optional: pre-migration rows carry no value; the parser passes it through verbatim).
+- Durable attempt (`transferAttempt.ts`) — `memo` joins the command allow-list with a string check:
+  a resume after a dropped response replays the SAME reviewed write, memo included.
+- `WalletSendScreen` — one quiet optional memo field in the amount field's grammar (counter appears
+  only once typed; the ceiling is the server's CHECK, so the write can never exceed what it states);
+  the memo rides the review command; the transfer row states it as one quiet meta line and inside the
+  row's accessibility label — the object is the label (§4).
+- i18n: `wallet.send.memoLabel/memoPlaceholder/memoA11y` in en (the wallet.send block is en-only like
+  its siblings — EN fallback).
+- Tests: contract test projects the memo verbatim through the real route serializer (3/3 pass);
+  recovery test pins the memo through persist→recover (4/4 pass). Frontend + backend `tsc` clean.
+
+**Matrix state after round 6:** 16 parity · 5 implemented (D6, P3, I1, E6, R4) · 8 backend-blocked ·
+4 product-scope · 1 not-evaluable · 1 wallet candidate (R5).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

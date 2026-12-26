@@ -4,6 +4,10 @@ export type TransferCommand = {
   sourceCurrency?:string;
   sourceAmountMinor?:string;
   idempotencyKey:string;
+  /** Migration 433 — the durable attempt must carry the memo too: a resume
+   *  after a dropped response replays the SAME write, memo included, or the
+   *  recovered transfer would differ from the one the sender reviewed. */
+  memo?:string;
 };
 export interface AsyncKeyValueStorage {getItem(key:string):Promise<string|null>;setItem(key:string,value:string):Promise<void>;removeItem(key:string):Promise<void>;}
 export const transferAttemptKey=(owner:string)=>`thryft.transfer.attempt.v1:${owner}`;
@@ -14,8 +18,12 @@ export function parseTransferCommand(value:unknown):TransferCommand {
   const hasQuote=typeof command.quoteId==='string'&&!!command.quoteId;
   const hasAmount=typeof command.sourceCurrency==='string'&&!!command.sourceCurrency&&typeof command.sourceAmountMinor==='string'&&/^\d+$/.test(command.sourceAmountMinor);
   if(hasQuote===hasAmount)throw new Error('Saved transfer recovery is invalid.');
-  const allowed=new Set(['beneficiaryId','quoteId','sourceCurrency','sourceAmountMinor','idempotencyKey']);
+  const allowed=new Set(['beneficiaryId','quoteId','sourceCurrency','sourceAmountMinor','idempotencyKey','memo']);
   if(Object.keys(command).some(k=>!allowed.has(k)))throw new Error('Saved transfer recovery is invalid.');
+  // The memo rides the recovered command like every other field — when present
+  // it must be the string the sender reviewed (an empty memo is no memo: the
+  // screen drops it before the command is built).
+  if(command.memo!==undefined&&typeof command.memo!=='string')throw new Error('Saved transfer recovery is invalid.');
   return Object.freeze({...command}) as TransferCommand;
 }
 export async function readTransferAttempt(storage:AsyncKeyValueStorage,owner:string):Promise<TransferCommand|null>{
