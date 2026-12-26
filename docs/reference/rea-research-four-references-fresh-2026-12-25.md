@@ -805,6 +805,59 @@ weight, both omitted from the wire when empty. This round mirrors that grammar i
 - Status: **IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING** (no live backend/device in session).
 ---
 
+## 6l. Round 15 (goal-driven continuation) — the orphaned product-tag management surface (Pinterest product_tags grammar)
+
+This round scanned four reference grammars and found an orphaned feature inside our OWN
+poster department: the shoppable product-tag READ side was complete, but the WRITE side had
+no surface at all — poster_tags rows could only be created by an API client.
+
+### Grammars scanned this round
+
+| Surface | Reference grammar | Verdict |
+|---|---|---|
+| Pinterest product tags | `product_tags_title`, `product_tag_label`, `product_tag_tagged_product`, `idea_pin_product_tagging_*`, `story_pin_product_tagging`, `board_shop_the_look_title`, and the demand-signal family `product_tag_clicks/impressions/saves/outbound_clicks` (+ definitions) | **ORPHAN FOUND + CLOSED** — see below |
+| Depop offers | `make_an_offer_*`, `counter_offer_*`, `seller_pdp_auto_respond_to_offers*`, `send_offers_send_to_all*`, `auto_respond_to_offer_*` | **PARITY (mostly)** — ThryftVerse's offer system is deep: expiry sweep, counter authority, floor/opt-out, `offers-to-likers` (send-to-all parity), offer-quote. Depop's seller AUTO-RESPOND (auto-accept/counter thresholds) is a deliberate product-scope deferral — auto-selling on the seller's behalf is a money mutation that needs its own decision, not a parity slip |
+| eBay price intelligence | `bc_pi_chart_median_sold_price_by_day/week/month`, `bc_pi_chart_quantity_sold`, tooltip/legend families | **PARITY** — `useSoldComps`, `priceGuidance`, `fetchListingSoldComparables`, `fetchListingPriceHistory` already carry the sold-comp/market-pricing read |
+| eBay returns/labels | `addresses_primary_return_address`, `addresses_set_as_primary_return` | **NOTED** — return-address management is a candidate for a future round (unverified against ThryftVerse's returns surface) |
+
+### The orphan
+
+`poster_tags` (migration 100) carries the FULL Pinterest grammar — normalized (x, y) anchors,
+`click_count` + `last_clicked_at` demand signal — and the stack around it was complete:
+backend routes (`POST/GET/DELETE /posters/:posterId/tags`, owner-gated; `POST .../click` with
+the honest deduped/self_click contract), the API service (`addPosterTag`/`deletePosterTag`/
+`fetchPosterTags`/`recordPosterTagClick`), and the viewer's read side (per-frame fetch, spatial
+hotspots, tap → product detail + click recording). The API file even documented the gap in its
+own comment: "unwired: no management surface yet — product tags are rendered read-only".
+A creator could SEE tags on frames but never CREATE or REMOVE one.
+
+### Implementation (management surface + tap-to-place)
+
+- `PosterTagManageSheet.tsx` (new) — the owner's sheet for a frame: its current tags with label +
+  tap demand + remove; 'Add from your listings' — the seller's OWN active listings, debounced
+  (300ms) abort-safe title search; picking a listing hands the frame to placement mode.
+  Mutations stay with the screen (the sheet drives, it does not own — same grammar as story
+  delete/archive).
+- `PosterOptionsMenu.tsx` — owner-only 'Product tags' row (`tag-outline` glyph, same 48pt row
+  grammar as Archive/Delete).
+- `PosterViewerScreen.tsx` — `refetchTags` extracted (add/remove refresh the hotspots without a
+  frame change); tag-placement overlay (full-surface tap catcher + hint pill + cancel below the
+  progress segments; tap → normalized (0–1) anchor in the same space the hotspot layer renders
+  in); placement aborts on frame change so a tag can never land on the wrong frame; owner-only
+  gating throughout.
+- `en.json` — poster `tags.*` + `placement.*` + `options.manageProductTags` (EN-only block per
+  the established partial-locale pattern; plural `_one`/`_other` tap counts).
+- Tests: `posterTagManageSheet.test.tsx` (new, 5 tests) — tag list + demand + remove hand-off,
+  quiet empty state, debounced active-only search → placement hand-off, honest empty search
+  state.
+
+### Verification
+
+- Frontend `tsc` clean. Poster suites **225/225** (29 files) + new sheet suite 5/5 + i18n
+  integrity 37/37.
+- Status: **IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING** (no live backend/device in session).
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

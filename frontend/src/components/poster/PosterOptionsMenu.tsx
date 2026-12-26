@@ -20,6 +20,9 @@ export interface PosterOptionsMenuProps {
   onDelete: () => void;
   /** Report the story — non-owners only (Apple UGC reportability). */
   onReport?: () => void;
+  /** Manage this frame's shoppable product tags — owners only. Absent when
+   *  the surface is unavailable (the viewer always provides it for owners). */
+  onManageProductTags?: () => void;
 }
 
 /**
@@ -41,6 +44,7 @@ function PosterOptionsMenuImpl({
   onArchive,
   onDelete,
   onReport,
+  onManageProductTags,
 }: PosterOptionsMenuProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('poster');
@@ -96,6 +100,17 @@ function PosterOptionsMenuImpl({
           {isOwner && (
             <>
               <View style={styles.divider} />
+              {onManageProductTags && (
+                <Pressable
+                  style={styles.item}
+                  onPress={onManageProductTags}
+                  accessibilityRole="menuitem"
+                  accessibilityLabel={t('options.manageProductTags')}
+                >
+                  <AppIcon name="tag-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
+                  <Text style={styles.itemText}>{t('options.manageProductTags')}</Text>
+                </Pressable>
+              )}
               <Pressable
                 style={styles.item}
                 onPress={onArchive}

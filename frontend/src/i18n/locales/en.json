@@ -18053,10 +18053,32 @@
       "closeMenu": "Close menu",
       "copyLink": "Copy link",
       "deleteStory": "Delete story",
+      "manageProductTags": "Product tags",
       "menuLabel": "Story options menu",
       "reportStory": "Report story",
       "saveToCameraRoll": "Save to camera roll",
       "saveToCameraRollHint": "Downloads the published media to your device"
+    },
+    "tags": {
+      "addSection": "Add from your listings",
+      "close": "Close product tags",
+      "frameEmpty": "No product tags on this frame yet.",
+      "noResults": "No matching listings",
+      "removeLabel": "Remove tag",
+      "removeFailed": "Couldn't remove the tag",
+      "removed": "Tag removed",
+      "searchError": "Couldn't load your listings",
+      "searchPlaceholder": "Search your listings",
+      "searching": "Searching…",
+      "tapCount_one": "{{count}} tap",
+      "tapCount_other": "{{count}} taps",
+      "title": "Product tags"
+    },
+    "placement": {
+      "added": "Product tag added",
+      "cancel": "Cancel",
+      "failed": "Couldn't add the tag",
+      "hint": "Tap where the product appears"
     },
     "replyBar": {
       "activity": "Activity",

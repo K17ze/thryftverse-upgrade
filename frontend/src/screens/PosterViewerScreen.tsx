@@ -30,6 +30,8 @@ import {
   deletePosterStory,
   archivePosterStory,
   fetchPosterTags,
+  addPosterTag,
+  deletePosterTag,
   recordPosterTagClick } from '../services/postersApi';
 import { usePosterStickerInteraction } from '../hooks/poster/usePosterStickerInteraction';
 import type {
@@ -64,6 +66,7 @@ import { HeartBurst } from '../components/poster/HeartBurst';
 import { StickerInteractionPanel } from '../components/poster/StickerInteractionPanel';
 import { ShareSheet } from '../components/ShareSheet';
 import { PosterOptionsMenu } from '../components/poster/PosterOptionsMenu';
+import { PosterTagManageSheet } from '../components/poster/PosterTagManageSheet';
 import { CachedImage } from '../components/CachedImage';
 import { VerificationBadge } from '../components/ui/VerificationBadge';
 import { Video } from '../components/compat/Video';
@@ -132,6 +135,13 @@ export default function PosterViewerScreen() {
   const videoPlaybackRef = React.useRef({ position: 0, duration: 0, lastSync: 0 });
   // Caption expand/collapse — 3-line clamp with "more" tap.
   const [captionExpanded, setCaptionExpanded] = React.useState(false);
+  // Owner product-tag management (Pinterest product_tags / idea_pin_product_tagging
+  // grammar): the sheet lists and removes this frame's tags; the placement
+  // overlay captures the tap location for a new tag (normalised 0–1 against
+  // the screen — the same space the hotspot layer renders in).
+  const [tagSheetVisible, setTagSheetVisible] = React.useState(false);
+  const [tagPlacement, setTagPlacement] = React.useState<{ id: string; title: string; priceGbp: number } | null>(null);
+  const [tagBusy, setTagBusy] = React.useState(false);
 
   /* The frame on screen, resolved once, before anything that depends on it. The
      sticker owner needs it to clear an answer when playback moves on, and the
@@ -457,17 +467,54 @@ export default function PosterViewerScreen() {
     }
   };
 
+  // ── Owner product-tag management ────────────────────────────────────────
+  // Pinterest product_tags grammar: the owner picks one of their own active
+  // listings, then taps where the product appears on the frame. The tag is
+  // keyed by the FRAME id (the contract GET/POST /posters/:posterId/tags).
+  const handleCreateTagAt = async (locationX: number, locationY: number) => {
+    if (!activeFrame || !tagPlacement || tagBusy || !isOwner) return;
+    setTagBusy(true);
+    const x = Math.min(1, Math.max(0, locationX / SCREEN_WIDTH));
+    const y = Math.min(1, Math.max(0, locationY / SCREEN_HEIGHT));
+    const { id: listingId, title } = tagPlacement;
+    try {
+      await addPosterTag(activeFrame.id, { listingId, label: title, x, y });
+      haptic.light();
+      setTagPlacement(null);
+      refetchTags(activeFrame.id);
+      show(t('placement.added'), 'success');
+    } catch {
+      show(t('placement.failed'), 'error');
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
+  const handleDeleteTag = async (tag: PosterTag) => {
+    if (!activeFrame || tagBusy || !isOwner) return;
+    setTagBusy(true);
+    try {
+      await deletePosterTag(activeFrame.id, tag.id);
+      refetchTags(activeFrame.id);
+      show(t('tags.removed'), 'info');
+    } catch {
+      show(t('tags.removeFailed'), 'error');
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
   // Fetch shoppable product tags for the active FRAME. poster_tags rows
   // are keyed by posters.id — i.e. the frame id in the story model — not
   // the story id, so tags must be refetched on every frame change or the
   // hotspots never match (contract: GET /posters/:posterId/tags).
-  React.useEffect(() => {
-    if (!activeFrame) {
+  const refetchTags = React.useCallback((frameId: string | undefined) => {
+    if (!frameId) {
       setPosterTags([]);
       return;
     }
     let mounted = true;
-    fetchPosterTags(activeFrame.id)
+    fetchPosterTags(frameId)
       .then((res) => {
         if (mounted) setPosterTags(res.items ?? []);
       })
@@ -475,6 +522,20 @@ export default function PosterViewerScreen() {
         if (mounted) setPosterTags([]);
       });
     return () => { mounted = false; };
+  }, []);
+
+  React.useEffect(() => {
+    if (!activeFrame) {
+      setPosterTags([]);
+      return;
+    }
+    return refetchTags(activeFrame.id);
+  }, [activeFrame?.id, refetchTags]);
+
+  // Placement is per-frame: if playback advances mid-placement, abort rather
+  // than dropping the tag on the wrong frame.
+  React.useEffect(() => {
+    setTagPlacement(null);
   }, [activeFrame?.id]);
 
   // Record view when frame changes
@@ -1383,6 +1444,36 @@ export default function PosterViewerScreen() {
           </View>
         )}
 
+        {/* Owner tag placement — Pinterest idea_pin_product_tagging preview
+            grammar: after a listing is picked, the owner taps where the
+            product appears on the frame. The tap becomes the tag's normalised
+            (0–1) anchor; Cancel aborts without writing anything. */}
+        {tagPlacement && activeFrame && isOwner && (
+          <>
+            <Pressable
+              style={styles.placementLayer}
+              onPress={(event) => {
+                void handleCreateTagAt(event.nativeEvent.locationX, event.nativeEvent.locationY);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('placement.hint')}
+              disabled={tagBusy}
+            />
+            <View style={[styles.placementBanner, { top: insets.top + Space.xxl }]} pointerEvents="box-none">
+              <Text style={styles.placementBannerText}>{t('placement.hint')}</Text>
+              <Pressable
+                onPress={() => setTagPlacement(null)}
+                hitSlop={HitSlop.around(IconSize.compact)}
+                accessibilityRole="button"
+                accessibilityLabel={t('placement.cancel')}
+                style={styles.placementCancel}
+              >
+                <Text style={styles.placementCancelText}>{t('placement.cancel')}</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+
         {/* Caption — skipped when rendering canonical composition.
             3-line clamp with "more" tap to expand.
             The caption sits above the reply bar with deliberate spacing so
@@ -1513,6 +1604,27 @@ export default function PosterViewerScreen() {
             });
           }, 250);
         } : undefined}
+        onManageProductTags={isOwner && activeFrame ? () => {
+          setMoreMenuVisible(false);
+          // Defer until the options sheet has dismissed so the two modals
+          // never race each other during presentation (same grammar as
+          // Archive/Delete).
+          setTimeout(() => { setTagSheetVisible(true); }, 250);
+        } : undefined}
+      />
+      <PosterTagManageSheet
+        visible={tagSheetVisible && !!activeFrame}
+        frameId={activeFrame?.id}
+        tags={posterTags}
+        ownerId={currentUser?.id}
+        onClose={() => setTagSheetVisible(false)}
+        onStartPlacement={(listing) => {
+          setTagSheetVisible(false);
+          // The placement overlay takes over from here — the owner taps where
+          // the product appears on THIS frame.
+          setTagPlacement(listing);
+        }}
+        onDeleteTag={(tag) => { void handleDeleteTag(tag); }}
       />
         </Reanimated.View>
       </GestureDetector>
@@ -1945,5 +2057,34 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
   tagDotInner: {
     width: Space.sm,
     height: Space.sm,
-    borderRadius: Radius.full } });
+    borderRadius: Radius.full },
+  // Owner tag placement — a full-surface tap catcher above the hotspots,
+  // with a quiet hint pill + cancel below the progress segments.
+  placementLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 18 },
+  placementBanner: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.md,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm,
+    borderRadius: Radius.full,
+    // A scrim over the frame media — the same treatment the footer gradient
+    // uses; the pill must read on bright imagery without a theme surface.
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    zIndex: 19 },
+  placementBannerText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    color: colors.scrimTextPrimary },
+  placementCancel: {
+    paddingHorizontal: Space.sm,
+    paddingVertical: Space.xs },
+  placementCancelText: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    color: colors.brand } });
 }
