@@ -44,6 +44,7 @@ import { useReturnCase } from '../hooks/useReturnCase';
 import { useReturnCaseActions } from '../hooks/useReturnCaseActions';
 import { OrderSaleReceiptSection } from '../components/orders/OrderSaleReceiptSection';
 import { useOrderSaleReceipt } from '../hooks/orderdetail/useOrderSaleReceipt';
+import { useParcelRecommendation } from '../hooks/orderdetail/useParcelRecommendation';
 import {
   CURRENCIES,
   DEFAULT_CURRENCY_CODE,
@@ -136,6 +137,15 @@ export default function OrderDetailScreen() {
     postageFee, totalPaid, capabilities, mutationLocked, pendingExtension,
     proposedShipByLabel, shortOrderId, carrierTrackingUrl } = useOrderDetailViewModel({
     orderId, backendOrder, parcelEvents, hasReview, orderReview, orderMutation });
+
+  // D5 (Depop shipping parity): the seller's parcel-size band for the parcel
+  // they are about to pack. Only the paid (dispatch-decision) state carries
+  // it — after dispatch the band is history, and the seller gate keeps the
+  // read out of the buyer's view entirely.
+  const { recommendation: parcelRecommendation } = useParcelRecommendation(
+    orderId,
+    !isBuyer && normalisedStatus === 'paid',
+  );
 
   // --- Tracking/timeline derived data ---
   const {
@@ -482,6 +492,7 @@ export default function OrderDetailScreen() {
               packageSummary={packageSummary}
               destinationSummary={snapshot?.destinationSummary}
               isSeller={!isBuyer}
+              parcelRecommendation={parcelRecommendation}
               onCopyTracking={handleCopyTracking}
               onTrackOnCarrierSite={handleTrackOnCarrierSite}
               onOpenShippingLabel={handleOpenShippingLabel}

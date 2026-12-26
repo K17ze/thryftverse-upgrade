@@ -6,7 +6,7 @@ import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { DetailRow } from './OrderDetailRows';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import type { CommerceOrder } from '../../services/commerceApi';
+import type { CommerceOrder, ParcelRecommendation } from '../../services/commerceApi';
 
 interface Props {
   order: CommerceOrder;
@@ -18,6 +18,10 @@ interface Props {
    *  address and the carrier account reference, and it has no buyer-side
    *  use. Rendered only for the seller. */
   isSeller: boolean;
+  /** D5 (Depop shipping parity): the seller-gated parcel-size band for the
+   *  parcel being packed. The server's estimate — `reason` is its own honest
+   *  sentence, shown verbatim. Null/absent renders nothing (fail-closed). */
+  parcelRecommendation?: ParcelRecommendation | null;
   onCopyTracking: (trackingNumber: string) => void;
   onTrackOnCarrierSite: () => void;
   onOpenShippingLabel: (url: string) => void;
@@ -30,6 +34,7 @@ export function ShipmentDetails({
   packageSummary,
   destinationSummary,
   isSeller,
+  parcelRecommendation,
   onCopyTracking,
   onTrackOnCarrierSite,
   onOpenShippingLabel }: Props) {
@@ -83,6 +88,21 @@ export function ShipmentDetails({
       ) : null}
       {destinationSummary ? (
         <DetailRow label={t('shipment.destination')} value={destinationSummary} />
+      ) : null}
+      {/* D5 (Depop shipping parity): the recommended parcel band sits with
+          the dispatch actions — the decision (which parcel) precedes the
+          document (the label). One DetailRow + the server's own honest
+          reason sentence; no chrome, no fabricated measurement. */}
+      {isSeller && parcelRecommendation ? (
+        <View>
+          <DetailRow label={t('shipment.parcelSize')} value={parcelRecommendation.label} />
+          <Text
+            style={[styles.parcelReason, themed.detailLabel]}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {parcelRecommendation.reason}
+          </Text>
+        </View>
       ) : null}
       {isSeller && order.shippingLabelUrl ? (
         <Pressable
@@ -153,4 +173,12 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: TypographyV2.meta.letterSpacing } });
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  // D5 — the recommendation's honest reason line: quiet meta copy under the
+  // band row, no chrome (§4: the object is the label).
+  parcelReason: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    marginTop: Space.xs,
+    marginBottom: Space.sm } });

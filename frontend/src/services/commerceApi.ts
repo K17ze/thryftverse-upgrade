@@ -787,6 +787,61 @@ export async function getOrderSaleReceipt(
   }
 }
 
+// ── Parcel-size recommendation (D5 — Depop shipping parity) ─────────────────
+//
+// GET /orders/:orderId/parcel-recommendation is seller-gated (admin included)
+// and derives a recommended parcel-size band from the listing's recorded
+// weight/dimensions, else the category defaults table (lib/parcelRecommendation
+// .ts). The result is ALWAYS an estimate — `isRecommendation` is literally
+// true so no caller can present the band as a weighed fact, and `reason` is
+// one honest sentence the UI shows verbatim.
+
+export type ParcelSizeBand =
+  | 'large_letter'
+  | 'small_parcel'
+  | 'medium_parcel'
+  | 'large_parcel';
+
+export type ParcelRecommendationBasis =
+  | 'dimensions'
+  | 'weight'
+  | 'category'
+  | 'default';
+
+export interface ParcelRecommendation {
+  band: ParcelSizeBand;
+  /** Display label, e.g. 'Small parcel'. */
+  label: string;
+  /** Approximate band ceiling — null when the band has no practical cap. */
+  approxMaxWeightKg: number | null;
+  /** Human-readable approximate size ceiling, e.g. '45 × 35 × 16 cm'. */
+  approxMaxDimsCm: string;
+  /** What the estimate was derived from. */
+  basis: ParcelRecommendationBasis;
+  /** One honest sentence the UI can show verbatim. */
+  reason: string;
+  /** Literal true — a recommendation from listing data, not a measurement. */
+  isRecommendation: true;
+}
+
+/** Resolves null for a non-seller read (403) and a missing order (404) — the
+ *  row simply stays hidden; other errors propagate to the caller. */
+export async function getParcelRecommendation(
+  orderId: string
+): Promise<ParcelRecommendation | null> {
+  try {
+    const payload = await fetchJson<{ ok: boolean; recommendation?: ParcelRecommendation | null }>(
+      `/orders/${encodeURIComponent(orderId)}/parcel-recommendation`
+    );
+    if (!payload.ok) return null;
+    return payload.recommendation ?? null;
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 403 || status === 404) return null;
+    throw error;
+  }
+}
+
 // ── Order money-movement ledger ───────────────────────────────────────────────
 //
 // GET /orders/:orderId/ledger is participant-gated (buyer, seller, admin) and

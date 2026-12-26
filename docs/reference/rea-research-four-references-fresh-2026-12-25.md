@@ -654,6 +654,48 @@ ThryftVerse source rather than assumed:
 
 ---
 
+## 6i. Round 12 (goal-driven continuation) — the orphaned parcel recommendation
+
+**Artifact re-read:** Depop's §1.2 ViewState evidence was re-read for the shipping-intelligence
+fields — `parcelSizeRecsEnabled + showRecommendedParcel` (recommended parcel size, shipping
+intelligence). Matrix row D5 read "Gap — backend (carrier integration)". Verifying that against
+source rather than repeating it:
+
+- The BACKEND already exists: `GET /orders/:orderId/parcel-recommendation` (orderDropoff.ts, W28-C —
+  "Depop shipping parity") derives a UK-carrier-ladder band from the listing's recorded
+  weight/dimensions, else a category defaults table (lib/parcelRecommendation.ts). The result is
+  ALWAYS an estimate — `isRecommendation` is literally `true` so no caller can present the band as a
+  weighed fact, and `reason` is one honest sentence the UI shows verbatim. Seller-gated (403 for
+  others), covered by orderDropoff.test.ts.
+- **The gap was the consumer:** `parcel-recommendation` had ZERO frontend callers. The seller's
+  shipment surface never surfaced the band — the intelligence existed and was invisible.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| D5 | Depop `parcelSizeRecsEnabled + showRecommendedParcel` | backend endpoint existed (W28-C) with no consumer; seller shipment view showed no band | **Gap → IMPLEMENTED round 12** (below) — the row was mis-graded "backend-blocked"; it was a wiring gap |
+
+**Round 12 implemented — D5, the parcel recommendation on the seller's shipment view:**
+
+- `getParcelRecommendation` (commerceApi.ts) — same null-verdict discipline as the sale receipt:
+  403/404 resolve null (row stays hidden), other errors propagate.
+- `useParcelRecommendation` (hooks/orderdetail/) — mirrors useOrderSaleReceipt: a failed refresh
+  keeps the last resolved recommendation; the shipment section never degrades because this read
+  failed. Gated in OrderDetailScreen to the seller's PAID (dispatch-decision) state — after dispatch
+  the band is history, and the seller gate keeps the read out of the buyer's view.
+- `ShipmentDetails` — one DetailRow ("Parcel size" · band label) + the server's own reason sentence
+  verbatim, placed with the dispatch actions (the decision — which parcel — precedes the document —
+  the label). No chrome, no fabricated measurement (§4: the object is the label).
+- i18n: `orders.shipment.parcelSize` in en.
+- Tests: 3 new component tests (no row without a recommendation; band + reason verbatim for the
+  seller; never for the buyer view). 16/16 order-detail tests pass; frontend `tsc` clean.
+- Follow-up recorded, not claimed: the web mirror (web/src/lib/parcel/recommendation.ts) exists for
+  fixture mode but the web UI does not consume it either — a later web pass can mirror this row.
+
+**Matrix state after round 12:** 22 parity · 11 implemented (D6, P3, I1, E6, R4, P6, P9, E9, D4, R3, D5) ·
+5 backend-blocked · 8 product-scope · 1 not-evaluable · 1 wallet candidate (R5) · 1 unobserved-rule (E10).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

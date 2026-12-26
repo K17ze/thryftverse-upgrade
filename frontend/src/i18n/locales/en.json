@@ -5950,7 +5950,8 @@
       "lastUpdate": "Last carrier update",
       "package": "Package",
       "destination": "Destination",
-      "openLabel": "Open shipping label"
+      "openLabel": "Open shipping label",
+      "parcelSize": "Parcel size"
     },
     "transaction": {
       "title": "Transaction",
