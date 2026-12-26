@@ -467,6 +467,7 @@ export default function OrderDetailScreen() {
             latestEventSummary={latestEventSummary}
             entries={timelineEntries}
             warningText={parcelError ?? undefined}
+            deliveryNote={backendOrder?.deliveryNote ?? null}
           />
         ) : null}
 

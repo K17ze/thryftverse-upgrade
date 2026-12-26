@@ -35681,6 +35681,9 @@ type CheckoutOrderRow = {
   // (0 / null when the checkout had none).
   coupon_discount_gbp: number | string | null;
   coupon_code: string | null;
+  // Delivery note (migration 431) — the buyer's optional checkout-time
+  // instruction to the seller (null when none was written).
+  delivery_note: string | null;
   // W30-A: migration 354 — how postage_fee_gbp was priced
   // ('per_item' | 'seller_covered' | 'combined_payer' | 'combined_member')
   // plus the quote_snapshot whose postage block carries the group audit.
@@ -35708,7 +35711,7 @@ const CHECKOUT_ORDER_COLUMNS = `
   id, buyer_id, seller_id, listing_id,
   subtotal_gbp, buyer_protection_fee_gbp, postage_fee_gbp, total_gbp,
   bundle_discount_gbp, bundle_discount_pct,
-  coupon_discount_gbp, coupon_code,
+  coupon_discount_gbp, coupon_code, delivery_note,
   postage_model, quote_snapshot,
   status, address_id, payment_method_id, shipping_carrier_id,
   shipping_provider, tracking_number, shipping_label_url,
@@ -35739,6 +35742,9 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     // (create response, bound-order reads) states the applied deduction.
     couponDiscountGbp: Number(row.coupon_discount_gbp ?? 0),
     couponCode: row.coupon_code,
+    // Delivery note (migration 431) — null on orders that carried none or
+    // predate the column; the checkout UI renders nothing for null.
+    deliveryNote: row.delivery_note ?? null,
     listSubtotalGbp: roundTo(
       Number(row.subtotal_gbp) + Number(row.bundle_discount_gbp ?? 0),
       2,
@@ -35827,11 +35833,21 @@ app.post('/orders', async (request, reply) => {
     // Part of the request identity — a replay that drops or swaps the code
     // must not silently replay the discounted write.
     couponCode: z.string().trim().min(4).max(24).optional(),
+    // Delivery note (migration 431): the buyer's optional instruction to the
+    // seller (TikTok Shop delivery-instruction grammar, OBSERVED via REA).
+    // Part of the request identity — a replay that changes the note must not
+    // silently replay the old write. The 280 ceiling matches the column's
+    // char_length CHECK and the client's counter, so the write can never
+    // exceed what the UI promised.
+    deliveryNote: z.string().trim().max(280).optional(),
   });
 
   const payload = bodySchema.parse(request.body);
   const actorUserId = resolveAuthenticatedUserId(request, payload.buyerId);
   const requestedQuantity = payload.quantity ?? 1;
+  // Normalised once: an empty/whitespace note is no note — the column stays
+  // NULL rather than storing an empty string the UI would have to re-check.
+  const deliveryNoteValue = payload.deliveryNote?.trim() ? payload.deliveryNote.trim() : null;
 
   if (payload.walletDebitGbp !== undefined && payload.walletDebitGbp > 0) {
     reply.code(422);
@@ -35859,6 +35875,8 @@ app.post('/orders', async (request, reply) => {
     bundleListingIds: [...new Set(payload.bundleListingIds ?? [])].sort(),
     // The applied coupon is part of the identity too — same discipline.
     couponCode: payload.couponCode ? payload.couponCode.toUpperCase() : null,
+    // The delivery note is part of the identity too — same discipline.
+    deliveryNote: deliveryNoteValue,
   });
   const quoteVersion = COMMERCE_CHECKOUT_QUOTE_VERSION;
   const client = await db.connect();
@@ -36408,13 +36426,13 @@ app.post('/orders', async (request, reply) => {
          status, address_id, payment_method_id, shipping_carrier_id,
          idempotency_key, request_hash, checkout_expires_at,
          quote_version, quote_hash, quote_snapshot, shipping_quote_id,
-         verification_requested, postage_model
+         verification_requested, postage_model, delivery_note
        )
        VALUES (
          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
          $23, $24, $25,
          'created', $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb, $20,
-         $21, $22
+         $21, $22, $26
        )
        RETURNING ${CHECKOUT_ORDER_COLUMNS}`,
       [
@@ -36448,6 +36466,9 @@ app.post('/orders', async (request, reply) => {
         couponDiscountGbp,
         couponId,
         couponCodeSnapshot,
+         // Delivery note (migration 431) — null on every note-less checkout,
+         // byte-identical to today's writes.
+         deliveryNoteValue,
       ]
     );
 
@@ -37944,6 +37965,9 @@ app.get('/orders/:orderId', async (request, reply) => {
     // coupon; the code snapshot survives the coupon row's deletion.
     coupon_discount_gbp: number | string | null;
     coupon_code: string | null;
+    // Delivery note (migration 431) — the buyer's optional instruction to
+    // the seller; null on orders that carried none.
+    delivery_note: string | null;
     postage_model: string | null;
     quote_snapshot: Record<string, unknown> | null;
     status: string;
@@ -38005,6 +38029,7 @@ app.get('/orders/:orderId', async (request, reply) => {
         o.bundle_discount_pct,
         o.coupon_discount_gbp,
         o.coupon_code,
+        o.delivery_note,
         o.postage_model,
         o.quote_snapshot,
         o.status,
@@ -38389,6 +38414,10 @@ app.get('/orders/:orderId', async (request, reply) => {
       // states the deduction the buyer actually received.
       couponDiscountGbp: Number(row.coupon_discount_gbp ?? 0),
       couponCode: row.coupon_code,
+      // Delivery note (migration 431) — the buyer's instruction, verbatim as
+      // written; both parties read it here so buyer and seller never disagree
+      // about what was asked. Null renders nothing (§11 fail-closed).
+      deliveryNote: row.delivery_note ?? null,
       buyerProtectionFeeGbp: platformChargeGbp,
       platformChargeGbp,
       postageFeeGbp: Number(row.postage_fee_gbp),

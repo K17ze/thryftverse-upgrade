@@ -389,6 +389,14 @@ export interface CreateOrderInput {
    * so the applied code rides it directly.
    */
   couponCode?: string;
+  /**
+   * Delivery note (migration 431) — the buyer's optional instruction to the
+   * seller (TikTok Shop delivery-instruction grammar, OBSERVED via REA).
+   * Capped at 280 characters (the server's char_length ceiling and the
+   * client counter agree); part of the request identity, so a changed note
+   * re-keys the order instead of mutating a placed one. Omitted → no note.
+   */
+  deliveryNote?: string;
 }
 
 export interface ShippingQuoteInput {

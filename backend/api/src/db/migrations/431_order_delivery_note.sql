@@ -1,0 +1,24 @@
+-- 431_order_delivery_note.sql
+--
+-- Buyer delivery note — the optional checkout-time instruction the buyer
+-- leaves for the seller (TikTok Shop delivery-instruction grammar, OBSERVED
+-- via REA: ecommerce/base/address/dto/DeliveryInstruction, DeliveryInstructionInfo,
+-- DeliveryInstructionOption, DraftAddress). ThryftVerse had no field for it:
+-- a buyer who needed to state a gate code, a safe place or a colour variant
+-- had to message the seller after paying.
+--
+-- Honest scope:
+--   * Optional free text, capped at 280 characters by the CHECK here and the
+--     route's zod schema — the same ceiling the client's counter states, so
+--     the write can never exceed what the UI promised.
+--   * Written once at order creation and projected on the order-detail read.
+--     Not mutable after creation: changing it re-keys the order through the
+--     client's checkout signature (the same discipline the coupon code and
+--     the verification flag follow), never a silent UPDATE of a placed order.
+--   * NULL on every order written before this migration — the detail read
+--     projects null and the UI renders nothing (fail-closed, §11).
+--
+-- char_length counts characters, not bytes — a 280-character note in any
+-- supported language fits the same ceiling the client enforces.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_note TEXT
+  CHECK (delivery_note IS NULL OR char_length(delivery_note) <= 280);

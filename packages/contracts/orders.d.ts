@@ -152,6 +152,10 @@ export interface OrderCheckoutPayload {
    *  written before coupons existed. */
   couponDiscountGbp?: number;
   couponCode?: string | null;
+  /** Delivery note (migration 431) — the buyer's optional instruction to the
+   *  seller, verbatim as written at checkout. Null/absent on orders that
+   *  carried none. */
+  deliveryNote?: string | null;
   /** The closed postage-model vocabulary — written only by orderPricing;
    *  legacy rows without the column project 'per_item'. */
   postageModel: PostageModel;
@@ -270,6 +274,10 @@ export interface OrderDetailPayload extends OrderVerificationPointers {
    *  orders written before coupons existed. */
   couponDiscountGbp?: number;
   couponCode?: string | null;
+  /** Delivery note (migration 431) — the buyer's optional instruction to the
+   *  seller, verbatim as written at checkout; both parties read it here.
+   *  Null/absent on orders that carried none. */
+  deliveryNote?: string | null;
   buyerProtectionFeeGbp: number;
   platformChargeGbp: number;
   postageFeeGbp: number;

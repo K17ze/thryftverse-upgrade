@@ -240,6 +240,12 @@ export async function createCheckoutOrder(input: {
    *  inactive, exhausted, below-minimum) fails this order with the
    *  coupon's own fail-closed code. */
   couponCode?: string;
+  /** Delivery note (migration 431): the buyer's optional instruction to the
+   *  seller, capped at 280 characters (the server's char_length ceiling).
+   *  Optional — the web checkout does not collect one yet; an order created
+   *  without it simply carries none (honest absence, never a fabricated
+   *  empty note). */
+  deliveryNote?: string;
 }): Promise<{ orderId: string; verification: CheckoutVerification | null }> {
   const res = await fetchJson<{
     ok: boolean;

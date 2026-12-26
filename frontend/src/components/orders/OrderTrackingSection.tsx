@@ -31,6 +31,10 @@ interface OrderTrackingSectionProps {
   latestEventSummary: string | null;
   entries: TimelineEntry[];
   warningText?: string;
+  /** Delivery note (migration 431) — the buyer's optional instruction to the
+   *  seller, verbatim as written at checkout. Both parties read it here so
+   *  neither acts on a memory of what was asked. Null/absent renders nothing. */
+  deliveryNote?: string | null;
 }
 
 /**
@@ -53,7 +57,8 @@ export function OrderTrackingSection({
   isStaleTracking,
   latestEventSummary,
   entries,
-  warningText }: OrderTrackingSectionProps) {
+  warningText,
+  deliveryNote }: OrderTrackingSectionProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('orders');
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
@@ -78,6 +83,16 @@ export function OrderTrackingSection({
           Per report §11.3: ETA disappears when stale (past) so the
           buyer is never shown a false delivery promise. The stale
           tracking warning below covers the overdue case. */}
+      {/* Delivery note (migration 431) — one quiet line under the package
+          contents: what the buyer asked for, in the buyer's own words. Only
+          when a note exists — a missing note renders nothing (§11). */}
+      {deliveryNote ? (
+        <View style={styles.packageContentsWrap}>
+          <Text style={[styles.packageContentsLabel, themed.detailLabel]}>{t('tracking.deliveryNote')}</Text>
+          <Text style={[styles.latestEventLine, themed.lastUpdated]}>{deliveryNote}</Text>
+        </View>
+      ) : null}
+
       {/* ETA banner — a delivery promise belongs only to a parcel that is still
           on its way. Per report §11.3: the window disappears when it has passed
           (the stale-tracking warning covers the overdue case) and when the

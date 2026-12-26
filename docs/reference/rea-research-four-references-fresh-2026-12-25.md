@@ -249,6 +249,82 @@ frontend-only shadow of them would violate the truthful-UI rule (§11) — no fa
 
 ---
 
+## 6a. Round 4 (goal-driven continuation) — fresh artifacts: Instagram 454 + TikTok 40.6.3
+
+The four §1–4 references were exhausted by round 3, so this round opened two NEW artifacts from the
+`reference/REFERENCE apks TO REVERSE ENGINEER` corpus that the campaign had not mined:
+
+| Artifact | Version | SHA-256 | Scale | Provider |
+|---|---|---|---|---|
+| Instagram | 454.0.0.54.77 | `255374e88793f2cf50001b088821ee38569c9dc5d080294f839542920783d371` | 193,436 classes / 11,112 resources | JADX headless 0.7.1 (open_binary, evidence `ev_8894fe23…`) |
+| TikTok | 40.6.3 | (retained class inventory `capture/rea-audit/TikTok_40.6.3_classes.*`) | ~5MB class text | retained inventory |
+
+### 6a.1 TikTok 40.6.3 — the delivery-instruction reference (observed class names)
+
+`com.ss.android.ugc.aweme.ecommerce.base.address.dto` carries a full delivery-instruction model set:
+
+- `DeliveryInstruction`, `DeliveryInstructionInfo`, `DeliveryInstructionOption` — the instruction is a
+  typed model with options, not a bare string
+- `DraftAddress`, `AddressValid`, `AddressRightsInfo`, `BuyerHasAddressResponse`, `AddressPromotionSku` —
+  address quality is validated and rights-aware before checkout
+- `ClaimIncentiveWithAddressResponseData` — incentive claiming is address-bound
+- Voucher grammar: `ClaimVoucherRequest/Response`, `ClaimExpansionVoucherRequest`, `ClaimStatus`,
+  `CouponClaimedEvent`, `CouponClaimSuccessEvent`, `CouponCache`, `DiscountView`, `InteractiveUserTask`
+  (ThryftVerse already ships the coupon money line — migrations 428/429/430 — so the claim-event
+  vocabulary is a parity confirmation, not a gap)
+- Add-on panel: `GetAddonPanelLayoutRequest/Response`, `AddonPanelLayoutPassThroughParam` — the
+  cross-sell panel is a server-composed layout (ThryftVerse's bundle grammar covers the commerce side)
+
+### 6a.2 Instagram 454 — the PDP model surface (observed class names)
+
+`com.meta.hatch.shopping.model` is a complete typed PDP contract: `PdpProductInfo`, `PdpPrice`,
+`PdpRating`, `PdpSeller`, `PdpSellerReview`, `PdpAttribute`, `PdpHeader`, `PdpImage`, `PdpLocation`,
+`PdpAction`/`PdpActionStyle`/`PdpActionIntent`, `PdpVariantGroup`/`Option`/`Images`/`Pricing`,
+`ProductShippingReturns` (+`FreeShipping`), `ShoppingCart*`, `ProductDetailsPresentation`. Field-level
+inspection of `ProductShippingReturns` returned R8-stripped members (`A00`–`A03` + Companion, 5 fields)
+— the class NAMES are the evidence, their field sets are not (same limitation as §7's eBay row).
+
+`com.instagram.model.shopping` adds `SizeChart`/`SizeChartRow`/`SizeChartMeasurement`,
+`ProductVariantDimension`, `VariantSelectorModel`, `ProductTag`/`ProductAutoTagMetadata`,
+`ReelProductLink`/`MultiProductSticker` (shop-the-post tagging), `ProductCollectionShareInfo`.
+
+### 6a.3 Round-4 verdicts
+
+| # | Reference finding | ThryftVerse state (verified in source) | Verdict |
+|---|---|---|---|
+| I1 | TikTok delivery instructions (`DeliveryInstruction*` model set) | Zero hits tree-wide (`deliveryNote|delivery_note|deliveryInstruction` → none) before this round | **Gap → IMPLEMENTED round 4** (below) |
+| I2 | Instagram `SizeChart*` + `VariantSelectorModel` | `domain/sizeGuide.ts` (8 category charts + Nike men/women footwear) + `packages/domain/garmentMeasurements.ts` fail-closed parser + `SizeGuideSheet` + the declared colour/material facets (migrations 418/419) | **Parity-or-deeper**: ThryftVerse answers 'will it fit' with seller-written measurements; Instagram's chart is brand-reference only. Variants are N/A — one-of-one resale has no variant axis |
+| I3 | Instagram `ProductShippingReturns` + `FreeShipping` | `ShippingReturnsInfo.tsx` + `sellerPolicySnapshot`/`returnPolicy` frozen in `quote_snapshot` (server-stated, fail-closed) | **Parity** |
+| I4 | Instagram `ReelProductLink`/`MultiProductSticker` (shop-the-post) | Poster stories + `poster_product_tags` (migration 100) exist; a shop-the-post product link on creator media is a new surface decision, not a parity defect | **Product-scope** |
+| I5 | TikTok `ClaimVoucher*`/`CouponClaimedEvent` | Coupon money line + redeem endpoint + use-release trigger (migrations 428/429/430) | **Parity** |
+
+**Round 4 implemented — I1, the delivery note (full-stack slice):**
+
+- `backend/api/src/db/migrations/431_order_delivery_note.sql` (+down) — `orders.delivery_note TEXT`
+  with a `char_length <= 280` CHECK; NULL on every pre-migration order (fail-closed).
+- `POST /orders` — `deliveryNote` in the zod schema (trim, 280 ceiling), folded into `requestHash`
+  (a replay that changes the note is a payload mismatch, the coupon discipline), normalised empty →
+  NULL, persisted in the create INSERT; `CHECKOUT_ORDER_COLUMNS` + `serializeCheckoutOrder` project it.
+- `GET /orders/:orderId` — selects and ships `deliveryNote` verbatim; both parties read it, so neither
+  acts on a memory of what was asked.
+- `packages/contracts/orders.d.ts` — `deliveryNote?: string | null` on `OrderCheckoutPayload` +
+  `OrderDetailPayload` (the wire contract stays the single source of truth).
+- Mobile: `CheckoutDeliveryNoteSection` (one quiet labelled field in the coupon section's grammar —
+  hairline border, one radius, counter appears only once typed, Depop `remainingCharacterCount` pattern),
+  wired through `useCheckoutPaymentFlow` + `buildOrderSignature` (changing the note re-keys the order,
+  never mutates a placed one); create-time only, like the coupon.
+- Read-back: `OrderTrackingSection` renders one quiet line under the package contents, only when a
+  note exists (§11 — a missing note renders nothing).
+- Web: `createCheckoutOrder` accepts the optional field (wire parity); the web checkout does not collect
+  one yet — an order created there simply carries none (honest absence).
+- i18n: `commerce.checkout.deliveryNote.*` + `orders.tracking.deliveryNote` in en; the commerce/orders
+  namespaces are partial elsewhere (the coupon block itself exists only in en) — EN fallback per §7.
+
+**Matrix state after round 4:** 14 parity · 3 implemented (D6, P3, I1) · 8 backend-blocked (cited) ·
+3 product-scope · 1 not-evaluable.
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

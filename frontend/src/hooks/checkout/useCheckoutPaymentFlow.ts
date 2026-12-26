@@ -162,6 +162,11 @@ export interface UseCheckoutPaymentFlowOptions {
    *  inside the create transaction. Part of the order signature: changing
    *  the applied code re-keys the order rather than mutating it. */
   couponCode?: string | null;
+  /** Delivery note (migration 431) — the buyer's optional instruction to the
+   *  seller, written at checkout and carried by the created order. Part of
+   *  the order signature: changing the note re-keys the order rather than
+   *  mutating a placed one. */
+  deliveryNote?: string | null;
   /** The applied coupon's deduction in GBP (redeem's own answer). The
    *  wallet-coverage eligibility gate compares against the POST-coupon
    *  total — the charge the buyer actually faces — not the pre-coupon
@@ -220,6 +225,7 @@ export function useCheckoutPaymentFlow({
   postageOption,
   verificationRequested,
   couponCode,
+  deliveryNote,
   couponDiscountGbp,
   useBalance,
   walletBalance,
@@ -663,6 +669,7 @@ export function useCheckoutPaymentFlow({
       quantity,
       bundleListingIds,
       couponCode,
+      deliveryNote,
     });
 
     const attemptId = ++paymentAttemptRef.current;
@@ -888,6 +895,9 @@ export function useCheckoutPaymentFlow({
           // order per session, so the applied code rides it directly; the
           // server validates state/floor/use-cap inside this transaction.
           couponCode: couponCode ?? undefined,
+          // Delivery note (migration 431) — rides the created order; the
+          // server trims/normalises and stores it verbatim (null when empty).
+          deliveryNote: deliveryNote?.trim() ? deliveryNote.trim() : undefined,
         });
 
         if (

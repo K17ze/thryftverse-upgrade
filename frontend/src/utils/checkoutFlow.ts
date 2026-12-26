@@ -409,6 +409,10 @@ export function buildOrderSignature(params: {
    *  or swapping a code re-keys the order rather than replaying a create
    *  priced without it. */
   couponCode?: string | null;
+  /** Delivery note (migration 431) — part of the signature so writing or
+   *  changing a note re-keys the order rather than replaying a create made
+   *  without it. Trimmed and compared as written; an empty note is no note. */
+  deliveryNote?: string | null;
 }): string {
   return [
     params.buyerId,
@@ -427,5 +431,6 @@ export function buildOrderSignature(params: {
       ? [...params.bundleListingIds].sort().join(',')
       : 'none',
     params.couponCode ? params.couponCode.toUpperCase() : 'none',
+    params.deliveryNote?.trim() ? params.deliveryNote.trim() : 'none',
   ].join('|');
 }

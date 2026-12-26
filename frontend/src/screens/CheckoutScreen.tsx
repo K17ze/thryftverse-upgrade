@@ -43,6 +43,7 @@ import {
   CheckoutCouponSection,
   type AppliedCoupon,
 } from '../components/checkout/CheckoutCouponSection';
+import { CheckoutDeliveryNoteSection } from '../components/checkout/CheckoutDeliveryNoteSection';
 import { redeemCoupon } from '../services/commerceApi';
 import { CheckoutVerificationSection } from '../components/checkout/CheckoutVerificationSection';
 import { CheckoutOrderError } from '../components/checkout/CheckoutOrderError';
@@ -329,6 +330,11 @@ export default function CheckoutScreen() {
     [couponBusy, estimatedSubtotalGbp]
   );
   const removeCoupon = useCallback(() => setAppliedCoupon(null), []);
+  // Delivery note (migration 431) — the buyer's optional instruction to the
+  // seller. Written before the order exists; it rides the created order and
+  // is part of its signature (changing it re-keys a stale order, never
+  // mutates a placed one). Hidden once an order is bound — like the coupon.
+  const [deliveryNote, setDeliveryNote] = useState('');
 
   const {
     stage,
@@ -368,6 +374,7 @@ export default function CheckoutScreen() {
     verificationRequested,
     couponCode: appliedCoupon?.code ?? null,
     couponDiscountGbp: appliedCoupon?.discountGbp ?? 0,
+    deliveryNote,
     useBalance,
     walletBalance,
     useOnezePayment,
@@ -1281,6 +1288,15 @@ export default function CheckoutScreen() {
             onApply={applyCoupon}
             onRemove={removeCoupon}
           />
+        ) : null}
+
+        {/* 6a-d. Delivery note (migration 431) — the buyer's optional
+            instruction to the seller (TikTok Shop delivery-instruction
+            grammar, OBSERVED via REA). Create-time only, like the coupon:
+            a bound order already carries its note, and the note is fixed at
+            creation — changing it re-keys the order, never mutates it. */}
+        {!orderId ? (
+          <CheckoutDeliveryNoteSection value={deliveryNote} onChange={setDeliveryNote} />
         ) : null}
 
         {/* 6b. Listing-hold deadline — the server holds the item for the

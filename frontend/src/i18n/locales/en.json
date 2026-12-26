@@ -4829,6 +4829,12 @@
         "sheetLine": "Coupon",
         "removeA11y": "Remove coupon {{code}}"
       },
+      "deliveryNote": {
+        "label": "Note for the seller",
+        "optional": "optional",
+        "placeholder": "Gate code, safe place, anything that helps the delivery",
+        "a11y": "Note for the seller, optional, up to 280 characters"
+      },
       "sellerRatingOnly": "{{rating}} seller rating",
       "sellerRating_one": "{{rating}} · {{count}} review",
       "sellerRating_other": "{{rating}} · {{count}} reviews",
@@ -5989,6 +5995,7 @@
     },
     "tracking": {
       "packageContents": "Package contents",
+        "deliveryNote": "Delivery note",
       "staleWarning": "Tracking has not updated in over 48 hours. The carrier may be delayed. Check the carrier site for the latest status.",
       "latest": "Latest: {{label}}",
       "justNow": "just now",
