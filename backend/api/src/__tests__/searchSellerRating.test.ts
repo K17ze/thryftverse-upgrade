@@ -104,6 +104,11 @@ const isFallbackCount = (text: string) =>
   isCountQuery(text) &&
   text.includes("POSITION(f_unaccent(lower($1)) IN f_unaccent(lower(l.title)))");
 const isMediaQuery = (text: string) => text.includes("FROM listing_images");
+// The batched promotion read (migration 423 listing_bumps) — one statement
+// for the whole page, the same no-N+1 discipline as the like counts.
+const isBumpQuery = (text: string) =>
+  text.includes("FROM listing_bumps") &&
+  text.includes("listing_id = ANY");
 // GAP-SOCIAL-01: the batched tile like-count read (lib/wishlistLikeCounts.ts).
 const isLikeCountQuery = (text: string) =>
   text.includes("FROM interactions") &&
@@ -316,16 +321,24 @@ test("every card carries the two reputation fields from ONE joined aggregate rea
     aggregateCalls[0]!.text,
     "the single aggregate read rides the page statement, not a separate query",
   );
+  // Five reads for the whole page: page + truthful count + media projection
+  // + batched like counts + the batched promotion status (migration 423
+  // listing_bumps — the promoted-card marker reads active bumps in ONE
+  // statement). No query per card.
   assert.equal(
     db.calls.length,
-    4,
-    "page + truthful count + media projection + batched like counts — no query per card",
+    5,
+    "page + truthful count + media projection + batched like counts + batched bump status — no query per card",
   );
   // GAP-SOCIAL-01: the tile like-count read is ONE batched statement for the
   // whole page (interactions, action='wishlist', listing_id = ANY(...)) — it
   // must never become a per-card query.
   const likeCountCalls = db.calls.filter((call) => isLikeCountQuery(call.text));
   assert.equal(likeCountCalls.length, 1, "the like counts ride one batched read");
+  // The promotion read carries the same discipline: ONE batched statement for
+  // the whole page, never a per-card probe.
+  const bumpCalls = db.calls.filter((call) => isBumpQuery(call.text));
+  assert.equal(bumpCalls.length, 1, "the bump status rides one batched read");
 
   // The join sits above the page's LIMIT for an unfiltered read, so at most
   // `limit` sellers are probed; the plan note in the route documents the

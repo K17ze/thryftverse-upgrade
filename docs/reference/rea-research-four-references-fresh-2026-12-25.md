@@ -696,6 +696,56 @@ source rather than repeating it:
 
 ---
 
+## 6j. Round 13 (goal-driven continuation) — contract-gate re-audit: nine failing tests repaired
+
+No new reference mining this round — the repo's OWN quality gates were re-run in full and the
+baseline failures were diagnosed to root cause and repaired (a green gate is worth more than a
+fresh screenshot). Every failure below was verified PRE-EXISTING on the unmodified baseline via
+stash runs before any fix, so the repairs are attributable and none masks a regression.
+
+### The three defects found
+
+1. **`lib/catalogueFacets.ts` — a display-only lookup could kill the whole facet read.**
+   `vocabularyOptionLabels` wrapped the taxonomy query in a try/catch whose own comment states the
+   policy ("an unavailable vocabulary degrades to the stored value rather than failing the whole
+   group") — but the catch covered only a THROWN query. A handle serving the wrong row shape (a test
+   double; a NULL name in production) threw `undefined.toLowerCase()` inside the row loop, and the
+   route's catch-all turned it into a 503 `FACETS_UNAVAILABLE` for the entire search surface.
+   Fixed at the source of truth: malformed rows are skipped under the SAME degradation policy the
+   function documents. 5 failing tests green; the crash path is gone for production NULL names too.
+
+2. **`searchSellerRating.test.ts` — a stale call-count assertion.** The search page legitimately
+   gained a fifth batched read (migration 423 `listing_bumps` — the promoted-card marker). The test
+   still demanded 4 queries. Updated to 5 AND pinned the new read with the same no-N+1 discipline as
+   the like counts: `isBumpQuery` asserts exactly ONE batched `listing_id = ANY(...)` statement per
+   result set. 1 test green; the guard now covers the bump read instead of merely counting queries.
+
+3. **`index.ts` — one apostrophe broke the notification contract's source scan.** The contract test
+   extracts `NOTIFICATION_EVENT_TYPES` by regex and pulls every `'...'` literal from the array source.
+   A comment reading "a listing's likers" carried an apostrophe — the quote-pairing desynchronised
+   and only 35 of ~70 declared types were extracted, so 18 emit sites appeared "undeclared" and two
+   sibling assertions failed in the other direction. The comment's own rule ("No quoted literals in
+   this comment") forbade exactly this; the reworded comment now states WHY (extraction sync). 3
+   tests green; the registry-drift contract the test exists to enforce is intact again.
+
+### Suite state
+
+- `catalogueFacets.test.ts` 15/15 (was 10/15) · `searchSellerRating.test.ts` 13/13 (was 12/13) ·
+  `notificationContract.test.ts` 8/8 (was 5/8).
+- Full backend unit suite: **3324/3327 pass**. The 2 remaining failures (`backendWorkflowClosure`,
+  `creatorScheduleIdempotency`) are ENVIRONMENTAL — esbuild's temp-binary cleanup is denied under
+  this sandbox (`TransformError: remove C:\Users\User\AppData\Local\Temp\esbuild-*: Access is
+  denied`), they fail identically on the unmodified baseline, and they fail at module transform
+  before any assertion runs. Reported honestly per §20, not papered over.
+- Backend `tsc` clean.
+
+**Why this belongs in the REA ledger:** the campaign's premise is that the repo's own gates are
+quality evidence. Nine silently-failing tests were three real defects — one a 503-ing production
+path, one a stale guard, one a broken contract scan. Repairing the gates protects every future
+reference-driven change from landing on a false-green surface.
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

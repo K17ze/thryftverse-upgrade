@@ -50,12 +50,19 @@ async function vocabularyOptionLabels(
   }
   const labels = new Map<string, string>();
   for (const row of rows?.rows ?? []) {
+    // The same degradation policy as the failed-query catch above: a label
+    // lookup is display-only, never a group failure. A malformed or partial
+    // row (a test double, a NULL name, a handle that serves the wrong shape)
+    // contributes nothing instead of throwing down the whole facet read.
+    if (typeof row?.name !== 'string' || !row.name) continue;
     // The stored form is lower(name); every other spelling is accepted too so
     // a legacy row that differs only in case still gets a readable label.
     labels.set(row.name.toLowerCase(), row.name);
-    labels.set(row.id.toLowerCase(), row.name);
-    const prefixed = row.id.match(/^(?:colour|material)-(.+)$/)?.[1];
-    if (prefixed) labels.set(prefixed.toLowerCase(), row.name);
+    if (typeof row.id === 'string' && row.id) {
+      labels.set(row.id.toLowerCase(), row.name);
+      const prefixed = row.id.match(/^(?:colour|material)-(.+)$/)?.[1];
+      if (prefixed) labels.set(prefixed.toLowerCase(), row.name);
+    }
   }
   return labels;
 }

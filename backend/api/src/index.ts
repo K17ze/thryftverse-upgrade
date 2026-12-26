@@ -10901,8 +10901,10 @@ const NOTIFICATION_EVENT_TYPES = [
   'price_drop', 'saved_search_match', 'interest_relisted', 'wanted_item_response', 'wanted_item_match',
   'offer_created', 'offer_countered', 'offer_accepted', 'offer_declined',
   'offer_expired', 'offer_cancelled', 'smart_sell_decision',
-  // Seller-shared coupon to a listing's likers (routes/sellerCoupons.ts
-  // coupon-blast, eBay SendCouponActivity grammar).
+  // Seller-shared coupon to the likers of a listing (routes/sellerCoupons.ts
+  // coupon-blast, eBay SendCouponActivity grammar). No apostrophes in this
+  // comment — the contract test scans the whole array source, and a stray
+  // quote character desynchronises its literal extraction.
   'coupon_blast',
   'auction_outbid', 'auction_won', 'auction_ending_soon',
   'auction_bid', 'auction_prebid', 'auction_cancelled', 'auction_reserve_not_met',
