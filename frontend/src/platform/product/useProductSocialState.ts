@@ -48,6 +48,9 @@ export function useProductSocialState(
   const listingId = vm?.underlyingListingId ?? '';
   const isLiked = wishlist.includes(listingId);
   const toggleWishlist = useStore((state) => state.toggleWishlist);
+  // Pinterest `pin_unsaved` grammar (OBSERVED via REA): the unsave toast
+  // carries an Undo action that re-adds through the explicit set path.
+  const setWishlisted = useStore((state) => state.setWishlisted);
   const isSavedToCollection = useStore(state => !!listingId && state.isItemSavedAnywhere(listingId));
 
   const [collectionItemId, setCollectionItemId] = useState<string | null>(null);
@@ -63,12 +66,24 @@ export function useProductSocialState(
       if (result.state === 'confirmed') {
         options?.onLikeAnalytics?.();
       }
-      showWishlistChangeOutcome(show, result);
+      // The removal direction carries Undo — the re-add goes through the
+      // explicit set path (never a blind toggle), and its own honest outcome
+      // is what the undo shows. Save direction keeps today's behaviour.
+      showWishlistChangeOutcome(show, result, wasLiked ? {
+        onUndo: () => {
+          void setWishlisted(listingId, true)
+            .then((undoResult) => { showWishlistChangeOutcome(show, undoResult); })
+            .catch(() => {
+              haptic.error();
+              show('Could not update wishlist. Check the wishlist before trying again.', 'error');
+            });
+        },
+      } : undefined);
     } catch {
       haptic.error();
       show('Could not update wishlist. Check the wishlist before trying again.', 'error');
     }
-  }, [vm, listingId, isLiked, toggleWishlist, haptic, show, options]);
+  }, [vm, listingId, isLiked, toggleWishlist, setWishlisted, haptic, show, options]);
 
   const openCollectionPicker = useCallback(() => {
     if (!listingId) return;

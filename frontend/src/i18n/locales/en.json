@@ -15283,7 +15283,8 @@
       "wishlistConflict": "Wishlist changed elsewhere. Review it in your wishlist.",
       "wishlistAddedLocally": "Saved on this device only.",
       "wishlistRemovedLocally": "Removed on this device only.",
-      "wishlistUnavailable": "This item is no longer available to save."
+      "wishlistUnavailable": "This item is no longer available to save.",
+      "undo": "Undo"
     },
     "a11y": {
       "tileHint": "Opens this item",

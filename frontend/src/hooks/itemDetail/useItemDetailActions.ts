@@ -226,11 +226,25 @@ export function useItemDetailActions(
     track('item_favorited', { listing_id: item.id, action: isFav ? 'unsave' : 'save' });
     try {
       const result = await toggleFav(item.id);
-      showWishlistChangeOutcome(show, result);
+      // Pinterest `pin_unsaved` grammar (OBSERVED via REA): an unsave carries
+      // an Undo action — the removal toast's CTA re-adds through the same
+      // mutation path, so its own honest outcome (confirmed/pending/conflict)
+      // is what the undo shows. Save direction and non-removal outcomes are
+      // untouched.
+      const wasFav = isFav;
+      showWishlistChangeOutcome(show, result, wasFav ? {
+        onUndo: () => {
+          void setWishlisted(item.id, true)
+            .then((undoResult) => { showWishlistChangeOutcome(show, undoResult); })
+            .catch(() => {
+              show('Could not confirm the wishlist change. Check your wishlist before trying again.', 'error');
+            });
+        },
+      } : undefined);
     } catch {
       show('Could not confirm the wishlist change. Check your wishlist before trying again.', 'error');
     }
-  }, [item, listingIsCurrent, requireAuth, toggleFav, isFav, show]);
+  }, [item, listingIsCurrent, requireAuth, toggleFav, isFav, setWishlisted, show]);
 
   const handleDoubleTap = useCallback((): boolean => {
     if (!item || !listingIsCurrent) return false;

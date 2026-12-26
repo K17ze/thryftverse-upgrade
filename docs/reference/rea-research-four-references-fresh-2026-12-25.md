@@ -480,6 +480,47 @@ toasts, `board_section_*` family.
 
 ---
 
+## 6e. Round 8 (goal-driven continuation) — Pinterest unsave grammar + the undo-on-unsave toast
+
+**Artifact sweep:** the Pinterest 14.43.0 resource table was swept again, this time for the SAVE
+lifecycle: `saved_to`, `saved_to_boards`, `saved_to_board_section`, `accessibility_saved_to_board`,
+`accessibility_saved_to_board_section`, `pin_stats_saved_to_these_boards_*`, `one_tap_unsave_pin`,
+`pin_unsaved`, `multi_board_save_saved_to_profile`.
+
+ThryftVerse state (verified in source): the save confirmation already names the collection
+(`save.addedTo`/`save.removedFrom` — the `saved_to` equivalent), but the REMOVAL had no recovery:
+an unsave was final the moment the toast faded. Pinterest's `pin_unsaved` + `one_tap_unsave_pin`
+keys are the undo grammar — the removal announces itself AND offers the way back.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| P9 | Pinterest `pin_unsaved` / `one_tap_unsave_pin` — unsave carries an Undo | `showWishlistChangeOutcome` announced the removal with no recovery action | **Gap → IMPLEMENTED round 8** (below) |
+| P10 | Pinterest `saved_to` / `accessibility_saved_to_board[_section]` — save confirmation names the board | `save.addedTo`/`save.removedFrom` name the collection | **Parity** |
+| P11 | Pinterest `pin_stats_saved_to_these_boards_*` — per-pin saved-boards stats | no per-item saved-boards stats surface | **Product-scope** — a stats surface, not a save-flow defect |
+
+**Round 8 implemented — P9, undo-on-unsave (UI slice on an existing mutation):**
+
+- `wishlistFeedback.ts` — `showWishlistChangeOutcome` takes an optional `onUndo`; ONLY the two
+  honest removal states (confirmed + device-local) carry the Undo action, and only when the caller
+  supplies the re-add handler. No-undo calls stay byte-identical to the historical two-argument form
+  (the pinned test asserts exact call shape). The toast's own 5.6s action window is the CTA's life.
+- Wired into the three toast-grammar unsave surfaces: the PDP heart (`useItemDetailActions`),
+  `useProductSocialState.toggleLike` (discovery cards), and the closet tile (`ClosetMediaGrid`).
+  The re-add goes through the EXPLICIT set path (`setWishlisted(id, true)` — never a blind toggle),
+  and its own honest outcome (confirmed/pending/conflict) is what the undo shows. The save direction
+  and every non-removal outcome keep today's behaviour untouched.
+- The double-tap like surfaces (HomeDiscoveryCard etc.) own a different feedback grammar (haptic +
+  burst, no toast) and are deliberately untouched — an undo toast there would be a second feedback
+  system on one gesture (§27.9: micro-interactions are semantic, not universal).
+- i18n: `closet.toasts.undo` in en (the toasts block is en-only like its siblings).
+- Tests: 8 new feedback tests (undo on both honest removal states; never on save/pending/conflict/
+  unavailable; historical shape preserved). 42/42 affected tests pass; frontend `tsc` clean.
+
+**Matrix state after round 8:** 18 parity · 7 implemented (D6, P3, I1, E6, R4, P6, P9) ·
+8 backend-blocked · 6 product-scope · 1 not-evaluable · 1 wallet candidate (R5).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

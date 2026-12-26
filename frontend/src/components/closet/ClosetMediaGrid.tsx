@@ -238,6 +238,8 @@ export const ClosetMediaTile = React.memo(function ClosetMediaTile({
 
   const isFav = useStore((state) => state.isWishlisted(item.id));
   const toggleFav = useStore((state) => state.toggleWishlist);
+  // Pinterest `pin_unsaved` grammar (OBSERVED via REA) — the undo re-add path.
+  const setWishlisted = useStore((state) => state.setWishlisted);
   const { saved: isSaved, pending: savePending, toggle: toggleSaved } = useProductSave(item.id);
 
   const [imageFailed, setImageFailed] = useState(false);
@@ -286,13 +288,24 @@ export const ClosetMediaTile = React.memo(function ClosetMediaTile({
       haptic.light();
       try {
         const result = await toggleFav(item.id);
-        showWishlistChangeOutcome(show, result);
+        // Pinterest `pin_unsaved` grammar (OBSERVED via REA): the removal
+        // direction carries an Undo action — the re-add goes through the
+        // explicit set path, and its own honest outcome is what the undo shows.
+        showWishlistChangeOutcome(show, result, isFav ? {
+          onUndo: () => {
+            void setWishlisted(item.id, true)
+              .then((undoResult) => { showWishlistChangeOutcome(show, undoResult); })
+              .catch(() => {
+                show('Could not confirm the wishlist change. Check your wishlist before trying again.', 'error');
+              });
+          },
+        } : undefined);
         if (result.state === 'confirmed' && result.present) haptic.success();
       } catch {
         show('Could not confirm the wishlist change. Check your wishlist before trying again.', 'error');
       }
     },
-    [haptic, toggleFav, item.id, show],
+    [haptic, toggleFav, setWishlisted, isFav, item.id, show],
   );
 
   return (
