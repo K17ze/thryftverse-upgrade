@@ -34,12 +34,26 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
   const haptic = useHaptic();
 
   const collections = useStore((state) => state.collections);
+  // Migration 434 — archived collections live in their own list; the edit
+  // screen resolves either so an archived collection is still editable and
+  // restorable from here.
+  const archivedCollections = useStore((state) => state.archivedCollections);
+  const archiveCollectionOnApi = useStore((state) => state.archiveCollectionOnApi);
+  const unarchiveCollectionOnApi = useStore((state) => state.unarchiveCollectionOnApi);
   const updateCollectionOnApi = useStore((state) => state.updateCollectionOnApi);
   const deleteCollectionOnApi = useStore((state) => state.deleteCollectionOnApi);
 
   const collection = useMemo(
-    () => collections.find((c) => c.id === collectionId),
-    [collections, collectionId]
+    // Migration 434 — an archived collection resolves from the archive list
+    // too, so its edit screen (and restore action) is reachable from the grid.
+    () => collections.find((c) => c.id === collectionId)
+      ?? archivedCollections.find((c) => c.id === collectionId),
+    [collections, archivedCollections, collectionId]
+  );
+
+  const isArchived = useMemo(
+    () => archivedCollections.some((c) => c.id === collectionId),
+    [archivedCollections, collectionId]
   );
 
   const itemCount = useMemo(
@@ -112,6 +126,30 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
 
   // Unsaved-changes guard — same discard-confirm pattern as EditGroupScreen:
   // edits in flight get a danger-variant sheet before navigation drops them.
+  // Migration 434 — archive is reversible, so it gets no confirmation sheet:
+  // one tap archives (or restores) with a toast, the same S1 grammar as the
+  // delete sheet's cancel path. The row moves between the two store lists.
+  const [isArchiving, setIsArchiving] = useState(false);
+  const handleToggleArchive = useCallback(async () => {
+    if (!collectionId || isArchiving) return;
+    haptic.medium();
+    setIsArchiving(true);
+    try {
+      if (isArchived) {
+        await unarchiveCollectionOnApi(collectionId);
+        show(t('edit.toastUnarchived'), 'success');
+      } else {
+        await archiveCollectionOnApi(collectionId);
+        show(t('edit.toastArchived'), 'success');
+      }
+      setIsArchiving(false);
+      navigation.navigate('Closet');
+    } catch {
+      setIsArchiving(false);
+      show(t('edit.archiveFailed'), 'error');
+    }
+  }, [collectionId, isArchiving, isArchived, haptic, unarchiveCollectionOnApi, archiveCollectionOnApi, show, t, navigation]);
+
   const handleBack = useCallback(() => {
     if (hasChanges) {
       setConfirmSheet({
@@ -254,6 +292,22 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
               <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             </AnimatedPressable>
 
+          {/* Migration 434 — archive/restore row. Archive is the honest
+              alternative to delete for a collection no longer browsed:
+              reversible, one tap, toast-confirmed (S1). */}
+          <View style={styles.flatSection}>
+            <AppButton
+              title={isArchived ? t('edit.unarchiveLabel') : t('edit.archiveLabel')}
+              variant="secondary"
+              size="lg"
+              icon={<AppIcon name={isArchived ? 'archive-outline' : 'archive'} size="compact" color="textSecondary" decorative />}
+              style={styles.archiveBtn}
+              onPress={() => void handleToggleArchive()}
+              loading={isArchiving}
+              accessibilityLabel={isArchived ? t('edit.unarchiveA11y') : t('edit.archiveA11y')}
+            />
+          </View>
+
           <View style={styles.dangerSection}>
             <AppButton
               title={t('edit.deleteLabel')}
@@ -363,6 +417,10 @@ function createStyles(colors: ThemeColors) {
   dangerSection: {
     paddingHorizontal: Space.md,
     paddingTop: Space.lg },
+  // Migration 434 — the archive row keeps the standard field outline; only
+  // the delete below it carries the danger border.
+  archiveBtn: {
+    borderColor: colors.border },
   deleteBtn: {
     borderColor: colors.danger } });
 }

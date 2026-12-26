@@ -123,6 +123,16 @@ export const closetStyles = StyleSheet.create({
   createCollectionBtn: {
     marginTop: Space.lg,
     marginBottom: Space.md },
+  // Migration 434 — the archived section: one quiet heading over the same
+  // board grid (no card, no separate chrome — the object is the label, §4).
+  archivedSection: {
+    marginTop: Space.lg },
+  archivedHeading: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    textTransform: 'uppercase',
+    marginBottom: Space.sm },
   outfitsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

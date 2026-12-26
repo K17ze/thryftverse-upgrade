@@ -86,12 +86,17 @@ const updateCollectionSchema = z
     name: z.string().trim().min(1).max(80).optional(),
     description: z.string().trim().max(500).nullable().optional(),
     isPrivate: z.boolean().optional(),
+    // Migration 434 — archive/unarchive. Each field updates only when the
+    // request carries it, so an archive write never touches name/description
+    // /privacy (the same independence discipline the transfer memo applies).
+    archived: z.boolean().optional(),
   })
   .refine(
     (value) =>
       value.name !== undefined ||
       value.description !== undefined ||
-      value.isPrivate !== undefined,
+      value.isPrivate !== undefined ||
+      value.archived !== undefined,
     { message: "At least one collection field is required" },
   );
 
@@ -143,6 +148,7 @@ export const registerCollectionRoutes = ({
         "name",
         "description",
         "is_private",
+        "archived_at",
         "created_at",
         "updated_at",
       ])
@@ -156,6 +162,7 @@ export const registerCollectionRoutes = ({
         name: row.name,
         description: row.description,
         isPrivate: row.is_private,
+        archivedAt: row.archived_at,
         itemIds: [],
         coverImages: [],
         createdAt: row.created_at,
@@ -170,6 +177,16 @@ export const registerCollectionRoutes = ({
       throw createApiError("UNAUTHORIZED", "Unauthorized");
     }
 
+    // Migration 434 — the default list is the ACTIVE collections (what the
+    // closet browses); `?archived=true` is the archive view (most recently
+    // archived first). Archived rows are never mixed into the default list —
+    // an archived collection that reappears in the grid is not archived.
+    const querySchema = z.object({
+      archived: z.enum(["true", "false"]).optional(),
+    });
+    const query = querySchema.parse(request.query);
+    const archivedOnly = query.archived === "true";
+
     const collections = await db
       .selectFrom("collections")
       .select([
@@ -177,11 +194,13 @@ export const registerCollectionRoutes = ({
         "name",
         "description",
         "is_private",
+        "archived_at",
         "created_at",
         "updated_at",
       ])
       .where("user_id", "=", userId)
-      .orderBy("created_at", "desc")
+      .where("archived_at", archivedOnly ? "is not" : "is", null)
+      .orderBy(archivedOnly ? "archived_at" : "created_at", "desc")
       .execute();
 
     const collectionIds = collections.map((row) => row.id);
@@ -194,6 +213,7 @@ export const registerCollectionRoutes = ({
         name: row.name,
         description: row.description,
         isPrivate: row.is_private,
+        archivedAt: row.archived_at,
         itemIds: content.get(row.id)?.itemIds ?? [],
         coverImages: content.get(row.id)?.coverImages ?? [],
         createdAt: row.created_at,
@@ -218,6 +238,7 @@ export const registerCollectionRoutes = ({
         "name",
         "description",
         "is_private",
+        "archived_at",
         "created_at",
         "updated_at",
       ])
@@ -240,6 +261,9 @@ export const registerCollectionRoutes = ({
         name: row.name,
         description: row.description,
         isPrivate: row.is_private,
+        // An archived collection stays reachable by id — the archive view and
+        // any deep link resolve it, and the client renders its archive state.
+        archivedAt: row.archived_at,
         itemIds: content.get(collectionId)?.itemIds ?? [],
         coverImages: content.get(collectionId)?.coverImages ?? [],
         createdAt: row.created_at,
@@ -435,6 +459,10 @@ export const registerCollectionRoutes = ({
           ? { description: body.description }
           : {}),
         ...(body.isPrivate !== undefined ? { is_private: body.isPrivate } : {}),
+        // Migration 434 — archive stamps NOW(), unarchive clears to NULL.
+        ...(body.archived !== undefined
+          ? { archived_at: body.archived ? new Date() : null }
+          : {}),
         updated_at: new Date(),
       })
       .where("id", "=", collectionId)

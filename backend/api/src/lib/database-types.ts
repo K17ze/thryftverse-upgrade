@@ -80,6 +80,10 @@ export interface CollectionTable {
   name: string;
   description: string | null;
   is_private: Generated<boolean>;
+  // Migration 434 — non-null means archived; also the archived-view ordering
+  // key (most recently archived first). Nullable with no default: Kysely's
+  // Generated type covers the implicit NULL the column provides.
+  archived_at: Generated<Date | null>;
   created_at: GeneratedAlways<Date>;
   updated_at: Generated<Date>;
 }

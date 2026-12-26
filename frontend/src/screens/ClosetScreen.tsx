@@ -98,6 +98,7 @@ export default function ClosetScreen() {
     filteredSaved,
     filteredWishlist,
     collectionBoards,
+    archivedBoards,
     outfitCards,
     priceDropCount,
     savedEndingSoonCount,
@@ -464,6 +465,7 @@ export default function ClosetScreen() {
                 showSkeleton={collectionsLoading && collections.length === 0}
                 showSyncError={collectionsSyncError && collections.length === 0}
                 boards={collectionBoards}
+                archivedBoards={archivedBoards}
                 onRetry={() => void handleRefresh()}
                 onCreateCollection={handleCreateCollection}
                 onPressBoard={(id) => navigation.navigate('CollectionDetail', { collectionId: id })}

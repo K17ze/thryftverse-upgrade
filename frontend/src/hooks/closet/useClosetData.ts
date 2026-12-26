@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useStore } from '../../store/useStore';
+import { useStore, type Collection } from '../../store/useStore';
 import { getAccountScope, isAccountScopeCurrent } from '../../lib/accountScope';
 import { useBackendData } from '../../context/BackendDataContext';
 import { fetchSavedList, type SavedListResult } from '../../services/savedListsApi';
@@ -40,6 +40,9 @@ interface UseClosetDataParams {
  *  rail that pages itself would paginate content nobody asked to scroll. */
 const SAVED_LOOKS_PAGE_SIZE = 24;
 
+/** Migration 434 — stable empty archive list for the selector fallback. */
+const EMPTY_COLLECTION_LIST: Collection[] = [];
+
 /**
  * Owns the closet data lifecycle: store subscriptions (saved, wishlist,
  * collections, outfits), the backend listing snapshot, the collections
@@ -66,8 +69,15 @@ export function useClosetData({
   const dismissWishlistConflicts = useStore((state) => state.dismissWishlistConflicts);
   const savedProductIds = useStore((state) => state.savedProducts);
   const collections = useStore((state) => state.collections);
+  // Migration 434 — the archive view's source (Pinterest archive_board grammar).
+  // The stable module-level empty keeps the memo dependency stable for stores
+  // that predate the field (test harnesses build partial state).
+  const archivedCollections = useStore((state) => state.archivedCollections) ?? EMPTY_COLLECTION_LIST;
   const outfits = useStore((state) => state.outfits);
   const loadCollectionsFromApi = useStore((state) => state.loadCollectionsFromApi);
+  // Migration 434 — the archive view's read (separate lane; a failure here
+  // never raises the collections sync error the active list owns).
+  const loadArchivedCollectionsFromApi = useStore((state) => state.loadArchivedCollectionsFromApi);
   const { listings, refreshListings, isSyncing, lastError } = useBackendData();
 
   const [collectionsSyncError, setCollectionsSyncError] = useState(false);
@@ -221,6 +231,11 @@ export function useClosetData({
     void loadCollectionsFromApi()
       .then(() => { if (mounted) { setCollectionsSyncError(false); setCollectionsLoading(false); } })
       .catch(() => { if (mounted) { setCollectionsSyncError(true); setCollectionsLoading(false); } });
+    // Migration 434 — the archive lane loads alongside; it owns its own quiet
+    // failure (the store's loader never throws), so the sync flag above stays
+    // about the active list. The optional call tolerates partial store states
+    // (test harnesses) that predate the action.
+    void loadArchivedCollectionsFromApi?.();
     void loadSavedLists();
     void loadSavedLooks();
     return () => {
@@ -231,7 +246,7 @@ export function useClosetData({
         clearTimeout(refreshTimerRef.current);
       }
     };
-  }, [currentUserId, isAuthenticated, loadCollectionsFromApi, loadSavedLists, loadSavedLooks]);
+  }, [currentUserId, isAuthenticated, loadCollectionsFromApi, loadArchivedCollectionsFromApi, loadSavedLists, loadSavedLooks]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -239,7 +254,7 @@ export function useClosetData({
       // loadSavedLists owns its own error flag — a saved-list failure must
       // not masquerade as a collections sync error in the banner copy. The
       // saved-looks lane owns its own quiet retry the same way.
-      await Promise.all([refreshListings(), loadCollectionsFromApi(), loadSavedLists(), loadSavedLooks()]);
+      await Promise.all([refreshListings(), loadCollectionsFromApi(), loadArchivedCollectionsFromApi?.(), loadSavedLists(), loadSavedLooks()]);
       setCollectionsSyncError(false);
     } catch {
       setCollectionsSyncError(true);
@@ -250,7 +265,7 @@ export function useClosetData({
         setRefreshing(false);
       }, 350);
     }
-  }, [refreshListings, loadCollectionsFromApi, loadSavedLists, loadSavedLooks]);
+  }, [refreshListings, loadCollectionsFromApi, loadArchivedCollectionsFromApi, loadSavedLists, loadSavedLooks]);
 
   /** A confirmed unsave drops the row from the rail immediately — the save
    *  was the user's action, and the surface must not keep showing it. */
@@ -355,6 +370,13 @@ export function useClosetData({
     [filteredCollections, listings]
   );
 
+  // Migration 434 — archived boards follow the same search filter as the
+  // active grid, so a search narrows both views the same way.
+  const archivedBoards = useMemo(
+    () => buildClosetBoards(filterClosetNamed(archivedCollections, searchQuery), listings),
+    [archivedCollections, searchQuery, listings]
+  );
+
   const outfitCards = useMemo(
     () => buildClosetOutfitThumbs(filteredOutfits, listings),
     [filteredOutfits, listings]
@@ -404,6 +426,7 @@ export function useClosetData({
     filteredWishlist,
     filteredCollections,
     collectionBoards,
+    archivedBoards,
     outfitCards,
     priceDropCount,
     savedEndingSoonCount,

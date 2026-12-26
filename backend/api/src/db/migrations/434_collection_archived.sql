@@ -1,0 +1,20 @@
+-- 434_collection_archived.sql
+--
+-- Archived collections — Pinterest's archive_board/archived_boards grammar
+-- (OBSERVED string keys in the 14.43.0 resource table). A collection a buyer
+-- no longer browses but does not want to destroy had only one honest option:
+-- delete it — taking its items and its history with it. Archiving hides it
+-- from the main list and keeps it recoverable; deleting stays delete.
+--
+-- Why a timestamp and not a boolean:
+--   * archived_at IS NOT NULL is the archive state — one column carries both
+--     the state and the ordering (most recently archived first), so the
+--     archived view has a meaningful order with no second column.
+--   * Restoring clears it back to NULL; the row re-enters the created_at
+--     order it would have had anyway.
+--   * NULL on every pre-migration row — the list endpoint's default excludes
+--     archived rows and the client renders no archive state (fail-closed).
+--
+-- The default list stays bounded by the user index; no extra index is needed
+-- for the archive predicate at this catalogue scale (one row per collection).
+ALTER TABLE collections ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;

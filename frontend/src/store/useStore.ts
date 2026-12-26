@@ -644,6 +644,9 @@ export interface Collection {
   coverImage?: string;
   coverImages?: string[];
   isPrivate?: boolean;
+  /** Migration 434 — archive stamp (ms). Set only on rows in
+   *  `archivedCollections`; absent on active ones. */
+  archivedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -724,13 +727,28 @@ interface StoreState {
   hydrateSavedLists: () => Promise<{ saved: SavedListResult; wishlist: SavedListResult } | undefined>;
   // Collections (replaces simple saved)
   collections: Collection[];
+  /** Migration 434 — archived collections (Pinterest archive_board grammar,
+   *  OBSERVED via REA). The default list excludes them; this is the archive
+   *  view's source and the unarchive action's lookup. */
+  archivedCollections: Collection[];
   createCollection: (name: string, description?: string, isPrivate?: boolean) => string;
   createCollectionOnApi: (name: string, description?: string, isPrivate?: boolean) => Promise<string>;
   loadCollectionsFromApi: (options?: { fresh?: boolean }) => Promise<void>;
+  /** Migration 434 — the archive view's read (Pinterest archive_board grammar).
+   *  Separate from the active list load on purpose: the active load's single-
+   *  read contract (pinned by productSavePersistence.test.ts) stays intact,
+   *  and a failed archive read never raises the collections sync error the
+   *  active lane owns — it leaves the last known archive list in place. */
+  loadArchivedCollectionsFromApi: () => Promise<void>;
   deleteCollection: (id: string) => void;
   deleteCollectionOnApi: (id: string) => Promise<void>;
   renameCollection: (id: string, name: string) => void;
-  updateCollectionOnApi: (id: string, fields: { name?: string; description?: string | null; isPrivate?: boolean }) => Promise<void>;
+  updateCollectionOnApi: (id: string, fields: { name?: string; description?: string | null; isPrivate?: boolean; archived?: boolean }) => Promise<void>;
+  /** Migration 434 — archive/unarchive a collection. The server stamps/clears
+   *  `archived_at`; locally the row moves between the two lists so the grids
+   *  never show a collection in both states. */
+  archiveCollectionOnApi: (id: string) => Promise<void>;
+  unarchiveCollectionOnApi: (id: string) => Promise<void>;
   addToCollection: (collectionId: string, itemId: string) => void;
   addToCollectionOnApi: (collectionId: string, itemId: string) => Promise<void>;
   removeFromCollection: (collectionId: string, itemId: string) => void;
@@ -1594,6 +1612,7 @@ export const useStore = create<StoreState>()(
     return canonical ? { saved: canonical, wishlist: wishlistRes } : undefined;
   },
   collections: [],
+  archivedCollections: [],
   createCollection: (name, description, isPrivate) => {
     const id = makeStableId('collection', 9);
     const now = Date.now();
@@ -1683,6 +1702,34 @@ export const useStore = create<StoreState>()(
       if (collectionsRead?.request === request) collectionsRead = undefined;
     }
   },
+  loadArchivedCollectionsFromApi: async () => {
+    const accountId = get().currentUser?.id;
+    if (!accountId || !get().isAuthenticated) return;
+    const accountScope = getAccountScope();
+    try {
+      const apiArchived = await listCollectionsFromApi({ archived: true });
+      // A fast account switch must never publish the previous account's archive.
+      if (!isAccountScopeCurrent(accountScope)) return;
+      set({
+        archivedCollections: apiArchived.map((c) => ({
+          id: c.id,
+          name: c.name,
+          description: c.description ?? undefined,
+          isPrivate: c.isPrivate,
+          // The archive stamp is the server's — never a client guess.
+          ...(c.archivedAt ? { archivedAt: new Date(c.archivedAt).getTime() } : {}),
+          itemIds: c.itemIds,
+          coverImages: c.coverImages ?? [],
+          createdAt: new Date(c.createdAt).getTime(),
+          updatedAt: new Date(c.updatedAt).getTime(),
+        })),
+      });
+    } catch {
+      // The archive lane is secondary: a failed read leaves the last known
+      // list in place and raises nothing — the collections banner stays about
+      // the active list it owns.
+    }
+  },
   deleteCollection: (id) =>
     set((state) => ({
       collections: state.collections.filter((c) => c.id !== id),
@@ -1712,6 +1759,41 @@ export const useStore = create<StoreState>()(
     set((state) => ({
       collections: state.collections.filter((c) => c.id !== id),
     }));
+  },
+  // Migration 434 — archive/unarchive. The server stamps/clears archived_at;
+  // locally the row MOVES between the two lists (never duplicated, never lost)
+  // so both grids stay truthful without a refetch. The stamp the server gave
+  // is what the archived row carries.
+  archiveCollectionOnApi: async (id) => {
+    const scope = getAccountScope();
+    await updateCollectionOnApi(id, { archived: true });
+    assertAccountScopeCurrent(scope);
+    set((state) => {
+      const moved = state.collections.find((c) => c.id === id);
+      if (!moved) return state;
+      return {
+        collections: state.collections.filter((c) => c.id !== id),
+        archivedCollections: [
+          { ...moved, archivedAt: Date.now() },
+          ...state.archivedCollections.filter((c) => c.id !== id),
+        ],
+      };
+    });
+  },
+  unarchiveCollectionOnApi: async (id) => {
+    const scope = getAccountScope();
+    await updateCollectionOnApi(id, { archived: false });
+    assertAccountScopeCurrent(scope);
+    set((state) => {
+      const moved = state.archivedCollections.find((c) => c.id === id);
+      if (!moved) return state;
+      const restored: Collection = { ...moved };
+      delete restored.archivedAt;
+      return {
+        archivedCollections: state.archivedCollections.filter((c) => c.id !== id),
+        collections: [restored, ...state.collections],
+      };
+    });
   },
   addToCollection: (collectionId, itemId) =>
     set((state) => ({

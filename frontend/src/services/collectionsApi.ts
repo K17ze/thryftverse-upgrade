@@ -5,6 +5,10 @@ export interface Collection {
   name: string;
   description: string | null;
   isPrivate: boolean;
+  /** Migration 434 (Pinterest archive_board grammar, OBSERVED via REA) — the
+   *  server's archive stamp. Absent/null = active. The default list excludes
+   *  archived rows; `listCollections({ archived: true })` is the archive view. */
+  archivedAt?: string | null;
   itemIds: string[];
   /** Persisted listing stills, independent of the currently loaded feed. */
   coverImages?: string[];
@@ -39,8 +43,13 @@ export async function createCollection(
   return res.collection;
 }
 
-export async function listCollections(): Promise<Collection[]> {
-  const res = await fetchJson<ListCollectionsResponse>('/collections');
+export async function listCollections(
+  options?: { archived?: boolean }
+): Promise<Collection[]> {
+  // Migration 434 — the default list is the active collections; the archive
+  // view is an explicit query so the two never mix in one grid.
+  const query = options?.archived ? '?archived=true' : '';
+  const res = await fetchJson<ListCollectionsResponse>(`/collections${query}`);
   return res.collections;
 }
 
@@ -71,7 +80,7 @@ export async function reorderCollectionItems(collectionId: string, orderedListin
 
 export async function updateCollection(
   collectionId: string,
-  fields: { name?: string; description?: string | null; isPrivate?: boolean }
+  fields: { name?: string; description?: string | null; isPrivate?: boolean; archived?: boolean }
 ): Promise<{ ok: true; collectionId: string }> {
   return fetchJson<{ ok: true; collectionId: string }>(`/collections/${collectionId}`, {
     method: 'PATCH',

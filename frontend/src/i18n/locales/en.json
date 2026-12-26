@@ -15264,7 +15264,9 @@
       "emptyTitle": "No collections yet",
       "emptyBody": "Group saved items by style, season, or vibe.",
       "emptyCta": "Create collection",
-      "create": "Create collection"
+      "create": "Create collection",
+      "archivedHeading_one": "Archived · {{count}} collection",
+      "archivedHeading_other": "Archived · {{count}} collections"
     },
     "signals": {
       "endsIn": "Ends in {{time}}",
@@ -18961,7 +18963,14 @@
       "discardCta": "Discard",
       "keepEditing": "Keep editing",
       "toastUpdated": "Collection updated",
-      "updateFailed": "Unable to update collection. Check your connection."
+      "updateFailed": "Unable to update collection. Check your connection.",
+      "archiveLabel": "Archive collection",
+      "unarchiveLabel": "Restore collection",
+      "archiveA11y": "Archive collection — hides it from your collections, keeps it recoverable",
+      "unarchiveA11y": "Restore collection to your collections",
+      "toastArchived": "Collection archived",
+      "toastUnarchived": "Collection restored",
+      "archiveFailed": "Unable to update the collection. Check your connection."
     },
     "manage": {
       "title": "Manage items",

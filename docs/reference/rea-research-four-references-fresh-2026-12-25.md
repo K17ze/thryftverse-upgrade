@@ -436,6 +436,50 @@ Most are crypto/banking-specific (product-scope for a resale marketplace). Two w
 
 ---
 
+## 6d. Round 7 (goal-driven continuation) — Pinterest board-archive sweep + the collection archive
+
+**Artifact sweep:** the Pinterest 14.43.0 resource table (9.1 MB of string keys in
+`rea-scratch-geom/pinterest.resources.txt`) was swept for board-management grammar: `archive_board`,
+`archive_board_message`, `archive_board_title`, `archive_this_board`, `archived_boards`,
+`accessibility_saved_to_board`, `accessibility_saved_to_board_section`, `board_collaborator_invite_*`
+toasts, `board_section_*` family.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| P6 | Pinterest `archive_board` / `archived_boards` — hide without destroying, recoverable | `collections` (migration 038) had no archive field; the only honest option for an unused collection was delete — taking its items with it | **Gap → IMPLEMENTED round 7** (below) |
+| P7 | Pinterest board **sections** (`BoardSection*`, `BoardSectionNameRecommendation*` — AI-named folders inside a board) | moodboards/collections have no sub-sections | **Product-scope candidate** — a new backend domain (sections table + ordering + membership), not a parity defect |
+| P8 | Pinterest board-collaborator invite toasts | moodboard collaboration exists (migrations 186/187: members, invites, comments, versions) | **Parity (shape)** — deep invite-toast grammar comparison left for a later round |
+
+**Round 7 implemented — P6, the collection archive (full-stack slice):**
+
+- `backend/api/src/db/migrations/434_collection_archived.sql` (+down) — `collections.archived_at
+  TIMESTAMPTZ`; non-null IS the archive state and the archived-view ordering key (most recently
+  archived first); NULL fail-closed pre-migration.
+- `PATCH /collections/:id` — `archived` joins the schema (at least one field required); each field
+  updates only when carried, so an archive write never touches name/description/privacy (the same
+  independence discipline the transfer memo applies). `GET /collections` excludes archived rows by
+  default; `?archived=true` is the archive view; every projection carries `archivedAt`.
+- Store: `archivedCollections` list + `loadArchivedCollectionsFromApi` as a SEPARATE lane — the
+  active load's single-read contract (pinned by productSavePersistence.test.ts) stays intact, and a
+  failed archive read never raises the collections sync error the active lane owns. `archiveCollection`
+  OnApi / `unarchiveCollectionOnApi` MOVE the row between the two lists (never duplicated, never
+  lost); the stamp is the server's. `archivedCollections` joins ACCOUNT_PRIVATE_STATE_FIELDS — the
+  account-isolation scrub carries it on logout/switch.
+- UI: `ClosetCollectionsSection` renders one quiet "Archived · N collections" heading over the same
+  board grid (search narrows both views the same way; the section renders below the empty state too,
+  so a buyer with only archived collections still finds their way back). `EditCollectionScreen` gets
+  an archive/restore row — reversible, one tap, toast-confirmed (S1), no confirmation sheet; the
+  detail screen resolves archived collections so the grid → detail → edit → restore path works.
+- i18n: `closet.collections.archivedHeading_*` + `collection.edit.archive*/unarchive*/toast*` in en
+  (both blocks are en-only like their siblings — EN fallback).
+- Tests: 4 new store tests (move semantics both directions, failed-archive no half-move, server stamp
+  + failed-fetch keeps last known list); 92/92 affected-suite tests pass; both typechecks clean.
+
+**Matrix state after round 7:** 17 parity · 6 implemented (D6, P3, I1, E6, R4, P6) · 8 backend-blocked ·
+5 product-scope · 1 not-evaluable · 1 wallet candidate (R5).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

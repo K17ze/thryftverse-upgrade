@@ -98,13 +98,17 @@ export default function CollectionDetailScreen() {
   const collectionId = route.params?.collectionId;
 
   const collections = useStore((state) => state.collections);
+  // Migration 434 — an archived board is still a board: the archive grid
+  // navigates here, so the lookup resolves the archived list too.
+  const archivedCollections = useStore((state) => state.archivedCollections);
   const deleteCollectionOnApi = useStore((state) => state.deleteCollectionOnApi);
   const { listings, refreshListings } = useBackendData();
   const { isOffline } = useConnectivity();
 
   const collection = useMemo(
-    () => collections.find((c) => c.id === collectionId),
-    [collections, collectionId]
+    () => collections.find((c) => c.id === collectionId)
+      ?? archivedCollections.find((c) => c.id === collectionId),
+    [collections, archivedCollections, collectionId]
   );
 
   const members = useCollectionMembers(collection?.itemIds??[], listings);
