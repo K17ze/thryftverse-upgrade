@@ -611,6 +611,49 @@ Also swept this round (verdicts, no code):
 
 ---
 
+## 6h. Round 11 (goal-driven continuation) — the order status-transition audit trail
+
+**Artifact re-read:** Robinhood's §4.2 evidence was re-read for the transition grammar:
+`prev_order_state` sits beside `current_order_state` — transitions are RECORDED, not just the
+current state. The matrix row R3 ("Gap — backend: state audit trail") was re-verified against
+ThryftVerse source rather than assumed:
+
+- `order_events` (migration 071) carries the SEMANTIC events — `order.created` (three sources),
+  `order.paid`, `order.cancelled` (buyer), `order.completed` (escrow sweep + buyer confirm).
+- The lifecycle steps themselves were invisible: the carrier webhook (index.ts ~6452-6512) moves an
+  order to `shipped` / `delivered` / `delivery_failed` with a plain status UPDATE and writes NO audit
+  row. The trail could not answer "when did this ship?" — the first question a dispute asks.
+- `GET /orders/:orderId/events` passes every event type through (no whitelist) — the endpoint was
+  complete; the DATA was not.
+- The seller hub's task system (8 server-derived sources, priority-sorted) was also re-checked
+  against eBay's `SellerTodoTask` — **E2 parity (shape)**; no code.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| R3 | Robinhood `prev_order_state` / `current_order_state` — transitions recorded | semantic events existed; shipped/delivered/delivery_failed transitions wrote no audit row | **Gap → IMPLEMENTED round 11** (below) |
+| E2 | eBay `SellerTodoTask` — actionable seller tasks | 8 server-derived task sources, priority-sorted, typed | **Parity (shape)** |
+
+**Round 11 implemented — R3, the status-transition audit (backend slice):**
+
+- `backend/api/src/db/migrations/435_order_status_events.sql` (+down) — an AFTER UPDATE OF status
+  trigger on `orders` records every GENUINE transition as an `order.status_changed` event with
+  `metadata.from` / `metadata.to`. Chosen over per-site INSERTs for the repo's own stated reason
+  (migration 430's comment): the lifecycle write belongs to the order's lifecycle, not to any single
+  caller — one trigger is the only guarantee that no path forgets (seller ship route, carrier
+  webhook, delivery-failed recovery, reservation-expiry cancels, admin actions, and any future path).
+- The `IS DISTINCT FROM` guard means a no-op rewrite records nothing; `deduplication_key` stays NULL
+  on purpose so a legitimate A→B→…→A→B cycle records BOTH transitions (the partial unique index would
+  otherwise drop the second). The semantic events keep their meaning — the trigger adds the generic
+  transition record beside them.
+- Tests: a 5-assertion source contract (function shape, trigger firing scope, the guard, the
+  metadata + NULL-dedupe discipline, reversibility) in the ledgerKindContract pattern — no DB needed.
+  5/5 pass; backend `tsc` clean.
+
+**Matrix state after round 11:** 21 parity · 10 implemented (D6, P3, I1, E6, R4, P6, P9, E9, D4, R3) ·
+6 backend-blocked · 8 product-scope · 1 not-evaluable · 1 wallet candidate (R5) · 1 unobserved-rule (E10).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the
