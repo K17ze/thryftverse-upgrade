@@ -2509,7 +2509,11 @@
         "closeAndGoBack": "Close and go back",
         "configureDelivery": "Configure delivery and returns",
         "configureDeliveryHint": "Opens delivery, returns and local pickup options"
-      }
+      },
+      "momentumPosted_one": "{{count}} item listed",
+      "momentumPosted_other": "{{count}} items listed",
+      "momentumToday_one": "{{count}} item listed today",
+      "momentumToday_other": "{{count}} items listed today"
     },
     "condition": {
       "pickerTitle": "Select the condition of your item",

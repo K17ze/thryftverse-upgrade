@@ -564,6 +564,53 @@ keys are the undo grammar — the removal announces itself AND offers the way ba
 
 ---
 
+## 6g. Round 10 (goal-driven continuation) — Depop momentum on the sell screen
+
+**Artifact re-reads:** the Depop 2.415 ViewState field evidence (§1.2) was re-read for the listing
+screen's `itemsListed / itemsListedToday / listingsPosted` momentum counters — a row that was marked
+"Gap — backend (needs listingsPosted field)" in round 1's matrix. The backend capability is now
+implemented (below), closing D4.
+
+Also swept this round (verdicts, no code):
+
+- **Pinterest collaborator grammar** (`board_collaborator_invite_sent_toast/fail/removed_toast`,
+  `board_invite_pending/accepted_msg/declined_msg`, reminder + suggested-collaborator keys) vs
+  `MoodboardCollaboratorSheet`: ThryftVerse's invite flow is token-link-based (create → copy token →
+  share; pending list; revoke; roles; member removal) with honest failure toasts. The reminder and
+  user-search-suggestion grammar belongs to Pinterest's user-directory model — **parity (shape)**;
+  reminders/suggestions are product-scope for a token model.
+- **Robinhood `ABANDON_CART_BOTTOM_SHEET`**: the web bag persists locally (bare listing ids in the
+  persisted store) — there is no server-side cart to abandon. **N/A — no server cart.**
+- **Coinbase inventory** (85,447 classes): SDK shell — Onfido/Plaid/Persona/Stripe. Vendor/backend
+  scope; context only (round 9 verdict stands).
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| D4 | Depop `itemsListed / itemsListedToday / listingsPosted` momentum on the listing screen | no momentum counter anywhere; the seller hub has inventory counts but no same-day signal, and the sell screen had none | **Gap → IMPLEMENTED round 10** (below) |
+| P8 | Pinterest collaborator invite toasts/reminders/suggestions | token-link invite flow with honest failure + pending states | **Parity (shape)** — reminders/suggestions product-scope |
+| RH-cart | Robinhood abandon-cart bottom sheet | web bag persists locally; no server cart | **N/A** |
+
+**Round 10 implemented — D4, seller momentum (full-stack slice):**
+
+- `GET /seller/momentum` (sellerHub.ts) — one aggregate over the caller's own non-deleted listings:
+  `COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE)` + total. "Today" is the DATABASE's
+  calendar day (CURRENT_DATE), never the process clock — the checkout-hold lesson applied. Zeros
+  project honestly when the aggregate row is missing.
+- `useSellerMomentum` (useListingQueries.ts, auth-scoped like the endpoint) → `useSellScreenData` →
+  `SellScreen`: one quiet meta line above the media section — "{{count}} items listed · {{count}}
+  items listed today". Renders NOTHING for a seller with zero listings (no discouraging zeros) and
+  nothing while loading (fail-closed, never a guessed count). The "today" segment only appears when
+  there is same-day activity.
+- i18n: `listing.create.momentumPosted_*/momentumToday_*` (plural forms) in en.
+- Tests: 3 new offline route tests (401 gate; the aggregate's seller scope + non-deleted filter +
+  CURRENT_DATE clock source; missing-row zeros). 139/139 sell-screen suites pass; both typechecks
+  clean.
+
+**Matrix state after round 10:** 20 parity · 9 implemented (D6, P3, I1, E6, R4, P6, P9, E9, D4) ·
+7 backend-blocked · 8 product-scope · 1 not-evaluable · 1 wallet candidate (R5) · 1 unobserved-rule (E10).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

@@ -128,6 +128,7 @@ export default function SellScreen() {
     aiListingAssistEnabled,
     pickerTaxonomy,
     sellerTrust,
+    sellerMomentum,
   } = data;
 
   // Freshness window for the sold-comparables hint — '' when the comps
@@ -435,6 +436,33 @@ export default function SellScreen() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
+          {/* -- 1a. Seller momentum (Depop listing-screen grammar, OBSERVED
+              via REA: itemsListed / itemsListedToday / listingsPosted) — one
+              quiet meta line: the seller's cumulative listings and today's
+              activity. Nothing renders for a seller with zero listings (no
+              discouraging zeros) and nothing while loading — fail-closed,
+              never a guessed count. */}
+          {sellerMomentum && sellerMomentum.listingsPosted > 0 ? (
+            <View style={styles.momentumRow}>
+              <Text style={[styles.momentumText, { color: colors.textMuted }]}>
+                {tListing(
+                  sellerMomentum.listingsPosted === 1
+                    ? 'create.momentumPosted_one'
+                    : 'create.momentumPosted_other',
+                  { count: sellerMomentum.listingsPosted },
+                )}
+                {sellerMomentum.listedToday > 0
+                  ? ` · ${tListing(
+                      sellerMomentum.listedToday === 1
+                        ? 'create.momentumToday_one'
+                        : 'create.momentumToday_other',
+                      { count: sellerMomentum.listedToday },
+                    )}`
+                  : ''}
+              </Text>
+            </View>
+          ) : null}
+
           {/* -- 2. LISTING MEDIA (dominant first-viewport object) --
               Depop grammar: the media area leads; everything else follows. */}
           <SellMediaSection

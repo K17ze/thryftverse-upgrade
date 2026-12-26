@@ -10,6 +10,7 @@ import {
 } from '../../services/listingsApi';
 import type { Listing, ListingCommerceServerContext } from '../../services/listingsApi';
 import { fetchJson } from '../../lib/apiClient';
+import { fetchSellerMomentum } from '../../services/sellerHubApi';
 import type { SellerTrustSummary } from './listingDetailContract';
 import { mapBackendListingToListing } from '../../services/listingMapper';
 import { useStore } from '../../store/useStore';
@@ -159,6 +160,23 @@ export function useSellerTrust(sellerId: string | undefined) {
     enabled: !!sellerId,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+/**
+ * The seller's OWN momentum (Depop listing-screen grammar, OBSERVED via REA:
+ * itemsListed / itemsListedToday / listingsPosted). Auth-scoped — the endpoint
+ * reads the caller's identity, so no sellerId parameter. Short stale time:
+ * publishing a listing should move "listed today" without a manual refresh.
+ */
+export function useSellerMomentum(enabled: boolean) {
+  return useQuery({
+    queryKey: ['seller', 'momentum'],
+    queryFn: fetchSellerMomentum,
+    enabled,
+    staleTime: 60 * 1000,
+    gcTime: 5 * 60 * 1000,
     retry: 1,
   });
 }

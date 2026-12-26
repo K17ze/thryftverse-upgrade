@@ -253,6 +253,25 @@ export async function fetchSellerInventoryTotals(): Promise<SellerInventoryTotal
   return response.totals;
 }
 
+// ── Seller momentum (Depop listing-screen grammar, OBSERVED via REA) ──
+
+export interface SellerMomentum {
+  /** Listings created today — the DATABASE's calendar day, never the device's. */
+  listedToday: number;
+  /** Cumulative non-deleted listings the seller has ever posted. */
+  listingsPosted: number;
+}
+
+interface SellerMomentumResponse {
+  ok: boolean;
+  momentum: SellerMomentum;
+}
+
+export async function fetchSellerMomentum(): Promise<SellerMomentum> {
+  const response = await fetchJson<SellerMomentumResponse>('/seller/momentum');
+  return response.momentum;
+}
+
 // ── Batch command types ──
 
 export type SellerHubBatchCommand = 'pause' | 'resume' | 'delete' | 'edit';

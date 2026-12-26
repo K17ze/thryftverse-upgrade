@@ -1896,6 +1896,51 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
   });
 
   // ════════════════════════════════════════════════════════════════════════
+  // GET /seller/momentum — the Depop listing-screen momentum grammar
+  // (itemsListed / itemsListedToday / listingsPosted, OBSERVED ViewState
+  // fields in the 2.415 class inventory): the seller's cumulative listing
+  // count and the same-day activity, so the sell flow can state how much
+  // the seller has listed without a heavy overview fetch.
+  //
+  // Both counts come from the SAME aggregate the inventory totals use
+  // (status != 'deleted'), and "today" is the DATABASE's calendar day —
+  // CURRENT_DATE, never the process clock (the checkout-hold lesson:
+  // a host clock ahead of the database stamps rows into a day they are
+  // not in). A seller with zero listings gets zeros; the client decides
+  // whether zeros are worth rendering.
+  // ════════════════════════════════════════════════════════════════════════
+  app.get('/seller/momentum', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const sellerId = request.authUser.userId;
+    const momentumResult = await readDb.query<{
+      listed_today: string;
+      listings_posted: string;
+    }>(
+      `
+      SELECT
+        COUNT(*) FILTER (WHERE created_at::date = CURRENT_DATE) AS listed_today,
+        COUNT(*) AS listings_posted
+      FROM listings
+      WHERE seller_id = $1 AND status != 'deleted'
+    `,
+      [sellerId],
+    );
+    const row = momentumResult.rows[0] ?? { listed_today: '0', listings_posted: '0' };
+
+    return {
+      ok: true,
+      momentum: {
+        listedToday: parseInt(row.listed_today, 10) || 0,
+        listingsPosted: parseInt(row.listings_posted, 10) || 0,
+      },
+    };
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
   // POST /seller-hub/batch-command — durable batch operations with per-item
   // receipts
   //

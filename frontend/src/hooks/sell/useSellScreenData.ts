@@ -5,7 +5,7 @@ import { CURRENCIES } from '../../constants/currencies';
 import { useStore } from '../../store/useStore';
 import type { DraftListing } from '../../store/useStore';
 import { useSignupWall } from '../useSignupWall';
-import { useSellerTrust } from '../../platform/product';
+import { useSellerTrust, useSellerMomentum } from '../../platform/product';
 import { useCurrencyPref } from '../useCurrencyPref';
 import { useToast } from '../../context/ToastContext';
 import { useListingAutofill } from '../useListingAutofill';
@@ -102,6 +102,11 @@ export interface SellScreenDataResult {
   /** Seller trust data + new-seller flag. */
   sellerTrust: ReturnType<typeof useSellerTrust>['data'];
 
+  /** Seller momentum (Depop listing-screen grammar) — cumulative listings
+   *  posted + today's count. Null while loading or for guests; the screen
+   *  renders nothing rather than a guessed zero. */
+  sellerMomentum: ReturnType<typeof useSellerMomentum>['data'] | null;
+
   /** Sold comparables for pricing guidance. */
   soldComps: ReturnType<typeof useSoldComps>;
 
@@ -160,6 +165,9 @@ export function useSellScreenData(
   const updateSellDraft = useStore((s) => s.updateSellDraft);
   const currentUser = useStore((s) => s.currentUser);
   const { data: sellerTrust } = useSellerTrust(currentUser?.id);
+  // Depop listing-screen momentum (OBSERVED via REA): the authenticated
+  // seller's own counts — the endpoint reads the caller's identity.
+  const { data: sellerMomentum } = useSellerMomentum(!!currentUser?.id);
 
   const { values, setters } = useSellFormState();
   const {
@@ -343,6 +351,7 @@ export function useSellScreenData(
     isConnected,
     showToast,
     sellerTrust,
+    sellerMomentum: sellerMomentum ?? null,
     soldComps,
     pickerTaxonomy,
     categoryNodes: categories,

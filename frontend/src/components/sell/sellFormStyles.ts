@@ -39,6 +39,14 @@ export const sellFormStyles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold },
 
+  /* -- seller momentum (Depop listing-screen grammar, OBSERVED via REA) -- */
+  momentumRow: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.sm },
+  momentumText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.regular },
+
   /* -- scroll -- */
   scroll: {
     flex: 1 },
