@@ -521,6 +521,49 @@ keys are the undo grammar — the removal announces itself AND offers the way ba
 
 ---
 
+## 6f. Round 9 (goal-driven continuation) — eBay uniqueness sweep + Coinbase stack note
+
+**Artifact sweeps:**
+
+- **eBay 6.280.0.4 resource table** (`rea-scratch-geom/ebay.resources.txt`, 3.6 MB string keys) swept
+  for watch-list and offer grammar. The watch-list family carries custom lists with validation:
+  `bc_watch_common_add_to_list`, `bc_watch_common_new_list`, `bc_watch_common_create_list`,
+  **`bc_watch_common_list_name_has_special_character_or_exceed_max_length`**,
+  **`bc_watch_common_list_rename_name_not_unique`**. The offer family is already deep in
+  ThryftVerse (status filter + keyset paging on OffersScreen; server-computed `expires_at` with lazy
+  expiry; min-offer floor migration 362; per-listing offer settings from 50a1c74f) — parity, no gap.
+  eBay's watchlist hint transformers (`NavToWatchlistHintTransformer`, `WatchItemHintTransformer`) and
+  public-profile watchlist headers are merchandising/privacy product decisions — product-scope.
+- **Coinbase 14.42.24 class inventory** (85,447 classes) — the APK is an SDK shell: Onfido (4,371),
+  Plaid (3,446), Persona (2,499), Stripe (2,927 incl. financial connections). The identity/bank-link
+  stack is vendor integration = backend/vendor scope; ThryftVerse's KYC surface stands on its own
+  providers. Recorded as context, no frontend claim.
+
+| # | Reference finding | ThryftVerse state | Verdict |
+|---|---|---|---|
+| E9 | eBay `bc_watch_common_list_rename_name_not_unique` — list names are unique per user | collections (migration 038) allowed duplicate names — two "Weekend" boards are indistinguishable in the grid | **Gap → IMPLEMENTED round 9** (below) |
+| E10 | eBay `..._list_name_has_special_character_or_exceed_max_length` — charset/length rule exists, exact rule NOT observed | name validation = trim + max 80 only | **Not implemented — the exact charset rule is unobserved**; inventing one would fabricate policy. Length ceiling already enforced |
+| E11 | eBay watchlist hint transformers / public-profile watchlists | merchandising + privacy product decisions | **Product-scope** |
+| CB | Coinbase Onfido/Plaid/Persona/Stripe vendor stack | ThryftVerse KYC on its own providers | **Vendor/backend scope — context only** |
+
+**Round 9 implemented — E9, collection name uniqueness (full-stack slice):**
+
+- `POST /collections` and `PATCH /collections/:id` (rename) reject a case-insensitive duplicate
+  name for the same user with 409 `COLLECTION_NAME_IN_USE` — the rename check excludes the row
+  being renamed, so re-saving the same name is not a conflict. Application-level check, deliberately
+  not a UNIQUE index: a unique index would fail outright on databases that already carry duplicates
+  from before the rule, and merging them is a product decision, not a migration's to make.
+- Create + Edit screens branch on the code and show their own honest line
+  (`collection.create.toastNameInUse` / `collection.edit.toastNameInUse`) — a duplicate name is a
+  reason, never an "unknown failure".
+- Tests: CreateCollectionScreen test pins the 409 → honest-copy path (7/7); 39/39 across the
+  collection suites; backend + frontend `tsc` clean.
+
+**Matrix state after round 9:** 19 parity · 8 implemented (D6, P3, I1, E6, R4, P6, P9, E9) ·
+8 backend-blocked · 7 product-scope · 1 not-evaluable · 1 wallet candidate (R5) · 1 unobserved-rule (E10).
+
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

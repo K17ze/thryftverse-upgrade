@@ -22,6 +22,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { IconSize } from '../theme/iconTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { parseApiError } from '../lib/apiClient';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditCollection'>;
 
@@ -96,9 +97,17 @@ export default function EditCollectionScreen({ navigation, route }: Props) {
       show(t('edit.toastUpdated'), 'success');
       setIsSaving(false);
       navigation.goBack();
-    } catch {
+    } catch (error) {
       setIsSaving(false);
-      show(t('edit.updateFailed'), 'error');
+      // The server's name-uniqueness rule (eBay
+      // bc_watch_common_list_rename_name_not_unique grammar) gets its own
+      // honest line on a rename collision.
+      show(
+        parseApiError(error).code === 'COLLECTION_NAME_IN_USE'
+          ? t('edit.toastNameInUse')
+          : t('edit.updateFailed'),
+        'error',
+      );
     }
   }, [canSave, collectionId, haptic, name, description, isPrivate, updateCollectionOnApi, show, t, navigation]);
 

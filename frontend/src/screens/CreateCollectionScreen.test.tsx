@@ -31,6 +31,7 @@ vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
 vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
 
 import CreateCollectionScreen from './CreateCollectionScreen';
+import { ApiRequestError } from '../lib/apiClient';
 import { setAccountScope } from '../lib/accountScope';
 import { setI18nLocale } from '../i18n/i18n';
 
@@ -78,6 +79,22 @@ describe('collection creation outcome', () => {
     act(() => { tree.root.findByProps({ accessibilityLabel: 'Collection name input' }).props.onChangeText('Autumn'); });
     await act(async () => { await tree.root.findAllByProps({ accessibilityLabel: 'Create collection' })[0].props.onPress(); });
     expect(mocks.show).toHaveBeenCalledWith('You are offline. The collection was not created. Reconnect and try again.', 'error');
+    expect(mocks.replace).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  // eBay's watch-list uniqueness grammar (bc_watch_common_list_rename_name_not_unique,
+  // OBSERVED via REA): the server's name-uniqueness rejection gets its own
+  // honest line — a duplicate name is a reason, not an unknown failure.
+  it('says the name is already in use when the server rejects a duplicate', async () => {
+    mocks.create.mockRejectedValueOnce(new ApiRequestError('Request failed (409)', 409, {
+      ok: false, error: 'You already have a collection with this name', code: 'COLLECTION_NAME_IN_USE',
+    }));
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => { tree = TestRenderer.create(<CreateCollectionScreen />); });
+    act(() => { tree.root.findByProps({ accessibilityLabel: 'Collection name input' }).props.onChangeText('Autumn'); });
+    await act(async () => { await tree.root.findAllByProps({ accessibilityLabel: 'Create collection' })[0].props.onPress(); });
+    expect(mocks.show).toHaveBeenCalledWith('You already have a collection with this name.', 'error');
     expect(mocks.replace).not.toHaveBeenCalled();
     act(() => tree.unmount());
   });

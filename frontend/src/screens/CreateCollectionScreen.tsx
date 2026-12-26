@@ -30,6 +30,7 @@ import type { Listing } from '../domain';
 import { IconSize } from '../theme/iconTokens';
 import { getAccountScope, isAccountScopeCurrent } from '../lib/accountScope';
 import { isRequestNotSent } from '../lib/requestOutcome';
+import { parseApiError } from '../lib/apiClient';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -127,9 +128,15 @@ export default function CreateCollectionScreen() {
     } catch (error) {
       if (mountedRef.current && isAccountScopeCurrent(scope)) {
         const notSent = isRequestNotSent(error);
+        // The server's name-uniqueness rule (eBay
+        // bc_watch_common_list_rename_name_not_unique grammar) gets its own
+        // honest line — a duplicate name is a reason, not an unknown failure.
+        const nameInUse = parseApiError(error).code === 'COLLECTION_NAME_IN_USE';
         show(notSent
           ? t('create.toastNotSent')
-          : t('create.toastUnknown'), 'error');
+          : nameInUse
+            ? t('create.toastNameInUse')
+            : t('create.toastUnknown'), 'error');
       }
     } finally {
       submittingRef.current = false;

@@ -133,6 +133,27 @@ export const registerCollectionRoutes = ({
       return { ok: false, error: "Unauthorized" };
     }
 
+    // eBay's watch-list grammar (bc_watch_common_list_rename_name_not_unique,
+    // OBSERVED string key in the 6.280.0.4 resource table): two collections
+    // with the same name are indistinguishable in the grid — the server
+    // rejects a duplicate case-insensitively. Application-level check: a
+    // UNIQUE index would fail outright on databases that already carry
+    // duplicates from before this rule, and merging them is a product
+    // decision, not a migration's to make.
+    const duplicate = await sql<{ id: string }>`
+      SELECT id FROM collections
+      WHERE user_id = ${userId} AND lower(name) = lower(${payload.name})
+      LIMIT 1
+    `.execute(db);
+    if (duplicate.rows.length > 0) {
+      reply.code(409);
+      return {
+        ok: false,
+        error: "You already have a collection with this name",
+        code: "COLLECTION_NAME_IN_USE",
+      };
+    }
+
     const collectionId = `collection_${crypto.randomUUID()}`;
     const row = await db
       .insertInto("collections")
@@ -447,6 +468,26 @@ export const registerCollectionRoutes = ({
     if (!(await findOwnedCollection(db, collectionId, userId))) {
       reply.code(403);
       return { ok: false, error: "Collection not found or not owned" };
+    }
+
+    // A rename obeys the same uniqueness rule as creation (eBay
+    // bc_watch_common_list_rename_name_not_unique grammar) — excluding the
+    // row being renamed, so re-saving the same name is not a conflict.
+    if (body.name !== undefined) {
+      const duplicate = await sql<{ id: string }>`
+        SELECT id FROM collections
+        WHERE user_id = ${userId} AND lower(name) = lower(${body.name})
+          AND id <> ${collectionId}
+        LIMIT 1
+      `.execute(db);
+      if (duplicate.rows.length > 0) {
+        reply.code(409);
+        return {
+          ok: false,
+          error: "You already have a collection with this name",
+          code: "COLLECTION_NAME_IN_USE",
+        };
+      }
     }
 
     // Kysely's updateTable with dynamic set — type-safe column names,

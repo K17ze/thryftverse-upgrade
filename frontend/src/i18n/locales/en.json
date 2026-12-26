@@ -18950,7 +18950,8 @@
       "toastUnconfirmed_one": "Collection created. Check {{count}} item that could not be confirmed.",
       "toastUnconfirmed_other": "Collection created. Check {{count}} items that could not be confirmed.",
       "toastNotSent": "You are offline. The collection was not created. Reconnect and try again.",
-      "toastUnknown": "Could not confirm collection creation. Check your collections before trying again."
+      "toastUnknown": "Could not confirm collection creation. Check your collections before trying again.",
+      "toastNameInUse": "You already have a collection with this name."
     },
     "edit": {
       "title": "Edit collection",
@@ -18965,6 +18966,7 @@
       "keepEditing": "Keep editing",
       "toastUpdated": "Collection updated",
       "updateFailed": "Unable to update collection. Check your connection.",
+      "toastNameInUse": "You already have a collection with this name.",
       "archiveLabel": "Archive collection",
       "unarchiveLabel": "Restore collection",
       "archiveA11y": "Archive collection — hides it from your collections, keeps it recoverable",
