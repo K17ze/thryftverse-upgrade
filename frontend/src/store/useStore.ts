@@ -340,6 +340,11 @@ export interface DraftListing {
   /** Eco badges authored in the enhance section — a real listings column
    *  published verbatim on create/patch. */
   sustainabilityTags?: string[];
+  /** Seller-declared material composition + parcel weight (kg) — real
+   *  listings columns the create contract accepts; absent/'' = not authored.
+   *  Round-trip through the draft so a restored draft re-shows them. */
+  materialComposition?: string;
+  weightKg?: string;
   listingMode?: 'sell_now' | 'co_own' | 'auction';
   shippingMethod?: 'standard' | 'express' | null;
   shippingPayer?: 'buyer' | 'seller' | null;

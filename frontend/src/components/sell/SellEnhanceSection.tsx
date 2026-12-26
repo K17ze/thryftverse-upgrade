@@ -38,6 +38,13 @@ interface SellEnhanceSectionProps {
   /* sustainability — seller-asserted eco attributes (optional) */
   sustainabilityTags: string[];
   onSustainabilityTagsChange: (tags: string[]) => void;
+  /** Seller-declared material composition + parcel weight (kg) — the same
+   *  sustainability inputs the edit flow collects; the create contract has
+   *  always accepted them (POST /listings materialComposition/weightKg). */
+  materialComposition: string;
+  onMaterialCompositionChange: (text: string) => void;
+  weightKg: string;
+  onWeightKgChange: (text: string) => void;
 
   /* offer economics (sell_now only) */
   originalPrice: string;
@@ -80,6 +87,10 @@ export function SellEnhanceSection({
   onSuggestionPick,
   sustainabilityTags,
   onSustainabilityTagsChange,
+  materialComposition,
+  onMaterialCompositionChange,
+  weightKg,
+  onWeightKgChange,
   originalPrice,
   onOriginalPriceChange,
   acceptsOffers,
@@ -160,6 +171,39 @@ export function SellEnhanceSection({
               selectedTags={sustainabilityTags}
               onTagsChange={onSustainabilityTagsChange}
             />
+            <SellHairline />
+          </View>
+
+          {/* Material composition + parcel weight — the seller-declared
+              sustainability inputs the edit flow already collects and the
+              create contract always accepted. Same grammar as the edit
+              section (label + optional status, hairline, decimal-pad weight).
+              Weight feeds the parcel-size recommendation and the emissions
+              impact; an empty field publishes nothing (never a fabricated 0). */}
+          <View style={styles.fieldGroup}>
+            <SellFieldLabel label={t('edit.materialComposition')} status={materialComposition.trim().length > 0 ? 'filled' : 'optional'} />
+            <TextInput
+              style={[styles.fieldInput, themed.fieldInput]}
+              value={materialComposition}
+              onChangeText={onMaterialCompositionChange}
+              placeholder={t('edit.materialPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="next"
+            />
+            <SellHairline />
+          </View>
+
+          <View style={styles.fieldGroup}>
+            <SellFieldLabel label={t('edit.weight')} status={weightKg.trim().length > 0 ? 'filled' : 'optional'} />
+            <TextInput
+              style={[styles.fieldInput, themed.fieldInput]}
+              value={weightKg}
+              onChangeText={(v) => onWeightKgChange(sanitizeDecimalInput(v))}
+              placeholder={t('edit.weightPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+            />
+            <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('edit.impactHelper')}</Text>
             <SellHairline />
           </View>
 

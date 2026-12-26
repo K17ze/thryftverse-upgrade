@@ -137,6 +137,11 @@ export function listingToDraftResult(listing: ListingApiItem): ListingToDraftRes
     minOfferPct: listing.minOfferPct != null ? String(listing.minOfferPct) : undefined,
     acceptsOffers: listing.acceptsOffers ?? undefined,
     sustainabilityTags: listing.sustainabilityTags?.length ? [...listing.sustainabilityTags] : undefined,
+    // The sustainability inputs round-trip through the server draft too — a
+    // restored draft re-shows the material/weight the row holds, never a
+    // fabricated empty string (absent/null hydrates empty).
+    materialComposition: listing.materialComposition ?? undefined,
+    weightKg: listing.weightKg != null ? String(listing.weightKg) : undefined,
     listingMode: 'sell_now',
     shippingMethod: listing.shippingMethod === 'express' ? 'express' : listing.shippingMethod === 'standard' ? 'standard' : undefined,
     shippingPayer: listing.shippingPayer === 'buyer' ? 'buyer' : listing.shippingPayer === 'seller' ? 'seller' : undefined,

@@ -60,6 +60,12 @@ export interface SellDraftFieldValues {
   subcategory: string;
   tags: string[];
   sustainabilityTags: string[];
+  /** Seller-declared material composition + parcel weight (kg) — the
+   *  sustainability inputs the create contract accepts; '' = not authored.
+   *  Optional: drafts persisted before these fields existed carry neither,
+   *  and a legacy draft must restore without inventing an empty string. */
+  materialComposition?: string;
+  weightKg?: string;
   listingMode: ListingMode;
   shippingMethod: 'standard' | 'express' | null;
   shippingPayer: 'buyer' | 'seller' | null;
@@ -108,6 +114,8 @@ export const SELL_DRAFT_FIELD_KEYS = [
   'subcategory',
   'tags',
   'sustainabilityTags',
+  'materialComposition',
+  'weightKg',
   'listingMode',
   'shippingMethod',
   'shippingPayer',
@@ -146,6 +154,8 @@ export const SELL_DRAFT_STORE_KEY: Record<SellDraftFieldKey, keyof DraftListing>
   subcategory: 'subcategoryId',
   tags: 'tags',
   sustainabilityTags: 'sustainabilityTags',
+  materialComposition: 'materialComposition',
+  weightKg: 'weightKg',
   listingMode: 'listingMode',
   shippingMethod: 'shippingMethod',
   shippingPayer: 'shippingPayer',
@@ -326,6 +336,11 @@ export function readSellDraft(
   if (subcategoryId !== undefined) fields.subcategory = resolveSubcategoryId(subcategoryId, categories);
   const tags = asStrArr(d.tags); if (tags) fields.tags = tags;
   const sustainabilityTags = asStrArr(d.sustainabilityTags); if (sustainabilityTags) fields.sustainabilityTags = sustainabilityTags;
+  // Sustainability inputs restore like brand/size: a non-empty string applies,
+  // an absent or empty key leaves the form default (empty) alone — a legacy
+  // draft never invents a value these fields did not author.
+  const materialComposition = asNonEmptyStr(d.materialComposition); if (materialComposition !== undefined) fields.materialComposition = materialComposition;
+  const weightKg = asNonEmptyStr(d.weightKg); if (weightKg !== undefined) fields.weightKg = weightKg;
   const listingMode = asListingMode(d.listingMode); if (listingMode) fields.listingMode = listingMode;
   const shippingMethod = asShippingMethod(d.shippingMethod); if (shippingMethod) fields.shippingMethod = shippingMethod;
   const shippingPayer = asShippingPayer(d.shippingPayer); if (shippingPayer) fields.shippingPayer = shippingPayer;

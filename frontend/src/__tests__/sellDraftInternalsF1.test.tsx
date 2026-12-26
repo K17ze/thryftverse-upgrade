@@ -81,6 +81,8 @@ const makeValues = (overrides: Partial<DraftValues> = {}): DraftValues => ({
   subcategory: '',
   tags: [],
   sustainabilityTags: [],
+  materialComposition: '',
+  weightKg: '',
   listingMode: 'sell_now' as ListingMode,
   shippingMethod: null,
   shippingPayer: null,
@@ -195,6 +197,35 @@ describe('draft grammar — buildSellDraftPatch + readSellDraft round-trip', () 
     expect(fields.sharePriceInput).toBe('11.25');
     expect(fields.offeringWindowHours).toBe(72);
     expect(fields.authPhotos).toEqual(['file:///auth-1.jpg']);
+  });
+
+  it('round-trips the create-flow sustainability inputs (material + weight)', () => {
+    const values = makeValues({
+      materialComposition: '100% organic cotton',
+      weightKg: '0.85',
+      mediaDraftItems: [mediaItem({ id: 'm1', uri: 'file:///a.jpg' })],
+    });
+
+    // The patch carries both fields under their store spelling — a restored
+    // draft re-shows the material/weight the seller authored.
+    const patch = buildSellDraftPatch(values);
+    expect(patch.materialComposition).toBe('100% organic cotton');
+    expect(patch.weightKg).toBe('0.85');
+
+    const { fields } = readSellDraft(patch, { categoryNodes: CATEGORY_NODES });
+    expect(fields.materialComposition).toBe('100% organic cotton');
+    expect(fields.weightKg).toBe('0.85');
+  });
+
+  it('restores a legacy draft without the sustainability inputs as empty, never invented', () => {
+    // A draft persisted before these fields existed carries neither key — the
+    // restore must not fabricate values the seller never authored.
+    const { fields } = readSellDraft(
+      { title: 'Old draft', description: 'Persisted before material/weight existed' },
+      { categoryNodes: CATEGORY_NODES },
+    );
+    expect(fields.materialComposition).toBeUndefined();
+    expect(fields.weightKg).toBeUndefined();
   });
 
   it('normalizes legacy display-name category writes to taxonomy ids', () => {
@@ -372,6 +403,8 @@ const makeSetters = () => ({
   setSubcategory: vi.fn(),
   setTags: vi.fn(),
   setSustainabilityTags: vi.fn(),
+  setMaterialComposition: vi.fn(),
+  setWeightKg: vi.fn(),
   setListingMode: vi.fn(),
   setShippingMethod: vi.fn(),
   setShippingPayer: vi.fn(),

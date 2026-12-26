@@ -150,7 +150,7 @@ export default function SellScreen() {
   }, [pickerTaxonomy.condition, tListing]);
 
   const {
-    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, materialComposition, weightKg, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, shippingCostText, shippingSheetOpen,
     dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
@@ -160,6 +160,7 @@ export default function SellScreen() {
 
   const {
     setTitle, setDesc, setOriginalPrice, setMinOfferPct, setAcceptsOffers, setTagInput,
+    setMaterialComposition, setWeightKg,
     setShippingMethod, setShippingPayer, setShippingCostText, setShippingSheetOpen,
     setDispatchDays, setDeliveryEstimate, setLocalPickup, setReturnPolicy,
     setSharePriceInput, setOfferingWindowHours,
@@ -630,6 +631,10 @@ export default function SellScreen() {
             onSuggestionPick={handleTagSuggestionPick}
             sustainabilityTags={sustainabilityTags}
             onSustainabilityTagsChange={setters.setSustainabilityTags}
+            materialComposition={materialComposition}
+            onMaterialCompositionChange={setters.setMaterialComposition}
+            weightKg={weightKg}
+            onWeightKgChange={setters.setWeightKg}
             originalPrice={originalPrice}
             onOriginalPriceChange={setOriginalPrice}
             acceptsOffers={acceptsOffers}

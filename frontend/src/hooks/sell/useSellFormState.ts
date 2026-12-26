@@ -23,6 +23,14 @@ export function useSellFormState() {
   const [acceptsOffers, setAcceptsOffers] = useState(true);
   const [tags, setTags] = useState<string[]>([]);
   const [sustainabilityTags, setSustainabilityTags] = useState<string[]>([]);
+  /** Seller-declared material composition (free text) — a real listings
+   *  column the create contract has always accepted (POST /listings
+   *  materialComposition) but the create form collected nowhere. Mirrors the
+   *  edit flow's sustainability inputs. */
+  const [materialComposition, setMaterialComposition] = useState('');
+  /** Raw seller input for parcel weight in kg; '' = undeclared. The publish
+   *  path folds it to a number (the backend validates positive, ≤ 1000). */
+  const [weightKg, setWeightKg] = useState('');
   const [tagInput, setTagInput] = useState('');
   const [category, setCategory] = useState<string>('');
   const [subcategory, setSubcategory] = useState<string>('');
@@ -77,6 +85,8 @@ export function useSellFormState() {
     setAcceptsOffers(true);
     setTags([]);
     setSustainabilityTags([]);
+    setMaterialComposition('');
+    setWeightKg('');
     setTagInput('');
     setCategory('');
     setSubcategory('');
@@ -113,6 +123,8 @@ export function useSellFormState() {
       acceptsOffers,
       tags,
       sustainabilityTags,
+      materialComposition,
+      weightKg,
       tagInput,
       category,
       subcategory,
@@ -148,6 +160,8 @@ export function useSellFormState() {
       setAcceptsOffers,
       setTags,
       setSustainabilityTags,
+      setMaterialComposition,
+      setWeightKg,
       setTagInput,
       setCategory,
       setSubcategory,

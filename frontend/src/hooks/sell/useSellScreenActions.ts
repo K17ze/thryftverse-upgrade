@@ -160,7 +160,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   } = data;
 
   const {
-    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, sustainabilityTags, materialComposition, weightKg, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, shippingCostText, dispatchDays, deliveryEstimate, localPickup, returnPolicy, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
@@ -453,6 +453,8 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     desc,
     tags,
     sustainabilityTags,
+    materialComposition,
+    weightKg,
     price,
     originalPrice,
     minOfferPct,
@@ -565,6 +567,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         // the seller authored; undeclared carries nothing.
         shippingCostMinor: parseShippingCostMinor(shippingCostText) ?? undefined,
         sustainabilityTags: sustainabilityTags.length > 0 ? [...sustainabilityTags] : undefined,
+        // The sustainability inputs ride the preview like the chips do — a
+        // draft that authored material/weight shows them, never a blank.
+        materialComposition: materialComposition.trim() || undefined,
+        weightKg: weightKg.trim() ? Number(sanitizeDecimalInput(weightKg)) || undefined : undefined,
         acceptsOffers,
         minOfferPct: parsedFloor.ok && parsedFloor.value !== null ? parsedFloor.value : undefined,
         startingBid: startingBid ? Number(sanitizeDecimalInput(startingBid)) || undefined : undefined,
@@ -572,7 +578,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         auctionDurationHours,
         listingMode },
       origin: 'sell' });
-  }, [title, price, originalPrice, brand, condition, category, subcategory, size, desc, tags, photos, shippingMethod, shippingPayer, listingMode, navigation, categoryNodes, sustainabilityTags, acceptsOffers, minOfferPct, startingBid, reservePrice, auctionDurationHours]);
+  }, [title, price, originalPrice, brand, condition, category, subcategory, size, desc, tags, photos, shippingMethod, shippingPayer, listingMode, navigation, categoryNodes, sustainabilityTags, materialComposition, weightKg, acceptsOffers, minOfferPct, startingBid, reservePrice, auctionDurationHours]);
 
   return {
     handleTagSubmit,

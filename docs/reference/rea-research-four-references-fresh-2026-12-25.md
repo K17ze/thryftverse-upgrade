@@ -746,6 +746,65 @@ reference-driven change from landing on a false-green surface.
 
 ---
 
+## 6k. Round 14 (goal-driven continuation) — the create flow's sustainability gap: material composition + parcel weight
+
+This round re-scanned the reference corpus for listing-form grammar and found a real ThryftVerse
+gap inside our OWN create flow: the backend has always accepted the two seller-declared
+sustainability inputs, the EDIT flow collects them, the publication layer and API carry them —
+but the CREATE flow (SellScreen) collected them nowhere. A seller could state '100% organic
+cotton / 0.85 kg' only after editing, and the downstream consumers that read
+`listings.weight_kg` (the D5 parcel-size recommendation basis, the emissions model in
+`lib/impact.ts`, shipping-label weight) stayed dark for every newly created listing.
+
+### Reference evidence scanned this round
+
+| Surface | Reference grammar | Verdict |
+|---|---|---|
+| eBay listing form — package details | `listing_form_calculated_package_details_weight` resource family: the create form carries a calculated package weight the label/quoting path consumes | **GAP CONFIRMED + IMPLEMENTED** — ThryftVerse's create flow had no weight collection at all |
+| Depop boost family | `boost_listing_*` / `boost_shop_*` / `boost_listings_*` strings: per-listing boost with fee explainer (12% variant), T&C link, unboost, empty states | **PARITY** — ThryftVerse ships the flat-fee promoted-listings system (migrations 301–302, `/seller/promotions` routes, `promotionsApi.ts`); Depop's fee-on-boost model differs deliberately (truthful flat daily fee, never a silent ranking boost) |
+| eBay aspect picker | `aspect_picker` family: category-scoped attribute facets at listing time | **CONTRADICTS** the documented flat My Sizes design (migration 426) — rejected again, deliberately |
+| Delivery ETA | eBay/Depop arrival-window strings | **PARITY** — `estimatedDelivery` is wired end-to-end (`contextProjectionService`, `shippingProvider` min/max delivery time, `EtaBanner`, `OrderTrackingSection`) |
+| My Sizes | eBay `MySizesActivity` | **PARITY** — settings preferences + `FilterSizeSection` consume the profile |
+
+### The defect class
+
+Exactly the class the sell screen's own comments warn about: a contract field declared on the
+frontend create body but collected nowhere. The backend comment at `index.ts:18300-18304` records
+that `materialComposition`/`weightKg` 'were declared on the frontend create body but silently
+stripped here — wired through now', yet no create-flow UI ever fed them. The edit flow
+(`EditListingSustainabilitySection`) proved the grammar: optional free-text material + decimal-pad
+weight, both omitted from the wire when empty. This round mirrors that grammar into create.
+
+### Implementation (create-flow sustainability inputs)
+
+- `useSellFormState.ts` — `materialComposition`/`weightKg` string state + reset + values/setters.
+- `listingDraftModel.ts` — `SellDraftFieldValues` optional fields (legacy-draft honesty: a draft
+  persisted before these fields existed restores WITHOUT them, never inventing an empty string);
+  `SELL_DRAFT_FIELD_KEYS` + `SELL_DRAFT_STORE_KEY` entries; `readSellDraft` restores them under the
+  non-empty-string rule (same as brand/size).
+- `useStore.ts` — `DraftListing.materialComposition?/weightKg?` so the persisted draft round-trips.
+- `listingToDraft.ts` — server-draft restore mapping (null/absent hydrates empty, never '0').
+- `useSellDraftPersistence.ts` — setter interface + BOTH setter maps (restore + save directions).
+- `useListingPublishPipeline.ts` — optional params (default `''` so the AI-assist flow publishes
+  honestly without them), publish call site, draft-save call site, server-patch body, both
+  dependency arrays. Weight folds via `sanitizeDecimalInput` → number ('' = undeclared, omitted).
+- `useSellScreenActions.ts` — values destructure + preview object + deps + pipeline params.
+- `SellEnhanceSection.tsx` — two field groups after the sustainability chips, reusing the EXISTING
+  `listing:edit.materialComposition/materialPlaceholder/weight/weightPlaceholder/impactHelper`
+  i18n keys (no new copy, no translation drift) and the existing `sellFormStyles` grammar.
+- `SellScreen.tsx` — values + setters destructure + component props.
+- Tests: `sellScreenF2` baseProps + `sellDraftInternalsF1` setter mocks extended; TWO new
+  regression tests — the round-trip (`buildSellDraftPatch` carries both fields; `readSellDraft`
+  restores them) and legacy-draft honesty (absent keys restore as undefined, never invented).
+
+### Verification
+
+- Frontend `tsc` clean; sell suites **137/137** (sellDraftInternalsF1 38, sellScreenF2 24, + 6
+  sibling suites). No backend changes this round — the create contract already accepted the fields.
+- Matrix state unchanged (this closes a gap inside the D5/parcel thread, not a new parity row).
+- Status: **IMPLEMENTED — NATIVE DEVICE VALIDATION PENDING** (no live backend/device in session).
+---
+
 ## 7. Limitations
 
 - `search_android_classes` failed closed on Depop ("JADX class inventory is duplicated or differs from the

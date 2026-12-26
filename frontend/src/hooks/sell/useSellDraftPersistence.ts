@@ -73,6 +73,8 @@ interface SellDraftPersistenceSetters {
   setSubcategory: React.Dispatch<React.SetStateAction<string>>;
   setTags: React.Dispatch<React.SetStateAction<string[]>>;
   setSustainabilityTags: React.Dispatch<React.SetStateAction<string[]>>;
+  setMaterialComposition: React.Dispatch<React.SetStateAction<string>>;
+  setWeightKg: React.Dispatch<React.SetStateAction<string>>;
   setListingMode: React.Dispatch<React.SetStateAction<ListingMode>>;
   setShippingMethod: React.Dispatch<React.SetStateAction<'standard' | 'express' | null>>;
   setShippingPayer: React.Dispatch<React.SetStateAction<'buyer' | 'seller' | null>>;
@@ -168,6 +170,8 @@ export function useSellDraftPersistence(
         subcategory: setters.setSubcategory,
         tags: setters.setTags,
         sustainabilityTags: setters.setSustainabilityTags,
+        materialComposition: setters.setMaterialComposition,
+        weightKg: setters.setWeightKg,
         listingMode: setters.setListingMode,
         shippingMethod: setters.setShippingMethod,
         shippingPayer: setters.setShippingPayer,
@@ -233,6 +237,8 @@ export function useSellDraftPersistence(
       subcategory: setters.setSubcategory,
       tags: setters.setTags,
       sustainabilityTags: setters.setSustainabilityTags,
+      materialComposition: setters.setMaterialComposition,
+      weightKg: setters.setWeightKg,
       listingMode: setters.setListingMode,
       shippingMethod: setters.setShippingMethod,
       shippingPayer: setters.setShippingPayer,

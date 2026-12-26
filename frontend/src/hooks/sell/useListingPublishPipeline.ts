@@ -79,6 +79,13 @@ interface ListingPublishPipelineParams {
    *  authored field is silently dropped (no `tags` column exists). */
   tags: string[];
   sustainabilityTags: string[];
+  /** Seller-declared material composition + parcel weight (kg) — the
+   *  sustainability inputs the create contract accepts. Raw strings; the
+   *  publish path folds weight to a number and trims material. Optional so
+   *  flows without the fields (the AI assist draft) publish honestly without
+   *  them — '' = not authored, omitted from the wire. */
+  materialComposition?: string;
+  weightKg?: string;
   price: string;
   originalPrice: string;
   /** Raw seller input for the offer floor (% of list price, 0–100). */
@@ -147,6 +154,8 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     desc,
     tags,
     sustainabilityTags,
+    materialComposition = '',
+    weightKg = '',
     price,
     originalPrice,
     minOfferPct,
@@ -348,6 +357,10 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         title: title.trim(),
         description: composeDescriptionWithTags(desc.trim(), tags),
         sustainabilityTags: [...sustainabilityTags],
+        // The sustainability inputs PATCH like the chips do — a resumed
+        // draft carries the material/weight it was created with.
+        materialComposition: materialComposition.trim() || undefined,
+        weightKg: weightKg.trim() ? Number(sanitizeDecimalInput(weightKg)) || undefined : undefined,
         priceGbp: Number(sanitizeDecimalInput(price)),
         category: category || undefined,
         subcategory: subcategory || undefined,
@@ -383,7 +396,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
       };
     },
-    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, shippingCostText, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt],
+    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, sustainabilityTags, materialComposition, weightKg, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, shippingCostText, wireShipping, wireReturnPolicy, wireAttributes, scheduledAt],
   );
 
   /** Persist only the resumable parts of the context in the sell draft. */
@@ -576,6 +589,11 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         title: trimmedTitle,
         description: composeDescriptionWithTags(trimmedDescription, tags),
         sustainabilityTags,
+        // The sustainability inputs ride the create contract like the chips
+        // do. Weight folds to a number ('' = undeclared, omitted); material
+        // rides trimmed ('' = not authored, omitted).
+        materialComposition: materialComposition.trim() || undefined,
+        weightKg: weightKg.trim() ? Number(sanitizeDecimalInput(weightKg)) || undefined : undefined,
         priceGbp: numericPrice,
         category,
         subcategory: subcategory || undefined,
@@ -739,7 +757,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, shippingCostText, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, sustainabilityTags, materialComposition, weightKg, price, minOfferPct, acceptsOffers, startingBid, reservePrice, auctionDurationHours, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, attributes, scheduledAt, wireShipping, wireReturnPolicy, wireAttributes, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, shippingCostText, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, persistServerDraftLinkage, buildServerPatch, fetchResumedRow, tListing]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -828,6 +846,9 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           title: trimmedTitle,
         description: composeDescriptionWithTags(trimmedDescription, tags),
         sustainabilityTags,
+        // The sustainability inputs save with the draft like the chips do.
+        materialComposition: materialComposition.trim() || undefined,
+        weightKg: weightKg.trim() ? Number(sanitizeDecimalInput(weightKg)) || undefined : undefined,
           priceGbp: numericPrice,
           category: category || undefined,
           subcategory: subcategory || undefined,
