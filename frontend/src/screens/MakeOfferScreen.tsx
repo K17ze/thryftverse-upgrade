@@ -359,6 +359,8 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           numericOfferGbp={numericOfferGbp}
           platformChargeGbp={platformChargeGbp}
           total={total}
+          shippingPayer={listing?.shippingPayer ?? null}
+          shippingMethod={listing?.shippingMethod ?? null}
           expiryHours={expiryHours}
           message={message}
           errorMsg={errorMsg}

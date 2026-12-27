@@ -627,6 +627,54 @@ describe('VerificationStatusScreen — a failed refresh keeps the retained statu
   });
 });
 
+// ── Surface 3b: VerificationStatusScreen — the decline reason the vendor recorded ──
+//
+// Coinbase's KYC_FAILURE_REASON grammar (OBSERVED via REA): a declined user is
+// told WHY. The status read carries the vendor's human-readable reason on a
+// rejected/expired status; the declined section shows it in place of the
+// generic causes list — and keeps the generic copy when the vendor recorded
+// none. Never a fabricated reason (§11).
+
+const kycRejectedBase = {
+  status: 'rejected' as const,
+  level: 'basic' as const,
+  vendor: 'stripe_identity',
+  documentStatus: 'rejected' as const,
+  livenessStatus: 'failed' as const,
+  tradingEnabled: false,
+};
+
+describe('VerificationStatusScreen — the decline reason the vendor recorded', () => {
+  it('shows the vendor reason in place of the generic causes when the read carries one', async () => {
+    kycStatusMock.mockImplementation(() => Promise.resolve({
+      ok: true as const,
+      kycStatus: { ...kycRejectedBase, failureReason: 'The document image was too blurry to read.' },
+    }));
+    const tree = await mountVerificationStatus();
+
+    expect(texts(tree)).toContain('statusScreen.hero.rejected.title');
+    expect(texts(tree)).toContain('The document image was too blurry to read.');
+    // The specific reason replaces the generic causes list — rendering both
+    // would restate the same fact in two voices.
+    expect(texts(tree)).not.toContain('statusScreen.rejected.body');
+
+    unmount(tree);
+  });
+
+  it('keeps the generic causes copy when the vendor recorded no reason', async () => {
+    kycStatusMock.mockImplementation(() => Promise.resolve({
+      ok: true as const,
+      kycStatus: { ...kycRejectedBase, failureReason: null },
+    }));
+    const tree = await mountVerificationStatus();
+
+    expect(texts(tree)).toContain('statusScreen.hero.rejected.title');
+    expect(texts(tree)).toContain('statusScreen.rejected.body');
+
+    unmount(tree);
+  });
+});
+
 // ── Surface 4: MyBidsScreen (silent failure over the retained rows) ────────
 
 describe('MyBidsScreen — a failed refresh keeps the retained rows', () => {

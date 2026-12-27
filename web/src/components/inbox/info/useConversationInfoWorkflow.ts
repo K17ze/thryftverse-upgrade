@@ -104,17 +104,26 @@ export function useConversationInfoWorkflow(conversationId: string) {
       block: 'start',
     });
 
-  // Shared actions
+  // Shared actions — the success line fires only once the write resolved.
+  // A failed write toasts its own failure from the prefs layer and resolves
+  // false, and this line stays suppressed (§11: no success for an unconfirmed
+  // outcome — round 66's discipline, applied to the conversation toggles; the
+  // old synchronous toast announced success before the API had confirmed,
+  // so a failed toggle showed "Conversation muted" and then its own error).
   const handleToggleMute = () => {
     if (!conversation) return;
-    setMuted(conversation, !muted);
-    toast.show(muted ? 'Conversation unmuted' : 'Conversation muted', 'info');
+    const next = !muted;
+    void setMuted(conversation, next).then((ok) => {
+      if (ok) toast.show(next ? 'Conversation muted' : 'Conversation unmuted', 'info');
+    });
   };
 
   const handleToggleArchive = () => {
     if (!conversation) return;
-    setArchived(conversation, !archived);
-    toast.show(archived ? 'Conversation unarchived' : 'Conversation archived', 'info');
+    const next = !archived;
+    void setArchived(conversation, next).then((ok) => {
+      if (ok) toast.show(next ? 'Conversation archived' : 'Conversation unarchived', 'info');
+    });
   };
 
   const confirmClearChat = () =>

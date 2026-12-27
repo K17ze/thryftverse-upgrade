@@ -172,7 +172,19 @@ export function useOwnerBoards(ownerId: string, includePrivate = false, enabled 
         if (!LIVE && pref?.isPrivate !== undefined) next = { ...next, isPrivate: pref.isPrivate };
         return next;
       })
-      .filter((b) => (hydrated && boardPrefs[b.id]?.archived ? false : includePrivate || !b.isPrivate));
+      .filter((b) => {
+        if (!hydrated) return includePrivate || !b.isPrivate;
+        // Live collection boards are already server-filtered — the default
+        // lane never carries archived rows (migration 434) — so a stale local
+        // archive flag must not hide a server-active board. Fixture boards and
+        // moodboards (no server archive contract on this lane) keep the local
+        // flag (round 62 — the boardPrefs archive-history note).
+        const archived =
+          LIVE && b.kind === 'collection'
+            ? false
+            : boardPrefs[b.id]?.archived === true;
+        return archived ? false : includePrivate || !b.isPrivate;
+      });
   }, [
     ownerId,
     isOwner,

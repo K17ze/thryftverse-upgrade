@@ -264,6 +264,7 @@ export default function SellerHubScreen() {
           onOpenOrder={handleOpenOrder}
           onNavigateToTask={handleNavigateToTask}
           onViewAllOrders={handleViewAllOrders}
+          onBatchLabels={() => navigation.navigate('BatchLabels')}
         />
 
         {/* The cases behind a return obligation. The task row above says how

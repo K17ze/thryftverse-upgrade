@@ -26,6 +26,11 @@ export interface UserCollection {
   description: string | null;
   isPrivate: boolean;
   itemIds: string[];
+  /** Server archive stamp (migration 434) — carried through from the wire;
+   *  null/absent on active collections and on every fixture board (fixture
+   *  boards archive through the local board-prefs flag, which has no server
+   *  row). */
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

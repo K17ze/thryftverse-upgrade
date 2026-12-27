@@ -57,6 +57,12 @@ export function useConversationPrefs() {
     [hydrated, pinnedMap],
   );
 
+  // Resolves with the outcome — true once the write landed, false after the
+  // rollback + failure toast. Callers that announce the action gate their
+  // success line on this boolean (§11: no success for an unconfirmed
+  // outcome — round 66's discipline, applied here); callers that simply
+  // float the write are unaffected, and no caller can hit an unhandled
+  // rejection because failure resolves false rather than throwing.
   const writePref = useCallback(
     (
       c: Conversation,
@@ -65,21 +71,23 @@ export function useConversationPrefs() {
       apply: PrefApply,
       edge: PrefEdge,
       label: string,
-    ) => {
+    ): Promise<boolean> => {
       // false and absent revert differently — absent restores "follow
       // server", so the prior entry is read before the write lands.
       const prev = Object.prototype.hasOwnProperty.call(map, c.id) ? map[c.id] : null;
       apply(c.id, next);
       if (DATA_MODE === 'live') {
-        edge(c.id, next)
+        return edge(c.id, next)
           .then(() => qc.invalidateQueries({ queryKey: ['conversations'] }))
+          .then(() => true)
           .catch(() => {
             apply(c.id, prev);
             toast.show(`Couldn't ${label} this conversation — try again`, 'error');
+            return false;
           });
-        return;
       }
       void qc.invalidateQueries({ queryKey: ['conversations'] });
+      return Promise.resolve(true);
     },
     [qc, toast],
   );
@@ -110,15 +118,17 @@ export function useConversationPrefs() {
     [archivedMap, setArchivedPref, writePref],
   );
 
+  // Same outcome contract as writePref — resolves true/false so a caller
+  // that announces the pin gates its success line on the write's result.
   const setPinned = useCallback(
-    (c: Conversation, pinned: boolean) => {
+    (c: Conversation, pinned: boolean): Promise<boolean> => {
       const previous = Object.prototype.hasOwnProperty.call(pinnedMap, c.id) ? pinnedMap[c.id] : null;
       setPinnedPref(c.id, pinned);
-      if (DATA_MODE !== 'live') { void qc.invalidateQueries({ queryKey: ['conversations'] }); return; }
-      void liveConversationApi.setPinned(c.id, pinned)
+      if (DATA_MODE !== 'live') { void qc.invalidateQueries({ queryKey: ['conversations'] }); return Promise.resolve(true); }
+      return liveConversationApi.setPinned(c.id, pinned)
         .then(() => qc.invalidateQueries({ queryKey: ['conversations'] }))
-        .then(() => setPinnedPref(c.id, null))
-        .catch(() => { setPinnedPref(c.id, previous); toast.show(`Couldn't ${pinned ? 'pin' : 'unpin'} this conversation — try again`, 'error'); });
+        .then(() => { setPinnedPref(c.id, null); return true; })
+        .catch(() => { setPinnedPref(c.id, previous); toast.show(`Couldn't ${pinned ? 'pin' : 'unpin'} this conversation — try again`, 'error'); return false; });
     },
     [pinnedMap, setPinnedPref, qc, toast],
   );

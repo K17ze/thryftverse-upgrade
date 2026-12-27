@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext';
 import { useListingAutofill } from '../useListingAutofill';
 import { useSoldComps } from '../useSoldComps';
 import { useConnectivity } from '../useConnectivity';
+import { useAIPreferenceEnabled } from '../useAIPreferences';
 import { useBackendData } from '../../context/BackendDataContext';
 import { useTaxonomy } from '../../context/TaxonomyContext';
 import { sizesForCategoryRoute, type TaxonomyNode } from '../../contracts/taxonomy';
@@ -280,8 +281,16 @@ export function useSellScreenData(
   const [autofillDismissed, setAutofillDismissed] = useState(false);
 
   // Feature flag — gates the enhanced AI listing assist banner. Defaults to
-  // false (current autofill-only behaviour) when PostHog is not loaded.
-  const aiListingAssistEnabled = useFeatureFlag('ai_listing_assist');
+  // false (current autofill-only behaviour) when PostHog is not loaded. The
+  // banner is the "Listing suggestions" entry point, so it ALSO honours the
+  // user's device-local listingSuggestions preference
+  // (@thryftverse/ai_prefs): with the preference off the banner stays hidden
+  // regardless of the rollout flag. Both hooks run unconditionally (rules of
+  // hooks); the combination is a plain boolean AND.
+  const aiListingAssistFeatureEnabled = useFeatureFlag('ai_listing_assist');
+  const listingSuggestionsEnabled = useAIPreferenceEnabled('listingSuggestions');
+  const aiListingAssistEnabled =
+    aiListingAssistFeatureEnabled && listingSuggestionsEnabled;
 
   // ── Draft content detection ──
   // Shows a "draft in progress" hint when the user has meaningful draft

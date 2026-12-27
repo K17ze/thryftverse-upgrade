@@ -5,7 +5,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -101,7 +101,12 @@ export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNo
               hapticFeedback="light"
               accessibilityRole="button"
               accessibilityLabel={`${lot.bidCount} ${t('product.bids')}, ${tCommerce('auction.activity.viewBidHistory')}`}
-              hitSlop={8}
+              // A glyph+text bid-count control names no box of its own — the
+              // compact derivation is the recorded floor guarantee. Unlike the
+              // lot dock's count, this control sits in the sheet's own flow,
+              // so the wider target steals nothing. Round 64: the hand-typed
+              // 8 was the slop the hit-area contract ratchets down.
+              hitSlop={HitSlop.around(Control.iconCompact)}
             >
               <View style={styles.sheetBidCount}>
                 <AppIcon name="auction" size={IconSize.xs} color="textSecondary" accessible={false} />

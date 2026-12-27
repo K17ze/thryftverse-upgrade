@@ -22,6 +22,10 @@ interface ChatActionSheetProps {
   hideDocument?: boolean;
   /** Hides "Share listing" where no listing-share send path exists (DM chat). */
   hideShareListing?: boolean;
+  /** Hides the "Add assistant" (chat agent) entry when the user has turned
+   *  chat agents off in AI preferences — the sheet must not offer an entry
+   *  whose picker is suppressed upstream (no dead controls). */
+  hideAgent?: boolean;
   /** The seller's private-offer entry — the buyer-side "Make an offer" row's
    *  sibling. Rendered only when the caller passes it (a seller, in a 1:1
    *  thread with a resolved partner, on a linked listing); undefined renders
@@ -46,6 +50,7 @@ export function ChatActionSheet({
   isSeller = false,
   hideDocument = false,
   hideShareListing = false,
+  hideAgent = false,
   onSendPrivateOffer,
 }: ChatActionSheetProps) {
   const { colors } = useAppTheme();
@@ -101,13 +106,17 @@ export function ChatActionSheet({
               description: t('attachments.shareListingDescription') },
           ]
         : []),
-      {
-        id: "agent",
-        icon: 'bulb-outline',
-        label: t('agentPicker.addAssistant'),
-        description: t('agentPicker.addAssistantDescription') },
+      ...(hideAgent
+        ? []
+        : [
+            {
+              id: "agent" as ChatAction,
+              icon: 'bulb-outline' as const,
+              label: t('agentPicker.addAssistant'),
+              description: t('agentPicker.addAssistantDescription') },
+          ]),
     ],
-    [t, hasLinkedListing, isSeller, hideDocument, hideShareListing, onSendPrivateOffer],
+    [t, hasLinkedListing, isSeller, hideDocument, hideShareListing, hideAgent, onSendPrivateOffer],
   );
 
   return (

@@ -86,6 +86,10 @@ export interface KycStatus {
   documentStatus: 'unsubmitted' | 'submitted' | 'approved' | 'rejected';
   livenessStatus: 'unsubmitted' | 'pending' | 'passed' | 'failed';
   tradingEnabled: boolean;
+  /** The vendor's human-readable decline reason (Coinbase KYC_FAILURE_REASON
+   *  grammar), carried only on a rejected/expired status — null/absent means
+   *  the vendor recorded none and the surface keeps its generic copy (§11). */
+  failureReason?: string | null;
 }
 
 export async function fetchKycStatus(

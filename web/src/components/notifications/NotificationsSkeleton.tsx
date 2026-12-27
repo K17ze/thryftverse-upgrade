@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * NotificationsSkeleton — row shapes matching the final layout:
+ * NotificationsSkeleton — row shapes matching the final layout: mobile
  * leading visual, text line, right-aligned time. At lg the lines resolve
- * into the feed's column tracks (accent glyph | copy | entity thumb |
- * time + actions) — the same grid NotificationRow renders.
+ * into the feed's column tracks (copy | entity thumb | time + actions) —
+ * the same grid NotificationRow renders.
  */
 
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -16,10 +16,10 @@ export function NotificationsSkeleton() {
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
-          className="mt-1 flex items-start gap-3 px-2 py-3 lg:grid lg:grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(0,10rem)] lg:items-center lg:gap-x-4 lg:py-2.5"
+          className="mt-1 flex items-start gap-3 px-2 py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,10rem)] lg:items-center lg:gap-x-4 lg:py-2.5"
         >
           <Skeleton
-            className={`h-11 w-11 shrink-0 lg:h-9 lg:w-9 ${
+            className={`h-11 w-11 shrink-0 lg:hidden ${
               i === 2 || i === 4 ? 'rounded-full' : 'rounded-md'
             }`}
           />

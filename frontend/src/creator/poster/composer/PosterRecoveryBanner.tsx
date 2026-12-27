@@ -48,7 +48,7 @@ export function PosterRecoveryBanner({
   const { t } = useAppTranslation('creator');
   return (
     <View style={[styles.recoveryBanner, { borderLeftColor: colors.brand }]}>
-      <AppIcon name="alert" size="standard" color="textPrimary" decorative />
+      <AppIcon concept="error" size="standard" color="textPrimary" decorative />
       <Text style={[styles.recoveryText, { color: colors.textPrimary }]}>{t('poster.recovery.prompt')}</Text>
       <AnimatedPressable
         onPress={() => { void recoverCrashedProject(); }}

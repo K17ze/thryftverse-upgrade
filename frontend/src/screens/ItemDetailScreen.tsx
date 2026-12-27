@@ -15,6 +15,7 @@ import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { openProfile } from '../navigation/openProfile';
 import { ListingLikersSheet } from '../components/product/ListingLikersSheet';
+import { AppButton } from '../components/ui/AppButton';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
@@ -288,6 +289,27 @@ export default function ItemDetailScreen() {
   const { show } = useToast();
   const haptic = useHaptic();
   const { requireAuth } = useSignupWall();
+
+  // ── Bag (local-first cart) ──
+  // File this listing into the device-local bag. The buyable gate is
+  // evaluated at the call site (where `capabilities` is in scope); the
+  // handler only moves, and an item already in the bag opens the bag.
+  const addToCart = useStore((state) => state.addToCart);
+  const inCart = useStore((state) =>
+    itemId ? state.cartItems.some((entry) => entry.listingId === itemId) : false,
+  );
+  const handleAddToCart = useCallback(() => {
+    if (!item) return;
+    if (inCart) {
+      navigation.navigate('Cart');
+      return;
+    }
+    addToCart(item);
+    haptic.light();
+    show(tListing('detail.addedToCart'), 'success', {
+      action: { label: tListing('detail.viewCart'), onPress: () => navigation.navigate('Cart') },
+    });
+  }, [item, inCart, addToCart, haptic, show, tListing, navigation]);
 
   // ── Gesture/worklet domain ──
   // Scroll offset, swipe-to-dismiss pan, chrome-fade styles, and the
@@ -895,6 +917,27 @@ export default function ItemDetailScreen() {
           onSelectQuantity={setSelectedQuantity}
           onShowPurchaseDetails={() => overlay.open.purchaseDetails()}
         />
+
+        {/* ── Bag (local-first cart) ──
+            Collect-this-listing purchase intent, beside the purchase-intent
+            block. The dock's Buy now stays the primary commitment; this is the
+            restrained secondary that files the item for later. Hidden unless
+            the listing is actually buyable — a dead add-to-cart is worse than
+            none. */}
+        {item && listingIsCurrent && capabilities.isAvailable && !capabilities.isOwner
+          && capabilities.canBuy && sellerCanTransact && !isSellerBlocked
+          && typeof item.price === 'number' ? (
+          <View style={{ marginTop: Space.md, marginBottom: Space.sm }}>
+            <AppButton
+              title={inCart ? tListing('detail.viewCart') : tListing('detail.addToCart')}
+              variant="secondary"
+              size="lg"
+              onPress={handleAddToCart}
+              accessibilityLabel={inCart ? tListing('detail.viewCart') : tListing('detail.addToCart')}
+            />
+          </View>
+        ) : null}
+
         <CommerceTrustDossier seller={seller} />
 
         {/* ── Description (progressive disclosure) ──

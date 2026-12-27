@@ -19,7 +19,7 @@ export function createStyles(colors: ThemeColors) {
     ...createStageStyles(colors),
     ...createPageSegmentStyles(colors),
     ...createCanvasOverlayStyles(colors),
-    ...createBottomRailStyles(colors),
+    ...createBottomRailStyles(),
     ...createOverflowStyles(colors),
     ...createTimelineStyles(colors),
     ...createEffectsStyles(colors),
@@ -332,7 +332,7 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
   });
 }
 
-function createBottomRailStyles(colors: ThemeColors) {
+function createBottomRailStyles() {
   return StyleSheet.create({
     // ── Bottom tool rail (default mode) ──
     bottomRailContainer: {
@@ -349,32 +349,6 @@ function createBottomRailStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingVertical: Space.xs,
       backgroundColor: 'transparent',
-    },
-    bottomRailGlassDock: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      // The media scrim already provides contrast. Keep tool glyphs on the
-      // canvas instead of nesting them in a second rounded surface.
-    },
-    frameBadgePill: {
-      minWidth: 34,
-      alignItems: 'center',
-      paddingHorizontal: Space.xs,
-      paddingVertical: Space.xxs,
-      borderRadius: Radius.sm,
-      // Local 60% black scrim keeps the frame count readable over both bright
-      // and dark media without restoring chrome around the full tool rail.
-      backgroundColor: colors.mediaOverlayScrim,
-    },
-    frameCountText: {
-      fontFamily: FontFamily.semibold,
-      fontSize: TypographyV2.meta.size,
-      color: colors.scrimTextPrimary,
-    },
-    frameCountDivider: {
-      fontFamily: FontFamily.regular,
-      color: colors.scrimTextTertiary,
     },
   });
 }

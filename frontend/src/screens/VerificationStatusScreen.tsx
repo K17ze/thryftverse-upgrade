@@ -370,8 +370,12 @@ export default function VerificationStatusScreen({ navigation }: Props) {
               style={styles.section}
             >
               <View style={styles.panelContent}>
+                {/* The vendor's own decline reason when the status read carries
+                    one (Coinbase KYC_FAILURE_REASON grammar) — the specific
+                    reason replaces the generic causes list; absent, the generic
+                    copy stands. Never a fabricated reason (§11). */}
                 <Text style={[styles.panelBody, { color: colors.textSecondary }]}>
-                  {t('statusScreen.rejected.body')}
+                  {backendStatus?.failureReason?.trim() || t('statusScreen.rejected.body')}
                 </Text>
                 <AnimatedPressable
                   style={styles.primaryBtn}

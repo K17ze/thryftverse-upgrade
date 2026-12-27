@@ -245,24 +245,52 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
       } });
   };
 
-  const toggleBlock = async () => {
+  const applyBlock = async () => {
     if (!counterpartyId) return;
-    haptic.heavy();
     try {
-      if (isBlocked) {
-        await unblockUser(counterpartyId);
-        removeBlockedUser(counterpartyId);
-        setConversationBlocked(conversationId, false);
-        show(tr('conversationInfo.unblocked'), 'success');
-      } else {
-        await blockUser(counterpartyId);
-        addBlockedUser(counterpartyId);
-        setConversationBlocked(conversationId, true);
-        show(tr('conversationInfo.blocked'), 'info');
-      }
+      await blockUser(counterpartyId);
+      addBlockedUser(counterpartyId);
+      setConversationBlocked(conversationId, true);
+      show(tr('conversationInfo.blocked'), 'info');
     } catch {
       show(tr('conversationInfo.blockError'), 'error');
     }
+  };
+
+  const toggleBlock = () => {
+    if (!counterpartyId) return;
+    haptic.heavy();
+    if (isBlocked) {
+      // Unblock is reversible and protective — no confirmation needed (the
+      // same rule the restrict row states). The write stays honest: a failed
+      // unblock toasts the failure, never a fake success.
+      void (async () => {
+        try {
+          await unblockUser(counterpartyId);
+          removeBlockedUser(counterpartyId);
+          setConversationBlocked(conversationId, false);
+          show(tr('conversationInfo.unblocked'), 'success');
+        } catch {
+          show(tr('conversationInfo.blockError'), 'error');
+        }
+      })();
+      return;
+    }
+    // Blocking cuts the channel (neither side can start a new DM) and removes
+    // the peer's listings from this member's feed/search — the Depop
+    // reporting_block confirmation grammar, and the same confirm-sheet rule
+    // the restrict row already follows. The impact copy states only what the
+    // server enforces (§11 — no invented consequences).
+    setConfirmSheet({
+      visible: true,
+      title: tr('conversationInfo.blockTitle', { name: displayName }),
+      message: tr('conversationInfo.blockMessage'),
+      confirmLabel: tr('conversationInfo.blockConfirm'),
+      variant: 'danger',
+      onConfirm: () => {
+        setConfirmSheet((s) => ({ ...s, visible: false }));
+        void applyBlock();
+      } });
   };
 
   const deleteForMe = () => {
@@ -419,6 +447,7 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
           <ChatInfoRow
             icon={isBlocked ? 'person-add-outline' : 'person-remove-outline'}
             label={isBlocked ? tr('conversationInfo.unblockUser') : tr('conversationInfo.blockUser')}
+            subtitle={isBlocked ? tr('conversationInfo.unblockSub') : tr('conversationInfo.blockSub')}
             onPress={toggleBlock}
             danger={!isBlocked}
           />

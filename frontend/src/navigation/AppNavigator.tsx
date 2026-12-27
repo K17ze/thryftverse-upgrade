@@ -419,6 +419,7 @@ export default function AppNavigator() {
       <Stack.Screen name="SellerHub" getComponent={withScreenErrorBoundary(() => require('../screens/SellerHubScreen').default, 'SellerHub')} />
       <Stack.Screen name="CreatorAnalyticsDashboard" getComponent={() => require('../screens/CreatorAnalyticsDashboardScreen').default} />
       <Stack.Screen name="BundleBag" getComponent={() => require('../screens/BundleBagScreen').default} />
+      <Stack.Screen name="Cart" getComponent={() => require('../screens/CartScreen').default} />
       <Stack.Screen name="WantedItems" getComponent={() => require('../screens/WantedItemsScreen').default} />
       <Stack.Screen name="VerificationResponse" getComponent={() => require('../screens/VerificationResponseScreen').default} options={modalScreenOptions} />
       <Stack.Screen name="CoOwnOrderHistory" getComponent={() => require('../screens/SyndicateOrderHistoryScreen').default} />
@@ -474,6 +475,7 @@ export default function AppNavigator() {
       <Stack.Screen name="AccountControl" getComponent={() => require('../screens/AccountControlScreen').default} />
       <Stack.Screen name="SavedAddresses" getComponent={() => require('../screens/SavedAddressesScreen').default} />
       <Stack.Screen name="ReturnAddress" getComponent={() => require('../screens/ReturnAddressScreen').default} />
+      <Stack.Screen name="BatchLabels" getComponent={() => require('../screens/BatchLabelsScreen').default} />
       <Stack.Screen name="Payments" getComponent={() => require('../screens/PaymentsScreen').default} />
       <Stack.Screen name="PushNotifications" getComponent={() => require('../screens/PushNotificationsScreen').default} />
       <Stack.Screen name="HelpSupport" getComponent={() => require('../screens/HelpSupportScreen').default} />

@@ -201,6 +201,18 @@ export function OrderPurchaseSummaryCard({
           </span>
         </div>
       ) : null}
+
+      {/* Delivery note — the buyer's instruction for this delivery (migration
+          431, round 4), stated by the order itself. Both parties read it, so
+          neither acts on a memory of what was asked. Absent → nothing renders
+          (§11: a missing note states nothing). The same inline-fact grammar as
+          the address facts beside it. */}
+      {order.deliveryNote ? (
+        <div className="mt-2.5 flex items-start justify-between gap-3 lg:hidden">
+          <span className="shrink-0 text-caption text-text-muted">Delivery note</span>
+          <span className="text-right text-caption text-text-secondary">{order.deliveryNote}</span>
+        </div>
+      ) : null}
     </section>
   );
 }

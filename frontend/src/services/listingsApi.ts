@@ -94,6 +94,10 @@ export interface ListingEngagementSummaryApi {
   activeOfferCount: number | null;
   questionCount: number;
   answeredQuestionCount: number;
+  /** Owner-only cockpit facts — emitted solely for the seller's own read
+   * (null on every other read). A null means 'not carried', never 'zero'. */
+  viewCount?: number | null;
+  unitsSold?: number | null;
   generatedAt: string;
 }
 

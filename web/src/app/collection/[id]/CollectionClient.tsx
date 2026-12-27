@@ -182,13 +182,9 @@ export function CollectionClient() {
         onTogglePrivacy={w.togglePrivacy}
         onToggleArchive={() => {
           w.setOptionsOpen(false);
-          w.setBoardArchived(w.id, !w.archived);
-          w.show(
-            w.archived
-              ? 'Board restored'
-              : 'Board archived — it stays reachable from this link',
-            'info',
-          );
+          // The workflow owns the write and its toasts — live PATCH + both-lane
+          // invalidation, fixture local flag. The caller only closes the sheet.
+          void w.toggleArchiveBoard();
         }}
         onShare={() => {
           w.setOptionsOpen(false);

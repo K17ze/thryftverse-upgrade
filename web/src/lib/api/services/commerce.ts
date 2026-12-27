@@ -1428,6 +1428,10 @@ interface ReturnCaseApi {
   returnCarrier?: string | null;
   returnTrackingNumber?: string | null;
   returnLabelUrl?: string | null;
+  /** The seller's declared return destination (migration 436), carried by the
+   *  case read. The backend refuses a partial row (a fragment is not an
+   *  address); null = not declared or not carried. */
+  sellerReturnAddress?: { name: string; street: string; city: string; postcode: string } | null;
   stepInEligibleAt?: string | null;
   appealedAt?: string | null;
   createdAt: string;
@@ -1462,6 +1466,7 @@ function mapReturnCase(r: ReturnCaseApi): ReturnCase {
     returnCarrier: r.returnCarrier ?? null,
     returnTrackingNumber: r.returnTrackingNumber ?? null,
     returnLabelUrl: r.returnLabelUrl ?? null,
+    sellerReturnAddress: r.sellerReturnAddress ?? null,
     stepInEligibleAt: r.stepInEligibleAt ?? null,
     appealedAt: r.appealedAt ?? null,
     createdAt: r.createdAt,

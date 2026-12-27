@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Space, FontFamily, Control, Elevation, Stroke, HitSlop } from '../../theme/designTokens';
+import { Space, FontFamily, Control, Elevation, Stroke, HitSlop, ZIndex } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useNavigation } from '@react-navigation/native';
@@ -28,6 +28,9 @@ export interface HomeHeaderProps {
   headerHeightSV: SharedValue<number>;
   isGuest: boolean;
   notificationCount: number;
+  /** Bag (local-first cart) size — drives the header cart badge. Optional so
+   *  standalone preview/test hosts keep rendering. */
+  cartCount?: number;
   liveShoppingEnabled: boolean;
   /** Long-press on the search button opens the command palette. Optional so
    *  preview/test hosts that render HomeHeader standalone keep working. */
@@ -42,6 +45,7 @@ export function HomeHeader({
   headerHeightSV,
   isGuest,
   notificationCount,
+  cartCount = 0,
   liveShoppingEnabled,
   onSearchLongPress,
   searchCommandsA11yLabel }: HomeHeaderProps) {
@@ -61,6 +65,8 @@ export function HomeHeader({
   // same 99 cap the server applies to displayCount (locked equal by
   // notificationBackendParity.test.ts).
   const badgeLabel = notificationBadgeLabel(notificationCount);
+  // Bag badge — the same 99+ display cap the notification badge uses.
+  const cartBadgeLabel = cartCount > 0 ? (cartCount > 99 ? '99+' : String(cartCount)) : null;
 
   const headerHeightStyle = useAnimatedStyle(() => {
     return { height: headerHeightSV.value };
@@ -185,6 +191,24 @@ export function HomeHeader({
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.headerBtn}
+            onPress={() => (rootNavigation ?? navigation).navigate('Cart')}
+            accessibilityLabel={cartCount > 0
+              ? t('header.cartUnreadA11y', { count: cartCount })
+              : t('header.cartA11y')}
+            accessibilityRole="button"
+            accessibilityHint={t('header.cartA11yHint')}
+          >
+            <AppIcon concept="cart" size="lg" color="textPrimary" decorative />
+            {cartBadgeLabel !== null && (
+              <View style={styles.notificationBadge} pointerEvents="none" accessible={false}>
+                <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
+                  {cartBadgeLabel}
+                </Text>
+              </View>
+            )}
+          </AnimatedPressable>
+          <AnimatedPressable
+            style={styles.headerBtn}
             onPress={() => navigation.navigate('NotificationsList')}
             accessibilityLabel={notificationCount > 0
               ? t('header.notificationsUnreadA11y', { count: notificationCount })
@@ -221,7 +245,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 20,
+    // A floating bar over scrolling content is the ladder's sticky decision —
+    // the same rung every other floating bar names (ComposerTopBar, the docks,
+    // BottomSurfaceTransition). Round 64: the hand-typed 20 was an ad-hoc
+    // sibling ordinal; the ladder rung is the global truth this surface owes.
+    zIndex: ZIndex.sticky,
     overflow: 'hidden' },
   // Scroll-gated hairline — replaces the always-on border so the bar reads
   // chromeless until content actually passes beneath it.

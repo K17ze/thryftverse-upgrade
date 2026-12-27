@@ -42,6 +42,7 @@ const SVG_ARTWORK_REGISTER = {
   'web/src/components/charts/LineChart.tsx': 'line data-viz — viewBox tracks value range',
   'web/src/components/charts/PriceChart.tsx': 'price history data-viz',
   'web/src/components/coown/Sparkline.tsx': 'co-own sparkline data-viz',
+  'web/src/components/coown/portfolio/PortfolioHistorySection.tsx': 'portfolio valuation history — time-series data-viz',
   // ── web/src — functional marks ──
   'web/src/components/media/UploadProgressRing.tsx': 'upload progress ring — functional indicator',
   'web/src/components/ui/QrCode.tsx': 'QR code rendering — functional mark, not an icon',
@@ -49,8 +50,6 @@ const SVG_ARTWORK_REGISTER = {
   // ── web/src — registered illustrations ──
   'web/src/components/ui/AnimatedCheck.tsx': 'success celebration illustration (draw-in + ring burst) — GAP-ICO-06 artwork, not a glyph',
   'web/src/components/create/CanonicalDrawingControls.tsx': 'drawing canvas preview artwork (300x160 coordinate space)',
-  // ── web/src — the icon layer itself ──
-  'web/src/components/ui/HouseGlyphs.tsx': 'house glyph registry — svg path data IS the icon vocabulary',
   // ops-console: none — wave 69 moved every glyph to react-icons/io5 via
   // src/components/Icon.tsx; any new <svg> there fails this gate.
 };

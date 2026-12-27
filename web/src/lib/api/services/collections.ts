@@ -13,6 +13,12 @@ export interface ApiCollection {
   itemIds: string[];
   coverImageUrl?: string | null;
   itemCount?: number;
+  /** Server archive stamp (migration 434 — the Pinterest archive_board
+   *  grammar, mobile round 7). Non-null IS the archived state; the default
+   *  list read excludes archived rows, `?archived=true` is the archive view,
+   *  and the detail route still resolves an archived row by id. Null on every
+   *  active collection. */
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -27,8 +33,18 @@ interface GetCollectionResponse {
   collection: ApiCollection;
 }
 
-export async function listCollections(signal?: AbortSignal): Promise<ApiCollection[]> {
-  const res = await fetchJson<ListCollectionsResponse>('/collections', undefined, { signal });
+/** GET /collections — the default list excludes archived rows; pass
+ *  `{ archived: true }` for the archive view (most recently archived first).
+ *  Archived rows never mix into the default list. */
+export async function listCollections(
+  opts?: { archived?: boolean },
+  signal?: AbortSignal,
+): Promise<ApiCollection[]> {
+  const res = await fetchJson<ListCollectionsResponse>(
+    opts?.archived ? '/collections?archived=true' : '/collections',
+    undefined,
+    { signal },
+  );
   return res.collections;
 }
 
@@ -66,7 +82,7 @@ export async function createCollection(input: {
  *  own truth rather than expecting a collection payload back. */
 export async function updateCollection(
   collectionId: string,
-  patch: { name?: string; description?: string | null; isPrivate?: boolean },
+  patch: { name?: string; description?: string | null; isPrivate?: boolean; archived?: boolean },
 ): Promise<void> {
   await fetchJson<{ ok: true; collectionId: string }>(
     `/collections/${encodeURIComponent(collectionId)}`,

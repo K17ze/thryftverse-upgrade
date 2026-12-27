@@ -57,6 +57,7 @@ vi.mock('../components/CachedImage', () => ({ CachedImage: () => null }));
 vi.mock('../components/ui/AppButton', () => ({ AppButton: () => null }));
 
 import { MakeOfferReviewSheet } from '../components/offers/MakeOfferReviewSheet';
+import { offerShippingNote } from '../utils/checkoutFlow';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Renderer = TestRenderer.ReactTestRenderer;
@@ -127,6 +128,38 @@ describe('review sheet — the counter states its movement once', () => {
     const renderer = renderSheet({ isCounterOffer: false, previousOffer: 24 });
     const texts = textNodes(renderer).map(textOf);
     expect(texts).not.toContain('£24');
+    act(() => renderer.unmount());
+  });
+});
+
+// The confirmation step re-states the shipping fact the compose phase showed
+// beside the price (Depop make_offer_price_includes_fees_and_shipping grammar).
+// The total excludes postage when the buyer pays, so the commitment step is
+// where that would otherwise go unstated. Asserted against offerShippingNote's
+// own output — the one owner of the wording — so the test tracks the copy
+// rather than a re-typed variant of it.
+describe('review sheet — the shipping fact at commitment', () => {
+  it('re-states a seller-covered postage fact', () => {
+    const renderer = renderSheet({ shippingPayer: 'seller', shippingMethod: null });
+    const texts = textNodes(renderer).map(textOf);
+    const expected = offerShippingNote('seller', null);
+    expect(expected, 'the shipping note owner returned nothing').toBeTruthy();
+    expect(texts).toContain(expected);
+    act(() => renderer.unmount());
+  });
+
+  it('re-states a buyer-paid postage fact as calculated at checkout', () => {
+    const renderer = renderSheet({ shippingPayer: 'buyer', shippingMethod: null });
+    const texts = textNodes(renderer).map(textOf);
+    expect(texts).toContain(offerShippingNote('buyer', null));
+    act(() => renderer.unmount());
+  });
+
+  it('stays silent when the listing states no shipping fact', () => {
+    const renderer = renderSheet({ shippingPayer: null, shippingMethod: null });
+    const texts = textNodes(renderer).map(textOf);
+    expect(texts).not.toContain(offerShippingNote('seller', null));
+    expect(texts).not.toContain(offerShippingNote('buyer', null));
     act(() => renderer.unmount());
   });
 });

@@ -11,17 +11,30 @@
  * We never claim the toggles reconfigure a live backend — they record the
  * user's choice on this device.
  *
- * Reader map (verified 2026-12-19, wave 86): on THIS client nothing reads
- * '@thryftverse/ai_prefs' — this screen is its only writer and its only
- * reader (hydration). The web port ('thryftverse.web.ai-prefs') wires three
- * of the six flags to real consumers (the sell composer's auto-fill control,
- * both search-autocomplete fields, the photo editor's Enhance tab); the
- * remaining flags record the choice until their surfaces honour them. The
- * native surfaces the flags name (the sell autofill card, the discovery
- * typeahead, the chat agents) do not gate on the store yet — wiring them is
- * a sell/discovery/chat-surface change with its own product questions, not
- * a settings-layer fix. Until then the always-rendered notice below is the
- * screen's honest contract: the toggles record; they do not reconfigure.
+ * Reader map (updated 2026-12-26): the store's shape, defaults, and storage
+ * access live in services/aiPreferences.ts (single source of truth); this
+ * screen is its writer, and assisted-feature surfaces read it through the
+ * useAIPreferenceEnabled(flag) hook (hooks/useAIPreferences.ts), which
+ * returns masterEnabled && flag and fails open to the defaults until the
+ * store hydrates. WIRED natively: searchAutocomplete — the discovery
+ * typeahead suppresses its ranked autocomplete rows when the flag (or the
+ * master switch) is off (hooks/discovery/useDiscoveryTypeahead.ts); recents
+ * and trending are not autocomplete and stay. listingSuggestions — the sell
+ * composer's "Listing suggestions" assist banner is hidden when the flag (or
+ * the master switch) is off (hooks/sell/useSellScreenData.ts), and
+ * AIPoweredListingScreen renders an honest off-state without running analysis
+ * — so the command-palette and deep-link entries also land on a truthful
+ * "this is off" screen rather than a silent empty flow. chatAgents — every
+ * chat-agent entry point is suppressed when the flag (or the master switch)
+ * is off: the composer agent row, suggestions and quick replies (ChatScreen),
+ * the action-sheet "Add assistant" item (ChatActionSheet hideAgent), the
+ * context-menu "Ask agent" item (MessageContextMenu showAskAgent), and the
+ * picker (ChatSheets + NewMessageScreen) — so no control leads to a
+ * suppressed picker. STILL RECORD-ONLY natively: photoEnhancement (no native
+ * surface yet), smartSell, confidenceDisplay. The web port
+ * ('thryftverse.web.ai-prefs') already wires three of the six. The
+ * always-rendered notice below stays truthful throughout: some features are
+ * in preview and may not yet respond to these settings.
  *
  * Anti-AI art direction (audit §01): all labels are phrased around benefit,
  * not implementation technology. No "AI" prefix on feature names — the user
@@ -41,7 +54,6 @@
  */
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AppIcon } from '../components/common/AppIcon';
 import { RootStackParamList } from '../navigation/types';
@@ -51,31 +63,15 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import {
+  DEFAULT_PREFS,
+  readStoredAIPreferences,
+  writeStoredAIPreferences,
+} from '../services/aiPreferences';
 import { Control, Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AIPreferences'>;
-
-const AI_PREFS_KEY = '@thryftverse/ai_prefs';
-
-interface AIPrefs {
-  masterEnabled: boolean;
-  listingSuggestions: boolean;
-  photoEnhancement: boolean;
-  searchAutocomplete: boolean;
-  chatAgents: boolean;
-  smartSell: boolean;
-  confidenceDisplay: boolean;
-}
-
-const DEFAULT_PREFS: AIPrefs = {
-  masterEnabled: true,
-  listingSuggestions: true,
-  photoEnhancement: true,
-  searchAutocomplete: true,
-  chatAgents: true,
-  smartSell: false,
-  confidenceDisplay: true };
 
 export default function AIPreferencesScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
@@ -96,44 +92,41 @@ export default function AIPreferencesScreen({ navigation }: Props) {
   const [confidenceDisplay, setConfidenceDisplay] = React.useState(DEFAULT_PREFS.confidenceDisplay);
   const [hydrated, setHydrated] = React.useState(false);
 
-  // Hydrate from AsyncStorage on mount.
+  // Hydrate from the shared on-device preference store on mount. The service
+  // read never throws and yields {} for a missing or corrupt entry; the
+  // per-field guards below keep the default for any field the stored object
+  // does not carry as a real boolean, so a partial or stale store degrades
+  // field by field rather than all at once.
   React.useEffect(() => {
     let mounted = true;
-    (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(AI_PREFS_KEY);
-        if (!mounted || !raw) return;
-        const parsed = JSON.parse(raw) as Partial<AIPrefs>;
-        if (typeof parsed.masterEnabled === 'boolean') setMasterEnabled(parsed.masterEnabled);
-        if (typeof parsed.listingSuggestions === 'boolean') setListingSuggestions(parsed.listingSuggestions);
-        if (typeof parsed.photoEnhancement === 'boolean') setPhotoEnhancement(parsed.photoEnhancement);
-        if (typeof parsed.searchAutocomplete === 'boolean') setSearchAutocomplete(parsed.searchAutocomplete);
-        if (typeof parsed.chatAgents === 'boolean') setChatAgents(parsed.chatAgents);
-        if (typeof parsed.smartSell === 'boolean') setSmartSell(parsed.smartSell);
-        if (typeof parsed.confidenceDisplay === 'boolean') setConfidenceDisplay(parsed.confidenceDisplay);
-      } catch {
-        // AsyncStorage read failure — keep defaults
-      } finally {
-        if (mounted) setHydrated(true);
-      }
-    })();
+    void readStoredAIPreferences().then((stored) => {
+      if (!mounted) return;
+      if (typeof stored.masterEnabled === 'boolean') setMasterEnabled(stored.masterEnabled);
+      if (typeof stored.listingSuggestions === 'boolean') setListingSuggestions(stored.listingSuggestions);
+      if (typeof stored.photoEnhancement === 'boolean') setPhotoEnhancement(stored.photoEnhancement);
+      if (typeof stored.searchAutocomplete === 'boolean') setSearchAutocomplete(stored.searchAutocomplete);
+      if (typeof stored.chatAgents === 'boolean') setChatAgents(stored.chatAgents);
+      if (typeof stored.smartSell === 'boolean') setSmartSell(stored.smartSell);
+      if (typeof stored.confidenceDisplay === 'boolean') setConfidenceDisplay(stored.confidenceDisplay);
+      setHydrated(true);
+    });
     return () => { mounted = false; };
   }, []);
 
-  // Persist to AsyncStorage whenever preferences change (after hydration).
+  // Persist to the shared on-device preference store whenever preferences
+  // change (after hydration). The service write swallows storage failures —
+  // the in-memory state above stays the source of truth for this session, and
+  // the next successful change re-attempts the write.
   React.useEffect(() => {
     if (!hydrated) return;
-    AsyncStorage.setItem(
-      AI_PREFS_KEY,
-      JSON.stringify({
-        masterEnabled,
-        listingSuggestions,
-        photoEnhancement,
-        searchAutocomplete,
-        chatAgents,
-        smartSell,
-        confidenceDisplay } satisfies AIPrefs),
-    ).catch(() => {});
+    void writeStoredAIPreferences({
+      masterEnabled,
+      listingSuggestions,
+      photoEnhancement,
+      searchAutocomplete,
+      chatAgents,
+      smartSell,
+      confidenceDisplay });
   }, [hydrated, masterEnabled, listingSuggestions, photoEnhancement, searchAutocomplete, chatAgents, smartSell, confidenceDisplay]);
 
   const activeCount = [

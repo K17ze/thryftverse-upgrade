@@ -101,6 +101,12 @@ export interface KycStatusResult {
   documentStatus: 'unsubmitted' | 'submitted' | 'approved' | 'rejected';
   livenessStatus: 'unsubmitted' | 'pending' | 'passed' | 'failed';
   tradingEnabled: boolean;
+  /** The vendor's own decline reason (Coinbase KYC_FAILURE_REASON grammar —
+   *  mobile round 18), server-gated to the declined statuses it explains
+   *  (fail-closed null otherwise). The declined surface states it in place of
+   *  the generic causes line — the specific replaces the generic, never both,
+   *  never neither. Absent on every other status and on every pre-reason row. */
+  failureReason?: string | null;
 }
 
 /** GET /compliance/kyc-status/:userId — the account's real KYC state. */

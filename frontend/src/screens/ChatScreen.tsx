@@ -12,6 +12,7 @@ import { openProductDetail } from "../platform/product/openProductDetail";
 import { useAppTheme } from "../theme/ThemeContext";
 import { Space } from "../theme/designTokens";
 import { useChatPreferences } from '../hooks/useChatPreferences';
+import { useAIPreferenceEnabled } from '../hooks/useAIPreferences';
 import { chatThemeBackground } from '../services/chatPreferencesApi';
 import { useFormattedPrice } from "../hooks/useFormattedPrice";
 import { useBackendData } from "../context/BackendDataContext";
@@ -265,6 +266,14 @@ export default function ChatScreen({ navigation, route }: Props) {
     show,
     haptic,
     setInput });
+
+  // The user's device-local choice for chat agents (@thryftverse/ai_prefs).
+  // When off (or the master switch is off), every agent entry point is
+  // suppressed — the composer agent row, suggestions, and quick replies here,
+  // and the action-sheet "Add assistant" item, context-menu "Ask agent" item,
+  // and picker in ChatSheets (via showAgents) — so no control leads to a
+  // suppressed picker.
+  const chatAgentsEnabled = useAIPreferenceEnabled('chatAgents');
 
   // ─── Controller hook: safety warnings ───
   // useConversationSafety owns composer-level safety detection, danger/
@@ -639,8 +648,12 @@ export default function ChatScreen({ navigation, route }: Props) {
 
   // Per spec 16: "Do not stack quick replies + agent suggestions." When agent
   // suggestions are active (agent deployed, suggestions available, no input),
-  // suppress quick replies so only one suggestion area is visible.
+  // suppress quick replies so only one suggestion area is visible. The
+  // chatAgents preference gates this too: with agents off the suggestions are
+  // suppressed upstream, so they must not count as "active" here — otherwise
+  // quick replies would be hidden in favour of an empty suggestion area.
   const agentSuggestionsActive =
+    chatAgentsEnabled &&
     deployedChatAgents.length > 0 &&
     chatAgentSuggestions.length > 0 &&
     input.trim().length === 0;
@@ -1117,7 +1130,7 @@ export default function ChatScreen({ navigation, route }: Props) {
           onDismissDangerWarning={() => setDangerWarningDismissed(true)}
           onDismissCautionWarning={() => setCautionWarningDismissed(true)}
           quickRepliesSuppressed={agentSuggestionsActive || messages.length > 0}
-          agentQuickReplies={agentQuickReplies}
+          agentQuickReplies={chatAgentsEnabled ? agentQuickReplies : []}
           quickReplyRole={quickReplyRole}
           sellerQuickReplies={sellerQuickReplies}
           buyerQuickReplies={buyerQuickReplies}
@@ -1149,7 +1162,7 @@ export default function ChatScreen({ navigation, route }: Props) {
           showSuggestedReplies={
             isContextualSlotVisible("suggestedReplies") &&
             agentSuggestionsActive}
-          agentSuggestions={chatAgentSuggestions}
+          agentSuggestions={chatAgentsEnabled ? chatAgentSuggestions : []}
           onSelectSuggestion={handleSelectChatAgentSuggestion}
           agentName={deployedChatAgents[0]?.name}
           agentAvatar={deployedChatAgents[0]?.avatar}
@@ -1159,7 +1172,8 @@ export default function ChatScreen({ navigation, route }: Props) {
           }}
           showAgentRow={
             isContextualSlotVisible("agentRow") &&
-            deployedChatAgents.length > 0}
+            deployedChatAgents.length > 0 &&
+            chatAgentsEnabled}
           deployedAgents={deployedChatAgents}
           onOpenAgentPicker={() => setChatAgentPickerVisible(true)}
         />
@@ -1184,6 +1198,7 @@ export default function ChatScreen({ navigation, route }: Props) {
           onOpenAgentPicker={() => setChatAgentPickerVisible(true)}
           onDeployAgent={handleDeployChatAgent}
           deployedAgents={deployedChatAgents}
+          showAgents={chatAgentsEnabled}
           showScrollToBottom={showScrollToBottom}
           unreadBelowCount={unreadBelowCount}
           onScrollToBottom={scrollToBottom}

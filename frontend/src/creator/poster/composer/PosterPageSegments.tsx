@@ -102,7 +102,9 @@ export function PosterPageSegments({
             onPress={() => goToPage(i)}
             onLongPress={() => { haptic.medium(); setPageMenuIndex(i); }}
             style={styles.pageSegmentTarget}
-            accessibilityLabel={t('composer.frameLabel', { index: i + 1 })}
+            // SR label carries position + total (composer.framePosition);
+            // the flat tool dock never restates it visually.
+            accessibilityLabel={t('composer.framePosition', { position: i + 1, total: pageCount })}
             accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}

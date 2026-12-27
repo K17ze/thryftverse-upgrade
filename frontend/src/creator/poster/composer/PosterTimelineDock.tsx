@@ -303,7 +303,7 @@ export function PosterTimelineDock({
           hitSlop={HitSlop.around(Control.chrome)}
         >
           <AppIcon
-            name={playbackState.isPlaying ? 'pause' : 'play'}
+            concept={playbackState.isPlaying ? 'pause' : 'play'}
             variant="filled"
             size="standard"
             color={EditorCanvas}

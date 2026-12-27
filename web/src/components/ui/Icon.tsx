@@ -3,12 +3,9 @@
  * One icon family (Ionicons via react-icons/io5), one optical band,
  * outline = resting, filled = selected/active.
  *
- * Since 2026-10-12 there is one exception layer inside this façade:
- * HouseGlyphs draws the nouns this product owns (auction, order, offer, price
- * movement, analytics, inventory) because a borrowed family cannot depict an
- * object it has never seen. The semantic names are the same, so nothing below
- * this file changes; the Expo port of those drawings is a separate, named task
- * and until it lands the two platforms differ for exactly those six glyphs.
+ * One family, end to end: the drawn house-glyph exception layer was removed,
+ * so every semantic name — including the product nouns (auction, order,
+ * offer, price movement, inventory) — resolves through this Ionicons map.
  *
  * Size grammar (charter §4 — one optical band per region):
  *   UI band      12 14 16 18 20 22 24  — inline glyphs. Meta/text-level
@@ -229,7 +226,6 @@ import {
   IoWarningOutline,
 } from 'react-icons/io5';
 import type { IconType } from 'react-icons';
-import { HOUSE_GLYPHS, type HouseGlyphName } from './HouseGlyphs';
 import { snapIconSize } from './iconSize';
 export { ICON_SIZE_BANDS, snapIconSize } from './iconSize';
 export type { IconSizeBand } from './iconSize';
@@ -369,17 +365,6 @@ interface IconProps {
 }
 
 export function Icon({ name, filled = false, size = 22, className, 'aria-label': ariaLabel }: IconProps) {
-  // Drawn nouns first. Where this product knows the object — an auction's
-  // gavel, an order's carton, a seller's rail of clothing — the glyph comes
-  // from HouseGlyphs instead of the borrowed family. The semantic name is
-  // unchanged, so all 965 call sites and the AppIconName type keep working;
-  // only the drawing under those names changes.
-  const drawn = (HOUSE_GLYPHS as Partial<Record<AppIconName, (typeof HOUSE_GLYPHS)[HouseGlyphName]>>)[name];
-  if (drawn) {
-    const Glyph = filled ? drawn.filled : drawn.outline;
-    return <Glyph size={snapIconSize(size)} className={className} aria-label={ariaLabel} />;
-  }
-
   const pair = ICONS[name] ?? ICONS.info;
   const Cmp = filled ? pair.filled : pair.outline;
   return (

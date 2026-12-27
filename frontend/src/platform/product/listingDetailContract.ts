@@ -256,6 +256,12 @@ export interface ListingEngagementSummary {
    * frontend must not fabricate this value. */
   questionCount?: number;
   answeredQuestionCount?: number;
+  /** Owner-only cockpit facts — the detail endpoint emits these solely for
+   * the seller's own read (null on every other read). Canonical vocabulary:
+   * views = interaction rows; unitsSold = settled orders. A null means
+   * 'not carried', never 'zero'. */
+  viewCount?: number | null;
+  unitsSold?: number | null;
   generatedAt?: string;
 }
 

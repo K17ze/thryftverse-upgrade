@@ -212,7 +212,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.lg,
       paddingVertical: Space.xs,
     },
-    tagRowMain: { flex: 1, gap: 2 },
+    tagRowMain: { flex: 1, gap: Space.xxs },
     tagLabel: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,

@@ -4,6 +4,7 @@ import type { Poster } from '../data/posters';
 import type { AuctionMarketItem, CoOwnAsset } from '../data/tradeHub';
 import type { ChatBot, Conversation, Message as ConversationMessage, ConversationBotDeployment } from '../domain';
 import type { ListingCondition } from '../contracts/taxonomy';
+import type { Listing } from '../services/listingsApi';
 import { MOCK_CHAT_BOTS, MOCK_CONVERSATIONS } from '../data/mockData';
 import { ENABLE_RUNTIME_MOCKS, MOCK_MODE } from '../constants/runtimeFlags';
 import {
@@ -665,6 +666,27 @@ export interface Outfit {
   updatedAt: number;
 }
 
+/** A bagged listing snapshot — the local-first cart's unit of account.
+ *  The bag stores the display-essential fields captured at add-time so it
+ *  renders without re-fetching each listing; checkout re-validates price and
+ *  availability against the live listing, so a stale snapshot never becomes a
+ *  fabricated charge. `priceGbp` is GBP major units — the canonical storage
+ *  currency (see useFormattedPrice.formatFromFiat). */
+export interface CartItemSnapshot {
+  listingId: string;
+  title: string;
+  brand: string | null;
+  size: string | null;
+  /** Item price in GBP major units. */
+  priceGbp: number;
+  imageUri: string | null;
+  sellerId: string | null;
+  /** Units still purchasable when the payload carries it; null = unknown. */
+  quantityAvailable: number | null;
+  /** ISO timestamp of when the item was added to the bag. */
+  addedAt: string;
+}
+
 interface StoreState {
   privateStateByOwnerId: Record<string, AccountPrivateState>;
   privateStateActiveOwnerId: string | null;
@@ -726,6 +748,12 @@ interface StoreState {
   getSavedProductRevision: () => number;
   commitSavedProductsFromHydration: (itemIds: string[], expectedRevision: number, scope: AccountScope) => boolean;
   isSavedProduct: (id: string) => boolean;
+  // ── Bag (local-first cart) ──
+  cartItems: CartItemSnapshot[];
+  addToCart: (listing: Listing) => void;
+  removeFromCart: (listingId: string) => void;
+  clearCart: () => void;
+  isInCart: (listingId: string) => boolean;
   /** Pull the server-canonical wishlist + saved id lists (post-login and
    *  Closet mount). Local-only entries for this device are preserved via a
    *  merge so an offline save never vanishes on hydrate. */
@@ -1616,6 +1644,39 @@ export const useStore = create<StoreState>()(
     const canonical = await operation;
     return canonical ? { saved: canonical, wishlist: wishlistRes } : undefined;
   },
+  // ── Bag (local-first cart) ──
+  // A device-local shopping bag: the buyer's intent to purchase, captured as
+  // display-essential snapshots. Not backend-synced — checkout re-validates
+  // price and availability against each live listing. Account-private:
+  // scrubbed on logout, restored per owner on login.
+  cartItems: [],
+  addToCart: (listing) => {
+    const id = listing.id;
+    // A unique listing occupies one bag slot — a repeat add never duplicates it.
+    if (get().isInCart(id)) return;
+    set((state) => ({
+      cartItems: [
+        ...state.cartItems,
+        {
+          listingId: id,
+          title: listing.title ?? '',
+          brand: listing.brand ?? null,
+          size: listing.size ?? null,
+          priceGbp: listing.price ?? 0,
+          imageUri: listing.images?.[0] ?? null,
+          sellerId: listing.sellerId ?? null,
+          quantityAvailable: listing.quantityAvailable ?? null,
+          addedAt: new Date().toISOString(),
+        },
+      ],
+    }));
+  },
+  removeFromCart: (listingId) =>
+    set((state) => ({
+      cartItems: state.cartItems.filter((item) => item.listingId !== listingId),
+    })),
+  clearCart: () => set({ cartItems: [] }),
+  isInCart: (listingId) => get().cartItems.some((item) => item.listingId === listingId),
   collections: [],
   archivedCollections: [],
   createCollection: (name, description, isPrivate) => {
@@ -4323,6 +4384,7 @@ export const useStore = create<StoreState>()(
         wishlist: state.wishlist,
         wishlistIntents: state.wishlistIntents,
         savedProducts: state.savedProducts,
+        cartItems: state.cartItems,
         collections: state.collections,
         hasSeenSaveToListHint: state.hasSeenSaveToListHint,
         seenPosterIds: state.seenPosterIds,

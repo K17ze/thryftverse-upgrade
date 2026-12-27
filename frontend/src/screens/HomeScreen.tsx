@@ -131,6 +131,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const notificationCount = useStore((state) => state.notificationCount);
+  const cartCount = useStore((state) => state.cartItems.length);
   const isGuest = useIsGuest();
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat, currencyCode } = useFormattedPrice();
@@ -986,6 +987,7 @@ export default function HomeScreen() {
         headerHeightSV={headerHeightSV}
         isGuest={isGuest}
         notificationCount={notificationCount}
+        cartCount={cartCount}
         liveShoppingEnabled={liveShoppingEnabled}
         onSearchLongPress={openCommandPalette}
         searchCommandsA11yLabel={tp('chrome.openLabel')}

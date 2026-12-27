@@ -58,6 +58,11 @@ export interface SavedSearch {
    *  badge evidence for rows without unread alert events; absent on
    *  fixture/local entries, which render no badge from it. */
   newItemCount?: number;
+  /** The server pin stamp (migration 432 — non-null IS the pin state and the
+   *  list-ordering key: most recently pinned first). Null/absent = unpinned;
+   *  fixture/local entries carry the stamp the user set, and a live hydrate
+   *  replaces it with the server's truth. */
+  pinnedAt?: string | null;
 }
 
 export interface SaveSearchOptions {
@@ -83,6 +88,10 @@ interface SavedSearchesState {
   ) => SavedSearch;
   removeSearch: (id: string) => void;
   toggleAlert: (id: string) => void;
+  /** Pin/unpin a saved search — the eBay PinSearchMutation grammar (round 5).
+   *  Same offline discipline as the alert toggle: optimistic flip, server
+   *  stamp wins, revert-on-failure, one pending write per row at a time. */
+  togglePin: (id: string) => void;
 
   // Live-mode honesty channels (runtime state — never persisted):
   /** Set when a live write-through failed after rollback; cleared on the
@@ -205,6 +214,9 @@ function mapRemoteSearch(row: savedService.SavedSearch): SavedSearch {
     kind: 'text',
     lastNotifiedAt: row.lastNotifiedAt ?? null,
     newItemCount: row.newItemCount ?? 0,
+    // The server's pin stamp is the ordering key — carried verbatim so the
+    // hydrated list keeps the server's pinned-first order.
+    pinnedAt: row.pinnedAt ?? null,
   };
 }
 
@@ -411,6 +423,94 @@ export const useSavedSearches = create<SavedSearchesState>()(
                   x === optimistic ? target : x,
                 ),
                 syncError: 'alert',
+              }));
+            })
+            .finally(() => {
+              if (pendingWrites.get(id) !== write) return;
+              pendingWrites.delete(id);
+              if (sessionUserId() !== userId) return;
+              set((s) => {
+                const pendingIds = new Set(s.pendingIds);
+                pendingIds.delete(id);
+                return { pendingIds };
+              });
+              resumeSavedSearchHydrate();
+            });
+        }
+      },
+
+      togglePin: (id) => {
+        if (get().pendingIds.has(id)) return;
+        const userId = sessionUserId();
+        const epoch = sessionEpoch();
+        if (LIVE && (!userId || get().stale || get().readStatus !== 'ready')) return;
+        const target = get().searches.find((x) => x.id === id);
+        if (!target) return;
+        const write = Symbol();
+        if (LIVE) {
+          mutationRevision += 1;
+          pendingWrites.set(id, write);
+        }
+        const stillCurrent = () =>
+          !!userId &&
+          sessionIdentityIsCurrent(userId, epoch) &&
+          pendingWrites.get(id) === write;
+        const next = target.pinnedAt == null;
+        // The server's ordering rule applied locally, so an optimistic pin
+        // re-orders immediately and an unpin drops the row out of the pinned
+        // group without disturbing anything else: pinned first (most recently
+        // pinned first), then creation order. Array#sort is stable, so the
+        // rest of the list keeps its exact relative order.
+        const resort = (list: SavedSearch[]) =>
+          [...list].sort((a, b) => {
+            const aPinned = a.pinnedAt != null ? 0 : 1;
+            const bPinned = b.pinnedAt != null ? 0 : 1;
+            if (aPinned !== bPinned) return aPinned - bPinned;
+            if (a.pinnedAt != null && b.pinnedAt != null && a.pinnedAt !== b.pinnedAt) {
+              return a.pinnedAt < b.pinnedAt ? 1 : -1;
+            }
+            if (a.createdAt !== b.createdAt) {
+              return a.createdAt < b.createdAt ? 1 : -1;
+            }
+            return 0;
+          });
+        const optimistic = {
+          ...target,
+          pinnedAt: next ? new Date().toISOString() : null,
+        };
+        set((s) => ({
+          searches: resort(
+            s.searches.map((x) => (x.id === id ? optimistic : x)),
+          ),
+          ...(LIVE ? { pendingIds: new Set(s.pendingIds).add(id) } : {}),
+        }));
+        if (LIVE) {
+          void savedService
+            .setSavedSearchPin(id, next)
+            .then((remote) => {
+              if (!stillCurrent()) return;
+              mutationRevision += 1;
+              set((s) => ({
+                // The server's stamp wins — it is the ordering key, and a
+                // clock-skewed optimistic stamp must not out-rank it.
+                searches: resort(
+                  s.searches.map((x) =>
+                    x.id === id
+                      ? { ...x, pinnedAt: remote.pinnedAt ?? optimistic.pinnedAt }
+                      : x,
+                  ),
+                ),
+                syncError: null,
+              }));
+            })
+            .catch(() => {
+              if (!stillCurrent()) return;
+              mutationRevision += 1;
+              set((s) => ({
+                searches: resort(
+                  s.searches.map((x) => (x.id === id ? target : x)),
+                ),
+                syncError: 'pin',
               }));
             })
             .finally(() => {

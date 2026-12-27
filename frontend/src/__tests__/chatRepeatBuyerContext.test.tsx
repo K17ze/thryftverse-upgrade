@@ -239,6 +239,42 @@ describe('ChatListingContextBar — repeat-buyer counterparty row', () => {
     expect(getAllText(zero).some((t) => t.includes('sold to this buyer'))).toBe(false);
   });
 
+  // The buyer-side mirror (Depop chat_previous_purchases_message parity): the
+  // server emits priorPurchasesFromSeller only when the viewer bought from this
+  // counterparty before. The bar stated the seller-side repeat line while the
+  // buyer-side relationship — the inbox's "bought before" fact — stayed out of
+  // the conversation where the reader actually trades.
+  it('renders the buyer-side repeat-purchase line from the real server field', () => {
+    const renderer = renderBar({
+      listing: LISTING,
+      counterparty: { priorCompletedOrders: 0, priorPurchasesFromSeller: 2 },
+    });
+    const texts = getAllText(renderer);
+    expect(texts).toContain(enJson.messaging.orders.repeatSeller_other.replace('{{count}}', '2'));
+    expect(texts.some((t) => t.includes('bought from this seller'))).toBe(true);
+    // The seller-side line stays silent — the viewer did not sell to them.
+    expect(texts.some((t) => t.includes('sold to this buyer'))).toBe(false);
+  });
+
+  it('renders the buyer-side singular for a first repeat purchase', () => {
+    const renderer = renderBar({
+      listing: LISTING,
+      counterparty: { priorCompletedOrders: 0, priorPurchasesFromSeller: 1 },
+    });
+    expect(getAllText(renderer)).toContain(enJson.messaging.orders.repeatSeller_one);
+  });
+
+  it('stays silent on the buyer side when the field is absent or zero', () => {
+    const absent = renderBar({ listing: LISTING });
+    expect(getAllText(absent).some((t) => t.includes('bought from this seller'))).toBe(false);
+
+    const zero = renderBar({
+      listing: LISTING,
+      counterparty: { priorCompletedOrders: 0, priorPurchasesFromSeller: 0 },
+    });
+    expect(getAllText(zero).some((t) => t.includes('bought from this seller'))).toBe(false);
+  });
+
   it('never fabricates — no counterparty context still renders the listing row', () => {
     const renderer = renderBar({ listing: LISTING });
     const texts = getAllText(renderer);

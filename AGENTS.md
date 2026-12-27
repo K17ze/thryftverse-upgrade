@@ -666,7 +666,7 @@ Accessibility labels must be state-aware. Do not append "left" to states where c
 
 Test with large text enabled. Do not rely only on `numberOfLines` — verify that titles remain understandable, header actions remain reachable, and prices do not overlap at large font sizes.
 
-Accessibility is part of completion, not optional polish.
+Accessibility is a standing quality checklist, not a completion gate. Apply it to the screens you are already touching; record remaining a11y gaps as maintenance findings instead of expanding the task into an a11y sweep. Product depth and structural/engineering upgrades always outrank accessibility polish: do not defer product or architecture work to run a11y passes, and do not treat `a11y:audit` / `a11y:gate` findings as blocking completion (§22). The eslint `react-native-a11y` and `i18next` rule sets were removed at the product owner's direction (2026-12-23) — automated a11y/i18n enforcement must not override the owner's prioritisation of product work.
 
 ---
 
@@ -796,7 +796,8 @@ Interactions fixed:
 Controls removed:
 Navigation changes:
 Loading/empty/error states:
-Accessibility:
+Architecture/structure changes:
+Accessibility (non-blocking — maintenance findings only):
 TypeScript:
 Tests:
 Native validation:
@@ -982,6 +983,8 @@ This protocol scales with the prompt. A one-line fix requires focused codebase i
 ## 26. CORE PRINCIPLES
 
 - The product is the native mobile application. Every decision serves the user's experience.
+- Product depth and structural/engineering upgrades outrank accessibility polish. a11y applies to the surfaces already being touched and is tracked as maintenance — never as work that defers product or architecture changes (§18, §22).
+- Translation and localization copy is produced by routing through the modern LLM / translation-model endpoint pipeline. Do not hand-build static translation tooling and do not treat i18n lint rules as a completion gate — the eslint `i18next` rule sets were removed for this reason.
 - Fix at the source-of-truth, not at the symptom layer.
 - Ultra-deep system research before acting. Diagnose end-to-end.
 - Research the relevant code, references and current guidance to the depth the task needs; implement when requested and verify within the user's constraints (§25).

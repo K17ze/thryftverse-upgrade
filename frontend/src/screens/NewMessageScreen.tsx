@@ -12,6 +12,7 @@ import { createDmConversationOnApi, createGroupConversationOnApi, deployBotToCon
 import { parseApiError } from '../lib/apiClient';
 import type { ChatAgent } from '../services/chatAgentsApi';
 import { ChatAgentPicker } from '../components/chat/ChatAgentPicker';
+import { useAIPreferenceEnabled } from '../hooks/useAIPreferences';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, Control, Stroke} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -145,6 +146,10 @@ export default function NewMessageScreen({ navigation, route }: Props) {
   const [joinModalVisible, setJoinModalVisible] = useState(false);
   const [joinLinkInput, setJoinLinkInput] = useState('');
   const [agentPickerVisible, setAgentPickerVisible] = useState(false);
+  // The user's device-local choice for chat agents (@thryftverse/ai_prefs).
+  // When off (or the master switch is off), the "Chat with AI assistant" entry
+  // and its picker are suppressed — no control leads to a suppressed picker.
+  const chatAgentsEnabled = useAIPreferenceEnabled('chatAgents');
   const [isStartingAgentChat, setIsStartingAgentChat] = useState(false);
 
   // Join a group via invite link. Opens a cross-platform modal with a
@@ -429,6 +434,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
           </AnimatedPressable>
 
           {/* Chat with AI assistant — real deployed bots, not demo agents */}
+          {chatAgentsEnabled ? (
           <AnimatedPressable
             style={styles.quickActionRow}
             onPress={() => setAgentPickerVisible(true)}
@@ -452,6 +458,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
               <AppIcon concept="chevron-right" size="compact" color="textMuted" decorative />
             )}
           </AnimatedPressable>
+          ) : null}
 
           {/* Message requests (only if there are any) */}
           {messageRequests.length > 0 && (
@@ -557,7 +564,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       {/* AI Agent Picker — real published bots; picking one creates a solo
           group conversation and deploys the bot into it. */}
       <ChatAgentPicker
-        visible={agentPickerVisible}
+        visible={agentPickerVisible && chatAgentsEnabled}
         onClose={() => setAgentPickerVisible(false)}
         onDeploy={(agent) => { void handleStartAgentChat(agent); }}
       />

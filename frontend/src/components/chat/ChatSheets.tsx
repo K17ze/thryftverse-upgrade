@@ -59,6 +59,11 @@ export interface ChatSheetsProps {
   onOpenAgentPicker: () => void;
   onDeployAgent: (agent: ChatAgent) => void;
   deployedAgents: ChatAgent[];
+  /** When false (chat agents turned off in AI preferences), every agent entry
+   *  is suppressed — the action-sheet "Add assistant" item, the context-menu
+   *  "Ask agent" item, and the picker itself — so no control leads to a
+   *  suppressed picker. Defaults to true. */
+  showAgents?: boolean;
 
   // ── Scroll-to-bottom FAB ──
   showScrollToBottom: boolean;
@@ -113,6 +118,7 @@ export function ChatSheets({
   onOpenAgentPicker,
   onDeployAgent,
   deployedAgents,
+  showAgents = true,
   showScrollToBottom,
   unreadBelowCount,
   onScrollToBottom,
@@ -214,6 +220,7 @@ export function ChatSheets({
         // Listing-share sends the linked listing as a product card via
         // `metadata.listingShare`.
         hideShareListing={!onShareListing}
+        hideAgent={!showAgents}
         hasLinkedListing={hasLinkedListing}
         isSeller={isSeller}
         onSendPrivateOffer={onSendPrivateOffer}
@@ -246,7 +253,7 @@ export function ChatSheets({
           Demo mode per AGENTS.md §11 — agents use keyword-based suggestions,
           not real LLM inference. */}
       <ChatAgentPicker
-        visible={chatAgentPickerVisible && !composerSending}
+        visible={chatAgentPickerVisible && showAgents && !composerSending}
         onClose={onCloseAgentPicker}
         onDeploy={onDeployAgent}
         deployedAgentIds={deployedAgents.map((a) => a.id)}
@@ -324,6 +331,7 @@ export function ChatSheets({
           }
         }}
         messageText={selectedMessage?.text ?? undefined}
+        showAskAgent={showAgents}
         isOwnMessage={selectedMessage?.sender === "me"}
         isFailed={
           selectedMessage?.status === "failed" ||

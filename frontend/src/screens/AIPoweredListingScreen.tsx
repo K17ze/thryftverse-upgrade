@@ -23,6 +23,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { PremiumSkeletonTile } from '../components/flagship/skeleton/PremiumSkeletonTile';
 import { useAIListingSuggestion } from '../hooks/useAIListingSuggestion';
+import { useAIPreferenceEnabled } from '../hooks/useAIPreferences';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
 import { useNotifications } from '../hooks/useNotifications';
@@ -205,6 +206,12 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     reset: resetSuggestion,
     getField } = useAIListingSuggestion(photoUris);
 
+  // The user's device-local choice for listing suggestions (@thryftverse/
+  // ai_prefs). When off — or the master switch is off — this AI-assisted flow
+  // offers nothing: the auto-analysis below never runs and the screen renders
+  // an honest off-state instead of a silent empty result.
+  const listingSuggestionsEnabled = useAIPreferenceEnabled('listingSuggestions');
+
   // -- Consume enhancement result when returning from AIPhotoEnhancement ----
   // The enhancement modal writes the result to a module-level handoff store
   // before goBack(). We consume it here when this screen regains focus.
@@ -241,6 +248,10 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   // The seller must explicitly accept each suggestion via the inline row.
   const analyzeSignatureRef = useRef<string>('');
   useEffect(() => {
+    if (!listingSuggestionsEnabled) {
+      resetSuggestion();
+      return;
+    }
     if (photoUris.length === 0) {
       resetSuggestion();
       return;
@@ -249,7 +260,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     if (sig === analyzeSignatureRef.current) return;
     analyzeSignatureRef.current = sig;
     analyze();
-  }, [photoUris, analyze, resetSuggestion]);
+  }, [photoUris, analyze, resetSuggestion, listingSuggestionsEnabled]);
 
   // -- Media spec (server-driven listing media policy, same as SellScreen) --
   const [mediaSpec, setMediaSpec] = useState<ListingMediaSpec>(resolveListingMediaSpec);
@@ -679,6 +690,41 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     !brandSuggestion &&
     !tagsSuggestion &&
     !priceSuggestion;
+
+  // Off-state — the listingSuggestions preference (or the master switch) is
+  // off, so this AI-assisted flow has nothing to offer. One honest message and
+  // the path back on; no fabricated suggestions, no silent emptiness. Placed
+  // after every hook above, so the rules of hooks hold.
+  if (!listingSuggestionsEnabled) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        <ScreenHeader
+          title={t('header.title')}
+          subtitle={t('header.subtitle')}
+          backIcon="arrow-back"
+          onBack={() => navigation.goBack()}
+          style={{
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border }}
+        />
+        <View style={styles.offStateBody}>
+          <Text style={[styles.offStateTitle, { color: colors.textPrimary }]}>
+            {t('offState.title')}
+          </Text>
+          <Text style={[styles.offStateText, { color: colors.textSecondary }]}>
+            {t('offState.body')}
+          </Text>
+          <AppButton
+            title={t('offState.openPreferences')}
+            onPress={() => navigation.navigate('AIPreferences')}
+            variant="primary"
+            size="lg"
+            accessibilityLabel={t('offState.openPreferences')}
+          />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -1371,6 +1417,22 @@ function createStyles(colors: ThemeColors) {
     scrollContent: {
       paddingHorizontal: Space.md,
       paddingTop: Space.md },
+    // Off-state (listingSuggestions preference off) — one honest message and
+    // the path back on; no card chrome, no fabricated content.
+    offStateBody: {
+      flex: 1,
+      paddingHorizontal: Space.md,
+      paddingTop: Space.xxl },
+    offStateTitle: {
+      fontSize: TypographyV2.body.size,
+      lineHeight: TypographyV2.body.lineHeight,
+      fontFamily: FontFamily.bold,
+      marginBottom: Space.sm },
+    offStateText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: FontFamily.regular,
+      marginBottom: Space.lg },
     // Photo capture
     photoSection: {
       marginBottom: Space.md },

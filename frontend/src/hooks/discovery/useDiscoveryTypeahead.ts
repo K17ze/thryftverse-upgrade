@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useStore } from '../../store/useStore';
+import { useAIPreferenceEnabled } from '../useAIPreferences';
 import {
   fetchAutocomplete,
   fetchAutocompleteSuggestions,
@@ -45,6 +46,14 @@ const SUGGESTION_LIMIT = 5;
 export function useDiscoveryTypeahead(active: boolean, query: string) {
   const currentUserId = useStore((state) => state.currentUser?.id);
   const scope = currentUserId ?? 'guest';
+
+  // The user's assisted-feature choice for search autocomplete (the
+  // @thryftverse/ai_prefs store, owned by services/aiPreferences.ts). When it
+  // is off — or the master switch is off — the ranked autocomplete rows are
+  // suppressed below; recents and trending are not "autocomplete" and stay.
+  // Fail-open to the default (on) until the store hydrates, so a user who has
+  // never opened the AI-preferences screen sees no change.
+  const autocompleteEnabled = useAIPreferenceEnabled('searchAutocomplete');
 
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [trendingSearches, setTrendingSearches] = useState<string[]>([]);
@@ -102,7 +111,7 @@ export function useDiscoveryTypeahead(active: boolean, query: string) {
     const trimmed = query.trim();
     setSuggestions([]);
     setSuggestionsAreLocal(false);
-    if (!active || trimmed.length === 0) {
+    if (!active || !autocompleteEnabled || trimmed.length === 0) {
       setSuggestionsLoading(false);
       return;
     }
@@ -135,7 +144,7 @@ export function useDiscoveryTypeahead(active: boolean, query: string) {
         });
     }, TYPEAHEAD_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [active, query, currentUserId]);
+  }, [active, query, currentUserId, autocompleteEnabled]);
 
   const clearRecent = useCallback(() => {
     // Observable result: the subscription above re-reads the list after the

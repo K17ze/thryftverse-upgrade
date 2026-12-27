@@ -168,59 +168,81 @@ export function PrivacyView() {
       });
   };
 
-  const addBlocked = (id: string) => {
+  // Every relationship write returns its outcome as a promise: the manager
+  // gates its success toast on resolution, and the failure toast fires here
+  // — the owner of the API semantics — then the rejection propagates so the
+  // caller suppresses the success line (§11: no success for a failed write).
+  const addBlocked = (id: string): Promise<void> => {
     if (syncs) {
-      void blockUserApi(id)
-        .then(() => void qc.invalidateQueries({ queryKey: ['blocked-users'] }))
-        .catch(() => show("Couldn't block them — try again", 'error'));
-      return;
+      return blockUserApi(id)
+        .then(() => qc.invalidateQueries({ queryKey: ['blocked-users'] }))
+        .catch((error: unknown) => {
+          show("Couldn't block them — try again", 'error');
+          throw error;
+        });
     }
     blockUser(id);
+    return Promise.resolve();
   };
-  const removeBlocked = (id: string) => {
+  const removeBlocked = (id: string): Promise<void> => {
     if (syncs) {
-      void unblockUserApi(id)
-        .then(() => void qc.invalidateQueries({ queryKey: ['blocked-users'] }))
-        .catch(() => show("Couldn't unblock them — try again", 'error'));
-      return;
+      return unblockUserApi(id)
+        .then(() => qc.invalidateQueries({ queryKey: ['blocked-users'] }))
+        .catch((error: unknown) => {
+          show("Couldn't unblock them — try again", 'error');
+          throw error;
+        });
     }
     unblockUser(id);
+    return Promise.resolve();
   };
-  const addRestricted = (id: string) => {
+  const addRestricted = (id: string): Promise<void> => {
     if (syncs) {
-      void restrictUserApi(id)
-        .then(() => void qc.invalidateQueries({ queryKey: ['restricted-users'] }))
-        .catch(() => show("Couldn't restrict them — try again", 'error'));
-      return;
+      return restrictUserApi(id)
+        .then(() => qc.invalidateQueries({ queryKey: ['restricted-users'] }))
+        .catch((error: unknown) => {
+          show("Couldn't restrict them — try again", 'error');
+          throw error;
+        });
     }
     restrictUser(id);
+    return Promise.resolve();
   };
-  const removeRestricted = (id: string) => {
+  const removeRestricted = (id: string): Promise<void> => {
     if (syncs) {
-      void unrestrictUserApi(id)
-        .then(() => void qc.invalidateQueries({ queryKey: ['restricted-users'] }))
-        .catch(() => show("Couldn't unrestrict them — try again", 'error'));
-      return;
+      return unrestrictUserApi(id)
+        .then(() => qc.invalidateQueries({ queryKey: ['restricted-users'] }))
+        .catch((error: unknown) => {
+          show("Couldn't unrestrict them — try again", 'error');
+          throw error;
+        });
     }
     unrestrictUser(id);
+    return Promise.resolve();
   };
-  const addMuted = (id: string) => {
+  const addMuted = (id: string): Promise<void> => {
     if (syncs) {
-      void muteUserApi(id)
-        .then(() => void qc.invalidateQueries({ queryKey: ['muted-users'] }))
-        .catch(() => show("Couldn't mute them — try again", 'error'));
-      return;
+      return muteUserApi(id)
+        .then(() => qc.invalidateQueries({ queryKey: ['muted-users'] }))
+        .catch((error: unknown) => {
+          show("Couldn't mute them — try again", 'error');
+          throw error;
+        });
     }
     muteUser(id);
+    return Promise.resolve();
   };
-  const removeMuted = (id: string) => {
+  const removeMuted = (id: string): Promise<void> => {
     if (syncs) {
-      void unmuteUserApi(id)
-        .then(() => void qc.invalidateQueries({ queryKey: ['muted-users'] }))
-        .catch(() => show("Couldn't unmute them — try again", 'error'));
-      return;
+      return unmuteUserApi(id)
+        .then(() => qc.invalidateQueries({ queryKey: ['muted-users'] }))
+        .catch((error: unknown) => {
+          show("Couldn't unmute them — try again", 'error');
+          throw error;
+        });
     }
     unmuteUser(id);
+    return Promise.resolve();
   };
 
   const flagValues: Record<PrivacyFlag, boolean> = {

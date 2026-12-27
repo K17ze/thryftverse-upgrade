@@ -281,6 +281,7 @@ export type RootStackParamList = {
   AccountSecurityCheck: undefined;
   SavedAddresses: undefined;
   ReturnAddress: undefined;
+  BatchLabels: undefined;
   Payments: undefined;
 
   // ── Commerce ── (orders, offers, checkout, listings)
@@ -614,6 +615,8 @@ export type RootStackParamList = {
   // Creator analytics — creator-side performance insights (views, engagement, timeline)
   CreatorAnalyticsDashboard: undefined;
   BundleBag: { sellerId: string; sellerName?: string } | undefined;
+  /** The bag (local-first cart) — collected purchase intent across sellers. No params. */
+  Cart: undefined;
   /** "In Search Of" demand board (migration 421) — no params. */
   // "In Search Of" demand board. The optional highlightWantedItemId carries
   // the request a wanted_item_match push should spotlight — the seller taps
@@ -749,6 +752,7 @@ export const ROOT_STACK_ROUTES = [
   'AccountSecurityCheck',
   'SavedAddresses',
   'ReturnAddress',
+  'BatchLabels',
   'Payments',
   'MakeOffer',
   'Offers',
@@ -838,6 +842,7 @@ export const ROOT_STACK_ROUTES = [
   'SellerHub',
   'CreatorAnalyticsDashboard',
   'BundleBag',
+  'Cart',
   'WantedItems',
   'SellerVerification',
   'VerificationResponse',

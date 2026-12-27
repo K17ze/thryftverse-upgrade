@@ -437,7 +437,9 @@ export function PosterEditorSurface({
         />
       </BottomSurfaceTransition>
 
-      {/* The rail owns the bottom edge while editing tools are active. */}
+      {/* The rail owns the bottom edge while editing tools are active — one
+          flat strip over the scrim. Frame position stays with the page
+          segments below the top bar; the dock never restates it. */}
       <BottomSurfaceTransition active={ui.bottomSurface === 'tools'} bottomInset={0}>
         <PosterToolRailDock
           styles={styles}
@@ -445,10 +447,6 @@ export function PosterEditorSurface({
           onLayout={onDockLayout}
           chromeFadeStyle={chromeFadeStyle}
           isManipulating={ui.isManipulating}
-          hasMultipleFrames={hasMultipleFrames}
-          selectedLayer={selectedLayer}
-          activePageIndex={activePageIndex}
-          pageCount={pageCount}
           openSheet={ui.openSheet}
           railModel={toolRail.railModel}
           moreSummary={toolRail.moreSummary}

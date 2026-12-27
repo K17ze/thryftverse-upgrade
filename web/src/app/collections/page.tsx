@@ -19,7 +19,8 @@ import { CuratedRail } from '@/components/collections/CuratedRail';
 import { CreateCollectionSheet } from '@/components/collections/CreateCollectionSheet';
 import { CollectionsPageSkeleton } from '@/components/collections/CollectionsSkeleton';
 import { StateGate } from '@/components/flagship/StateGate';
-import { useUserCollections } from '@/lib/hooks/collections-queries';
+import { DATA_MODE } from '@/lib/api/client';
+import { useArchivedCollections, useUserCollections } from '@/lib/hooks/collections-queries';
 import { useMyListings } from '@/lib/hooks/queries';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useSession } from '@/lib/session/SessionProvider';
@@ -93,7 +94,13 @@ export default function CollectionsPage() {
 
   // Owner edits made on /collection/[id] persist in the overlay stores —
   // apply them post-hydration so the hub's counts, privacy and collages
-  // agree. Archived boards leave the grid; the detail route still resolves.
+  // agree. Archived boards leave the grid; the detail route still resolves
+  // them and offers unarchive.
+  //
+  // The archive TRUTH differs by mode: live reads are server-filtered (the
+  // default lane never carries archived rows), so a stale local flag must not
+  // hide a server-active board — the server's stamp is the state. Fixture
+  // boards have no server row, so the local pref flag owns their archive.
   const boards = useMemo<BoardRow[]>(
     () =>
       sortBoards(
@@ -106,13 +113,30 @@ export default function CollectionsPage() {
               itemIds: override ?? c.itemIds,
               isPrivate: pref?.isPrivate ?? c.isPrivate,
               coverItemId: pref?.coverItemId ?? null,
-              archived: pref?.archived === true,
+              archived:
+                DATA_MODE === 'live'
+                  ? c.archivedAt != null
+                  : pref?.archived === true,
             };
           })
           .filter((c) => !c.archived),
         boardSort,
       ),
     [collections, hydrated, overlays, boardPrefs, boardSort],
+  );
+
+  // The archive lane is a separate server read (GET /collections?archived=true,
+  // most recently archived first). A failed archive read never raises the
+  // active grid's error state — the lanes stay disjoint.
+  const { data: archivedCollections } = useArchivedCollections({ enabled: !!user });
+  const archivedBoards = useMemo<BoardRow[]>(
+    () =>
+      (archivedCollections ?? []).map((c) => ({
+        ...c,
+        coverItemId: null,
+        archived: true,
+      })),
+    [archivedCollections],
   );
 
   const handleCreated = (collection: UserCollection) => {
@@ -224,6 +248,24 @@ export default function CollectionsPage() {
           </div>
         )}
       </section>
+
+      {/* Archived collections — one quiet heading over the same card grammar.
+          The detail route still resolves each row and offers unarchive. The
+          section renders below the empty state too: a member whose only
+          collections are archived still finds their way back. */}
+      {archivedBoards.length > 0 ? (
+        <section aria-label="Archived collections" className="mt-10">
+          <h2 className="px-4 text-caption font-semibold uppercase tracking-wide text-text-muted sm:px-6">
+            Archived · {archivedBoards.length}{' '}
+            {archivedBoards.length === 1 ? 'collection' : 'collections'}
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-4 xl:grid-cols-5">
+            {archivedBoards.map((c) => (
+              <CollectionBoardCard key={c.id} collection={c} />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <CuratedRail />
 

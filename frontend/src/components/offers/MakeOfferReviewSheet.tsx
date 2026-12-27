@@ -8,6 +8,7 @@ import { AppButton } from '../ui/AppButton';
 import { MakeOfferErrorBlock } from './MakeOfferErrorBlock';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { describeSellerStanding, type SellerStandingFacts } from '../../utils/sellerStanding';
+import { offerShippingNote } from '../../utils/checkoutFlow';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferReviewSheetProps {
@@ -19,6 +20,14 @@ export interface MakeOfferReviewSheetProps {
   numericOfferGbp: number;
   platformChargeGbp: number;
   total: number;
+  /** Who pays postage on the listed item and by which method — the shipping
+   *  fact the compose phase states beside the price. The confirmation step
+   *  re-states it (Depop make_offer_price_includes_fees_and_shipping grammar):
+   *  the total excludes postage when the buyer pays, and the commitment step
+   *  is where a reader would otherwise miss that. Absent = the listing states
+   *  no shipping fact, and the line stays silent (§11). */
+  shippingPayer?: string | null;
+  shippingMethod?: string | null;
   expiryHours: number;
   /** The note the author attached to this offer, shown back before it is
    *  sent — the commitment step states everything the record will carry.
@@ -56,6 +65,8 @@ export function MakeOfferReviewSheet({
   numericOfferGbp,
   platformChargeGbp,
   total,
+  shippingPayer,
+  shippingMethod,
   expiryHours,
   message,
   errorMsg,
@@ -73,6 +84,9 @@ export function MakeOfferReviewSheet({
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
   const standing = describeSellerStanding(t, counterpartyStanding);
+  // The same sentence the compose phase renders beside the price — one owner
+  // for the wording (offerShippingNote), never a re-typed variant.
+  const shippingNote = offerShippingNote(shippingPayer, shippingMethod);
   // The review sheet is the point of commitment, so it states who the commitment is to in
   // the same breath as what it is for — the item, the amount, and the person on the other
   // side of it. The standing phrase is the shared reading, so it is the same text the item
@@ -200,6 +214,17 @@ export function MakeOfferReviewSheet({
             {formatFromFiat(total, 'GBP')}
           </Text>
         </View>
+
+        {/* The shipping fact re-stated at the moment of commitment — the same
+            sentence the compose phase shows beside the price. The total above
+            excludes postage when the buyer pays, so the confirmation step is
+            where that would otherwise go unstated. Silent when the listing
+            states no shipping fact (§11). */}
+        {shippingNote ? (
+          <Text style={[styles.reviewCommitment, { color: colors.textMuted }]}>
+            {shippingNote}
+          </Text>
+        ) : null}
 
         {/* Error within review. When the failure is a paused counterparty, the recovery is
             the conversation, not another send: the same request would be refused again. */}

@@ -60,6 +60,9 @@ export interface SellerOrdersModuleProps {
   onOpenOrder: (orderId: string) => void;
   onNavigateToTask: (task: SellerHubTask) => void;
   onViewAllOrders: () => void;
+  /** Batch-label entry — generate labels for the dispatch queue at once
+   *  (Depop multi_shipping_label grammar). Owners-only surface; absent hides it. */
+  onBatchLabels?: () => void;
 }
 
 interface OrderSla {
@@ -156,6 +159,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
   onOpenOrder,
   onNavigateToTask,
   onViewAllOrders,
+  onBatchLabels,
 }) => {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
@@ -184,17 +188,32 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
              states ship count and money at stake exactly once. ── */}
       <View style={styles.headerRow}>
         <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>{t('sellerHub.orders')}</Text>
-        <AnimatedPressable
-          onPress={onViewAllOrders}
-          activeOpacity={0.7}
-          scaleValue={0.97}
-          hapticFeedback="light"
-          accessibilityRole="button"
-          accessibilityLabel={t('sellerHub.viewAllOrdersA11y', { count: orders30dCount })}
-          style={styles.viewAllHit}
-        >
-          <Text style={styles.viewAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.viewAll')}</Text>
-        </AnimatedPressable>
+        <View style={styles.headerActions}>
+          {onBatchLabels && (
+            <AnimatedPressable
+              onPress={onBatchLabels}
+              activeOpacity={0.7}
+              scaleValue={0.97}
+              hapticFeedback="light"
+              accessibilityRole="button"
+              accessibilityLabel={t('sellerHub.batchLabelsA11y')}
+              style={styles.viewAllHit}
+            >
+              <Text style={styles.viewAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.batchLabels')}</Text>
+            </AnimatedPressable>
+          )}
+          <AnimatedPressable
+            onPress={onViewAllOrders}
+            activeOpacity={0.7}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            accessibilityRole="button"
+            accessibilityLabel={t('sellerHub.viewAllOrdersA11y', { count: orders30dCount })}
+            style={styles.viewAllHit}
+          >
+            <Text style={styles.viewAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>{t('sellerHub.viewAll')}</Text>
+          </AnimatedPressable>
+        </View>
       </View>
 
       {/* The triage line states the next action once: ship count, payment
@@ -352,6 +371,10 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       paddingHorizontal: Space.md,
       marginBottom: Space.xxs,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
     },
     sectionTitle: {
       fontSize: TypographyV2.sectionTitle.size,

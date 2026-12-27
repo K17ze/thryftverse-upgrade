@@ -40,6 +40,7 @@ export function SavedSearchesPanel() {
   const stale = useSavedSearches((s) => s.stale);
   const pendingIds = useSavedSearches((s) => s.pendingIds);
   const toggleAlert = useSavedSearches((s) => s.toggleAlert);
+  const togglePin = useSavedSearches((s) => s.togglePin);
   const removeSearch = useSavedSearches((s) => s.removeSearch);
   const live = DATA_MODE === 'live' && !isGuest;
   const waiting = live && (readStatus === 'idle' || readStatus === 'loading');
@@ -134,6 +135,21 @@ export function SavedSearchesPanel() {
                       <Icon name="forward" size={14} className="shrink-0 text-text-muted" />
                     </button>
                     {busy ? <span className="text-caption text-text-muted" role="status">Updating…</span> : null}
+                    {/* Pin — the eBay PinSearchMutation grammar (round 5): one
+                        pin action per row, filled glyph = pinned, S1 feedback
+                        (state only, no ceremony). The store re-orders pinned
+                        first on the optimistic flip; the server's stamp wins
+                        on confirm. */}
+                    <button
+                      type="button"
+                      disabled={controlsDisabled}
+                      onClick={() => togglePin(search.id)}
+                      aria-pressed={search.pinnedAt != null}
+                      aria-label={`${search.pinnedAt != null ? 'Unpin' : 'Pin'} saved search${search.query ? ` “${search.query}”` : ''}`}
+                      className={`pressable -my-1 flex h-11 w-11 shrink-0 items-center justify-center transition-colors disabled:opacity-50 ${search.pinnedAt != null ? 'text-brand' : 'text-text-muted hover:text-text-primary'}`}
+                    >
+                      <Icon name="pin" size={18} filled={search.pinnedAt != null} />
+                    </button>
                     <Switch checked={search.alertsOn} disabled={controlsDisabled} onChange={() => toggleAlert(search.id)} aria-label={`Alerts for${search.query ? ` “${search.query}”` : ' this search'}${isVisual ? ' — matches new listings against the detected details' : ''}`} />
                     <button type="button" disabled={controlsDisabled} onClick={() => removeSearch(search.id)} aria-label={`Delete saved search${search.query ? ` “${search.query}”` : ''}`} className="pressable -my-1 flex h-11 w-11 shrink-0 items-center justify-center text-text-muted transition-colors hover:text-danger-text disabled:opacity-50">
                       <Icon name="trash" size={18} />

@@ -22,6 +22,7 @@ import { parseApiError } from '@/lib/api/http';
 import { useSession } from '@/lib/session/SessionProvider';
 import * as verificationService from '@/lib/api/services/verification';
 import {
+  declinedVerificationBody,
   dobError,
   formatDobInput,
   parseDob,
@@ -253,10 +254,14 @@ export function LiveVerificationFlow({ userId }: { userId: string }) {
           <h2 className="mt-5 text-section-title font-semibold text-text-primary">
             {status === 'expired' ? 'Verification expired' : 'Verification wasn’t approved'}
           </h2>
+          {/* The vendor's own decline reason when the status read carries one
+              (round 18, Coinbase KYC_FAILURE_REASON grammar) — the specific
+              replaces the generic line here; the shared model function owns
+              the answer so both the copy and its fail-closed fallback are
+              unit-testable. Absent → the generic line stands. Never a
+              fabricated reason (§11). */}
           <p className="mt-1.5 max-w-copy text-body text-text-secondary">
-            {status === 'expired'
-              ? 'The verification session lapsed before it was completed — start a fresh one.'
-              : 'We couldn’t confirm your identity this time — you can run it again.'}
+            {declinedVerificationBody(status, statusQuery.data?.failureReason)}
           </p>
         </div>
       ) : (

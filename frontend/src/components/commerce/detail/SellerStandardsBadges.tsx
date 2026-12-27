@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Control, Space } from '../../../theme/designTokens';
+import { Control, Space, HitSlop } from '../../../theme/designTokens';
 import { AppIcon } from '../../common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { BottomSheet } from '../../BottomSheet';
@@ -31,7 +31,11 @@ function BadgeChip({ badge, size = 'md', colors, styles, label, onPress }: Badge
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={8}
+      // A glyph+text chip names no box of its own — the compact derivation is
+      // the recorded floor guarantee (the chip's meta text is taller than the
+      // assumed glyph, so the target only grew). Round 64: the hand-typed 8
+      // was the slop the hit-area contract ratchets down.
+      hitSlop={HitSlop.around(Control.iconCompact)}
     >
       <AppIcon
         name={badge.icon}

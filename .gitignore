@@ -117,8 +117,14 @@ output/
 # Nested duplicate directory
 thryftverse-upgrade/
 
-# Local reverse-engineering audit captures.
-capture/rea-audit*/
+# Local reverse-engineering captures, audit output, and one-off scratch files.
+capture/
+rea-scratch-*/
+.glyph-check.mjs
+frontend/scan-z.mjs
+frontend/package*.json.bak
+resp.json
+docs/reference/rea-research-four-references-fresh-2026-12-25.md
 
 # Web scratch and QA artifacts
 web/qa-scratch/

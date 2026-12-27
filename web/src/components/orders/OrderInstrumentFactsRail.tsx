@@ -87,6 +87,16 @@ export function OrderInstrumentFactsRail({
           </span>
         </div>
       ) : null}
+
+      {/* Delivery note — the buyer's instruction for this delivery (migration
+          431, round 4). Both parties read it; absent → nothing renders (§11).
+          The rail's own fact-row grammar, matching the address facts above. */}
+      {order.deliveryNote ? (
+        <div className="mt-2.5 flex items-start justify-between gap-3">
+          <span className="shrink-0 text-caption text-text-muted">Delivery note</span>
+          <span className="text-right text-caption text-text-secondary">{order.deliveryNote}</span>
+        </div>
+      ) : null}
     </section>
   );
 }

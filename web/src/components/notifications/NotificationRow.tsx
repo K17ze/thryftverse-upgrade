@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * NotificationRow — one feed row. Leading visual (actor avatar or item
- * thumb) carries the unread dot top-right and a per-kind accent badge
- * bottom-right; the body is one sentence with the time right-aligned.
- * Unread is signalled by dot + title weight only — never a row tint.
+ * NotificationRow — one feed row. The mobile leading visual is the actor
+ * avatar or item thumb; the body is one sentence with the time
+ * right-aligned. Unread is signalled by title weight only — never a row
+ * tint.
  *
  * Desktop grammar: the row's stretched layer (link when it routes,
  * button otherwise) covers the surface; hover-revealed quiet actions sit
@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
 import { FollowButton } from '@/components/profile/FollowButton';
-import { KIND_ACCENT, type NotificationRowModel } from './viewModel';
+import { type NotificationRowModel } from './viewModel';
 
 interface NotificationRowProps {
   notification: NotificationRowModel;
@@ -48,8 +48,6 @@ const ROW_RENDER_BOUND = {
 } as const;
 
 export function NotificationRow({ notification: n, onOpen, onDismiss }: NotificationRowProps) {
-  const accent = KIND_ACCENT[n.kind] ?? KIND_ACCENT.system;
-
   // Hover grammar: hidden until row hover/focus-within on hover-capable
   // viewports, always present on touch. The ::after pad-out stretches the
   // 32px glyph button to a 44px hit area (the Chip grammar).
@@ -58,42 +56,16 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
 
   const inner = (
     <>
-      {/* Leading cell — mobile: the composed avatar/thumb with unread
-          dot + kind badge. At lg the kind glyph alone leads and the
-          entity thumb becomes its own trailing column. */}
-      <div className="relative shrink-0 self-start pt-0.5 lg:self-center lg:pt-0">
-        <span className="relative block lg:hidden">
-          <AppImage
-            src={n.image}
-            alt=""
-            sizes="44px"
-            className={`h-11 w-11 ${n.isActor ? 'rounded-full' : 'rounded-md'}`}
-            fallbackIcon={n.isActor ? 'profile' : 'image'}
-          />
-          {/* Kind badge — the type-colour coding is load-bearing
-              (scanability), so the overlay badge stays; the glyph is
-              sized ≥14px so it reads as the kind mark, not a smudge. */}
-          <span
-            className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-surface-elevated ${accent.className}`}
-            aria-hidden
-          >
-            <Icon name={accent.icon} size={14} filled={accent.filled} />
-          </span>
-        </span>
-        {/* lg leading cell — a bare accent-tinted glyph (no well); the
-            colour alone carries the type coding. */}
-        <span
-          className={`hidden h-9 w-9 items-center justify-center lg:flex ${accent.className}`}
-          aria-hidden
-        >
-          <Icon name={accent.icon} size={18} filled={accent.filled} />
-        </span>
-        {n.unread ? (
-          <span
-            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-background"
-            aria-hidden
-          />
-        ) : null}
+      {/* Leading cell — mobile only: the actor avatar or item thumb. At lg
+          the entity thumb leads its own trailing column instead. */}
+      <div className="shrink-0 self-start pt-0.5 lg:hidden">
+        <AppImage
+          src={n.image}
+          alt=""
+          sizes="44px"
+          className={`h-11 w-11 ${n.isActor ? 'rounded-full' : 'rounded-md'}`}
+          fallbackIcon={n.isActor ? 'profile' : 'image'}
+        />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -184,10 +156,10 @@ export function NotificationRow({ notification: n, onOpen, onDismiss }: Notifica
   // No `pressable` on the row: the :active scale transform creates a
   // mid-press stacking context that lets the stretched layer steal the
   // hit-test from the in-row actions between pointerdown/up.
-  // At lg the row is a real grid — icon | copy | entity thumb | time +
-  // actions — inside the widened feed column.
+  // At lg the row is a real grid — copy | entity thumb | time + actions —
+  // inside the widened feed column.
   const className =
-    'group/nrow flex w-full items-start gap-3 px-2 py-3 text-left hover:bg-row active:bg-row-pressed lg:grid lg:grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(0,10rem)] lg:items-center lg:gap-x-4 lg:py-2.5';
+    'group/nrow flex w-full items-start gap-3 px-2 py-3 text-left hover:bg-row active:bg-row-pressed lg:grid lg:grid-cols-[minmax(0,1fr)_2.75rem_minmax(0,10rem)] lg:items-center lg:gap-x-4 lg:py-2.5';
   const label = `${n.text}${n.unread ? ' — unread' : ''}`;
 
   // In-row actions need the stretched-layer pattern — real buttons can't

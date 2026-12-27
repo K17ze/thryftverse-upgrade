@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Radius, Space } from '../theme/designTokens';
+import { Radius, Space, Control, HitSlop } from '../theme/designTokens';
 import { MAX_FONT_SCALE, TypographyV2 } from '../theme/typography.v2';
 
 /**
@@ -65,7 +65,10 @@ export function ListPaginationFooter({
         </Text>
         <Pressable
           onPress={onRetry}
-          hitSlop={8}
+          // A bordered text control names no box of its own — the compact
+          // derivation is the recorded floor guarantee (round 64: the
+          // hand-typed 8 was the slop the hit-area contract ratchets down).
+          hitSlop={HitSlop.around(Control.iconCompact)}
           accessibilityRole="button"
           accessibilityLabel={labels.retry}
           style={({ pressed }) => [

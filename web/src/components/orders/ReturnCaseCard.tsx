@@ -130,6 +130,32 @@ export function ReturnCaseCard({
         </p>
       ) : null}
 
+      {/* Where an approved return goes back — the seller's declared return
+          address (migration 436), carried by this same case read. Buyer-facing
+          and approved-only: that is the state where a destination is needed.
+          Fail-closed — a seller who declared none gets the honest line, never a
+          fabricated address (§11). The same block the mobile card renders, in
+          this surface's own type grammar. */}
+      {isBuyer && status === 'approved' ? (
+        returnCase.sellerReturnAddress ? (
+          <div>
+            <p className="text-caption font-medium text-text-secondary">Return to</p>
+            <p className="text-body text-text-primary">
+              {[
+                returnCase.sellerReturnAddress.name,
+                returnCase.sellerReturnAddress.street,
+                returnCase.sellerReturnAddress.city,
+                returnCase.sellerReturnAddress.postcode,
+              ].join(', ')}
+            </p>
+          </div>
+        ) : (
+          <p className="text-body text-text-secondary">
+            The seller hasn&apos;t provided a return address yet.
+          </p>
+        )
+      ) : null}
+
       {/* Legal transitions: seller vs buyer actions */}
       {!isBuyer ? (
         <ReturnCaseSellerActions

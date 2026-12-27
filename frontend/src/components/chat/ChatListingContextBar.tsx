@@ -126,6 +126,12 @@ export function ChatListingContextBar({
   // field, never a fabricated count.
   const priorOrders = context.counterparty?.priorCompletedOrders ?? 0;
 
+  // Buyer-side mirror (Depop chat_previous_purchases_message parity): the
+  // server emits counterparty.priorPurchasesFromSeller only when the viewer
+  // bought from this DM counterparty before — same privacy rule (viewer-scoped,
+  // emitted only when > 0), same fail-closed rendering from the field.
+  const priorPurchases = context.counterparty?.priorPurchasesFromSeller ?? 0;
+
   return (
     <View style={styles.wrap}>
       <AnimatedPressable
@@ -188,6 +194,14 @@ export function ChatListingContextBar({
           <AppIcon name="repeat" size="micro" color={colors.textMuted} decorative />
           <Text style={styles.repeatText} numberOfLines={1}>
             {t('orders.repeatBuyer', { count: priorOrders })}
+          </Text>
+        </View>
+      ) : null}
+      {priorPurchases > 0 ? (
+        <View style={styles.repeatRow}>
+          <AppIcon name="repeat" size="micro" color={colors.textMuted} decorative />
+          <Text style={styles.repeatText} numberOfLines={1}>
+            {t('orders.repeatSeller', { count: priorPurchases })}
           </Text>
         </View>
       ) : null}

@@ -63,6 +63,13 @@ export interface SavedSearch {
    *  "N new" signal for rows without unread alert events. GET
    *  /users/me/saved-searches only; 0 when the server could not compute. */
   newItemCount?: number;
+  /** Server pin state (migration 432 — the eBay PinSearchMutation grammar).
+   *  A non-null `pinnedAt` IS the pin state AND the list-ordering key (most
+   *  recently pinned first); null on every pre-migration row and on every
+   *  unpinned search. The PATCH accepts `pinned` alone — the server preserves
+   *  the alert state on a pin write (COALESCE), never a silent reset. */
+  isPinned?: boolean | null;
+  pinnedAt?: string | null;
 }
 
 export async function fetchSavedSearches(signal?: AbortSignal): Promise<SavedSearch[]> {
@@ -109,6 +116,26 @@ export async function setSavedSearchAlerts(
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ alertsEnabled }),
+    },
+  );
+  if (!res.ok || !res.search) throw new Error('Saved search was not updated');
+  return res.search;
+}
+
+/** PATCH /users/me/saved-searches/:id — pin or unpin (the eBay
+ *  PinSearchMutation/UnpinSearchMutation grammar, round 5). The server
+ *  preserves the alert state on this write — the pin never touches the
+ *  matcher flag. */
+export async function setSavedSearchPin(
+  id: string,
+  pinned: boolean,
+): Promise<SavedSearch> {
+  const res = await fetchJson<{ ok: boolean; search?: SavedSearch }>(
+    `/users/me/saved-searches/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinned }),
     },
   );
   if (!res.ok || !res.search) throw new Error('Saved search was not updated');

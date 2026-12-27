@@ -378,6 +378,27 @@ const AWAITING_THEIR_SCREEN = [
   // surface's translation pass brings its forms as one surface. Until then every
   // catalogue falls back to the English pair by design.
   'analytics.seller.categoryPosition.basis',
+  // Round 64 gate repair: six surfaces shipped English plural pairs with
+  // their screens and never named them here — the closet collection archive
+  // (REA round 7), the bag's money lines + clear confirmation (the cart
+  // build), the sell screen's momentum counters (REA round 10), the chat
+  // buyer-side repeat line (REA round 19), the batch-labels sheet (REA
+  // rounds 25/26/40) and the poster product-tag tap demand (REA round 15).
+  // Each waits on the translation pass that localises its surface as a unit —
+  // isolated pairs translated inside a screen still full of English would
+  // read as none had happened. Naming them keeps the register true.
+  'closet.collections.archivedHeading',
+  'commerce.cart.confirmClear',
+  'commerce.cart.subtotal',
+  'listing.create.momentumPosted',
+  'listing.create.momentumToday',
+  'messaging.orders.repeatSeller',
+  'orders.batchLabels.failedHeading',
+  'orders.batchLabels.generate',
+  'orders.batchLabels.generated',
+  'orders.batchLabels.scanSheetSubtitle',
+  'orders.batchLabels.selectedCount',
+  'poster.tags.tapCount',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>

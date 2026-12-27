@@ -1,21 +1,23 @@
 /**
  * PosterToolRailDock — the default bottom surface of the Poster composer.
  *
- * The tool strip follows the active editing context. More stays at its trailing edge.
+ * One flat tool strip floating over the media scrim: the rail follows the
+ * active editing context and "More" stays at its trailing edge. Frame
+ * position is owned by the page segments below the top bar (Design.md —
+ * "Keep frame navigation below the top bar"), so this dock carries editing
+ * tools only and never restates position with a second readout.
  *
  * Rendered by the parent only when `bottomSurface === 'tools'` — one
  * bottom surface at a time per the spec. The rail recedes during active
  * layer manipulation via the shared `chromeFadeStyle`.
  */
 import React from 'react';
-import { View, Text, StyleSheet, type LayoutChangeEvent, type ViewStyle, type TextStyle } from 'react-native';
+import { View, StyleSheet, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Scrim } from '../../../theme/designTokens';
-import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { ResolvedContextToolRail } from '../../controls/ContextToolRail';
 import type { ContextToolRailModel } from '../../controls/ContextToolRail';
-import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { ActiveSheet } from '../useActiveSheet';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -27,10 +29,6 @@ import type { ActiveSheet } from '../useActiveSheet';
 export interface PosterToolRailDockStyles {
   bottomRailContainer: ViewStyle;
   bottomRailContent: ViewStyle;
-  bottomRailGlassDock: ViewStyle;
-  frameBadgePill: ViewStyle;
-  frameCountText: TextStyle;
-  frameCountDivider: TextStyle;
   contextRail: ViewStyle;
 }
 
@@ -44,11 +42,6 @@ export interface PosterToolRailDockProps {
   chromeFadeStyle: ReturnType<typeof useAnimatedStyle>;
   /** Whether the rail should ignore touches (layer being dragged). */
   isManipulating: boolean;
-  hasMultipleFrames: boolean;
-  /** Currently selected layer (suppresses the frame badge when set). */
-  selectedLayer: CreatorLayer | null;
-  activePageIndex: number;
-  pageCount: number;
   /** Opens the tools overflow sheet. */
   openSheet: (sheet: Exclude<ActiveSheet, null>) => void;
   /** The resolved rail model from usePosterToolRail. */
@@ -63,15 +56,10 @@ export function PosterToolRailDock({
   onLayout,
   chromeFadeStyle,
   isManipulating,
-  hasMultipleFrames,
-  selectedLayer,
-  activePageIndex,
-  pageCount,
   openSheet,
   railModel,
   moreSummary,
 }: PosterToolRailDockProps) {
-  const { t } = useAppTranslation('creator');
   return (
     <Reanimated.View style={[styles.bottomRailContainer, { paddingBottom: bottomInset }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'auto'}>
       {/* Material rule: the rail is transient chrome floating over media —
@@ -85,31 +73,17 @@ export function PosterToolRailDock({
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
+      {/* Flat strip: the measured, padded row that owns the dock layout and
+          the safe-area clearance the frame tray reads. The rail sits directly
+          on the scrim — the scrim already provides glyph contrast, so there
+          is no nested dock surface between it and the canvas. */}
       <View style={styles.bottomRailContent} onLayout={onLayout}>
-        {/* Frame position label — non-interactive; page dots at top
-            handle navigation. The frame organizer is in the More menu. */}
-        {hasMultipleFrames && !selectedLayer && (
-          <View
-            accessible
-            accessibilityRole="text"
-            accessibilityLabel={t('composer.framePosition', { position: activePageIndex + 1, total: pageCount })}
-            style={styles.frameBadgePill}
-          >
-            <Text style={styles.frameCountText}>
-              {activePageIndex + 1}<Text style={styles.frameCountDivider}> / </Text>{pageCount}
-            </Text>
-          </View>
-        )}
-
-        <View style={styles.bottomRailGlassDock}>
-          <ResolvedContextToolRail
-            model={railModel}
-            onOverflowPress={() => openSheet('overflow')}
-            style={styles.contextRail}
-            moreSummary={moreSummary}
-          />
-        </View>
-
+        <ResolvedContextToolRail
+          model={railModel}
+          onOverflowPress={() => openSheet('overflow')}
+          style={styles.contextRail}
+          moreSummary={moreSummary}
+        />
       </View>
     </Reanimated.View>
   );

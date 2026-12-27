@@ -573,7 +573,7 @@ export function PosterCanvasStage({
         {/* Draft load error overlay — visible when loading failed */}
         {!isLoadingDraft && draftError && (
           <View style={styles.canvasErrorOverlay}>
-            <AppIcon name="alert" size="xl" color="dangerText" decorative />
+            <AppIcon concept="error" size="xl" color="dangerText" decorative />
             <Text style={[styles.canvasErrorTitle, { color: colors.scrimTextPrimary }]}>
               {t('composer.draftErrorTitle')}
             </Text>

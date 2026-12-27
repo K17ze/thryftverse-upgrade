@@ -950,6 +950,16 @@ export interface ReturnCase {
   returnCarrier?: string | null;
   returnTrackingNumber?: string | null;
   returnLabelUrl?: string | null;
+  /** The seller's declared return destination (migration 436), as this case
+   *  read carries it. Null when the seller declared none or the read did not
+   *  carry it — the surface says nothing about a null, never invents one
+   *  (mirrors the mobile card's Return-to block). */
+  sellerReturnAddress?: {
+    name: string;
+    street: string;
+    city: string;
+    postcode: string;
+  } | null;
   /** Server-computed moment the buyer may ask Thryft to step in. */
   stepInEligibleAt?: string | null;
   appealedAt?: string | null;
@@ -1002,6 +1012,11 @@ export interface CommerceOrder extends Omit<Order, 'status'> {
   paymentMethodId?: number | null;
   /** Carrier id the bound shipping quote charged — detail read only. */
   shippingCarrierId?: string | null;
+  /** The buyer's delivery instruction for this order (migration 431, round
+   *  4) — stated by the order itself; both parties read it. Null/absent on
+   *  orders that carry none (the normal pre-migration state): the surfaces
+   *  state nothing, never an empty note (§11). */
+  deliveryNote?: string | null;
   dispatchExtension?: DispatchExtension | null;
   fulfilmentSnapshot?: FulfilmentSnapshot | null;
   /** Frozen quote-time shop policies (commerceApi.ts CommerceOrder) —

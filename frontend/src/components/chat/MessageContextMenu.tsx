@@ -42,6 +42,10 @@ interface MessageContextMenuProps {
   /** Whether the selected message is the current pin — drives the
    *  "Unpin message" label. */
   isPinned?: boolean;
+  /** Hides "Ask agent" when the user has turned chat agents off in AI
+   *  preferences — the sheet must not offer a path whose agent picker is
+   *  suppressed upstream (no dead controls). Defaults to shown. */
+  showAskAgent?: boolean;
 }
 
 export function MessageContextMenu({
@@ -58,13 +62,14 @@ export function MessageContextMenu({
   canForward,
   canPin,
   isPinned,
+  showAskAgent = true,
 }: MessageContextMenuProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const actions = React.useMemo<ActionDef[]>(() => {
-    return deriveMessageActions({
+    const all = deriveMessageActions({
       isOwnMessage: Boolean(isOwnMessage),
       isFailed: Boolean(isFailed),
       messageText,
@@ -76,7 +81,10 @@ export function MessageContextMenu({
       canPin: Boolean(canPin),
       isPinned: Boolean(isPinned),
     });
-  }, [messageText, isOwnMessage, isFailed, canEdit, canSave, isSaved, isDeleted, canForward, canPin, isPinned]);
+    // Chat agents off — drop the "Ask agent" entry so the sheet never offers a
+    // path whose agent picker is suppressed upstream.
+    return showAskAgent ? all : all.filter((action) => action.id !== 'askAgent');
+  }, [messageText, isOwnMessage, isFailed, canEdit, canSave, isSaved, isDeleted, canForward, canPin, isPinned, showAskAgent]);
 
   const handleAction = (action: MessageAction) => {
     onAction(action);

@@ -34,27 +34,55 @@ function mapApiCollection(c: collectionsService.ApiCollection): UserCollection {
     description: c.description,
     isPrivate: c.isPrivate,
     itemIds: c.itemIds,
+    // The server's archive stamp is the archive truth — carried verbatim so
+    // both lanes read it the same way.
+    archivedAt: c.archivedAt ?? null,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
   };
 }
 
-async function fetchCollections(): Promise<UserCollection[]> {
+async function fetchCollections(
+  opts?: { archived?: boolean },
+): Promise<UserCollection[]> {
   if (DATA_MODE === 'live') {
-    const collections = await collectionsService.listCollections();
+    const collections = await collectionsService.listCollections(
+      opts?.archived ? { archived: true } : undefined,
+    );
     return collections.map(mapApiCollection);
   }
   await tick();
   return USER_COLLECTION_SEED.map((c) => ({ ...c, itemIds: [...c.itemIds] }));
 }
 
+/** The archive lane is a SEPARATE query key — a failed archive read never
+ *  raises the active grid's error state, and the two lanes never merge into
+ *  one cache entry (the server keeps them disjoint: archived rows never mix
+ *  into the default list). */
+const COLLECTIONS_ARCHIVED_KEY = ['user-collections', 'archived'] as const;
+
 /** Session-scoped collection list — create/update persists until reload
  *  (fixture) or until the backend row changes (live). */
 export function useUserCollections(opts?: { enabled?: boolean }) {
   return useQuery({
     queryKey: COLLECTIONS_KEY,
-    queryFn: fetchCollections,
+    // Wrapped: the default lane never requests the archive view — the
+    // archive lane (useArchivedCollections) owns that query shape.
+    queryFn: () => fetchCollections(),
     enabled: opts?.enabled,
+    staleTime: DATA_MODE === 'live' ? undefined : Infinity,
+    gcTime: DATA_MODE === 'live' ? undefined : Infinity,
+  });
+}
+
+/** The archive view — `GET /collections?archived=true`, most recently
+ *  archived first. Live-only by construction: fixture boards archive through
+ *  the local board-prefs flag, so the lane would always be empty. */
+export function useArchivedCollections(opts?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: COLLECTIONS_ARCHIVED_KEY,
+    queryFn: () => fetchCollections({ archived: true }),
+    enabled: opts?.enabled && DATA_MODE === 'live',
     staleTime: DATA_MODE === 'live' ? undefined : Infinity,
     gcTime: DATA_MODE === 'live' ? undefined : Infinity,
   });
@@ -69,6 +97,10 @@ export interface CollectionPatch {
   name?: string;
   description?: string | null;
   isPrivate?: boolean;
+  /** Archive/restore (migration 434) — the server stamps archived_at itself;
+   *  a field the PATCH omits is never touched (the route's independence
+   *  discipline). */
+  archived?: boolean;
 }
 
 export class CollectionMembershipError extends Error {
@@ -223,6 +255,29 @@ export function useCollectionActions() {
         title: patch.name?.trim(),
         isPrivate: patch.isPrivate,
       });
+    },
+
+    /** PATCH /collections/:id { archived } — archive/restore (migration 434,
+     *  the Pinterest archive_board grammar, mobile round 7). The server stamps
+     *  archived_at itself (NOW for archive, null for restore) and the wire
+     *  acknowledges with {ok, collectionId} — no row comes back — so BOTH list
+     *  lanes re-read their own truth after the write: the default lane drops
+     *  the row when archived, the archive lane picks it up. The server owns
+     *  the move between the lanes; the client never copies a row across caches
+     *  or fabricates the stamp. Fixture mode is a no-op here — fixture boards
+     *  have no server row and the local board-prefs flag owns their archive
+     *  (the caller branches on the mode). */
+    setCollectionArchived: (id: string, archived: boolean): Promise<void> => {
+      if (DATA_MODE !== 'live') return Promise.resolve();
+      return collectionsService
+        .updateCollection(id, { archived })
+        .then(async () => {
+          await Promise.allSettled([
+            queryClient.invalidateQueries({ queryKey: COLLECTIONS_KEY }),
+            queryClient.invalidateQueries({ queryKey: COLLECTIONS_ARCHIVED_KEY }),
+            queryClient.invalidateQueries({ queryKey: ['collection', id] }),
+          ]);
+        });
     },
 
     /** POST /collections/:id/items — settle and reconcile independent writes.

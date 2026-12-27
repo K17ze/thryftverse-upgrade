@@ -59,6 +59,7 @@ export function useCollectionWorkflow() {
     removeItems: removeItemsFromCollection,
     reorderItems: reorderItemsInCollection,
     deleteCollection: deleteCollectionAction,
+    setCollectionArchived,
   } = useCollectionActions();
 
   const {
@@ -257,7 +258,35 @@ export function useCollectionWorkflow() {
 
   const isEditing = (resolved?.editable ?? false) && editing;
   const viewerOwns = !!me && resolved?.ownerId === me.id;
-  const archived = hydrated && boardPref?.archived === true;
+  // The archive truth follows the mode: in live mode the detail read's
+  // `archivedAt` IS the state (the server stamps it, migration 434 — a local
+  // flag must never contradict it); in fixture mode the boards have no server
+  // row and the local board-prefs flag owns the archive.
+  const archived = LIVE
+    ? boardQuery.data?.archivedAt != null
+    : hydrated && boardPref?.archived === true;
+
+  /** Archive/restore THIS board — the one owner of the action. Live: the
+   *  PATCH + both-lane invalidation own the move; a failed write toasts the
+   *  failure (never a fake success). Fixture: the local pref flag, same
+   *  honest toasts. The caller closes its sheet and stays out of the write. */
+  const toggleArchiveBoard = async () => {
+    const next = !archived;
+    const message = next
+      ? 'Board archived — it stays reachable from this link'
+      : 'Board restored';
+    if (LIVE) {
+      try {
+        await setCollectionArchived(id, next);
+      } catch {
+        show("Couldn't update the board — try again.", 'error');
+        return;
+      }
+    } else {
+      setBoardArchived(id, next);
+    }
+    show(message, 'info');
+  };
 
   return {
     id,
@@ -309,6 +338,6 @@ export function useCollectionWorkflow() {
     coverItemId,
     setSelectedIds,
     setBoardCover,
-    setBoardArchived,
+    toggleArchiveBoard,
   };
 }

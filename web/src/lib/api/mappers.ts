@@ -1525,6 +1525,9 @@ export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
     postage: o.postage ?? null,
     shippingProvider: o.shippingProvider ?? null,
     shippingLabelUrl: o.shippingLabelUrl ?? null,
+    // The buyer's delivery instruction (migration 431) — the detail read
+    // carries it verbatim; an absent note stays null, never an empty string.
+    deliveryNote: o.deliveryNote ?? null,
     paidAt: o.paidAt ?? null,
     slaBreach: o.slaBreach ?? null,
     moneyProjection: o.moneyProjection ?? null,

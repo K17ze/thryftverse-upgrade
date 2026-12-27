@@ -485,12 +485,18 @@ export default function ManageListingScreen() {
   const isPaused = status === 'paused';
 
   // ── Real engagement data (from backend engagement summary) ──
-  // GET /listings/:id emits exactly: likes (wishlist adds), wishlistCount,
-  // collectionSaveCount, activeOfferCount, questionCount. There is no `views`
-  // or `saves` key — those were fabricated in a prior build.
+  // GET /listings/:id emits: likes (wishlist adds), wishlistCount,
+  // collectionSaveCount, activeOfferCount, questionCount — plus the
+  // owner-only cockpit facts `viewCount` and `unitsSold`, which the
+  // backend computes from the real interactions/orders rows for the
+  // seller's own read alone (null on every other read — a prior build
+  // fabricated view counts and was corrected; these two are the
+  // backend's, not this screen's).
   const wishlistCount = engagement?.wishlistCount ?? engagement?.likes ?? 0;
   const savesCount = engagement?.collectionSaveCount ?? 0;
   const questionCount = engagement?.questionCount ?? 0;
+  const viewCount = engagement?.viewCount ?? null;
+  const unitsSold = engagement?.unitsSold ?? null;
 
   // ── Next best action (the cockpit) ──
   // ONE prioritized prompt, derived only from real rows: pending offers
@@ -1095,19 +1101,25 @@ export default function ManageListingScreen() {
         ) : null}
 
         {/* ── Buyer activity / performance (real metrics only) ──
-            Views intentionally omitted — not returned by the backend
-            engagement query (was fabricated in a prior build). Wishlists,
-            saves, questions and offers are all real and sourced from
-            engagement. Flat composition: FlagshipFormSection variant="flat"
-            + metric lines + disclosure rows. No cards, no borders.
-            The per-state question/offers/likers rows moved into the
-            cockpit above (prioritized) and the overflow sheet (preserved). */}
+            Views and units sold are owner-only backend facts — the detail
+            endpoint computes them from the real interactions/orders rows
+            for the seller's own read alone (a prior build fabricated view
+            counts and was corrected; these are the backend's). Wishlists,
+            saves, questions and offers are sourced from engagement. Flat
+            composition: FlagshipFormSection variant="flat" + metric lines
+            + disclosure rows. No cards, no borders. The per-state
+            question/offers/likers rows moved into the cockpit above
+            (prioritized) and the overflow sheet (preserved). */}
         <FlagshipFormSection
           variant="flat"
           title={tl('manage.buyerActivity')}
           style={styles.metricsSection}
         >
           <FlagshipMetricLine label={tl('manage.timeOnMarket')} value={daysOnMarket != null ? tl('manage.daysCount', { count: daysOnMarket }) : '—'} />
+          {/* Views — the demand top of the funnel. An owner-only backend
+              fact; a null (not carried) reads '—', the section's absence
+              grammar, never a fabricated zero. */}
+          <FlagshipMetricLine label={tl('manage.views')} value={viewCount != null ? String(viewCount) : '—'} separated />
           <FlagshipMetricLine label={tl('manage.wishlists')} value={String(wishlistCount)} separated />
           <FlagshipMetricLine label={tl('manage.saves')} value={String(savesCount)} separated />
           <FlagshipMetricLine
@@ -1116,6 +1128,9 @@ export default function ManageListingScreen() {
             separated
           />
           <FlagshipMetricLine label={tl('manage.activeOffers')} value={String(activeOfferCount)} separated />
+          {/* Units sold — the sales bottom. Settled orders only, the same
+              status set the seller revenue query uses. */}
+          <FlagshipMetricLine label={tl('manage.unitsSold')} value={unitsSold != null ? String(unitsSold) : '—'} separated />
           {/* Ask-to-buy demand — only on a sold listing with real rows.
               The count IS the demand; zero rows render no metric. */}
           {isSoldListing && soldInterestCount > 0 ? (

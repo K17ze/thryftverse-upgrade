@@ -170,3 +170,30 @@ export const VERIFICATION_UNLOCKS: readonly VerificationUnlock[] = [
     detail: 'The first step towards Trusted Seller status',
   },
 ];
+
+// ── Declined-state body (round 60 — mobile round 18 parity) ─────────────────
+
+/**
+ * The declined-state body answer — the mobile VerificationStatusScreen's rule,
+ * rule for rule: when the status read carries the vendor's own decline reason
+ * (Coinbase KYC_FAILURE_REASON grammar), the specific replaces the generic
+ * line; absent, the generic copy stands. The specific and the generic would
+ * restate the same fact — never both, never neither. Expired keeps its lapse
+ * wording (the reason explains a DECLINE, not a lapsed session). A reason is
+ * never fabricated; a blank/whitespace reason is no reason (§11).
+ */
+export function declinedVerificationBody(
+  status: string,
+  failureReason?: string | null,
+): string {
+  if (status === 'expired') {
+    return 'The verification session lapsed before it was completed — start a fresh one.';
+  }
+  if (status === 'rejected') {
+    return (
+      failureReason?.trim() ||
+      'We couldn’t confirm your identity this time — you can run it again.'
+    );
+  }
+  return '';
+}
