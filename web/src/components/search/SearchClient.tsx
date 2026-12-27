@@ -44,6 +44,7 @@ import { useSortParam } from './useSortParam';
 import { SearchHeaderBar } from './client/SearchHeaderBar';
 import { SearchResultsContainer } from './client/SearchResultsContainer';
 import { PeopleSearchResults } from './PeopleSearchResults';
+import { BoardsSearchResults } from './BoardsSearchResults';
 import { Tabs } from '@/components/ui/Tabs';
 
 /** Wire page size — the footer's page-count math and the fetch must
@@ -54,13 +55,15 @@ export function SearchClient() {
   const router = useRouter();
   const params = useSearchParams();
   const q = (params.get('q') ?? '').trim();
-  // Pinterest's typed-result grammar: a query resolves into Items and
-  // People, each a real result set behind one scope switch. The scope is
-  // URL state (?scope=people) so a shared/back-replayed link lands on the
-  // same tab; anything else reads as the default Items scope.
-  const searchScope: 'items' | 'people' =
-    params.get('scope') === 'people' ? 'people' : 'items';
-  const setSearchScope = (next: 'items' | 'people') => {
+  // Pinterest's typed-result grammar: a query resolves into Items / People /
+  // Boards, each a real result set behind one scope switch. The scope is
+  // URL state (?scope=people|boards) so a shared/back-replayed link lands on
+  // the same tab; anything else reads as the default Items scope.
+  const searchScope: 'items' | 'people' | 'boards' =
+    params.get('scope') === 'people' ? 'people'
+    : params.get('scope') === 'boards' ? 'boards'
+    : 'items';
+  const setSearchScope = (next: 'items' | 'people' | 'boards') => {
     const sp = new URLSearchParams(params.toString());
     if (next === 'items') sp.delete('scope');
     else sp.set('scope', next);
@@ -502,6 +505,7 @@ export function SearchClient() {
             tabs={[
               { key: 'items', label: 'Items' },
               { key: 'people', label: 'People' },
+              { key: 'boards', label: 'Boards' },
             ]}
             active={searchScope}
             onChange={setSearchScope}
@@ -511,6 +515,8 @@ export function SearchClient() {
 
       {q && searchScope === 'people' ? (
         <PeopleSearchResults query={q} />
+      ) : q && searchScope === 'boards' ? (
+        <BoardsSearchResults query={q} />
       ) : q || hasFacets ? (
         <SearchResultsContainer
           query={q}

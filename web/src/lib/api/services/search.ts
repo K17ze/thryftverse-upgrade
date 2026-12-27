@@ -70,6 +70,51 @@ export async function fetchAutocompleteSuggestions(
 }
 
 // ---------------------------------------------------------------------------
+// GET /search?q=&scope=boards — the Boards tab of the typed-result grammar
+// (Pinterest parity). Postgres ILIKE over PUBLIC moodboards, privacy-gated
+// server-side (a private-profile creator's boards never surface); the cover
+// falls back to the board's first item media so tiles never carry a fabricated
+// image. Same shared search envelope as the other scopes; items carry
+// type:'board'.
+// ---------------------------------------------------------------------------
+
+export interface BoardSearchHit {
+  type: 'board';
+  id: string;
+  title: string;
+  description: string | null;
+  coverImage: string | null;
+  curator: string | null;
+  curatorUsername: string | null;
+  curatorAvatar: string | null;
+  creatorId: string;
+  itemCount: number;
+  theme: string | null;
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string;
+  score: number;
+}
+
+export async function searchBoards(
+  query: string,
+  signal?: AbortSignal,
+): Promise<BoardSearchHit[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const params = new URLSearchParams({ q, scope: 'boards' });
+  const payload = await fetchJson<{
+    ok: boolean;
+    items?: BoardSearchHit[];
+    error?: string;
+  }>(`/search?${params.toString()}`, undefined, { signal });
+  if (!payload.ok) {
+    throw new Error(payload.error ?? 'Board search failed');
+  }
+  return payload.items ?? [];
+}
+
+// ---------------------------------------------------------------------------
 // POST /search/conversational — auth-optional; body { query, limit }.
 // The response's `items` are search-index documents, not listing rows —
 // callers resolve real listings through the normal listing-fetch path
