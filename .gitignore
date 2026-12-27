@@ -123,6 +123,7 @@ rea-scratch-*/
 .glyph-check.mjs
 frontend/scan-z.mjs
 frontend/package*.json.bak
+frontend/src/__tsc_probe.ts
 resp.json
 docs/reference/rea-research-four-references-fresh-2026-12-25.md
 
