@@ -216,6 +216,21 @@ function MessageBubbleBase({
   // gesture commits to (same quoted-message context).
   const swipeReplyAction = React.useContext(SwipeReplyContext);
 
+  // Double-tap-to-react (Instagram/iMessage signature): a second tap inside
+  // the window opens the react UI for this message. Scoped to the bubble
+  // body's onPress, so it never competes with the inner media/reply presses
+  // (those are separate Pressables and swallow their own taps).
+  const lastTapAtRef = React.useRef(0);
+  const handleBubblePress = () => {
+    const now = Date.now();
+    if (now - lastTapAtRef.current < 280) {
+      lastTapAtRef.current = 0;
+      onReactionPress?.();
+    } else {
+      lastTapAtRef.current = now;
+    }
+  };
+
   // AI-powered message translation (WhatsApp/Instagram pattern)
   // Shows a "Translate" link for messages in a foreign language
   const userLocale = getI18nLocale();
@@ -461,6 +476,7 @@ function MessageBubbleBase({
         ) : null}
 
         <Pressable
+          onPress={handleBubblePress}
           onLongPress={onLongPress}
           delayLongPress={350}
           accessibilityLabel={a11yLabel}
