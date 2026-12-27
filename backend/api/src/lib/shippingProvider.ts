@@ -64,6 +64,22 @@ export interface ShipmentRequest {
   recipientName?: string;
 }
 
+/**
+ * Coerce the seller's declared parcel weight (`listings.weight_kg`) into the
+ * shipment input. The listing create/patch contract validates positive ≤ 1000
+ * kg; a missing, non-finite, non-positive or out-of-range value yields null and
+ * the provider's own default applies — a bad declaration must never fabricate a
+ * weight the carrier bills against. Used by both shipment-creation sites
+ * (settlement-time provisioning + the seller label route) so the carrier sees
+ * the same declared weight the parcel recommendation reads.
+ */
+export function resolveDeclaredParcelWeightKg(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const kg = Number(value);
+  if (!Number.isFinite(kg) || kg <= 0 || kg > 1000) return null;
+  return kg;
+}
+
 export interface ShipmentResult {
   provider: ShippingCarrierProvider | 'fallback';
   carrierId: string;

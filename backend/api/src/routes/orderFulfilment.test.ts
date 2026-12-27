@@ -46,6 +46,9 @@ interface FakeState {
   orders: Map<string, FakeOrder>;
   addresses: Map<number, { id: number; user_id: string; postcode: string }>;
   parcelEvents: Array<Record<string, unknown>>;
+  /** The listing's declared parcel weight (listings.weight_kg) — the label
+   *  route reads it for the carrier. Absent listing = undeclared weight. */
+  listings: Map<string, { weight_kg: string | null }>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -180,6 +183,12 @@ function fakeDb(state: FakeState) {
         : empty()) as QueryResult<T>;
     }
 
+    // listing declared parcel weight — the label route reads it for the carrier
+    if (text.includes("FROM listings") && text.includes("weight_kg")) {
+      const listing = state.listings.get((params as string[])[0]);
+      return (listing ? rows([listing]) : empty()) as QueryResult<T>;
+    }
+
     // order shipping persistence (COALESCE semantics)
     if (text.includes("UPDATE orders") && text.includes("shipping_carrier_id = COALESCE")) {
       const [orderId, carrierId, provider, tracking, labelUrl, quoteGbp, metadata] =
@@ -239,7 +248,9 @@ function seedState(overrides: Partial<FakeState> = {}): FakeState {
   const addresses = new Map<number, { id: number; user_id: string; postcode: string }>();
   addresses.set(10, { id: 10, user_id: BUYER, postcode: "E1 6AN" });
   addresses.set(20, { id: 20, user_id: SELLER, postcode: "M1 1AA" });
-  return { orders, addresses, parcelEvents: [], ...overrides };
+  const listings = new Map<string, { weight_kg: string | null }>();
+  listings.set("lst_1", { weight_kg: null });
+  return { orders, addresses, parcelEvents: [], listings, ...overrides };
 }
 
 interface BuildOptions {
@@ -342,6 +353,65 @@ test("shipping-label: provisions and persists the label for a paid order", async
     db.calls.some((c) => /UPDATE orders\s+SET\s+status/i.test(c.text)),
     false,
   );
+});
+
+test("shipping-label: passes the seller's declared parcel weight to the carrier", async () => {
+  const state = seedState();
+  state.listings.set("lst_1", { weight_kg: "0.85" });
+  const captured: { input?: Record<string, unknown> } = {};
+  const { app } = await buildApp(state, {
+    createShipmentFn: (async (input: Record<string, unknown>) => {
+      captured.input = input;
+      return {
+        provider: "evri",
+        carrierId: "evri",
+        carrierLabel: "Evri",
+        trackingNumber: "EVR-W1",
+        labelUrl: "https://labels.example.com/w1.pdf",
+        priceGbp: 2.9,
+        live: false,
+        metadata: {},
+      };
+    }) as never,
+  });
+  const res = await app.inject({ method: "POST", url: "/orders/ord_1/shipping-label" });
+  assert.equal(res.statusCode, 201);
+  // The declared weight rides the shipment input — the carrier prices against
+  // what the seller declared, not the provider default.
+  assert.equal(captured.input?.parcelWeightKg, 0.85);
+});
+
+test("shipping-label: an undeclared or invalid weight never fabricates one", async () => {
+  // Undeclared (null column) — the provider's own default applies.
+  const stateNull = seedState();
+  stateNull.listings.set("lst_1", { weight_kg: null });
+  const capturedNull: { input?: Record<string, unknown> } = {};
+  const { app: appNull } = await buildApp(stateNull, {
+    createShipmentFn: (async (input: Record<string, unknown>) => {
+      capturedNull.input = input;
+      return {};
+    }) as never,
+  });
+  const resNull = await appNull.inject({ method: "POST", url: "/orders/ord_1/shipping-label" });
+  assert.equal(resNull.statusCode, 201);
+  assert.equal(capturedNull.input?.parcelWeightKg, undefined);
+
+  // Invalid (non-numeric, non-positive, out of range) — refused by the coercion,
+  // so the carrier default applies rather than a fabricated weight.
+  for (const bad of ["abc", "0", "-2", "5000"]) {
+    const stateBad = seedState();
+    stateBad.listings.set("lst_1", { weight_kg: bad });
+    const capturedBad: { input?: Record<string, unknown> } = {};
+    const { app: appBad } = await buildApp(stateBad, {
+      createShipmentFn: (async (input: Record<string, unknown>) => {
+        capturedBad.input = input;
+        return {};
+      }) as never,
+    });
+    const resBad = await appBad.inject({ method: "POST", url: "/orders/ord_1/shipping-label" });
+    assert.equal(resBad.statusCode, 201);
+    assert.equal(capturedBad.input?.parcelWeightKg, undefined, `weight ${bad} must not reach the carrier`);
+  }
 });
 
 test("shipping-label: idempotent when a label already exists", async () => {

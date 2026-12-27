@@ -265,6 +265,7 @@ import {
   evaluateMarketEligibility,
   evaluateWalletCapability,
   getOrCreateComplianceProfile,
+  latestKycFailureReason,
   normalizeCountryCode,
   resolveClientIp,
   resolveJurisdictionRule,
@@ -312,6 +313,7 @@ import {
   getShippingQuotes,
   isCarrierLiveConfigured,
   normalizeAndVerifyShippingWebhook,
+  resolveDeclaredParcelWeightKg,
 } from './lib/shippingProvider.js';
 import {
   decideShippingWebhookAction,
@@ -6188,12 +6190,25 @@ async function provisionOrderShipmentIfMissing(
       tracking: true,
     };
 
+  // The seller's declared parcel weight (listings.weight_kg) — the same fact
+  // the parcel recommendation reads. The carrier prices against the declared
+  // weight; a missing or invalid declaration yields null and the provider's
+  // own default applies — never a fabricated weight (§11).
+  const weightResult = await client.query<{ weight_kg: number | string | null }>(
+    'SELECT weight_kg FROM listings WHERE id = $1 LIMIT 1',
+    [input.listingId],
+  );
+  const declaredParcelWeightKg = resolveDeclaredParcelWeightKg(
+    weightResult.rows[0]?.weight_kg ?? null,
+  );
+
   const shipment = await createShipment({
     orderId: input.orderId,
     carrierId: selectedCarrier.id,
     carrierLabel: selectedCarrier.label,
     originPostcode,
     destinationPostcode,
+    parcelWeightKg: declaredParcelWeightKg ?? undefined,
     declaredValueGbp: input.postageFeeGbp,
   });
 
@@ -15379,6 +15394,16 @@ app.get('/compliance/kyc-status/:userId', async (request, reply) => {
 
   const profile = await getOrCreateComplianceProfile(db, userId);
 
+  // Coinbase KYC_FAILURE_REASON grammar (OBSERVED via REA): a declined user
+  // is told WHY, not merely that they were declined. The vendor's human-
+  // readable reason rides the status it explains — server-gated to the
+  // rejected/expired states, fail-closed null when the vendor recorded none
+  // (§11): the surface keeps its generic resubmit copy.
+  const failureReason =
+    profile.kycStatus === 'rejected' || profile.kycStatus === 'expired'
+      ? await latestKycFailureReason(db, userId)
+      : null;
+
   return {
     ok: true,
     kycStatus: {
@@ -15388,6 +15413,7 @@ app.get('/compliance/kyc-status/:userId', async (request, reply) => {
       documentStatus: profile.documentStatus,
       livenessStatus: profile.livenessStatus,
       tradingEnabled: profile.tradingEnabled,
+      failureReason,
     },
   };
 });
@@ -19234,6 +19260,35 @@ app.get('/listings/:listingId', async (request, reply) => {
   const activeOfferCount = Number(offerResult.rows[0]?.count ?? 0);
   const answeredQuestionCount = Number(answeredResult.rows[0]?.count ?? 0);
 
+  // Owner-cockpit facts — the demand top (views) and the sales bottom
+  // (unitsSold) the manage screen's Buyer activity section states. Same
+  // canonical vocabulary as the list endpoint's owner rollup (see
+  // /seller/analytics/summary): views = every 'view' /
+  // 'qualified_detail_view' interaction row; unitsSold = orders in the
+  // settled-status set the seller revenue query uses. Computed ONLY for
+  // the owner's own read — a buyer read never carries them, and the two
+  // queries never run on the public path.
+  const isOwnerRead = viewerUserId != null && viewerUserId === row.seller_id;
+  let viewCount: number | null = null;
+  let unitsSold: number | null = null;
+  if (isOwnerRead) {
+    const [viewResult, unitsSoldResult] = await Promise.all([
+      readDb.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM interactions
+         WHERE listing_id = $1 AND action IN ('view', 'qualified_detail_view')`,
+        [listingId]
+      ),
+      readDb.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM orders
+         WHERE listing_id = $1
+           AND status IN ('paid', 'shipped', 'delivered', 'completed')`,
+        [listingId]
+      ),
+    ]);
+    viewCount = Number(viewResult.rows[0]?.count ?? 0);
+    unitsSold = Number(unitsSoldResult.rows[0]?.count ?? 0);
+  }
+
   // Authenticity reflects the real pipeline state for this listing — the
   // `auth:listing:{id}:latest` Redis projection maintained on every request
   // write. Only a persisted badge earns 'verified'; a live in-flight request
@@ -19383,6 +19438,13 @@ app.get('/listings/:listingId', async (request, reply) => {
         activeOfferCount,
         questionCount,
         answeredQuestionCount,
+        // Owner-only cockpit facts — null on every read that is not the
+        // seller's own (the same participant-private rule the list
+        // endpoint's engagement block follows). The manage screen renders
+        // them; nothing public does. A null here means 'not carried',
+        // never 'zero'.
+        viewCount,
+        unitsSold,
         generatedAt: new Date().toISOString(),
       },
     },

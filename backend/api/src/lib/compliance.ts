@@ -390,6 +390,37 @@ function mapRuleRow(row: JurisdictionRuleRow): JurisdictionRule {
   };
 }
 
+/**
+ * The most recent human-readable rejection reason the KYC vendor recorded for
+ * this user — the `decision_reason` of the newest rejected/cancelled/expired
+ * case, written by the provider webhook from Stripe's `last_error.reason`.
+ *
+ * Coinbase's KYC_FAILURE_REASON grammar (OBSERVED via REA): a declined user
+ * is told WHY, not merely that they were declined. Fail-closed (§11): null
+ * when no case carries a reason — the surface keeps its generic resubmit copy
+ * and never invents a reason.
+ */
+export async function latestKycFailureReason(
+  client: DbQueryable,
+  userId: string
+): Promise<string | null> {
+  const result = await client.query<{ decision_reason: string | null }>(
+    `
+      SELECT decision_reason
+      FROM kyc_cases
+      WHERE user_id = $1
+        AND status IN ('rejected', 'cancelled', 'expired')
+        AND decision_reason IS NOT NULL
+        AND btrim(decision_reason) <> ''
+      ORDER BY updated_at DESC, created_at DESC
+      LIMIT 1
+    `,
+    [userId]
+  );
+  const reason = result.rows[0]?.decision_reason?.trim();
+  return reason && reason.length > 0 ? reason : null;
+}
+
 export async function getOrCreateComplianceProfile(
   client: DbQueryable,
   userId: string

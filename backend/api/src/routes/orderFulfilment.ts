@@ -42,7 +42,7 @@ import {
   resolveCountryCapabilities,
   type CapabilityCarrier,
 } from '../lib/countryCapabilities.js';
-import { createShipment } from '../lib/shippingProvider.js';
+import { createShipment, resolveDeclaredParcelWeightKg } from '../lib/shippingProvider.js';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import {
   getVerificationRecordForOrder,
@@ -295,6 +295,21 @@ export function registerOrderFulfilmentRoutes({
         };
       }
 
+      // The seller's declared parcel weight (listings.weight_kg) — the same
+      // fact the parcel recommendation reads (orderDropoff.ts). The carrier
+      // prices against the declared weight; a missing or invalid declaration
+      // yields null and the provider's own default applies — never a
+      // fabricated weight (§11).
+      let declaredParcelWeightKg: number | undefined;
+      if (order.listing_id) {
+        const weightResult = await client.query<{ weight_kg: number | string | null }>(
+          'SELECT weight_kg FROM listings WHERE id = $1 LIMIT 1',
+          [order.listing_id],
+        );
+        declaredParcelWeightKg =
+          resolveDeclaredParcelWeightKg(weightResult.rows[0]?.weight_kg ?? null) ?? undefined;
+      }
+
       // Carrier matching — the order's checkout-selected carrier first, then
       // the request's carrier hint (id or display label), then the first
       // carrier the buyer's country capability profile allows.
@@ -342,6 +357,7 @@ export function registerOrderFulfilmentRoutes({
         carrierLabel: selectedCarrier.label,
         originPostcode,
         destinationPostcode,
+        parcelWeightKg: declaredParcelWeightKg,
         declaredValueGbp:
           order.postage_fee_gbp === null ? undefined : Number(order.postage_fee_gbp),
       });
